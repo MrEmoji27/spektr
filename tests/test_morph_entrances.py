@@ -114,6 +114,18 @@ def test_every_entrance_starts_old_and_ends_new(entrance):
     assert _arrived(entrance, 0.999).all()
 
 
+def test_the_wild_family_clashes_in_from_both_sides():
+    """Both side thirds arrive ahead of the middle, and the seam where the two
+    fronts meet is not a straight line."""
+    mask = _arrived("clash", MID)
+    third = COLS // 3
+    sides = (mask[:, :third].mean() + mask[:, -third:].mean()) / 2
+    assert sides > mask[:, third:-third].mean() + 0.2
+    order = dissolve._order(ROWS, COLS, "clash", 2.0)
+    seam = order.argmax(axis=1)
+    assert np.ptp(seam) >= 2, "the seam is a ruled line"
+
+
 def test_a_beat_carries_the_front_on():
     assert _arrived("rise", MID, push=0.2).mean() > _arrived("rise", MID).mean()
 

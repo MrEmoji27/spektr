@@ -172,9 +172,9 @@ ENTRANCES = {
     "cosmos": "burst",
     "fields": "ripple",     # rings running outward through the field
     "scenes": "dive",       # the view closes in from the edges
-    "wild": "burst",        # blown out from the middle
+    "wild": "clash",        # two currents rush in from the sides and collide
 }
-ENTRANCE_NAMES = ("rise", "fall", "draw", "burst", "ripple", "dive")
+ENTRANCE_NAMES = ("rise", "fall", "draw", "burst", "ripple", "dive", "clash")
 
 #: How much of the handover the front takes to cross the frame. The rest of
 #: the window is each cell's own dither, which is how soft the front's edge
@@ -195,6 +195,13 @@ ENTRANCE_PUSH = 0.5
 #: moving outward rather than breaking it into separate bands.
 RIPPLE_RINGS = 3.0
 RIPPLE_DEPTH = 0.12
+
+#: Clash's two fronts: how far each leans, the left one way and the right the
+#: other, like two currents crossing, and how deep the seam where they meet is
+#: jagged, as a share of the whole order. The jag is a fixed random walk down
+#: the rows, so the seam is the same crack every time at a given size.
+CLASH_LEAN = 0.3
+CLASH_JAG = 0.1
 
 #: The share of a clean morph by which the old picture has thinned away
 #: completely, wherever the front has not yet reached. Before three quarters,
@@ -391,6 +398,26 @@ def _order_base(rows: int, cols: int, entrance: str, aspect: float) -> np.ndarra
         ring = np.sin(d * np.float32(np.pi * 2.0 * RIPPLE_RINGS)) * np.float32(RIPPLE_DEPTH)
         return np.clip(d * np.float32(1.0 - RIPPLE_DEPTH) + ring
                        + np.float32(RIPPLE_DEPTH / 2), 0.0, 1.0)
+    if entrance == "clash":
+        # The new picture comes in from both sides at once, each front leaning
+        # the opposite way, and the two meet down the middle along a jagged
+        # seam: two currents colliding, which is what the wild family is.
+        fx = x / max(1, cols - 1)
+        fy = y / max(1, rows - 1) - np.float32(0.5)
+        walk = np.cumsum(np.random.default_rng(0xC1A5).normal(0.0, 1.0, rows))
+        walk -= walk.mean()
+        walk /= max(float(np.abs(walk).max()), 1e-6)
+        jag = (walk.astype(np.float32) * np.float32(CLASH_JAG))[:, None]
+        lean = fy * np.float32(CLASH_LEAN)
+        # the same lean on both sides makes the fronts mirror each other, so
+        # they meet at the top first and close down the frame like a crack
+        # running; opposite jags put the crack in the seam itself
+        left = fx * np.float32(2.0) + lean + jag
+        right = (np.float32(1.0) - fx) * np.float32(2.0) + lean - jag
+        o = np.minimum(left, right)
+        o -= o.min()
+        o /= max(float(o.max()), 1e-6)
+        return o.astype(np.float32)
     raise ValueError(f"unknown entrance {entrance!r}")
 
 
