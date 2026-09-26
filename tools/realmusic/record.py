@@ -6,24 +6,17 @@ space beat · b bar start · s section (type a label, enter) · n note · q stop
 """
 from __future__ import annotations
 
-import subprocess
 import sys
 import time
 from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from realmusic import library, wavio  # noqa: E402
 from realmusic.clock import ClockMap  # noqa: E402
-
-
-def _commit() -> str:
-    try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
-                              text=True, cwd=Path(__file__).parent).stdout.strip()
-    except OSError:
-        return "unknown"
 
 
 class Session:
@@ -37,60 +30,52 @@ class Session:
         self.origin = ring.written
         self._read = ring.written
         self._wav = wavio.Writer(self.dir / "audio.wav", self.rate)
-        self.clock: ClockMap | None = None
-        self.counts = {k: 0 for k in ("beat", "bar", "section", "note")}
+        self.counts = {"beat": 0, "bar": 0, "section": 0, "note": 0}
 
     def _seconds(self, mono: float) -> float:
-        """Where a monotonic time falls in the recording, in seconds.
-
-        The map is rebuilt from the current push log rather than built once at
-        start: the log is still empty when the session begins, and a map built
-        then would go stale as the device jitters. Before any audio has
-        arrived there is nothing to map against, so it is the start.
-        """
         log = self.ring.push_log()
-        if log:
-            self.clock = ClockMap(log, self.rate, self.origin)
-        return 0.0 if self.clock is None else self.clock.seconds_at(mono)
+        if not log:                  # nothing has arrived yet: it is the start
+            return 0.0
+        return ClockMap(log, self.rate, self.origin).seconds_at(mono)
 
     def pump(self) -> None:
-        """Append whatever arrived since the last pump.
-
-        The ring is read by absolute position, so this never drops and never
-        double-writes as long as it runs more often than the ring wraps. If the
-        app is ever starved for longer than the ring holds, the frames that
-        already wrapped out are gone: what is left is still written, and the
-        read position still moves on.
-        """
         end = self.ring.written
-        want = end - self._read
-        block = self.ring.window(want, end)
-        if block is None and want > 0:
-            block = self.ring.latest(want)
-        if block is not None and len(block):
+        n = end - self._read
+        if n > 0:
+            block = self.ring.window(n, end)
+            if block is None:
+                block = np.zeros((0, 2), np.float32)
+            if len(block) < n:
+                # Starved for longer than the ring holds: the oldest of it is
+                # gone (window keeps only the newest ring's worth). Silence in
+                # its place keeps the file on the sample clock the taps use.
+                gap = np.zeros((n - len(block), 2), np.float32)
+                block = np.concatenate([gap, block])
             self._wav.append(block)
             self._read = end
 
     def tap(self, kind: str, mono: float, label: str = "") -> None:
-        self.counts[kind] += 1
         library.append_jsonl(self.dir / "taps.raw.jsonl",
-                             {"kind": kind, "t": self._seconds(mono), "label": label})
+                             {"kind": kind, "t": round(self._seconds(mono), 6),
+                              "label": label, "mono": mono})
+        self.counts[kind] += 1
 
-    def note(self, text: str, mono: float) -> None:
-        self.counts["note"] += 1
+    def note(self, text: str, mono: float, mode: str = "") -> None:
         library.append_jsonl(self.dir / "notes.jsonl",
-                             {"t": self._seconds(mono), "text": text})
+                             {"t": round(self._seconds(mono), 3), "mode": mode, "text": text})
+        self.counts["note"] += 1
 
     def close(self, capture_info: dict) -> None:
         self.pump()
         self._wav.close()
         import spektr
-
-        library.write_json(self.dir / "capture.json",
-                           {"samplerate": self.rate, "spektr": spektr.__version__,
-                            "commit": _commit(), **capture_info})
+        library.write_json(self.dir / "capture.json", {
+            "samplerate": self.rate, **capture_info,
+            "spektr": {"version": spektr.__version__, "commit": library.commit()},
+            "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+        })
         if not (self.dir / "source.json").exists():
-            library.write_json(self.dir / "source.json", {"kind": "live"})
+            library.write_json(self.dir / "source.json", {"kind": "recorded"})
 
 
 def main() -> None:
