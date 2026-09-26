@@ -23,12 +23,18 @@ import os
 import sys
 import threading
 import time
+from collections import deque
 from typing import Callable, NamedTuple, Optional
 
 import numpy as np
 
 BLOCK = 256          # callback granularity; small, so the ring stays current
 RING_SECONDS = 1.0
+
+#: How many recent pushes the ring buffer remembers the arrival time of: a
+#: few seconds at any block size. The real-music scorer maps its taps and the
+#: analyser's frames onto the recording's sample clock through this log.
+PUSH_LOG = 4096
 
 #: HRESULTs worth translating, because "Error 0x800401f0" tells you nothing.
 _HRESULTS = {
@@ -288,7 +294,7 @@ class _LoopbackStream:
 class RingBuffer:
     """Fixed-size circular buffer of interleaved stereo frames."""
 
-    __slots__ = ("_buf", "_cap", "_fresh", "_lock", "_w", "_written")
+    __slots__ = ("_buf", "_cap", "_fresh", "_lock", "_pushes", "_w", "_written")
 
     def __init__(self, capacity: int):
         self._cap = int(capacity)
@@ -298,6 +304,9 @@ class RingBuffer:
         self._lock = threading.Lock()
         #: Set by every push, for :meth:`wait`.
         self._fresh = threading.Event()
+        #: (samples written after the push, monotonic time of the push), for
+        #: mapping the monotonic clock onto the stream's own sample clock.
+        self._pushes: deque = deque(maxlen=PUSH_LOG)
 
     @property
     def written(self) -> int:
@@ -308,6 +317,12 @@ class RingBuffer:
             self._buf[:] = 0.0
             self._w = 0
             self._written = 0
+            self._pushes.clear()
+
+    def push_log(self) -> list[tuple[int, float]]:
+        """Recent pushes as (samples written after it, monotonic time), oldest first."""
+        with self._lock:
+            return list(self._pushes)
 
     def push(self, block: np.ndarray) -> None:
         """block: (n,) mono or (n, ch). Mono is duplicated across L/R."""
@@ -343,6 +358,7 @@ class RingBuffer:
                 self._buf[: end - self._cap] = block[split:]
             self._w = end % self._cap
             self._written += n
+            self._pushes.append((self._written, time.monotonic()))
         self._fresh.set()
 
     def wait(self, timeout: float) -> None:
