@@ -60,6 +60,7 @@ dev = [
 
 [project.scripts]
 spektr = "spektr.app:main"
+spektr-audio = "spektr.app:main"
 
 [project.urls]
 Homepage = "https://github.com/MrEmoji27/spektr"
