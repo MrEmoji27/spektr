@@ -178,6 +178,10 @@ class Frame:
     """One analysis result. Treated as immutable once published."""
 
     seq: int = 0
+    #: The absolute sample position at the end of the hop this frame was
+    #: computed from. The recording's own clock, for tools that line frames
+    #: up with labelled audio; 0 before any analysis.
+    sample: int = 0
     bands: np.ndarray = field(default_factory=lambda: np.zeros(N_BANDS))
     bands_l: np.ndarray = field(default_factory=lambda: np.zeros(N_BANDS))
     bands_r: np.ndarray = field(default_factory=lambda: np.zeros(N_BANDS))
@@ -1518,7 +1522,10 @@ class Analyser:
         plan = self._plan
 
         if end is None:
-            buf = self._ring.latest(plan.bass_size)
+            # The newest window, pinned to the position it ends at so the
+            # frame can say which sample it was computed from.
+            end = self._ring.written
+            buf = self._ring.window(plan.bass_size, end)
         else:
             # Read the window at the hop's own position rather than the newest
             # one: when several hops arrive in one backend push, each must see
@@ -1577,7 +1584,7 @@ class Analyser:
             # difference between "nothing is playing right now" and "there is
             # no music".
             self._publish(Frame(
-                seq=self._seq + 1, rms=rms, silent=True,
+                seq=self._seq + 1, sample=int(end), rms=rms, silent=True,
                 bands=quiet, bands_l=quiet, bands_r=quiet,
                 onset_seq=self._onset.seq,
                 accent_seq=self._accent_seq,
@@ -1709,6 +1716,7 @@ class Analyser:
         self._publish(
             Frame(
                 seq=self._seq + 1,
+                sample=int(end),
                 bands=bands,
                 bands_l=bands_l,
                 bands_r=bands_r,
