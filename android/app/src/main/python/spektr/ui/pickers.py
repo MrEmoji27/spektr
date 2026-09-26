@@ -22,9 +22,20 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.dom import NoScreen
 from textual.widget import Widget
-from textual.widgets import Input, Label, OptionList
+from textual.widgets import Input, Label, OptionList, Static
+from textual.widgets.option_list import Option
 
 from ..palette import resolve_colour
+
+#: Characters a picker row has, name and tag together: a 48-wide panel less
+#: its border, padding, scrollbar and the list's own margin. The same figure
+#: the settings panel uses, because the panels are meant to read as one set.
+ROW_WIDTH = 41
+
+
+def fit(text: str, room: int) -> str:
+    """``text`` cut to ``room`` characters, with an ellipsis when it was cut."""
+    return text if len(text) <= room else text[: max(0, room - 1)] + "…"
 
 
 def _fuzzy(query: str, candidate: str) -> bool:
@@ -73,9 +84,15 @@ class Picker(Widget):
         labels: dict[str, str] | None = None,
         on_done: Callable[[str | None], None] | None = None,
         display: dict[str, str] | None = None,
+        about: dict[str, str] | None = None,
     ):
         super().__init__()
         self._title = title
+        #: item -> what it is, said in the box under the list for the item the
+        #: cursor is on, the way the settings panel explains its rows. A list
+        #: that printed every description under every name was a wall of
+        #: prose; one description, for the one you are looking at, is not.
+        self._about = about or {}
         self._items = list(items)
         self._current = current
         self._on_preview = on_preview
@@ -94,30 +111,44 @@ class Picker(Widget):
             yield Label(self._title, id="title")
             yield Input(placeholder="filter…", id="filter")
             yield OptionList(id="list")
+            yield Static("", id="about")
             yield Label("↑↓ preview · ⏎ keep · esc cancel", id="hint")
 
     def on_mount(self) -> None:
+        self.query_one("#about", Static).display = bool(self._about)
         self._repopulate()
         ol = self.query_one("#list", OptionList)
         if self._current in self._shown:
             ol.highlighted = self._shown.index(self._current)
         self.query_one("#filter", Input).focus()
+        self._show_about()
 
     # ── list management ──
     def _label_for(self, name: str) -> str:
-        """One option's text: the name, plus its blurb on its own dim line.
+        """One option's text, on one line: the name, and its tag in a dim
+        column at the right edge (a mode's family, a theme's light or dark).
 
-        Blurbs run well past what fits beside the name in a docked side
-        panel — some past sixty characters against a forty-column panel —
-        and appending one inline just made every option wrap with no hanging
-        indent, which reads as a run-on paragraph instead of a list. A
-        second line, styled dim and indented under the name, is how
-        SettingsPanel already shows a row's note; this just matches it.
+        One line, always. A second dim line under every name was how these
+        used to carry a description, and a list of fifty two-line entries is
+        a wall to read through to find a name you already know. What an item
+        is goes in the box under the list instead, for the one the cursor is
+        on (see :meth:`_show_about`).
         """
-        extra = self._labels.get(name)
         mark = "▸ " if name == self._current else "  "
-        line = f"{mark}{markup_safe(self._display.get(name, name))}"
-        return f"{line}\n    [dim]{markup_safe(extra)}[/dim]" if extra else line
+        tag = self._labels.get(name, "")
+        shown = fit(self._display.get(name, name), ROW_WIDTH - 2 - len(tag) - 1)
+        pad = " " * max(1, ROW_WIDTH - 2 - len(shown) - len(tag))
+        line = f"{mark}{markup_safe(shown)}"
+        return f"{line}{pad}[dim]{markup_safe(tag)}[/dim]" if tag else line
+
+    def _about_text(self) -> str:
+        """What the item under the cursor is, for the box under the list."""
+        name = self._selected()
+        return self._about.get(name, "") if name else ""
+
+    def _show_about(self) -> None:
+        if self._about:
+            self.query_one("#about", Static).update(markup_safe(self._about_text()))
 
     def _match(self, query: str, item: str) -> bool:
         """Whether an item survives the filter. ColourPicker overrides this
@@ -141,6 +172,7 @@ class Picker(Widget):
 
     def on_option_list_option_highlighted(self, event) -> None:
         self._preview_current()
+        self._show_about()
 
     # ── actions ──
     def _selected(self) -> str | None:
@@ -244,8 +276,9 @@ class LoadoutPicker(Picker):
             yield Label(self._title, id="title")
             yield Input(placeholder="filter…", id="filter")
             yield OptionList(id="list")
-            yield Label("space pick · s save · d delete · a all · n none · ⏎ apply",
-                        id="hint")
+            yield Static("", id="about")
+            yield Label("space pick · a all · n none · / filter\n"
+                        "s save · d delete · ⏎ apply · esc cancel", id="hint")
 
     def on_mount(self) -> None:
         self._repopulate()
@@ -265,6 +298,7 @@ class LoadoutPicker(Picker):
         if at is not None:
             ol.highlighted = at
         ol.focus()
+        self._show_about()
 
     # ── rows ──
     def _row_index(self, row) -> int | None:
@@ -284,16 +318,29 @@ class LoadoutPicker(Picker):
         """
         if kind == "saved":
             n = len(self._saved.get(name, ()))
-            plural = "" if n == 1 else "s"
-            return (f" ★  {markup_safe(name)}"
-                    f"\n     [dim]{n} mode{plural}[/dim]")
-        extra = self._labels.get(name)
+            tag = f"{n} mode{'' if n == 1 else 's'}"
+            shown = fit(name, ROW_WIDTH - 4 - len(tag) - 1)
+            pad = " " * max(1, ROW_WIDTH - 4 - len(shown) - len(tag))
+            return f" ★  {markup_safe(shown)}{pad}[dim]{tag}[/dim]"
+        tag = self._labels.get(name, "")
         box = markup_safe("[x]" if name in self._chosen else "[ ]")
         mark = "▸" if name == self._current else " "
-        line = f"{mark}{box} {markup_safe(self._display.get(name, name))}"
-        if not extra:
-            return line
-        return f"{line}\n     [dim]{markup_safe(extra)}[/dim]"
+        shown = fit(self._display.get(name, name), ROW_WIDTH - 5 - len(tag) - 1)
+        pad = " " * max(1, ROW_WIDTH - 5 - len(shown) - len(tag))
+        line = f"{mark}{box} {markup_safe(shown)}"
+        return f"{line}{pad}[dim]{markup_safe(tag)}[/dim]" if tag else line
+
+    def _about_text(self) -> str:
+        row = self._row()
+        if row is None:
+            return ""
+        kind, name = row
+        if kind == "saved":
+            modes = self._saved.get(name, [])
+            listed = ", ".join(modes[:6]) + (f" and {len(modes) - 6} more" if len(modes) > 6 else "")
+            return (f"A loadout you saved. Space ticks its modes: {listed}."
+                    if modes else "A loadout you saved, offering every mode.")
+        return self._about.get(name, "")
 
     def _repopulate(self, query: str = "") -> None:
         rows: list[tuple[str, str]] = [
@@ -495,16 +542,21 @@ class NamePrompt(Widget):
         title: str,
         placeholder: str = "",
         on_done: Callable[[str | None], None] | None = None,
+        about: str = "",
     ):
         super().__init__()
         self._title = title
         self._placeholder = placeholder
         self._on_done = on_done
+        #: what the name is for, said under the field
+        self._about = about
 
     def compose(self) -> ComposeResult:
         with Vertical(id="panel"):
             yield Label(self._title, id="title")
             yield Input(placeholder=self._placeholder, id="name")
+            if self._about:
+                yield Static(markup_safe(self._about), id="about")
             yield Label("⏎ save · esc cancel", id="hint")
 
     def on_mount(self) -> None:
@@ -554,14 +606,18 @@ class HexPrompt(NamePrompt):
         current: str = "",
         on_done: Callable[[str | None], None] | None = None,
     ):
-        placeholder = f"#rrggbb — e.g. {current}" if current else "#rrggbb or a colour name"
-        super().__init__(title, placeholder=placeholder, on_done=on_done)
+        placeholder = f"#rrggbb, e.g. {current}" if current else "#rrggbb or a colour name"
+        super().__init__(
+            title, placeholder=placeholder, on_done=on_done,
+            about="Type a colour as #rrggbb, #rgb, or a name such as coral or "
+                  "teal. The picture shows it as soon as you press enter.",
+        )
 
     def _resolve(self, text: str) -> str | None | object:
         colour = resolve_colour(text)
         if colour is None and text.strip():
             self.notify(
-                f"{text.strip()!r} is not a colour — try #rrggbb or a name",
+                f"{text.strip()!r} is not a colour. Try #rrggbb or a name",
                 severity="error",
                 timeout=3,
             )
@@ -620,6 +676,12 @@ class HelpPanel(Widget):
     before anything checked it. Here there is nothing to keep in step: a
     binding that exists is a line in the list, including the ones hidden from
     the footer, which are the ones most worth a help screen in the first place.
+
+    Laid out the way the settings panel is: one line per entry, the keys and
+    terms in one column, and the whole of an entry's explanation in the box
+    under the list for the entry the cursor is on. An explanation used to
+    carry on over dim lines of its own, which is what made the panel hard to
+    read: a line with no key at its left read as a new entry.
     """
 
     BINDINGS = [
@@ -630,6 +692,10 @@ class HelpPanel(Widget):
         Binding("pagedown", "scroll(10)", "Page down", show=False),
     ]
 
+    #: Characters a help row has: the panel is wider than the pickers, for
+    #: the key column.
+    ROW_WIDTH = 52
+
     def __init__(
         self,
         sections: Sequence[tuple[str, Sequence[tuple[str, str]]]],
@@ -638,17 +704,58 @@ class HelpPanel(Widget):
         super().__init__()
         self._sections = list(sections)
         self._on_done = on_done
+        #: One per row of the list: the full explanation for an entry, None
+        #: for a heading or a gap, which the cursor steps over.
+        self._full: list[str | None] = []
 
     def compose(self) -> ComposeResult:
         with Vertical(id="panel"):
             yield Label("help", id="title")
             yield OptionList(id="rows")
-            yield Label("↑↓ scroll · esc close", id="hint")
+            yield Static("", id="about")
+            yield Label("↑↓ move · esc close", id="hint")
 
     def on_mount(self) -> None:
         rows = self.query_one("#rows", OptionList)
-        rows.add_options(self._lines())
+        entries = self._entries()
+        self._full = [full for _, full in entries]
+        rows.add_options([
+            Option(line, disabled=full is None) for line, full in entries
+        ])
+        first = next((i for i, full in enumerate(self._full) if full is not None), None)
+        if first is not None:
+            rows.highlighted = first
         rows.focus()
+        self._show_about()
+
+    def _entries(self) -> list[tuple[str, str | None]]:
+        """Each row as (markup, full explanation or None for a heading or gap).
+
+        An entry and the dim lines after it that carry on its explanation are
+        one entry here: its first words on the row, all of it in the box.
+        """
+        merged: list[tuple[str, list[tuple[str, str]]]] = []
+        for heading, items in self._sections:
+            entries: list[tuple[str, str]] = []
+            for left, right in items:
+                if not left and entries:
+                    key, text = entries[-1]
+                    entries[-1] = (key, f"{text} {right}")
+                else:
+                    entries.append((left, right))
+            merged.append((heading, entries))
+        width = min(12, max((len(k) for _, es in merged for k, _ in es), default=0))
+        out: list[tuple[str, str | None]] = []
+        for i, (heading, entries) in enumerate(merged):
+            if i:
+                out.append(("", None))
+            out.append((f"[b]{markup_safe(heading)}[/b]", None))
+            for key, text in entries:
+                room = self.ROW_WIDTH - 2 - width - 2
+                shown = fit(text, room)
+                out.append((f"  {markup_safe(key.ljust(width))}  [dim]{markup_safe(shown)}[/dim]",
+                            _sentence(key, text)))
+        return out
 
     def _lines(self) -> list[str]:
         """The rows as Textual markup, split out so a test can parse them.
@@ -658,29 +765,35 @@ class HelpPanel(Widget):
         rather than a row that looks wrong. A test that checks the *content*
         of the sections — as every other test here does — cannot see it.
         """
-        lines: list[str] = []
-        for i, (heading, entries) in enumerate(self._sections):
-            if i:
-                lines.append("")
-            lines.append(f"[b]{markup_safe(heading)}[/b]")
-            for left, right in entries:
-                if not left:
-                    lines.append(f"  [dim]{markup_safe(right)}[/dim]")
-                    continue
-                # Padding is measured on the real label, not the escaped one:
-                # a backslash is a character the parser eats, so counting it
-                # would shorten the column by one for exactly the two rows
-                # that need escaping.
-                pad = " " * max(1, 12 - len(left))
-                lines.append(f"  {markup_safe(left)}{pad}[dim]{markup_safe(right)}[/dim]")
-        return lines
+        return [line for line, _ in self._entries()]
+
+    def _show_about(self) -> None:
+        i = self.query_one("#rows", OptionList).highlighted
+        text = self._full[i] if i is not None and i < len(self._full) else None
+        self.query_one("#about", Static).update(markup_safe(text or ""))
+
+    def on_option_list_option_highlighted(self, event) -> None:
+        self._show_about()
 
     def action_scroll(self, delta: int) -> None:
         rows = self.query_one("#rows", OptionList)
-        at = (rows.highlighted or 0) + delta
-        rows.highlighted = max(0, min(len(rows._options) - 1, at))
+        step = rows.action_cursor_down if delta > 0 else rows.action_cursor_up
+        for _ in range(abs(delta)):
+            step()
 
     def action_close(self) -> None:
         if self._on_done:
             self._on_done()
         self.remove()
+
+
+def _sentence(key: str, text: str) -> str:
+    """An entry's explanation as the box shows it: the key named, the text
+    begun with a capital and ended with a full stop."""
+    text = text.strip()
+    if not text:
+        return key
+    text = text[0].upper() + text[1:]
+    if text[-1] not in ".!?:)":
+        text += "."
+    return f"{key}: {text}" if key else text

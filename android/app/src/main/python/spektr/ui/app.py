@@ -76,6 +76,15 @@ _KEY_HELP = {
 }
 
 
+def _about_mode(m) -> str:
+    """A mode's blurb as the pickers' box says it: a sentence, capitalised."""
+    text = (m.blurb or "").strip()
+    if not text:
+        return ""
+    text = text[0].upper() + text[1:]
+    return text if text[-1] in ".!?" else text + "."
+
+
 class Spektr(App):
     # The screen colour is taken over by the active spektr theme once the
     # visualiser mounts — see AudioVisualizer._paint_background.
@@ -120,7 +129,7 @@ class Spektr(App):
        separate from SettingsPanel because the two still don't want the same
        number. */
     Picker > #panel {
-        width: 40;
+        width: 48;
     }
     SettingsPanel > #panel {
         width: 48;
@@ -161,6 +170,19 @@ class Spektr(App):
         background: $surface;
         padding: 0;
         margin: 0 0 1 0;
+        /* An Input is three rows tall by default, for its border. With no
+           border that was two blank rows under the filter, and three with
+           the margin, before the list began. */
+        height: 1;
+    }
+    /* The box under the list that says what the highlighted item is: the
+       same box in every panel, as the settings panel has it. */
+    Picker #about, NamePrompt #about, HelpPanel #about {
+        height: auto;
+        max-height: 8;
+        padding: 1 1 0 1;
+        border-top: solid $accent 30%;
+        color: $text-muted;
     }
     Picker OptionList, SettingsPanel OptionList, HelpPanel OptionList {
         background: $surface;
@@ -389,17 +411,16 @@ class Spektr(App):
 
     def action_pick_mode(self) -> None:
         viz = self.viz
-        # Names only. The blurbs are still on every mode and still printed by
-        # the ``--list`` CLI; they are just not shown here. At fifty modes the
-        # picker was a wall of prose — two lines each, the dim line longer than
-        # the name — and scanning it for a mode you already knew the name of
-        # meant reading past a description you did not want. The plugin marker
-        # stays, because that is provenance rather than description: it is the
-        # only place the UI says a mode did not ship with spektr.
+        # One line a mode: its name, and its family in a dim column (or the
+        # plugin it came from, which is provenance: the only place the UI says
+        # a mode did not ship with spektr). What the mode is goes in the box
+        # under the list, for the mode the cursor is on. At fifty modes, a
+        # description under every name was a wall of prose to read past.
         labels = {
-            m.name: (f"·{m.plugin}" if m.is_plugin else "")
+            m.name: (f"·{m.plugin}" if m.is_plugin else m.group)
             for m in mode_registry.listed()
         }
+        about = {m.name: _about_mode(m) for m in mode_registry.listed()}
         # The subcell variants are registered as "(o)" and shown as "(q)"
         # whenever the cell setting says quadrant — the suffix reports the
         # geometry being drawn, and that is a setting, not a property of the
@@ -422,6 +443,7 @@ class Spektr(App):
                 on_preview=viz.preview_mode,
                 labels=labels,
                 display=shown,
+                about=about,
             ),
             done,
         )
@@ -440,12 +462,30 @@ class Spektr(App):
                 self._save_settings()
                 self.notify(f"theme — {viz.palette.note}", timeout=2)
 
+        labels, about = {}, {}
+        for name in viz.theme_names:
+            theme = viz._themes.get(name)
+            if theme is None:
+                labels[name] = "follows"
+                about[name] = ("Follows your terminal's own colours, and changes "
+                               "when the terminal's theme does.")
+                continue
+            light = palette_mod._luminance(theme.bg) > 0.5
+            labels[name] = "light" if light else "dark"
+            said = ("A light theme: it looks best in a terminal with a light "
+                    "background." if light else "A dark theme.")
+            if theme.animated:
+                said += " Its colours drift slowly across the picture."
+            about[name] = said
+
         self._open_overlay(
             Picker(
                 "themes",
                 viz.theme_names,
                 current=viz.theme_name,
                 on_preview=viz.preview_theme,
+                labels=labels,
+                about=about,
             ),
             done,
         )
@@ -592,7 +632,10 @@ class Spektr(App):
                 viz.commit_theme()
                 self.notify(f"saved theme — {final}", timeout=3)
 
-            self._open_overlay(NamePrompt("name this theme", draft.name), named)
+            self._open_overlay(NamePrompt(
+                "name this theme", draft.name,
+                about="Give your theme a name. It is saved with your themes, "
+                      "and t picks it like any other."), named)
 
         def rows() -> list[Setting]:
             return [
@@ -773,7 +816,8 @@ class Spektr(App):
         viz = self.viz
         pool = mode_registry.MODES if viz.show_fine else mode_registry.listed()
         offer = [m.name for m in pool if not viz.quarantine.is_disabled(m.name)]
-        labels = {m.name: (f"·{m.plugin}" if m.is_plugin else "") for m in pool}
+        labels = {m.name: (f"·{m.plugin}" if m.is_plugin else m.group) for m in pool}
+        about = {m.name: _about_mode(m) for m in pool}
         shown = {m.name: mode_registry.label(m.name) for m in pool}
 
         def forget(name: str) -> None:
@@ -817,6 +861,7 @@ class Spektr(App):
                 current=viz.mode_name,
                 labels=labels,
                 display=shown,
+                about=about,
             ),
             done,
         )
@@ -843,7 +888,10 @@ class Spektr(App):
                     self.notify(f"saved — {name}", timeout=2)
             self.action_loadout(chosen=names)
 
-        self._open_overlay(NamePrompt("save loadout as…", placeholder="name"), named)
+        self._open_overlay(NamePrompt(
+            "save loadout as…", placeholder="name",
+            about="Name this set of modes. It is listed at the top of the "
+                  "loadout panel, and space there ticks its modes again."), named)
 
     def action_reload(self) -> None:
         """Re-read themes and plugins from disk without restarting.
@@ -1010,8 +1058,7 @@ class Spektr(App):
             # of a filter box and typing does not filter.
             ("in the loadout: l", [
                 ("↑ ↓", "move"),
-                ("space", "on a mode: pick it in or out"),
-                ("", "on a ★: load that set"),
+                ("space", "picks a mode in or out, or loads a saved ★ set"),
                 ("s", "name what is picked, and keep it"),
                 ("d", "delete the ★ under the cursor"),
                 ("a  n", "pick all, or none"),

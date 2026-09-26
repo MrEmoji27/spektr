@@ -10,6 +10,7 @@ from textual.containers import Vertical
 from textual.widget import Widget
 from textual.widgets import Label, OptionList, Static
 
+from .pickers import fit as _fit
 from .pickers import markup_safe
 
 
@@ -211,7 +212,3 @@ class SettingsPanel(Widget):
             self._on_done = None
             cb()
 
-
-def _fit(text: str, room: int) -> str:
-    """``text`` cut to ``room`` characters, with an ellipsis when it was cut."""
-    return text if len(text) <= room else text[: max(0, room - 1)] + "…"
