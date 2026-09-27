@@ -25,6 +25,7 @@ WAVE_POINTS = 512
 
 TEMPO_MIN_S = 60.0 / 210.0
 TEMPO_MAX_S = 1.0
+BEAT_LOOKBACK = 4
 
 CHROMA_FOLLOW = 0.08
 
@@ -253,6 +254,9 @@ class OnsetDetector:
         self.rise: np.ndarray | None = None
         self.flux = 0.0
         self.low_flux = 0.0
+        self.beat_env = 0.0
+        self._beat_logs: list = []
+        self._beat_peak = 1e-9
         self.tempo_bpm = 0.0
         self.beat_phase = 0.0
 
@@ -276,6 +280,7 @@ class OnsetDetector:
     def feed(self, spectrum: np.ndarray, now: float) -> None:
         """Consume one hop's magnitude spectrum, taken at time ``now``."""
         self._spec_hist.append((now, spectrum.copy()))
+        self._beat_strength(spectrum)
         while self._spec_hist and now - self._spec_hist[0][0] > self.SPEC_HISTORY_S:
             self._spec_hist.pop(0)
 
@@ -398,7 +403,21 @@ class OnsetDetector:
         self._hi = (self._hi + 1) % len(self._hist)
         self._filled = min(self._filled + 1, len(self._hist))
 
-        self.tempo_bpm, self.beat_phase = self._tracker.feed(self.flux, now, self.low_flux)
+        self.tempo_bpm, self.beat_phase = self._tracker.feed(self.beat_env, now, self.low_flux)
+
+    def _beat_strength(self, spectrum: np.ndarray) -> None:
+        """The beat tracker's evidence: log energy's rise over the loudest of the last hops."""
+        logp = 2.0 * np.log(np.maximum(spectrum, 1e-10))
+        logs = self._beat_logs
+        if logs and logs[-1].shape != logp.shape:
+            logs.clear()
+        rise = 0.0
+        if len(logs) == BEAT_LOOKBACK:
+            rise = float(np.maximum(logp - np.max(logs, axis=0), 0.0).mean())
+            logs.pop(0)
+        logs.append(logp)
+        self._beat_peak = max(rise, self._beat_peak * self._peak_decay)
+        self.beat_env = min(1.0, rise / self._beat_peak)
 
     def _plan_sub_bands(self, n: int) -> None:
         """Cut ``n`` bands into the sub-bands named by SUB_SPLITS."""
