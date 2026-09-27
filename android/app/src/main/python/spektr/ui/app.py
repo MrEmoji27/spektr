@@ -26,33 +26,15 @@ from .pickers import (
 from .settings import Setting, SettingsPanel
 from .widget import AudioVisualizer
 
-#: How often shuffle picks a new mode, in seconds — long enough to actually
-#: look at what changed, short enough to read as "shuffling" rather than
-#: "occasionally different".
 SHUFFLE_MODE_SECONDS = 15.0
 
-#: Theme changes once every this-many mode changes, not every tick. The mode
-#: is usually the more interesting axis, and flipping both at once — new
-#: shapes *and* new colours in the same instant — reads as the picture
-#: breaking rather than as a deliberate change.
 SHUFFLE_THEME_EVERY = 3
 
-#: How often to ask the OS what's playing. A media session doesn't change
-#: fast enough to need polling every frame, and each poll is a real IPC round
-#: trip (WinRT or D-Bus) rather than a free local read.
 NOWPLAYING_POLL_SECONDS = 5.0
 
-#: How long the header and footer wait, with no key pressed, before hiding
-#: themselves when the chrome is set to auto. Long enough to read the mode and
-#: theme you just chose, short enough that the picture is soon alone.
 CHROME_IDLE_S = 4.0
 
 
-#: What each key does, in the words the help panel uses. The footer shows a
-#: binding's own label and has room for two words; the help has room to say
-#: what the key actually does. Keyed by action, and only a gloss: a binding
-#: missing here still appears, under its footer label, so the help cannot
-#: drift from the keys that exist (``tests/test_help.py``).
 _KEY_HELP = {
     "cycle_mode": "next mode",
     "cycle_mode(-1)": "previous mode",
@@ -77,14 +59,6 @@ _KEY_HELP = {
 
 
 class Spektr(App):
-    # The screen colour is taken over by the active spektr theme once the
-    # visualiser mounts — see AudioVisualizer._paint_background.
-    # Overlay panels are styled here in App CSS rather than on the widget
-    # classes: in this Textual version a widget's own CSS attribute is not
-    # applied to widgets that are mounted dynamically (after the app starts),
-    # so the panel would render unframed and full-screen. The visualiser sits
-    # on the base layer; the docked panel rides on the overlay layer above it,
-    # leaving the bands visible and repainting behind it.
     CSS = """
     Screen { layers: base overlay; background: #000000; overflow: hidden hidden; }
     /* The visualiser fills whatever it is given and never scrolls: a
@@ -176,16 +150,6 @@ class Spektr(App):
     TITLE = "spektr"
     SUB_TITLE = "system audio, drawn in the terminal"
 
-    # Textual's default ctrl+p command palette is switched off rather than
-    # fixed. Its "Theme" command opens Textual's own theme list — nord,
-    # gruvbox, dracula, monokai, solarized, catppuccin-mocha/latte,
-    # tokyo-night, several of them namesakes of spektr's own audio themes —
-    # unranked and unrelated to the `t` picker's ramp. Picking "nord" there
-    # recolours the header and footer chrome, not a single band, which reads
-    # as the picker being broken rather than as a second, unrelated feature.
-    # spektr already has its own filterable palette (`v` / `t`); a second one
-    # a keystroke away, searching a different list under an identical name,
-    # is a bug waiting to be filed rather than a feature worth keeping.
     ENABLE_COMMAND_PALETTE = False
 
     BINDINGS = [
@@ -196,18 +160,10 @@ class Spektr(App):
         Binding("t", "pick_theme", "Themes"),
         Binding("c", "settings", "Settings"),
         Binding("T", "cycle_theme", "Next theme", show=False),
-        # Off the footer, not off the key. Adding `l` pushed the row past
-        # 80 columns and what fell off the end was `h Help` and `q Quit` —
-        # the two a first-time user cannot afford to lose. This is the
-        # cheapest thing to drop: a display toggle nobody needs in their
-        # first minute, still listed in `h` like every hidden binding.
         Binding("f", "toggle_chrome", "Full screen", show=False),
         Binding("d", "next_source", "Next source", show=False),
         Binding("D", "default_source", "Default output", show=False),
         Binding("r", "reload", "Reload themes + plugins", show=False),
-        # s used to be "show source status" — moved into the settings panel
-        # (see action_settings' source row) since it's now free, and s for
-        # Shuffle is a plainer mnemonic than the a it had before.
         Binding("s", "toggle_shuffle", "Shuffle"),
         Binding("left_square_bracket", "gain(-1)", "Sens -", show=False),
         Binding("right_square_bracket", "gain(1)", "Sens +", show=False),
@@ -228,31 +184,15 @@ class Spektr(App):
         super().__init__()
         self._device = device
         self._allow_mic = allow_mic
-        #: where settings, loadouts, themes, plugins and ascii reels live;
-        #: None means the platform default from palette.config_dir()
         self._config_dir = config_dir
-        # Clamped whatever the source. `config.load` already does it, but an
-        # injected Settings — a test, an embedder —
-        # goes straight into the widget, where an fps of "soon" raises out of
-        # `int()` before anything is on screen. Nothing in a settings object is
-        # worth failing to start over.
         self.settings = (settings or config.load(config_dir)).clamp()
-        #: the picker/settings overlay currently mounted, if any
         self._overlay = None
-        #: the shuffle timer, or None when shuffle is off
         self._shuffle_timer = None
         self._shuffle_count = 0
-        #: The mode shuffle will switch to next, chosen a turn early so the
-        #: widget can have its first frame drawn before it is needed.
         self._shuffle_next: str | None = None
         self._loadouts = loadouts_module.load(config_dir)
-        #: the capture/device status text — what the header falls back to
-        #: when nothing is playing that the OS will report on
         self._capture_status = self.SUB_TITLE
-        #: "Artist — Title" from the OS media session, or None
         self._now_playing: str | None = None
-        #: Last non-empty identity observed by track-timed shuffle. The first
-        #: observation establishes a baseline rather than causing a switch.
         self._shuffle_track: str | None = None
 
     def compose(self) -> ComposeResult:
@@ -276,21 +216,13 @@ class Spektr(App):
             self._set_chrome(False)
         self._rearm_chrome()
         self.viz.on_mode_disabled = self._mode_disabled
-        # give the capture thread a moment, then say what it found
         self.set_timer(1.5, self.action_show_status)
         if self.settings.shuffle:
             self._start_shuffle()
         self.set_interval(NOWPLAYING_POLL_SECONDS, self._poll_now_playing)
 
     def _display(self, screen, renderable) -> None:
-        """Textual's own paint pass, with one addition: tell the visualiser.
-
-        The visualiser writes most of its frames straight to the terminal, so
-        the cells on screen are its own to keep track of. Anything Textual
-        paints — a panel, a notification, a resize — lands on top of them, and
-        the widget has to hear about it: its next frame is then a full one
-        rather than a diff against cells that are no longer there.
-        """
+        """Textual's own paint pass, with one addition: tell the visualiser."""
         super()._display(screen, renderable)
         try:
             self.viz.note_textual_paint()
@@ -298,24 +230,7 @@ class Spektr(App):
             pass
 
     def _ask_for_synchronized_output(self) -> None:
-        """Ask the terminal whether it can present a whole frame at once.
-
-        Textual brackets each repaint in synchronized-output markers
-        (``CSI ?2026h`` / ``?2026l``) only once the terminal has answered the
-        ``CSI ?2026$p`` query saying it supports them — and only its Linux and
-        web drivers send that query. On Windows it was never asked, so every
-        frame went out unbracketed and Windows Terminal, which does support
-        it, painted each one as it arrived. A visualizer rewrites most of the
-        screen every frame, and the terminal showed the top of one frame over
-        the bottom of the last: matched against the frames spektr actually
-        rendered, 95 of 720 captured 60 fps frames at 188x52 were two renders
-        stitched together, which on Tunnel read as breaks in the fastest ring.
-        With the query sent, 13 were.
-
-        The answer is handled by Textual's own parser, so a terminal that does
-        not support the mode simply never replies and nothing changes. Sent
-        only on Windows, where Textual does not already do it.
-        """
+        """Ask the terminal whether it can present a whole frame at once."""
         if sys.platform != "win32":
             return
         driver = getattr(self, "_driver", None)
@@ -339,21 +254,8 @@ class Spektr(App):
         config.save(self.settings, config_dir=self._config_dir)
 
     def _save_settings(self) -> None:
-        """Persist the current settings immediately.
-
-        Called after a mode or theme is committed (and after the settings
-        panel closes), so a preference survives even an abrupt exit that never
-        reaches :meth:`on_unmount`. The unmount save and the atexit handler
-        remain as backstops; this is the one that makes the commit itself
-        durable rather than pending.
-        """
+        """Persist the current settings immediately."""
         config.save(self.settings, config_dir=self._config_dir)
-
-    # ── overlay panels ────────────────────────────────────────────────────────
-    # The pickers/settings are docked overlay widgets on the *same* screen as
-    # the visualiser (see layers in the CSS), so the bands stay visible and
-    # repainting behind them. Mounting is owned by the App; the panel reports
-    # its result through on_done and then removes itself.
 
     def _open_overlay(self, widget, on_done) -> None:
         """Mount a Picker/SettingsPanel and route its completion to on_done."""
@@ -377,11 +279,7 @@ class Spektr(App):
             w.remove()
 
     def check_action(self, action, parameters) -> bool:
-        # While an overlay panel is open it owns the keyboard: the global keys
-        # (cycle, pick, quit, gain, …) must not fire underneath it.
         return self._overlay is None
-
-    # ── modes ────────────────────────────────────────────────────────────────
 
     def action_cycle_mode(self, step: int = 1) -> None:
         self.notify(f"mode — {self.viz.cycle_mode(step)}", timeout=1)
@@ -389,21 +287,10 @@ class Spektr(App):
 
     def action_pick_mode(self) -> None:
         viz = self.viz
-        # Names only. The blurbs are still on every mode and still printed by
-        # the ``--list`` CLI; they are just not shown here. At fifty modes the
-        # picker was a wall of prose — two lines each, the dim line longer than
-        # the name — and scanning it for a mode you already knew the name of
-        # meant reading past a description you did not want. The plugin marker
-        # stays, because that is provenance rather than description: it is the
-        # only place the UI says a mode did not ship with spektr.
         labels = {
             m.name: (f"·{m.plugin}" if m.is_plugin else "")
             for m in mode_registry.listed()
         }
-        # The subcell variants are registered as "(o)" and shown as "(q)"
-        # whenever the cell setting says quadrant — the suffix reports the
-        # geometry being drawn, and that is a setting, not a property of the
-        # mode. Selection still carries the registered name.
         shown = {m.name: mode_registry.label(m.name) for m in mode_registry.listed()}
 
         def done(choice: str | None) -> None:
@@ -425,8 +312,6 @@ class Spektr(App):
             ),
             done,
         )
-
-    # ── themes ───────────────────────────────────────────────────────────────
 
     def action_pick_theme(self) -> None:
         viz = self.viz
@@ -455,31 +340,7 @@ class Spektr(App):
         self._save_settings()
 
     def action_new_theme(self) -> None:
-        """Live theme editor, starting from whatever is on screen.
-
-        Reached from the settings panel's "theme editor" row, not from a key
-        of its own. Everything that configures spektr lives behind ``c``; a
-        second entry point would be one more thing to know about for no gain.
-
-        Colour *selection* rides the same live-preview rule as the nudges.
-        The "swatches" row opens a named-colour picker for whichever slot the
-        colour row is on, and the "hex" row opens a text field that takes
-        ``#rrggbb``, ``#rgb`` or a colour name — both push straight into the
-        draft and repaint the visualiser behind the panel, so you judge a
-        pick the same way you judge a nudge: by watching bars move in it,
-        not by looking at six swatches. Selection replaces the walk; the
-        three nudge rows stay for the fine adjustment after it.
-
-        Four slots, not six. A theme has six, but low/mid/high/accent is what
-        someone who has not read the ramp documentation can pick meaningfully;
-        bg and fg are derived from those until the moment you edit one, which
-        is also what flips the panel into showing them.
-
-        The visibility rule from the audit suite runs live on the draft and
-        surfaces as a warning line rather than as a refusal — the check exists
-        to stop people accidentally making an invisible theme, not to stop them
-        deliberately making a subtle one.
-        """
+        """Live theme editor, starting from whatever is on screen."""
         viz = self.viz
         draft = palette_mod.ThemeDraft(viz.palette.theme, name=viz.theme_name)
         state = {"slot": 0}
@@ -527,8 +388,7 @@ class Spektr(App):
             apply()
 
         def swatches() -> list[tuple[str, str]]:
-            """(hex, label) pairs for the picker: the base theme's own colours
-            first, then the named set, deduped by hex keeping the first label."""
+            """(hex, label) pairs for the picker: the base theme's own colours first, then the named set, deduped by hex keeping the first label."""
             seen: dict[str, str] = {}
             for slot in draft.slots:
                 seen.setdefault(draft.hex_of(slot), f"{draft.name} {slot}")
@@ -642,20 +502,8 @@ class Spektr(App):
         apply()
         show_panel()
 
-    # ── shuffle ──────────────────────────────────────────────────────────────
-    # A screensaver toggle: pick a random mode every SHUFFLE_MODE_SECONDS, and
-    # a random theme every SHUFFLE_THEME_EVERY-th tick. Random rather than the
-    # sequential cycle m/T already do — a fixed rotation through the same list
-    # in the same order is exactly what makes a screensaver feel like a slideshow
-    # instead of a surprise.
-
     def _set_shuffle_scope(self, scope: str) -> None:
-        """Change what shuffle cycles. Does not switch it on — `s` does that.
-
-        Editing a preference should not start something the user did not ask to
-        start, so the timer is left alone. The row says so when shuffle is off,
-        rather than silently doing nothing.
-        """
+        """Change what shuffle cycles."""
         if scope in config.SHUFFLE_SCOPES:
             self.settings.shuffle_scope = scope
             self._save_settings()
@@ -693,17 +541,12 @@ class Spektr(App):
         viz = self.viz
         others = [n for n in viz.mode_names if n != viz.mode_name]
         if viz.eco_active():
-            # In eco, shuffle stops offering the modes this machine cannot
-            # draw at rate. Judged on what they measured here rather than a
-            # fixed list, so it follows the terminal size too: the same
-            # mode is cheap in a small window and expensive fullscreen.
             affordable = [n for n in others if viz.affordable(n)]
             others = affordable or others
         return others
 
     def _pick_shuffle_next(self) -> None:
-        """Choose the next shuffle mode now, and tell the widget, so it is
-        warm by the time the switch comes. See ``AudioVisualizer.expect``."""
+        """Choose the next shuffle mode now, and tell the widget, so it is warm by the time the switch comes."""
         others = self._shuffle_candidates()
         self._shuffle_next = random.choice(others) if others else None
         self.viz.expect(self._shuffle_next)
@@ -716,9 +559,6 @@ class Spektr(App):
             self._shuffle_timer = None
 
     def _shuffle_tick(self) -> None:
-        # a picker or the settings panel open means the user is mid-decision;
-        # yanking the mode out from under them would be exactly the wrong kind
-        # of surprise
         if self._overlay is not None:
             return
 
@@ -729,8 +569,6 @@ class Spektr(App):
         if scope in ("modes", "both"):
             others = self._shuffle_candidates()
             if others:
-                # The pick made a turn ago, if it is still allowed: the roster
-                # or eco may have changed since, and then it is chosen afresh.
                 chosen = self._shuffle_next
                 if chosen not in others:
                     chosen = random.choice(others)
@@ -738,12 +576,6 @@ class Spektr(App):
                 viz.commit_mode()
                 self._pick_shuffle_next()
 
-        # Every tick when themes are the only thing moving, every
-        # SHUFFLE_THEME_EVERY-th when they ride along with the modes. Changing
-        # both on the same tick reads as the picture breaking rather than as a
-        # deliberate change, which is why they are staggered — but that reason
-        # disappears when the mode is holding still, and a theme that changed
-        # only every third tick would look like shuffle had stopped working.
         theme_due = scope == "themes" or (
             scope == "both" and self._shuffle_count % SHUFFLE_THEME_EVERY == 0
         )
@@ -755,21 +587,8 @@ class Spektr(App):
 
         self.notify(f"shuffle — {viz.mode_name} · {viz.palette.name}", timeout=2)
 
-    # ── loadouts ─────────────────────────────────────────────────────────────
-
     def action_loadout(self, chosen=None) -> None:
-        """The one panel for which modes the interface offers.
-
-        Built over the *unfiltered* roster rather than ``viz.mode_names``:
-        that property is already narrowed by the active loadout, so feeding it
-        back in would show only what is currently ticked and there would be no
-        way to add a mode back. Quarantined modes stay out — a mode that
-        crashes is not something to hand someone a tickbox for — and the
-        subcell variants follow ``fine_modes`` as they do everywhere else.
-
-        ``chosen`` overrides what opens ticked, which is how the panel comes
-        back with your picks intact after naming a loadout.
-        """
+        """The one panel for which modes the interface offers."""
         viz = self.viz
         pool = mode_registry.MODES if viz.show_fine else mode_registry.listed()
         offer = [m.name for m in pool if not viz.quarantine.is_disabled(m.name)]
@@ -781,9 +600,6 @@ class Spektr(App):
             loadouts_module.save(self._loadouts, config_dir=self._config_dir)
 
         def done(result) -> None:
-            # None is cancel. Otherwise ("apply"|"save", names), where an
-            # empty list is a real answer meaning "no restriction" — which is
-            # why cancel cannot be represented as one.
             if result is None:
                 return
             what, names = result
@@ -791,16 +607,7 @@ class Spektr(App):
                 self._name_loadout(names)
                 return
             self.settings.loadout = names
-            # config.save directly rather than through a helper: this panel is
-            # the only thing in the file that persists outside the settings
-            # panel's own path, and reaching for a method defined elsewhere in
-            # the class made the loadout depend on it existing.
             config.save(self.settings, config_dir=self._config_dir)
-            # The running mode is left alone even when it falls outside the
-            # new loadout: yanking the picture away is a worse surprise than
-            # a mode that stays until you next move. `cycle_mode` already
-            # handles the current name being absent, so the next `m` steps
-            # into the loadout on its own.
             n = len(viz.mode_names)
             self.notify(
                 f"loadout off — all {n} modes" if not names
@@ -822,18 +629,9 @@ class Spektr(App):
         )
 
     def _name_loadout(self, names: list[str]) -> None:
-        """Ask for a name, then hand the panel back with the picks intact.
-
-        A round trip rather than a prompt inside the panel, because an overlay
-        replaces the one before it — but the user should not be able to tell:
-        they press ``s``, type a name, and are back where they were with
-        everything still ticked, whether they named it or escaped.
-        """
+        """Ask for a name, then hand the panel back with the picks intact."""
         def named(name: str | None) -> None:
             if name:
-                # Everything ticked stores as empty, and a named loadout that
-                # restricts nothing is a trap rather than a feature — there
-                # would be no way to tell it from the ones that do.
                 if not names:
                     self.notify("nothing to save — a loadout needs a narrower "
                                 "pick than every mode", timeout=3)
@@ -846,13 +644,7 @@ class Spektr(App):
         self._open_overlay(NamePrompt("save loadout as…", placeholder="name"), named)
 
     def action_reload(self) -> None:
-        """Re-read themes and plugins from disk without restarting.
-
-        The main reason this exists is authoring: editing a plugin and pressing
-        `r` is a much shorter loop than quitting and relaunching. Note that an
-        edit invalidates the plugin's approval, so a changed file will show up
-        as untrusted until you re-approve it — which is the point.
-        """
+        """Re-read themes and plugins from disk without restarting."""
         from ..plugins import reload_all
 
         viz = self.viz
@@ -870,7 +662,6 @@ class Spektr(App):
         if broken:
             parts.append(f"{len(broken)} failed: {', '.join(broken)}")
 
-        # a mode that vanished with its plugin can't stay selected
         if mode_registry.get(viz.mode_name) is None:
             viz.set_mode("Bars")
 
@@ -879,8 +670,6 @@ class Spektr(App):
             severity="warning" if (stale or broken) else "information",
             timeout=4,
         )
-
-    # ── audio ────────────────────────────────────────────────────────────────
 
     def action_gain(self, direction: int) -> None:
         v = self.viz.nudge_sensitivity(1.35 if direction > 0 else 1 / 1.35)
@@ -901,11 +690,7 @@ class Spektr(App):
         self.set_timer(3.5, self.action_show_status)
 
     def action_default_source(self) -> None:
-        """Back to whatever the OS calls the default output.
-
-        `d` is sticky for the session, so without this, cycling one past the
-        device you wanted means restarting spektr.
-        """
+        """Back to whatever the OS calls the default output."""
         self.viz.reset_capture()
         self.notify("back to the default output…", timeout=2)
         self.set_timer(3.5, self.action_show_status)
@@ -925,13 +710,6 @@ class Spektr(App):
 
         self.notify(f"{status}\n{viz.level}", severity=severity, timeout=7)
 
-    # ── now playing ──────────────────────────────────────────────────────────
-    # spektr taps raw audio — it has no idea what's making the sound, only
-    # that something is. Track metadata comes from the OS media session
-    # instead (see nowplaying.py), polled on a timer rather than pushed,
-    # because neither SMTC nor MPRIS offers spektr a change notification
-    # worth wiring up for a header line.
-
     async def _poll_now_playing(self) -> None:
         track = await nowplaying.current()
         current = str(track) if track else None
@@ -949,35 +727,14 @@ class Spektr(App):
         self._update_subtitle()
 
     def _update_subtitle(self) -> None:
-        # now playing wins when there is one — it's the more interesting fact
-        # once music is actually going: capture status is diagnostic, this is
-        # content
         self.sub_title = self._now_playing or self._capture_status
 
     def action_help(self) -> None:
-        """Every key, and where the files are: generated, never written out.
-
-        The keys come from ``BINDINGS`` and the counts from the registry, so
-        this cannot describe a version of the app that no longer exists. That
-        is not a hypothetical worry: the README drifted twice in a day before
-        anything checked it, and a help screen is read at exactly the moment
-        someone is least able to tell that it is wrong.
-
-        The hidden bindings are included. They are hidden from the footer
-        because it has room for eight, not because they are secret — and the
-        ones you cannot see are the ones a help screen is for.
-        """
+        """Every key, and where the files are: generated, never written out."""
         self._open_overlay(HelpPanel(self._help_sections()), lambda *a: None)
 
     def _help_sections(self) -> list[tuple[str, list[tuple[str, str]]]]:
-        """The help panel's contents, split out so a test can parse them.
-
-        These are Textual markup strings by the time the panel is done with
-        them, and markup that does not parse takes the app down from inside
-        the compositor rather than merely looking wrong — see
-        ``pickers.markup_safe``. A test can only catch that if it can get at
-        the rows without mounting an app, which is what this is for.
-        """
+        """The help panel's contents, split out so a test can parse them."""
         viz = self.viz
         s = self.settings
         listed = len(mode_registry.listed())
@@ -996,18 +753,12 @@ class Spektr(App):
                 for b in self.BINDINGS
                 if b.description
             ]),
-            # Everything below the generated key list exists because a key
-            # and its one-line description do not tell you what the thing
-            # *is*. "Loadout" is not an explanation of a loadout.
             ("in a picker: v, t", [
                 ("↑ ↓", "move, and it previews as you go"),
                 ("type", "filter the list"),
                 ("enter", "keep it"),
                 ("esc", "cancel, and what you had comes back"),
             ]),
-            # The loadout panel does not follow the rules above: it picks a
-            # set rather than one thing, so the list holds the cursor instead
-            # of a filter box and typing does not filter.
             ("in the loadout: l", [
                 ("↑ ↓", "move"),
                 ("space", "on a mode: pick it in or out"),
@@ -1024,9 +775,6 @@ class Spektr(App):
                 ("← →", "change it, and it applies at once"),
                 ("esc", "close"),
             ]),
-            # Short lines on purpose. A long one wraps with no hanging
-            # indent and stops reading as a list, and someone opening the
-            # help is already lost, so this is the worst place to be wordy.
             ("what these mean", [
                 ("loadout", "which modes v, m and shuffle offer you."),
                 ("", "pick a few and the rest stop turning up."),
@@ -1060,10 +808,6 @@ class Spektr(App):
                 ("theme", viz.palette.name),
                 ("source", viz.status),
                 ("modes", f"{listed} offered, {opt_in} more with subcell modes on"),
-                # What the cycle keys and shuffle will actually move through,
-                # which is the question "why is `m` only giving me four modes"
-                # and the loadout is the answer nobody would think to look
-                # for unless the help says it is there.
                 ("loadout", (f"{len(viz.mode_names)} of them"
                              if s.loadout else "off, so all of them")),
                 ("saved", (", ".join(self._loadouts) if self._loadouts
@@ -1091,12 +835,7 @@ class Spektr(App):
         return sections
 
     def action_settings(self) -> None:
-        """The live settings panel.
-
-        Sensitivity and gate are here as well as on their keys, because a
-        keybinding you have to remember is not a discoverable setting — and
-        seeing the current value is half of knowing which way to nudge it.
-        """
+        """The live settings panel."""
         rows, values = self._settings_rows(self.viz, self.settings)
         self._open_overlay(SettingsPanel(rows, values), self._save_settings)
 
@@ -1109,23 +848,7 @@ class Spektr(App):
         return value
 
     def _settings_rows(self, viz, s) -> "tuple[list[Setting], dict]":
-        """Build the panel's rows and the values they open on.
-
-        Split out of :meth:`action_settings` so the shape of the panel can be
-        checked without a running app, because two invariants decide whether
-        it opens at all and neither is visible from any one row:
-
-        * a row needs either a ``live`` callback or an entry in ``values`` —
-          :meth:`SettingsPanel._row_text` subscripts ``values`` directly, so a
-          row with neither raises ``KeyError`` the moment the panel opens;
-        * a row needs either a ``step`` callback or a non-empty ``choices`` —
-          :meth:`Setting.index_of` falls back to ``min(choices)`` for a numeric
-          value, and ``min`` of an empty list raises.
-
-        Both hold today by construction, which is exactly the kind of thing
-        that stops holding when someone adds a row. tests/test_settings.py
-        asserts them over the whole list, in every mode that changes it.
-        """
+        """Build the panel's rows and the values they open on."""
 
         def show_bands(v):
             return (
@@ -1135,9 +858,6 @@ class Spektr(App):
             )
 
         def show_shuffle(v):
-            # Says when the setting is inert. Changing a scope while shuffle is
-            # off does nothing visible, and a row that looks like it did
-            # something is worse than one that admits it did not.
             return f"{v}" if s.shuffle else f"{v} (off)"
 
         def show_shuffle_timing(v):
@@ -1148,8 +868,6 @@ class Spektr(App):
             return "" if s.shuffle else " Shuffle is off: press s to turn it on."
 
         def source_now() -> str:
-            # the capture thread says "listening — <device>"; the row wants
-            # the device, and the rest of the app reads the status as it is
             status = viz.status
             return status.split(" — ", 1)[1] if status.startswith("listening — ") else status
 
@@ -1170,10 +888,6 @@ class Spektr(App):
                     "so this only changes how smooth it looks.")
             if s.fps != config.FPS_UNLIMITED:
                 return text + " Unlimited follows your display, if you have power to spare."
-            # Say what was actually detected, not just the resolved rate. A
-            # probe that silently guessed wrong and a probe that failed and
-            # fell back both produce a number; only one of them is worth
-            # reporting, and the user cannot tell which from the number alone.
             got, detected = viz.unlimited_info()
             if detected is None:
                 return text + f" Unlimited is experimental. Your display's rate is unknown, so it runs at {got}."
@@ -1294,10 +1008,6 @@ class Spektr(App):
                 "Easier on an older machine: 30 fps, fewer bars, and shuffle "
                 "keeps away from the heaviest modes.",
             ),
-            # Not a choice: a readout. How much spektr keeps in memory is
-            # already decided (five modes at most, see
-            # AudioVisualizer._mode_window), and a row that says so, live,
-            # answers the question before anyone has to ask it.
             Setting(
                 "memory",
                 "mode memory",
@@ -1319,13 +1029,6 @@ class Spektr(App):
                 "The shape of the small blocks the sharper modes draw with: "
                 "octants give rounder edges, quadrants blockier ones.",
             ),
-            # An action row, not a value. It lives here because the editor is
-            # otherwise only reachable from a keybinding nobody has been told
-            # about — and "a keybinding you have to remember is not a
-            # discoverable setting" is the reason this whole panel exists.
-            # Deferred to after the refresh because opening the editor removes
-            # this panel, and doing that from inside its own key handler is
-            # asking for trouble.
             Setting(
                 "theme_editor",
                 "theme editor",
@@ -1337,14 +1040,6 @@ class Spektr(App):
                 note="Build a theme of your own from four colours, with the "
                 "picture changing as you pick them.",
             ),
-            # No fixed choices to step through and nothing to read out of
-            # values — the audio source is whatever the capture thread
-            # currently holds, which changes on its own schedule as the new
-            # device settles. step/live are exactly the escape hatch Setting
-            # documents itself: right reuses next_source's cycle, left
-            # reuses default_source's reset, and the row polls the live
-            # status (see SettingsPanel.on_mount) rather than reading a
-            # snapshot taken when the key was pressed.
             Setting(
                 "source",
                 "source",
@@ -1355,13 +1050,6 @@ class Spektr(App):
             ),
         ]
         values = {
-            # The *requested* rate, not viz._target_fps, which is the resolved
-            # one: with unlimited selected that is a concrete 144, which
-            # matches the literal 144 stop in FPS_CHOICES, so the row opened
-            # reading "144 fps" and stepping away from it silently converted
-            # the preference from "unlimited" into a fixed rate. Adaptive
-            # pacing never writes settings.fps, so this stays what was asked
-            # for even while the pacer is throttling.
             "fps": s.fps,
             "bands": s.bands,
             "motion": s.motion,
@@ -1381,8 +1069,6 @@ class Spektr(App):
 
     def action_show_perf(self) -> None:
         self.notify(f"{self.viz.perf}\n{self.viz.level}", timeout=4)
-
-    # ── chrome ───────────────────────────────────────────────────────────────
 
     def _set_chrome_mode(self, mode: str) -> str:
         """Take the three-way choice and apply it at once."""
@@ -1415,12 +1101,7 @@ class Spektr(App):
         self._rearm_chrome()
 
     async def on_event(self, event) -> None:
-        """Wake the chrome on any key, before bindings get a say.
-
-        ``on_key`` is not enough: a key with a binding is handled where the
-        binding lives, and the message handler here never runs. This sees the
-        event on its way in, whatever happens to it afterwards.
-        """
+        """Wake the chrome on any key, before bindings get a say."""
         if isinstance(event, events.Key):
             self._wake_chrome()
         await super().on_event(event)
@@ -1435,17 +1116,7 @@ class Spektr(App):
         self._set_chrome(not self.settings.chrome)
 
     def _set_fine_modes(self, on: bool) -> None:
-        """Put the subcell variants on the menu, or take them off again.
-
-        Nothing about the modes changes — they are registered either way, and
-        selectable by name either way. This is only whether the picker, the
-        cycle keys and shuffle offer them.
-
-        Turning it *off* while one is showing leaves it showing: the mode is
-        still perfectly good, and yanking the picture out from under someone
-        because a menu setting changed would be the wrong reading of what this
-        does. It simply stops being offered next time.
-        """
+        """Put the subcell variants on the menu, or take them off again."""
         self.settings.fine_modes = bool(on)
         self.viz.show_fine = bool(on)
         self._save_settings()

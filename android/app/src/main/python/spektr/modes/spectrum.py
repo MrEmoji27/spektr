@@ -98,13 +98,12 @@ def mirror(ctx: Ctx):
     half = h // 2
     levels = spread(ctx.display_bands(), w)
 
-    top = blocks_from_levels(levels, half)            # (half, w), row 0 = top
-    bottom = blocks_from_levels(levels, h - half)     # grows upward…
-    bottom = bottom[::-1]                             # …so flip it to grow down
+    top = blocks_from_levels(levels, half)
+    bottom = blocks_from_levels(levels, h - half)
+    bottom = bottom[::-1]
 
     codes = np.concatenate((top, bottom), axis=0)
 
-    # hottest at the centre, cooling outward
     dist = np.abs(np.arange(h) - (h - 1) / 2.0) / max(1.0, (h - 1) / 2.0)
     cidx = np.repeat(ctx.ramp(1.0 - dist)[:, None], w, axis=1)
     return codes, cidx
@@ -112,13 +111,7 @@ def mirror(ctx: Ctx):
 
 @mode("Readout", blurb="scrolling numeric ticker, band levels as plain digits")
 def readout(ctx: Ctx):
-    """Every level as text, not as a shape.
-
-    Every other mode in this file is a block height in disguise — fractional
-    blocks, chunky bricks, LED segments, a mirrored pair. This is the only
-    one with no bar at all: the numbers scroll past like a ticker tape, and
-    the only shape on screen at any instant is whatever the digits say.
-    """
+    """Every level as text, not as a shape."""
     w, h = ctx.w, ctx.h
     if w < 20 or h < 2:
         return empty(w, h)
@@ -126,8 +119,6 @@ def readout(ctx: Ctx):
     n = min(24, max(4, ctx.n_display))
     lv = ctx.display_bands(n)
 
-    # one "lap" of the tape: each band as a fixed-width "NN:LL " field, so the
-    # character-to-band mapping is exact regardless of what the numbers say
     fields = [f"{i:02d}:{min(99, int(round(float(l) * 99))):02d} " for i, l in enumerate(lv)]
     unit = "".join(fields)
     unit_len = len(unit)
@@ -137,14 +128,13 @@ def readout(ctx: Ctx):
         [np.full(len(f), i, dtype=np.int32) for i, f in enumerate(fields)]
     )
 
-    # repeated enough times to cover one row plus the largest scroll offset
     reps = w // unit_len + 4
     tape = unit * reps
     tape_band = np.tile(band_of_char, reps)
     tape_len = len(tape)
 
     acc = ctx.scratch("readout", lambda: {"v": 0.0})
-    speed = unit_len * (0.55 + ctx.energy * 1.1)   # characters/second
+    speed = unit_len * (0.55 + ctx.energy * 1.1)
     acc["v"] = (acc["v"] + speed * ctx.dt) % tape_len
     base = int(acc["v"])
 
@@ -153,8 +143,6 @@ def readout(ctx: Ctx):
 
     rows = np.arange(h)[:, None]
     cols = np.arange(w)[None, :]
-    # each row starts at a different phase into the same tape, so it reads as
-    # a wall of independent readouts rather than one line repeated downward
     idx = (base + rows * 7 + cols) % tape_len
 
     codes = lut[idx]
@@ -164,12 +152,7 @@ def readout(ctx: Ctx):
 
 @mode("Stereo", group="stereo", blurb="per-band L/R meters, mirrored from centre")
 def stereo(ctx: Ctx):
-    """cliamp's stereo meters, done as a mirrored pair.
-
-    Each row is one band: the left channel grows leftward from the centre
-    column, the right channel grows rightward. LED gutters every third column
-    keep it reading as segments rather than a solid slab.
-    """
+    """cliamp's stereo meters, done as a mirrored pair."""
     h, w = ctx.h, ctx.w
     if w < 8 or h < 2:
         return empty(w, h)
@@ -177,7 +160,7 @@ def stereo(ctx: Ctx):
     from ..analysis import resample_bands
 
     n = min(h, 24)
-    left = resample_bands(ctx.bands_l, n)[::-1]     # low frequencies at the bottom
+    left = resample_bands(ctx.bands_l, n)[::-1]
     right = resample_bands(ctx.bands_r, n)[::-1]
 
     codes, cidx = empty(w, h)
@@ -185,18 +168,14 @@ def stereo(ctx: Ctx):
     span_l = mid
     span_r = w - mid - 1
 
-    # one band per row, centred vertically if the widget is taller than n
     top_pad = max(0, (h - n) // 2)
     rows = min(n, h - top_pad)
     xs = np.arange(w)
     gutter = (np.abs(xs - mid) % 3) == 2
 
-    # colour by distance from centre: quiet is cool, loud is hot. Identical for
-    # every row, so it's computed once rather than per band.
     heat = ctx.ramp(np.abs(xs - mid) / max(1.0, max(span_l, span_r)))
     cidx[top_pad : top_pad + rows] = heat
 
-    # solve the whole block at once: how far from the centre each row reaches
     lit_l = (np.rint(left[:rows] * span_l).astype(np.int32))[:, None]
     lit_r = (np.rint(right[:rows] * span_r).astype(np.int32))[:, None]
     left_side = (xs[None, :] >= mid - lit_l) & (xs[None, :] < mid)

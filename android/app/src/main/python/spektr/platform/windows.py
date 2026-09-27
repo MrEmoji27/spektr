@@ -5,13 +5,7 @@ from .nowplaying import Track
 
 
 def _windows_hz() -> float | None:
-    """``EnumDisplaySettingsW`` over every attached display.
-
-    ``dmDisplayFrequency`` is an integer field, so 59.94 Hz panels report 59 or
-    60 — close enough for a frame cap. It also reports 0 or 1 to mean "whatever
-    the hardware default is" on some drivers, which is why those are rejected
-    below rather than taken literally.
-    """
+    """``EnumDisplaySettingsW`` over every attached display."""
     try:
         import ctypes
         from ctypes import wintypes
@@ -81,8 +75,8 @@ def _windows_hz() -> float | None:
         ]
         user32.EnumDisplayDevicesW.restype = wintypes.BOOL
 
-        current = ctypes.c_ulong(-1).value      # ENUM_CURRENT_SETTINGS
-        attached = 0x00000001                   # DISPLAY_DEVICE_ACTIVE
+        current = ctypes.c_ulong(-1).value
+        attached = 0x00000001
 
         best = 0.0
         i = 0
@@ -98,7 +92,7 @@ def _windows_hz() -> float | None:
                     best = max(best, float(dm.dmDisplayFrequency))
             i += 1
 
-        if best <= 1.0:   # 0 and 1 both mean "driver default", not a real rate
+        if best <= 1.0:
             dm = DEVMODEW()
             dm.dmSize = ctypes.sizeof(DEVMODEW)
             if user32.EnumDisplaySettingsW(None, current, ctypes.byref(dm)):
@@ -109,8 +103,7 @@ def _windows_hz() -> float | None:
 
 
 async def _windows() -> Track | None:
-    """System Media Transport Controls — what the lock screen's media
-    overlay and the keyboard's play/pause key already talk to."""
+    """System Media Transport Controls — what the lock screen's media overlay and the keyboard's play/pause key already talk to."""
     try:
         from winrt.windows.media.control import (
             GlobalSystemMediaTransportControlsSessionManager as SessionManager,
