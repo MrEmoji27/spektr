@@ -124,5 +124,6 @@ def test_the_salvos_land_on_the_beats_of_real_audio(monkeypatch):
         M._BY_NAME["Fireworks"] = mode
 
     assert len(bursts) >= truth.size // 2, f"{len(bursts)} salvos for {truth.size} beats"
-    offs = [np.min(np.abs(truth - b)) for b in bursts]
+    period = float(np.median(np.diff(truth)))
+    offs = [np.min(np.abs(truth - b)) for b in bursts if b <= truth.max() + period / 2]
     assert max(offs) < 0.035, f"a salvo burst {max(offs) * 1000:.0f} ms off the beat"

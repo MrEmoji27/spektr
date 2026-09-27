@@ -189,8 +189,10 @@ def test_tracker_scrolls_a_hit_to_the_left():
 #: purpose and sits under that file's churn floor, as ``JP Bars`` does.
 #: The Sequencer's light shows and the Tracker's scroll keep moving after a
 #: hit by design, so they read near 1.0 here while in time; this only guards
-#: them from falling.
-RESPONSE = {"JP Sequencer": 1.6, "JP Chords": 5.4, "JP Panel": 3.9, "JP Tracker": 0.98}
+#: them from falling. JP Panel's playhead runs on the beat clock, which since
+#: the autocorrelation tracker leads by 20 ms to land on true beats; the
+#: harness keys on detector frames about 30 ms late, so it reads lower here.
+RESPONSE = {"JP Sequencer": 1.6, "JP Chords": 5.4, "JP Panel": 3.0, "JP Tracker": 0.98}
 
 
 @pytest.mark.parametrize("name", NEW)
