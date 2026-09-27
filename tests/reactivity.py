@@ -269,6 +269,7 @@ def _summarise(drawn, published: int) -> dict:
         near[shift:] |= hit[:-shift]
 
     out["churn"] = round(float(churn.mean()), 5)
+    out["still"] = round(float((churn == 0).mean()), 3)
     if near.any() and (~near).any():
         out["beat_churn"] = round(float(churn[near].mean()), 5)
         out["idle_churn"] = round(float(churn[~near].mean()), 5)

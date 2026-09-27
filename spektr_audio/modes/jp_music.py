@@ -87,7 +87,8 @@ _SHOW_SPEED = 12.0
 
 _SHOWS = 16
 
-_SHOW_REACH = {"ring": 5.5, "square": 4.5, "cross": 8.0, "x": 8.0, "wipe": 15.0}
+_SHOW_REACH = {"ring": 5.5, "square": 4.5, "cross": 8.0, "x": 8.0, "wipe": 15.0, "burst": 4.5}
+_NO_DIAGONALS = {"x": "burst", "wipe": "sweep"}
 
 _DOUBLE_AT = 0.85
 _DOUBLE_S = 0.1
@@ -101,9 +102,15 @@ _CORNERS = ((0, 0), (0, _PADS - 1), (_PADS - 1, _PADS - 1), (_PADS - 1, 0))
 
 _RING_OF = np.minimum(_FROM_CENTRE.astype(int), 3)
 _AMBIENT = 0.45
+_BACKSTOP_GAP = 0.15
+_BACKSTOP_MERGE = 0.12
+_BACKSTOP_AMP = 0.5
+_FLUX_HIT = 0.45
+_FLUX_GAP = 0.09
+_BREATH = 0.5
 
 
-def _pad_geometry(n_r: int, n_c: int) -> dict:
+def _pad_geometry(n_r: int, n_c: int, diagonals: bool = True) -> dict:
     """Distances and layout for an ``n_r`` by ``n_c`` pad grid."""
     gr, gc = np.mgrid[0:n_r, 0:n_c]
     mr, mc = (n_r - 1) / 2, (n_c - 1) / 2
@@ -113,7 +120,8 @@ def _pad_geometry(n_r: int, n_c: int) -> dict:
         "rows": n_r, "cols": n_c, "r": gr, "c": gc, "centre": centre,
         "square": np.maximum(np.abs(gr - mr), np.abs(gc - mc)),
         "ring_of": np.minimum((centre * scale).astype(int), 3),
-        "reach": {k: v / scale for k, v in _SHOW_REACH.items()},
+        "reach": {**{k: v / scale for k, v in _SHOW_REACH.items()}, "sweep": float(n_c)},
+        "swap": {} if diagonals else _NO_DIAGONALS,
         "corners": ((0, 0), (0, n_c - 1), (n_r - 1, n_c - 1), (n_r - 1, 0)),
     }
 
@@ -127,6 +135,10 @@ def _show_front(kind: str, r: int, c: int, reach: float, geo: dict) -> np.ndarra
     dr, dc = np.abs(geo["r"] - r), np.abs(geo["c"] - c)
     if kind == "cross":
         return ((dr == 0) | (dc == 0)) & (np.maximum(dr, dc) <= reach)
+    if kind == "burst":
+        return np.abs(np.maximum(dr, dc) - reach) < 0.5
+    if kind == "sweep":
+        return np.abs(dc - reach) < 0.5
     if kind == "x":
         return (dr == dc) & (dr <= reach)
     return np.abs((dr + dc) - reach) < 0.75
@@ -140,6 +152,8 @@ def _pads_state(geo: dict, seed: int) -> dict:
         "glow": np.zeros(shape), "heat": np.zeros(shape),
         "shows": [], "rng": np.random.default_rng(seed), "snares": 0, "wipes": 0,
         "last": 0.0, "count": 0, "last_beat": 0.0, "idle": 0.0,
+        "hit_t": -9.0, "backstop_t": -9.0, "flux_t": -9.0, "beat_prev": 0.0,
+        "flux_prev": 0.0, "beats": 0,
     }
 
 
@@ -162,12 +176,15 @@ def _pads_step(ctx: Ctx, st: dict, geo: dict) -> tuple:
     def launch(kind, r, c, amp, h, delay=0.0):
         if len(st["shows"]) >= _SHOWS:
             st["shows"].pop(0)
-        st["shows"].append((kind, r, c, ctx.t + delay, amp, h))
+        st["shows"].append((geo["swap"].get(kind, kind), r, c, ctx.t + delay, amp, h))
 
+    heats = dict(_ROWS)
+    merged = ctx.onsets and ctx.t - st["backstop_t"] < _BACKSTOP_MERGE
     if ctx.onsets:
+        st["hit_t"] = ctx.t
+    if ctx.onsets and not merged:
         amp = 0.55 + 0.45 * min(1.0, float(ctx.onset_strength))
         hit = named(ctx.drums or {})
-        heats = dict(_ROWS)
         for name in hit or ["?"]:
             h = heats.get(name, 0.8)
             if name == "hat":
@@ -194,6 +211,37 @@ def _pads_step(ctx: Ctx, st: dict, geo: dict) -> tuple:
                 launch(kind, r, c, amp * 0.8, h, _DOUBLE_S)
     if beating and not ctx.silent and phase < before - 0.5:
         launch("square", 0, 0, 1.0, 1.0)
+
+    wrapped = ctx.tempo_bpm > 0.0 and ctx.beat_phase < st["beat_prev"] - 0.5
+    st["beat_prev"] = ctx.beat_phase
+    if wrapped and not ctx.silent and ctx.t - st["hit_t"] > _BACKSTOP_GAP:
+        st["beats"] += 1
+        amp = _BACKSTOP_AMP + 0.3 * min(1.0, 2.0 * float(ctx.energy))
+        count = ctx.beat_in_bar if ctx.beat_in_bar is not None else st["beats"]
+        if count % 2:
+            launch("ring", 0, 0, amp, heats["kick"])
+        else:
+            r, c = int(rng.integers(0, n_r)), int(rng.integers(0, n_c))
+            launch(("cross", "x")[st["snares"] % 2], r, c, amp, heats["snare"])
+            st["snares"] += 1
+        st["backstop_t"] = ctx.t
+
+    flux = float(ctx.flux)
+    quiet_for = ctx.t - max(st["hit_t"], st["backstop_t"], st["flux_t"])
+    if (not ctx.onsets and flux > _FLUX_HIT and flux > 1.4 * st["flux_prev"]
+            and quiet_for > _FLUX_GAP):
+        mask = np.zeros((n_r, n_c), bool)
+        mask.flat[rng.choice(n_r * n_c, min(n_r * n_c, 1 + int(2 * flux)), replace=False)] = True
+        paint(mask, 0.35 + 0.4 * flux, heats["hat"])
+        st["flux_t"] = ctx.t
+    st["flux_prev"] = flux
+
+    if not ctx.silent:
+        rings = np.array([ctx.range(k / 4, (k + 1) / 4) for k in range(4)])
+        breath = rings[geo["ring_of"]] * _BREATH
+        up = breath > glow
+        glow[up] = breath[up]
+        heat[up] = 0.25 + 0.35 * breath[up]
 
     alive = []
     for show in st["shows"]:
@@ -700,7 +748,7 @@ def _tiles(n: int, size: int, gap: int) -> tuple[np.ndarray, int]:
 def _wall_layout(rows: int, cols: int) -> dict:
     tr, n_r = _tiles(rows, _TILE_H, 2)
     tc, n_c = _tiles(cols, _TILE_W, 1)
-    geo = _pad_geometry(n_r, n_c)
+    geo = _pad_geometry(n_r, n_c, diagonals=False)
     inner_r = np.where(tr >= 0, (np.arange(rows) - np.argmax(tr >= 0)) % (_TILE_H + 2), -1)
     return {"geo": geo, "tr": tr, "tc": tc, "inner_r": inner_r,
             "panel": (tr >= 0)[:, None] & (tc >= 0)[None, :]}

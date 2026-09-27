@@ -394,3 +394,31 @@ a cell's top LED is lit and its bottom one is not, both are drawn lit.
 
 Desktop-only for now (`modes.DESKTOP_ONLY`): the Android font has no octant
 glyphs, and new modes stay off Android until the user picks them.
+## Pad engine reactivity layers (2026-09-27)
+
+The pads used to light only when the onset detector fired a hit. On real
+music it misses a lot (30 s of RWC r012, about 100 beats: 14 hits), so the
+Sequencer sat completely still for 15-42% of frames. `_pads_step` now adds,
+for both JP Sequencer and JP LED Wall:
+
+1. **Beat backstop.** On every tracked beat (`ctx.beat_phase` wraps) with no
+   detected hit in the last `_BACKSTOP_GAP` (0.15 s), a softer show plays
+   (`_BACKSTOP_AMP` + loudness): a ring on odd beats, a cross on even ones
+   (`beat_in_bar` when known, else a running count). A detected hit within
+   `_BACKSTOP_MERGE` (0.12 s) after a backstop show is the same beat, so it
+   does not launch a second show.
+2. **Flux hits.** A sharp rise in `ctx.flux` (above `_FLUX_HIT`, 1.4x the last
+   frame) the detector did not count sparkles one to three pads, at most once
+   per `_FLUX_GAP` (0.09 s).
+3. **Breathing.** Each pad's glow is raised to its spectrum ring's level times
+   `_BREATH` (0.5), cool-coloured, so pads rise and fall with the music between
+   shows. Skipped when the input is silent.
+
+Measured on 30 s of three RWC songs, frames where nothing moves: Sequencer
+15-42% -> 2-4%, LED Wall 4-7% -> 0.6-1%.
+
+The LED wall uses no diagonal shows (`_pad_geometry(..., diagonals=False)`,
+`_NO_DIAGONALS`): on its wide, short tile grid the snare's X and the corner
+wipe read as long slashes across everything. The X becomes a `burst` (a square
+outline growing from where it lands) and the wipe a `sweep` (a full-height
+column running across from the left or right edge).

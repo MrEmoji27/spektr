@@ -95,8 +95,8 @@ def test_the_bar_opens_with_a_square():
 
 def test_a_kick_rings_out_from_the_centre():
     st: dict = {}
-    draw("JP Sequencer", st, drums=KICK, **HIT, **BAR)
-    draw("JP Sequencer", st, t=0.1, **BAR)
+    draw("JP Sequencer", st, level=0.0, drums=KICK, **HIT, **BAR)
+    draw("JP Sequencer", st, t=0.1, level=0.0, **BAR)
     glow = _state(st, "jp_pads")["glow"]
     assert glow[3:5, 3:5].max() > 0.2, "the ring has not left the centre"
     assert glow[0, 0] == 0.0 and glow[7, 7] == 0.0, "the ring is at the corners already"
@@ -111,10 +111,17 @@ def test_a_hat_blinks_a_few_pads_at_once():
 
 def test_the_grid_goes_dark_between_hits():
     st: dict = {}
-    draw("JP Sequencer", st, drums=SNARE, **HIT, **BAR)
+    draw("JP Sequencer", st, level=0.0, drums=SNARE, **HIT, **BAR)
     for i in range(1, 90):
-        draw("JP Sequencer", st, t=i / 60, **BAR)
+        draw("JP Sequencer", st, t=i / 60, level=0.0, **BAR)
     assert _state(st, "jp_pads")["glow"].max() < 0.02
+
+
+def test_the_pads_breathe_with_the_music_between_hits():
+    st: dict = {}
+    for i in range(30):
+        draw("JP Sequencer", st, t=i / 60, level=0.6, **BAR)
+    assert _state(st, "jp_pads")["glow"].min() > 0.2
 
 
 def _lamps(codes):
@@ -192,7 +199,11 @@ def test_tracker_scrolls_a_hit_to_the_left():
 #: them from falling. JP Panel's playhead runs on the beat clock, which since
 #: the autocorrelation tracker leads by 20 ms to land on true beats; the
 #: harness keys on detector frames about 30 ms late, so it reads lower here.
-RESPONSE = {"JP Sequencer": 1.6, "JP Chords": 5.4, "JP Panel": 3.0, "JP Tracker": 0.98}
+#: The Sequencer also plays beats the detector missed and breathes with the
+#: spectrum between hits, so its motion is spread over more frames.
+#: The Sequencer also plays beats the detector missed and breathes with the
+#: spectrum between hits, so its motion is spread over more frames.
+RESPONSE = {"JP Sequencer": 1.25, "JP Chords": 5.4, "JP Panel": 3.0, "JP Tracker": 0.98}
 
 
 @pytest.mark.parametrize("name", NEW)
