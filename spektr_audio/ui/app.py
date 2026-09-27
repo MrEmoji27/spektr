@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 import sys
+import time
 
 from textual import events
 from textual.app import App, ComposeResult
@@ -14,6 +15,7 @@ from .. import __version__, config, nowplaying
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
+from .barcue import BarCue
 from .pickers import (
     ColourPicker,
     HelpPanel,
@@ -210,6 +212,8 @@ class Spektr(App):
         self.settings = (settings or config.load(config_dir)).clamp()
         self._overlay = None
         self._shuffle_timer = None
+        self._cue = BarCue()
+        self._cue_poll = None
         self._shuffle_count = 0
         self._shuffle_next: str | None = None
         self._loadouts = loadouts_module.load(config_dir)
@@ -602,11 +606,29 @@ class Spektr(App):
         if self._shuffle_timer is not None:
             self._shuffle_timer.stop()
             self._shuffle_timer = None
+        self._stop_cue()
+
+    def _stop_cue(self) -> None:
+        if self._cue_poll is not None:
+            self._cue_poll.stop()
+            self._cue_poll = None
 
     def _shuffle_tick(self) -> None:
         if self._overlay is not None:
             return
+        if self.settings.shuffle_timing == "bar":
+            if self._cue_poll is None:
+                self._cue.arm(time.monotonic())
+                self._cue_poll = self.set_interval(1 / 240, self._shuffle_cue)
+            return
+        self._shuffle_now()
 
+    def _shuffle_cue(self) -> None:
+        if self._overlay is None and self._cue.ready(self.viz.analyser.frame, time.monotonic()):
+            self._stop_cue()
+            self._shuffle_now()
+
+    def _shuffle_now(self) -> None:
         viz = self.viz
         scope = self.settings.shuffle_scope
         self._shuffle_count += 1
@@ -910,7 +932,8 @@ class Spektr(App):
             return f"{v}" if s.shuffle else f"{v} (off)"
 
         def show_shuffle_timing(v):
-            label = "each new song" if v == "track" else f"every {int(SHUFFLE_MODE_SECONDS)} s"
+            every = f"every {int(SHUFFLE_MODE_SECONDS)} s"
+            label = {"track": "each new song", "bar": f"{every}, on the bar"}.get(v, every)
             return label if s.shuffle else f"{label} (off)"
 
         def shuffle_off() -> str:
@@ -1012,7 +1035,8 @@ class Spektr(App):
                 show_shuffle_timing,
                 self._set_shuffle_timing,
                 lambda: (
-                    "When shuffle moves on: on a timer, or on each new song. New songs "
+                    "When shuffle moves on: on a timer, on a timer but waiting for the "
+                    "next bar to start, or on each new song. New songs "
                     + ("are read from your system's now-playing service."
                        if nowplaying.available()
                        else "need a now-playing service, which this system does not have.")

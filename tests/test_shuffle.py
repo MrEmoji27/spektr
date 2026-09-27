@@ -35,6 +35,27 @@ def test_shuffle_requests_a_dissolve(monkeypatch, tmp_path):
     asyncio.run(run())
 
 
+def test_bar_timing_waits_for_the_bar_then_switches(monkeypatch, tmp_path):
+    async def run() -> None:
+        app = Spektr(
+            settings=config.Settings(shuffle_scope="modes", shuffle_timing="bar", fps=15),
+            config_dir=tmp_path,
+        )
+        app.notify = lambda *a, **k: None  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)):
+            calls = []
+            monkeypatch.setattr(app.viz, "set_mode", lambda name, **k: calls.append(name))
+            monkeypatch.setattr("spektr_audio.ui.app.random.choice", lambda choices: choices[0])
+            monkeypatch.setattr(app._cue, "ready", lambda frame, now: False)
+            app._shuffle_tick()
+            assert not calls and app._cue_poll is not None
+            monkeypatch.setattr(app._cue, "ready", lambda frame, now: True)
+            app._shuffle_cue()
+            assert calls and app._cue_poll is None
+
+    asyncio.run(run())
+
+
 def test_manual_mode_switches_morph_too(tmp_path):
     """Only shuffle used to morph. Every switch a person makes does now.
 

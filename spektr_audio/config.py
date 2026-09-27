@@ -32,7 +32,7 @@ ECO_DEFAULT = "off"
 ECO_FPS = 30
 ECO_BANDS = 12
 
-SHUFFLE_TIMINGS = ("timer", "track")
+SHUFFLE_TIMINGS = ("timer", "bar", "track")
 SHUFFLE_TIMING_DEFAULT = "timer"
 
 FPS_CHOICES = (24, 30, 36, 48, 56, 60, 72, 90, 120, 144, FPS_UNLIMITED)
