@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr import config  # noqa: E402
+from spektr_audio import config  # noqa: E402
 
 
 def _write(folder: Path, data: dict) -> None:
@@ -49,8 +49,8 @@ import shutil  # noqa: E402
 
 import pytest  # noqa: E402
 
-import spektr.modes as registry  # noqa: E402
-from spektr import loadouts, palette, plugins  # noqa: E402
+import spektr_audio.modes as registry  # noqa: E402
+from spektr_audio import loadouts, palette, plugins  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "config-0.5.0"
 

@@ -23,29 +23,29 @@ def _probe(source: str) -> dict:
 
 def test_importing_the_registry_loads_no_mode_implementation():
     got = _probe(
-        "import json, sys; import spektr.modes; "
+        "import json, sys; import spektr_audio.modes; "
         "print(json.dumps(sorted(m for m in sys.modules "
-        "if m.startswith('spektr.modes.') and not m.endswith('._shared'))))"
+        "if m.startswith('spektr_audio.modes.') and not m.endswith('._shared'))))"
     )
     assert got == []
 
 
 def test_get_loads_only_the_requested_modes_catalogue_module():
     got = _probe(
-        "import json, sys; import spektr.modes as modes; "
+        "import json, sys; import spektr_audio.modes as modes; "
         "mode = modes.get('Swell'); "
-        "loaded = sorted(m for m in sys.modules if m.startswith('spektr.modes.')); "
+        "loaded = sorted(m for m in sys.modules if m.startswith('spektr_audio.modes.')); "
         "print(json.dumps({'name': mode.name, 'module': mode.fn.__module__, "
         "'loaded': loaded}))"
     )
     assert got["name"] == "Swell"
-    assert got["module"] == "spektr.modes.terrain"
-    assert got["loaded"] == ["spektr.modes._shared", "spektr.modes.terrain"]
+    assert got["module"] == "spektr_audio.modes.terrain"
+    assert got["loaded"] == ["spektr_audio.modes._shared", "spektr_audio.modes.terrain"]
 
 
 def test_catalogue_metadata_keeps_the_existing_mode_arrangement():
-    import spektr.modes as modes
-    from spektr import catalog
+    import spektr_audio.modes as modes
+    from spektr_audio import catalog
 
     assert [m.name for m in modes.MODES] == [row[0] for row in catalog.CATALOG]
     assert [m.group for m in modes.MODES] == [row[1] for row in catalog.CATALOG]
@@ -53,8 +53,8 @@ def test_catalogue_metadata_keeps_the_existing_mode_arrangement():
 
 
 def test_moved_shared_helpers_forward_live(monkeypatch):
-    import spektr.modes as modes
-    from spektr.modes import _shared
+    import spektr_audio.modes as modes
+    from spektr_audio.modes import _shared
 
     sentinel = object()
     monkeypatch.setattr(_shared, "band_columns", sentinel)
@@ -62,7 +62,7 @@ def test_moved_shared_helpers_forward_live(monkeypatch):
 
 
 def test_old_fields_path_forwards_family_attributes_live(monkeypatch):
-    from spektr.modes import field_spectral, fields
+    from spektr_audio.modes import field_spectral, fields
 
     sentinel = object()
     monkeypatch.setattr(field_spectral, "spectrogram", sentinel)

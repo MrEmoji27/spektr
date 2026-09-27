@@ -106,7 +106,7 @@ cd android && ./gradlew :app:assembleDebug
 ```
 
 The Android module uses Gradle, Kotlin, Jetpack Compose, and Chaquopy. The
-Python package under `app/src/main/python/spektr/` is a vendored copy of the
+Python package under `app/src/main/python/spektr_audio/` is a vendored copy of the
 engine used by the APK. When the engine changes in the repository root, update
 that copy with `scripts/sync-python.ps1` before building so the Android bridge
 and the engine stay in step.
@@ -133,7 +133,7 @@ engine:
 ```text
 android/
   app/src/main/kotlin/dev/spektr/  Capture service, engine bridge, and Compose UI
-  app/src/main/python/spektr/      Vendored Python engine package
+  app/src/main/python/spektr_audio/ Vendored Python engine package
   app/src/main/python/spektr_android.py
                                   Android entry point and packed-frame adapter
   app/src/main/res/font/            Bundled DejaVu Sans grid fonts

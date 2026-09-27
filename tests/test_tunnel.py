@@ -38,11 +38,11 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import spektr.modes as M  # noqa: E402
-from spektr.analysis import N_BANDS  # noqa: E402
-from spektr.modes import Ctx  # noqa: E402
-from spektr.palette import BUILTIN, Palette  # noqa: E402
-from spektr.render import BRAILLE_BASE  # noqa: E402
+import spektr_audio.modes as M  # noqa: E402
+from spektr_audio.analysis import N_BANDS  # noqa: E402
+from spektr_audio.modes import Ctx  # noqa: E402
+from spektr_audio.palette import BUILTIN, Palette  # noqa: E402
+from spektr_audio.render import BRAILLE_BASE  # noqa: E402
 
 PAL = Palette(BUILTIN["hackerman"])
 MODES = ["Tunnel", "Tunnel In"]
@@ -272,7 +272,7 @@ def test_spokes_converge_on_the_vanishing_point_without_a_blob(name, size):
     horizontal axis reaches in as far as the vertical one, fading to nearly
     the background on the way, so the ends dissolve rather than cut off.
     """
-    from spektr.modes import bg_contrast
+    from spektr_audio.modes import bg_contrast
 
     fn = M.get(name).fn
     state: dict = {}

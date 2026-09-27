@@ -3,8 +3,8 @@ from __future__ import annotations
 
 
 def test_widget_path_forwards_live(monkeypatch):
-    import spektr.ui.widget as implementation
-    import spektr.widget as legacy
+    import spektr_audio.ui.widget as implementation
+    import spektr_audio.widget as legacy
 
     sentinel = object()
     monkeypatch.setattr(implementation, "AudioVisualizer", sentinel)
@@ -12,8 +12,8 @@ def test_widget_path_forwards_live(monkeypatch):
 
 
 def test_picker_path_forwards_live(monkeypatch):
-    import spektr.pickers as legacy
-    import spektr.ui.pickers as implementation
+    import spektr_audio.pickers as legacy
+    import spektr_audio.ui.pickers as implementation
 
     sentinel = object()
     monkeypatch.setattr(implementation, "Picker", sentinel)

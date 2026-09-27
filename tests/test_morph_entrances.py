@@ -16,9 +16,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import spektr.modes as M
-from spektr import dissolve
-from spektr.render import BRAILLE_BASE
+import spektr_audio.modes as M
+from spektr_audio import dissolve
+from spektr_audio.render import BRAILLE_BASE
 
 ROWS, COLS = 24, 80
 OLD_GLYPH, NEW_GLYPH = ord("█"), ord("▓")
@@ -243,8 +243,8 @@ def test_the_classic_morph_is_still_there():
 
 
 def test_the_setting_picks_the_morph():
-    from spektr.config import Settings
-    from spektr.widget import AudioVisualizer
+    from spektr_audio.config import Settings
+    from spektr_audio.widget import AudioVisualizer
 
     viz = AudioVisualizer(settings=Settings())
     frame = type("F", (), {"tempo_bpm": 0.0})()

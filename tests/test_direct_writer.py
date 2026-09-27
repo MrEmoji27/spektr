@@ -20,9 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import golden  # noqa: E402
 
-from spektr import modes as M  # noqa: E402
-from spektr.palette import BUILTIN, Palette  # noqa: E402
-from spektr.render import direct, make_strips  # noqa: E402
+from spektr_audio import modes as M  # noqa: E402
+from spektr_audio.palette import BUILTIN, Palette  # noqa: E402
+from spektr_audio.render import direct, make_strips  # noqa: E402
 
 MOVE = re.compile(r"\[(\d+);(\d+)H")
 
@@ -216,8 +216,8 @@ def test_direct_writing_stays_clear_of_the_header_and_footer():
     the header and footer out. It has to keep off their rows."""
     import asyncio
 
-    from spektr import config
-    from spektr.ui.app import Spektr
+    from spektr_audio import config
+    from spektr_audio.ui.app import Spektr
 
     async def measure(chrome: bool):
         app = Spektr(settings=config.Settings(mode="Bars", fps=30, chrome=chrome))

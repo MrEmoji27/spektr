@@ -288,7 +288,7 @@ picker beside the built-in ones, because it uses the same decorator and the same
 ```python
 # ~/.config/spektr/plugins/nightrider.py
 import numpy as np
-from spektr.api import mode, pack_braille, cell_max
+from spektr_audio.api import mode, pack_braille, cell_max
 
 @mode("Nightrider", blurb="scanning eye, swept by the beat")
 def nightrider(ctx):
@@ -370,7 +370,7 @@ spektr plugins path     print the plugins folder
 
 The settings flags are saved, so set them once. Names are matched whatever
 their case, and a mistyped flag or name is refused with a suggestion rather
-than ignored. If `spektr` is not on your path, `python -m spektr` does the same.
+than ignored. If `spektr` is not on your path, `python -m spektr_audio` does the same.
 
 ## How it captures audio
 

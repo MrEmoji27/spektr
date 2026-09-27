@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 # loadouts.py build their path from palette.config_dir(), so redirecting it
 # scratches both at once rather than needing a matching patch per module added
 # under this directory later.
-import spektr.palette as _palette  # noqa: E402
+import spektr_audio.palette as _palette  # noqa: E402
 
 _scratch_dir = Path(tempfile.mkdtemp(prefix="spektr-test-"))
 _palette.config_dir = lambda: _scratch_dir  # type: ignore[attr-defined]
@@ -37,10 +37,10 @@ def mark(message: str) -> None:
     print(f"  [{time.monotonic() - _T0:5.1f}s] {message}", flush=True)
 
 
-from spektr import config  # noqa: E402
-from spektr.app import Spektr  # noqa: E402
-from spektr.modes import MODES  # noqa: E402
-from spektr.palette import RAMP_STEPS, all_themes  # noqa: E402
+from spektr_audio import config  # noqa: E402
+from spektr_audio.app import Spektr  # noqa: E402
+from spektr_audio.modes import MODES  # noqa: E402
+from spektr_audio.palette import RAMP_STEPS, all_themes  # noqa: E402
 
 
 async def main() -> int:
@@ -140,7 +140,7 @@ async def main() -> int:
         mark(f"theme picker OK (restored {viz.theme_name})")
 
         # rainbow theme is animated: its ramp drifts over time + position
-        from spektr.palette import BUILTIN
+        from spektr_audio.palette import BUILTIN
 
         if not BUILTIN["rainbow"].animated:
             problems.append("rainbow theme should be marked animated")

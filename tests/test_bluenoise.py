@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr import bluenoise  # noqa: E402
+from spektr_audio import bluenoise  # noqa: E402
 
 N = 32  # small enough to build quickly, large enough to measure
 

@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr.audio import drums  # noqa: E402
+from spektr_audio.audio import drums  # noqa: E402
 
 HZ = drums.band_freqs(32)
 
@@ -100,8 +100,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import onset_eval as corpus  # noqa: E402
 from onset_eval import SCENARIOS  # noqa: E402
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 
 def named_hits(scenario: str) -> list[str]:
@@ -193,7 +193,7 @@ def one_hit(sample) -> list[str]:
 
 
 def test_a_real_hat_reads_as_a_hat_and_stays_one():
-    """The bug :data:`spektr.analysis.SAME_HIT_S` exists for.
+    """The bug :data:`spektr_audio.analysis.SAME_HIT_S` exists for.
 
     A hat with 99.6% of its energy above 3.5 kHz fired a second onset 52 ms
     after its own attack -- just past the detector's 50 ms refractory, so the
@@ -217,7 +217,7 @@ def test_the_other_two_are_still_named_from_one_hit(make, expected):
 def test_a_louder_hit_landing_soon_still_renames_the_beat():
     """Only a *weaker* follow-up is absorbed as a tail. A real hit that
     happens to land inside the window is still a new drum."""
-    from spektr.analysis import SAME_HIT_S
+    from spektr_audio.analysis import SAME_HIT_S
     assert SAME_HIT_S < 0.086, (
         "sixteenths at 174 BPM are 86 ms apart; a window at or above that "
         "would merge genuine fast drumming into one hit"

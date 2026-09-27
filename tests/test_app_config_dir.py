@@ -26,9 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from spektr import config  # noqa: E402
-from spektr.app import Spektr  # noqa: E402
-from spektr.palette import BUILTIN, load_user_themes  # noqa: E402
+from spektr_audio import config  # noqa: E402
+from spektr_audio.app import Spektr  # noqa: E402
+from spektr_audio.palette import BUILTIN, load_user_themes  # noqa: E402
 
 
 def test_config_dir_reaches_the_widgets_theme_list() -> None:

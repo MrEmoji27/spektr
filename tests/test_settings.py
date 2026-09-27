@@ -29,10 +29,10 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr import config  # noqa: E402
-from spektr.app import Spektr  # noqa: E402
-from spektr.config import Settings  # noqa: E402
-from spektr.widget import AudioVisualizer  # noqa: E402
+from spektr_audio import config  # noqa: E402
+from spektr_audio.app import Spektr  # noqa: E402
+from spektr_audio.config import Settings  # noqa: E402
+from spektr_audio.widget import AudioVisualizer  # noqa: E402
 
 FIELDS = {f.name for f in fields(Settings)}
 
@@ -264,7 +264,7 @@ README = Path(__file__).resolve().parent.parent / "README.md"
 
 def test_the_readme_names_every_opt_in_mode():
     """Twelve variants documented, and named, so searching for one finds it."""
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     text = README.read_text(encoding="utf-8")
     missing = [m.name for m in M.MODES if m.hidden and m.name not in text]
@@ -273,7 +273,7 @@ def test_the_readme_names_every_opt_in_mode():
 
 def test_the_readme_lists_every_mode_the_picker_offers():
     """The table is the only place the default set is written down."""
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     text = README.read_text(encoding="utf-8")
     missing = [
@@ -285,7 +285,7 @@ def test_the_readme_lists_every_mode_the_picker_offers():
 
 def test_the_readme_documents_every_command_line_flag():
     """The usage text is printed by --help; the README is read first."""
-    from spektr.app import _USAGE
+    from spektr_audio.app import _USAGE
 
     text = README.read_text(encoding="utf-8")
     flags = {
@@ -299,8 +299,8 @@ def test_the_readme_documents_every_command_line_flag():
 
 def test_no_stale_fine_naming_survives_anywhere_user_visible():
     """The rename is only done if nothing still calls them "Fine"."""
-    import spektr.modes as M
-    from spektr.app import _USAGE
+    import spektr_audio.modes as M
+    from spektr_audio.app import _USAGE
 
     assert "Fine" not in README.read_text(encoding="utf-8")
     assert "Fine" not in _USAGE
@@ -333,8 +333,8 @@ def test_the_readme_counts_agree_with_the_registry():
     not render anything. Both places have to use the same convention or one of
     them is wrong whichever number is chosen.
     """
-    import spektr.modes as M
-    from spektr.palette import BUILTIN
+    import spektr_audio.modes as M
+    from spektr_audio.palette import BUILTIN
 
     text = README.read_text(encoding="utf-8")
     modes = len([m for m in M.listed() if m.name != "None"])
@@ -364,7 +364,7 @@ def test_chrome_auto_hides_when_idle_and_returns_on_a_key():
     from textual import events
     from textual.widgets import Footer, Header
 
-    from spektr.ui.app import Spektr
+    from spektr_audio.ui.app import Spektr
 
     async def run():
         app = Spektr(settings=Settings(chrome_mode="auto"))
@@ -394,7 +394,7 @@ def test_chrome_shown_and_hidden_ignore_the_timer():
 
     from textual.widgets import Header
 
-    from spektr.ui.app import Spektr
+    from spektr_audio.ui.app import Spektr
 
     async def run(mode: str):
         app = Spektr(settings=Settings(chrome_mode=mode))

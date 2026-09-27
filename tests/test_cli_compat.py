@@ -18,8 +18,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from spektr import app as app_module  # noqa: E402
-from spektr import config, palette
+from spektr_audio import app as app_module  # noqa: E402
+from spektr_audio import config, palette
 
 PINNED = Path(__file__).resolve().parent / "golden" / "cli"
 LISTINGS = {
@@ -33,7 +33,7 @@ def _run(args: list[str], home: Path) -> subprocess.CompletedProcess:
     env = dict(os.environ, APPDATA=str(home), XDG_CONFIG_HOME=str(home),
                PYTHONIOENCODING="utf-8")
     return subprocess.run(
-        [sys.executable, "-m", "spektr.app", *args],
+        [sys.executable, "-m", "spektr_audio.app", *args],
         cwd=ROOT, env=env, capture_output=True, text=True,
         encoding="utf-8", timeout=120,
     )
@@ -51,7 +51,7 @@ def test_listing_output_is_unchanged(name, tmp_path):
 
 
 def test_version_prints_the_version(tmp_path):
-    from spektr import __version__
+    from spektr_audio import __version__
     result = _run(["--version"], tmp_path)
     assert result.returncode == 0
     assert result.stdout.strip() == f"spektr {__version__}"
@@ -107,7 +107,7 @@ def test_theme_flag(launch):
 
 
 def test_cells_flag(launch):
-    from spektr import render
+    from spektr_audio import render
     try:
         assert launch("--cells", "quadrant").settings.cells == "quadrant"
     finally:

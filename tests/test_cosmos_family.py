@@ -26,12 +26,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import spektr.modes as M  # noqa: E402
-import spektr.modes.cosmos as cosmos  # noqa: E402
-from spektr.analysis import N_BANDS  # noqa: E402
-from spektr.modes import Ctx, bg_contrast, contrast_ramp  # noqa: E402
-from spektr.palette import BUILTIN, Palette  # noqa: E402
-from spektr.render import BRAILLE_BASE, SPACE  # noqa: E402
+import spektr_audio.modes as M  # noqa: E402
+import spektr_audio.modes.cosmos as cosmos  # noqa: E402
+from spektr_audio.analysis import N_BANDS  # noqa: E402
+from spektr_audio.modes import Ctx, bg_contrast, contrast_ramp  # noqa: E402
+from spektr_audio.palette import BUILTIN, Palette  # noqa: E402
+from spektr_audio.render import BRAILLE_BASE, SPACE  # noqa: E402
 
 PAL = Palette(BUILTIN["gruvbox"])
 DT = 1 / 60

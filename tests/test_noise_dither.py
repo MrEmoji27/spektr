@@ -13,7 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from spektr.render import noise, noise_below, noise_level
+from spektr_audio.render import noise, noise_below, noise_level
 
 SHAPES = [(4, 8), (40, 80), (97, 31)]
 
@@ -70,10 +70,10 @@ def test_the_dither_still_changes_frame_to_frame():
 
 def test_tunnel_geometry_is_cached_not_rebuilt():
     """The mode keeps its fixed corridor in one scratch entry, and reuses it."""
-    import spektr.modes as M
-    from spektr.analysis import N_BANDS
-    from spektr.modes import Ctx
-    from spektr.palette import BUILTIN, Palette
+    import spektr_audio.modes as M
+    from spektr_audio.analysis import N_BANDS
+    from spektr_audio.modes import Ctx
+    from spektr_audio.palette import BUILTIN, Palette
 
     pal = Palette(BUILTIN["gruvbox"])
     reg = {m.name: m for m in M.MODES}

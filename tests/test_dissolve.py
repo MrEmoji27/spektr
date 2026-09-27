@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr import dissolve  # noqa: E402
-from spektr.render import BRAILLE_BASE  # noqa: E402
+from spektr_audio import dissolve  # noqa: E402
+from spektr_audio.render import BRAILLE_BASE  # noqa: E402
 
 H, W = 8, 16
 
@@ -93,7 +93,7 @@ def test_octant_frames_change_over_cell_by_cell():
     assert len(mixed) == 3
     # SPACE appears where the gather moved a cell off the frame; every other
     # cell holds one of the two glyphs, never anything invented.
-    from spektr.render import SPACE
+    from spektr_audio.render import SPACE
 
     assert set(np.unique(mixed[0])) <= {0x1CD00, 0x1CD10, SPACE}
     assert set(np.unique(mixed[1])) <= {2, 7}
@@ -125,7 +125,7 @@ def test_frames_of_different_kinds_grow_out_of_the_old_shape():
     its own, which is what makes the change a morph rather than a cut half way
     through.
     """
-    from spektr.render import SPACE, pack_braille
+    from spektr_audio.render import SPACE, pack_braille
 
     rows, cols = H * 4, W * 2
     # the old picture: an octant band across the top of the frame
@@ -189,7 +189,7 @@ def test_ink_that_moved_sideways_travels_across():
     warp did before it had an x half — would leave each one's ink where it was
     and only slide it up and down.
     """
-    from spektr.render import pack_braille
+    from spektr_audio.render import pack_braille
 
     rows, cols = H * 4, W * 2
     left = _band(rows, cols, 0, rows, slice(0, cols // 4))
@@ -212,7 +212,7 @@ def test_ink_that_moved_sideways_travels_across():
 def test_a_beat_pushes_the_travel_along():
     """Onsets landing mid-morph shove the shapes on towards the picture they
     are becoming, and leave the handover to its own clock."""
-    from spektr.render import pack_braille
+    from spektr_audio.render import pack_braille
 
     rows, cols = H * 4, W * 2
     left = _band(rows, cols, 0, rows, slice(0, cols // 4))
@@ -301,7 +301,7 @@ def test_the_frames_travel_is_split_into_a_sweep():
     the morph did before it had a sweep and reads as a change that happens
     rather than one that arrives.
     """
-    from spektr.render import pack_braille
+    from spektr_audio.render import pack_braille
 
     rows, cols = H * 4, W * 2
     top = _band(rows, cols, 0, rows // 4)
@@ -352,7 +352,7 @@ def test_the_picture_leans_into_its_flight():
     morph, so the picture sets off straight and lands straight and bulges out
     of the way in between.
     """
-    from spektr.render import pack_braille
+    from spektr_audio.render import pack_braille
 
     rows, cols = H * 4, W * 2
     left = _band(rows, cols, 0, rows, slice(0, cols // 4))
@@ -395,7 +395,7 @@ def test_the_music_reorders_the_sweep():
 def test_the_incoming_picture_is_settled_by_the_time_the_swap_ends():
     """By the last dot of the handover the new picture is in its own geometry,
     not still arriving in the old one's."""
-    from spektr.render import pack_braille
+    from spektr_audio.render import pack_braille
 
     rows, cols = H * 4, W * 2
     top = _band(rows, cols, 0, rows // 4)
@@ -434,7 +434,7 @@ def test_ink_travels_between_the_two_shapes():
     top[: rows // 4] = True
     bottom = np.zeros((rows, cols), bool)
     bottom[-rows // 4:] = True
-    from spektr.render import pack_braille
+    from spektr_audio.render import pack_braille
 
     old = (pack_braille(top), np.full((H, W), 5, dtype=np.int32))
     new = (pack_braille(bottom), np.full((H, W), 9, dtype=np.int32))

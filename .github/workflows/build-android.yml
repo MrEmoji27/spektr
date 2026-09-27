@@ -56,7 +56,7 @@ jobs:
         # The port's own failure mode: the Python bridge rotted 101 commits
         # behind the engine and every mode raised on the first render, because
         # nothing imported the file. These also hold the vendored copy of
-        # spektr/ to the real one and check every offered mode's glyphs against
+        # spektr_audio/ to the real one and check every offered mode's glyphs against
         # the font the APK actually ships.
         run: python -m pytest tests/test_android_bridge.py tests/test_android_font.py -q
 

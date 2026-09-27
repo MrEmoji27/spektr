@@ -71,10 +71,10 @@ def main(argv=None) -> int:
     if not names:
         print("nothing to score: no labelled songs in", library.root())
         return 0
-    import spektr
+    import spektr_audio
     split = library.split()
     report = {
-        "scoring_version": SCORING_VERSION, "spektr": spektr.__version__, "commit": library.commit(),
+        "scoring_version": SCORING_VERSION, "spektr": spektr_audio.__version__, "commit": library.commit(),
         "date": time.strftime("%Y-%m-%d %H:%M:%S"),
         "split_hash": library.file_hash(library.root() / library.SPLIT), "songs": {},
     }

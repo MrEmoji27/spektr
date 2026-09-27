@@ -66,7 +66,7 @@ def test_the_beat_case_records_a_beat():
     before a later one, or no fingerprint sees a mode react to anything."""
     import numpy as np
 
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.palette import BUILTIN, Palette
 
     case = golden.Case("beat", 80, 24)
     pal = Palette(BUILTIN["gruvbox"])
@@ -88,8 +88,8 @@ def test_a_beat_driven_mode_is_recorded_answering_it():
 
     import numpy as np
 
-    import spektr.modes as M
-    from spektr.palette import BUILTIN, Palette
+    import spektr_audio.modes as M
+    from spektr_audio.palette import BUILTIN, Palette
 
     case = golden.Case("beat", 80, 24)
     pal = Palette(BUILTIN["gruvbox"])

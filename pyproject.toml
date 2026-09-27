@@ -59,8 +59,8 @@ dev = [
 ]
 
 [project.scripts]
-spektr = "spektr.app:main"
-spektr-audio = "spektr.app:main"
+spektr = "spektr_audio.app:main"
+spektr-audio = "spektr_audio.app:main"
 
 [project.urls]
 Homepage = "https://github.com/MrEmoji27/spektr"
@@ -70,7 +70,7 @@ requires = ["setuptools>=77"]   # SPDX license expressions (PEP 639)
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["spektr*"]
+include = ["spektr_audio*"]
 
 # ── ruff ──────────────────────────────────────────────────────────────────────
 # Make "empty ruff run" reproducible. Without a repo config, ruff picks up
@@ -116,4 +116,12 @@ select = [
 # alphabetically, which would fight the documented ordering. Everything else
 # in the file still satisfies I001.
 [tool.ruff.lint.per-file-ignores]
-"spektr/modes/__init__.py" = ["I001"]
+"spektr_audio/modes/__init__.py" = ["I001"]
+
+# Both names are first-party: `spektr_audio` is the package, and `spektr` stays
+# importable through the deprecation shim. Declaring them keeps isort from
+# filing their imports under third-party (which it would do once the top-level
+# directory stopped being called `spektr`), and keeps the 0.5.0 plugin fixture
+# — which imports `spektr.api` on purpose — in the same block as the source.
+[tool.ruff.lint.isort]
+known-first-party = ["spektr_audio", "spektr"]

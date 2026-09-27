@@ -1,6 +1,6 @@
 """The desktop app's version, which is declared in two files and a tag.
 
-``spektr.__version__`` is what ``spektr --version`` prints and what the
+``spektr_audio.__version__`` is what ``spektr --version`` prints and what the
 Windows version resource is built from; ``pyproject.toml`` is what pip
 installs and what the wheel is named after. They are the same number written
 twice, and a release cuts from a tag that is a third copy of it.
@@ -22,7 +22,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import spektr  # noqa: E402
+import spektr_audio  # noqa: E402
 
 _PYPROJECT = re.compile(r'^version = "([^"]+)"', re.M)
 _SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
@@ -35,8 +35,8 @@ def _pyproject_version() -> str:
 
 
 def test_the_package_and_the_project_agree_on_the_version():
-    assert spektr.__version__ == _pyproject_version(), (
-        f"spektr.__version__ is {spektr.__version__} and pyproject.toml says "
+    assert spektr_audio.__version__ == _pyproject_version(), (
+        f"spektr_audio.__version__ is {spektr_audio.__version__} and pyproject.toml says "
         f"{_pyproject_version()} — `spektr --version` and `pip show spektr` "
         f"would disagree"
     )
@@ -48,8 +48,8 @@ def test_the_version_is_a_plain_three_part_number():
     A suffix like ``0.4.0rc1`` gets that far and then fails on the int, which
     is a Windows-only build failure discovered on a tag rather than here.
     """
-    assert _SEMVER.match(spektr.__version__), (
-        f"{spektr.__version__!r} is not major.minor.patch, which the Windows "
+    assert _SEMVER.match(spektr_audio.__version__), (
+        f"{spektr_audio.__version__!r} is not major.minor.patch, which the Windows "
         f"version resource in packaging/spektr.spec cannot build from"
     )
 
@@ -80,9 +80,9 @@ def test_the_changelog_has_a_section_for_this_version():
     where the full story of a version lives.
     """
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    heading = re.compile(rf"^## spektr {re.escape(spektr.__version__)}\b", re.M)
+    heading = re.compile(rf"^## spektr {re.escape(spektr_audio.__version__)}\b", re.M)
     assert heading.search(text), (
-        f"CHANGELOG.md has no `## spektr {spektr.__version__}` section, so a "
+        f"CHANGELOG.md has no `## spektr {spektr_audio.__version__}` section, so a "
         f"release cut now would ship without its story"
     )
 
@@ -107,7 +107,7 @@ def test_the_release_notes_name_every_file_the_builds_upload():
     upload, so a notes file that does not say which file to download ships a
     release that does not say it either.
     """
-    v = spektr.__version__
+    v = spektr_audio.__version__
     notes = ROOT / "docs" / f"release-notes-{v}.md"
     assert notes.exists(), f"no {notes.relative_to(ROOT)} for the release this version would cut"
     text = notes.read_text(encoding="utf-8")

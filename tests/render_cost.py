@@ -34,8 +34,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr import config, dissolve  # noqa: E402
-from spektr.analysis import N_BANDS  # noqa: E402
+from spektr_audio import config, dissolve  # noqa: E402
+from spektr_audio.analysis import N_BANDS  # noqa: E402
 
 CASES = (("Bars", 200, 50), ("Bars", 400, 100), ("Swell", 200, 50), ("Swell", 400, 100))
 SAMPLERATE = 48000
@@ -88,7 +88,7 @@ async def measure(
     blocks,
     dissolve_from: str | None = None,
 ) -> dict:
-    from spektr.app import Spektr
+    from spektr_audio.app import Spektr
 
     settings = config.Settings(mode=dissolve_from or mode, fps=fps, bands=N_BANDS)
     app = Spektr(settings=settings)

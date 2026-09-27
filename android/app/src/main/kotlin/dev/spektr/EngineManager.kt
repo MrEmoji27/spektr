@@ -102,7 +102,7 @@ object EngineManager {
     /**
      * The motion profile — desktop's `motion` row.
      *
-     * The names are Python's (`spektr.motion.PROFILES`); this list only
+     * The names are Python's (`spektr_audio.motion.PROFILES`); this list only
      * decides what the settings screen offers, and Python re-validates
      * whatever it is handed, so a name that drifts out of sync degrades to
      * "the engine kept the old one" rather than a crash.

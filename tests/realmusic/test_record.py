@@ -4,7 +4,7 @@ import numpy as np
 from realmusic import library, wavio
 from realmusic.record import Session
 
-from spektr.audio.capture import RingBuffer
+from spektr_audio.audio.capture import RingBuffer
 
 
 def test_a_session_writes_audio_taps_and_notes_on_one_clock(songs):

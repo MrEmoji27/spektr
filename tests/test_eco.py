@@ -8,9 +8,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr import config  # noqa: E402
-from spektr.ui.app import Spektr  # noqa: E402
-from spektr.ui.widget import AudioVisualizer  # noqa: E402
+from spektr_audio import config  # noqa: E402
+from spektr_audio.ui.app import Spektr  # noqa: E402
+from spektr_audio.ui.widget import AudioVisualizer  # noqa: E402
 
 
 def _viz(**settings) -> AudioVisualizer:

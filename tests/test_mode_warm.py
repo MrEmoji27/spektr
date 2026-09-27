@@ -15,11 +15,11 @@ import time
 
 import numpy as np
 
-import spektr.modes as M
-from spektr.config import Settings
-from spektr.palette import BUILTIN, Palette
-from spektr.ui.warm import ModeWarmer, warm_ctx
-from spektr.widget import AudioVisualizer
+import spektr_audio.modes as M
+from spektr_audio.config import Settings
+from spektr_audio.palette import BUILTIN, Palette
+from spektr_audio.ui.warm import ModeWarmer, warm_ctx
+from spektr_audio.widget import AudioVisualizer
 
 W, H = 200, 50
 PAL = Palette(BUILTIN["gruvbox"])

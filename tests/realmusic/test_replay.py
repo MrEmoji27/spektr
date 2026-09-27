@@ -3,7 +3,7 @@ import time
 import numpy as np
 from realmusic.replay import ReplaySource
 
-from spektr.audio.capture import RingBuffer
+from spektr_audio.audio.capture import RingBuffer
 
 
 def _run(n, rate, block):

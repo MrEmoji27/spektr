@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr.audio import chroma, key  # noqa: E402
+from spektr_audio.audio import chroma, key  # noqa: E402
 
 SR = 48000
 N = 4096
@@ -165,8 +165,8 @@ def test_nonsense_input_is_survivable():
 # actual analyser and reads the key off the published frame, so the wiring --
 # the fold, the hop timing, the gate, the silence handling -- is covered too.
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 
 def play_progression(progression, seconds_each=1.0, loops=4):
@@ -254,14 +254,14 @@ def test_hysteresis_waits_for_a_full_memory_before_defending_a_key():
     """Early on the average is still filling and its first winner is not
     worth defending — holding one cost the right answer on a cadence in C,
     which locked onto its relative minor before the evidence was in."""
-    from spektr.audio.key import MEMORY_S
+    from spektr_audio.audio.key import MEMORY_S
     est = listen(PROGRESSIONS["C major"], repeats=6)
     assert est._heard >= MEMORY_S
     assert est.key == "C major"
 
 
 def test_the_index_helper_round_trips_every_key():
-    from spektr.audio.key import _index_of
+    from spektr_audio.audio.key import _index_of
     for tonic in range(12):
         for minor in (False, True):
             label = key.name(tonic, minor)

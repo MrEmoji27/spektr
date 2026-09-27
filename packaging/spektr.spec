@@ -26,7 +26,7 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 ROOT = Path(SPECPATH).parent          # noqa: F821 — SPECPATH is injected
 sys.path.insert(0, str(ROOT))
 
-from spektr import __version__        # noqa: E402
+from spektr_audio import __version__        # noqa: E402
 
 ONEDIR = os.environ.get("SPEKTR_ONEDIR") == "1"
 ICON = str(Path(SPECPATH) / "spektr.ico")            # noqa: F821
@@ -76,10 +76,10 @@ for package in (
 # Every mode module, because nothing imports them by name any more: a mode's
 # file is loaded when the mode is first used, through importlib, and static
 # analysis cannot see that. Without this the exe starts and then dies on its
-# first frame with "No module named 'spektr.modes.spectrum'" — which is how it
+# first frame with "No module named 'spektr_audio.modes.spectrum'" — which is how it
 # shipped once, because --version and --list-modes read the catalogue and
 # never load a mode at all.
-hiddenimports += collect_submodules("spektr.modes")
+hiddenimports += collect_submodules("spektr_audio.modes")
 
 hiddenimports += [
     # cffi ABI-mode shim that sounddevice imports, plus its C backend
@@ -109,7 +109,7 @@ excludes = [
 
 # ── Windows version metadata ────────────────────────────────────────────────
 # Written into build/ (git-ignored) rather than the source tree, because it is
-# derived from spektr.__version__ and should never drift from it by hand.
+# derived from spektr_audio.__version__ and should never drift from it by hand.
 parts = [int(p) for p in __version__.split(".")[:3]] + [0]
 vtuple = tuple(parts[:4])
 

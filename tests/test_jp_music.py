@@ -4,12 +4,12 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import spektr.modes as M
-from spektr.analysis import N_BANDS
-from spektr.modes import Ctx
-from spektr.modes.jp import _LED, _TRAIL
-from spektr.palette import BUILTIN, Palette
-from spektr.render import SPACE
+import spektr_audio.modes as M
+from spektr_audio.analysis import N_BANDS
+from spektr_audio.modes import Ctx
+from spektr_audio.modes.jp import _LED, _TRAIL
+from spektr_audio.palette import BUILTIN, Palette
+from spektr_audio.render import SPACE
 
 PAL = Palette(BUILTIN["gruvbox"])
 DT = 1 / 60

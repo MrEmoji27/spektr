@@ -7,7 +7,7 @@ that a synthetic build followed by the bass returning is reported as a build
 followed by a drop, in that order.
 
 What is deliberately *not* pinned is where the boundaries fall on real music.
-The thresholds in :mod:`spektr.audio.sections` are provisional and were set
+The thresholds in :mod:`spektr_audio.audio.sections` are provisional and were set
 against one synthetic track; calling a passage a build is a perceptual
 judgement and a synthetic corpus cannot settle it.
 """
@@ -24,14 +24,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import onset_eval as corpus  # noqa: E402
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.audio.sections import (  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.audio.sections import (  # noqa: E402
     STATES,
     SectionTracker,
     _envelope,
     features,
 )
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 
 def test_the_shares_do_not_move_when_everything_is_scaled():

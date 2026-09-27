@@ -19,8 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from spektr.palette import BUILTIN, load_user_themes  # noqa: E402
-from spektr.widget import AudioVisualizer  # noqa: E402
+from spektr_audio.palette import BUILTIN, load_user_themes  # noqa: E402
+from spektr_audio.widget import AudioVisualizer  # noqa: E402
 
 
 def _scratch_dir() -> Path:

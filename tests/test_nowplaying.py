@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-import spektr.nowplaying as nowplaying  # noqa: E402
+import spektr_audio.nowplaying as nowplaying  # noqa: E402
 
 
 class _Variant:

@@ -7,8 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import spektr.modes as registry  # noqa: E402
-from spektr import catalog  # noqa: E402
+import spektr_audio.modes as registry  # noqa: E402
+from spektr_audio import catalog  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -29,7 +29,7 @@ def test_the_catalogue_matches_the_registry():
 
 def test_every_mode_names_a_module_that_exists():
     for name, _group, _blurb, _hidden, module in catalog.CATALOG:
-        path = ROOT / "spektr" / "modes" / f"{module}.py"
+        path = ROOT / "spektr_audio" / "modes" / f"{module}.py"
         assert path.exists() or module == "modes", f"{name}: no module {module}"
 
 
@@ -41,8 +41,8 @@ def test_module_for_finds_a_mode_and_misses_a_stranger():
 def test_reading_the_catalogue_imports_no_mode_module():
     """The point of the file: a picker can list modes without loading them."""
     code = (
-        "import sys; from spektr import catalog; "
-        "loaded = [m for m in sys.modules if m.startswith('spektr.modes')]; "
+        "import sys; from spektr_audio import catalog; "
+        "loaded = [m for m in sys.modules if m.startswith('spektr_audio.modes')]; "
         "print(len(catalog.CATALOG), loaded)"
     )
     out = subprocess.run(

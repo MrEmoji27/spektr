@@ -19,8 +19,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr.palette import BUILTIN, Palette  # noqa: E402
-from spektr.render import SPACE, make_strips  # noqa: E402
+from spektr_audio.palette import BUILTIN, Palette  # noqa: E402
+from spektr_audio.render import SPACE, make_strips  # noqa: E402
 
 
 @pytest.mark.parametrize("theme", sorted(BUILTIN))
@@ -54,8 +54,8 @@ def test_an_animated_theme_keeps_its_background_as_the_ramp_turns():
 # translucent only when the cell names no background, so with the setting on no
 # segment may carry the theme's background, on either path through make_strips.
 
-from spektr import config  # noqa: E402
-from spektr.palette import RAMP_STEPS  # noqa: E402
+from spektr_audio import config  # noqa: E402
+from spektr_audio.palette import RAMP_STEPS  # noqa: E402
 
 
 def _pair_grid():
@@ -147,7 +147,7 @@ def test_solid_pairs_keep_every_background():
 def test_an_animated_theme_stays_transparent_as_the_ramp_turns():
     """Both paths, across phases, with the pair indices shifted by column the
     way the widget does for animated themes — the floor decided beforehand."""
-    from spektr.widget import AudioVisualizer
+    from spektr_audio.widget import AudioVisualizer
 
     pal = Palette(BUILTIN["rainbow"], transparent=True)
     want = BUILTIN["rainbow"].bg.lower()
@@ -171,8 +171,8 @@ def test_an_animated_theme_stays_transparent_as_the_ramp_turns():
 
 def test_real_two_colour_modes_clear_only_their_floor():
     """The modes that hand make_strips a background index, rendered transparent."""
-    import spektr.modes as M
-    from spektr.modes import Ctx
+    import spektr_audio.modes as M
+    from spektr_audio.modes import Ctx
 
     b = np.linspace(0.8, 0.2, 32)
     pal = Palette(BUILTIN["flexoki-light"], transparent=True)
@@ -213,8 +213,8 @@ def test_toggling_rebuilds_the_styles_with_nothing_stale():
 
 
 def test_the_widget_toggles_live_and_the_setting_survives_a_restart(tmp_path):
-    from spektr.app import Spektr
-    from spektr.widget import AudioVisualizer
+    from spektr_audio.app import Spektr
+    from spektr_audio.widget import AudioVisualizer
 
     app = Spektr(settings=config.Settings())
     viz = AudioVisualizer(settings=app.settings)

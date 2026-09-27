@@ -1,11 +1,11 @@
-"""The two facts the real-music scorer needs from spektr itself: when each
+"""The two facts the real-music scorer needs from spektr_audio itself: when each
 block of audio arrived, and which sample each frame was computed at."""
 import time
 
 import numpy as np
 
-from spektr.audio.analysis import Analyser, Frame
-from spektr.audio.capture import PUSH_LOG, RingBuffer
+from spektr_audio.audio.analysis import Analyser, Frame
+from spektr_audio.audio.capture import PUSH_LOG, RingBuffer
 
 
 def test_every_push_is_logged_with_its_arrival_time():

@@ -22,10 +22,10 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 # Order matters, and it is the opposite of what it looks like. The vendored
-# tree contains a *copy* of ``spektr/``, so putting it first shadows the real
+# tree contains a *copy* of ``spektr_audio/``, so putting it first shadows the real
 # package for the whole test session — every other test file would then be
 # exercising the APK's copy rather than the source, and would fail or, worse,
-# pass against the wrong code. The repo root goes first so ``spektr`` is the
+# pass against the wrong code. The repo root goes first so ``spektr_audio`` is the
 # real one; the vendored path is only there for ``spektr_android``, which
 # exists nowhere else.
 sys.path.insert(0, str(ROOT / "android" / "app" / "src" / "main" / "python"))
@@ -66,17 +66,17 @@ def _every_registered_mode() -> list[str]:
     The wire format has to hold for anything renderable, so this coverage must
     not quietly shrink because the interface stopped offering something.
     """
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     return M.names()
 
 
 def test_the_engine_builds_and_lists_what_the_desktop_has(engine):
-    import spektr.modes as M
-    from spektr.palette import BUILTIN
+    import spektr_audio.modes as M
+    from spektr_audio.palette import BUILTIN
 
     # Every listed desktop mode, plus the scenes, which are the port's own
-    # and exist nowhere in spektr.modes.
+    # and exist nowhere in spektr_audio.modes.
     assert len(engine.mode_names()) == len(M.listed()) + len(spektr_android.SCENES)
     assert len(engine.theme_names()) == len(BUILTIN)
 
@@ -89,7 +89,7 @@ def test_the_picker_is_not_offered_modes_android_cannot_draw(engine):
     on a visualiser reads as a crash, not as a missing glyph. What the shipped
     font does cover is checked in ``test_android_font.py``.
     """
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     offered = engine.mode_names()
     hidden = {m.name for m in M.MODES if m.hidden}
@@ -100,7 +100,7 @@ def test_the_picker_is_not_offered_modes_android_cannot_draw(engine):
 
 def test_a_hidden_mode_is_still_renderable_by_name(engine):
     """A saved selection naming one must keep working, exactly as on desktop."""
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     engine.push(_pcm())
     for m in M.MODES:
@@ -160,7 +160,7 @@ def test_some_modes_carry_three_planes_and_the_count_says_so():
 
 def test_colour_indices_stay_inside_the_ramp(engine):
     """They are packed as one byte; a value past the ramp would wrap silently."""
-    from spektr.palette import RAMP_STEPS
+    from spektr_audio.palette import RAMP_STEPS
 
     pcm = _pcm()
     w, h = 60, 20
@@ -224,7 +224,7 @@ def test_the_engine_smooths_like_the_desktop_widget():
 
 
 def test_the_vendored_engine_matches_the_one_the_desktop_runs():
-    """The APK ships a *copy* of ``spektr/``, and a copy can drift.
+    """The APK ships a *copy* of ``spektr_audio/``, and a copy can drift.
 
     It is vendored rather than pip-installed because pip would resolve the
     desktop-only dependencies (sounddevice, soundcard, winrt, dbus-next), none
@@ -233,8 +233,8 @@ def test_the_vendored_engine_matches_the_one_the_desktop_runs():
     commits behind in the first place, so forgetting has to fail here instead
     of shipping an APK that renders a stale engine.
     """
-    real = ROOT / "spektr"
-    shipped = ROOT / "android" / "app" / "src" / "main" / "python" / "spektr"
+    real = ROOT / "spektr_audio"
+    shipped = ROOT / "android" / "app" / "src" / "main" / "python" / "spektr_audio"
     assert shipped.is_dir(), "the vendored engine is missing from the APK tree"
 
     def files(base):
@@ -255,7 +255,7 @@ def test_the_vendored_engine_matches_the_one_the_desktop_runs():
     differs = sorted(k for k in set(a) & set(b) if a[k] != b[k])
 
     assert not missing, f"not shipped in the APK: {missing}  (run sync-python.ps1)"
-    assert not extra, f"in the APK but not in spektr/: {extra}  (run sync-python.ps1)"
+    assert not extra, f"in the APK but not in spektr_audio/: {extra}  (run sync-python.ps1)"
     assert not differs, f"vendored copy is stale: {differs}  (run sync-python.ps1)"
 
 
@@ -295,7 +295,7 @@ def test_the_colours_kotlin_asks_for_come_back_as_flat_lists(engine):
     the tablet showed. These are plain lists reached by method call, which is
     unambiguous from Kotlin.
     """
-    from spektr.palette import RAMP_STEPS
+    from spektr_audio.palette import RAMP_STEPS
 
     ramp = engine.ramp_hexes()
     assert isinstance(ramp, list) and len(ramp) == RAMP_STEPS
@@ -416,8 +416,8 @@ def test_a_scene_frame_does_not_grow_with_the_grid(engine):
 
 
 def test_the_scenes_are_offered_and_are_not_modes(engine):
-    """They appear in the picker, and nothing in spektr.modes answers to them."""
-    from spektr.modes import MODES
+    """They appear in the picker, and nothing in spektr_audio.modes answers to them."""
+    from spektr_audio.modes import MODES
 
     offered = engine.mode_names()
     registered = {m.name for m in MODES}
@@ -578,7 +578,7 @@ def test_use_theme_switches_and_yields_every_colour_in_one_call(engine):
     ramp leaves the grid drawn in the old colours on the new background, and
     nothing in the app would say so.
     """
-    from spektr.palette import RAMP_STEPS
+    from spektr_audio.palette import RAMP_STEPS
 
     before = engine.ramp_hexes()
     got = engine.use_theme("nord")

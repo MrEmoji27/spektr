@@ -30,7 +30,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr.modes import band_columns  # noqa: E402
+from spektr_audio.modes import band_columns  # noqa: E402
 
 
 def _band_columns_before(w: int, n: int):

@@ -28,7 +28,7 @@ def main() -> None:
             except Exception:
                 pass
 
-    from spektr.app import main as run
+    from spektr_audio.app import main as run
 
     run()
 

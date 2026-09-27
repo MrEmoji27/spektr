@@ -27,16 +27,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 _scratch_dir = Path(tempfile.mkdtemp(prefix="spektr-theme-test-"))
 
-from spektr import config  # noqa: E402
-from spektr.app import Spektr  # noqa: E402
-from spektr.palette import (  # noqa: E402
+from spektr_audio import config  # noqa: E402
+from spektr_audio.app import Spektr  # noqa: E402
+from spektr_audio.palette import (  # noqa: E402
     BUILTIN,
     NAMED_COLOURS,
     ThemeDraft,
     resolve_colour,
     theme_visibility_problems,
 )
-from spektr.pickers import ColourPicker, HexPrompt, SettingsPanel  # noqa: E402
+from spektr_audio.pickers import ColourPicker, HexPrompt, SettingsPanel  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")

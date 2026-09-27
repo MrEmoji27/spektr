@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr.audio import chroma  # noqa: E402
+from spektr_audio.audio import chroma  # noqa: E402
 
 SR = 48000
 N = 4096

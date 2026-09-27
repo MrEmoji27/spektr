@@ -55,9 +55,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import numpy as np  # noqa: E402
 
-import spektr.modes as M  # noqa: E402
-from spektr.analysis import HOP, Analyser, Frame  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+import spektr_audio.modes as M  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser, Frame  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 #: Big enough that a mode has room to draw something, small enough that a few
 #: hundred frames of it are quick.
@@ -123,9 +123,9 @@ def published_frames(signal: np.ndarray, samplerate: int) -> list[tuple[float, F
 def _widget(clock):
     """A visualiser with a size, an app and a clock, and no terminal."""
     try:
-        from spektr.ui.widget import AudioVisualizer
+        from spektr_audio.ui.widget import AudioVisualizer
     except ImportError:  # pre-0.5.5 layout
-        from spektr.widget import AudioVisualizer
+        from spektr_audio.widget import AudioVisualizer
 
     from textual.geometry import Region, Size
 

@@ -6,10 +6,10 @@ import asyncio
 import numpy as np
 import pytest
 
-from spektr import config, dissolve
-from spektr.analysis import Frame
-from spektr.app import Spektr
-from spektr.platform.nowplaying import Track
+from spektr_audio import config, dissolve
+from spektr_audio.analysis import Frame
+from spektr_audio.app import Spektr
+from spektr_audio.platform.nowplaying import Track
 
 
 def test_shuffle_requests_a_dissolve(monkeypatch, tmp_path):
@@ -28,7 +28,7 @@ def test_shuffle_requests_a_dissolve(monkeypatch, tmp_path):
                 return original(name, **kwargs)
 
             monkeypatch.setattr(app.viz, "set_mode", record)
-            monkeypatch.setattr("spektr.ui.app.random.choice", lambda choices: choices[0])
+            monkeypatch.setattr("spektr_audio.ui.app.random.choice", lambda choices: choices[0])
             app._shuffle_tick()
             assert calls and calls[0][1] == {"dissolve": True}
 
@@ -228,7 +228,7 @@ def test_track_timing_uses_changes_after_the_first_observation(monkeypatch, tmp_
         async def current():
             return next(tracks)
 
-        monkeypatch.setattr("spektr.ui.app.nowplaying.current", current)
+        monkeypatch.setattr("spektr_audio.ui.app.nowplaying.current", current)
         for _ in range(4):
             await app._poll_now_playing()
         assert shuffled == [True]

@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr.app import Spektr  # noqa: E402
+from spektr_audio.app import Spektr  # noqa: E402
 
 EXPECTED = [
     ("m,space", "cycle_mode"),

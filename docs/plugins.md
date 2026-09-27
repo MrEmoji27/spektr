@@ -44,7 +44,7 @@ the same contents another way.
 ## The contract
 
 ```python
-from spektr.api import mode
+from spektr_audio.api import mode
 
 @mode("Heartbeat", blurb="pulses on the kick drum")
 def heartbeat(ctx):
@@ -126,7 +126,7 @@ buffers. Copy first if you need to modify.
 
 ## Toolkit
 
-From `spektr.api`:
+From `spektr_audio.api`:
 
 | | |
 |---|---|
@@ -172,7 +172,7 @@ beat that played while your mode was not drawing).
 """Scanning red eye, KITT-style, swept by the beat."""
 
 import numpy as np
-from spektr.api import mode, pack_braille, cell_max
+from spektr_audio.api import mode, pack_braille, cell_max
 
 SPEKTR_API = 1
 
@@ -211,7 +211,7 @@ matches the terminal.
 """Falling sparks that pile up and fade."""
 
 import numpy as np
-from spektr.api import mode, pack_braille, cell_max, noise
+from spektr_audio.api import mode, pack_braille, cell_max, noise
 
 SPEKTR_API = 1
 
@@ -230,7 +230,7 @@ def embers(ctx):
 
     # seed new sparks along the top, denser where the spectrum is loud
     if not ctx.silent:
-        from spektr.api import spread
+        from spektr_audio.api import spread
         density = spread(ctx.display_bands(), dc) ** 2
         born = noise((1, dc), ctx.frame) < density * 0.35
         field[0] = np.where(born[0], 1.0, field[0])
@@ -266,7 +266,7 @@ Two things dominate, and both have a fast path already written for you.
 ``pack_braille`` and ``cell_max`` are the per-dot reductions; use them rather
 than rolling your own, because the obvious ``reshape(h, 4, w, 2).max(axis=(1,3))``
 reduces over non-contiguous axes and is **16x slower** than the strided version
-in ``spektr.render``. And colour: ``make_strips`` run-length encodes each row,
+in ``spektr_audio.render``. And colour: ``make_strips`` run-length encodes each row,
 so a smooth field costs a handful of segments while a per-cell-random one costs
 one segment per cell — a 20x difference at 240×60. Smooth fields are cheap;
 noise fields are not.

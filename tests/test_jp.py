@@ -32,12 +32,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import spektr.modes as M  # noqa: E402
-import spektr.modes.jp as K  # noqa: E402
-from spektr.analysis import N_BANDS  # noqa: E402
-from spektr.modes import Ctx  # noqa: E402
-from spektr.palette import BUILTIN, Palette, contrast_ratio, rgb_to_hex  # noqa: E402
-from spektr.render import SPACE  # noqa: E402
+import spektr_audio.modes as M  # noqa: E402
+import spektr_audio.modes.jp as K  # noqa: E402
+from spektr_audio.analysis import N_BANDS  # noqa: E402
+from spektr_audio.modes import Ctx  # noqa: E402
+from spektr_audio.palette import BUILTIN, Palette, contrast_ratio, rgb_to_hex  # noqa: E402
+from spektr_audio.render import SPACE  # noqa: E402
 
 PAL = Palette(BUILTIN["gruvbox"])
 FLAT = ["JP Bars", "JP Drift"]

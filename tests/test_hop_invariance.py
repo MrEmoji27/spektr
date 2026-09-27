@@ -29,8 +29,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from onset_eval import SCENARIOS  # noqa: E402
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 
 def detect(signal: np.ndarray, samplerate: int, block: int) -> list[float]:
@@ -106,7 +106,7 @@ def test_a_backlog_is_skipped_rather_than_ground_through():
     time. The recovery is to jump to the present, not to analyse a backlog
     nobody is waiting for any more.
     """
-    from spektr.analysis import MAX_HOPS_PER_WAKE
+    from spektr_audio.analysis import MAX_HOPS_PER_WAKE
 
     samplerate = 48000
     ring = RingBuffer(1 << 18)

@@ -250,7 +250,7 @@ $mb = [math]::Round((Get-Item $artifact).Length / 1MB, 1)
 
 # ---- smoke test -------------------------------------------------------------
 # --version exits without opening the UI, so it is safe to run headless and it
-# proves the bundle can import spektr and its dependencies at all.
+# proves the bundle can import spektr_audio and its dependencies at all.
 Step "smoke test: $relative --version"
 $reported = & $artifact --version
 if ($LASTEXITCODE -ne 0) { throw "the built exe failed to run" }

@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import spektr.app as app_mod  # noqa: E402
+import spektr_audio.app as app_mod  # noqa: E402
 
 
 class _Driver:

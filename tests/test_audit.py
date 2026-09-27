@@ -24,12 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-import spektr.modes as M  # noqa: E402
-from spektr.analysis import N_BANDS, Analyser, resample_bands  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
-from spektr.modes import Ctx  # noqa: E402
-from spektr.palette import BUILTIN, RAMP_STEPS, Palette, all_themes  # noqa: E402
-from spektr.render import SPACE, make_strips  # noqa: E402
+import spektr_audio.modes as M  # noqa: E402
+from spektr_audio.analysis import N_BANDS, Analyser, resample_bands  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
+from spektr_audio.modes import Ctx  # noqa: E402
+from spektr_audio.palette import BUILTIN, RAMP_STEPS, Palette, all_themes  # noqa: E402
+from spektr_audio.render import SPACE, make_strips  # noqa: E402
 
 PAL = Palette(BUILTIN["gruvbox"])
 
@@ -351,7 +351,7 @@ def check_ramp_usage() -> list[str]:
                         seen.update(np.unique(np.asarray(arr)).tolist())
         span = max(seen) - min(seen)
         if m.name in _CONTRAST_MAPPED:
-            from spektr.modes import bg_contrast, contrast_ramp
+            from spektr_audio.modes import bg_contrast, contrast_ramp
 
             cr = bg_contrast(PAL)
             full = cr.max() - cr[int(contrast_ramp(PAL, 0.0, faint=_CONTRAST_MAPPED[m.name]))]
@@ -376,7 +376,7 @@ def check_ramp_usage() -> list[str]:
 
 def check_surrogates_survive_strips() -> list[str]:
     """A plugin returning a surrogate must not take the renderer down."""
-    from spektr.plugins import validate
+    from spektr_audio.plugins import validate
 
     h, w = 6, 10
     codes = np.full((h, w), 0xD800, dtype=np.int32)   # lone surrogate
@@ -504,7 +504,7 @@ def check_palette_ramps() -> list[str]:
     they have no ends, and the wrap back to the start must be as smooth as the
     rest of the ramp.
     """
-    from spektr.palette import hex_to_rgb
+    from spektr_audio.palette import hex_to_rgb
 
     bad = []
     for name, theme in all_themes().items():
@@ -715,7 +715,7 @@ def check_theme_visibility() -> list[str]:
     that drifted would be the one letting people save themes this test then
     rejects.
     """
-    from spektr.palette import theme_visibility_problems
+    from spektr_audio.palette import theme_visibility_problems
 
     bad = []
     for name, theme in all_themes().items():
@@ -736,9 +736,9 @@ def check_fps_sentinel() -> list[str]:
     """
     from unittest.mock import patch
 
-    import spektr.display as disp
-    from spektr.config import FPS_MAX, FPS_UNLIMITED, Settings
-    from spektr.widget import AudioVisualizer
+    import spektr_audio.display as disp
+    from spektr_audio.config import FPS_MAX, FPS_UNLIMITED, Settings
+    from spektr_audio.widget import AudioVisualizer
 
     bad = []
     for raw, want in (
@@ -786,7 +786,7 @@ def check_shuffle_scope() -> list[str]:
     shapes and clamp() has to accept either without inventing a scope that does
     not exist.
     """
-    from spektr.config import SHUFFLE_DEFAULT, SHUFFLE_SCOPES, Settings
+    from spektr_audio.config import SHUFFLE_DEFAULT, SHUFFLE_SCOPES, Settings
 
     bad = []
     if "off" in SHUFFLE_SCOPES:
@@ -920,9 +920,9 @@ def check_rhythm_plumbing() -> list[str]:
     """
     from textual.app import App
 
-    from spektr.analysis import Frame
-    from spektr.config import Settings
-    from spektr.widget import AudioVisualizer
+    from spektr_audio.analysis import Frame
+    from spektr_audio.config import Settings
+    from spektr_audio.widget import AudioVisualizer
 
     captured: list[Ctx] = []
 

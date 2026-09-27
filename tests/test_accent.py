@@ -23,9 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import onset_eval as corpus  # noqa: E402
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.audio.accent import ACCENT_MIN, AccentMeter  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.audio.accent import ACCENT_MIN, AccentMeter  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 STEP = HOP / corpus.SR
 

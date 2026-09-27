@@ -68,10 +68,10 @@ class Session:
     def close(self, capture_info: dict) -> None:
         self.pump()
         self._wav.close()
-        import spektr
+        import spektr_audio
         library.write_json(self.dir / "capture.json", {
             "samplerate": self.rate, **capture_info,
-            "spektr": {"version": spektr.__version__, "commit": library.commit()},
+            "spektr": {"version": spektr_audio.__version__, "commit": library.commit()},
             "date": time.strftime("%Y-%m-%d %H:%M:%S"),
         })
         if not (self.dir / "source.json").exists():
@@ -84,7 +84,7 @@ def main() -> None:
     from textual.app import App, ComposeResult
     from textual.widgets import Input, Static
 
-    from spektr.audio.capture import Capture
+    from spektr_audio.audio.capture import Capture
 
     ap = argparse.ArgumentParser()
     ap.add_argument("song_id")

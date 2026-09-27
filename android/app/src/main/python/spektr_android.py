@@ -35,10 +35,10 @@ import time
 
 import numpy as np
 
-from spektr.analysis import N_BANDS, Analyser
-from spektr.capture import RingBuffer
-from spektr.modes import MODES, Ctx
-from spektr.motion import (
+from spektr_audio.analysis import N_BANDS, Analyser
+from spektr_audio.capture import RingBuffer
+from spektr_audio.modes import MODES, Ctx
+from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
     PROFILES,
     Peaks,
@@ -46,7 +46,7 @@ from spektr.motion import (
     Trace,
     spread,
 )
-from spektr.palette import BUILTIN, Palette
+from spektr_audio.palette import BUILTIN, Palette
 
 #: Wire format version. Kotlin refuses a buffer it does not recognise rather
 #: than reading a stale layout as though it were current. v3 replaces v2's

@@ -13,7 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from spektr.render import (
+from spektr_audio.render import (
     BRAILLE_BASE,
     OCTANT_BASE,
     OCTANT_LUT,
@@ -88,7 +88,7 @@ def test_row_major_bit_order():
     :data:`_OCTANT_WIDEN`), and this is the property that decides whether the
     picture is transposed, which has to be checked where it is still exact.
     """
-    from spektr.render import _OCTANT_ELSEWHERE
+    from spektr_audio.render import _OCTANT_ELSEWHERE
 
     for r in range(4):
         for c in range(2):
@@ -239,8 +239,8 @@ def test_cell_hilo_is_the_range_of_the_cell():
 # ── the mode ─────────────────────────────────────────────────────────────────
 
 def _ctx(w, h, frame, state, palette):
-    from spektr.analysis import N_BANDS
-    from spektr.modes import Ctx
+    from spektr_audio.analysis import N_BANDS
+    from spektr_audio.modes import Ctx
 
     n = np.linspace(0.15, 0.9, N_BANDS).astype(np.float32)
     return Ctx(
@@ -259,7 +259,7 @@ def _kaleido_fine():
     does. Skipping rather than failing keeps the table's own tests meaningful
     if the mode is ever renamed or pulled.
     """
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     reg = {m.name: m for m in M.MODES}
     if "Kaleidoscope (o)" not in reg:
@@ -268,7 +268,7 @@ def _kaleido_fine():
 
 
 def test_kaleidoscope_fine_draws_octants():
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.palette import BUILTIN, Palette
 
     pal = Palette(BUILTIN["gruvbox"])
     m = _kaleido_fine()
@@ -283,7 +283,7 @@ def test_kaleidoscope_fine_draws_octants():
 
 
 def _shaded(field, cells):
-    from spektr import render
+    from spektr_audio import render
 
     before = render.CELL_MODE
     render.set_cell_mode(cells)
@@ -307,7 +307,7 @@ def test_a_smooth_field_is_not_dithered_at_all(cells, rows):
     A flat cell is now drawn the half-block way, which is what those modes
     used before any of this.
     """
-    from spektr.render import UPPER_HALF
+    from spektr_audio.render import UPPER_HALF
 
     ramp = np.linspace(0.0, 1.0, 256, dtype=np.float32)[None, :]
     codes, fg, bg = _shaded(np.repeat(ramp, rows * 64, axis=0), cells)
@@ -336,7 +336,7 @@ def test_a_horizontal_boundary_travels_down_an_octant_cell():
     between subcell rows rather than snapping to the cell border. Four rows is
     the entire reason these modes have octant variants.
     """
-    from spektr.render import OCTANT_LUT, UPPER_HALF
+    from spektr_audio.render import OCTANT_LUT, UPPER_HALF
 
     popcount = {int(c): bin(i).count("1") for i, c in enumerate(OCTANT_LUT)}
     seen = []
@@ -365,7 +365,7 @@ def test_two_rows_cannot_place_a_horizontal_boundary_and_do_not_pretend_to():
     Quadrant mode earns its keep on the other axis — see the test below — and
     on colour, not here.
     """
-    from spektr.render import QUADRANT_LUT
+    from spektr_audio.render import QUADRANT_LUT
 
     popcount = {int(c): bin(i).count("1") for i, c in enumerate(QUADRANT_LUT)}
     for edge in np.linspace(0.1, 0.9, 9, dtype=np.float32):
@@ -386,7 +386,7 @@ def test_an_edge_cell_is_coloured_by_each_side_s_mean_not_its_extremes():
     foreground should be their mean of 0.833. The extremes version paints it
     1.0 — a sixth of the ramp too bright, on every cell of the halo at once.
     """
-    from spektr.render import RAMP_STEPS, UPPER_HALF
+    from spektr_audio.render import RAMP_STEPS, UPPER_HALF
 
     top = RAMP_STEPS - 1
     col = np.array([1.0, 0.9, 0.6, 0.0], dtype=np.float32)[:, None]
@@ -425,7 +425,7 @@ def test_the_dither_matrix_survives_a_mirror():
     Kaleidoscope Ultra (o) lost the bilateral symmetry that is the entire point of
     a mirror tube — caught by the symmetry test below, not by eye.
     """
-    from spektr.render import OCTANT_DITHER
+    from spektr_audio.render import OCTANT_DITHER
 
     assert np.array_equal(OCTANT_DITHER[:, 0], OCTANT_DITHER[:, 1])
     assert ((OCTANT_DITHER > 0.0) & (OCTANT_DITHER < 1.0)).all()
@@ -441,7 +441,7 @@ def test_smoothing_is_a_no_op_on_a_two_valued_cell():
     with flat fragments has to interpolate its source before this does
     anything, and finding that out by measurement cost real time.
     """
-    from spektr.render import pack_octant_smooth
+    from spektr_audio.render import pack_octant_smooth
 
     field = np.array([[0.2, 0.9], [0.2, 0.9], [0.2, 0.9], [0.2, 0.9]], dtype=np.float32)
     field = np.tile(field, (3, 3))
@@ -451,7 +451,7 @@ def test_smoothing_is_a_no_op_on_a_two_valued_cell():
 
 def test_smoothing_tracks_coverage_on_a_gradient():
     """Across a ramp, how many subcells light follows how far the edge is in."""
-    from spektr.render import OCTANT_LUT, pack_octant_smooth
+    from spektr_audio.render import OCTANT_LUT, pack_octant_smooth
 
     inverse = {int(c): i for i, c in enumerate(OCTANT_LUT)}
     centres = np.array([0.125, 0.375, 0.625, 0.875], dtype=np.float32)[:, None]
@@ -483,7 +483,7 @@ BLOCK_ELEMENTS = set(range(0x2580, 0x25A0)) | {SPACE}
 @pytest.fixture
 def quadrant_cells():
     """Run a test with the packers in Block-Elements-only mode."""
-    from spektr import render
+    from spektr_audio import render
 
     before = render.CELL_MODE
     render.set_cell_mode("quadrant")
@@ -495,7 +495,7 @@ def quadrant_cells():
 
 def test_quadrant_lut_is_entirely_block_elements():
     """The reason the fallback exists: this set is complete, octants are not."""
-    from spektr.render import QUADRANT_LUT
+    from spektr_audio.render import QUADRANT_LUT
 
     assert len(QUADRANT_LUT) == 16
     assert len(set(QUADRANT_LUT.tolist())) == 16
@@ -532,7 +532,7 @@ def test_quadrant_geometry(quadrant_cells, pattern, want, label):
 
 def test_quadrant_mode_never_leaves_block_elements(quadrant_cells):
     """Every one of the 256 subcell patterns, through all three packers."""
-    from spektr.render import pack_octant_smooth
+    from spektr_audio.render import pack_octant_smooth
 
     for mask in range(256):
         pattern = [[(mask >> (r * 2 + c)) & 1 for c in range(2)] for r in range(4)]
@@ -561,7 +561,7 @@ def test_quadrant_keeps_a_thin_line(quadrant_cells):
 
 
 def test_cell_mode_rejects_nonsense():
-    from spektr import render
+    from spektr_audio import render
 
     with pytest.raises(ValueError):
         render.set_cell_mode("sextant")
@@ -569,7 +569,7 @@ def test_cell_mode_rejects_nonsense():
 
 
 def _mode(name):
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     reg = {m.name: m for m in M.MODES}
     if name not in reg:
@@ -585,7 +585,7 @@ def test_valentine_fine_draws_the_same_heart_solid():
     braille. If the dot sets ever diverge, the variant has stopped being a
     rendering of the same mode.
     """
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.palette import BUILTIN, Palette
 
     pal = Palette(BUILTIN["gruvbox"])
     plain, fine = _mode("Valentine"), _mode("Valentine (o)")
@@ -615,7 +615,7 @@ def test_valentine_fine_draws_the_same_heart_solid():
 
 def test_valentine_itself_still_draws_braille():
     """The original must not have been quietly ported underneath the variant."""
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.palette import BUILTIN, Palette
 
     pal = Palette(BUILTIN["gruvbox"])
     st: dict = {}
@@ -627,7 +627,7 @@ def test_valentine_itself_still_draws_braille():
 
 def test_kaleidoscope_ultra_is_smoother_and_still_symmetric():
     """Ultra must place more boundaries inside cells, and stay a mirror tube."""
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.palette import BUILTIN, Palette
 
     pal = Palette(BUILTIN["gruvbox"])
     fine, ultra = _mode("Kaleidoscope (o)"), _mode("Kaleidoscope Ultra (o)")
@@ -657,7 +657,7 @@ def test_kaleidoscope_ultra_is_smoother_and_still_symmetric():
 
 def test_kaleidoscope_fine_stays_mirror_symmetric():
     """The mode's whole promise. A mirrored cell swaps its subcell columns."""
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.palette import BUILTIN, Palette
 
     pal = Palette(BUILTIN["gruvbox"])
     m = _kaleido_fine()

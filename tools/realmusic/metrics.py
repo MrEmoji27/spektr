@@ -65,7 +65,7 @@ def average_precision(pos, neg) -> float | None:
 
 
 def drum_scores(ref: dict, hits: list, window: float = DRUM_WINDOW) -> dict:
-    from spektr.audio.drums import named
+    from spektr_audio.audio.drums import named
 
     times = [t for t, _ in hits]
     out: dict = {}

@@ -18,13 +18,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from spektr import modes as registry  # noqa: E402
-from spektr import palette, plugins  # noqa: E402
+from spektr_audio import modes as registry  # noqa: E402
+from spektr_audio import palette, plugins  # noqa: E402
 
 GOOD = '''
 """A well-behaved plugin."""
 import numpy as np
-from spektr.api import mode, pack_braille, cell_max
+from spektr_audio.api import mode, pack_braille, cell_max
 
 SPEKTR_API = 1
 
@@ -35,7 +35,7 @@ def good(ctx):
 '''
 
 RAISES = '''
-from spektr.api import mode
+from spektr_audio.api import mode
 
 @mode("TestRaises")
 def boom(ctx):
@@ -44,7 +44,7 @@ def boom(ctx):
 
 BAD_SHAPE = '''
 import numpy as np
-from spektr.api import mode
+from spektr_audio.api import mode
 
 @mode("TestBadShape")
 def wrong(ctx):
@@ -54,7 +54,7 @@ def wrong(ctx):
 
 BAD_RANGE = '''
 import numpy as np
-from spektr.api import mode
+from spektr_audio.api import mode
 
 @mode("TestBadRange")
 def hot(ctx):
@@ -65,7 +65,7 @@ def hot(ctx):
 
 IMPORT_ERROR = '''
 import a_module_that_does_not_exist
-from spektr.api import mode
+from spektr_audio.api import mode
 '''
 
 NO_MODES = '''
@@ -73,7 +73,7 @@ x = 1 + 1     # registers nothing
 '''
 
 COLLIDES = '''
-from spektr.api import mode
+from spektr_audio.api import mode
 
 @mode("Bars")
 def shadow(ctx):
@@ -81,7 +81,7 @@ def shadow(ctx):
 '''
 
 WRONG_API = '''
-from spektr.api import mode
+from spektr_audio.api import mode
 SPEKTR_API = 99
 
 @mode("TestFuture")
@@ -95,8 +95,8 @@ def write(folder: Path, name: str, body: str) -> None:
 
 
 def make_ctx(w=60, h=20):
-    from spektr.modes import Ctx
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.modes import Ctx
+    from spektr_audio.palette import BUILTIN, Palette
 
     n = 32
     bands = np.linspace(0.2, 0.9, n)

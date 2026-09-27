@@ -27,9 +27,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-from spektr.analysis import HOP, N_BANDS, Analyser, BandPlan, Frame, resample_bands  # noqa: E402
-from spektr.capture import Capture, RingBuffer, Source  # noqa: E402
-from spektr.motion import Peaks, Spring  # noqa: E402
+from spektr_audio.analysis import (  # noqa: E402
+    HOP,
+    N_BANDS,
+    Analyser,
+    BandPlan,
+    Frame,
+    resample_bands,
+)
+from spektr_audio.capture import Capture, RingBuffer, Source  # noqa: E402
+from spektr_audio.motion import Peaks, Spring  # noqa: E402
 
 SR = 48000
 
@@ -256,7 +263,7 @@ def check_shutdown_filter_is_narrow() -> list[str]:
     especially in the frozen exe. Suppressing it is right; suppressing anything
     else would hide real bugs, so that boundary is worth a test.
     """
-    import spektr.capture as C
+    import spektr_audio.capture as C
 
     original = sys.unraisablehook
     seen = []
@@ -274,7 +281,7 @@ def check_shutdown_filter_is_narrow() -> list[str]:
             def __del__(self):
                 pass
 
-        Ours.__del__.__module__ = "spektr.capture"
+        Ours.__del__.__module__ = "spektr_audio.capture"
 
         def fire(fn, exc):
             u = type("U", (), {})()
@@ -445,7 +452,7 @@ def check_takes_the_default_output_and_stays() -> list[str]:
     """
     import threading
 
-    from spektr.capture import Source
+    from spektr_audio.capture import Source
 
     taps = [
         Source("A", SR, 2, None, "loopback: Speakers", "loopback"),
@@ -675,7 +682,7 @@ def check_enumerates_off_the_capture_thread() -> list[str]:
     """
     import threading
 
-    from spektr.capture import Capture, Source
+    from spektr_audio.capture import Capture, Source
 
     home = threading.get_ident()
     calls = []
@@ -812,7 +819,7 @@ def check_com_is_initialised_per_thread() -> list[str]:
     import sys
     import threading
 
-    import spektr.capture as C
+    import spektr_audio.capture as C
 
     live = "Speakers"
     real_sc = sys.modules.get("soundcard")

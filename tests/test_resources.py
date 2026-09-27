@@ -13,7 +13,7 @@ def _env_after_import(extra: dict | None = None) -> str:
     env = {k: v for k, v in os.environ.items()
            if k not in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS")}
     env.update(extra or {})
-    code = ("import spektr, numpy, os; "
+    code = ("import spektr_audio, numpy, os; "
             "print(os.environ['OPENBLAS_NUM_THREADS'])")
     return subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env,
                           capture_output=True, text=True, check=True).stdout.strip()
@@ -36,7 +36,7 @@ def test_the_analyser_sleeps_until_audio_arrives():
     import threading
     import time
 
-    from spektr.capture import RingBuffer
+    from spektr_audio.capture import RingBuffer
 
     ring = RingBuffer(4096)
     woke = []

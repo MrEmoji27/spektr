@@ -25,8 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from onset_eval import SCENARIOS, evaluate  # noqa: E402
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 
 def detect(signal: np.ndarray, samplerate: int) -> list[float]:

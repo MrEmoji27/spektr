@@ -5,10 +5,10 @@ import dataclasses
 
 import numpy as np
 
-import spektr.modes as M
-from spektr.analysis import N_BANDS
-from spektr.modes import Ctx
-from spektr.palette import BUILTIN, Palette
+import spektr_audio.modes as M
+from spektr_audio.analysis import N_BANDS
+from spektr_audio.modes import Ctx
+from spektr_audio.palette import BUILTIN, Palette
 
 PAL = Palette(BUILTIN["gruvbox"])
 DT = 1 / 60

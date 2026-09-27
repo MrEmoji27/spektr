@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from spektr.audio.analysis import Analyser
-from spektr.audio.capture import RingBuffer
-from spektr.audio.sections import SectionTracker
+from spektr_audio.audio.analysis import Analyser
+from spektr_audio.audio.capture import RingBuffer
+from spektr_audio.audio.sections import SectionTracker
 
 from .clock import ClockMap
 from .replay import ReplaySource

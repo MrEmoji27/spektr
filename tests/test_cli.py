@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from spektr import cli, config
+from spektr_audio import cli, config
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -40,7 +40,7 @@ def run(monkeypatch, tmp_path):
     """
     import atexit
 
-    import spektr.ui.app as shell
+    import spektr_audio.ui.app as shell
 
     monkeypatch.setattr(shell, "Spektr", _App)
     monkeypatch.setattr(config, "load", lambda *a, **k: config.Settings())
@@ -110,7 +110,7 @@ def test_the_listing_lines_up(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["spektr", "--no-plugins", "--list-modes"])
     cli.main()
     lines = [ln for ln in capsys.readouterr().out.splitlines() if ln.strip()]
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     width = max(len(m.name) for m in M.MODES)
     # every blurb starts in the same column
@@ -123,7 +123,7 @@ def _in_a_fresh_python(*args) -> subprocess.CompletedProcess:
 
 
 def test_python_dash_m_runs_it():
-    out = _in_a_fresh_python("-m", "spektr", "--version")
+    out = _in_a_fresh_python("-m", "spektr_audio", "--version")
     assert out.returncode == 0 and out.stdout.startswith("spektr ")
 
 
@@ -132,9 +132,9 @@ def test_the_quick_answers_do_not_load_the_ui():
     the launcher's module imported the whole UI toolkit, and so did a Python
     probe for ``__path__`` answered by a forwarding ``__getattr__``."""
     code = ("import sys; sys.argv = ['spektr', '--version']; "
-            "from spektr.app import main; main(); "
+            "from spektr_audio.app import main; main(); "
             "print(sorted(m for m in sys.modules if m.split('.')[0] in "
-            "('textual', 'numpy') or m.startswith('spektr.ui')))")
+            "('textual', 'numpy') or m.startswith('spektr_audio.ui')))")
     out = _in_a_fresh_python("-c", code)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip().splitlines()[-1] == "[]"

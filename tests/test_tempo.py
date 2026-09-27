@@ -19,13 +19,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import onset_eval as corpus  # noqa: E402
 
-from spektr.analysis import (  # noqa: E402
+from spektr_audio.analysis import (  # noqa: E402
     HOP,
     TEMPO_MAX_S,
     TEMPO_MIN_S,
     Analyser,
 )
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 
 def backbeat(bpm: float, bars: int = 14, seed: int = 9):

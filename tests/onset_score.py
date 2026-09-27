@@ -3,7 +3,7 @@
 ``onset_eval`` holds the corpus and the scoring, deliberately knowing nothing
 about spektr's detector -- it ships a reference detector of its own so the
 corpus can be checked without one. This is the missing half: it drives the
-actual :class:`~spektr.analysis.Analyser` over each scenario and hands the
+actual :class:`~spektr_audio.analysis.Analyser` over each scenario and hands the
 onsets it publishes to that scorer.
 
 It is kept separate from ``onset_eval`` on purpose. Whoever tunes the
@@ -16,7 +16,7 @@ Run it from the repo root::
     python tests/onset_score.py
 
 Onsets are read the way the UI reads them -- by differencing ``onset_seq`` on
-the published :class:`~spektr.analysis.Frame` -- rather than by reaching into
+the published :class:`~spektr_audio.analysis.Frame` -- rather than by reaching into
 the detector, so what is measured here is what a mode actually sees.
 """
 from __future__ import annotations
@@ -30,8 +30,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np  # noqa: E402
 from onset_eval import SCENARIOS, evaluate  # noqa: E402
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 
 def detect(signal: np.ndarray, samplerate: int) -> list[float]:

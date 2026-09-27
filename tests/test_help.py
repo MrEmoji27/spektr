@@ -17,11 +17,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import spektr.modes as M  # noqa: E402
-from spektr.app import Spektr  # noqa: E402
-from spektr.config import Settings  # noqa: E402
-from spektr.pickers import HelpPanel, key_label  # noqa: E402
-from spektr.widget import AudioVisualizer  # noqa: E402
+import spektr_audio.modes as M  # noqa: E402
+from spektr_audio.app import Spektr  # noqa: E402
+from spektr_audio.config import Settings  # noqa: E402
+from spektr_audio.pickers import HelpPanel, key_label  # noqa: E402
+from spektr_audio.widget import AudioVisualizer  # noqa: E402
 
 
 def _panel(monkeypatch, **settings):
@@ -140,7 +140,7 @@ def test_the_bracket_keys_survive_being_put_in_markup():
     """The two rows that broke it, named so a refactor cannot quietly drop them."""
     from textual.content import Content
 
-    from spektr.pickers import key_label, markup_safe
+    from spektr_audio.pickers import key_label, markup_safe
 
     for key in ("left_square_bracket", "right_square_bracket"):
         label = key_label(key)
@@ -158,7 +158,7 @@ def test_markup_safe_handles_what_escape_does_not():
     """
     from textual.content import Content
 
-    from spektr.pickers import markup_safe
+    from spektr_audio.pickers import markup_safe
 
     for raw in ("[", "]", "[b]", "[/dim]", "no brackets here", "a [ b ] c"):
         assert Content.from_markup(markup_safe(raw) + " [dim]x[/dim]").plain == raw + " x"
@@ -268,7 +268,7 @@ def test_the_footer_still_reaches_quit_at_eighty_columns():
 def test_every_key_says_what_it_does(monkeypatch):
     """The footer's two-word labels ("Sens -", "Modes") are not an
     explanation; every key in the help gets a plain sentence of its own."""
-    from spektr.ui.app import _KEY_HELP
+    from spektr_audio.ui.app import _KEY_HELP
 
     missing = [b.action for b in Spektr.BINDINGS
                if b.description and b.action not in _KEY_HELP]

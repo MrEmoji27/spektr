@@ -24,16 +24,16 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr import config  # noqa: E402
-from spektr.app import Spektr  # noqa: E402
-from spektr.config import Settings  # noqa: E402
-from spektr.motion import (  # noqa: E402
+from spektr_audio import config  # noqa: E402
+from spektr_audio.app import Spektr  # noqa: E402
+from spektr_audio.config import Settings  # noqa: E402
+from spektr_audio.motion import (  # noqa: E402
     GLIDE_SPREAD_DECAY,
     PROFILES,
     Spring,
     spread,
 )
-from spektr.widget import AudioVisualizer  # noqa: E402
+from spektr_audio.widget import AudioVisualizer  # noqa: E402
 
 DT = 1.0 / 60.0
 
@@ -200,7 +200,7 @@ def _glide_widget(monkeypatch):
 
 def _rise(monkeypatch, accented: bool, frames: int = 4) -> float:
     """How high a hit gets in ``frames`` ticks at 60 fps, from a quiet bed."""
-    from spektr.analysis import Frame
+    from spektr_audio.analysis import Frame
 
     viz, now = _glide_widget(monkeypatch)
     quiet = np.full(32, 0.05)
@@ -232,8 +232,8 @@ def test_glide_lets_the_beat_through(monkeypatch):
 def test_the_punch_lasts_one_hit_not_the_passage(monkeypatch):
     """Once the hit has landed, glide is glide again: a sustained rise long
     after the accent must not be rushed."""
-    from spektr.analysis import Frame
-    from spektr.motion import GLIDE_PUNCH_S
+    from spektr_audio.analysis import Frame
+    from spektr_audio.motion import GLIDE_PUNCH_S
 
     viz, now = _glide_widget(monkeypatch)
     quiet = np.full(32, 0.05)

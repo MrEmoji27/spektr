@@ -10,8 +10,8 @@ before this, and then the menu order as before.
 """
 from __future__ import annotations
 
-from spektr.config import Settings
-from spektr.widget import AudioVisualizer
+from spektr_audio.config import Settings
+from spektr_audio.widget import AudioVisualizer
 
 
 def _viz() -> AudioVisualizer:

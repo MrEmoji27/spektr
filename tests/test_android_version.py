@@ -88,7 +88,7 @@ def test_the_android_readme_counts_the_modes_the_picker_offers():
     import sys
 
     sys.path.insert(0, str(ROOT))
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     text = (ROOT / "android" / "README.md").read_text(encoding="utf-8")
     offered, total = len(M.listed()), len(M.MODES)

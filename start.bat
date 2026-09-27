@@ -47,14 +47,14 @@ if not exist ".venv\Scripts\python.exe" (
     echo.
 )
 
-".venv\Scripts\python.exe" -m spektr.app %*
+".venv\Scripts\python.exe" -m spektr_audio.app %*
 if errorlevel 1 goto :failed
 exit /b 0
 
 :failed
 echo.
 echo   Something went wrong. Run this for a report of what spektr can hear:
-echo       .venv\Scripts\python.exe -m spektr.app --diagnose
+echo       .venv\Scripts\python.exe -m spektr_audio.app --diagnose
 echo.
 pause
 exit /b 1

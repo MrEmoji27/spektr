@@ -33,12 +33,12 @@ try:
 except ModuleNotFoundError:                         # Windows
     resource = None
 
-import spektr.modes as M  # noqa: E402
-from spektr.analysis import HOP, N_BANDS, Analyser, BandPlan  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
-from spektr.modes import Ctx  # noqa: E402
-from spektr.palette import BUILTIN, Palette  # noqa: E402
-from spektr.render import make_strips  # noqa: E402
+import spektr_audio.modes as M  # noqa: E402
+from spektr_audio.analysis import HOP, N_BANDS, Analyser, BandPlan  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
+from spektr_audio.modes import Ctx  # noqa: E402
+from spektr_audio.palette import BUILTIN, Palette  # noqa: E402
+from spektr_audio.render import make_strips  # noqa: E402
 
 PAL = Palette(BUILTIN["gruvbox"])
 SR = 48000
@@ -210,7 +210,7 @@ def check_memory() -> list[str]:
 def check_guard() -> list[str]:
     """A deliberately slow plugin must trigger previous-frame reuse rather than
     dragging the frame rate down for everything."""
-    from spektr.widget import SLOW_MODE_MS
+    from spektr_audio.widget import SLOW_MODE_MS
 
     bad = []
     print(f"    threshold {SLOW_MODE_MS} ms, budget {BUDGET_MS:.1f} ms at 60 fps")

@@ -3,11 +3,11 @@ from __future__ import annotations
 
 import numpy as np
 
-import spektr.modes as M
-from spektr.analysis import N_BANDS
-from spektr.modes import Ctx
-from spektr.palette import BUILTIN, Palette
-from spektr.render import BRAILLE_BASE
+import spektr_audio.modes as M
+from spektr_audio.analysis import N_BANDS
+from spektr_audio.modes import Ctx
+from spektr_audio.palette import BUILTIN, Palette
+from spektr_audio.render import BRAILLE_BASE
 
 PAL = Palette(BUILTIN["gruvbox"])
 DT = 1 / 60
@@ -56,7 +56,7 @@ def test_silence_sends_nothing():
 
 
 def test_a_ring_clears_in_its_flight_time():
-    from spektr.modes.field_hearts import _SHOT_LIFE_S
+    from spektr_audio.modes.field_hearts import _SHOT_LIFE_S
 
     st: dict = {}
     frame(st, 0.0, onsets=1)

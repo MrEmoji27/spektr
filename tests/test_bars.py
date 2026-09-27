@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr.audio.bars import BEATS, MIN_ONSETS, BarTracker  # noqa: E402
+from spektr_audio.audio.bars import BEATS, MIN_ONSETS, BarTracker  # noqa: E402
 
 PERIOD = 0.5            # 120 BPM
 KICK = {"kick": 1.0, "snare": 0.0, "hat": 0.0}
@@ -111,7 +111,7 @@ def test_the_downbeat_lands_where_the_kick_does():
 
 
 def test_a_confirmed_tempo_change_throws_the_old_evidence_away():
-    from spektr.audio.bars import REGRID_AFTER
+    from spektr_audio.audio.bars import REGRID_AFTER
     bt = play(BACKBEAT)
     assert bt.confidence > 0.0
     t, faster = 50.0, PERIOD * 1.5
@@ -164,8 +164,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 import onset_eval as corpus  # noqa: E402
 
-from spektr.analysis import HOP, Analyser  # noqa: E402
-from spektr.capture import RingBuffer  # noqa: E402
+from spektr_audio.analysis import HOP, Analyser  # noqa: E402
+from spektr_audio.capture import RingBuffer  # noqa: E402
 
 E2E_BPM = 120.0
 E2E_BARS = 8
@@ -278,7 +278,7 @@ def test_the_bar_survives_the_gaps_between_hits():
 
 
 def test_a_track_that_stops_is_eventually_forgotten():
-    from spektr.analysis import FORGET_AFTER_S
+    from spektr_audio.analysis import FORGET_AFTER_S
 
     signal, rate, bar_s = synth_backbeat()
     # Three seconds of nothing after the last hit.
@@ -348,7 +348,7 @@ def test_harmony_does_not_overrule_unambiguous_drums():
 
 
 def _chord_wave(notes, n, rate):
-    from spektr.audio.chroma import NOTES
+    from spektr_audio.audio.chroma import NOTES
     t = np.arange(n) / rate
     out = np.zeros(n)
     for name in notes:

@@ -17,7 +17,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-import spektr.modes as M
+import spektr_audio.modes as M
 
 
 def test_something_is_hidden_and_most_things_are_not():
@@ -64,8 +64,8 @@ def test_the_originals_are_what_the_interface_offers(name):
 
 
 def _viz(**settings):
-    from spektr.config import Settings
-    from spektr.widget import AudioVisualizer
+    from spektr_audio.config import Settings
+    from spektr_audio.widget import AudioVisualizer
 
     return AudioVisualizer(settings=Settings(**settings))
 
@@ -103,7 +103,7 @@ def test_a_hidden_mode_can_still_be_selected_while_it_is_hidden():
 
 
 def test_the_setting_survives_a_round_trip(tmp_path):
-    from spektr import config
+    from spektr_audio import config
 
     s = config.Settings(fine_modes=True, cells="quadrant")
     config.save(s, config_dir=tmp_path)
@@ -113,7 +113,7 @@ def test_the_setting_survives_a_round_trip(tmp_path):
 
 
 def test_junk_in_the_config_falls_back_rather_than_raising():
-    from spektr.config import Settings
+    from spektr_audio.config import Settings
 
     s = Settings(fine_modes="yes please", cells="sextants").clamp()
     assert s.fine_modes is True            # any truthy string is "on"
@@ -122,9 +122,9 @@ def test_junk_in_the_config_falls_back_rather_than_raising():
 
 def test_a_hidden_mode_still_draws():
     """The point of hiding rather than deleting."""
-    from spektr.analysis import N_BANDS
-    from spektr.modes import Ctx
-    from spektr.palette import BUILTIN, Palette
+    from spektr_audio.analysis import N_BANDS
+    from spektr_audio.modes import Ctx
+    from spektr_audio.palette import BUILTIN, Palette
 
     pal = Palette(BUILTIN["gruvbox"])
     bands = np.linspace(0.2, 0.9, N_BANDS).astype(np.float32)
@@ -176,7 +176,7 @@ def test_the_quadrant_spelling_resolves_too(name):
 
 def test_the_label_follows_the_cell_setting():
     """The suffix reports the geometry actually being drawn, which is a setting."""
-    import spektr.render as R
+    import spektr_audio.render as R
 
     before = R.CELL_MODE
     try:

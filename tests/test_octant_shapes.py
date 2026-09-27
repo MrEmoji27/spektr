@@ -19,10 +19,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from spektr.analysis import N_BANDS
-from spektr.modes import Ctx
-from spektr.palette import BUILTIN, Palette
-from spektr.render import (
+from spektr_audio.analysis import N_BANDS
+from spektr_audio.modes import Ctx
+from spektr_audio.palette import BUILTIN, Palette
+from spektr_audio.render import (
     BRAILLE_BASE,
     OCTANT_BASE,
     OCTANT_LUT,
@@ -66,7 +66,7 @@ def _ctx(w, h, frame, state, palette):
 
 
 def _mode(name):
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     reg = {m.name: m for m in M.MODES}
     if name not in reg:
@@ -92,7 +92,7 @@ def _unpack(codes, bits, base=None):
 # ── registration ─────────────────────────────────────────────────────────────
 
 def test_fine_modes_registered_after_their_originals():
-    import spektr.modes as M
+    import spektr_audio.modes as M
 
     order = [m.name for m in M.MODES]
     for original, variant in VARIANT_OF:

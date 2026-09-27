@@ -11,10 +11,10 @@ import time
 
 import numpy as np
 
-from spektr.analysis import Frame
-from spektr.config import Settings
-from spektr.ui import widget as W
-from spektr.widget import AudioVisualizer
+from spektr_audio.analysis import Frame
+from spektr_audio.config import Settings
+from spektr_audio.ui import widget as W
+from spektr_audio.widget import AudioVisualizer
 
 
 class _Stub:
