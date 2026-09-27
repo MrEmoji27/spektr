@@ -8,15 +8,13 @@ from .nowplaying import Track
 
 
 def _parse_xrandr(text: str) -> float:
-    """Highest rate among modes marked current with ``*``. 0.0 if none."""
+    """Highest rate among modes marked current with ``*``."""
 
     best = 0.0
     for line in text.splitlines():
         if "*" not in line:
             continue
         s = line.strip()
-        # mode rows start with a resolution; the header and connector rows
-        # can also contain '*' in some locales, so this is not optional
         if not re.match(r"^\d+x\d+", s):
             continue
         for m in re.finditer(r"(\d+\.\d+)(\*)?", s):
@@ -26,12 +24,7 @@ def _parse_xrandr(text: str) -> float:
 
 
 def _linux_hz() -> float | None:
-    """``xrandr`` first, then ``wlr-randr`` for wlroots-based Wayland.
-
-    Wayland has no standard way to query this — there is no protocol for it
-    and each compositor differs — so a Wayland session outside wlroots will
-    correctly fall through to the default rather than guessing.
-    """
+    """``xrandr`` first, then ``wlr-randr`` for wlroots-based Wayland."""
     for argv, parse in (
         (["xrandr", "--query"], _parse_xrandr),
         (["wlr-randr"], _parse_wlr),
@@ -67,9 +60,7 @@ def _parse_wlr(text: str) -> float:
 
 
 async def _linux() -> Track | None:
-    """MPRIS over the session D-Bus. Several players can be registered at
-    once (a browser tab, a music app); the first one actually *playing* wins
-    — a paused player from yesterday shouldn't outrank what's live now."""
+    """MPRIS over the session D-Bus."""
     try:
         from dbus_next import BusType
         from dbus_next.aio import MessageBus

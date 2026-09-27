@@ -1,26 +1,4 @@
-"""Modes built for the Android terrain view.
-
-These are ordinary registered modes — they return the standard glyph contract
-and render flat on the desktop like any half-block picture. What makes them
-different is the bargain they strike with the port's GLES renderer: each one
-computes its picture as a continuous height field and hands that field to
-``ctx.ramp`` whole, in a single call, at full field resolution. The bridge
-records exactly those pre-quantisation floats (see ``spektr_android``), so on
-Android the terrain view displaces and lights the mode's own numbers rather
-than a reconstruction of them. Zero precision lost between mode and mountain.
-
-The craft rules that fall out of that:
-
-* half-block geometry — two field rows per cell, so the height map is twice
-  the screen's cell resolution and slopes stay smooth;
-* continuous values everywhere, never binary dots — braille silhouettes make
-  terrible mountains;
-* content that means something as elevation: swells, ridges, craters — not
-  pictures flattened into relief.
-
-On a desktop terminal they read as moody shaded landscapes. On the tablet,
-lit and displaced, they read as weather.
-"""
+"""Modes built for the Android terrain view."""
 
 from __future__ import annotations
 
@@ -33,27 +11,12 @@ from . import Ctx, empty, mode
 
 
 def _aspect(w: int, h: int) -> float:
-    """Field-pixel aspect: a cell is twice as tall as wide, and the field is
-    two rows per cell, so field pixels are square — scale x by width/height."""
+    """Field-pixel aspect: a cell is twice as tall as wide, and the field is two rows per cell, so field pixels are square — scale x by width/height."""
     return w / max(1, h)
 
 
 def _soft(field: np.ndarray, knee: float = 0.18) -> np.ndarray:
-    """Fold a field into 0..1 without ever landing flat on either end.
-
-    ``np.clip`` was what these modes used, and on a flat picture it is
-    invisible. Under the terrain view it is not: a clipped region is a plateau
-    with a crease around it, and — worse — a trough clipped to exactly 0.0 is
-    indistinguishable from a pixel the mode never drew. Swell at any real
-    listening level spent most of its surface pinned at one end or the other,
-    and the sea came out with holes in it.
-
-    So the outer ``knee`` of the range is exponential instead of a wall. The
-    middle is untouched and keeps its contrast; past the knee the curve eases
-    over and approaches the limit without ever arriving, for any input however
-    far outside. It matches value and slope at the join, so no crease appears
-    where the two halves meet.
-    """
+    """Fold a field into 0..1 without ever landing flat on either end."""
     k = np.float32(knee)
     out = np.asarray(field, dtype=np.float32)
     out = np.where(out < k, k * np.exp((out - k) / k), out)
@@ -61,29 +24,17 @@ def _soft(field: np.ndarray, knee: float = 0.18) -> np.ndarray:
     return out.astype(np.float32)
 
 
-# ── Swell ────────────────────────────────────────────────────────────────────
-#
-# An ocean surface: three travelling swells whose character comes from the
-# spectrum, plus impact ripples thrown by onsets. Sum-of-sines was chosen
-# over noise deliberately — analytic waves are perfectly smooth under
-# lighting, cost almost nothing, and never alias however the camera drifts.
-
-#: Ripple slots. Splashes are rare by design — one per strong hit — and old
-#: ones fade fast, so six covers any honest shower without growing forever.
 _SWELL_RIPPLES = 6
 _SWELL_RIPPLE_LIFE = 2.6
 
 
 def _swell_state(w: int, fh: int) -> dict:
     rng = np.random.default_rng(211)
-    # Coordinate lattices, built once per shape: x spans ±aspect so rings
-    # stay round, y spans ±1 down the screen.
     xs = np.linspace(-_aspect(w, fh // 2), _aspect(w, fh // 2), w, dtype=np.float32)[None, :]
     ys = np.linspace(-1.0, 1.0, fh, dtype=np.float32)[:, None]
     return {
         "xs": np.broadcast_to(xs, (fh, w)).copy(),
         "ys": np.broadcast_to(ys, (fh, w)).copy(),
-        # cx, cy, born, strength per ripple; age < 0 is the free sentinel.
         "cx": np.zeros(_SWELL_RIPPLES),
         "cy": np.zeros(_SWELL_RIPPLES),
         "born": np.full(_SWELL_RIPPLES, -1e9),
@@ -95,19 +46,7 @@ def _swell_state(w: int, fh: int) -> dict:
 @mode("Swell", group="terrain",
       blurb="an open sea in half-tones — built for the Android terrain view")
 def swell(ctx: Ctx):
-    """A sea whose swell is the spectrum and whose splashes are the beat.
-
-    Three travelling waves give the water its idle motion — long, slow, and
-    always there, because a frozen sea reads as a painting. The spectrum
-    then shapes it: bass drives the long heavy swell, mids add chop, energy
-    raises the whole surface. Onsets throw stones: each hit lands a ripple
-    somewhere on the water, an expanding ring that fades as it runs, sized
-    by ``onset_strength`` — a hard snare reaches the horizon, a soft one
-    dies mid-field.
-
-    Heights cross to the renderer untouched: one ``ramp`` call over the full
-    field, which is the arrangement this family exists to make.
-    """
+    """A sea whose swell is the spectrum and whose splashes are the beat."""
     w, h = ctx.w, ctx.h
     if h < 6 or w < 16:
         return empty(w, h)
@@ -120,14 +59,6 @@ def swell(ctx: Ctx):
     bass = ctx.range(0.0, 0.2)
     mid = ctx.range(0.15, 0.7)
 
-    # ── the travelling swells ──
-    # Wavelengths and speeds are fixed; amplitudes come from the music. The
-    # phases drift at different rates so the interference pattern never
-    # repeats visibly.
-    # The three amplitudes are a budget, not three free choices: they sum,
-    # and the sum is the excursion either side of the waterline. At the old
-    # figures three crests in phase reached 1.48 — three times the room there
-    # is — so the surface lived at its limits and the mode read as terraces.
     swell_long = (0.16 + bass * 0.28) * np.sin(
         st["xs"] * 2.1 - st["ys"] * 1.1 + t * 0.9)
     swell_mid = (0.05 + mid * 0.15) * np.sin(
@@ -136,7 +67,6 @@ def swell(ctx: Ctx):
         st["xs"] * 9.3 - st["ys"] * 5.1 + t * 2.9 + 0.5)
     field = 0.5 + swell_long + swell_mid + chop
 
-    # ── impact ripples ──
     if ctx.onsets:
         hard = float(np.clip(ctx.onset_strength, 0.0, 1.0))
         slot = int(np.argmin(st["born"]))
@@ -159,20 +89,10 @@ def swell(ctx: Ctx):
 
     field = _soft(field)
 
-    # One ramp call over the whole field — the contract this family exists
-    # for. Top and bottom halves take their colours from the same array.
     ramped = ctx.ramp(field)
     codes = np.full((h, w), 0x2580, dtype=np.int32)
     return codes, ramped[0::2].astype(np.int32), ramped[1::2].astype(np.int32)
 
-
-# ── Terra ────────────────────────────────────────────────────────────────────
-#
-# A ridged landscape. Value-noise fBm would be the obvious build; this uses
-# three octaves of sine-hash noise instead — cheaper than a permutation
-# table, stable across resizes, and smooth enough that the lit slopes show
-# no facets. The music owns the relief: bass lifts the ranges toward real
-# mountains, and every onset raises a hill somewhere that subsides slowly.
 
 _TERRA_BUMPS = 5
 _TERRA_BUMP_LIFE = 7.0
@@ -186,8 +106,6 @@ def _terra_state(w: int, fh: int) -> dict:
     return {
         "xs": np.broadcast_to(xs, (fh, w)).copy(),
         "ys": np.broadcast_to(ys, (fh, w)).copy(),
-        # The same two axes un-broadcast. The noise wants the full grids; the
-        # onset hills are separable and only need each coordinate once.
         "xs1": xs[0].copy(),
         "ys1": ys[:, 0].copy(),
         "bx": np.zeros(_TERRA_BUMPS),
@@ -199,9 +117,6 @@ def _terra_state(w: int, fh: int) -> dict:
     }
 
 
-#: The two lattice hash multipliers, and the sine and cosine of each and of
-#: their sum. The corner offsets are constants, so these are the only trig
-#: this mode does per *process* rather than per frame.
 _HASH_U = 12.9898
 _HASH_V = 78.233
 _SIN_U, _COS_U = math.sin(_HASH_U), math.cos(_HASH_U)
@@ -210,31 +125,15 @@ _SIN_UV, _COS_UV = math.sin(_HASH_U + _HASH_V), math.cos(_HASH_U + _HASH_V)
 
 
 def _sine_noise(u: np.ndarray, v: np.ndarray, freq: float, seed: float) -> np.ndarray:
-    """Hash-free value noise: sines of lattice coordinates, smoothed.
-
-    Not real gradient noise, and does not need to be — the ridged transform
-    downstream only asks for smooth hills and hollows at a known scale, and
-    this delivers them at two trig calls per octave.
-
-    Two, not the four the corners would suggest. All four lattice corners are
-    ``sin(base + k)`` for a *constant* offset k — 0, A, B and A+B, where A and
-    B are the two hash multipliers — so the angle-addition identity gives the
-    other three from ``sin(base)`` and ``cos(base)`` and a handful of scalars
-    worked out once at import. That halves the transcendental work, which is
-    nearly all of this mode's cost: Terra evaluated twelve full-grid sines a
-    frame across three octaves and came out at 20 ms on a 400x100 terminal,
-    against a 16.7 ms budget at 60 fps. It is the same function to float
-    rounding, not an approximation of it.
-    """
+    """Hash-free value noise: sines of lattice coordinates, smoothed."""
     su = u * freq + seed
     sv = v * freq * 0.62 + seed * 1.7
     iu, iv = np.floor(su), np.floor(sv)
     fu, fv = su - iu, sv - iv
-    fu = fu * fu * (3.0 - 2.0 * fu)          # smoothstep the lattice crossings
+    fu = fu * fu * (3.0 - 2.0 * fu)
     fv = fv * fv * (3.0 - 2.0 * fv)
     base = iu * _HASH_U + iv * _HASH_V + seed
     sb, cb = np.sin(base), np.cos(base)
-    # sin(base + k) = sin(base)cos(k) + cos(base)sin(k)
     n00 = sb
     n10 = sb * _COS_U + cb * _SIN_U
     n01 = sb * _COS_V + cb * _SIN_V

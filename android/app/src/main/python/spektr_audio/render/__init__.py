@@ -1,8 +1,4 @@
-"""Rendering primitives and colour-theme support.
-
-This package remains the compatibility surface for ``spektr_audio.render`` while
-the implementations live in focused submodules.
-"""
+"""Rendering primitives and colour-theme support."""
 
 from . import palette as _palette
 from . import render as _render

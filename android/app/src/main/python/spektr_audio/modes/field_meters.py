@@ -14,9 +14,6 @@ from ..render import (
 )
 from . import Ctx, empty, mode, spread
 
-#: Spectro's scroll rate, in columns per second. Paced in seconds rather than
-#: per frame so the time axis means the same thing at any frame rate — see the
-#: mode's docstring.
 SPECTRO_COLS_PER_SEC = 60.0
 
 _UPPER_HALF = ord("▀")
@@ -28,16 +25,7 @@ _FLAG = ord("▲")
 
 @mode("VFD", group="fields", blurb="vacuum-fluorescent bargraph with phosphor afterglow")
 def vfd(ctx: Ctx):
-    """The other Japanese hi-fi display technology, next to the LED meters.
-
-    A vacuum-fluorescent display doesn't turn off instantly — the phosphor
-    keeps glowing for a beat after the drive current cuts, so a fast
-    transient leaves a fading trail above where the bar now sits instead of a
-    hard edge. Reproduced literally: each frame draws a crisp new bar into a
-    dot-resolution persistence buffer that decays exponentially, and dots
-    stay lit — at fading brightness — until the decay carries them below the
-    draw threshold.
-    """
+    """The other Japanese hi-fi display technology, next to the LED meters."""
     w, h = ctx.w, ctx.h
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 4 or dc < 4:
@@ -46,7 +34,7 @@ def vfd(ctx: Ctx):
     buf = ctx.scratch("vfd", lambda: np.zeros((dr, dc), dtype=np.float32))
 
     level = spread(ctx.display_bands(), dc)
-    rows = np.arange(dr - 1, -1, -1, dtype=np.float32) / dr    # row 0 (top) -> ~1
+    rows = np.arange(dr - 1, -1, -1, dtype=np.float32) / dr
     bar = (level[None, :] > rows[:, None]).astype(np.float32)
 
     decay = float(np.exp(-max(ctx.dt, 0.0) / 0.12))
@@ -60,12 +48,7 @@ def vfd(ctx: Ctx):
 
 
 def _vu_level(ctx: Ctx) -> np.ndarray:
-    """Per-channel loudness, weighted like a real VU rather than flat.
-
-    Treble weighs more than bass, so the reading tracks perceived loudness
-    instead of whatever the kick drum is doing. Shared by both meter modes so
-    they can never disagree about how loud the signal is.
-    """
+    """Per-channel loudness, weighted like a real VU rather than flat."""
     weight = np.linspace(0.55, 1.25, len(ctx.bands_l))
     return np.array(
         [
@@ -88,13 +71,7 @@ def _peak_hold(st: dict, lvl: np.ndarray, dt: float) -> np.ndarray:
 
 @mode("Needle", group="stereo", blurb="analogue VU — one sweeping needle, one red zone")
 def needle(ctx: Ctx):
-    """A hardware VU meter: pivot, arc, red zone, and a peak flag.
-
-    The other meters are bar graphs. This is the dial — the level is an angle,
-    not a length, and the red zone sits where it does on the glass rather than
-    being implied by colour. Geometry is cached per size, so a frame is three
-    comparisons over the (small) text grid.
-    """
+    """A hardware VU meter: pivot, arc, red zone, and a peak flag."""
     w, h = ctx.w, ctx.h
     if w < 20 or h < 6:
         return empty(w, h)
@@ -102,8 +79,6 @@ def needle(ctx: Ctx):
     def geo():
         cx = (w - 1) / 2.0
         cy = h - 1.0
-        # halve x: a text cell is about twice as tall as it is wide, and
-        # without this the arc comes out as an ellipse
         dx = (np.arange(w, dtype=np.float64) - cx) * 0.5
         dy = cy - np.arange(h, dtype=np.float64)
         dist = np.sqrt(dx[None, :] ** 2 + dy[:, None] ** 2)
@@ -119,7 +94,7 @@ def needle(ctx: Ctx):
     level = float(lvl.mean())
     peak_level = float(peak.max())
 
-    lo, hi = math.radians(160.0), math.radians(20.0)   # left = empty, right = full
+    lo, hi = math.radians(160.0), math.radians(20.0)
     sweep = lo + (hi - lo) * level
     peak_sweep = lo + (hi - lo) * min(1.0, peak_level)
     red_from = lo + (hi - lo) * 0.78
@@ -133,7 +108,6 @@ def needle(ctx: Ctx):
     codes[red] = _BOLD_DOT
     cidx[red] = RAMP_STEPS - 1
 
-    # scale ticks every 20% of the sweep, just inside the arc
     tol_tick = 1.0 / np.maximum(dist, 1.0)
     for frac in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
         a = lo + (hi - lo) * frac
@@ -141,7 +115,6 @@ def needle(ctx: Ctx):
         codes[tick] = _TICK
         cidx[tick] = ctx.palette.index(0.3 + 0.5 * frac)
 
-    # the needle: thin at the tip because the angular tolerance shrinks with radius
     tol = 1.1 / np.maximum(dist, 1.0)
     shaft = (np.abs(ang - sweep) < tol) & (dist <= radius * 0.92)
     codes[shaft] = _FULL
@@ -180,7 +153,7 @@ def vu(ctx: Ctx):
 
     xs = np.arange(w)
     heat = ctx.ramp(xs / max(1, w - 1))
-    gutter = (xs % 4) == 3          # LED segmentation
+    gutter = (xs % 4) == 3
 
     for ch, y0 in ((0, top), (1, bottom)):
         n_lit = int(round(lvl[ch] * w))
