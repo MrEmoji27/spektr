@@ -35,6 +35,23 @@ def test_shuffle_requests_a_dissolve(monkeypatch, tmp_path):
     asyncio.run(run())
 
 
+def test_shuffle_does_not_overwrite_the_saved_mode_and_theme(monkeypatch, tmp_path):
+    async def run() -> None:
+        app = Spektr(
+            settings=config.Settings(shuffle_scope="both", fps=15),
+            config_dir=tmp_path,
+        )
+        app.notify = lambda *a, **k: None  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)):
+            mode, theme = app.settings.mode, app.settings.theme
+            app._shuffle_count = 2
+            app._shuffle_tick()
+            assert app.viz.mode_name != mode
+            assert (app.settings.mode, app.settings.theme) == (mode, theme)
+
+    asyncio.run(run())
+
+
 def test_bar_timing_waits_for_the_bar_then_switches(monkeypatch, tmp_path):
     async def run() -> None:
         app = Spektr(

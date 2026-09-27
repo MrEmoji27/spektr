@@ -629,6 +629,13 @@ class Spektr(App):
             self._shuffle_now()
 
     def _shuffle_now(self) -> None:
+        saved = (self.settings.mode, self.settings.theme)
+        try:
+            self._shuffle_switch()
+        finally:
+            self.settings.mode, self.settings.theme = saved
+
+    def _shuffle_switch(self) -> None:
         viz = self.viz
         scope = self.settings.shuffle_scope
         self._shuffle_count += 1
