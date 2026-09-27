@@ -9,6 +9,45 @@ line because it moves at its own pace, and ships inside a spektr release: the
 APK carries the release's version number, and the heading below says which
 port version that is.
 
+## Unreleased (0.6.5)
+
+**The beat.** spektr used to find the beat by the gaps between hits it heard.
+On real songs that fell apart: on 40 songs it had never heard, the tempo
+tracker in 0.6.0 caught the beat on almost none (median beat F 0.15). It now
+tracks the beat the way beat trackers do, by autocorrelation of an onset
+signal built for the job, with a clock locked to it, and counts bars on that
+same clock. Same 40 songs: median 0.65; 7 songs still mostly miss, against
+38. Beats reach the screen within a few tens of milliseconds of the real one.
+Measured with a new real-music test bench (`tools/realmusic/`) on labelled RWC
+songs; see `docs/code-notes/spektr_audio/audio/tempo.md`.
+
+**The pads.** JP Sequencer and the new **JP LED Wall** (the Sequencer's pads as
+a wall of small LED tiles, one LED per subcell) now play a show on every beat
+the tracker finds, react to soft hits, and breathe with the spectrum between
+hits. They used to sit still for up to four frames in ten.
+
+**When something looks wrong.** `spektr --doctor` says what this machine is,
+what works on it, and what to do about what does not, and every problem links
+to its section of the new `docs/debugging.md`. spektr runs the quick half of
+that check before it starts and warns you first; turn it off in settings
+(**check on start**) or with `--no-check`.
+
+**Faster.** Busy, colourful frames are written about 2.5 times faster, through
+an optional C extension; without it spektr uses its Python writer, as before.
+
+**Shuffle.** A new timing, "on the bar": a due switch waits for the next bar to
+start. Shuffle no longer overwrites the mode and theme you saved.
+
+**The package is `spektr_audio` now.** PyPI has an unrelated `spektr` package,
+and installing both into one environment overwrote files. The commands
+(`spektr`, and new `spektr-audio`), settings and `spektr.exe` are unchanged;
+only code that imports spektr sees the new name, and old plugins that import
+`spektr.api` still load.
+
+**The code's comments** moved to `docs/code-notes/`, one page per source file.
+spektr was built in debugging sessions with AI, where long comments served as
+in-depth, compact descriptions; the code now keeps one-line docstrings.
+
 ## spektr 0.6.0
 
 The release where spektr listens to the music rather than its level: which
