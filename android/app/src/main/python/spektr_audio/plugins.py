@@ -205,6 +205,23 @@ def discover(config_dir: Path | None = None) -> list[Plugin]:
 
 # ── loading ──────────────────────────────────────────────────────────────────
 
+def _alias_legacy_package_name() -> None:
+    """Point the package's old name at this one, for plugins.
+
+    Up to and including 0.6.0 this package was named ``spektr``; it became
+    ``spektr_audio`` because PyPI already has an unrelated ``spektr``. Plugins
+    written for 0.6.0 and earlier open with ``from spektr.api import mode``,
+    which would otherwise fail and leave the plugin loaded but registered no
+    modes. Aliasing the old names right before a plugin file runs lets those
+    plugins keep working without renaming anything the plugin itself sees.
+    """
+    import spektr_audio
+    from spektr_audio import api
+
+    sys.modules["spektr"] = spektr_audio
+    sys.modules["spektr.api"] = api
+
+
 def _load_one(p: Plugin) -> None:
     """Import a trusted plugin and record which modes it registered."""
     target = p.path / "__init__.py" if p.path.is_dir() else p.path
@@ -220,6 +237,7 @@ def _load_one(p: Plugin) -> None:
 
     registry._LOADING = p.name
     try:
+        _alias_legacy_package_name()
         spec.loader.exec_module(module)
     except registry.ModeNameTaken as exc:
         p.error = str(exc)

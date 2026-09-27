@@ -52,6 +52,9 @@ def heartbeat(ctx):
     return codes, cidx
 ```
 
+Plugins written for 0.6.0 and earlier, which import `spektr.api` rather than
+`spektr_audio.api`, still load.
+
 Return two `(h, w)` integer arrays:
 
 | | |

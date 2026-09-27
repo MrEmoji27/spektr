@@ -89,6 +89,19 @@ def future(ctx):
     return None
 '''
 
+# A plugin written while the package was still ``spektr``, on the far side of the
+# rename to ``spektr_audio``. Loading it is what plugins._alias_legacy_package_name
+# is for: trust the file, and its old import has to keep resolving.
+OLD_NAME = '''
+import numpy as np
+from spektr.api import mode, pack_braille, cell_max
+
+@mode("TestOldName", blurb="written before the package was renamed")
+def old(ctx):
+    field = np.full((ctx.dot_rows, ctx.dot_cols), ctx.energy, dtype=np.float32)
+    return pack_braille(field > 0.001), ctx.ramp(cell_max(field))
+'''
+
 
 def write(folder: Path, name: str, body: str) -> None:
     (folder / f"{name}.py").write_text(body, encoding="utf-8")
@@ -242,6 +255,29 @@ def check_plugin_system() -> list[str]:
 def test_plugin_system() -> None:
     bad = check_plugin_system()
     assert not bad, "\n".join(bad)
+
+
+def test_a_plugin_written_for_0_6_0_still_loads(tmp_path):
+    """Plugins written before the rename still say ``from spektr.api import mode``.
+
+    ``spektr_audio`` is the package now, and PyPI's ``spektr`` is a logging
+    library, so the old name resolves only because the loader aliases it. Without
+    that alias the plugin imports nothing, registers nothing, and is reported as
+    an empty plugin rather than as the working mode it was.
+    """
+    folder = tmp_path / "plugins"
+    folder.mkdir()
+    write(folder, "old_name", OLD_NAME)
+
+    ok, message = plugins.trust("old_name", config_dir=tmp_path)
+    assert ok, message
+    try:
+        loaded = {p.name: p for p in plugins.load_all(config_dir=tmp_path)}
+        assert loaded["old_name"].loaded, loaded["old_name"].error
+        assert loaded["old_name"].modes == ["TestOldName"]
+        assert registry.get("TestOldName") is not None
+    finally:
+        registry.unregister_plugin("old_name")
 
 
 if __name__ == "__main__":
