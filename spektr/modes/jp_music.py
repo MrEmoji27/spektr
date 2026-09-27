@@ -1,21 +1,4 @@
-"""The JP family's music machines: four pieces of hardware the song plays.
-
-Where :mod:`spektr.modes.jp` is the level meter on a head unit's faceplate,
-these are the boxes on a producer's desk, each driven by what the 0.6.0
-analysis hears rather than by the spectrum alone:
-
-- ``JP Sequencer``, a clip launcher's pad grid, every drum playing its own
-  light show across it;
-- ``JP Chords``, a synth's chord display, naming the chord it hears;
-- ``JP Panel``, a drum machine's front panel, the drums lighting the step
-  they landed on;
-- ``JP Tracker``, the song scrolling past as notes and drum lanes.
-
-They keep the family's ink weights -- a lit bulb, a peak, a trail, an unlit
-dot -- and its honesty about what it does not know: no step one is claimed
-without a bar, no chord is named that does not fit, and without a beat the
-lamps run dim on their own time.
-"""
+"""The JP family's music machines: four pieces of hardware the song plays."""
 from __future__ import annotations
 
 import numpy as np
@@ -25,36 +8,24 @@ from ..render import SPACE
 from . import Ctx, empty, mode
 from .jp import _LED, _OFF, _PEAK, _TRAIL, recede_index, zone
 
-#: Steps across a bar: sixteenths of four beats.
 _STEPS = 16
 
-#: The rows, top to bottom, and where each sits on the theme's ramp: the hats
-#: hot at the top, the kick deep at the bottom, the way a mixer strip reads.
 _ROWS = (("hat", 0.95), ("snare", 0.65), ("kick", 0.35))
 
-#: Below this a row's level draws nothing under the playhead.
 _LEVEL_FLOOR = 0.08
 
-#: How sure the bar tracker has to be before step one is called one.
 _SURE = 0.4
 
-#: One bar of the playhead when there is no tempo at all, in seconds.
 _IDLE_BAR_S = 2.0
 
-#: How long a pad flashes after it is written, in seconds. A hard on and off
-#: rather than a fade: a fade smeared the hit across the frames after it, and
-#: the grid changed as much between the beats as on them.
 _FLASH_S = 0.06
 
 
 def _playhead(ctx: Ctx, st: dict) -> tuple[float, bool, bool]:
-    """Where the playhead is across the bar, 0..1; whether that is the bar
-    (step one is known); and whether there is a beat at all."""
+    """Where the playhead is across the bar, 0..1; whether that is the bar (step one is known); and whether there is a beat at all."""
     if ctx.bar_confidence >= _SURE and ctx.tempo_bpm > 0.0:
         return float(ctx.bar_phase) % 1.0, True, True
     if ctx.tempo_bpm > 0.0:
-        # A beat but no bar: count four beats from wherever the count began,
-        # and do not call any of them one.
         if ctx.beat_phase < st["last_beat"] - 0.5:
             st["count"] = (st["count"] + 1) % 4
         st["last_beat"] = ctx.beat_phase
@@ -63,18 +34,11 @@ def _playhead(ctx: Ctx, st: dict) -> tuple[float, bool, bool]:
     return st["idle"], False, False
 
 
-# ── shared by the modes below ────────────────────────────────────────────────
-
-#: Pitch classes, C first, as ``ctx.chroma`` orders them.
 _PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
-#: A pitch class counts as a note when it is at least this share of the
-#: loudest one, and a frame gives at most this many: the chord's notes, not
-#: the haze of overtones round them.
 _NOTE_SHARE = 0.6
 _NOTE_MAX = 3
 
-#: How sure the key has to be before a panel names it.
 _KEY_SURE = 0.5
 
 
@@ -115,26 +79,16 @@ def _text(codes, cidx, row: int, col: int, s: str, colour: int) -> None:
             cidx[row, c] = colour
 
 
-# ── JP Sequencer: a grid of light-up pads ────────────────────────────────────
-
-#: Pads a side, the way a clip launcher's grid is.
 _PADS = 8
 
-#: How fast a lit pad fades back, in seconds (to about a third). Long enough
-#: that a show drags a short tail behind its front, short enough that the
-#: grid is dark again before the next beat.
 _PAD_TAU = 0.12
 
-#: How fast a light show travels across the grid, in pads a second.
 _SHOW_SPEED = 12.0
 
-#: Light shows in flight at once. A new one with no free slot takes the oldest's.
 _SHOWS = 16
 
-#: How far each show travels before it is done, in pads.
 _SHOW_REACH = {"ring": 5.5, "square": 4.5, "cross": 8.0, "x": 8.0, "wipe": 15.0}
 
-#: A hit at least this hard sends its show twice, the second this far behind.
 _DOUBLE_AT = 0.85
 _DOUBLE_S = 0.1
 
@@ -143,13 +97,8 @@ _MID = (_PADS - 1) / 2
 _FROM_CENTRE = np.hypot(_GRID_R - _MID, _GRID_C - _MID)
 _SQUARE = np.maximum(np.abs(_GRID_R - _MID), np.abs(_GRID_C - _MID))
 
-#: The four corners a wipe can start from, taken in turn.
 _CORNERS = ((0, 0), (0, _PADS - 1), (_PADS - 1, _PADS - 1), (_PADS - 1, 0))
 
-#: Between the shows, the unlit pads glow faintly in rings from the centre,
-#: the bass in the middle and the top end at the edge: the grid still shows
-#: the music when nothing is hitting. Each pad's ring, and the level a ring
-#: has to reach to glow.
 _RING_OF = np.minimum(_FROM_CENTRE.astype(int), 3)
 _AMBIENT = 0.45
 
@@ -165,33 +114,18 @@ def _show_front(kind: str, r: int, c: int, reach: float) -> np.ndarray:
         return ((dr == 0) | (dc == 0)) & (np.maximum(dr, dc) <= reach)
     if kind == "x":
         return (dr == dc) & (dr <= reach)
-    # a wipe: a diagonal front from the corner at (r, c)
     return np.abs((dr + dc) - reach) < 0.75
 
 
 @mode("JP Sequencer", group="jp",
       blurb="a grid of light-up pads: every drum plays its own light show across it")
 def jp_sequencer(ctx: Ctx):
-    """Eight by eight pads, and a light show for every hit.
-
-    A clip launcher's pad grid, played by the drums it hears. Every hit sends
-    a show across the grid, its front flashing hot and a short tail of the
-    drum's colour behind it. A kick rings out from the centre, a snare
-    throws a cross through a pad and the next one an X, a hat blinks a few
-    pads, and a hit the drums cannot name wipes the grid from each corner in
-    turn. A hard hit sends its show twice, and the first beat of every bar
-    opens a square out from the middle. Lit pads fade fast, so a busy beat
-    keeps the grid moving and a quiet one lets it go dark, the unlit pads
-    glowing faintly with the spectrum.
-
-    A row of lamps along the top runs across the bar in eighths.
-    """
+    """Eight by eight pads, and a light show for every hit."""
     rows, w = ctx.h, ctx.w
     gr = 1 if rows >= 2 + _PADS * 2 + (_PADS - 1) else 0
     pad_h = (rows - 2 - gr * (_PADS - 1)) // _PADS
     gc = 2 if w >= 60 else 1
     avail = w - gc * (_PADS - 1)
-    # about square on a terminal's tall cells, as wide as there is room for
     pad_w = min(avail // _PADS, 2 * pad_h + 2)
     if pad_h < 1 or pad_w < 1:
         return empty(w, rows)
@@ -245,7 +179,6 @@ def jp_sequencer(ctx: Ctx):
             if amp >= _DOUBLE_AT:
                 launch(kind, r, c, amp * 0.8, h, _DOUBLE_S)
     if beating and not ctx.silent and phase < before - 0.5:
-        # the first beat of the bar
         launch("square", 0, 0, 1.0, 1.0)
 
     alive = []
@@ -263,7 +196,6 @@ def jp_sequencer(ctx: Ctx):
     recede = recede_index(ctx.palette)
     cidx = np.full((rows, w), recede, dtype=np.int32)
     hot = int(np.asarray(ctx.ramp(np.float32(1.0))))
-    # a tail cools down the ramp as it fades, from the drum's colour
     colour = np.asarray(ctx.ramp((heat * (0.35 + 0.65 * glow)).astype(np.float32)))
     rings = np.array([ctx.range(k / 4, (k + 1) / 4) for k in range(4)])
     ambient = (rings[_RING_OF] > _AMBIENT) & (not ctx.silent)
@@ -290,10 +222,8 @@ def jp_sequencer(ctx: Ctx):
             else:
                 codes[top + (pad_h - 1) // 2, left + pad_w // 2] = _OFF
                 continue
-            # the show's front flashes hot; its tail is the drum's colour
             cidx[cells] = hot if front[r, c] else int(colour[r, c])
 
-    # the lamps across the top: a light running across the bar in eighths
     eighth = int(phase * _PADS) % _PADS
     warm = int(np.asarray(ctx.ramp(np.float32(0.8))))
     for c in range(_PADS):
@@ -304,10 +234,6 @@ def jp_sequencer(ctx: Ctx):
     return codes, cidx
 
 
-# ── JP Chords: a synth's chord display ───────────────────────────────────────
-
-#: The chords it can name, simplest first so a tie goes to the plainer name:
-#: the suffix and the notes above the root, in semitones.
 _QUALITIES = (
     ("", (0, 4, 7)), ("m", (0, 3, 7)), ("5", (0, 7)),
     ("7", (0, 4, 7, 10)), ("m7", (0, 3, 7, 10)), ("maj7", (0, 4, 7, 11)),
@@ -328,30 +254,18 @@ def _templates() -> tuple[np.ndarray, list[tuple[int, str]]]:
 
 _CHORD_T, _CHORD_NAMES = _templates()
 
-#: How well the notes have to fit a chord before it is named, as the cosine
-#: between what is heard and the chord's notes. Below it the display says
-#: no chord, which is what a chord display says over a drum break.
 _CHORD_FIT = 0.75
 
-#: A new chord has to win for this long, in seconds, before the display
-#: changes: a passing note is not a chord change.
 _CHORD_HOLD_S = 0.35
 
-#: How quickly the heard notes are smoothed, in seconds.
 _CHROMA_TAU = 0.2
 
-#: How much better a new chord has to fit than the one showing before it can
-#: take over, so two near-equal readings do not trade places.
 _CHORD_MARGIN = 0.03
 
-#: How long a new chord shows hot before it settles into its colour, in seconds.
 _CHORD_NEW_S = 0.25
 
-#: Chords kept in the line at the foot.
 _HISTORY = 4
 
-#: The display's letters: a small pixel font, drawn in half blocks. Widths
-#: vary; every glyph is five pixels tall.
 _FONT = {
     "A": (".#.", "#.#", "###", "#.#", "#.#"),
     "B": ("##.", "#.#", "##.", "#.#", "##."),
@@ -375,12 +289,8 @@ _FONT = {
     ".": (".", ".", ".", ".", "#"),
 }
 
-#: The widest name the display has to fit, so the letters keep one size
-#: whatever chord is showing.
 _WIDEST = "C#maj7"
 
-#: The keyboard: which pitch classes are white keys, and which white key
-#: each black key sits after.
 _WHITE = (0, 2, 4, 5, 7, 9, 11)
 _BLACK = {1: 0, 3: 1, 6: 3, 8: 4, 10: 5}
 
@@ -415,20 +325,7 @@ def _chord_name(root: int, suffix: str) -> str:
 @mode("JP Chords", group="jp", after="JP Sequencer",
       blurb="a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it")
 def jp_chords(ctx: Ctx):
-    """The chord the music is playing, the way a synth's display shows it.
-
-    The notes heard (``ctx.chroma``) are matched against the chords it knows
-    -- major, minor, sevenths, power chords, diminished and suspended -- and
-    the best fit is named in big letters, in the colour of its root. A chord
-    has to hold for a moment, and fit clearly better than the one showing,
-    before the display changes, so a passing note is not a chord change; over
-    a drum break or anything without a clear chord it says N.C., no chord. A
-    new chord arrives lit hot and settles into its colour.
-
-    The name sits on a line that breathes with how loud the music is and
-    brightens on every hit. Under it, a keyboard lights the chord's notes, the
-    root hottest, and under that the last few chords and the key.
-    """
+    """The chord the music is playing, the way a synth's display shows it."""
     rows, w = ctx.h, ctx.w
     widest = _bitmap(_WIDEST).shape[1]
     kb_rows = 3 if rows >= 20 else 2
@@ -458,7 +355,7 @@ def jp_chords(ctx: Ctx):
             now = st["chord"]
             if now is not None and best != now \
                     and fit[i] < fit[_CHORD_NAMES.index(now)] + _CHORD_MARGIN:
-                best = now      # not clearly better than what is showing
+                best = now
     if best != st["chord"]:
         if best != st["cand"]:
             st["cand"], st["since"] = best, ctx.t
@@ -486,7 +383,6 @@ def jp_chords(ctx: Ctx):
     labels, foot = kb_top + kb_rows, kb_top + kb_rows + 2
     kx = (w - kb_w) // 2
 
-    # ── the chord's name, in big letters ─────────────────────────────────────
     chord = st["chord"]
     text = _chord_name(*chord) if chord else "N.C."
     bm = _bitmap(text).repeat(scale, axis=0).repeat(scale, axis=1)
@@ -499,20 +395,16 @@ def jp_chords(ctx: Ctx):
     colour = recede if chord is None else (hot if fresh else colours[chord[0]])
     cidx[name_top:name_top + gh, x:x + gw][ink] = colour
 
-    # ── the line under it: as wide as the music is loud, bright on a hit ─────
     level = 0.0 if ctx.silent else min(1.0, float(ctx.range(0.0, 1.0)) * 1.6)
     half = round(level * kb_w / 2)
     if half:
         mid = kx + kb_w // 2
         codes[line_row, mid - half:mid + half] = ord("▔")
-        # a meter spreading from the middle, cool at the centre and hot at
-        # its ends, all of it hot for a moment on a hit
         out = np.abs(np.arange(-half, half) + 0.5) / (kb_w / 2)
         hit = ctx.t - st["hit"] < _FLASH_S * 2
         cidx[line_row, mid - half:mid + half] = hot if hit else np.asarray(
             ctx.ramp(zone(out)))
 
-    # ── the keyboard ─────────────────────────────────────────────────────────
     tones = set()
     if chord:
         root, suffix = chord
@@ -540,12 +432,10 @@ def jp_chords(ctx: Ctx):
         cidx[kb_top:kb_top + upper, left:left + bw] = col
         centres[p] = mid
 
-    # the chord's notes by name, under their keys
     for p in sorted(tones, key=lambda p: centres[p]):
         _text(codes, cidx, labels, centres[p] - (len(_PITCHES[p]) - 1) // 2,
               _PITCHES[p], colours[p])
 
-    # ── the foot: the last few chords on the left, the key on the right ──────
     key = f"key of {ctx.key}" if _tonic(ctx) is not None and ctx.key else ""
     names = [_chord_name(*h) for h in st["hist"]]
     line = "  ".join(names)
@@ -557,35 +447,20 @@ def jp_chords(ctx: Ctx):
     return codes, cidx
 
 
-# ── JP Panel: a drum machine's front panel ───────────────────────────────────
-
-#: Where each group of four pads' colour tab sits on the ramp, the way a
-#: drum machine's pads come in coloured groups of four.
 _GROUP_HEAT = (0.3, 0.5, 0.7, 0.95)
 
-#: The drums' letters, same order as :data:`_ROWS`.
 _DRUM_LETTER = ("H", "S", "K")
 
 
 @mode("JP Panel", group="jp", after="JP Chords",
       blurb="a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on")
 def jp_panel(ctx: Ctx):
-    """One row of sixteen big pads, a light chasing across them once a bar.
-
-    Each pad lights in the colour of the drum that landed on its step -- a
-    kick deep, a snare in the middle, a hat hot -- and a step two drums share
-    is split between them. The bar before stays as a line at the foot of its
-    pads until the new bar writes over it. Above the pads, a display shows
-    the tempo, the key when it is known, and four beat lamps; under them, the
-    drums on each step by letter and the step numbers, the fours marked the
-    way a panel prints them.
-    """
+    """One row of sixteen big pads, a light chasing across them once a bar."""
     rows, w = ctx.h, ctx.w
     gap = 1
     pad_w = (w - gap * (_STEPS - 1)) // _STEPS
     if rows < 8 or pad_w < 2:
         return empty(w, rows)
-    # tall enough to read as a button, not so tall it reads as a bar
     pad_h = min(12, rows - 8) if rows >= 11 else rows - 6
     boxed = pad_w >= 3 and pad_h >= 3
 
@@ -623,7 +498,6 @@ def jp_panel(ctx: Ctx):
     disp, lamp, pad_top = y, y + 2, y + 3
     label, numbers = pad_top + pad_h, pad_top + pad_h + 1
 
-    # ── the display: tempo, key, and a lamp per beat ─────────────────────────
     tempo = f"TEMPO {ctx.tempo_bpm:3.0f}" if ctx.tempo_bpm > 0.0 else "TEMPO ---"
     _text(codes, cidx, disp, x0, tempo, hot if beating else recede)
     if _tonic(ctx) is not None and ctx.key:
@@ -643,11 +517,9 @@ def jp_panel(ctx: Ctx):
         tab = group_c[s // 4]
         here = s == step
 
-        # the step's lamp
         codes[lamp, mid] = (_LED if beating else _TRAIL) if here else _OFF
         cidx[lamp, mid] = hot if here else recede
 
-        # the pad: a frame, its group's colour along the foot
         foot = pad_top + pad_h - 1
         if boxed:
             codes[pad_top, left + 1:right] = ord("─")
@@ -665,8 +537,6 @@ def jp_panel(ctx: Ctx):
 
         written = [r for r in range(len(_ROWS)) if st["cur"][r, s] > 0.0]
         if written:
-            # split the pad between the drums that share its step, top to
-            # bottom as the rows read: hat, snare, kick
             flash = (ctx.t - st["flash"][s]) < _FLASH_S * 2
             span = r1 - r0
             for i, r in enumerate(written):
@@ -680,14 +550,11 @@ def jp_panel(ctx: Ctx):
                 codes[r1 - 1, c0:c1] = _TRAIL
                 cidx[r1 - 1, c0:c1] = drum_c[last[-1]]
             if here and level > _LEVEL_FLOOR and r1 > r0:
-                # the pad under the light fills with how loud it is: the panel
-                # breathes with the music between the hits
                 up = max(1, round(level * (r1 - r0)))
                 codes[r1 - up:r1, c0:c1] = _PEAK
                 cidx[r1 - up:r1, c0:c1] = np.asarray(ctx.ramp(
                     np.linspace(min(1.0, 0.2 + 0.8 * level), 0.2, up, dtype=np.float32)))[:, None]
 
-        # under the pad: its drums by letter, then its number
         letters = "".join(_DRUM_LETTER[r] for r in written)[:pad_w]
         for i, ch in enumerate(letters):
             _text(codes, cidx, label, mid - len(letters) // 2 + i, ch,
@@ -698,29 +565,16 @@ def jp_panel(ctx: Ctx):
     return codes, cidx
 
 
-# ── JP Tracker: the song scrolling past ──────────────────────────────────────
-
-#: Screen columns a beat takes as the timeline scrolls; the pace follows the
-#: tempo, so a bar is always the same width, and runs at 120 BPM's with none.
 _COLS_PER_BEAT = 8
 _FREE_BPM = 120.0
 
-#: The drum lanes' labels, same order as :data:`_ROWS`.
 _LANE_NAMES = ("HAT", "SNR", "KCK")
 
 
 @mode("JP Tracker", group="jp", after="JP Panel",
       blurb="the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked")
 def jp_tracker(ctx: Ctx):
-    """A timeline running right to left, the present at the right edge.
-
-    Top: a note roll of the pitch classes heard, C at the bottom and B at the
-    top, so a held chord is a stack of lines and a melody steps up and down.
-    Below it: a lane each for hat, snare and kick, a block wherever that drum
-    hit. Dots mark the beats and a line marks each bar when the bar is known,
-    and the pace follows the tempo, so a bar is always the same width and a
-    steady beat draws a steady pattern.
-    """
+    """A timeline running right to left, the present at the right edge."""
     rows, w = ctx.h, ctx.w
     gutter = 4 if w >= 40 else 0
     n = w - gutter
@@ -744,7 +598,6 @@ def jp_tracker(ctx: Ctx):
             st[key] = np.roll(st[key], -k, axis=-1)
             st[key][..., -k:] = 0
 
-    # the present column
     level = min(1.0, 0.45 + 1.5 * float(ctx.energy))
     for i, p in enumerate(_notes(ctx)):
         st["notes"][p, -1] = max(st["notes"][p, -1], level * (1.0 if i == 0 else 0.7))
@@ -769,10 +622,8 @@ def jp_tracker(ctx: Ctx):
     beat_cols = st["grid"] == 1
     bar_cols = st["grid"] == 2
 
-    # ── the note roll ────────────────────────────────────────────────────────
     tonic = _tonic(ctx)
     for p in range(12):
-        # the twelve lines spread down the whole roll, B at the top
         line = round((11 - p) * (roll - 1) / 11)
         colour = int(np.asarray(ctx.ramp(np.float32(_pitch_heat(p)))))
         v = st["notes"][p]
@@ -783,12 +634,10 @@ def jp_tracker(ctx: Ctx):
         if gutter:
             _text(codes, cidx, line, 0, _PITCHES[p], colour if p == tonic else recede)
 
-    # ── the drum lanes ───────────────────────────────────────────────────────
     for r, (_, heat) in enumerate(_ROWS):
         top = roll + 1 + r * (lane_h + 1)
         colour = int(np.asarray(ctx.ramp(np.float32(heat))))
         v = st["drums"][r]
-        # a hit is a block two columns wide, so a single one reads at a glance
         shown = np.maximum(v, np.concatenate((v[1:], [0.0]))) > 0.0
         body_c[top + lane_h - 1, beat_cols] = _OFF
         body_c[top:top + lane_h, shown] = _LED
@@ -796,6 +645,5 @@ def jp_tracker(ctx: Ctx):
         if gutter:
             _text(codes, cidx, top + lane_h - 1, 0, _LANE_NAMES[r], recede)
 
-    # bar lines through the whole height, under anything written
     body_c[(body_c == SPACE) & bar_cols[None, :]] = ord("│")
     return codes, cidx

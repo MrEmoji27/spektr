@@ -1,0 +1,476 @@
+# `spektr/audio/capture.py`
+
+Notes moved out of the code (see ../README.md). Grouped by where they sit.
+
+## `(module)`
+
+System audio capture into a ring buffer.
+
+Two changes from the original design, both of which matter downstream:
+
+1. **Stereo is preserved.** The old callback did ``indata.mean(axis=1)`` and
+   threw away the channel difference before anything could use it. Half the
+   information in a stereo mix was being discarded at the door; the goniometer
+   and stereo meters need it.
+
+2. **A ring buffer instead of a single slot.** The old callback overwrote
+   ``_fft_buf`` unconditionally, so any block that arrived between two renders
+   was lost, and any render that arrived between two blocks re-analysed stale
+   samples. With a ring the analyser reads on its own clock and can overlap
+   windows, which is where the smoothness comes from.
+
+The device probing logic is kept close to the original — it was tuned against
+real WASAPI quirks and the fallback order earns its keep.
+
+*Line 30, on `BLOCK = 256`:*
+
+callback granularity; small, so the ring stays current
+
+*Line 33, above `_HRESULTS = {`:*
+
+HRESULTs worth translating, because "Error 0x800401f0" tells you nothing.
+
+## `load_soundcard`
+
+Import ``soundcard``, with the shutdown crash patched out.
+
+soundcard's ``_COMLibrary`` sets ``self.com_loaded`` inside a ``try`` in
+``__init__`` and reads it in ``__del__``. When the attribute never gets set
+— a failed construction, or an instance dict already torn down at
+interpreter exit — the destructor raises, and Python prints
+
+    Exception ignored in: <function _COMLibrary.__del__ ...>
+    AttributeError: '_COMLibrary' object has no attribute 'com_loaded'
+
+as spektr closes. Harmless, but it is the last thing a user sees, and in
+the frozen exe it looks exactly like a crash on exit.
+
+A class-level default fixes it at the source rather than hiding the
+message, and the fallback value is the correct one: if the flag is missing,
+this object never initialised COM, so the destructor must not uninitialise
+it. Guarded so a future soundcard that has already fixed this is untouched.
+
+*Line 67, on `from soundcard import mediafoundation as _mf`:*
+
+Windows only
+
+## `install_shutdown_filter`
+
+Swallow destructor noise from the audio libraries at interpreter exit.
+
+``__del__`` failures are routed to :func:`sys.unraisablehook`, which prints
+them and carries on. During shutdown, module globals are already being set
+to None, so any destructor that touches one can raise through no fault of
+its own — soundcard has several. Nothing in this class of error can be
+acted on, and the process is going away regardless.
+
+Deliberately narrow: only unraisables raised from inside the audio
+libraries' own destructors are dropped, and everything else is handed to
+whichever hook was installed before. A blanket hook would hide real bugs.
+
+## `_pkg_version`
+
+Version of an installed package. soundcard has no ``__version__``.
+
+## `_com_init`
+
+Give the calling thread a COM apartment. Returns True if we made one.
+
+COM apartments are per-thread, and ``soundcard`` initialises COM once at
+import time — on whatever thread imported it. A recorder opened from any
+other thread fails with CO_E_NOTINITIALIZED (0x800401F0), which is exactly
+what happens when the capture pump runs in its own thread. So it has to be
+done here.
+
+*Line 137, on `COINIT_MULTITHREADED = 0x0`:*
+
+matches what soundcard itself uses
+
+*Line 139, on `if hr in (0x0, 0x1):`:*
+
+S_OK, S_FALSE (already initialised)
+
+*Line 141, above `return False`:*
+
+RPC_E_CHANGED_MODE: this thread is already in a different apartment,
+which is fine — we just must not uninitialise it on the way out.
+
+## `default_tap`
+
+Loopback of whatever the OS currently calls the default output.
+
+This is cava's model, and it is the whole selection strategy: ask the
+system which device is playing and record that one. cava's PulseAudio
+input takes the default sink's monitor; its Windows capture takes the
+default render endpoint. Neither auditions devices looking for signal.
+
+The previous approach here enumerated every loopback endpoint and sorted
+the one whose ``name`` equalled ``default_speaker().name`` to the front.
+That comparison is fragile — WASAPI reports endpoint names that do not
+always match the render device's name character for character, and when it
+misses, the "default" ends up being whichever endpoint enumerated first,
+which on a laptop with HDMI attached is routinely a device that never
+plays anything. ``get_microphone`` does soundcard's own id resolution
+instead, which is the documented way to ask this question.
+
+## `Source`
+
+One candidate capture device.
+
+``kind`` matters more than it looks. A loopback tap that is silent is
+reporting the truth — the speakers are not playing anything — whereas a
+microphone always has *something* on it. Treating "carries signal" as the
+only selection criterion picks the microphone every time spektr is launched
+while nothing is playing, and then cheerfully visualises the room.
+
+*Line 210, on `kind: str`:*
+
+"loopback" | "monitor" | "mic"
+
+*Line 211, on `backend: str = "sd"`:*
+
+"sd" = sounddevice/PortAudio, "sc" = soundcard/WASAPI
+
+## `_LoopbackStream`
+
+A soundcard loopback recorder, pumped into the ring by its own thread.
+
+Why a second audio library at all: **PortAudio cannot do WASAPI loopback**,
+and neither can sounddevice on top of it. ``WasapiSettings`` exposes only
+``exclusive``, ``auto_convert`` and ``explicit_sample_format`` — there has
+never been a ``loopback`` argument, and PortAudio has no such flag to wrap.
+An earlier version of this file assumed otherwise and reported "sounddevice
+too old", which sent people chasing an upgrade that could not help.
+
+``soundcard`` talks to WASAPI directly and sets AUDCLNT_STREAMFLAGS_LOOPBACK
+itself, so it captures whatever an output endpoint is playing. It records
+by blocking rather than by callback, which suits us fine — the ring buffer
+already decouples capture from analysis.
+
+## `_LoopbackStream.__init__`
+
+*Line 243, above `self.pushed = 0`:*
+
+frames handed to the ring, and whether the recorder ever opened
+
+*Line 249, above `self._ready.wait(timeout=5.0)`:*
+
+surface an open failure to the caller rather than in a dead thread
+
+## `_LoopbackStream._pump`
+
+*Line 255, above `mine = _com_init()`:*
+
+must happen on *this* thread, before touching the recorder
+
+*Line 266, above `self.pushed += len(data)`:*
+
+Counted so a stream that opens cleanly but never
+delivers can be told apart from one that failed to
+open. On WASAPI loopback those look identical from
+the outside and have completely different causes.
+
+## `RingBuffer.__init__`
+
+*Line 299, above `self._fresh = threading.Event()`:*
+
+Set by every push, for :meth:`wait`.
+
+## `RingBuffer.push`
+
+block: (n,) mono or (n, ch). Mono is duplicated across L/R.
+
+*Line 325, above `block = np.where(np.isfinite(block), block, 0.0)`:*
+
+A non-finite sample from the device would flow straight into
+the FFT, the springs and the scope trace, and because nothing
+downstream raises on it, the display would stay NaN forever —
+the widget's mode quarantine never sees it because nothing
+raised. Every capture backend funnels through this one method,
+so zeroing here is the single guard point.
+
+## `RingBuffer.wait`
+
+Sleep until the next :meth:`push`, or ``timeout`` seconds.
+
+For a consumer that would otherwise poll :attr:`written`. The analyser
+used to, every millisecond -- a thousand wakeups a second, in silence
+as much as in music, each one costing a little and all of them keeping
+the processor out of its idle states. A caller must still check
+:attr:`written` after waking: this says something arrived, not how much.
+
+## `RingBuffer.window`
+
+``n`` frames ending at absolute frame index ``end`` (exclusive).
+
+``end`` counts frames since capture started, on the same scale as
+:attr:`written`, so a consumer that drains the ring on its own
+schedule can read the window ending at exactly the hop it has already
+claimed rather than only ever the newest one. Returns None when those
+frames have not been written yet, or have already wrapped out of the
+ring.
+
+## `Capture.__init__`
+
+*Line 403, above `self.on_mic = False`:*
+
+True when we ended up on a microphone rather than an output tap
+
+*Line 407, above `self._skip = 0`:*
+
+how many sources to step past — bumped by `d`
+
+*Line 409, above `self._skipped: list[str] = []`:*
+
+sources that would not open, with the reason. Shown in the status
+when we end up somewhere other than a loopback tap.
+
+*Line 412, above `self._cands: "list[Source] | None" = None`:*
+
+candidates resolved by start(); None means "not enumerated yet"
+
+*Line 414, above `self.notes: list[str] = []`:*
+
+why enumeration produced what it did — surfaced by --monitor
+
+*Line 417, above `self._session = 0`:*
+
+Bumped by every ``start()``. ``_reopen`` flips ``_running`` back to
+True the moment the new thread starts, so an old thread's settle
+loop that only watches ``_running`` never sees the gap and stays
+alive forever — each press of `d` leaked another thread. Loops in
+the capture thread remember the session they belong to and stop
+when it changes.
+
+## `Capture`
+
+*Line 425, above `def start(self) -> None:`:*
+
+── lifecycle ──
+
+## `Capture.start`
+
+*Line 427, above `try:`:*
+
+Enumerate here, on the caller's thread, rather than inside the
+capture thread.
+
+This is not a style preference. Device discovery goes through COM,
+and on at least one real machine ``soundcard`` returns *no loopback
+endpoints at all* when it is first imported and queried from a
+freshly created MTA thread, while the identical call from the thread
+that started the process returns three. ``--diagnose`` enumerated
+from the main thread and saw everything; the app enumerated from its
+capture thread, silently got an empty list, and fell through to
+Stereo Mix — which is muted by default on Realtek hardware, so the
+display sat flat with no error anywhere.
+
+Opening still happens on the capture/pump thread, exactly as before.
+Only the question "what devices exist" moves, and that is the call
+we know works, because it is the one --diagnose has been making all
+along.
+
+## `Capture.reset_source`
+
+Forget manual picks and go back to the OS default output.
+
+`d` is sticky for the rest of the session, which is right — a manual
+choice should not be silently undone — but there has to be a way back,
+otherwise cycling past the device you wanted means restarting spektr.
+
+## `Capture`
+
+*Line 497, above `def candidates(self) -> "list[Source]":`:*
+
+── device discovery ──
+
+## `Capture.candidates`
+
+*Line 523, above `self.notes = []`:*
+
+1. WASAPI output endpoints, default first — loopback hears the speakers.
+
+Everything here is reported into self.notes rather than swallowed. An
+earlier version wrapped this whole block in one try/except, so a single
+unsupported endpoint — or a sounddevice too old for loopback — silently
+discarded *every* loopback candidate and left spektr quietly falling
+back to Stereo Mix. The failure was invisible because the explanation
+went to a status line that the next message immediately overwrote.
+
+*Line 533, above `try:`:*
+
+── 1a. soundcard: the only path that actually does WASAPI loopback ──
+
+*Line 537, above `default_src = default_tap(self.notes)`:*
+
+The default output's own loopback, resolved the way soundcard
+documents it. See default_tap() for why this is not the same as
+picking the endpoint whose name matches the default speaker's.
+
+*Line 552, on `continue`:*
+
+already first in the list
+
+*Line 567, above `loopback_settings = None`:*
+
+── 1b. sounddevice/PortAudio loopback, if it ever gains support ──
+
+*Line 572, above `pass`:*
+
+Expected on every sounddevice released so far. Not a version
+problem — PortAudio has no loopback flag to expose at all.
+
+*Line 596, above `try:`:*
+
+per device: one awkward endpoint must not cost us the rest
+
+*Line 622, above `try:`:*
+
+2. monitor-style inputs (Stereo Mix, BlackHole, PulseAudio monitor)
+
+*Line 646, above `out.append(Source(None, 48000, 1, None, "microphone (NOT system audio)", "mic"))`:*
+
+3. the microphone. Last resort only — see the note on Source.kind.
+   Never selected automatically while any output tap is available.
+
+## `Capture._open`
+
+*Line 665, above `rates = [sr] + [r for r in (48000, 44100, 96000) if r != sr]`:*
+
+a loopback endpoint only yields audio at the rate windows is actually
+running it at, which is often not the rate it reports
+
+## `Capture._run`
+
+*Line 690, above `mine = _com_init()`:*
+
+The capture thread enumerates devices as well as opening them, and
+both go through COM. Give this thread an apartment for its lifetime.
+
+## `Capture._run_inner`
+
+*Line 705, above `cands = self._cands if self._cands is not None else self.candidates()`:*
+
+Enumerated in start(), on the thread that asked us to run — see
+the note there. Only re-enumerate if that could not be done.
+
+*Line 709, above `self._say(backend_help(exc).splitlines()[0])`:*
+
+a missing library used to kill this thread silently, leaving the
+status stuck on "starting capture…" forever
+
+*Line 717, above `taps = [c for c in cands if c.is_tap]`:*
+
+Take the first source that opens, and stay on it.
+
+This used to audition: open each tap, measure 2.5 seconds of signal,
+and rotate onward if it was quiet, re-sweeping every few seconds
+forever. The reasoning was that a silent tap might be the wrong tap.
+In practice it is the wrong strategy, for the same reason cava does
+not do it: *silence on the default output is the correct answer* when
+nothing is playing, and auditioning cannot tell that apart from a bad
+device. What it did instead was wander onto whatever endpoint
+happened to enumerate first — an idle HDMI output, typically — and
+then keep reopening devices, so pressing play produced nothing.
+
+The system already knows which device is playing. Ask it, take that,
+hold it. `d` cycles manually when you want something else.
+
+*Line 737, on `order += mics`:*
+
+an explicit request may reach the mic
+
+*Line 748, above `last_err = f"{src.label} -> {explain_hresult(exc)}"`:*
+
+Not swallowed. Falling past the device the OS says is playing
+is the single most confusing thing this class can do, and the
+reason has to travel with the result — it used to be reported
+only if *every* source failed, so landing on Stereo Mix said
+nothing at all about the three loopbacks that came first.
+
+*Line 764, above `for src in mics:`:*
+
+No output tap could be opened at all — the only case where a
+microphone is a reasonable automatic choice, and it needs saying.
+
+## `Capture._settle`
+
+Hold the chosen source open until asked to stop.
+
+The status line still distinguishes "audio is arriving" from "nothing
+is playing", because that is the first question anyone asks when the
+display is flat. It just never acts on it — reporting silence and
+switching device in response to silence are very different things, and
+only the first one is useful.
+
+``session`` is the start() generation this thread belongs to. The loop
+stops on either stop() or a new start() (``_reopen`` from `d`), so a
+superseded thread cannot outlive its session.
+
+*Line 796, above `why = ""`:*
+
+Anything we had to skip to get here is part of the answer to "why is
+it listening to *that*?", so it goes in the status rather than into a
+note nobody reads. So is the fact that *you* chose it: `d` is sticky
+for the rest of the session, and a manual pick looks identical to a
+bad automatic one unless it says so.
+
+*Line 814, above `from .analysis import GATE_RMS`:*
+
+The status and the analyser must use the same statistic and the same
+threshold, or the status can say "listening" while the display is
+gated to silence. The analyser gates on RMS (8e-5); a peak test would
+pass on a signal whose RMS never clears that gate.
+
+*Line 825, on `rms = 0.0`:*
+
+a ring that has not been filled is quiet
+
+## `(module)`
+
+*Line 837, above `def backend_help(exc: BaseException) -> str:`:*
+
+What to tell someone whose audio backend isn't usable. Both the TUI and
+``--devices`` route through this, so the advice stays consistent.
+
+## `diagnose`
+
+Open every candidate in turn and report what it actually delivers.
+
+This answers the only question that matters when the display isn't moving:
+is audio reaching spektr at all, from which device, and at what level. It
+prints raw numbers rather than a verdict, because a level that looks wrong
+against the gate is the whole diagnosis.
+
+*Line 887, above `try:`:*
+
+This is now the entire selection rule, so it is the first thing to
+check when the display is flat: is the OS pointing at the device you
+are actually listening to?
+
+## `monitor`
+
+Run the app's own capture path headlessly and report what arrives.
+
+``--diagnose`` opens each device from the main thread, one at a time, and
+measures it. That answers "can this device deliver audio", which is not
+the same question as "is the running application receiving any". When the
+two disagree — a device that measures fine but a flat display — everything
+interesting is in the gap between them, and nothing in the TUI shows it.
+
+So this builds the same :class:`Capture`, on its own thread, exactly as the
+widget does, attaches the same analyser, and prints the pipeline stage by
+stage once a second:
+
+    frames   samples the capture backend handed to the ring
+    rms      level in the ring, which is what the analyser reads
+    gate     whether the noise gate is open
+    bars     peak band height, i.e. what would be drawn
+
+Where the zeros start is the answer.
+
+*Line 1049, above `cands = cap._cands or []`:*
+
+What the app is actually choosing between. When this disagrees with
+--diagnose, the disagreement *is* the bug — enumeration is not returning
+the same devices in both places.

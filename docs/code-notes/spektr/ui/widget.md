@@ -1,0 +1,757 @@
+# `spektr/ui/widget.py`
+
+Notes moved out of the code (see ../README.md). Grouped by where they sit.
+
+## `(module)`
+
+The visualiser widget.
+
+Renders through ``render_line`` returning ``Strip`` objects rather than
+``render`` returning a Rich ``Text``. The old path meant Textual ran the whole
+widget through a Rich console render every frame — the cache never helped,
+because ``refresh()`` on every tick invalidated it — costing 2-4 ms at
+fullscreen no matter which mode was active. Building Strips directly skips that
+pass entirely.
+
+*Line 51, above `SLOW_MODE_MS = 11.0`:*
+
+A plugin allowed to eat the whole frame budget would stutter the entire UI,
+so anything slower than this gets its previous frame reused on alternate
+ticks. cliamp caps Lua plugins at 10 ms for the same reason.
+
+*Line 56, above `IDLE_FPS = 15`:*
+
+The rate the widget idles at, and how long the music has to have been silent
+with nothing on screen changing before it does. See ``_pace_idle``. Fifteen
+rather than lower, so the first hit after a silence reaches the screen within
+a sixty-seventh of a second of the next tick.
+
+*Line 63, above `RAINBOW_SECONDS_PER_CYCLE = 10.7`:*
+
+How long an animated theme's colour loop takes to turn once, in seconds.
+Expressed as a duration rather than a rate tied to RAMP_STEPS, so raising
+the ramp's resolution for a smoother gradient doesn't also speed up the
+animation — the two used to share one constant and silently coupled.
+
+*Line 69, above `TEMPO_REFERENCE = 120.0`:*
+
+The tempo a morph's sweep is tuned for. A faster track crosses the screen
+sooner and a slower one takes its time, within the clamp in
+:meth:`AudioVisualizer._morph_style`: past a point the sweep is either so
+quick it is not one, or so slow that the change arrives in two halves.
+
+## `AudioVisualizer`
+
+*Line 77, above `DEFAULT_CSS = """`:*
+
+background is set from the active theme in _paint_background(); the
+value here is only what shows for the instant before the first theme
+is applied
+
+## `AudioVisualizer.__init__`
+
+*Line 99, above `self.show_fine = bool(getattr(self.settings, "fine_modes", False))`:*
+
+Whether the picker, the cycle keys and shuffle offer the subcell
+variants. Read from the setting at construction and flipped live by
+the settings panel; the modes themselves are registered and
+selectable either way, so this only changes what is *offered*.
+
+*Line 104, above `self._config_dir = config_dir`:*
+
+where user themes are read from; None means the platform default
+from palette.config_dir(). Handed straight to all_themes() so an
+injected config root redirects the theme-list read exactly like it
+already redirects the writes.
+
+*Line 123, above `self._motion = (`:*
+
+Which motion personality the bars move with — ``snappy`` (the
+default tuning) or ``glide`` (the slower, cava-like feel). The
+setting is validated here rather than trusted, because a config
+written by a newer or older build may carry a profile this one
+does not know; falling back keeps the widget constructible.
+
+*Line 133, above `self.settings.motion = self._motion`:*
+
+Write the settled name back, so an unclamped Settings handed straight
+to the constructor still saves a value the next build will accept —
+the same write-back analyser.sensitivity gets two lines above.
+
+*Line 140, above `self._band_blend = Trace(tau=GLIDE_BLEND_TAU)`:*
+
+Temporal pre-blends for the glide profile — cava's noise-reduction
+analogue, one per spring so stereo stays independent. Idle (value
+None) while snappy is selected, and re-seeded from live audio on
+the first glide frame, so switching profiles never replays history.
+
+*Line 147, above `self._painted_nothing = False`:*
+
+The beat counter as glide last saw it, and when the punch-through
+it started runs out. See :data:`GLIDE_PUNCH_S`.
+Idle pacing: whether the last direct frame wrote nothing, since when
+the widget has been silent and still, and the rate it idled from
+(None while not idling). See ``_pace_idle``.
+
+*Line 159, above `self._recent: list[str] = []`:*
+
+The mode shown before this one, most recent first, and the mode
+shuffle has already chosen for next. Both are what the window holds
+ahead of the menu order; see :meth:`_mode_window`.
+
+*Line 164, above `self._warmer = ModeWarmer()`:*
+
+Draws the window's first frames off the render path, and builds the
+morph's mask before the first morph needs it.
+
+*Line 168, above `self._screen = direct.Screen()`:*
+
+The picture's own cells, for the frames that are written straight to
+the terminal rather than composed by Textual. See :meth:`_paint`.
+
+*Line 173, above `self._last_onset_seq = 0`:*
+
+Onset counter as of the previous rendered frame, for ``ctx.onsets``.
+
+*Line 178, above `self._unlimited = display_probe.unlimited_fps(int(2 * ANALYSES_PER_SEC))`:*
+
+The rate the user asked for, and the rate we are currently running.
+Adaptive pacing moves the second one; the first is what gets saved,
+so a slow machine never quietly rewrites the preference — and it is
+also the ceiling adaptive pacing is allowed to climb back up to.
+"Unlimited" is resolved to a concrete number here, once, and never
+again. Everything downstream — the adaptive step-down, the recovery
+ceiling, the ``1000 / fps`` budget — needs a finite target, and
+keeping the resolution at this one point means none of that had to
+learn about the sentinel.
+
+*Line 193, on `self._preview: str | None = None`:*
+
+theme name being previewed
+
+*Line 197, above `self._dissolve_quick = False`:*
+
+Whether this morph runs for the short span. True for the handful of
+switches a person made by hand, where waiting out a shuffle-length
+morph would feel like the key did nothing.
+
+*Line 201, above `self._dissolve_push = 0.0`:*
+
+What beats landing during this morph have added to its travel. See
+``dissolve.PUSH``; reset when a morph starts, carried while it runs.
+
+*Line 204, above `self._eco_bands_were: int | None = None`:*
+
+The last picture drawn, and which mode drew it — the morph needs
+both, since a frame is only a stand-in for the outgoing mode if
+that mode is the one it came from. See :meth:`_outgoing`.
+The band count to put back when eco is switched off again.
+
+*Line 214, above `self.on_mode_disabled = None`:*
+
+called with (mode_name, message) when a mode is disabled
+
+## `AudioVisualizer`
+
+*Line 219, end of block:*
+
+── lifecycle ────────────────────────────────────────────────────────────
+
+## `AudioVisualizer.on_mount`
+
+*Line 222, above `self._warmer.prime(lambda: dissolve.bluenoise.mask(dissolve.MASK))`:*
+
+Build the morph's mask ahead of the first morph. On mount, not in the
+constructor: a visualiser that is built and never shown (the tests
+make dozens) started a thread that nothing would ever stop, and
+twenty of them building the same mask at once starved the one on
+screen for ten seconds.
+
+*Line 239, above `self._retime(self.settings.fps, requested=True)`:*
+
+Pass the raw setting, not the resolved rate: ``requested=True``
+writes it back to ``settings``, and writing the resolved number there
+would silently turn "unlimited" into "144 fps" on first run and pin
+the preference to whatever monitor happened to be attached.
+
+## `AudioVisualizer`
+
+*Line 254, end of block:*
+
+── status ───────────────────────────────────────────────────────────────
+
+*Line 282, end of block:*
+
+── modes ────────────────────────────────────────────────────────────────
+
+## `AudioVisualizer.mode_names`
+
+Every mode the picker, the cycle keys and shuffle offer.
+
+Quarantined ones are left out so cycling cannot land you back on
+something broken, and hidden ones — the subcell variants — because
+they are opt-in. Both are still registered and both still render if
+something asks for them by name, which is what ``--mode`` and a saved
+config do.
+
+The loadout narrows what is left. It is deliberately the *last* filter
+and a purely subtractive one: a name it lists that is quarantined,
+hidden or no longer registered does not come back, because the loadout
+says which of the offered modes you want, not which modes exist. An
+empty loadout means no restriction.
+
+This is the one place the three surfaces agree on what "available"
+means — the picker reads it, ``cycle_mode`` reads it, and shuffle
+reads it — so the loadout could not narrow one and miss another.
+
+*Line 310, above `return kept or names`:*
+
+A loadout none of whose modes survived is a loadout that would leave
+the interface with nothing to offer — no cycling, an empty picker,
+a shuffle that cannot move. That is never what the user meant, and
+it is reachable without them doing anything wrong: quarantine can
+empty a small loadout on its own. Fall back to the full list.
+
+## `AudioVisualizer._mode_window`
+
+The five modes that keep their working memory, likeliest first.
+
+The mode on screen; the one it is morphing out of; the one shuffle has
+already picked for next; the one shown before this; then the menu
+order from here, which is what the cycle keys reach. It used to be the
+menu order alone, which is the one thing shuffle and the picker never
+follow -- and the mode just left was the first to be evicted, so going
+straight back to it paid for its whole setup again.
+
+## `AudioVisualizer.held_modes`
+
+The modes keeping their working memory now, at most five: the one on
+screen and the ones likeliest next. For the settings panel and the help,
+so the cap can be seen rather than taken on trust.
+
+## `AudioVisualizer._warm_window`
+
+Have the warmer draw a first frame for every mode the window holds
+that has not drawn one at this size. Not the mode on screen, or the
+one it is morphing out of: those are being drawn right now.
+
+## `AudioVisualizer.expect`
+
+Name the mode that is coming next, so its memory is kept and its
+first frame drawn before it is shown. Shuffle calls this as soon as it
+has picked.
+
+## `AudioVisualizer.redraw`
+
+Throw away the cached frame and build the next one from scratch.
+
+For a change that alters how the *current* picture is drawn rather
+than what is drawn — switching subcell geometry, say. Without it the
+cached strips survive until something else invalidates them and the
+setting looks like it did nothing.
+
+## `AudioVisualizer.set_mode`
+
+Switch to a mode by name — including a hidden one, deliberately.
+
+Hiding is about what the interface *offers*, not about what it will
+run: a config file or ``--mode`` naming a hidden mode has to keep
+working, or hiding one would silently change what someone's setup does.
+
+``dissolve`` morphs out of what is on screen rather than cutting, and
+is what every switch a person makes passes — shuffle, the cycle keys,
+the picker. ``quick`` shortens the morph to ``FAMILY_SECONDS`` however
+far apart the two modes are. ``from_mode`` names the picture to morph
+out of when that is not the mode currently running: the picker
+previews live, so at the moment its choice is committed the mode on
+screen is the one being committed, and the change worth animating is
+the one from where the picker was opened.
+
+## `AudioVisualizer._morph_span`
+
+How long the morph that is running lasts.
+
+One of the two lengths ``dissolve`` offers, never anything in between:
+a shuffle between two modes of different families is the long one, and
+everything else — the same family, or a switch someone made by hand —
+is the short one. A keypress that starts a morph the length of a
+shuffle would feel like a key that did nothing.
+
+## `AudioVisualizer._morph_style`
+
+How this frame of the morph should move.
+
+The sweep is shortened inside one family — the two pictures are nearly
+the same shape and that morph is the short one — and shortened again
+by a fast tempo, so the change crosses the screen in time with the
+music rather than to a schedule of its own. The bands go in as they
+are and the morph reorders its own sweep with them: the loud parts of
+the picture set off first. And the new picture enters the way its
+family moves, rather than every switch arriving in one order.
+
+*Line 474, above `return dissolve.Style(`:*
+
+The 0.5.5 morph, kept as a choice: both pictures bent onto each
+other's shape while the dots swap behind one sweep, in the swap
+window it shipped with.
+
+*Line 483, above `incoming = mode_registry.get(self.mode_name)`:*
+
+The incoming picture arrives the way its family moves: bars rise,
+particles burst out, a field ripples. See dissolve.ENTRANCES.
+
+*Line 487, above `return dissolve.Style(`:*
+
+One front and nothing else moving: the pictures are not bent onto
+each other (``travel``), which was most of a morph's cost and most
+of what made it read as a mess.
+
+## `AudioVisualizer._start_morph`
+
+Begin morphing out of ``source``'s picture into the current mode.
+
+``source`` is normally the mode running now, and the frame it drew is
+the picture being carried into the new one. It is not always — the
+picker commits a mode it has already previewed, so what it morphs out
+of is the mode the picker was opened on, which nothing has drawn
+recently. Then there is no frame to hold and the outgoing mode is
+redrawn live for the length of the morph, which is what a morph out of
+a picture that is not on screen costs.
+
+## `AudioVisualizer.preview_mode`
+
+Show a mode without committing to it — for the picker.
+
+Instant, and deliberately: arrowing down the list changes modes faster
+than a morph lasts, so every one of them would start a morph that the
+next keypress would cut off. The morph belongs to the choice, not to
+the browsing — see :meth:`commit_mode`.
+
+## `AudioVisualizer.commit_mode`
+
+Keep the previewed mode. ``dissolve`` morphs into it from where the
+picker was opened, which is the change the commit actually makes.
+
+## `AudioVisualizer.cycle_mode`
+
+*Line 551, on `i = 0`:*
+
+current mode was just quarantined out of the list
+
+## `AudioVisualizer`
+
+*Line 571, end of block:*
+
+── themes ───────────────────────────────────────────────────────────────
+
+## `AudioVisualizer._paint_background`
+
+Fill the terminal with the theme's own background colour.
+
+Left to Textual's ``$background`` the widget shows through to whatever
+the terminal is set to, so a dark theme over a light terminal is a
+light rectangle with coloured bars on it. A theme names its background
+for a reason — vantablack means black, gruvbox means #282828 — and the
+cells the modes leave blank should be that colour, not a guess.
+
+## `AudioVisualizer.preview_theme_object`
+
+Show a ``Theme`` that isn't in the registry yet — the editor's draft.
+
+``preview_theme`` takes a *name* and looks it up, which a theme being
+invented does not have. Same restore path though: the name of whatever
+was showing is stashed on ``_preview``, so cancelling out of the editor
+goes through ``cancel_theme_preview`` unchanged.
+
+## `AudioVisualizer`
+
+*Line 665, end of block:*
+
+── audio tuning ─────────────────────────────────────────────────────────
+
+*Line 677, above `def set_sensitivity(self, value: float) -> float:`:*
+
+Absolute setters, for the settings panel. The nudge pair above is what
+the [ ] and g G keys use; a panel showing a value needs to be able to
+put it somewhere specific rather than only step it.
+
+## `AudioVisualizer.set_motion`
+
+Switch the motion profile, live — the settings panel's motion row.
+
+Returns what was taken (the clamped name), so a row can show the
+settled value rather than the ask. The springs are retuned in place
+rather than replaced: position and velocity survive, so toggling
+mid-song eases into the new character instead of resetting the bars.
+The glide pre-blends are dropped, not carried — a blend accumulated
+under one profile is history the other profile never saw.
+
+*Line 710, above `self._strips = None`:*
+
+The picture is about to move differently; a cached frame built
+under the old profile is stale by definition.
+
+## `AudioVisualizer.set_morph`
+
+Choose how a switch between modes is drawn -- the settings panel's
+morph row. ``clean`` is one front in the incoming family's gesture;
+``classic`` is the 0.5.5 morph, which bends the two pictures onto each
+other. Takes effect from the next switch; returns what was taken.
+
+## `AudioVisualizer.set_transparent_background`
+
+Leave empty cells to the terminal, or paint the theme into them, live.
+
+The settings panel's background row. The palette rebuilds its styles
+on the spot and the cached frame is dropped, so the very next frame
+goes out with the new backgrounds rather than one built under the old
+styles. The widget and screen backgrounds are left as they are either
+way: Textual draws a Line-API widget's lines as they are handed over,
+so those colours never reach a visualizer cell — they only fill space
+no widget covers.
+
+## `AudioVisualizer`
+
+*Line 750, end of block:*
+
+── frame loop ───────────────────────────────────────────────────────────
+
+## `AudioVisualizer._new_springs`
+
+Three springs tuned to the current motion profile.
+
+One factory rather than three call sites, so a profile change can
+never leave the main spring and the stereo pair disagreeing about
+what character they are in.
+
+## `AudioVisualizer._resize_bands`
+
+Rebuild the smoothing state for a new band count.
+
+Silent frames carry the same length as live ones, so this only runs
+when the setting actually changes — not every time the music pauses.
+
+*Line 770, above `self._mode_state.clear()  # cached geometry is sized for the old count`:*
+
+The blends re-seed themselves from live audio on their next step
+(Trace treats a shape change as a fresh start), which is the right
+behaviour here too: a resized blend has no honest past.
+
+*Line 773, on `self._mode_state.clear()`:*
+
+cached geometry is sized for the old count
+
+## `AudioVisualizer.set_bands`
+
+Change how many bars are drawn, live.
+
+One control, two mechanisms. Up to the analyser's native resolution the
+modes simply draw fewer bars out of the same analysis; past it, the
+analyser resolves more bands for real. ``0`` fits the terminal width.
+
+## `AudioVisualizer.unlimited_info`
+
+``(resolved fps, detected Hz or None)`` for the settings row.
+
+The row shows both because they are different failures. A probe that
+returns a plausible-but-wrong number and a probe that fails and falls
+back to 60 produce the same *rate*, and a user on a 165 Hz panel who
+sees "display rate unknown" can report the one fact needed to fix it.
+
+## `AudioVisualizer.affordable`
+
+Whether ``name`` has drawn inside the frame budget at this size.
+
+A mode nobody has drawn yet counts as affordable: refusing to try it
+would mean eco silently shrinking the roster to whatever happened to
+run first.
+
+## `AudioVisualizer._apply_eco`
+
+Put the frame rate and band count where eco wants them.
+
+Retiming needs a running app; the settings panel is also built and
+checked without one, so a setter called there changes the setting and
+leaves the clock alone rather than raising.
+
+## `AudioVisualizer._apply_eco_now`
+
+*Line 842, above `if self._idle_from is not None:`:*
+
+Bands first, then the clock: retiming is the part that needs a
+running app, so doing it last means the band count still follows
+when the panel is built without one.
+
+*Line 846, above `self._fps, self._idle_from = self._idle_from, None`:*
+
+Eco decides from the rate the widget really runs at, not the
+idle one it is sitting at for the moment.
+
+## `AudioVisualizer._retime`
+
+Re-pace the render timer.
+
+``requested=True`` means this came from the user (a flag or a keybind)
+and should become the new saved preference. An adaptive re-pace does
+not touch ``settings`` — persisting it both eroded the user's setting
+across sessions and made the recovery branch in ``_tick`` unreachable,
+because the ceiling it compares against had just been lowered to match.
+
+A requested rate is saved *as requested*, so the unlimited sentinel
+stays a sentinel in the config file; only the resolved number reaches
+the timer and ``_target_fps``.
+
+*Line 878, above `self._idle_from = None`:*
+
+A rate someone asked for wins over the one idling would have
+gone back to.
+
+## `AudioVisualizer._tick`
+
+*Line 896, above `if len(frame.bands) != len(self._spring.x):`:*
+
+The band count is settable at runtime, so the springs have to follow
+the analyser rather than a module constant. Cheap to check, and the
+alternative is a shape mismatch the moment someone changes it.
+
+*Line 902, above `punch = {}`:*
+
+Motion profile: glide conditions the targets before the springs see
+them — temporal pre-blend first (cava's noise-reduction analogue),
+then the neighbour spread (its monstercat analogue) — so transients
+arrive softened and energy leans outward from hot bands. snappy,
+the default, feeds the raw spectrum straight through; the branch is
+per frame but costs one attribute compare.
+
+Except on a beat. For GLIDE_PUNCH_S after one, the raw spectrum
+goes past the pre-blend and the springs rise at snappy's speed, so
+the kick and snare land while the hats and everything between hits
+still glide. The blends keep following the audio throughout, so
+nothing jumps when the punch ends.
+
+*Line 946, above `if self._frame % 30 == 0:`:*
+
+Twice a second, see whether a mode the window holds needs its first
+frame drawn -- after a resize every one of them does. Cheap when
+there is nothing to do: five dictionary scans.
+
+*Line 955, above `if self._idle_from is None and self._frame % 45 == 0 and self._build_ms is not None:`:*
+
+Pacing is safe to adapt now that the physics is expressed in seconds —
+changing fps no longer changes how the animation feels, only how
+finely it is sampled. That was not true before.
+
+*Line 961, above `self._retime(self._fps - 6)`:*
+
+6 rather than 10: with a coarse step the pacer can only ever
+sit on multiples of ten, so a machine that comfortably holds
+54 gets dropped to 50 and one that wants 48 lands on 40.
+
+*Line 968, above `cost = self._mode_ms.get(self.mode_name, 0.0)`:*
+
+A mode that can't hold the budget gets its previous frame reused on
+alternate ticks rather than dragging the whole UI down with it. The
+motion physics is unaffected — it's integrated in seconds, so this
+halves the sampling rate and changes nothing else.
+
+*Line 975, on `return`:*
+
+last frame is still on the screen, untouched
+
+## `AudioVisualizer._pace_idle`
+
+Slow down while nothing is playing and nothing is moving.
+
+People leave spektr open. In silence most modes settle into a still
+picture, and the widget went on drawing it sixty times a second -- a
+mode, a picture, a diff -- to write nothing at all. Once the gate has
+been shut *and* the painter has written nothing for :data:`IDLE_AFTER_S`,
+the timer drops to :data:`IDLE_FPS`. The first sound, or anything
+changing on screen (a mode that animates in silence, a switch, a theme)
+puts the rate back exactly where it was.
+
+Only while painting directly, because only then is "wrote nothing"
+known; under Textual, with a panel up, the rate is left alone.
+
+## `AudioVisualizer`
+
+*Line 1012, end of block:*
+
+── painting ─────────────────────────────────────────────────────────────
+
+## `AudioVisualizer._animate_ramp`
+
+Spread one full spectrum across the width.
+
+Only animated themes (``theme.animated``) call this. The steady flow
+over time comes from rotating the palette's colour loop (see the
+``set_phase`` call in ``_build``); here we only add the per-column
+offset that lays the rainbow across the bands instead of leaving it a
+single hue. Applied to both the foreground and background index so
+fg/bg pairs stay coherent.
+
+Rounded rather than floored: floor sends every column in a
+``RAMP_STEPS/w`` span to the *same* bucket, so at a wide terminal
+(say 200 columns against a 64-step ramp) each colour visibly held for
+three-odd columns before jumping to the next — a staircase, not a
+gradient. Rounding centres each bucket's span on the column nearest
+its true position instead of always taking the low end, which is the
+difference between a smooth sweep and a visibly pixelated one at the
+ramp resolutions this actually runs at.
+
+Only shifted where ``codes`` is not blank. make_strips run-length
+encodes on colour-index *changes*, and a bar mode's empty space above
+the bars is normally one constant index per row — courtesy of a
+vertical gradient that doesn't vary with column — so it collapses to
+one Segment no matter how wide the terminal is. Shifting blank cells
+by column too broke that for no visible gain: a space has no glyph, so
+its colour is never seen, but make_strips still had to build a
+Segment and look up a Style for every one of those invisible slivers.
+Profiled on Bars at 400x100: a quiet signal (6% of cells lit) still
+cost 4.3 ms in make_strips before this — the same as loud (89% lit) —
+because *every* row was fully fragmented regardless of how much of it
+was actually visible. Masking dropped the quiet case to 1.1 ms; loud
+is now the expensive case (6.8 ms) instead of every frame paying
+loud's price. That constant tax was also large enough on its own to
+occasionally trip the adaptive frame-rate guard below, which reads as
+a stutter that then "catches up" once the average recovers — exactly
+the symptom reported, and tracking real visible cost instead of a
+flat per-frame cost is what removes it, not just makes it smaller.
+
+## `AudioVisualizer._render_mode`
+
+*Line 1113, above `self._warmer.claim(name)`:*
+
+A warm-up of this mode may still be drawing into the same scratch.
+
+*Line 1119, above `out = validate(out, w, h)`:*
+
+only plugins pay for validation; built-ins are covered by the
+test suite, and this turns a crash deep inside the strip
+builder into a message naming the plugin that caused it
+
+## `AudioVisualizer._outgoing`
+
+The outgoing mode's picture: live if it fits, frozen if it does not.
+
+Both modes have to be drawn for the length of a dissolve, so a pair of
+expensive ones costs the sum of the two. Measured on the worst pair at
+400x100 that is 39 ms a frame — the app drawing at 25 fps for the whole
+0.6 s. When the pair does not fit the frame budget the outgoing mode's
+last frame is held instead: it stops animating while it fades, which
+over half a second reads as a still layer dissolving away rather than
+as a stutter across the whole screen.
+
+*Line 1151, above `if self._same_family(name, self.mode_name) and pair <= budget * 2:`:*
+
+Within a family both pictures are the same kind of thing and both
+are reacting to the same music, so the outgoing one keeps drawing:
+its bars go on bouncing while they become the new shape. Freezing it
+there would stop motion the eye is already following. Family modes
+are the cheap ones, so this is affordable; if the pair really cannot
+keep up the frozen frame is still the fallback below.
+
+*Line 1163, above `return self._render_mode(name, frame, w, h, onsets)`:*
+
+The terminal was resized mid-dissolve, so the held frame is the wrong
+shape to blend against; drawing it live is the only correct answer.
+
+## `AudioVisualizer._picture`
+
+This frame's arrays: the mode, the morph, and the animated ramp.
+
+The picture, with nothing done about how it reaches the terminal —
+which is what the two painters below differ on, and the only thing
+they differ on.
+
+*Line 1181, above `onsets = max(0, frame.accent_seq - self._last_onset_seq)`:*
+
+Difference the onset counter once, here, rather than in every mode
+that wants beats. Clamped at zero because a restarted analyser hands
+back a counter that begins again from nothing, and a negative delta
+is not a burst of beats played backwards.
+
+The accented counter, not the raw one: the detector hears every hat
+and ghost note, and a mode handed all of them spends most of its
+beats on the background. See spektr.audio.accent.
+
+*Line 1201, above `if onsets:`:*
+
+A beat landing mid-morph shoves the shapes on: the change
+lands with the music rather than to its own schedule. Only
+the travel — the handover keeps its own clock, or a beat
+would swap the colours before the shapes had met.
+
+*Line 1226, above `clear = bidx == 0 if bidx is not None and self.palette.transparent else None`:*
+
+animated themes flow their colour ramp. The palette is rotated to the
+current point on its loop — a fractional phase, so the colours glide a
+fraction of a step each frame instead of jumping a whole step — and the
+per-column offset spreads the spectrum across the bands. This runs
+each frame, so the rainbow drifts live.
+Which backgrounds are the ramp's floor has to be decided on the
+mode's own indices: the animation below shifts them by column, after
+which index 0 no longer means "nothing here".
+
+*Line 1239, above `self._screen.forget()`:*
+
+The colours moved under keys that did not: whatever is on screen
+was drawn in the ramp's last position, so it all goes out again.
+
+## `AudioVisualizer._direct_region`
+
+The part of this widget the chrome is not sitting on.
+
+The visualiser fills the whole screen and the header and footer are
+painted *over* it, so its own region includes their rows. Writing
+straight to the terminal across all of it wipes them out, which is
+what happened: the chrome vanished a frame after it was drawn. Whatever
+else the screen holds is measured here and kept out of.
+
+*Line 1279, on `if r.y <= region.y:`:*
+
+docked above the picture
+
+*Line 1281, on `elif r.y + r.height >= region.y + region.height:`:*
+
+and below it
+
+## `AudioVisualizer._painting_directly`
+
+Whether the picture can go straight to the terminal this frame.
+
+Only while the picture is the only thing on screen: a picker or a
+settings panel is docked over it and a notification floats above it, so
+anything Textual has put there is Textual's to keep. Transparent
+backgrounds are left out too — there a cell that names no colour is
+meant to show the terminal's own through, and that is a rule Textual's
+renderer owns.
+
+## `AudioVisualizer._paint`
+
+Draw the frame, directly or through Textual.
+
+The two paths are exclusive per frame: Textual composes the whole
+screen whenever it paints, so letting it paint a frame and then writing
+over it from here would be paying twice for one picture.
+
+*Line 1319, above `self._direct = direct`:*
+
+Handing over either way, whatever is on screen is not what the
+next frame is about to draw.
+
+## `AudioVisualizer.note_textual_paint`
+
+Textual has painted over the whole screen; forget ours.
+
+Called by the app after its own display pass: whatever it drew is on
+top of the visualiser's cells now, so the next direct frame has to draw
+all of them again rather than the ones that changed.
+
+## `AudioVisualizer._invalidate`
+
+Both painters' caches: the strips Textual holds, and our cells.
+
+Anything that makes the cached frame stale — a new picture, a different
+theme, another size — has to make it stale for both, or the one that
+was not invalidated goes on drawing under the old one.

@@ -1,21 +1,4 @@
-"""Plugin discovery, trust, and loading.
-
-A plugin is a Python file (or a directory with ``__init__.py``) in
-``~/.config/spektr/plugins/`` that calls :func:`spektr.api.mode`. That is the
-whole contract — the same decorator the built-in modes use.
-
-**On sandboxing, plainly.** These are Python files and they run with your
-privileges. There is no VM to isolate them the way cliamp isolates Lua, and
-pretending otherwise in Python is security theatre: ``import`` is ``import``.
-So instead of a fake sandbox, spektr makes the trust decision explicit and
-visible. A plugin does not run until you have approved its exact contents, the
-approval records a SHA-256, and any edit invalidates it. You are trusting the
-author, and spektr makes sure you know that you are.
-
-What *is* contained is failure. A plugin that raises gets quarantined rather
-than taking the app down, and one that renders too slowly has its previous
-frame reused rather than stuttering the whole UI.
-"""
+"""Plugin discovery, trust, and loading."""
 
 from __future__ import annotations
 
@@ -30,16 +13,12 @@ from pathlib import Path
 from . import modes as registry
 from . import palette
 
-#: How many consecutive exceptions before a mode is disabled for the session.
 FAILURE_LIMIT = 3
 
 TRUST_FILE = ".trust.json"
 
 
 def plugins_dir(config_dir: Path | None = None) -> Path:
-    # resolved through the module rather than a bound name, so the config root
-    # can be redirected (tests, and eventually a --config-dir flag) — and the
-    # root itself can be handed in directly by a caller that knows it
     root = config_dir if config_dir is not None else palette.config_dir()
     return root / "plugins"
 
@@ -64,15 +43,8 @@ class Plugin:
         return "ok" if self.loaded else "pending"
 
 
-# ── hashing ──────────────────────────────────────────────────────────────────
-
 def _digest(path: Path) -> tuple[str, int]:
-    """SHA-256 over the plugin's source, plus a line count for the prompt.
-
-    A directory hashes every ``.py`` it contains, sorted, with the relative
-    path mixed in — so adding, renaming or removing a file changes the digest
-    just as editing one does.
-    """
+    """SHA-256 over the plugin's source, plus a line count for the prompt."""
     h = hashlib.sha256()
     lines = 0
     if path.is_dir():
@@ -90,8 +62,6 @@ def _digest(path: Path) -> tuple[str, int]:
         lines = data.count(b"\n") + 1
     return h.hexdigest(), lines
 
-
-# ── trust store ──────────────────────────────────────────────────────────────
 
 def _trust_path(config_dir: Path | None = None) -> Path:
     return plugins_dir(config_dir) / TRUST_FILE
@@ -112,11 +82,11 @@ def write_trust(store: dict[str, str], config_dir: Path | None = None) -> None:
     try:
         path.chmod(0o600)
     except OSError:
-        pass  # windows, or a filesystem without unix modes
+        pass
 
 
 def trust(name: str, config_dir: Path | None = None) -> tuple[bool, str]:
-    """Approve a plugin's current contents. Returns ``(ok, message)``."""
+    """Approve a plugin's current contents."""
     found = {p.name: p for p in discover(config_dir)}
     p = found.get(name)
     if p is None:
@@ -153,8 +123,6 @@ def remove(name: str, config_dir: Path | None = None) -> tuple[bool, str]:
     untrust(name, config_dir)
     return True, f"removed {name}"
 
-
-# ── discovery ────────────────────────────────────────────────────────────────
 
 def discover(config_dir: Path | None = None) -> list[Plugin]:
     """Everything that looks like a plugin, whether or not it is trusted."""
@@ -203,8 +171,6 @@ def discover(config_dir: Path | None = None) -> list[Plugin]:
     return out
 
 
-# ── loading ──────────────────────────────────────────────────────────────────
-
 def _load_one(p: Plugin) -> None:
     """Import a trusted plugin and record which modes it registered."""
     target = p.path / "__init__.py" if p.path.is_dir() else p.path
@@ -241,7 +207,6 @@ def _load_one(p: Plugin) -> None:
     p.modes = [m.name for m in registry.MODES if m.plugin == p.name]
 
     if p.error:
-        # never leave a half-registered plugin in the mode list
         registry.unregister_plugin(p.name)
         p.modes = []
         p.loaded = False
@@ -255,7 +220,7 @@ def _load_one(p: Plugin) -> None:
 
 
 def load_all(config_dir: Path | None = None) -> list[Plugin]:
-    """Load every trusted plugin. Safe to call once at startup."""
+    """Load every trusted plugin."""
     found = discover(config_dir)
     for p in found:
         if p.error or not p.trusted:
@@ -271,15 +236,8 @@ def reload_all(config_dir: Path | None = None) -> list[Plugin]:
     return load_all(config_dir)
 
 
-# ── quarantine ───────────────────────────────────────────────────────────────
-
 class Quarantine:
-    """Tracks misbehaving modes so one bad plugin can't ruin the session.
-
-    A mode that raises is retried a couple of times — a transient failure at an
-    awkward terminal size shouldn't be a death sentence — and then disabled,
-    with the traceback kept so ``spektr plugins doctor`` can show it.
-    """
+    """Tracks misbehaving modes so one bad plugin can't ruin the session."""
 
     def __init__(self, limit: int = FAILURE_LIMIT):
         self._limit = limit
@@ -314,20 +272,12 @@ class Quarantine:
             self.disabled.discard(name)
 
 
-# ── output validation ────────────────────────────────────────────────────────
-
 class BadModeOutput(Exception):
     pass
 
 
 def validate(out, w: int, h: int):
-    """Check and coerce what a plugin returned.
-
-    Built-in modes skip this — they're covered by the test suite. Plugins get
-    it because the alternative is a shape mismatch surfacing as a crash deep
-    inside the strip builder, where the traceback says nothing useful about
-    which plugin caused it.
-    """
+    """Check and coerce what a plugin returned."""
     import numpy as np
 
     if not isinstance(out, tuple) or len(out) not in (2, 3):
@@ -345,10 +295,6 @@ def validate(out, w: int, h: int):
             raise BadModeOutput(f"{what} has shape {a.shape}, expected {(h, w)}")
         a = a.astype(np.int32, copy=False)
         if i == 0:
-            # Codepoints in the UTF-16 surrogate range are not decodable, and
-            # neither is anything past U+10FFFF. Substitute rather than clamp:
-            # clamping a surrogate to 0xD7FF would silently draw an unrelated
-            # Hangul glyph, where U+FFFD visibly says "this cell is wrong".
             a = np.where(
                 ((a >= 0xD800) & (a <= 0xDFFF)) | (a < 0) | (a > 0x10FFFF),
                 0xFFFD,
