@@ -37,6 +37,7 @@ class BeatTracker:
         self.confidence = 0.0
         self._weak = 0
         self._quiet = 0.0
+        self.epoch = 0
 
     @property
     def tempo_bpm(self) -> float:
@@ -45,6 +46,16 @@ class BeatTracker:
     @property
     def beat_phase(self) -> float:
         return (self.phase + LEAD_S / self.period) % 1.0 if self._playing() else 0.0
+
+    @property
+    def position(self) -> float | None:
+        return self.phase + LEAD_S / self.period if self._playing() else None
+
+    def position_at(self, t: float) -> float | None:
+        pos = self.position
+        if pos is None or self._last_now is None:
+            return None
+        return pos - (self._last_now - t) / self.period
 
     def _playing(self) -> bool:
         return self.period > 0.0 and self._quiet < QUIET_BEATS * self.period
@@ -103,6 +114,7 @@ class BeatTracker:
         if self.period <= 0.0:
             self.period = new
             self.phase = self._measure(env, lag)
+            self.epoch += 1
             return
         cur = self.period * self.hop_rate
         if abs(new - self.period) <= 0.05 * self.period:
