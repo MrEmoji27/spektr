@@ -285,6 +285,14 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
+DESKTOP_ONLY = frozenset({"JP LED Wall"})
+
+
+def android_offered() -> list[Mode]:
+    """The listed modes the Android app offers: all but the desktop-only ones."""
+    return [m for m in listed() if m.name not in DESKTOP_ONLY]
+
+
 def unregister_plugin(plugin: str) -> list[str]:
     """Drop every mode a plugin registered."""
     doomed = [m for m in MODES if m.plugin == plugin]
