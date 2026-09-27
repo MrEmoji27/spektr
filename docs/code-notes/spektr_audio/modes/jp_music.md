@@ -367,3 +367,23 @@ a hit is a block two columns wide, so a single one reads at a glance
 *Line 799, above `body_c[(body_c == SPACE) & bar_cols[None, :]] = ord("│")`:*
 
 bar lines through the whole height, under anything written
+
+## `jp_led_wall` (added 2026-09-27)
+
+An LED panel drawn in subcells: each LED is one octant subcell with a dark
+subcell gap on its right and below, so a cell holds one column of two LEDs and
+the panel is `w` LEDs wide by `2h` tall with square spacing. A cell has one
+colour, so its two LEDs share it (the brighter one's); a cell with no lit LED
+shows both as faint "off" dots in the recede colour, like a real panel.
+
+Layers: the spectrum as dim LED bars from the bottom (`_WALL_BASE`), and the
+Sequencer's light shows at LED resolution on top (`_wall_front`): kick a ring
+from the centre, snare a cross or an X from a random point, hat sparkles,
+other hits a diagonal wipe from each corner in turn, a hard hit twice, and a
+square from the centre on a confident bar start. LEDs cool down the ramp as
+they fade (`heat * (0.35 + 0.65 * brightness)`).
+
+It reuses `_playhead`, whose state keys (`idle`, `last_beat`, `count`) must be
+in the scratch dict. It is desktop-only for now (`modes.DESKTOP_ONLY`): the
+Android font has no octant glyphs, and new modes stay off Android until the
+user picks them.

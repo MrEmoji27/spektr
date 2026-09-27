@@ -77,7 +77,7 @@ def test_the_engine_builds_and_lists_what_the_desktop_has(engine):
 
     # Every listed desktop mode, plus the scenes, which are the port's own
     # and exist nowhere in spektr_audio.modes.
-    assert len(engine.mode_names()) == len(M.listed()) + len(spektr_android.SCENES)
+    assert len(engine.mode_names()) == len(M.android_offered()) + len(spektr_android.SCENES)
     assert len(engine.theme_names()) == len(BUILTIN)
 
 
@@ -95,7 +95,7 @@ def test_the_picker_is_not_offered_modes_android_cannot_draw(engine):
     hidden = {m.name for m in M.MODES if m.hidden}
     assert hidden, "nothing is hidden — has the flag stopped being applied?"
     assert not (hidden & set(offered)), "a hidden mode reached the picker"
-    assert set(offered) == {m.name for m in M.listed()} | set(spektr_android.SCENES)
+    assert set(offered) == {m.name for m in M.android_offered()} | set(spektr_android.SCENES)
 
 
 def test_a_hidden_mode_is_still_renderable_by_name(engine):

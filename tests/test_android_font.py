@@ -86,7 +86,7 @@ def emitted() -> dict[str, set[int]]:
                 for s, seed in ((False, 1), (True, 2))
             )
         )
-        for m in M.listed()
+        for m in M.android_offered()
     }
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..audio.drums import named
-from ..render import SPACE
+from ..render import SPACE, pack_octant_bits
 from . import Ctx, empty, mode
 from .jp import _LED, _OFF, _PEAK, _TRAIL, recede_index, zone
 
@@ -647,3 +647,111 @@ def jp_tracker(ctx: Ctx):
 
     body_c[(body_c == SPACE) & bar_cols[None, :]] = ord("│")
     return codes, cidx
+
+
+_WALL_TAU = 0.18
+_WALL_SPEED = 70.0
+_WALL_BAND = 1.4
+_WALL_LIT = 0.06
+_WALL_SHOWS = 16
+_WALL_BASE = 0.3
+
+
+def _wall_front(kind: str, dy, dx, reach: float):
+    ay, ax = np.abs(dy), np.abs(dx)
+    if kind == "ring":
+        return np.abs(np.hypot(dy, dx) - reach) < _WALL_BAND
+    if kind == "square":
+        return np.abs(np.maximum(ay, ax) - reach) < _WALL_BAND * 0.6
+    if kind == "cross":
+        return ((ay < 0.8) & (np.abs(ax - reach) < _WALL_BAND)) | (
+            (ax < 0.8) & (np.abs(ay - reach) < _WALL_BAND))
+    if kind == "x":
+        return (np.abs(ax - ay) < 0.8) & (np.abs(np.maximum(ax, ay) - reach) < _WALL_BAND)
+    return np.abs((ax + ay) * 0.7 - reach) < _WALL_BAND
+
+
+@mode("JP LED Wall", group="jp", after="JP Sequencer",
+      blurb="a wall of LEDs: the spectrum glows underneath and every hit plays a light show")
+def jp_led_wall(ctx: Ctx):
+    """An LED panel, one LED a subcell, with the Sequencer's light shows."""
+    w, h = ctx.w, ctx.h
+    if w < 8 or h < 3:
+        return empty(w, h)
+    rows, cols = h * 2, w
+    st = ctx.scratch("jp_wall", lambda: {
+        "glow": np.zeros((rows, cols)), "heat": np.zeros((rows, cols)), "shows": [],
+        "rng": np.random.default_rng(12), "snares": 0, "wipes": 0, "last": 0.0,
+        "count": 0, "last_beat": 0.0, "idle": 0.0,
+        "yy": np.arange(rows)[:, None].astype(float), "xx": np.arange(cols)[None, :] * 1.0,
+    })
+    before = st["last"]
+    phase, known, beating = _playhead(ctx, st)
+    st["last"] = phase
+    glow, heat, rng = st["glow"], st["heat"], st["rng"]
+    glow *= np.exp(-max(ctx.dt, 0.0) / _WALL_TAU)
+    cy, cx = (rows - 1) / 2, (cols - 1) / 2
+    corners = ((0, 0), (0, cols - 1), (rows - 1, cols - 1), (rows - 1, 0))
+
+    def launch(kind, y, x, amp, hh, delay=0.0):
+        if len(st["shows"]) >= _WALL_SHOWS:
+            st["shows"].pop(0)
+        st["shows"].append((kind, y, x, ctx.t + delay, amp, hh))
+
+    if ctx.onsets:
+        amp = 0.55 + 0.45 * min(1.0, float(ctx.onset_strength))
+        heats = dict(_ROWS)
+        for name in named(ctx.drums or {}) or ["?"]:
+            hh = heats.get(name, 0.8)
+            if name == "hat":
+                n = int(8 + 30 * amp)
+                ys, xs = rng.integers(0, rows, n), rng.integers(0, cols, n)
+                on = amp >= glow[ys, xs]
+                glow[ys[on], xs[on]] = amp
+                heat[ys[on], xs[on]] = hh
+            elif name == "kick":
+                launch("ring", cy, cx, amp, hh)
+            elif name == "snare":
+                y, x = rng.uniform(rows * 0.2, rows * 0.8), rng.uniform(cols * 0.2, cols * 0.8)
+                launch(("cross", "x")[st["snares"] % 2], y, x, amp, hh)
+                st["snares"] += 1
+            else:
+                y, x = corners[st["wipes"] % 4]
+                st["wipes"] += 1
+                launch("wipe", y, x, amp, hh)
+            if amp >= _DOUBLE_AT and name != "hat":
+                kind, y, x = st["shows"][-1][:3]
+                launch(kind, y, x, amp * 0.8, hh, _DOUBLE_S)
+    if known and not ctx.silent and phase < before - 0.5:
+        launch("square", cy, cx, 1.0, 1.0)
+
+    alive = []
+    for show in st["shows"]:
+        kind, y, x, born, amp, hh = show
+        reach = (ctx.t - born) * _WALL_SPEED
+        if reach > rows + cols:
+            continue
+        if reach >= 0.0:
+            mask = _wall_front(kind, st["yy"] - y, st["xx"] - x, reach) & (amp >= glow)
+            glow[mask] = amp
+            heat[mask] = hh
+        alive.append(show)
+    st["shows"] = alive
+
+    level = np.clip(ctx.display_bands(cols), 0.0, 1.0)
+    height = rows - 1 - st["yy"]
+    base = (height < level[None, :] * rows) * _WALL_BASE
+    base_heat = 0.15 + 0.5 * height / rows
+    shown = np.maximum(glow, base)
+    tone = np.where(glow >= base, heat, base_heat) * (0.35 + 0.65 * shown)
+    lit = shown > _WALL_LIT
+
+    pair_lit = lit.reshape(h, 2, cols)
+    cell_lit = pair_lit.any(axis=1)
+    cell_tone = np.where(lit, tone, 0.0).reshape(h, 2, cols).max(axis=1)
+    dots = lit | ~np.repeat(cell_lit, 2, axis=0)
+    sub = np.zeros((h * 4, w * 2), bool)
+    sub[0::2, 0::2] = dots
+    codes = pack_octant_bits(sub)
+    cidx = np.where(cell_lit, ctx.ramp(np.clip(cell_tone, 0.0, 1.0)), recede_index(ctx.palette))
+    return codes, cidx.astype(np.int32)

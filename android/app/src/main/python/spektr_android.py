@@ -10,7 +10,7 @@ import numpy as np
 
 from spektr_audio.analysis import N_BANDS, Analyser
 from spektr_audio.capture import RingBuffer
-from spektr_audio.modes import MODES, Ctx
+from spektr_audio.modes import MODES, Ctx, android_offered
 from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
     PROFILES,
@@ -226,7 +226,7 @@ class Engine:
 
     def mode_names(self) -> list[str]:
         """The modes the picker offers — everything except the hidden ones."""
-        return [*SCENES, *(m.name for m in MODES if not m.hidden)]
+        return [*SCENES, *(m.name for m in android_offered())]
 
     def scene_names(self) -> list[str]:
         """The subset of [mode_names] the GLES view draws, for Kotlin's switch."""

@@ -91,7 +91,7 @@ def test_the_android_readme_counts_the_modes_the_picker_offers():
     import spektr_audio.modes as M
 
     text = (ROOT / "android" / "README.md").read_text(encoding="utf-8")
-    offered, total = len(M.listed()), len(M.MODES)
+    offered, total = len(M.android_offered()), len(M.MODES)
     assert f"offers {offered} of the engine's {total} modes" in text, (
         f"the port's README does not say it offers {offered} of {total} modes"
     )

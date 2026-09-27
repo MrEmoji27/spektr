@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-69-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-70-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-55-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Sixty-nine render modes. Fifty-five themes. 60 fps, or your display's.**
+**Seventy render modes. Fifty-five themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. See [spektr on Android](#spektr-on-android).
@@ -145,23 +145,24 @@ column and then the right.
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **JP Drift** | the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
 | **Riptide** | two currents of wave lines sweeping across each other, sparking where they cross, bent by every hit | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
-| **Twin Storms** | two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
-| **Arc Storm** | lightning across the screen, an arc per slice of the spectrum, forking on every hit | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
-| **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
-| **Warp** | starfield, accelerating with the music |  |  |
+| **Twin Storms** | two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle | **JP LED Wall** | a wall of LEDs: the spectrum glows underneath and every hit plays a light show |
+| **Arc Storm** | lightning across the screen, an arc per slice of the spectrum, forking on every hit | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
+| **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
+| **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
 
-The seven **JP** modes are inspired by Japanese audio hardware. The first three
+The eight **JP** modes are inspired by Japanese audio hardware. The first three
 are the LED level meters on in-dash head units and equalisers: the same meter,
 with the unlit bulbs showing as faint dots, and each adds one idea from another
 mode: **Keys**' note roll, **Rain**'s falling drops, **Radial**'s circle. They
 light in three colour zones, low, middle and top, the way car stereo meters are
 printed.
 
-The other four are music machines the song plays. **JP Sequencer** is a pad grid
+The other five are music machines the song plays. **JP Sequencer** is a pad grid
 where each drum draws its own light show: a kick rings out from the centre, a
 snare throws a cross, a hat blinks a few pads. **JP Chords** names the chord it
 hears on a synth's display. **JP Panel** lights a drum machine's pads where each
-drum lands, and **JP Tracker** scrolls the notes and drums past like a tracker.
+drum lands, **JP Tracker** scrolls the notes and drums past like a tracker, and
+**JP LED Wall** is a wall of LEDs, one per subcell, where every hit plays a light show.
 They read the drums, the bar and the harmony the analyser now hears, and when
 they are not sure, of the bar or the chord, they say so rather than guess.
 
@@ -189,8 +190,8 @@ shared reactivity budget. Each one maps real band data into its geometry,
 so what the music changes is what the object is doing, not just how bright
 the picture is.
 
-A seventieth entry, **None**, is registered as the off switch, it draws nothing.
-That is why the test output counts 70 against the sixty-nine listed here, and 82
+A seventy-first entry, **None**, is registered as the off switch, it draws nothing.
+That is why the test output counts 71 against the seventy listed here, and 83
 in total, because the twelve subcell variants below are registered whether or not
 the setting that offers them is on.
 
