@@ -62,3 +62,18 @@ double (F 0.5), and one song locked to the off-beats (F 0.26). `PRIOR_BPM`
   closer to the real beat.
 - `tests/test_fireworks.py`: a salvo exactly on the beat grid at the very end
   of the clip is no longer counted against it.
+
+## Low-band phase lock (2026-09-28)
+
+Some songs locked to the off-beats: hats and snares dominate the full-band
+onset signal, and the comb found them. The detector already computes a
+low sub-band flux (the lowest eighth of the bands: kicks and bass,
+`OnsetDetector.low_flux`); the tracker keeps it as a second envelope and the
+phase comb uses `full + LOW_WEIGHT * low` (`_phase_env`). Tempo still comes
+from the full envelope. On the 15 RWC-R songs: r006 0.26 -> 0.88, r007 0.45 ->
+0.79, r010 0.62 -> 0.77; median 0.82 -> 0.86.
+
+Tried and dropped: halving the tempo when alternate beats are much weaker
+(to catch double-speed locks). It never fired on the songs it was meant for:
+r003's labels count a 73 BPM pulse the song plainly moves at 146, with no weak
+alternate beats, a genuine metrical ambiguity.
