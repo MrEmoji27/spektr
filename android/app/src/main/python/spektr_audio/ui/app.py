@@ -204,8 +204,10 @@ class Spektr(App):
         settings: config.Settings | None = None,
         allow_mic: bool = False,
         config_dir=None,
+        startup_notes: list[str] | None = None,
     ):
         super().__init__()
+        self._startup_notes = startup_notes or []
         self._device = device
         self._allow_mic = allow_mic
         self._config_dir = config_dir
@@ -246,6 +248,15 @@ class Spektr(App):
         if self.settings.shuffle:
             self._start_shuffle()
         self.set_interval(NOWPLAYING_POLL_SECONDS, self._poll_now_playing)
+        if self._startup_notes:
+            self.set_timer(2.0, self._show_startup_notes)
+
+    def _show_startup_notes(self) -> None:
+        self.notify(
+            "\n\n".join(self._startup_notes)
+            + "\n\nspektr --doctor explains more. Turn this check off in settings.",
+            title="this terminal", severity="warning", timeout=12,
+        )
 
     def _display(self, screen, renderable) -> None:
         """Textual's own paint pass, with one addition: tell the visualiser."""
@@ -1071,6 +1082,16 @@ class Spektr(App):
                 "hides them at any time.",
             ),
             Setting(
+                "startup_check",
+                "check on start",
+                (True, False),
+                lambda v: "on" if v else "off",
+                self._set_startup_check,
+                "Before it opens, spektr checks this terminal for things that break the "
+                "picture, like a code page or font without its characters, and tells you "
+                "how to fix them. spektr --doctor runs the full check.",
+            ),
+            Setting(
                 "fine_modes",
                 "subcell modes",
                 (False, True),
@@ -1135,6 +1156,7 @@ class Spektr(App):
             "motion": s.motion,
             "morph": s.morph,
             "fine_modes": s.fine_modes,
+            "startup_check": s.startup_check,
             "eco": s.eco,
             "cells": s.cells,
             "sensitivity": s.sensitivity,
@@ -1194,6 +1216,10 @@ class Spektr(App):
 
     def action_toggle_chrome(self) -> None:
         self._set_chrome(not self.settings.chrome)
+
+    def _set_startup_check(self, on: bool) -> None:
+        self.settings.startup_check = on
+        self._save_settings()
 
     def _set_fine_modes(self, on: bool) -> None:
         """Put the subcell variants on the menu, or take them off again."""

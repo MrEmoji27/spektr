@@ -57,6 +57,7 @@ class Settings:
     eco: str = ECO_DEFAULT
     cells: str = "octant"
     fine_modes: bool = False
+    startup_check: bool = True
     loadout: list[str] = field(default_factory=list)
 
     def clamp(self) -> "Settings":
