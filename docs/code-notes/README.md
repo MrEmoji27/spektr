@@ -84,3 +84,4 @@ where the note sat when it was moved.
 | [`spektr_audio/render/_runs.c`](spektr_audio/render/_runs.md) (and `setup.py`) | new |
 | [`spektr_audio/ui/barcue.py`](spektr_audio/ui/barcue.md) | new |
 | [`spektr_audio/audio/tempo.py`](spektr_audio/audio/tempo.md) | new |
+| [`spektr_audio/doctor.py`](spektr_audio/doctor.md) | new |

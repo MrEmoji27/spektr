@@ -338,6 +338,8 @@ change is slower and more deliberate.
 ## Command line
 
 ```
+spektr --doctor         what this system is, what works on it, and what to fix
+spektr --doctor --save  the same, written to spektr-doctor.txt to share
 spektr --diagnose       probe every source: is audio arriving, and how loud?
 spektr --devices        list every audio device
 spektr --device 7       force a capture device by index

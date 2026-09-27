@@ -58,6 +58,7 @@ look it up
   --list-modes         every mode, including the opt-in ones
   --list-themes        every theme
   --glyph-test         can this terminal draw the (o) modes?
+  --doctor             what this system is and what works on it; --save writes a report
   --no-plugins         skip loading plugins this run
   --version            print the version
   -h, --help           this text
@@ -79,7 +80,7 @@ _OPTIONS = {
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
     "--list-modes": False, "--list-themes": False, "--glyph-test": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
-    "--check-modes": False,
+    "--check-modes": False, "--doctor": False, "--save": False,
 }
 
 
@@ -312,6 +313,12 @@ def main() -> None:
     from .capture import install_shutdown_filter
 
     install_shutdown_filter()
+
+    if "--doctor" in argv:
+        from .doctor import run
+
+        run(save="--save" in argv)
+        return
 
     if "--diagnose" in argv:
         from .capture import diagnose
