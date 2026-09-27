@@ -465,6 +465,9 @@ Analysis runs on its own clock rather than off the frame timer. The bands use
 seconds, so it looks the same at 15 fps and at 240. Modes return arrays of codepoints and
 palette indices, never strings and never a Rich render.
 
+For what every part of the code does and why, file by file and function by function,
+see **[docs/code-notes](docs/code-notes/README.md)**.
+
 Why each of those, and what breaks without them:
 **[docs/how-it-works.md](docs/how-it-works.md)**.
 
