@@ -103,13 +103,28 @@ _RING_OF = np.minimum(_FROM_CENTRE.astype(int), 3)
 _AMBIENT = 0.45
 
 
-def _show_front(kind: str, r: int, c: int, reach: float) -> np.ndarray:
+def _pad_geometry(n_r: int, n_c: int) -> dict:
+    """Distances and layout for an ``n_r`` by ``n_c`` pad grid."""
+    gr, gc = np.mgrid[0:n_r, 0:n_c]
+    mr, mc = (n_r - 1) / 2, (n_c - 1) / 2
+    centre = np.hypot(gr - mr, gc - mc)
+    scale = _PADS / max(n_r, n_c)
+    return {
+        "rows": n_r, "cols": n_c, "r": gr, "c": gc, "centre": centre,
+        "square": np.maximum(np.abs(gr - mr), np.abs(gc - mc)),
+        "ring_of": np.minimum((centre * scale).astype(int), 3),
+        "reach": {k: v / scale for k, v in _SHOW_REACH.items()},
+        "corners": ((0, 0), (0, n_c - 1), (n_r - 1, n_c - 1), (n_r - 1, 0)),
+    }
+
+
+def _show_front(kind: str, r: int, c: int, reach: float, geo: dict) -> np.ndarray:
     """The pads a show lights at ``reach`` pads from where it began."""
     if kind == "ring":
-        return np.abs(_FROM_CENTRE - reach) < 0.75
+        return np.abs(geo["centre"] - reach) < 0.75
     if kind == "square":
-        return np.abs(_SQUARE - 0.5 - reach) < 0.5
-    dr, dc = np.abs(_GRID_R - r), np.abs(_GRID_C - c)
+        return np.abs(geo["square"] - 0.5 - reach) < 0.5
+    dr, dc = np.abs(geo["r"] - r), np.abs(geo["c"] - c)
     if kind == "cross":
         return ((dr == 0) | (dc == 0)) & (np.maximum(dr, dc) <= reach)
     if kind == "x":
@@ -117,30 +132,26 @@ def _show_front(kind: str, r: int, c: int, reach: float) -> np.ndarray:
     return np.abs((dr + dc) - reach) < 0.75
 
 
-@mode("JP Sequencer", group="jp",
-      blurb="a grid of light-up pads: every drum plays its own light show across it")
-def jp_sequencer(ctx: Ctx):
-    """Eight by eight pads, and a light show for every hit."""
-    rows, w = ctx.h, ctx.w
-    gr = 1 if rows >= 2 + _PADS * 2 + (_PADS - 1) else 0
-    pad_h = (rows - 2 - gr * (_PADS - 1)) // _PADS
-    gc = 2 if w >= 60 else 1
-    avail = w - gc * (_PADS - 1)
-    pad_w = min(avail // _PADS, 2 * pad_h + 2)
-    if pad_h < 1 or pad_w < 1:
-        return empty(w, rows)
+_GEO8 = _pad_geometry(_PADS, _PADS)
 
-    st = ctx.scratch("jp_pads", lambda: {
-        "glow": np.zeros((_PADS, _PADS)), "heat": np.zeros((_PADS, _PADS)),
-        "shows": [], "rng": np.random.default_rng(8), "snares": 0, "wipes": 0,
+def _pads_state(geo: dict, seed: int) -> dict:
+    shape = (geo["rows"], geo["cols"])
+    return {
+        "glow": np.zeros(shape), "heat": np.zeros(shape),
+        "shows": [], "rng": np.random.default_rng(seed), "snares": 0, "wipes": 0,
         "last": 0.0, "count": 0, "last_beat": 0.0, "idle": 0.0,
-    })
+    }
+
+
+def _pads_step(ctx: Ctx, st: dict, geo: dict) -> tuple:
+    """Advance the pads a frame, every hit launching its show: front, phase, known, beating."""
+    n_r, n_c = geo["rows"], geo["cols"]
     before = st["last"]
     phase, known, beating = _playhead(ctx, st)
     st["last"] = phase
     st["glow"] *= np.exp(-max(ctx.dt, 0.0) / _PAD_TAU)
     glow, heat, rng = st["glow"], st["heat"], st["rng"]
-    front = np.zeros((_PADS, _PADS), bool)
+    front = np.zeros((n_r, n_c), bool)
 
     def paint(mask, amp, h):
         on = mask & (amp >= glow)
@@ -161,8 +172,8 @@ def jp_sequencer(ctx: Ctx):
             h = heats.get(name, 0.8)
             if name == "hat":
                 n = 2 + int(2 * amp)
-                mask = np.zeros((_PADS, _PADS), bool)
-                mask.flat[rng.choice(_PADS * _PADS, n, replace=False)] = True
+                mask = np.zeros((n_r, n_c), bool)
+                mask.flat[rng.choice(n_r * n_c, n, replace=False)] = True
                 paint(mask, amp, h)
                 continue
             if name == "kick":
@@ -170,10 +181,13 @@ def jp_sequencer(ctx: Ctx):
             elif name == "snare":
                 kind = ("cross", "x")[st["snares"] % 2]
                 st["snares"] += 1
-                r, c = (int(v) for v in rng.integers(0, _PADS, 2))
+                if n_r == n_c:
+                    r, c = (int(v) for v in rng.integers(0, n_r, 2))
+                else:
+                    r, c = int(rng.integers(0, n_r)), int(rng.integers(0, n_c))
             else:
                 kind = "wipe"
-                r, c = _CORNERS[st["wipes"] % 4]
+                r, c = geo["corners"][st["wipes"] % 4]
                 st["wipes"] += 1
             launch(kind, r, c, amp, h)
             if amp >= _DOUBLE_AT:
@@ -185,12 +199,32 @@ def jp_sequencer(ctx: Ctx):
     for show in st["shows"]:
         kind, r, c, born, amp, h = show
         reach = (ctx.t - born) * _SHOW_SPEED
-        if reach > _SHOW_REACH[kind]:
+        if reach > geo["reach"][kind]:
             continue
         if reach >= 0.0:
-            paint(_show_front(kind, r, c, reach), amp, h)
+            paint(_show_front(kind, r, c, reach, geo), amp, h)
         alive.append(show)
     st["shows"] = alive
+    return front, phase, known, beating
+
+
+
+@mode("JP Sequencer", group="jp",
+      blurb="a grid of light-up pads: every drum plays its own light show across it")
+def jp_sequencer(ctx: Ctx):
+    """Eight by eight pads, and a light show for every hit."""
+    rows, w = ctx.h, ctx.w
+    gr = 1 if rows >= 2 + _PADS * 2 + (_PADS - 1) else 0
+    pad_h = (rows - 2 - gr * (_PADS - 1)) // _PADS
+    gc = 2 if w >= 60 else 1
+    avail = w - gc * (_PADS - 1)
+    pad_w = min(avail // _PADS, 2 * pad_h + 2)
+    if pad_h < 1 or pad_w < 1:
+        return empty(w, rows)
+
+    st = ctx.scratch("jp_pads", lambda: _pads_state(_GEO8, 8))
+    front, phase, known, beating = _pads_step(ctx, st, _GEO8)
+    glow, heat = st["glow"], st["heat"]
 
     codes = np.full((rows, w), SPACE, dtype=np.int32)
     recede = recede_index(ctx.palette)
@@ -649,109 +683,78 @@ def jp_tracker(ctx: Ctx):
     return codes, cidx
 
 
-_WALL_TAU = 0.18
-_WALL_SPEED = 70.0
-_WALL_BAND = 1.4
-_WALL_LIT = 0.06
-_WALL_SHOWS = 16
-_WALL_BASE = 0.3
+_TILE_W = 3
+_TILE_H = 6
 
 
-def _wall_front(kind: str, dy, dx, reach: float):
-    ay, ax = np.abs(dy), np.abs(dx)
-    if kind == "ring":
-        return np.abs(np.hypot(dy, dx) - reach) < _WALL_BAND
-    if kind == "square":
-        return np.abs(np.maximum(ay, ax) - reach) < _WALL_BAND * 0.6
-    if kind == "cross":
-        return ((ay < 0.8) & (np.abs(ax - reach) < _WALL_BAND)) | (
-            (ax < 0.8) & (np.abs(ay - reach) < _WALL_BAND))
-    if kind == "x":
-        return (np.abs(ax - ay) < 0.8) & (np.abs(np.maximum(ax, ay) - reach) < _WALL_BAND)
-    return np.abs((ax + ay) * 0.7 - reach) < _WALL_BAND
+def _tiles(n: int, size: int, gap: int) -> tuple[np.ndarray, int]:
+    """Tile index of each LED along one axis (-1 in a gutter or margin), and the tile count."""
+    pitch = size + gap
+    count = max(1, (n + gap) // pitch)
+    start = (n - (count * pitch - gap)) // 2 // gap * gap
+    i = np.arange(n) - start
+    inside = (i >= 0) & (i < count * pitch - gap) & (i % pitch < size)
+    return np.where(inside, i // pitch, -1), count
+
+
+def _wall_layout(rows: int, cols: int) -> dict:
+    tr, n_r = _tiles(rows, _TILE_H, 2)
+    tc, n_c = _tiles(cols, _TILE_W, 1)
+    geo = _pad_geometry(n_r, n_c)
+    inner_r = np.where(tr >= 0, (np.arange(rows) - np.argmax(tr >= 0)) % (_TILE_H + 2), -1)
+    return {"geo": geo, "tr": tr, "tc": tc, "inner_r": inner_r,
+            "panel": (tr >= 0)[:, None] & (tc >= 0)[None, :]}
 
 
 @mode("JP LED Wall", group="jp", after="JP Sequencer",
-      blurb="a wall of LEDs: the spectrum glows underneath and every hit plays a light show")
+      blurb="a wall of small LED pads: every drum plays its own light show across it")
 def jp_led_wall(ctx: Ctx):
-    """An LED panel, one LED a subcell, with the Sequencer's light shows."""
+    """The Sequencer's pads as a wall of LED tiles, one LED a subcell."""
     w, h = ctx.w, ctx.h
-    if w < 8 or h < 3:
+    if w < 8 or h < 5:
         return empty(w, h)
-    rows, cols = h * 2, w
-    st = ctx.scratch("jp_wall", lambda: {
-        "glow": np.zeros((rows, cols)), "heat": np.zeros((rows, cols)), "shows": [],
-        "rng": np.random.default_rng(12), "snares": 0, "wipes": 0, "last": 0.0,
-        "count": 0, "last_beat": 0.0, "idle": 0.0,
-        "yy": np.arange(rows)[:, None].astype(float), "xx": np.arange(cols)[None, :] * 1.0,
-    })
-    before = st["last"]
-    phase, known, beating = _playhead(ctx, st)
-    st["last"] = phase
-    glow, heat, rng = st["glow"], st["heat"], st["rng"]
-    glow *= np.exp(-max(ctx.dt, 0.0) / _WALL_TAU)
-    cy, cx = (rows - 1) / 2, (cols - 1) / 2
-    corners = ((0, 0), (0, cols - 1), (rows - 1, cols - 1), (rows - 1, 0))
+    rows, cols = (h - 1) * 2, w
+    lay = ctx.scratch("jp_wall_layout", lambda: _wall_layout(rows, cols))
+    geo = lay["geo"]
+    st = ctx.scratch("jp_wall", lambda: _pads_state(geo, 12))
+    front, phase, known, beating = _pads_step(ctx, st, geo)
+    glow, heat = st["glow"], st["heat"]
 
-    def launch(kind, y, x, amp, hh, delay=0.0):
-        if len(st["shows"]) >= _WALL_SHOWS:
-            st["shows"].pop(0)
-        st["shows"].append((kind, y, x, ctx.t + delay, amp, hh))
+    rings = np.array([ctx.range(k / 4, (k + 1) / 4) for k in range(4)])
+    ambient = (rings[geo["ring_of"]] > _AMBIENT) & (not ctx.silent)
+    level = np.where(front | (glow > 0.55), 3, np.where(glow > 0.25, 2, np.where(glow > 0.08, 1, 0)))
+    level = np.where((level == 0) & ambient, 1, level)
+    hot = int(np.asarray(ctx.ramp(np.float32(1.0))))
+    dim = int(np.asarray(ctx.ramp(np.float32(0.25))))
+    tile_colour = np.asarray(ctx.ramp((heat * (0.35 + 0.65 * glow)).astype(np.float32)))
+    tile_colour = np.where(front, hot, np.where(glow > 0.08, tile_colour, dim)).astype(np.int32)
 
-    if ctx.onsets:
-        amp = 0.55 + 0.45 * min(1.0, float(ctx.onset_strength))
-        heats = dict(_ROWS)
-        for name in named(ctx.drums or {}) or ["?"]:
-            hh = heats.get(name, 0.8)
-            if name == "hat":
-                n = int(8 + 30 * amp)
-                ys, xs = rng.integers(0, rows, n), rng.integers(0, cols, n)
-                on = amp >= glow[ys, xs]
-                glow[ys[on], xs[on]] = amp
-                heat[ys[on], xs[on]] = hh
-            elif name == "kick":
-                launch("ring", cy, cx, amp, hh)
-            elif name == "snare":
-                y, x = rng.uniform(rows * 0.2, rows * 0.8), rng.uniform(cols * 0.2, cols * 0.8)
-                launch(("cross", "x")[st["snares"] % 2], y, x, amp, hh)
-                st["snares"] += 1
-            else:
-                y, x = corners[st["wipes"] % 4]
-                st["wipes"] += 1
-                launch("wipe", y, x, amp, hh)
-            if amp >= _DOUBLE_AT and name != "hat":
-                kind, y, x = st["shows"][-1][:3]
-                launch(kind, y, x, amp * 0.8, hh, _DOUBLE_S)
-    if known and not ctx.silent and phase < before - 0.5:
-        launch("square", cy, cx, 1.0, 1.0)
+    tr, tc, panel = lay["tr"], lay["tc"], lay["panel"]
+    r_idx, c_idx = np.maximum(tr, 0), np.maximum(tc, 0)
+    lvl = level[r_idx][:, c_idx]
+    rr = np.arange(rows)[:, None]
+    cc = np.arange(cols)[None, :]
+    lit = np.where(lvl == 3, True, np.where(lvl == 2, (rr + cc) % 2 == 0,
+                   (lvl == 1) & (lay["inner_r"][:, None] == _TILE_H - 1))) & panel
 
-    alive = []
-    for show in st["shows"]:
-        kind, y, x, born, amp, hh = show
-        reach = (ctx.t - born) * _WALL_SPEED
-        if reach > rows + cols:
-            continue
-        if reach >= 0.0:
-            mask = _wall_front(kind, st["yy"] - y, st["xx"] - x, reach) & (amp >= glow)
-            glow[mask] = amp
-            heat[mask] = hh
-        alive.append(show)
-    st["shows"] = alive
-
-    level = np.clip(ctx.display_bands(cols), 0.0, 1.0)
-    height = rows - 1 - st["yy"]
-    base = (height < level[None, :] * rows) * _WALL_BASE
-    base_heat = 0.15 + 0.5 * height / rows
-    shown = np.maximum(glow, base)
-    tone = np.where(glow >= base, heat, base_heat) * (0.35 + 0.65 * shown)
-    lit = shown > _WALL_LIT
-
-    pair_lit = lit.reshape(h, 2, cols)
+    pair_lit = lit.reshape(rows // 2, 2, cols)
     cell_lit = pair_lit.any(axis=1)
-    cell_tone = np.where(lit, tone, 0.0).reshape(h, 2, cols).max(axis=1)
-    dots = lit | ~np.repeat(cell_lit, 2, axis=0)
+    lit[1::2] |= lit[0::2] & ~lit[1::2]
+    dots = (lit | ~np.repeat(cell_lit, 2, axis=0)) & panel
     sub = np.zeros((h * 4, w * 2), bool)
-    sub[0::2, 0::2] = dots
-    codes = pack_octant_bits(sub)
-    cidx = np.where(cell_lit, ctx.ramp(np.clip(cell_tone, 0.0, 1.0)), recede_index(ctx.palette))
-    return codes, cidx.astype(np.int32)
+    sub[4::2, 0::2] = dots
+    recede = recede_index(ctx.palette)
+    colour = tile_colour[r_idx[0::2]][:, c_idx]
+    cidx = np.full((h, w), recede, dtype=np.int32)
+    cidx[1:] = np.where(cell_lit, colour, recede)
+
+    eighth = int(phase * geo["cols"]) % geo["cols"]
+    warm = int(np.asarray(ctx.ramp(np.float32(0.8))))
+    mids = [int(np.flatnonzero(tc == c).mean()) for c in range(geo["cols"])]
+    for c, x in enumerate(mids):
+        here = c == eighth
+        sub[1, 2 * x] = True
+        if here and beating:
+            sub[2, 2 * x] = True
+        cidx[0, x] = (hot if c == 0 and known else warm) if here else recede
+    return pack_octant_bits(sub), cidx

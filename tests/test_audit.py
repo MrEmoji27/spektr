@@ -42,7 +42,7 @@ SELF_ANIMATING = {
     # the drum panel's playhead lamp, which runs on its own time with no
     # tempo, the tracker's scroll, and Locket Beat's stream of rings, which
     # flows while the music is playing
-    "JP Panel", "JP Tracker", "Locket Beat",
+    "JP Panel", "JP Tracker", "JP LED Wall", "Locket Beat",
     # the wild family: currents that keep running, storms that keep
     # spinning, lightning that keeps jumping
     "Riptide", "Twin Storms", "Arc Storm",

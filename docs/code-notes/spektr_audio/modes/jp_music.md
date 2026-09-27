@@ -368,22 +368,29 @@ a hit is a block two columns wide, so a single one reads at a glance
 
 bar lines through the whole height, under anything written
 
-## `jp_led_wall` (added 2026-09-27)
+## `jp_led_wall` (added 2026-09-27, reworked the same day)
 
-An LED panel drawn in subcells: each LED is one octant subcell with a dark
-subcell gap on its right and below, so a cell holds one column of two LEDs and
-the panel is `w` LEDs wide by `2h` tall with square spacing. A cell has one
-colour, so its two LEDs share it (the brighter one's); a cell with no lit LED
-shows both as faint "off" dots in the recede colour, like a real panel.
+The Sequencer's pads as a wall of small LED tiles. Each tile is a pad: 3 LEDs
+wide and 6 tall (`_TILE_W`, `_TILE_H`), one-LED gutters across and one-cell
+gutters down (so a text cell is never half tile, half gutter), as many as fit,
+centred. One LED is one octant subcell with a dark subcell beside and below.
 
-Layers: the spectrum as dim LED bars from the bottom (`_WALL_BASE`), and the
-Sequencer's light shows at LED resolution on top (`_wall_front`): kick a ring
-from the centre, snare a cross or an X from a random point, hat sparkles,
-other hits a diagonal wipe from each corner in turn, a hard hit twice, and a
-square from the centre on a confident bar start. LEDs cool down the ramp as
-they fade (`heat * (0.35 + 0.65 * brightness)`).
+It reacts exactly like the Sequencer because it runs the same engine:
+`_pads_step(ctx, st, geo)` (drum light shows, glow, bar playhead) on the wall's
+own tile grid, from `_pad_geometry(rows, cols)`. Show reach scales with the
+grid (`_SHOW_REACH` is for 8x8). The Sequencer runs the same function on
+`_GEO8`, unchanged (its golden output is identical).
 
-It reuses `_playhead`, whose state keys (`idle`, `last_beat`, `count`) must be
-in the scratch dict. It is desktop-only for now (`modes.DESKTOP_ONLY`): the
-Android font has no octant glyphs, and new modes stay off Android until the
-user picks them.
+Tile states follow the Sequencer's pad states: full (whole tile lit, hot on a
+show's front), peak (a checkerboard), trail (the bottom LED row), off (faint
+dots in the recede colour). Ambient rings from the spectrum light the bottom
+row dimly. The top text row holds one lamp per tile column showing the bar
+playhead, like the Sequencer's lamps, so the mode is in the audit's
+`SELF_ANIMATING` set.
+
+Octant glyph quirk: a lone top or bottom subcell in a cell maps to a quadrant
+block (twice the height), because Unicode has no single octant there. So when
+a cell's top LED is lit and its bottom one is not, both are drawn lit.
+
+Desktop-only for now (`modes.DESKTOP_ONLY`): the Android font has no octant
+glyphs, and new modes stay off Android until the user picks them.
