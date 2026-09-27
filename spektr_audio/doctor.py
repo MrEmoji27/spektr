@@ -13,6 +13,7 @@ from . import __version__
 
 OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"
 MARK = {OK: "[ok]", WARN: "[!!]", BAD: "[xx]", INFO: "[--]"}
+CODEPAGES = {437: " (US, DOS)", 850: " (Western Europe, DOS)", 1252: " (Windows Western)"}
 GOOD_FONTS = ("cascadia", "jetbrains", "fira", "hack", "iosevka", "dejavu", "noto", "nerd")
 
 
@@ -120,8 +121,9 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     status, advice = OK, ""
     if term.startswith("classic console"):
         status = WARN
-        advice = ("The old console window has limited fonts and colours; spektr's modes can "
-                  "come out broken. Windows Terminal is free in the Microsoft Store.")
+        advice = ("This is the old Windows console window. It draws spektr slowly, with "
+                  "fewer characters, and colours can come out wrong. Fix: install Windows "
+                  "Terminal (free, Microsoft Store) and run spektr there.")
     add(Check("terminal", "terminal", term, status, advice))
     add(Check("terminal", "shell", shell_name(env, system)))
     size = shutil.get_terminal_size((0, 0))
@@ -135,9 +137,10 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     enc = (getattr(sys.stdout, "encoding", None) or "unknown").lower()
     utf8 = enc.replace("-", "") in ("utf8", "utf8sig")
     add(Check("terminal", "output encoding", enc, OK if utf8 else BAD,
-              "" if utf8 else ("Anything past plain ASCII will print as junk. Set the "
-                               "environment variable PYTHONIOENCODING=utf-8, or use "
-                               "Windows Terminal.")))
+              "" if utf8 else (f"Python writes to this terminal as {enc}, not UTF-8, so "
+                               "every mode prints ? or junk where its blocks should be. "
+                               "Fix: set PYTHONIOENCODING=utf-8 (PowerShell: "
+                               "$env:PYTHONIOENCODING='utf-8'), or use Windows Terminal.")))
     if system != "Windows":
         loc = locale.getpreferredencoding(False)
         add(Check("terminal", "locale", f"{env.get('LANG', '-')} ({loc})",
@@ -155,21 +158,25 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
         cp = console.get("codepage")
         if cp is not None:
             add(Check("console", "code page", str(cp), OK if cp == 65001 else WARN,
-                      "" if cp == 65001 else (f"Code page {cp} is not UTF-8, so block and braille "
-                                              "characters can turn into junk. Run chcp 65001 "
-                                              "before spektr.")))
+                      "" if cp == 65001 else (f"Code page {cp}{CODEPAGES.get(cp, '')} is not "
+                                              "UTF-8, so the block and braille characters the "
+                                              "modes draw show as ? or random letters. Fix: run "
+                                              "chcp 65001 in this window before spektr.")))
         vt = console.get("vt")
         if vt is not None:
             add(Check("console", "escape codes", "on" if vt else "off", OK if vt else BAD,
-                      "" if vt else ("Colour escape codes are off in this console, so spektr "
-                                     "cannot draw. Use Windows Terminal.")))
+                      "" if vt else ("This console ignores colour escape codes, so the picture "
+                                     "shows as raw text like [38;2;... Fix: in the window's "
+                                     "Properties untick 'Use legacy console', or use Windows "
+                                     "Terminal.")))
         font = console.get("font")
         if font and term.startswith("classic console"):
             good = any(f in font.lower() for f in GOOD_FONTS)
             add(Check("console", "font", font, OK if good else WARN,
-                      "" if good else (f"{font} may lack the braille and block characters the "
-                                       "modes draw. Pick Cascadia Mono in the window's "
-                                       "properties.")))
+                      "" if good else (f"The console font {font} most likely has no braille or "
+                                       "octant characters, so most modes show boxes or ?. Fix: "
+                                       "right-click the title bar, Properties, Font, and pick "
+                                       "Cascadia Mono.")))
 
     if audio:
         from .audio import capture
@@ -186,6 +193,20 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
                   OK if np_ok else INFO,
                   "" if np_ok else "Song titles and shuffle by song need it; the rest works."))
     return checks
+
+
+def problems(checks: list[Check]) -> list[Check]:
+    return [c for c in checks if c.status in (WARN, BAD)]
+
+
+def startup_text(bad: list[Check]) -> str:
+    lines = ["spektr checked this terminal before starting and found a problem that will",
+             "break the picture:", ""]
+    for c in bad:
+        lines += [f"  {MARK[c.status]} {c.name}: {c.value}", f"       {c.advice}", ""]
+    lines += ["spektr --doctor shows everything it checked. This check can be turned off",
+              "in settings (check on start) or skipped once with --no-check."]
+    return "\n".join(_redact(line) for line in lines)
 
 
 def report(checks: list[Check]) -> str:

@@ -37,6 +37,7 @@ look it up
   --list-themes        every theme
   --glyph-test         can this terminal draw the (o) modes?
   --doctor             what this system is and what works on it; --save writes a report
+  --no-check           skip the terminal check spektr runs before it starts
   --no-plugins         skip loading plugins this run
   --version            print the version
   -h, --help           this text

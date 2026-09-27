@@ -59,6 +59,7 @@ look it up
   --list-themes        every theme
   --glyph-test         can this terminal draw the (o) modes?
   --doctor             what this system is and what works on it; --save writes a report
+  --no-check           skip the terminal check spektr runs before it starts
   --no-plugins         skip loading plugins this run
   --version            print the version
   -h, --help           this text
@@ -80,7 +81,7 @@ _OPTIONS = {
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
     "--list-modes": False, "--list-themes": False, "--glyph-test": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
-    "--check-modes": False, "--doctor": False, "--save": False,
+    "--check-modes": False, "--doctor": False, "--save": False, "--no-check": False,
 }
 
 
@@ -289,6 +290,26 @@ def _arg(argv, flag, cast=str):
         raise SystemExit(2)
 
 
+def _startup_check(settings, argv) -> list[str]:
+    """Run the quick doctor checks; stop on anything that breaks the picture."""
+    if not settings.startup_check or "--no-check" in argv:
+        return []
+    from . import doctor
+
+    try:
+        found = doctor.problems(doctor.collect(audio=False))
+    except Exception:  # noqa: BLE001
+        return []
+    bad = [c for c in found if c.status == doctor.BAD]
+    if bad and sys.stdin.isatty():
+        print(doctor.startup_text(bad))
+        try:
+            input("\nPress Enter to start anyway, or Ctrl+C to quit. ")
+        except (KeyboardInterrupt, EOFError):
+            raise SystemExit(1) from None
+    return [f"{c.name}: {c.advice}" for c in found if c.status == doctor.WARN]
+
+
 def main() -> None:
     argv = sys.argv[1:]
 
@@ -417,12 +438,15 @@ def main() -> None:
                 _fail(f"--fps takes a number from 15 to 240, or unlimited, not {fps_raw!r}")
     settings.clamp()
 
+    notes = _startup_check(settings, argv)
+
     from .ui.app import Spektr
 
     app = Spektr(
         device=_arg(argv, "--device", int),
         settings=settings,
         allow_mic="--mic" in argv,
+        startup_notes=notes,
     )
     atexit.register(config.save, app.settings, app._config_dir)
     app.run()

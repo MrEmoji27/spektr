@@ -23,7 +23,7 @@ class _App:
 
     started: list = []
 
-    def __init__(self, device=None, settings=None, allow_mic=False):
+    def __init__(self, device=None, settings=None, allow_mic=False, startup_notes=None):
         self.settings = settings
         self._config_dir = None
 

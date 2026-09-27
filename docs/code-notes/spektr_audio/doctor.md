@@ -33,3 +33,17 @@ test (`cli._glyph_test`), which show by eye what the terminal draws.
 Once a real broken report comes in, spektr could fix some of it itself at
 start-up (for example switch the console to UTF-8 output), and the app could
 warn once when the doctor would say `[xx]`.
+
+## The check before every start (2026-09-28)
+
+`cli._startup_check` runs `collect(audio=False)` (fast: no audio probe) before
+the app starts, unless `settings.startup_check` is off (settings: "check on
+start") or `--no-check` is given. Anything `BAD` would garble the screen, so
+the app could not show it: it is printed in plain ASCII first
+(`doctor.startup_text`) and spektr waits for Enter (or quits on Ctrl+C). `WARN`
+items go to the app as `startup_notes` and appear as one warning toast two
+seconds after it opens. A failure inside the check itself never stops spektr.
+
+Each advice line says what is wrong on this machine, what the user will see,
+and the exact fix (for example the code page's name, `chcp 65001`, the
+"Use legacy console" box, the font to pick).
