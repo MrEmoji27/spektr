@@ -1,10 +1,19 @@
 """Writing the picture straight to the terminal."""
 from __future__ import annotations
 
+import os
+
 import numpy as np
 
 from .palette import RAMP_STEPS
 from .render import SPACE
+
+try:
+    from ._runs import assemble as _assemble
+except ImportError:
+    _assemble = None
+if os.environ.get("SPEKTR_NO_ACCEL"):
+    _assemble = None
 
 GLYPH = 0x110000
 
@@ -108,11 +117,20 @@ class Screen:
         ends[row_end] = last[ri[row_end]]
         vals = k[ri, ci]
 
-        sgr = {int(v): self._escape(int(v), base, pair, palette) for v in np.unique(vals)}
-        offs = (ys[ri] * w).tolist()
         opens = np.ones(ri.size, dtype=bool)
         opens[1:] = ri[1:] != ri[:-1]
         oy, ox = self.y + 1, self.x + 1
+        if _assemble is not None:
+            uniq, inv = np.unique(vals, return_inverse=True)
+            escapes = [self._escape(v, base, pair, palette) for v in uniq.tolist()]
+            return _assemble(
+                text, escapes, inv.astype(np.int64),
+                (ys[ri] * w + ci).astype(np.int64), (ends - ci).astype(np.int64),
+                np.where(opens, oy + ys[ri], -1).astype(np.int64),
+                (ox + ci).astype(np.int64),
+            )
+        sgr = {int(v): self._escape(int(v), base, pair, palette) for v in np.unique(vals)}
+        offs = (ys[ri] * w).tolist()
         out: list[str] = []
         for new_row, y, s, e, v, off in zip(
             opens.tolist(), ys[ri].tolist(), ci.tolist(), ends.tolist(),

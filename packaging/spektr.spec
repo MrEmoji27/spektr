@@ -80,6 +80,7 @@ for package in (
 # shipped once, because --version and --list-modes read the catalogue and
 # never load a mode at all.
 hiddenimports += collect_submodules("spektr_audio.modes")
+hiddenimports.append("spektr_audio.render._runs")
 
 hiddenimports += [
     # cffi ABI-mode shim that sounddevice imports, plus its C backend

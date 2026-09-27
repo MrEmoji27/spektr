@@ -38,6 +38,11 @@ jobs:
           python tests/test_app.py
           python tests/test_plugins.py
 
+      - name: Run the writer tests without the C extension
+        env:
+          SPEKTR_NO_ACCEL: "1"
+        run: python -m pytest tests/test_direct_writer.py -q
+
       - name: Check onset accuracy
         # Gates the detector against its labelled corpus. Does not need an
         # audio device. bench.py is deliberately not here: its cost ratchet

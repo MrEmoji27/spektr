@@ -38,3 +38,7 @@ docs/mode-ideas.md
 *.pem
 *.key
 key.properties
+
+# compiled C extension (built in place by pip install -e .)
+*.pyd
+*.so
