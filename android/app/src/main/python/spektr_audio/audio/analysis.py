@@ -18,11 +18,12 @@ from . import chroma as _chroma  # noqa: E402
 from . import drums as _drums  # noqa: E402
 from . import key as _key  # noqa: E402
 from .rates import HOP, analyses_per_sec, hop_seconds  # noqa: E402
+from .tempo import BeatTracker  # noqa: E402
 
 ANALYSES_PER_SEC = analyses_per_sec()
 WAVE_POINTS = 512
 
-TEMPO_MIN_S = 1.0 / 3.0
+TEMPO_MIN_S = 60.0 / 210.0
 TEMPO_MAX_S = 1.0
 
 CHROMA_FOLLOW = 0.08
@@ -245,6 +246,7 @@ class OnsetDetector:
         self.hop_rate = analyses_per_sec(samplerate)
         self.hop_step = hop_seconds(samplerate)
         self._peak_decay = 0.996 ** (analyses_per_sec() / self.hop_rate)
+        self._tracker = BeatTracker(self.hop_rate, TEMPO_MIN_S, TEMPO_MAX_S)
         self.seq = 0
         self.strength = 0.0
         self.last_t = 0.0
@@ -267,7 +269,6 @@ class OnsetDetector:
         self._widths: np.ndarray | None = None
         self._rescue_idx = 0
         self._last_t = -1e9
-        self._beats: list[float] = []
         self._span = self.PEAK_SPAN * 2 + 1
         self._spec_hist: list[tuple[float, np.ndarray]] = []
 
@@ -390,13 +391,12 @@ class OnsetDetector:
                 self.strength = float(min(
                     1.0, np.max(b[fired] / np.maximum(self._peak[fired], 1e-12))
                 ))
-                self._note_beat(t_mid)
 
         self._hist[self._hi] = curve
         self._hi = (self._hi + 1) % len(self._hist)
         self._filled = min(self._filled + 1, len(self._hist))
 
-        self._update_phase(now)
+        self.tempo_bpm, self.beat_phase = self._tracker.feed(self.flux, now)
 
     def _plan_sub_bands(self, n: int) -> None:
         """Cut ``n`` bands into the sub-bands named by SUB_SPLITS."""
@@ -494,41 +494,6 @@ class OnsetDetector:
             return True
         return float(spectrum[lo:hi].sum()) > self.REGION_PAST_RATIO * max(mn, 1e-12)
 
-    def _note_beat(self, t: float) -> None:
-        self._beats.append(t)
-        if len(self._beats) > 48:
-            del self._beats[:-48]
-
-    def _update_phase(self, now: float) -> None:
-        """Estimate tempo from inter-onset intervals, and phase from the last."""
-        if len(self._beats) < 6:
-            self.tempo_bpm = 0.0
-            self.beat_phase = 0.0
-            return
-
-        gaps = np.diff(np.asarray(self._beats[-24:]))
-        gaps = gaps[(gaps > 0.25) & (gaps < 2.0)]
-        if gaps.size < 4:
-            self.tempo_bpm = 0.0
-            self.beat_phase = 0.0
-            return
-
-        med = float(np.median(gaps))
-        near = gaps[np.abs(gaps - med) < med * 0.18]
-        if near.size < max(3, int(gaps.size * 0.5)):
-            self.tempo_bpm = 0.0
-            self.beat_phase = 0.0
-            return
-
-        period = float(near.mean())
-        while period < TEMPO_MIN_S - 1e-6:
-            period *= 2.0
-        while period > TEMPO_MAX_S + 1e-6:
-            period *= 0.5
-
-        self.tempo_bpm = 60.0 / period
-        self.beat_phase = float(((now - self._last_t) / period) % 1.0)
-
     def set_rate(self, samplerate: float | None) -> None:
         """Follow the device: called when capture opens or changes rate."""
         rate = analyses_per_sec(samplerate)
@@ -539,6 +504,7 @@ class OnsetDetector:
         self._peak_decay = 0.996 ** (analyses_per_sec() / rate)
         self._hist = None
         self._win = []
+        self._tracker = BeatTracker(rate, TEMPO_MIN_S, TEMPO_MAX_S)
 
     def reset_continuity(self) -> None:
         """Called when the input goes silent."""
