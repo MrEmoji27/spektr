@@ -20,7 +20,7 @@ LOSE_AFTER = 3
 LEAD_S = 0.02
 QUIET_LEVEL = 0.25
 QUIET_BEATS = 2.0
-LOW_WEIGHT = 1.0
+LOW_WEIGHT = 0.0
 
 
 class BeatTracker:
