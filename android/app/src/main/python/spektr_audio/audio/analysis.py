@@ -252,6 +252,7 @@ class OnsetDetector:
         self.last_t = 0.0
         self.rise: np.ndarray | None = None
         self.flux = 0.0
+        self.low_flux = 0.0
         self.tempo_bpm = 0.0
         self.beat_phase = 0.0
 
@@ -335,6 +336,7 @@ class OnsetDetector:
             self._peak = np.full(curve.shape, 1e-9)
         np.maximum(curve, self._peak * self._peak_decay, out=self._peak)
         self.flux = min(1.0, raw / self._peak[0]) if self._peak[0] > 0 else 0.0
+        self.low_flux = min(1.0, float(curve[1]) / self._peak[1]) if self._peak[1] > 0 else 0.0
 
         if self._hist is None or self._hist.shape[1] != curve.size:
             n = max(8, int(self.HISTORY_S * self.hop_rate))
@@ -396,7 +398,7 @@ class OnsetDetector:
         self._hi = (self._hi + 1) % len(self._hist)
         self._filled = min(self._filled + 1, len(self._hist))
 
-        self.tempo_bpm, self.beat_phase = self._tracker.feed(self.flux, now)
+        self.tempo_bpm, self.beat_phase = self._tracker.feed(self.flux, now, self.low_flux)
 
     def _plan_sub_bands(self, n: int) -> None:
         """Cut ``n`` bands into the sub-bands named by SUB_SPLITS."""

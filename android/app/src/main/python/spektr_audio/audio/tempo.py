@@ -20,6 +20,7 @@ LOSE_AFTER = 3
 LEAD_S = 0.02
 QUIET_LEVEL = 0.25
 QUIET_BEATS = 2.0
+LOW_WEIGHT = 1.0
 
 
 class BeatTracker:
@@ -29,6 +30,7 @@ class BeatTracker:
         self.hop_rate = float(hop_rate)
         self.min_s, self.max_s = min_s, max_s
         self._env = np.zeros(int(ENV_S * self.hop_rate))
+        self._low = np.zeros_like(self._env)
         self._n = 0
         self._since = 0.0
         self._last_now: float | None = None
@@ -63,12 +65,14 @@ class BeatTracker:
     def reset(self) -> None:
         self.__init__(self.hop_rate, self.min_s, self.max_s)
 
-    def feed(self, strength: float, now: float) -> tuple[float, float]:
+    def feed(self, strength: float, now: float, low: float = 0.0) -> tuple[float, float]:
         dt = 0.0 if self._last_now is None else max(0.0, now - self._last_now)
         self._last_now = now
         self._quiet = 0.0 if strength >= QUIET_LEVEL else self._quiet + dt
         self._env = np.roll(self._env, -1)
         self._env[-1] = strength
+        self._low = np.roll(self._low, -1)
+        self._low[-1] = low
         self._n = min(self._n + 1, self._env.size)
         if self.period > 0.0:
             self.phase += dt / self.period
@@ -113,7 +117,7 @@ class BeatTracker:
         new = lag / self.hop_rate
         if self.period <= 0.0:
             self.period = new
-            self.phase = self._measure(env, lag)
+            self.phase = self._measure(self._phase_env(), lag)
             self.epoch += 1
             return
         cur = self.period * self.hop_rate
@@ -124,9 +128,12 @@ class BeatTracker:
             held = score[i] if 0 <= i < score.size else 0.0
             if score[best] > SWITCH_RATIO * held:
                 self.period = new
-        measured = self._measure(env, self.period * self.hop_rate)
+        measured = self._measure(self._phase_env(), self.period * self.hop_rate)
         err = (measured - self.phase + 0.5) % 1.0 - 0.5
         self.phase += PHASE_GAIN * err
+
+    def _phase_env(self) -> np.ndarray:
+        return self._env[-self._n:] + LOW_WEIGHT * self._low[-self._n:]
 
     def _measure(self, env: np.ndarray, lag: float) -> float:
         n = env.size
