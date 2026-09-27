@@ -390,7 +390,8 @@ def test_a_symmetric_track_with_chords_finds_its_downbeat_in_real_audio():
 
     assert an._frame.bar_confidence > 0.0, "no downbeat found"
     for bar in range(5, 8):
-        phase = an._bar_track.phase(bar * bar_s)
+        at = bar * bar_s
+        phase = an._bar_track.phase(at, an._onset._tracker.position_at(at))
         assert min(phase, 1.0 - phase) < BAR_SLACK, (
             f"bar {bar} downbeat at phase {phase:.3f}"
         )

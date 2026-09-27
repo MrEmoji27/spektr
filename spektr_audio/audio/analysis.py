@@ -526,6 +526,7 @@ class Analyser:
         self._onset = OnsetDetector(samplerate_getter())
         self._drums = {"kick": 0.0, "snare": 0.0, "hat": 0.0}
         self._bar_track = _bars.BarTracker()
+        self._bar_epoch: tuple | None = None
         self._key = _key.KeyEstimator()
         self._drums_seq = 0
         self._drums_t = -1e9
@@ -705,7 +706,7 @@ class Analyser:
                     np.zeros(12, dtype=np.float32)
                     if self._chroma is None else self._chroma.copy()
                 ),
-                bar_phase=self._bar_track.phase(now),
+                bar_phase=self._bar_track.phase(now, self._onset._tracker.position),
                 beat_in_bar=self._bar_track.beat,
                 bar_confidence=self._bar_track.confidence,
                 key=self._key.key,
@@ -797,7 +798,7 @@ class Analyser:
                 beat_phase=self._onset.beat_phase,
                 drums=self._drums,
                 chroma=self._chroma_now(spec_mid_l + spec_mid_r, sr),
-                bar_phase=self._bar_track.phase(now),
+                bar_phase=self._bar_track.phase(now, self._onset._tracker.position),
                 beat_in_bar=self._bar_track.beat,
                 bar_confidence=self._bar_track.confidence,
                 key=self._key.key,
@@ -821,8 +822,13 @@ class Analyser:
         self._drums_t, self._drums_strength = at, strength
         self._drums = _drums.classify(rise, hz)
         period = 60.0 / self._onset.tempo_bpm if self._onset.tempo_bpm > 0 else 0.0
+        tracker = self._onset._tracker
+        if (id(tracker), tracker.epoch) != self._bar_epoch:
+            self._bar_track.reset()
+            self._bar_epoch = (id(tracker), tracker.epoch)
         self._bar_track.feed(
-            self._onset.last_t, period, self._drums, self._harmony_move()
+            self._onset.last_t, period, self._drums, self._harmony_move(),
+            pos=self._onset._tracker.position_at(self._onset.last_t),
         )
 
     def _judge_accent(self, mono: np.ndarray, rate: float, now: float) -> None:

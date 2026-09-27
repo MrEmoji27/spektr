@@ -259,3 +259,29 @@ tell "on the downbeat" from "no idea" checks :attr:`confidence`.
 
 Downbeats land on the anchor plus whole bars, offset by whichever
 residue the pattern picked out.
+
+## Bars on the beat clock (2026-09-27)
+
+`BarTracker` used to keep its own grid: anchored at the first onset's time and
+stepped by a fixed period. It was never tied to the beat tracker, so on a real
+song a small tempo error drifted the bar grid off the beats within a minute;
+median bar F on the RWC-R tune songs was about 0.03.
+
+Now the analyser passes `pos`, the beat tracker's continuous beat position
+(`BeatTracker.position_at(t)`; whole numbers are beats), to `feed` and
+`phase`. Hits are filed against the beat they land on, and the bar phase is
+read on the same clock the beats come from, so bars and beats cannot drift
+apart. The anchor is rounded to a whole beat (a first hit between beats would
+otherwise offset every bar). The time-based path is kept for callers that pass
+no `pos`.
+
+When the beat tracker re-locks (`BeatTracker.epoch` changes, or a new tracker
+after a rate change), its beat count restarts, so the analyser resets the bar
+evidence (`Analyser._bar_epoch`).
+
+Result (offline check, 10 tune songs): median bar F 0.03 -> 0.25; r008 0 ->
+0.74, r005 0.06 -> 0.42, r001/r002 0.61/0.67. What is left: picking which beat
+is "1" (some songs land best two or three beats off) and confidence (some songs
+publish few bars). The kick/snare templates cannot tell beat 1 from beat 3 on
+many arrangements; richer evidence (bass energy, chord changes) is the next
+step, judged against the tune set.

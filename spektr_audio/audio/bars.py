@@ -65,7 +65,7 @@ class BarTracker:
         self._reset()
 
     def feed(self, t: float, period: float, drums: dict,
-             harmony: float = 0.0) -> None:
+             harmony: float = 0.0, pos: float | None = None) -> None:
         """File one onset, then re-read the metre."""
         if period <= 0.0:
             self._down = None
@@ -96,11 +96,11 @@ class BarTracker:
             self._prev_residue = None
             self._down = None
             self._seen = 0
-            self._anchor = t
+            self._anchor = t if pos is None else float(round(pos))
             self._period = period
             self._regrid, self._regrid_for = None, 0
 
-        steps = (t - self._anchor) / period
+        steps = (t - self._anchor) / period if pos is None else pos - self._anchor
         residue = int(round(steps)) % BEATS
         if abs(steps - round(steps)) > 0.25:
             return
@@ -156,9 +156,9 @@ class BarTracker:
         self.beat = (residue - best) % BEATS
         self.confidence = float(min(1.0, margin / 0.5))
 
-    def phase(self, now: float) -> float:
+    def phase(self, now: float, pos: float | None = None) -> float:
         """0..1 across the bar, 0.0 on the downbeat."""
         if self._down is None or self._anchor is None or self._period <= 0.0:
             return 0.0
-        steps = (now - self._anchor) / self._period
+        steps = (now - self._anchor) / self._period if pos is None else pos - self._anchor
         return float(((steps - self._down) % BEATS) / BEATS)
