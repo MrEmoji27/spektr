@@ -335,6 +335,10 @@ Changing mode fades one picture into the other rather than cutting. Within a fam
 outgoing picture keeps moving to the music while it changes shape. Between families the
 change is slower and more deliberate.
 
+## When something looks wrong
+
+Run `spektr --doctor`. It names what is wrong on your machine and how to fix it, and every problem links to its section of **[docs/debugging.md](docs/debugging.md)**, which also has a table from what you see to what it is.
+
 ## Command line
 
 ```

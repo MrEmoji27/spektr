@@ -85,3 +85,22 @@ def test_the_app_shows_the_startup_notes(tmp_path):
 
     asyncio.run(run())
     assert any("Windows Terminal" in m for m in shown)
+
+
+def test_every_link_lands_on_a_section_of_the_guide():
+    import re
+
+    guide = (Path(__file__).resolve().parents[1] / "docs" / "debugging.md").read_text("utf-8")
+    anchors = {re.sub(r"[^a-z0-9 -]", "", h.lower()).replace(" ", "-")
+               for h in re.findall(r"^## (.+)$", guide, re.M)}
+    missing = set(doctor.SECTION.values()) - anchors
+    assert not missing, f"the guide has no section for {sorted(missing)}"
+
+
+def test_every_problem_says_what_to_do_and_where_to_read_more():
+    checks = doctor.collect(env=CONHOST, system="Windows", audio=False,
+                            console={"codepage": 437, "vt": False, "font": "Terminal"})
+    for c in doctor.problems(checks):
+        assert "Fix:" in c.advice, c.name
+    text = doctor.report(checks)
+    assert doctor.GUIDE in text and "#code-page" in text

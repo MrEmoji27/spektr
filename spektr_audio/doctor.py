@@ -14,6 +14,12 @@ from . import __version__
 OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"
 MARK = {OK: "[ok]", WARN: "[!!]", BAD: "[xx]", INFO: "[--]"}
 CODEPAGES = {437: " (US, DOS)", 850: " (Western Europe, DOS)", 1252: " (Windows Western)"}
+GUIDE = "https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md"
+SECTION = {"terminal": "terminal", "output encoding": "output-encoding",
+           "code page": "code-page", "escape codes": "escape-codes", "font": "font",
+           "colour": "colour", "locale": "locale", "size": "size",
+           "output is a terminal": "output-is-a-terminal", "listens to": "listens-to",
+           "now playing": "now-playing"}
 GOOD_FONTS = ("cascadia", "jetbrains", "fira", "hack", "iosevka", "dejavu", "noto", "nerd")
 
 
@@ -91,11 +97,11 @@ def colour_support(env: dict, term: str) -> tuple[str, str, str]:
             "Windows Terminal", "VS Code", "iTerm2", "kitty", "WezTerm", "Alacritty", "Ghostty"):
         return "24-bit", OK, ""
     if term == "Apple Terminal":
-        return "256 colours", WARN, ("Apple Terminal has no 24-bit colour, so themes look off. "
-                                     "iTerm2, WezTerm, Ghostty or kitty draw spektr properly.")
+        return "256 colours", WARN, ("Apple Terminal has no 24-bit colour, so themes look off. Fix: use "
+                                     "iTerm2, WezTerm, Ghostty or kitty.")
     if term.startswith("classic console"):
         return "24-bit if escape codes are on", INFO, ""
-    return "unknown", INFO, "If colours look banded or wrong, try a terminal with 24-bit colour."
+    return "unknown", INFO, "If colours look banded or wrong, the terminal lacks 24-bit colour. Fix: set COLORTERM=truecolor if it has it, or use a newer terminal."
 
 
 def collect(env: dict | None = None, system: str | None = None, console: dict | None = None,
@@ -130,10 +136,10 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     small = size.columns and (size.columns < 60 or size.lines < 16)
     add(Check("terminal", "size", f"{size.columns} x {size.lines}" if size.columns else "unknown",
               WARN if small else (OK if size.columns else INFO),
-              "Most modes need at least 60 x 16; make the window bigger." if small else ""))
+              "Most modes need at least 60 x 16. Fix: make the window bigger or the font smaller." if small else ""))
     tty = sys.stdout.isatty()
     add(Check("terminal", "output is a terminal", "yes" if tty else "no", OK if tty else WARN,
-              "" if tty else "Output is piped or redirected; spektr needs a real terminal."))
+              "" if tty else "Output is piped or redirected, and spektr needs a real terminal. Fix: run it directly."))
     enc = (getattr(sys.stdout, "encoding", None) or "unknown").lower()
     utf8 = enc.replace("-", "") in ("utf8", "utf8sig")
     add(Check("terminal", "output encoding", enc, OK if utf8 else BAD,
@@ -145,7 +151,7 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
         loc = locale.getpreferredencoding(False)
         add(Check("terminal", "locale", f"{env.get('LANG', '-')} ({loc})",
                   OK if "utf" in loc.lower() else WARN,
-                  "" if "utf" in loc.lower() else "Set LANG to a UTF-8 locale, e.g. en_US.UTF-8."))
+                  "" if "utf" in loc.lower() else "The locale is not UTF-8, so characters print as junk. Fix: export LANG=en_US.UTF-8."))
     colour, status, advice = colour_support(env, term)
     add(Check("terminal", "colour", colour, status, advice))
 
@@ -186,13 +192,17 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
             add(Check("audio", "listens to", src.label, OK))
         else:
             add(Check("audio", "listens to", "nothing found", BAD,
-                      (notes[0] + ". " if notes else "") + "Run spektr --diagnose for detail."))
+                      (notes[0] + ". " if notes else "") + "Fix: run spektr --diagnose to see which source carries sound."))
         from .platform import nowplaying
         np_ok = nowplaying.available()
         add(Check("audio", "now playing", "available" if np_ok else "not available",
                   OK if np_ok else INFO,
-                  "" if np_ok else "Song titles and shuffle by song need it; the rest works."))
+                  "" if np_ok else "Song titles and shuffle by song need it; everything else works. Nothing to fix."))
     return checks
+
+
+def link(c: Check) -> str:
+    return f"{GUIDE}#{SECTION[c.name]}" if c.name in SECTION else GUIDE
 
 
 def problems(checks: list[Check]) -> list[Check]:
@@ -203,9 +213,12 @@ def startup_text(bad: list[Check]) -> str:
     lines = ["spektr checked this terminal before starting and found a problem that will",
              "break the picture:", ""]
     for c in bad:
-        lines += [f"  {MARK[c.status]} {c.name}: {c.value}", f"       {c.advice}", ""]
-    lines += ["spektr --doctor shows everything it checked. This check can be turned off",
-              "in settings (check on start) or skipped once with --no-check."]
+        lines += [f"  {MARK[c.status]} {c.name}: {c.value}", f"       {c.advice}",
+                  f"       more: {link(c)}", ""]
+    lines += ["spektr --doctor shows everything it checked, and the guide explains each",
+              f"problem: {GUIDE}",
+              "This check can be turned off in settings (check on start) or skipped once",
+              "with --no-check."]
     return "\n".join(_redact(line) for line in lines)
 
 
@@ -224,7 +237,10 @@ def report(checks: list[Check]) -> str:
         lines.append(f"  {MARK[c.status]} {c.name:<22} {c.value}")
         if c.advice:
             lines.append(f"       {c.advice}")
-    lines += ["", "Share this with whoever is helping you: spektr --doctor --save"]
+        if c.status in (WARN, BAD) and c.name in SECTION:
+            lines.append(f"       more: {link(c)}")
+    lines += ["", f"The guide to every check: {GUIDE}",
+              "Share this with whoever is helping you: spektr --doctor --save"]
     return "\n".join(_redact(line) for line in lines)
 
 
