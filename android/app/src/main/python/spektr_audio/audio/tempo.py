@@ -21,6 +21,7 @@ LEAD_S = 0.02
 QUIET_LEVEL = 0.25
 QUIET_BEATS = 2.0
 LOW_WEIGHT = 1.0
+FLIP_RATIO = 1.15
 
 
 class BeatTracker:
@@ -141,8 +142,15 @@ class BeatTracker:
         offsets = np.arange(int(lag))
         idx = (n - 1 - offsets[:, None] - np.arange(beats)[None, :] * lag).round().astype(int)
         weights = COMB_DECAY ** np.arange(beats)
-        sums = np.where(idx >= 0, env[np.clip(idx, 0, n - 1)], 0.0) @ weights
-        return float(np.argmax(sums)) / lag
+        inside = idx >= 0
+        idx = np.clip(idx, 0, n - 1)
+        best = int(np.argmax(np.where(inside, env[idx], 0.0) @ weights))
+        low = self._low[-n:]
+        lows = np.where(inside, low[idx], 0.0) @ weights
+        half = (best + int(round(lag / 2))) % offsets.size
+        if lows[half] > FLIP_RATIO * lows[best]:
+            best = half
+        return best / lag
 
     def _lose(self) -> None:
         self._weak += 1

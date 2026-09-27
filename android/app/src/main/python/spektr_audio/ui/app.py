@@ -254,7 +254,8 @@ class Spektr(App):
     def _show_startup_notes(self) -> None:
         self.notify(
             "\n\n".join(self._startup_notes)
-            + "\n\nspektr --doctor explains more. Turn this check off in settings.",
+            + "\n\nspektr --doctor explains more, and the guide: github.com/MrEmoji27/"
+            "spektr/blob/main/docs/debugging.md. Turn this check off in settings.",
             title="this terminal", severity="warning", timeout=12,
         )
 
