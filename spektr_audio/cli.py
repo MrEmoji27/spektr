@@ -10,9 +10,6 @@ from . import __version__, config
 
 
 def __getattr__(name):
-    # Python itself asks modules for dunder names -- ``from .cli import main``
-    # checks for ``__path__`` -- and forwarding those imported the whole UI
-    # toolkit for ``spektr --version``.
     if name.startswith("__"):
         raise AttributeError(name)
     from .ui import app as shell
@@ -75,9 +72,6 @@ plugin commands:
   spektr plugins path            print the plugins folder
 """
 
-#: Every option, and whether it takes a value. Anything else on the command
-#: line is a mistake worth saying out loud: a mistyped flag used to be ignored,
-#: and spektr started as if nothing had been asked.
 _OPTIONS = {
     "--mode": True, "--theme": True, "--motion": True, "--morph": True,
     "--bands": True, "--fps": True, "--eco": True, "--shuffle": True,
@@ -85,7 +79,6 @@ _OPTIONS = {
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
     "--list-modes": False, "--list-themes": False, "--glyph-test": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
-    # for the release builds: loads every mode's code (see below)
     "--check-modes": False,
 }
 
@@ -164,23 +157,7 @@ _TRUST_WARNING = """
 
 
 def _glyph_test() -> None:
-    """Show whether this terminal can draw the modes that need octants.
-
-    There is no way to ask a terminal "do you have a glyph for U+1CD1E". A
-    missing one renders as a replacement box, not as an error, and the modes
-    that use them are perfectly happy — so the only reliable detector is a
-    person looking at a row of characters. Hence this: print the ones that
-    matter beside a reference row everything can draw, and say plainly what to
-    conclude.
-
-    The three rows are three different questions. Block Elements have been in
-    every terminal font for decades and are the control. The octant block is
-    Unicode 16 (2024) and is what the ``Fine`` and ``Ultra`` modes are built
-    on. The last row is the handful of patterns Unicode did *not* put in the
-    octant block, which fonts ship least reliably — spektr already avoids
-    those in what it draws, and they are here because seeing which of them
-    work says how far ahead of the standard a font actually is.
-    """
+    """Show whether this terminal can draw the modes that need octants."""
     import os
 
     from .render import OCTANT_BASE, OCTANT_LUT
@@ -236,7 +213,6 @@ def _plugins_cli(argv: list[str]) -> int:
         return 0
 
     if cmd == "list":
-        # load_all() does the discovery itself and returns the *loaded* records
         found = P.load_all()
         if not found:
             print(f"no plugins in {folder}")
@@ -315,11 +291,6 @@ def _arg(argv, flag, cast=str):
 def main() -> None:
     argv = sys.argv[1:]
 
-    # A console inherits whatever code page the terminal happens to be in.
-    # spektr prints braille and the → between theme colours, so force UTF-8
-    # before anything writes — otherwise --list-themes and --diagnose raise
-    # UnicodeEncodeError on a default Windows console. The frozen exe already
-    # does this in packaging/entry.py; this covers the pip-installed script.
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             try:
@@ -331,7 +302,6 @@ def main() -> None:
         raise SystemExit(_plugins_cli(argv[1:]))
     _check(argv)
 
-    # The two that need nothing, answered before anything heavy is imported.
     if "-h" in argv or "--help" in argv:
         print(_USAGE)
         return
@@ -339,9 +309,6 @@ def main() -> None:
         print(f"spektr {__version__}")
         return
 
-    # Before anything touches the audio libraries: their destructors can raise
-    # during interpreter shutdown, and the traceback lands on screen after the
-    # UI is gone, which reads as a crash on exit.
     from .capture import install_shutdown_filter
 
     install_shutdown_filter()
@@ -372,11 +339,6 @@ def main() -> None:
                 print(f"plugin {p.name}: {p.error.splitlines()[-1]}", file=sys.stderr)
 
     if "--check-modes" in argv:
-        # Loads every mode's code, which is the one thing --version and
-        # --list-modes do not: they read the catalogue. A frozen build that is
-        # missing a mode module passes those two and dies on its first frame,
-        # which is exactly how 0.5.5 first shipped. The release builds run
-        # this, so that cannot happen quietly again.
         mode_registry.load_all()
         broken = [m.name for m in mode_registry.MODES if m.fn is None]
         if broken:
@@ -386,9 +348,6 @@ def main() -> None:
         return
 
     if "--list-modes" in argv:
-        # Hidden modes are listed here and nowhere else in the UI. They are
-        # still selectable by name, so a listing that omitted them would make
-        # them unfindable rather than merely unoffered.
         width = max(len(m.name) for m in mode_registry.MODES)
         for m in mode_registry.MODES:
             tag = f"  [{m.plugin}]" if m.is_plugin else ""
@@ -437,13 +396,9 @@ def main() -> None:
         if not bands.isdigit() or not (int(bands) == 0 or 8 <= int(bands) <= 64):
             _fail(f"--bands takes 8 to 64, or 0 to fit the terminal, not {bands!r}")
         settings.bands = int(bands)
-    # Set before any mode draws: the subcell packers read it, so a mode never
-    # has to know which geometry it is being rendered into.
     from .render import set_cell_mode
 
     set_cell_mode(settings.cells)
-    # ``unlimited`` spelled out, and 0 as its numeric form. ``if fps:`` would
-    # have quietly dropped the sentinel on the floor, since 0 is falsy.
     fps_raw = _arg(argv, "--fps")
     if fps_raw is not None:
         if fps_raw.strip().lower() in ("unlimited", "max"):
@@ -462,12 +417,6 @@ def main() -> None:
         settings=settings,
         allow_mic="--mic" in argv,
     )
-    # Flush the session's settings at interpreter exit as well as on a clean
-    # unmount. Closing the terminal or Ctrl+C can skip Textual's teardown on
-    # some platforms, and a preference that only commits on a well-behaved quit
-    # resets on every exit path people actually use. atexit fires on normal
-    # shutdown and on KeyboardInterrupt; it is registered here, not in the
-    # class, so a test constructing a Spektr never writes the real config.
     atexit.register(config.save, app.settings, app._config_dir)
     app.run()
 

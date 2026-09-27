@@ -1,18 +1,4 @@
-"""Theme registry and colour ramps.
-
-A theme is six colours. Three of them (low/mid/high) are the spectrum anchors
-that get blended into a ``RAMP_STEPS``-step ramp; the other three (bg/fg/accent)
-dress the UI. A theme may declare an explicit ``ramp`` of extra anchors — the blend then
-walks them in order instead of just low→mid→high, for palettes like rainbow
-that want more than three riding points. Built-ins live in a dict — no file IO
-on startup — and user themes are read from ``~/.config/spektr/themes/*.toml``
-at first use.
-
-Blending happens in linear light rather than straight sRGB. Interpolating hex
-values directly darkens the midpoint of a gradient noticeably (mixing #00ff41
-and #ff3300 in sRGB gives you a muddy olive); going through gamma keeps the
-midtones where the eye expects them.
-"""
+"""Theme registry and colour ramps."""
 
 from __future__ import annotations
 
@@ -27,36 +13,11 @@ from rich.style import Style
 
 from . import palette
 
-#: Distinct colour steps in the ramp. Tried 256, to give an animated theme's
-#: per-column spread more buckets for a smoother sweep — measured instead:
-#: make_strips run-length-encodes each row, so its cost tracks how often
-#: adjacent cells land in *different* buckets, not raw cell count. A coarser
-#: ramp is what let a continuous field (Plasma, Scatter, Tunnel, Pulse,
-#: Radial — anything colouring by a smooth per-cell value rather than a
-#: per-row/per-band one) alias neighbouring cells into the same bucket and
-#: merge into one Segment; at 256 they mostly didn't, and make_strips cost on
-#: a smooth field at 400x100 went from 12.8 ms to 22.2 ms — those modes blew
-#: the 16.7 ms/frame budget on every theme, not just the animated one. Back
-#: at 64. The per-column spread still got smoother (see
-#: AudioVisualizer._animate_ramp): rounding the column shift instead of
-#: flooring it was the fix that mattered, not the bucket count.
 RAMP_STEPS = 64
 _GAMMA = 2.2
 
-#: Worst per-channel error, out of 255, that ``make_strips`` may introduce by
-#: merging near-identical colours into one Segment. About 4% of the channel
-#: range — under the ~2% JND for a large flat patch only in the sense that the
-#: merged cells are adjacent and the gradient is already quantised to 64 steps,
-#: which is the bound this has to live inside. Raising it starts to show as
-#: banding on smooth full-screen fields.
 _RLE_MAX_RGB = 10
-#: Never merge more than this many ramp steps regardless of how gentle the
-#: ramp is — beyond a few steps the run is no longer "the same colour", it is
-#: a decision to draw a different picture than the mode asked for.
 _RLE_MAX_TOL = 3
-
-
-# ── colour helpers ───────────────────────────────────────────────────────────
 
 
 def hex_to_rgb(value) -> tuple[int, int, int]:
@@ -83,7 +44,7 @@ def _to_srgb(lin: np.ndarray) -> np.ndarray:
 
 
 def mix(a, b, t: float) -> str:
-    """Blend two colours in linear light. t=0 is a, t=1 is b."""
+    """Blend two colours in linear light."""
     x = _to_linear(np.array(hex_to_rgb(a), dtype=np.float64))
     y = _to_linear(np.array(hex_to_rgb(b), dtype=np.float64))
     return rgb_to_hex(_to_srgb(x + (y - x) * t))
@@ -95,13 +56,7 @@ def _luminance(colour) -> float:
 
 
 def hex_to_hsl(colour) -> tuple[float, float, float]:
-    """``(hue 0..1, saturation 0..1, lightness 0..1)``.
-
-    HSL rather than RGB because this exists for the theme editor, and nudging
-    a colour is something people do in terms of "more blue" and "paler", not
-    in terms of a red channel. Round-trips exactly through ``hsl_to_hex`` for
-    every colour that came from an 8-bit-per-channel value.
-    """
+    """``(hue 0..1, saturation 0..1, lightness 0..1)``."""
     r, g, b = (c / 255.0 for c in hex_to_rgb(colour))
     hue, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
     return hue, saturation, lightness
@@ -129,11 +84,6 @@ def contrast_ratio(a, b) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
-#: A compact set of named colours for the theme editor's colour picker.
-#: Keys are what the picker searches and what ``resolve_colour`` accepts —
-#: CSS-flavoured names with familiar hexes, biased toward colours that read
-#: as anchors on a dark background (the picker's real audience is the three
-#: ramp slots), with a few light neutrals for fg/bg.
 NAMED_COLOURS: dict[str, str] = {
     "black": "#000000", "grey": "#808080", "silver": "#c0c0c0", "white": "#ffffff",
     "brown": "#8b4513", "maroon": "#800000", "olive": "#808000",
@@ -152,13 +102,7 @@ NAMED_COLOURS: dict[str, str] = {
 
 
 def resolve_colour(text: str) -> str | None:
-    """Free text -> a canonical ``#rrggbb``, or None if it is not a colour.
-
-    Accepts a name from :data:`NAMED_COLOURS`, ``#rrggbb``, ``#rgb``, or bare
-    ``rrggbb``/``rgb``. This is the hex entry's validator — None keeps the
-    prompt open rather than committing garbage. Unlike ``hex_to_rgb`` there
-    is no fallback colour: a typo is a typo, not a new favourite white.
-    """
+    """Free text -> a canonical ``#rrggbb``, or None if it is not a colour."""
     t = str(text).strip()
     if not t:
         return None
@@ -172,21 +116,12 @@ def resolve_colour(text: str) -> str | None:
     return None
 
 
-#: A ramp anchor closer than this to its own background renders as background.
-#: ``infrared`` shipped at 0.18 against every other theme's 0.27 or higher.
 MIN_ANCHOR_DISTANCE = 0.18
-#: WCAG AA for body text, which fg-on-bg has to clear.
 MIN_FG_CONTRAST = 4.5
 
 
 def theme_visibility_problems(theme: "Theme") -> list[str]:
-    """Why this theme would be hard to see, as human-readable lines.
-
-    One definition of "visible", used in two places that must not drift: the
-    audit test that guards the built-ins, and the theme editor, which has to
-    warn about the same thing *live* rather than letting someone save a theme
-    the test suite would reject.
-    """
+    """Why this theme would be hard to see, as human-readable lines."""
     bad = []
     for label, colour in (("low", theme.low), ("mid", theme.mid), ("high", theme.high)):
         d = rgb_distance(colour, theme.bg)
@@ -201,20 +136,7 @@ def theme_visibility_problems(theme: "Theme") -> list[str]:
 
 
 def derive_bg(low: str, mid: str, high: str) -> str:
-    """A background for a theme whose ramp anchors are already chosen.
-
-    Built in HSL — ``low``'s hue at half its saturation and a fixed low
-    lightness — rather than by blending ``low`` toward black. Blending is the
-    obvious approach and it does not work here: ``mix`` interpolates in linear
-    light, which is right for a gradient and wrong for this, because 94% of
-    the way to black in linear light is still #004706. A background has to be
-    dark *perceptually*, and lightness is the axis that means that.
-
-    Steps darker if the result is too close to any anchor, and ends at pure
-    black. A near-black ``low`` on a near-black bg still fails after that, and
-    should: that is the ``infrared`` bug, and the editor warns rather than
-    silently choosing a colour the user did not ask for.
-    """
+    """A background for a theme whose ramp anchors are already chosen."""
     hue, sat, _ = hex_to_hsl(low)
     for lightness in (0.07, 0.05, 0.03):
         candidate = hsl_to_hex(hue, sat * 0.5, lightness)
@@ -236,9 +158,6 @@ def derive_fg(high: str, bg: str) -> str:
     return "#ffffff"
 
 
-# ── theme model ──────────────────────────────────────────────────────────────
-
-
 @dataclass(frozen=True)
 class Theme:
     name: str
@@ -248,12 +167,7 @@ class Theme:
     bg: str = "#000000"
     fg: str = "#ffffff"
     accent: str = ""
-    #: an animated theme drifts its colour ramp over time + position, so the
-    #: spectrum flows across the bands instead of sitting still.
     animated: bool = False
-    #: optional extra ramp anchors, walked in order after low→mid→high. Used
-    #: by rainbow, which needs a yellow and a blue riding point that a three
-    #: stop ramp can never reach without turning to mud.
     ramp: tuple[str, ...] | None = None
 
 
@@ -263,7 +177,6 @@ def _t(name, low, mid, high, bg, fg, accent="", animated=False, ramp=None) -> tu
 
 BUILTIN: dict[str, Theme] = dict(
     [
-        # the original — winamp's green/amber/red
         _t("classic", "#00ff41", "#ffb000", "#ff3300", "#000000", "#e0e0e0", "#ffb000"),
         _t("gruvbox", "#b8bb26", "#fabd2f", "#fb4934", "#282828", "#ebdbb2", "#83a598"),
         _t(
@@ -375,7 +288,6 @@ BUILTIN: dict[str, Theme] = dict(
             "#100f0f",
             "#205ea6",
         ),
-        # ── moods rather than editor ports ──
         _t(
             "hackerman",
             "#005f11",
@@ -431,7 +343,6 @@ BUILTIN: dict[str, Theme] = dict(
             "#ffffff",
             "#ffffff",
         ),
-        # ── more editor ports ──
         _t(
             "nightfly", "#a1cd5e", "#e3d18a", "#fc514e", "#011627", "#c3ccdc", "#82aaff"
         ),
@@ -458,7 +369,6 @@ BUILTIN: dict[str, Theme] = dict(
             "#3760bf",
             "#2e7de9",
         ),
-        # ── more moods ──
         _t(
             "vaporwave",
             "#00f0c0",
@@ -468,13 +378,6 @@ BUILTIN: dict[str, Theme] = dict(
             "#f2e6ff",
             "#b967ff",
         ),
-        # low was #3a0000 on a #0d0000 bg — a perceptual RGB distance of 0.18,
-        # against every other theme's 0.27+ (see test_theme_visibility). The
-        # cold end of a thermal gradient was rendering as flat background, not
-        # a colour, which defeats a theme whose entire point is that the cold
-        # parts are still visible. Deepened the low anchor and darkened bg to
-        # match, rather than lightening bg — a thermal reading should still
-        # start near black.
         _t(
             "infrared", "#4d0000", "#c22800", "#ffd000", "#050000", "#ffb4a2", "#ff4800"
         ),
@@ -482,11 +385,6 @@ BUILTIN: dict[str, Theme] = dict(
             "deep-sea", "#0a3d62", "#12cbc4", "#a5f3ff", "#04141f", "#b8e0e6", "#12cbc4"
         ),
         _t("magma", "#2c115f", "#b73779", "#fcfdbf", "#0b0417", "#f5e3ff", "#fe9f6d"),
-        # ── new, not ports or palette-family reshuffles ──
-        # amber phosphor — the other CRT colour. classic already covers green
-        # phosphor (hackerman is its monochrome extreme); this is the IBM 5151
-        # amber monitor's actual single hue, dark rust to a near-white-hot
-        # glow, rather than green with amber merely borrowed for the mid stop.
         _t("phosphor-amber", "#3d1f00", "#b36b00", "#ffcc33", "#0a0600", "#ffb000", "#ff9500"),
         _t(
             "sakura",
@@ -497,83 +395,18 @@ BUILTIN: dict[str, Theme] = dict(
             "#f7d9e3",
             "#e191b3",
         ),
-        # hazard yellow-green rather than hackerman's pure green — the same
-        # family everything else in "moods" avoids doubling up on gets a
-        # second, deliberately different entry because the two read nothing
-        # alike once the mid/high stops turn it sickly and saturated instead
-        # of clean.
         _t("toxic", "#1f4d00", "#7fff00", "#e6ff33", "#050800", "#ccff66", "#aaff00"),
         _t("copper", "#3d1f0f", "#b87333", "#ffd699", "#0a0603", "#e8c9a3", "#cd7f32"),
-        # bright and cold rather than moody-dark like ice/deep-sea — those two
-        # are a night ocean; this is open sky and glacier, meant to read as
-        # the brightest theme in the set next to something like vantablack at
-        # the other end.
         _t("polar", "#3fa9dc", "#8ee8d4", "#eafcff", "#061826", "#eafcff", "#9fe8ff"),
         _t("bubblegum", "#7bf0ff", "#c07bff", "#ff5ec4", "#150a1f", "#ffe3fb", "#ff9de2"),
-        # Pink already appears four times, and not once as *the* colour: sakura
-        # is deliberately pale and desaturated, while bubblegum, vaporwave and
-        # blade-runner all only arrive at pink after starting from cyan or
-        # teal, so the ramp spends most of its length not being pink at all.
-        # This one never leaves the hue: dark magenta-plum through CSS
-        # deeppink (#ff1493, the canonical hot pink) to a pale highlight, so
-        # every band from quietest to loudest reads as the same colour getting
-        # hotter. Staying monochromatic is also what keeps it smooth — a ramp
-        # that crosses hues has to pass through whatever sits between them,
-        # which is where bubblegum's cyan->purple leg goes momentarily grey.
         _t("hot-pink", "#6b0f47", "#ff1493", "#ffb3dd", "#14060f", "#ffd9ee", "#ff69b4"),
-        # The set had no red that stays red. infrared and ember are both heat
-        # ramps that climb out of red into orange and then yellow, and
-        # classic only touches red at its very top stop. A gemstone is the
-        # opposite idea: dark garnet in the shadows, true ruby (#9b111e) at
-        # the middle, and the bright crimson "fire" a cut stone throws at its
-        # facets as the peak — deep and saturated across the whole range
-        # rather than brightening by shifting hue toward yellow.
         _t("ruby", "#5c0714", "#9b111e", "#ff2b4d", "#0d0206", "#ffd3da", "#e0115f"),
-        # Four more cut stones, on ruby's construction rather than its hue.
-        #
-        # The rule that makes a gemstone read as one is that the hue holds from
-        # shadow to peak and only saturation and lightness move. Most of the
-        # older ramps here brighten by *travelling*: ember and infrared and
-        # magma all climb red into orange into yellow, which reads as heat, not
-        # as a stone. So each of these keeps one hue and spends its range on
-        # depth — a dark inclusion at the bottom, the stone's own colour in the
-        # middle, and at the top the bright flash a facet throws back.
-        #
-        # They fill real gaps rather than crowding the set. There was no
-        # saturated violet at all; the greens were muted (osaka-jade, everforest)
-        # or scientific (viridis); the blues were all atmospheric — deep-sea,
-        # ice, polar, oceanic are cold and desaturated where sapphire is
-        # jewel-bright; and nothing was a plain vivid orange, only heat ramps
-        # passing through it on the way to yellow.
         _t("emerald", "#05532a", "#0f9b5a", "#3ff08d", "#02120a", "#cdf5e0", "#2ee6a0"),
         _t("sapphire", "#071a4a", "#0f52ba", "#4d9bff", "#030818", "#d0e0ff", "#2f7fe0"),
         _t("amethyst", "#2a0b47", "#7b2fbe", "#c77dff", "#100320", "#ecd9ff", "#9d4edd"),
         _t("citrine", "#4a2c04", "#c68a12", "#ffd447", "#140c02", "#fff0cc", "#e8a317"),
-        # Not a gemstone and deliberately so — the one warm hue the set never
-        # held still. Every other orange here is a waypoint in a heat ramp.
         _t("tangerine", "#4a1c02", "#e2560d", "#ff9f45", "#150701", "#ffe2cc", "#ff6b1a"),
-        # The one hole left in the set, and it was found by measuring rather
-        # than by eye: sorting every theme's mid anchor into 30-degree hue
-        # buckets leaves 240-269 the only empty one, while 24 of the other 54
-        # crowd into 30-59. Sapphire stops at 216 and amethyst starts at 271,
-        # so the blue that is neither — the one dyers mean by the word — had
-        # no theme at all.
-        #
-        # Kept at about half saturation, which is what separates it from the
-        # two it sits between. Both of those are jewel-bright by design and
-        # a third of the same would read as a variant of them; this is dye in
-        # cloth, dense and slightly grey, and it lands 0.184 from amethyst
-        # where the median gap between neighbours in this set is 0.208 and the
-        # closest existing pair is 0.059.
         _t("indigo", "#232258", "#554fc4", "#bcb6ec", "#080a16", "#d8ddff", "#6b7bff"),
-        # red -> yellow -> green -> blue -> violet -> magenta, and back to red:
-        # a closed loop around the colour wheel. Three anchors can't do this —
-        # the red→green seam dries to olive and the green→violet one washes
-        # through grey instead of blue — and an animating rainbow needs the loop
-        # closed with magenta too, or the wrap from the last colour back to the
-        # first reads as a hard tear sweeping across the bands. ``animated``
-        # makes the palette rotate around this loop over time (see
-        # Palette.set_phase).
         _t(
             "rainbow",
             "#ff0033",
@@ -588,11 +421,7 @@ BUILTIN: dict[str, Theme] = dict(
     ]
 )
 
-#: Pseudo-theme: derive the ramp from whatever Textual theme is active.
 AUTO = "auto"
-
-
-# ── user themes ──────────────────────────────────────────────────────────────
 
 
 def config_dir() -> Path:
@@ -604,24 +433,15 @@ def config_dir() -> Path:
 
 
 def _root(config_dir: Path | None = None) -> Path:
-    """An injected config root, or the platform default via :func:`config_dir`.
-
-    Resolved through the module rather than a bound name — tests patch
-    ``config_dir`` and every default must follow the patch, while a caller
-    that knows the root passes it straight through.
-    """
+    """An injected config root, or the platform default via :func:`config_dir`."""
     return config_dir if config_dir is not None else palette.config_dir()
 
 
 def load_user_themes(config_dir: Path | None = None) -> dict[str, Theme]:
-    """Read ``<config>/themes/*.toml``. A malformed file is skipped, not fatal.
-
-    ``config_dir`` overrides where ``<config>`` points; None means the
-    platform default from :func:`config_dir`.
-    """
+    """Read ``<config>/themes/*.toml``."""
     try:
         import tomllib
-    except ModuleNotFoundError:  # 3.10
+    except ModuleNotFoundError:
         try:
             import tomli as tomllib  # type: ignore
         except ModuleNotFoundError:
@@ -633,8 +453,6 @@ def load_user_themes(config_dir: Path | None = None) -> dict[str, Theme]:
             return {}
         candidates = sorted(folder.glob("*.toml"))
     except OSError:
-        # an unreadable config directory should cost you custom themes, not
-        # the whole application
         return {}
 
     found: dict[str, Theme] = {}
@@ -643,7 +461,6 @@ def load_user_themes(config_dir: Path | None = None) -> dict[str, Theme]:
             data = tomllib.loads(path.read_text(encoding="utf-8"))
         except Exception:
             continue
-        # accept both spektr's names and cliamp's, so themes port across
         low = data.get("low") or data.get("green")
         mid = data.get("mid") or data.get("yellow")
         high = data.get("high") or data.get("red")
@@ -668,16 +485,8 @@ def all_themes(config_dir: Path | None = None) -> dict[str, Theme]:
     return dict(sorted(merged.items()))
 
 
-# ── the live palette ─────────────────────────────────────────────────────────
-
-
 class Palette:
-    """The active theme, plus everything derived from it, prebuilt.
-
-    Every renderer works in *ramp indices* (0..RAMP_STEPS-1) rather than colour
-    strings, so a frame never touches a hex value or parses a style. Swapping
-    theme rebuilds these tables once and the renderers carry on unchanged.
-    """
+    """The active theme, plus everything derived from it, prebuilt."""
 
     __slots__ = (
         "_phase",
@@ -697,19 +506,11 @@ class Palette:
     )
 
     def __init__(self, theme: Theme | None = None, transparent: bool = False):
-        #: Leave the theme's background out of every style, so empty cells go
-        #: to the terminal as "default background" and a translucent terminal
-        #: shows through. See ``Settings.transparent_background``.
         self.transparent = bool(transparent)
         self.set(theme or BUILTIN["classic"])
 
     def set_transparent(self, on: bool) -> bool:
-        """Switch the background between the theme's colour and the terminal's.
-
-        Rebuilds every derived style at the current point on the ramp, so the
-        next frame is drawn with the new styles and nothing cached under the
-        old ones survives — the combined fg+bg cache is dropped with them.
-        """
+        """Switch the background between the theme's colour and the terminal's."""
         on = bool(on)
         if on != self.transparent:
             self.transparent = on
@@ -724,14 +525,7 @@ class Palette:
         self._build(0.0)
 
     def set_phase(self, phase: float) -> None:
-        """Rotate an animated theme's colour loop to ``phase`` (in cycles).
-
-        A no-op for static themes. Called once a frame for animated themes, so
-        the ramp — and every style derived from it — is rebuilt at the current
-        point on the loop. That is what makes the flow smooth: the colours move
-        by a fraction of a step each frame instead of jumping a whole step at a
-        time.
-        """
+        """Rotate an animated theme's colour loop to ``phase`` (in cycles)."""
         if not self.theme.animated:
             return
         self._phase = phase % 1.0
@@ -744,12 +538,6 @@ class Palette:
         lin = _to_linear(np.array([hex_to_rgb(c) for c in anchors], dtype=np.float64))
 
         if th.animated:
-            # A closed loop rather than an open ramp. RAMP_STEPS samples are
-            # taken around the colour wheel — at i/RAMP_STEPS, endpoint excluded
-            # — and ``phase`` rotates the wheel, so index 0 and index 63 sit one
-            # step apart on the loop and the wrap the animation relies on is
-            # seamless. Blending in linear light keeps the midtones clean as the
-            # loop turns.
             t = (np.arange(RAMP_STEPS, dtype=np.float64) / RAMP_STEPS + phase) % 1.0
             pos = t * n
             i = np.floor(pos).astype(np.int64)
@@ -759,10 +547,6 @@ class Palette:
             out = lin[i] + (lin[j] - lin[i]) * seg[:, None]
         else:
             t = np.linspace(0.0, 1.0, RAMP_STEPS)
-            # piecewise low->mid->high (or the declared ramp, in order), smooth-
-            # stepped so the anchors don't crease. For the classic three-stop ramp
-            # this reduces to the same two segments as before; extra anchors just
-            # add more riding points between them.
             pos = t * (n - 1)
             i = np.clip(np.floor(pos).astype(np.int64), 0, n - 2)
             seg = pos - i
@@ -773,45 +557,11 @@ class Palette:
         rgb_int = np.clip(np.rint(self.rgb), 0, 255).astype(np.int64)
         self.hexes = [f"#{r:02x}{g:02x}{b:02x}" for r, g, b in rgb_int]
         self.colors = [Color.from_rgb(int(r), int(g), int(b)) for r, g, b in rgb_int]
-        # Foreground styles carry the theme's background as well. Textual
-        # draws a line from ``render_line`` exactly as it is handed over — the
-        # widget's ``styles.background`` only fills padding — so a style with
-        # no bgcolor went to the terminal as "default background", and every
-        # visualizer cell showed the terminal's own colour scheme (at whatever
-        # opacity the terminal runs) instead of the theme. Measured on Windows
-        # Terminal with Catppuccin Mocha at 80% opacity: gruvbox rendered on
-        # #1e1e2e and flexoki-light on a dark background, not on cream.
-        #
-        # Unless the terminal's background is exactly what was asked for: with
-        # ``transparent`` set they are foreground-only again, deliberately,
-        # because a terminal only draws a cell translucent when the cell names
-        # no background of its own.
         bg = None if self.transparent else Color.parse(th.bg or "#000000")
         self.styles = [Style.from_color(color=c, bgcolor=bg) for c in self.colors]
         self.bg_styles = [Style.from_color(bgcolor=c) for c in self.colors]
-        # Combined fg-on-bg styles, filled on demand and dropped when the ramp
-        # changes. Building all RAMP_STEPS**2 of them up front would be 4096
-        # Style objects per theme swap to serve the handful of pairs a frame
-        # actually uses; caching here instead of in make_strips is the point,
-        # because that cache was rebuilt sixty times a second. For an animated
-        # theme the ramp moves every frame, so the cache is dropped with it —
-        # the indices it keys on now name different colours.
         self.pair_styles = {}
 
-        # How far ``make_strips`` may let a colour run drift from its start
-        # before it must split, derived from *this* ramp rather than fixed.
-        #
-        # A flat tolerance cannot be right for every theme, because "two ramp
-        # steps" is not a fixed amount of colour. Across the built-ins the
-        # largest channel move over two steps ranges from about 4/255 on the
-        # gentle ramps to 34/255 on ``classic`` — the default — and 72/255 on
-        # ``rainbow``, which walks a whole hue wheel. Merging at a flat two
-        # steps is invisible on the first and obvious banding on the last.
-        #
-        # So: take the largest drift whose worst-case channel error stays
-        # under ``_RLE_MAX_RGB``. Gentle ramps get the full merge and the
-        # Segment count that comes with it; aggressive ones fall back toward
-        # exact RLE, which is what they always had.
         self.rle_tol = 0
         for t in range(1, _RLE_MAX_TOL + 1):
             if len(rgb_int) <= t:
@@ -820,28 +570,6 @@ class Palette:
                 break
             self.rle_tol = t
 
-        # ...and the same question asked per index rather than once for the
-        # whole ramp, which is what ``make_strips`` actually uses.
-        #
-        # One number for the ramp is decided by its *worst* segment, and
-        # steepness is local. ``classic`` has a stretch where a single step
-        # moves more than ``_RLE_MAX_RGB``, so the rule above returns 0 and the
-        # merge never fires — on the default theme — even though the average
-        # index could safely drift nearly two steps. Measured on Plasma at
-        # 400x100: 10,579 colour runs against 2,203, which is 80% of the cost
-        # of the mode, given away to protect a handful of indices that needed
-        # protecting.
-        #
-        # Each index gets the drift *it* can afford. The guarantee is unchanged
-        # and still the one the constant names: no cell is more than
-        # ``_RLE_MAX_RGB`` per channel from the colour it asked for. A steep
-        # index still gets 0 and still splits exactly as before.
-        # Symmetric, which the first version was not: a run starting at index
-        # i absorbs values both above and below it, so i's budget has to hold
-        # for rgb[i-t] as well as rgb[i+t]. Checking only forward let `classic`
-        # drift 16/255 against a bound of 10 — caught by measuring the colour
-        # actually emitted for every cell rather than by trusting the
-        # construction.
         n = len(rgb_int)
         budget = np.zeros(n, dtype=np.int32)
         for i in range(n):
@@ -859,17 +587,10 @@ class Palette:
                 t = nxt
             budget[i] = t
         self.rle_budget = budget
-        # The same budgets for a transparent grid of fg+bg pairs, where
-        # ``make_strips`` marks a cleared background as index RAMP_STEPS. No
-        # run may drift across that marker in either direction: a run starting
-        # at i may absorb at most RAMP_STEPS - 1 - i, and a cleared run absorbs
-        # nothing, so a cleared cell never inherits a colour and a coloured one
-        # never loses it.
         self.rle_budget_clear = np.append(
             np.minimum(budget, (n - 1) - np.arange(n, dtype=np.int32)), np.int32(0)
         ).astype(np.int32)
 
-    # ── lookups ──
     def pair_style(self, key: int) -> Style:
         """Style for a packed ``fg * RAMP_STEPS + bg`` index."""
         st = self.pair_styles.get(key)
@@ -899,16 +620,8 @@ def _C(hex_value: str):
     return Color.parse(hex_value)
 
 
-# ── deriving a ramp from a Textual theme ─────────────────────────────────────
-
-
 def theme_from_textual(app) -> Theme | None:
-    """Build a spektr theme out of whatever Textual theme the app is wearing.
-
-    Kept from the original design because it genuinely does harmonise with the
-    surrounding chrome — but it is now one entry in the theme list rather than
-    the entire theme system.
-    """
+    """Build a spektr theme out of whatever Textual theme the app is wearing."""
     t = getattr(app, "current_theme", None)
     if t is None:
         try:
@@ -933,30 +646,12 @@ def theme_from_textual(app) -> Theme | None:
     )
 
 
-# ── the theme editor's draft model ───────────────────────────────────────────
-
-
-#: Slots the editor exposes by default. A theme has six; four is what someone
-#: who has not read the ramp documentation can pick meaningfully, and bg/fg are
-#: derived from these well enough that most people never need the other two.
 BASIC_SLOTS = ("low", "mid", "high", "accent")
-#: What the advanced toggle unlocks, in addition to the four above.
 ADVANCED_SLOTS = ("bg", "fg")
 
 
 class ThemeDraft:
-    """A theme being edited, in HSL, with bg/fg derived until they are not.
-
-    Held in HSL rather than as hex strings because that is the axis the editor
-    nudges along, and repeatedly round-tripping a hue through 8-bit RGB
-    quantises it: nudge hue down and back up ten times through hex and you do
-    not return to where you started, so the control feels like it is slipping.
-    Hex is generated on demand instead.
-
-    ``advanced`` unlocks bg and fg for direct editing. While it is off they are
-    recomputed from the ramp on every change, which is what makes a four-colour
-    pick produce a usable six-slot theme.
-    """
+    """A theme being edited, in HSL, with bg/fg derived until they are not."""
 
     def __init__(self, base: "Theme | None" = None, name: str = "custom"):
         src = base or BUILTIN["classic"]
@@ -986,14 +681,7 @@ class ThemeDraft:
         return self._hsl[slot]["hsl".index(which)]
 
     def set_advanced(self, on: bool) -> None:
-        """Unlock bg and fg for editing, or hand them back to the derivation.
-
-        Turning it on seeds both from the values that *were* being derived, so
-        flipping the toggle changes nothing on screen — it only makes two more
-        colours reachable. Seeding from the original base theme instead would
-        make the picture jump the moment the toggle was touched, which reads
-        as the editor having lost the user's work.
-        """
+        """Unlock bg and fg for editing, or hand them back to the derivation."""
         on = bool(on)
         if on and not self.advanced:
             derived = {slot: self.hex_of(slot) for slot in ADVANCED_SLOTS}
@@ -1002,7 +690,7 @@ class ThemeDraft:
         self.advanced = on
 
     def nudge(self, slot: str, which: str, delta: float) -> None:
-        """Move one HSL component of one slot. Hue wraps; the others clamp."""
+        """Move one HSL component of one slot."""
         h, s, lum = self._hsl[slot]
         i = "hsl".index(which)
         values = [h, s, lum]
@@ -1010,13 +698,7 @@ class ThemeDraft:
         self._hsl[slot] = (values[0], values[1], values[2])
 
     def set_slot(self, slot: str, colour: str) -> None:
-        """Replace one slot outright from a hex value — the picker's path.
-
-        The editor is otherwise all nudges; a picked colour has to land
-        somewhere, and converting once here means the nudge rows pick up from
-        exactly the chosen colour (see the docstring for why the draft lives
-        in HSL rather than hex).
-        """
+        """Replace one slot outright from a hex value — the picker's path."""
         self._hsl[slot] = hex_to_hsl(colour)
 
     def to_theme(self, name: str | None = None) -> "Theme":
@@ -1035,7 +717,7 @@ class ThemeDraft:
 
 
 def sanitise_theme_name(name: str) -> str:
-    """A filename-safe, lowercase theme name. Empty input becomes ``custom``."""
+    """A filename-safe, lowercase theme name."""
     kept = [c if (c.isalnum() or c in "-_") else "-" for c in str(name).strip().lower()]
     cleaned = "".join(kept).strip("-")
     while "--" in cleaned:
@@ -1044,13 +726,7 @@ def sanitise_theme_name(name: str) -> str:
 
 
 def available_theme_name(name: str, config_dir: Path | None = None) -> str:
-    """``name``, suffixed until it collides with nothing that already exists.
-
-    Suffix rather than reject. A built-in name is a *good* name for a variant
-    on it — someone editing ``gruvbox`` and calling the result ``gruvbox`` is
-    being reasonable — and silently shadowing the built-in would remove it
-    from the picker with no way back short of deleting a file by hand.
-    """
+    """``name``, suffixed until it collides with nothing that already exists."""
     base = sanitise_theme_name(name)
     taken = set(all_themes(config_dir))
     if base not in taken:
@@ -1063,12 +739,7 @@ def available_theme_name(name: str, config_dir: Path | None = None) -> str:
 
 
 def save_user_theme(theme: "Theme", config_dir: Path | None = None) -> Path:
-    """Write a theme to ``<config>/themes/<name>.toml``, and return the path.
-
-    Hand-rolled TOML: the standard library reads it and cannot write it, and
-    six quoted hex strings do not justify a dependency. Every value here is a
-    ``#rrggbb`` produced by ``rgb_to_hex``, so there is nothing to escape.
-    """
+    """Write a theme to ``<config>/themes/<name>.toml``, and return the path."""
     folder = _root(config_dir) / "themes"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{theme.name}.toml"

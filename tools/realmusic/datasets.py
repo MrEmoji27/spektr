@@ -1,4 +1,4 @@
-"""Parsers for the public datasets. Format notes are in the spec."""
+"""Parsers for the public datasets."""
 from __future__ import annotations
 
 import csv
@@ -44,7 +44,7 @@ def midi_drums(data: bytes) -> dict[str, list[float]]:
         raise ValueError("SMPTE time division is not supported")
     tpq = division
     i = 14
-    events: list[tuple[int, str, int]] = []       # (abs_tick, kind, value)
+    events: list[tuple[int, str, int]] = []
     for _ in range(ntracks):
         assert data[i:i + 4] == b"MTrk"
         length = struct.unpack(">I", data[i + 4:i + 8])[0]

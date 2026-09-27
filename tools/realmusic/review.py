@@ -1,7 +1,4 @@
-"""Listen back with a click on every tap, fix them, save a reviewed copy.
-
-    python tools/realmusic/review.py <song-id>
-"""
+"""Listen back with a click on every tap, fix them, save a reviewed copy."""
 from __future__ import annotations
 
 import sys

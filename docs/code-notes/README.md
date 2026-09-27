@@ -1,0 +1,83 @@
+# Code notes
+
+spektr's source used to carry long comments and docstrings. It was built in
+debugging sessions with AI, where those comments served as in-depth, compact
+descriptions of what each part does and why. They were moved here in 0.6.5 so
+the code stays lean; each function keeps a one-line docstring.
+
+One page per source file, grouped by function or class. Line numbers are
+where the note sat when it was moved.
+
+| Source file | Note lines |
+|---|---|
+| [`android/app/src/main/python/spektr_android.py`](android/app/src/main/python/spektr_android.md) | 311 |
+| [`packaging/entry.py`](packaging/entry.md) | 12 |
+| [`packaging/make_icon.py`](packaging/make_icon.md) | 48 |
+| [`spektr_audio/__init__.py`](spektr_audio/__init__.md) | 7 |
+| [`spektr_audio/api.py`](spektr_audio/api.md) | 33 |
+| [`spektr_audio/app.py`](spektr_audio/app.md) | 10 |
+| [`spektr_audio/audio/accent.py`](spektr_audio/audio/accent.md) | 48 |
+| [`spektr_audio/audio/analysis.py`](spektr_audio/audio/analysis.md) | 949 |
+| [`spektr_audio/audio/bars.py`](spektr_audio/audio/bars.md) | 150 |
+| [`spektr_audio/audio/capture.py`](spektr_audio/audio/capture.md) | 271 |
+| [`spektr_audio/audio/chroma.py`](spektr_audio/audio/chroma.md) | 40 |
+| [`spektr_audio/audio/drums.py`](spektr_audio/audio/drums.md) | 70 |
+| [`spektr_audio/audio/key.py`](spektr_audio/audio/key.md) | 125 |
+| [`spektr_audio/audio/rates.py`](spektr_audio/audio/rates.md) | 19 |
+| [`spektr_audio/audio/sections.py`](spektr_audio/audio/sections.md) | 102 |
+| [`spektr_audio/bluenoise.py`](spektr_audio/bluenoise.md) | 40 |
+| [`spektr_audio/catalog.py`](spektr_audio/catalog.md) | 9 |
+| [`spektr_audio/cli.py`](spektr_audio/cli.md) | 51 |
+| [`spektr_audio/config.py`](spektr_audio/config.md) | 174 |
+| [`spektr_audio/dissolve.py`](spektr_audio/dissolve.md) | 415 |
+| [`spektr_audio/loadouts.py`](spektr_audio/loadouts.md) | 29 |
+| [`spektr_audio/modes/__init__.py`](spektr_audio/modes/__init__.md) | 243 |
+| [`spektr_audio/modes/_shared.py`](spektr_audio/modes/_shared.md) | 104 |
+| [`spektr_audio/modes/cosmos.py`](spektr_audio/modes/cosmos.md) | 604 |
+| [`spektr_audio/modes/field_chladni.py`](spektr_audio/modes/field_chladni.md) | 313 |
+| [`spektr_audio/modes/field_dither.py`](spektr_audio/modes/field_dither.md) | 136 |
+| [`spektr_audio/modes/field_hearts.py`](spektr_audio/modes/field_hearts.md) | 392 |
+| [`spektr_audio/modes/field_kaleidoscope.py`](spektr_audio/modes/field_kaleidoscope.md) | 427 |
+| [`spektr_audio/modes/field_meters.py`](spektr_audio/modes/field_meters.md) | 30 |
+| [`spektr_audio/modes/field_spectral.py`](spektr_audio/modes/field_spectral.md) | 80 |
+| [`spektr_audio/modes/fields.py`](spektr_audio/modes/fields.md) | 5 |
+| [`spektr_audio/modes/halftone.py`](spektr_audio/modes/halftone.md) | 491 |
+| [`spektr_audio/modes/jp.py`](spektr_audio/modes/jp.md) | 348 |
+| [`spektr_audio/modes/jp_music.py`](spektr_audio/modes/jp_music.md) | 149 |
+| [`spektr_audio/modes/lofi.py`](spektr_audio/modes/lofi.md) | 282 |
+| [`spektr_audio/modes/maelstrom.py`](spektr_audio/modes/maelstrom.md) | 100 |
+| [`spektr_audio/modes/particles.py`](spektr_audio/modes/particles.md) | 770 |
+| [`spektr_audio/modes/scenes.py`](spektr_audio/modes/scenes.md) | 479 |
+| [`spektr_audio/modes/scope.py`](spektr_audio/modes/scope.md) | 177 |
+| [`spektr_audio/modes/spectrum.py`](spektr_audio/modes/spectrum.md) | 26 |
+| [`spektr_audio/modes/terrain.py`](spektr_audio/modes/terrain.md) | 101 |
+| [`spektr_audio/modes/wild.py`](spektr_audio/modes/wild.md) | 98 |
+| [`spektr_audio/motion.py`](spektr_audio/motion.md) | 81 |
+| [`spektr_audio/platform/display.py`](spektr_audio/platform/display.md) | 43 |
+| [`spektr_audio/platform/linux.py`](spektr_audio/platform/linux.md) | 11 |
+| [`spektr_audio/platform/macos.py`](spektr_audio/platform/macos.md) | 12 |
+| [`spektr_audio/platform/nowplaying.py`](spektr_audio/platform/nowplaying.md) | 28 |
+| [`spektr_audio/platform/windows.py`](spektr_audio/platform/windows.md) | 11 |
+| [`spektr_audio/plugins.py`](spektr_audio/plugins.md) | 59 |
+| [`spektr_audio/render/__init__.py`](spektr_audio/render/__init__.md) | 4 |
+| [`spektr_audio/render/direct.py`](spektr_audio/render/direct.md) | 63 |
+| [`spektr_audio/render/palette.py`](spektr_audio/render/palette.md) | 321 |
+| [`spektr_audio/render/render.py`](spektr_audio/render/render.md) | 505 |
+| [`spektr_audio/ui/app.py`](spektr_audio/ui/app.md) | 321 |
+| [`spektr_audio/ui/pickers.py`](spektr_audio/ui/pickers.md) | 219 |
+| [`spektr_audio/ui/settings.py`](spektr_audio/ui/settings.md) | 42 |
+| [`spektr_audio/ui/warm.py`](spektr_audio/ui/warm.md) | 42 |
+| [`spektr_audio/ui/widget.py`](spektr_audio/ui/widget.md) | 446 |
+| [`spektr_audio/visualizer.py`](spektr_audio/visualizer.md) | 9 |
+| [`tools/build_catalog.py`](tools/build_catalog.md) | 19 |
+| [`tools/realmusic/__init__.py`](tools/realmusic/__init__.md) | 5 |
+| [`tools/realmusic/clock.py`](tools/realmusic/clock.md) | 7 |
+| [`tools/realmusic/datasets.py`](tools/realmusic/datasets.md) | 2 |
+| [`tools/realmusic/import_dataset.py`](tools/realmusic/import_dataset.md) | 8 |
+| [`tools/realmusic/metrics.py`](tools/realmusic/metrics.md) | 4 |
+| [`tools/realmusic/record.py`](tools/realmusic/record.md) | 10 |
+| [`tools/realmusic/replay.py`](tools/realmusic/replay.md) | 5 |
+| [`tools/realmusic/review.py`](tools/realmusic/review.md) | 3 |
+| [`tools/realmusic/run.py`](tools/realmusic/run.md) | 4 |
+| [`tools/realmusic/score.py`](tools/realmusic/score.md) | 5 |
+| [`tools/realmusic/taps.py`](tools/realmusic/taps.md) | 5 |

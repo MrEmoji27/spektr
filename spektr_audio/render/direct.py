@@ -1,26 +1,4 @@
-"""Writing the picture straight to the terminal.
-
-Textual is a widget framework: every frame it composes the screen, pushes each
-line of our strips through the styles cache, and re-encodes the result for the
-terminal. Measured at 200x50 on ``Bars``, that is about a fifth of a core for a
-picture that changes every frame — ``Compositor.render_update`` 19% of the wall
-and the styles cache inside it 11% — against well under one percent for
-encoding the same cells ourselves. The visualiser is one full-screen widget
-whose every line is dirty every frame, so none of that machinery has anything
-to reuse; it is pure overhead on the way to the same bytes.
-
-This is the encoder that replaces it while the picture is the only thing on
-screen. It keeps the cells the strips would have held, diffs them against the
-last frame, and writes only the runs that changed, in a synchronized-output
-bracket. What it draws is the same picture ``make_strips`` would have handed
-Textual — the same packed colour key, the same glyphs, the same rule for a
-cleared background (see :func:`_pack`) — which a test pins cell for cell.
-
-It is deliberately not a terminal abstraction: no cursor bookkeeping, no
-scrolling, no input, nothing but "these cells, please". Anything else on screen
-— a picker, a settings panel, a notification — is Textual's, and the widget
-hands the screen back for as long as one is up.
-"""
+"""Writing the picture straight to the terminal."""
 from __future__ import annotations
 
 import numpy as np
@@ -28,21 +6,13 @@ import numpy as np
 from .palette import RAMP_STEPS
 from .render import SPACE
 
-#: Every codepoint a mode can draw is below this, so a cell's glyph rides in
-#: the low bits of its key without ever colliding with another cell's colour.
 GLYPH = 0x110000
 
-#: Nothing is a real background, and None is a background of the terminal's:
-#: the two have to be told apart in a cache that outlives a frame.
 UNSET = object()
 
-#: Reset, then name the foreground; the pair form names the background too. A
-#: cleared cell names no background of its own — the terminal's own shows
-#: through — so it resets that instead of leaving the last one in place.
 FG = "\x1b[0;38;2;{};{};{}m"
 PAIR = "\x1b[0;38;2;{};{};{};48;2;{};{};{}m"
 CLEARED = "\x1b[0;49;38;2;{};{};{}m"
-#: Cursor to a cell, 1-based: rows first, as every terminal wants it.
 MOVE = "\x1b[{};{}H"
 
 
@@ -52,12 +22,7 @@ def _rgb(hexes: list[str], i: int) -> tuple[int, int, int]:
 
 
 def _pack(codes, cidx, bidx, palette, clear):
-    """The per-cell colour key, and the glyphs, exactly as ``make_strips``.
-
-    Returns ``(key, base, pair, glyphs)``: ``key`` is the packed colour index —
-    ``fg * base + bg``, or just ``fg`` when a frame carries one colour — and
-    ``pair`` says whether a background was packed in at all.
-    """
+    """The per-cell colour key, and the glyphs, exactly as ``make_strips``."""
     base = RAMP_STEPS
     if bidx is None:
         return cidx.astype(np.int32, copy=False), base, False, codes
@@ -72,11 +37,7 @@ def _pack(codes, cidx, bidx, palette, clear):
 
 
 class Screen:
-    """One widget's worth of cells, diffed frame to frame.
-
-    ``frame`` returns the escapes for the cells that changed since the last
-    call, or ``""`` when nothing did.
-    """
+    """One widget's worth of cells, diffed frame to frame."""
 
     __slots__ = ("_base", "_bg", "_keys", "_pair", "_sgr", "cols", "rows", "x", "y")
 
@@ -89,22 +50,13 @@ class Screen:
         self._bg = UNSET
 
     def place(self, cols: int, rows: int, x: int = 0, y: int = 0) -> None:
-        """Where the widget's cells are, in screen coordinates.
-
-        A move or a resize invalidates the buffer: the cells that were on
-        screen are not the cells this widget is about to draw.
-        """
+        """Where the widget's cells are, in screen coordinates."""
         if (cols, rows, x, y) != (self.cols, self.rows, self.x, self.y):
             self.forget()
         self.cols, self.rows, self.x, self.y = cols, rows, x, y
 
     def forget(self) -> None:
-        """Draw everything next frame.
-
-        For anything that puts something else over these cells — a resize, a
-        panel, Textual repainting for its own reasons — and for a palette whose
-        colours moved, which the keys alone cannot see.
-        """
+        """Draw everything next frame."""
         self._keys = None
         self._sgr.clear()
         self._bg = UNSET
@@ -119,15 +71,12 @@ class Screen:
             self.place(w, h, self.x, self.y)
         key, base, pair, glyphs = _pack(codes, cidx, bidx, palette, clear)
         if (base, pair) != (self._base, self._pair):
-            # A different packing (a frame that carries a background meeting
-            # one that does not): the cached escapes are keyed the old way.
             self._sgr.clear()
             self._base, self._pair = base, pair
         text = glyphs.astype("<u4", copy=False).tobytes().decode(
             "utf-32-le", errors="replace"
         )
         if len(text) != h * w:
-            # Not one glyph a cell, so there is no column mapping to trust.
             self.forget()
             return ""
         cells = key.astype(np.int64) * GLYPH + glyphs
@@ -145,12 +94,6 @@ class Screen:
             first = np.argmax(sub, axis=1)
             last = w - np.argmax(sub[:, ::-1], axis=1)
 
-        # Every run in every changed row, found in one pass rather than a
-        # Python loop per row: a run starts at the first changed cell of its
-        # row and wherever the colour changes after it, and ends where the
-        # next one starts or at the row's last changed cell. Per-row work was
-        # most of the frame on a many-coloured mode -- Ember spent four times
-        # as long here as drawing itself.
         k = key[ys]
         cols = np.arange(w)
         inside = (cols[None, :] >= first[:, None]) & (cols[None, :] < last[:, None])
@@ -196,13 +139,7 @@ class Screen:
         return seq
 
     def _theme_bg(self, palette):
-        """The background a style with no colour of its own carries.
-
-        The palette hands its foreground styles the theme's own background, so
-        that a cell which names no colour still lands on the theme rather than
-        on whatever the terminal is set to. With a transparent theme it names
-        none, and then so does this.
-        """
+        """The background a style with no colour of its own carries."""
         if self._bg is UNSET:
             colour = palette.styles[0].bgcolor
             self._bg = (

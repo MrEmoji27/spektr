@@ -1,8 +1,4 @@
-"""Metric functions. Pure: sorted times in seconds in, numbers out.
-
-A capability with no reference returns None, which the report shows as
-"no labels" rather than as a zero.
-"""
+"""Metric functions."""
 from __future__ import annotations
 
 import numpy as np

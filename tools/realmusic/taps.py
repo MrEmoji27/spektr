@@ -1,9 +1,4 @@
-"""Taps as recorded, and the reviewed copy the scorer trusts.
-
-Raw taps are never edited. A review is a separate list whose items remember
-the raw time they came from, plus spans marked ambiguous, which the scorer
-leaves out.
-"""
+"""Taps as recorded, and the reviewed copy the scorer trusts."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass

@@ -1,9 +1,4 @@
-"""Replay every labelled song at live speed and score it.
-
-    python tools/realmusic/score.py [--songs a b] [--holdout "reason"]
-
-Holdout songs are left out unless --holdout gives a reason, which is logged.
-"""
+"""Replay every labelled song at live speed and score it."""
 from __future__ import annotations
 
 import argparse

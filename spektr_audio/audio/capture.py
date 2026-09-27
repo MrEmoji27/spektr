@@ -1,21 +1,4 @@
-"""System audio capture into a ring buffer.
-
-Two changes from the original design, both of which matter downstream:
-
-1. **Stereo is preserved.** The old callback did ``indata.mean(axis=1)`` and
-   threw away the channel difference before anything could use it. Half the
-   information in a stereo mix was being discarded at the door; the goniometer
-   and stereo meters need it.
-
-2. **A ring buffer instead of a single slot.** The old callback overwrote
-   ``_fft_buf`` unconditionally, so any block that arrived between two renders
-   was lost, and any render that arrived between two blocks re-analysed stale
-   samples. With a ring the analyser reads on its own clock and can overlap
-   windows, which is where the smoothness comes from.
-
-The device probing logic is kept close to the original — it was tuned against
-real WASAPI quirks and the fallback order earns its keep.
-"""
+"""System audio capture into a ring buffer."""
 
 from __future__ import annotations
 
@@ -28,15 +11,11 @@ from typing import Callable, NamedTuple, Optional
 
 import numpy as np
 
-BLOCK = 256          # callback granularity; small, so the ring stays current
+BLOCK = 256
 RING_SECONDS = 1.0
 
-#: How many recent pushes the ring buffer remembers the arrival time of: a
-#: few seconds at any block size. The real-music scorer maps its taps and the
-#: analyser's frames onto the recording's sample clock through this log.
 PUSH_LOG = 4096
 
-#: HRESULTs worth translating, because "Error 0x800401f0" tells you nothing.
 _HRESULTS = {
     0x800401F0: "CO_E_NOTINITIALIZED — COM was not initialised on this thread",
     0x80070005: "E_ACCESSDENIED — microphone/app permission is blocked in Windows privacy settings",
@@ -49,28 +28,11 @@ _HRESULTS = {
 
 
 def load_soundcard():
-    """Import ``soundcard``, with the shutdown crash patched out.
-
-    soundcard's ``_COMLibrary`` sets ``self.com_loaded`` inside a ``try`` in
-    ``__init__`` and reads it in ``__del__``. When the attribute never gets set
-    — a failed construction, or an instance dict already torn down at
-    interpreter exit — the destructor raises, and Python prints
-
-        Exception ignored in: <function _COMLibrary.__del__ ...>
-        AttributeError: '_COMLibrary' object has no attribute 'com_loaded'
-
-    as spektr closes. Harmless, but it is the last thing a user sees, and in
-    the frozen exe it looks exactly like a crash on exit.
-
-    A class-level default fixes it at the source rather than hiding the
-    message, and the fallback value is the correct one: if the flag is missing,
-    this object never initialised COM, so the destructor must not uninitialise
-    it. Guarded so a future soundcard that has already fixed this is untouched.
-    """
+    """Import ``soundcard``, with the shutdown crash patched out."""
     import soundcard as sc
 
     try:
-        from soundcard import mediafoundation as _mf  # Windows only
+        from soundcard import mediafoundation as _mf
 
         if not hasattr(_mf._COMLibrary, "com_loaded"):
             _mf._COMLibrary.com_loaded = False
@@ -80,18 +42,7 @@ def load_soundcard():
 
 
 def install_shutdown_filter() -> None:
-    """Swallow destructor noise from the audio libraries at interpreter exit.
-
-    ``__del__`` failures are routed to :func:`sys.unraisablehook`, which prints
-    them and carries on. During shutdown, module globals are already being set
-    to None, so any destructor that touches one can raise through no fault of
-    its own — soundcard has several. Nothing in this class of error can be
-    acted on, and the process is going away regardless.
-
-    Deliberately narrow: only unraisables raised from inside the audio
-    libraries' own destructors are dropped, and everything else is handed to
-    whichever hook was installed before. A blanket hook would hide real bugs.
-    """
+    """Swallow destructor noise from the audio libraries at interpreter exit."""
     previous = sys.unraisablehook
 
     def hook(unraisable):
@@ -105,7 +56,7 @@ def install_shutdown_filter() -> None:
 
 
 def _pkg_version(module, name: str) -> str:
-    """Version of an installed package. soundcard has no ``__version__``."""
+    """Version of an installed package."""
     v = getattr(module, "__version__", None)
     if v:
         return str(v)
@@ -127,25 +78,16 @@ def explain_hresult(exc: BaseException) -> str:
 
 
 def _com_init() -> bool:
-    """Give the calling thread a COM apartment. Returns True if we made one.
-
-    COM apartments are per-thread, and ``soundcard`` initialises COM once at
-    import time — on whatever thread imported it. A recorder opened from any
-    other thread fails with CO_E_NOTINITIALIZED (0x800401F0), which is exactly
-    what happens when the capture pump runs in its own thread. So it has to be
-    done here.
-    """
+    """Give the calling thread a COM apartment."""
     if os.name != "nt":
         return False
     try:
         import ctypes
 
-        COINIT_MULTITHREADED = 0x0      # matches what soundcard itself uses
+        COINIT_MULTITHREADED = 0x0
         hr = ctypes.windll.ole32.CoInitializeEx(None, COINIT_MULTITHREADED) & 0xFFFFFFFF
-        if hr in (0x0, 0x1):            # S_OK, S_FALSE (already initialised)
+        if hr in (0x0, 0x1):
             return True
-        # RPC_E_CHANGED_MODE: this thread is already in a different apartment,
-        # which is fine — we just must not uninitialise it on the way out.
         return False
     except Exception:  # noqa: BLE001
         return False
@@ -163,22 +105,7 @@ def _com_uninit() -> None:
 
 
 def default_tap(notes: "list[str] | None" = None) -> "Optional[Source]":
-    """Loopback of whatever the OS currently calls the default output.
-
-    This is cava's model, and it is the whole selection strategy: ask the
-    system which device is playing and record that one. cava's PulseAudio
-    input takes the default sink's monitor; its Windows capture takes the
-    default render endpoint. Neither auditions devices looking for signal.
-
-    The previous approach here enumerated every loopback endpoint and sorted
-    the one whose ``name`` equalled ``default_speaker().name`` to the front.
-    That comparison is fragile — WASAPI reports endpoint names that do not
-    always match the render device's name character for character, and when it
-    misses, the "default" ends up being whichever endpoint enumerated first,
-    which on a laptop with HDMI attached is routinely a device that never
-    plays anything. ``get_microphone`` does soundcard's own id resolution
-    instead, which is the documented way to ask this question.
-    """
+    """Loopback of whatever the OS currently calls the default output."""
     try:
         sc = load_soundcard()
         speaker = sc.default_speaker()
@@ -199,22 +126,15 @@ def default_tap(notes: "list[str] | None" = None) -> "Optional[Source]":
 
 
 class Source(NamedTuple):
-    """One candidate capture device.
-
-    ``kind`` matters more than it looks. A loopback tap that is silent is
-    reporting the truth — the speakers are not playing anything — whereas a
-    microphone always has *something* on it. Treating "carries signal" as the
-    only selection criterion picks the microphone every time spektr is launched
-    while nothing is playing, and then cheerfully visualises the room.
-    """
+    """One candidate capture device."""
 
     device: object
     samplerate: int
     channels: int
     extra: object
     label: str
-    kind: str            # "loopback" | "monitor" | "mic"
-    backend: str = "sd"  # "sd" = sounddevice/PortAudio, "sc" = soundcard/WASAPI
+    kind: str
+    backend: str = "sd"
 
     @property
     def is_tap(self) -> bool:
@@ -223,20 +143,7 @@ class Source(NamedTuple):
 
 
 class _LoopbackStream:
-    """A soundcard loopback recorder, pumped into the ring by its own thread.
-
-    Why a second audio library at all: **PortAudio cannot do WASAPI loopback**,
-    and neither can sounddevice on top of it. ``WasapiSettings`` exposes only
-    ``exclusive``, ``auto_convert`` and ``explicit_sample_format`` — there has
-    never been a ``loopback`` argument, and PortAudio has no such flag to wrap.
-    An earlier version of this file assumed otherwise and reported "sounddevice
-    too old", which sent people chasing an upgrade that could not help.
-
-    ``soundcard`` talks to WASAPI directly and sets AUDCLNT_STREAMFLAGS_LOOPBACK
-    itself, so it captures whatever an output endpoint is playing. It records
-    by blocking rather than by callback, which suits us fine — the ring buffer
-    already decouples capture from analysis.
-    """
+    """A soundcard loopback recorder, pumped into the ring by its own thread."""
 
     def __init__(self, mic, samplerate: int, channels: int, blocksize: int, ring: "RingBuffer"):
         self._mic = mic
@@ -246,19 +153,16 @@ class _LoopbackStream:
         self._ring = ring
         self._running = True
         self.error: BaseException | None = None
-        #: frames handed to the ring, and whether the recorder ever opened
         self.pushed = 0
         self.opened = False
         self._ready = threading.Event()
         self._thread = threading.Thread(target=self._pump, daemon=True)
         self._thread.start()
-        # surface an open failure to the caller rather than in a dead thread
         self._ready.wait(timeout=5.0)
         if self.error is not None:
             raise self.error
 
     def _pump(self) -> None:
-        # must happen on *this* thread, before touching the recorder
         mine = _com_init()
         try:
             with self._mic.recorder(
@@ -269,10 +173,6 @@ class _LoopbackStream:
                 while self._running:
                     data = rec.record(numframes=self._bs)
                     if data is not None and len(data):
-                        # Counted so a stream that opens cleanly but never
-                        # delivers can be told apart from one that failed to
-                        # open. On WASAPI loopback those look identical from
-                        # the outside and have completely different causes.
                         self.pushed += len(data)
                         self._ring.push(np.asarray(data, dtype=np.float32))
         except Exception as exc:  # noqa: BLE001
@@ -302,10 +202,7 @@ class RingBuffer:
         self._w = 0
         self._written = 0
         self._lock = threading.Lock()
-        #: Set by every push, for :meth:`wait`.
         self._fresh = threading.Event()
-        #: (samples written after the push, monotonic time of the push), for
-        #: mapping the monotonic clock onto the stream's own sample clock.
         self._pushes: deque = deque(maxlen=PUSH_LOG)
 
     @property
@@ -325,7 +222,7 @@ class RingBuffer:
             return list(self._pushes)
 
     def push(self, block: np.ndarray) -> None:
-        """block: (n,) mono or (n, ch). Mono is duplicated across L/R."""
+        """block: (n,) mono or (n, ch)."""
         if block.ndim == 1:
             block = block[:, None]
         if block.shape[1] == 1:
@@ -337,12 +234,6 @@ class RingBuffer:
         if n == 0:
             return
         if not np.isfinite(block).all():
-            # A non-finite sample from the device would flow straight into
-            # the FFT, the springs and the scope trace, and because nothing
-            # downstream raises on it, the display would stay NaN forever —
-            # the widget's mode quarantine never sees it because nothing
-            # raised. Every capture backend funnels through this one method,
-            # so zeroing here is the single guard point.
             block = np.where(np.isfinite(block), block, 0.0)
         if n >= self._cap:
             block = block[-self._cap :]
@@ -362,14 +253,7 @@ class RingBuffer:
         self._fresh.set()
 
     def wait(self, timeout: float) -> None:
-        """Sleep until the next :meth:`push`, or ``timeout`` seconds.
-
-        For a consumer that would otherwise poll :attr:`written`. The analyser
-        used to, every millisecond -- a thousand wakeups a second, in silence
-        as much as in music, each one costing a little and all of them keeping
-        the processor out of its idle states. A caller must still check
-        :attr:`written` after waking: this says something arrived, not how much.
-        """
+        """Sleep until the next :meth:`push`, or ``timeout`` seconds."""
         self._fresh.wait(timeout)
         self._fresh.clear()
 
@@ -378,15 +262,7 @@ class RingBuffer:
         return self.window(n, self._written)
 
     def window(self, n: int, end: int) -> Optional[np.ndarray]:
-        """``n`` frames ending at absolute frame index ``end`` (exclusive).
-
-        ``end`` counts frames since capture started, on the same scale as
-        :attr:`written`, so a consumer that drains the ring on its own
-        schedule can read the window ending at exactly the hop it has already
-        claimed rather than only ever the newest one. Returns None when those
-        frames have not been written yet, or have already wrapped out of the
-        ring.
-        """
+        """``n`` frames ending at absolute frame index ``end`` (exclusive)."""
         n = min(int(n), self._cap)
         with self._lock:
             if end < n or end > self._written:
@@ -416,47 +292,17 @@ class Capture:
         self._forced = device
         self._allow_mic = allow_mic
         self._on_status = on_status
-        #: True when we ended up on a microphone rather than an output tap
         self.on_mic = False
         self._stream = None
         self._running = False
-        #: how many sources to step past — bumped by `d`
         self._skip = 0
-        #: sources that would not open, with the reason. Shown in the status
-        #: when we end up somewhere other than a loopback tap.
         self._skipped: list[str] = []
-        #: candidates resolved by start(); None means "not enumerated yet"
         self._cands: "list[Source] | None" = None
-        #: why enumeration produced what it did — surfaced by --monitor
         self.notes: list[str] = []
         self._thread: threading.Thread | None = None
-        #: Bumped by every ``start()``. ``_reopen`` flips ``_running`` back to
-        #: True the moment the new thread starts, so an old thread's settle
-        #: loop that only watches ``_running`` never sees the gap and stays
-        #: alive forever — each press of `d` leaked another thread. Loops in
-        #: the capture thread remember the session they belong to and stop
-        #: when it changes.
         self._session = 0
 
-    # ── lifecycle ──
     def start(self) -> None:
-        # Enumerate here, on the caller's thread, rather than inside the
-        # capture thread.
-        #
-        # This is not a style preference. Device discovery goes through COM,
-        # and on at least one real machine ``soundcard`` returns *no loopback
-        # endpoints at all* when it is first imported and queried from a
-        # freshly created MTA thread, while the identical call from the thread
-        # that started the process returns three. ``--diagnose`` enumerated
-        # from the main thread and saw everything; the app enumerated from its
-        # capture thread, silently got an empty list, and fell through to
-        # Stereo Mix — which is muted by default on Realtek hardware, so the
-        # display sat flat with no error anywhere.
-        #
-        # Opening still happens on the capture/pump thread, exactly as before.
-        # Only the question "what devices exist" moves, and that is the call
-        # we know works, because it is the one --diagnose has been making all
-        # along.
         try:
             self._cands = self.candidates()
         except Exception as exc:  # noqa: BLE001
@@ -478,12 +324,7 @@ class Capture:
         self._reopen()
 
     def reset_source(self) -> None:
-        """Forget manual picks and go back to the OS default output.
-
-        `d` is sticky for the rest of the session, which is right — a manual
-        choice should not be silently undone — but there has to be a way back,
-        otherwise cycling past the device you wanted means restarting spektr.
-        """
+        """Forget manual picks and go back to the OS default output."""
         self._skip = 0
         self._reopen()
 
@@ -510,7 +351,6 @@ class Capture:
             except Exception:
                 pass
 
-    # ── device discovery ──
     def candidates(self) -> "list[Source]":
         """Ordered capture candidates, output taps first."""
         import sounddevice as sd
@@ -536,23 +376,11 @@ class Capture:
             )
             return out
 
-        # 1. WASAPI output endpoints, default first — loopback hears the speakers.
-        #
-        # Everything here is reported into self.notes rather than swallowed. An
-        # earlier version wrapped this whole block in one try/except, so a single
-        # unsupported endpoint — or a sounddevice too old for loopback — silently
-        # discarded *every* loopback candidate and left spektr quietly falling
-        # back to Stereo Mix. The failure was invisible because the explanation
-        # went to a status line that the next message immediately overwrote.
         self.notes = []
 
-        # ── 1a. soundcard: the only path that actually does WASAPI loopback ──
         try:
             sc = load_soundcard()
 
-            # The default output's own loopback, resolved the way soundcard
-            # documents it. See default_tap() for why this is not the same as
-            # picking the endpoint whose name matches the default speaker's.
             default_src = default_tap(self.notes)
             if default_src is not None:
                 out.append(default_src)
@@ -565,7 +393,7 @@ class Capture:
             default_name = default_src.label.split(": ", 1)[-1] if default_src else None
             for m in loops:
                 if default_name and m.name == default_name:
-                    continue          # already first in the list
+                    continue
                 out.append(
                     Source(
                         m, 48000, max(1, min(2, int(getattr(m, "channels", 2) or 2))),
@@ -580,13 +408,10 @@ class Capture:
         except Exception as exc:  # noqa: BLE001
             self.notes.append(f"soundcard loopback unavailable: {explain_hresult(exc)}")
 
-        # ── 1b. sounddevice/PortAudio loopback, if it ever gains support ──
         loopback_settings = None
         try:
             loopback_settings = sd.WasapiSettings(loopback=True)
         except TypeError:
-            # Expected on every sounddevice released so far. Not a version
-            # problem — PortAudio has no loopback flag to expose at all.
             pass
         except Exception:  # noqa: BLE001
             pass
@@ -609,7 +434,6 @@ class Capture:
                     devs = [default] + [d for d in devs if d != default]
 
                 for dev in devs:
-                    # per device: one awkward endpoint must not cost us the rest
                     try:
                         info = sd.query_devices(dev)
                         if info["max_output_channels"] < 1 or dev in seen:
@@ -635,7 +459,6 @@ class Capture:
                 "capture path on Windows, so something above needs fixing."
             )
 
-        # 2. monitor-style inputs (Stereo Mix, BlackHole, PulseAudio monitor)
         try:
             for i, d in enumerate(sd.query_devices()):
                 name = d["name"].lower()
@@ -659,8 +482,6 @@ class Capture:
         except Exception:
             pass
 
-        # 3. the microphone. Last resort only — see the note on Source.kind.
-        #    Never selected automatically while any output tap is available.
         out.append(Source(None, 48000, 1, None, "microphone (NOT system audio)", "mic"))
         return out
 
@@ -678,8 +499,6 @@ class Capture:
         def callback(indata, frames, t, status):
             self.ring.push(np.asarray(indata, dtype=np.float32))
 
-        # a loopback endpoint only yields audio at the rate windows is actually
-        # running it at, which is often not the rate it reports
         rates = [sr] + [r for r in (48000, 44100, 96000) if r != sr]
         chans = [ch] + [c for c in (2, 1) if c != ch]
         last = None
@@ -703,8 +522,6 @@ class Capture:
         raise last
 
     def _run(self) -> None:
-        # The capture thread enumerates devices as well as opening them, and
-        # both go through COM. Give this thread an apartment for its lifetime.
         mine = _com_init()
         session = self._session
         try:
@@ -718,39 +535,21 @@ class Capture:
         self._skipped = []
 
         try:
-            # Enumerated in start(), on the thread that asked us to run — see
-            # the note there. Only re-enumerate if that could not be done.
             cands = self._cands if self._cands is not None else self.candidates()
         except (ImportError, OSError) as exc:
-            # a missing library used to kill this thread silently, leaving the
-            # status stuck on "starting capture…" forever
             self._say(backend_help(exc).splitlines()[0])
             return
         except Exception as exc:  # noqa: BLE001
             self._say(f"could not enumerate audio devices: {exc}")
             return
 
-        # Take the first source that opens, and stay on it.
-        #
-        # This used to audition: open each tap, measure 2.5 seconds of signal,
-        # and rotate onward if it was quiet, re-sweeping every few seconds
-        # forever. The reasoning was that a silent tap might be the wrong tap.
-        # In practice it is the wrong strategy, for the same reason cava does
-        # not do it: *silence on the default output is the correct answer* when
-        # nothing is playing, and auditioning cannot tell that apart from a bad
-        # device. What it did instead was wander onto whatever endpoint
-        # happened to enumerate first — an idle HDMI output, typically — and
-        # then keep reopening devices, so pressing play produced nothing.
-        #
-        # The system already knows which device is playing. Ask it, take that,
-        # hold it. `d` cycles manually when you want something else.
         taps = [c for c in cands if c.is_tap]
         mics = [c for c in cands if not c.is_tap]
         manual = self._skip > 0
 
         order = list(taps)
         if manual or self._allow_mic:
-            order += mics              # an explicit request may reach the mic
+            order += mics
         if order:
             skip = self._skip % len(order)
             order = order[skip:] + order[:skip]
@@ -761,11 +560,6 @@ class Capture:
             try:
                 self._stream = self._open_source(src)
             except Exception as exc:
-                # Not swallowed. Falling past the device the OS says is playing
-                # is the single most confusing thing this class can do, and the
-                # reason has to travel with the result — it used to be reported
-                # only if *every* source failed, so landing on Stereo Mix said
-                # nothing at all about the three loopbacks that came first.
                 last_err = f"{src.label} -> {explain_hresult(exc)}"
                 self._skipped.append(last_err)
                 continue
@@ -777,8 +571,6 @@ class Capture:
         if not self._running or session != self._session:
             return
 
-        # No output tap could be opened at all — the only case where a
-        # microphone is a reasonable automatic choice, and it needs saying.
         for src in mics:
             if not self._running or session != self._session:
                 return
@@ -794,26 +586,10 @@ class Capture:
         self._say(f"no audio source. last error: {last_err}")
 
     def _settle(self, src: Source, session: int) -> None:
-        """Hold the chosen source open until asked to stop.
-
-        The status line still distinguishes "audio is arriving" from "nothing
-        is playing", because that is the first question anyone asks when the
-        display is flat. It just never acts on it — reporting silence and
-        switching device in response to silence are very different things, and
-        only the first one is useful.
-
-        ``session`` is the start() generation this thread belongs to. The loop
-        stops on either stop() or a new start() (``_reopen`` from `d`), so a
-        superseded thread cannot outlive its session.
-        """
+        """Hold the chosen source open until asked to stop."""
         self.label = src.label
         self.on_mic = src.kind == "mic"
 
-        # Anything we had to skip to get here is part of the answer to "why is
-        # it listening to *that*?", so it goes in the status rather than into a
-        # note nobody reads. So is the fact that *you* chose it: `d` is sticky
-        # for the rest of the session, and a manual pick looks identical to a
-        # bad automatic one unless it says so.
         why = ""
         if self._skip > 0:
             why = "  |  manual pick {self._skip + 1} — press D for the default output"
@@ -827,10 +603,6 @@ class Capture:
 
         quiet_since = time.time()
         reported_quiet = False
-        # The status and the analyser must use the same statistic and the same
-        # threshold, or the status can say "listening" while the display is
-        # gated to silence. The analyser gates on RMS (8e-5); a peak test would
-        # pass on a signal whose RMS never clears that gate.
         from .analysis import GATE_RMS
 
         while self._running and session == self._session:
@@ -838,7 +610,7 @@ class Capture:
             if buf is not None:
                 rms = float(np.sqrt(np.mean(buf.mean(axis=1) ** 2)))
             else:
-                rms = 0.0            # a ring that has not been filled is quiet
+                rms = 0.0
             if rms > GATE_RMS:
                 quiet_since = time.time()
                 if reported_quiet and not self.on_mic:
@@ -850,8 +622,6 @@ class Capture:
             time.sleep(0.2)
 
 
-#: What to tell someone whose audio backend isn't usable. Both the TUI and
-#: ``--devices`` route through this, so the advice stays consistent.
 def backend_help(exc: BaseException) -> str:
     text = str(exc).lower()
     if isinstance(exc, ImportError):
@@ -869,13 +639,7 @@ def backend_help(exc: BaseException) -> str:
 
 
 def diagnose(seconds: float = 2.0) -> str:
-    """Open every candidate in turn and report what it actually delivers.
-
-    This answers the only question that matters when the display isn't moving:
-    is audio reaching spektr at all, from which device, and at what level. It
-    prints raw numbers rather than a verdict, because a level that looks wrong
-    against the gate is the whole diagnosis.
-    """
+    """Open every candidate in turn and report what it actually delivers."""
     from .analysis import Analyser
 
     cap = Capture()
@@ -900,9 +664,6 @@ def diagnose(seconds: float = 2.0) -> str:
             f"  soundcard        {_pkg_version(sc, 'SoundCard')}  "
             f"— {len(loops)} WASAPI loopback endpoint(s)"
         )
-        # This is now the entire selection rule, so it is the first thing to
-        # check when the display is flat: is the OS pointing at the device you
-        # are actually listening to?
         try:
             lines.append(f"  default output   {sc.default_speaker().name}")
         except Exception as exc:  # noqa: BLE001
@@ -1030,25 +791,7 @@ def diagnose(seconds: float = 2.0) -> str:
 
 
 def monitor(seconds: float = 12.0) -> str:
-    """Run the app's own capture path headlessly and report what arrives.
-
-    ``--diagnose`` opens each device from the main thread, one at a time, and
-    measures it. That answers "can this device deliver audio", which is not
-    the same question as "is the running application receiving any". When the
-    two disagree — a device that measures fine but a flat display — everything
-    interesting is in the gap between them, and nothing in the TUI shows it.
-
-    So this builds the same :class:`Capture`, on its own thread, exactly as the
-    widget does, attaches the same analyser, and prints the pipeline stage by
-    stage once a second:
-
-        frames   samples the capture backend handed to the ring
-        rms      level in the ring, which is what the analyser reads
-        gate     whether the noise gate is open
-        bars     peak band height, i.e. what would be drawn
-
-    Where the zeros start is the answer.
-    """
+    """Run the app's own capture path headlessly and report what arrives."""
     from .analysis import Analyser
 
     out = []
@@ -1062,9 +805,6 @@ def monitor(seconds: float = 12.0) -> str:
     cap.start()
     an.start()
 
-    # What the app is actually choosing between. When this disagrees with
-    # --diagnose, the disagreement *is* the bug — enumeration is not returning
-    # the same devices in both places.
     cands = cap._cands or []
     kinds = {}
     for c in cands:

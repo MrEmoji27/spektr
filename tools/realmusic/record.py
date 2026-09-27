@@ -1,9 +1,4 @@
-"""Record what is playing while you tap along.
-
-    python tools/realmusic/record.py <song-id> [--split tune|holdout]
-
-space beat · b bar start · s section (type a label, enter) · n note · q stop
-"""
+"""Record what is playing while you tap along."""
 from __future__ import annotations
 
 import sys
@@ -34,7 +29,7 @@ class Session:
 
     def _seconds(self, mono: float) -> float:
         log = self.ring.push_log()
-        if not log:                  # nothing has arrived yet: it is the start
+        if not log:
             return 0.0
         return ClockMap(log, self.rate, self.origin).seconds_at(mono)
 
@@ -46,9 +41,6 @@ class Session:
             if block is None:
                 block = np.zeros((0, 2), np.float32)
             if len(block) < n:
-                # Starved for longer than the ring holds: the oldest of it is
-                # gone (window keeps only the newest ring's worth). Silence in
-                # its place keeps the file on the sample clock the taps use.
                 gap = np.zeros((n - len(block), 2), np.float32)
                 block = np.concatenate([gap, block])
             self._wav.append(block)
@@ -93,7 +85,7 @@ def main() -> None:
 
     cap = Capture()
     cap.start()
-    time.sleep(1.0)                                   # let the device settle
+    time.sleep(1.0)
     session = Session(args.song_id, cap.ring, cap.samplerate)
     library.set_split(args.song_id, args.split)
     t_start = time.monotonic()

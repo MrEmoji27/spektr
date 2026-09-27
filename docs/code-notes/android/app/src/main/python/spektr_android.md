@@ -1,0 +1,495 @@
+# `android/app/src/main/python/spektr_android.py`
+
+Notes moved out of the code (see [the index](../../../../../README.md)). Grouped by where they sit.
+
+## `(module)`
+
+The Python half of the Android port: one object Kotlin talks to.
+
+Kotlin owns the audio and the view; everything between those two is the
+desktop engine running unmodified. This module is the only new Python in the
+port, and it exists to keep it that way — it adapts the engine's shape to a
+single call per frame rather than forking anything to suit Android.
+
+Three things it has to reconcile:
+
+**The analyser pulls, Kotlin pushes.** ``Analyser`` runs its own thread and
+reads from a ``RingBuffer`` whenever it likes. Android's ``AudioRecord`` hands
+us buffers on its own schedule instead. Both sides agree on the ring, so the
+adaptation is just ``push()`` here and the analyser thread on the other side,
+exactly as on desktop where the capture thread does the same job.
+
+**Modes may return two arrays or three.** A mode drawing through braille
+returns ``(codes, cidx)``; one drawing through the half-block ``▀`` trick
+returns ``(codes, cidx, bidx)`` and needs a background colour per cell too.
+The design document predates the third array and describes a two-array
+contract; packing only two would silently drop the background of every
+half-block mode, which is now several of the best-looking ones. So the wire
+format carries a plane count and Kotlin honours it.
+
+**One crossing per frame, not three.** Every JNI crossing costs, and the port's
+main measured risk is this boundary. Returning three Python lists would cross
+three times and convert each element; instead everything is packed into one
+``bytes`` that Kotlin wraps and reads directly.
+
+*Line 51, above `WIRE_VERSION = 3`:*
+
+Wire format version. Kotlin refuses a buffer it does not recognise rather
+than reading a stale layout as though it were current. v3 replaces v2's
+float *height* plane with the scene parameter block (``planes == 5``): the
+port no longer ships a picture for its 3D view, it ships the music. The
+glyph and index layouts are unchanged from v1.
+
+*Line 58, above `SCENES = ("Metaball", "Wormhole", "Monolith", "Lattice")`:*
+
+The scene family — raymarched solids the GLES view draws.
+
+Deliberately *not* spektr modes. A mode is a function from a Ctx to a grid
+of glyphs, and there is no grid of glyphs that is a raymarched metaball;
+pretending otherwise would mean writing a second, flat, worse version of
+each of these to satisfy a contract nothing needs them to keep. So the
+scene lives in the fragment shader and Python's whole job is to describe
+what the music is doing.
+
+That also makes them nearly free. The height-mapped view this replaces cost
+33 ms a frame on the tablet — a mode's worth of numpy, every frame, to
+build a picture the GPU then had to be told about. A scene frame is 160
+bytes and no numpy at all.
+
+*Line 74, above `SCENE_HEAD = 16`:*
+
+Scene parameter block: a fixed header of scalars, then the bands. Kotlin
+reads the same layout by index, so these two halves are one definition in
+two languages and have to move together.
+
+ 0 scene   1 t        2 energy   3 bass     4 mid      5 treble
+ 6 pulse   7 hardest  8 beat     9 tempo   10 flux    11 peak band
+12 tilt   13 hits    14 silent  15 —      16.. bands
+
+*Line 85, above `_PULSE_TAU = 0.28`:*
+
+How fast a hit fades out of a scene, in seconds. Long enough that a shape
+is still moving when the next beat lands at 120 bpm, short enough that it
+is not simply always on.
+
+*Line 90, above `_OLED_KNEE = 0.35`:*
+
+How much of the ramp's low end OLED mode fades into true black, as a
+fraction of the ramp. An OLED pixel showing #000000 is *off* — that is the
+whole point of the panel — and a theme whose darkest step is #1d2021 lights
+every cell of a mostly-dark picture to show something indistinguishable
+from black at arm's length. Fading the bottom third rather than only index
+0 is what makes the difference visible: the dim end is where nearly all the
+area of a dark mode lives.
+
+## `_blacken`
+
+Fade the bottom of a ramp to true black, in linear light.
+
+Linear rather than on the hex values: scaling sRGB bytes darkens the
+midtones far more than it darkens the bottom, so the ramp loses its shape
+instead of just losing its floor. The hues are untouched — this only takes
+light away, and only where the ramp was nearly black already.
+
+## `(module)`
+
+*Line 124, above `_HEADER = struct.Struct("<4sHHHH")   # magic, version, planes, w, h`:*
+
+``codes`` are Unicode codepoints and run past U+FFFF (braille sits at
+U+2800, the block elements lower), so the grid is int32 rather than a
+narrower type. ``cidx``/``bidx`` are ramp indices bounded by 64 (asserted in
+tests/bench.py), so a byte each is enough and keeps the buffer small.
+
+*Line 128, on `_HEADER = struct.Struct("<4sHHHH")`:*
+
+magic, version, planes, w, h
+
+## `Engine`
+
+One per app. Holds the ring, the analyser and the mode's scratch state.
+
+## `Engine.__init__`
+
+*Line 142, above `self._ring = RingBuffer(samplerate * 2)`:*
+
+Two seconds of stereo headroom. The analyser only ever asks for the
+most recent window, so this is slack against scheduler jitter rather
+than a queue — if Android stalls us we drop old audio, which is the
+right failure for a visualiser.
+
+*Line 149, above `self._bars_wanted = _clamp_bars(bars)`:*
+
+How many bars to draw: the user's setting, with ``0`` meaning "fit
+the grid" — exactly what ``config.bands`` means on desktop. The
+analyser is asked for the same number, so a count past its native
+resolution resolves into real FFT-bin ranges rather than as
+interpolated copies of neighbouring bands.
+
+*Line 170, above `self._pulse = 0.0`:*
+
+Decays every frame, kicked to 1.0 by an onset. The scenes want a
+hit as a shape over time rather than as the instant it happened,
+and a fragment shader has no memory between frames to build one
+from — so the envelope is integrated here and shipped as a number.
+
+*Line 178, above `self._stats_t0 = self._t0`:*
+
+Debug counters; see stats().
+
+*Line 189, above `self._last_push = self._t0`:*
+
+When audio last arrived. Capture can stop without anyone telling
+the engine — see _feed_silence.
+
+*Line 193, above `self._motion = "snappy"`:*
+
+The motion layer, which is not in the analyser and not in the modes.
+
+``Analyser`` publishes a raw ``Frame``: bands as measured, and no
+peaks, energy or smoothed trace at all. Everything that makes the
+picture move like the desktop app lives between the two, in the
+widget — and a port that skips it does not fail, it just renders a
+jittery version of the same modes and looks subtly wrong forever.
+Same objects and same constants as ``AudioVisualizer.__init__``,
+sized to the count the analyser actually resolved — the wanted
+setting and the resolved count only agree at or below N_BANDS.
+The motion profile starts on snappy, the default, and is switched
+live by ``set_motion`` — same table as the desktop widget, so a
+profile means the same feel on both platforms.
+
+*Line 213, above `self._band_blend = Trace(tau=GLIDE_BLEND_TAU)`:*
+
+Glide's temporal pre-blends, one per spring exactly as the widget
+keeps them. Idle until glide is selected; re-seeded from live audio
+on the first glide frame.
+
+*Line 219, above `self._last_seq = -1`:*
+
+Last analyser sequence the trace was stepped for. The wave is only
+advanced on a genuinely new block, exactly as the widget does it.
+
+*Line 222, above `self._last_onset_seq = 0`:*
+
+Onset counter as of the previous rendered frame, for ``ctx.onsets``.
+
+## `Engine`
+
+*Line 225, above `def stats(self) -> list[float]:`:*
+
+── what the engine is actually seeing ──
+
+## `Engine.stats`
+
+Counters since the last call, for the debug build's log line.
+
+A port has no window onto itself. Everything about how a mode looks —
+whether it launches too often, whether it moves too fast — is decided
+by numbers that live on this side of the boundary, and on a tablet the
+only way to read them is a log line. So they are collected here rather
+than inferred from the picture.
+
+``[fps, mean dt ms, mean energy, onsets/s, peak band, peak sample,
+mean render ms, worst render ms]``. Resets on read, so each line
+describes its own interval rather than the whole session — a burst
+that only shows in the average of one second disappears into the
+average of five hundred.
+
+## `Engine`
+
+*Line 265, above `_SILENCE_AFTER = 0.25`:*
+
+How long the engine waits before deciding the audio has stopped. Long
+enough to ride out a scheduler hiccup between AudioRecord buffers —
+those arrive about every 43 ms — and short enough that a stopped
+capture stops the picture rather than freezing it.
+
+## `Engine._feed_silence`
+
+Write silence when nothing is arriving, so the picture can settle.
+
+The analyser pulls: it reads the most recent window out of the ring
+whenever it likes. If capture stops, nothing overwrites that window,
+so it keeps reading the same audio and publishing the same bands —
+and every mode goes on drawing whatever level was playing at the
+moment the audio stopped, indefinitely. Switching mode does not help,
+because the new mode is handed the same frozen numbers.
+
+That is what happens on Android whenever the projection ends: the
+service tears down the AudioRecord and simply stops pushing. Nothing
+in the pull model can distinguish "no new audio" from "the same audio
+again", so the engine has to say so itself.
+
+Silence rather than a reset, because silence is the truth — the
+speakers are not playing — and it lets the springs and peak-holds
+decay the way they do at the end of any quiet passage, instead of
+snapping to zero.
+
+*Line 294, above `n = max(1, int(self._sr * min(gap, 0.05)))`:*
+
+One frame's worth, so the ring is refreshed at the rate it is being
+read rather than all at once.
+
+## `Engine`
+
+*Line 300, above `def push(self, pcm: bytes, channels: int = 2) -> None:`:*
+
+── audio in ──
+
+## `Engine.push`
+
+Hand one AudioRecord buffer to the analyser.
+
+Float32 little-endian, interleaved, which is what
+``AudioFormat.ENCODING_PCM_FLOAT`` gives us. Mono is widened rather
+than special-cased downstream: the engine's stereo modes expect two
+columns and would otherwise need an Android-only branch.
+
+## `Engine`
+
+*Line 321, above `def set_theme(self, name: str) -> bool:`:*
+
+── configuration ──
+
+*Line 330, end of block:*
+
+── colours, as flat lists ──
+
+Kotlin used to reach across and read ``BUILTIN[name]`` and
+``Palette.hexes`` itself. It cannot: Chaquopy's ``PyObject.get`` is
+*attribute* access, so ``BUILTIN.get("gruvbox")`` asked a dict for an
+attribute named gruvbox, got null, and the ``!!`` after it threw a
+NullPointerException before the first frame — which is exactly what the
+tablet showed. Subscripting a dict from Kotlin needs an explicit
+``__getitem__`` call, and code that has to know that to be correct is
+code that belongs on this side of the boundary.
+
+Both return plain lists of ``#rrggbb`` strings. Not dicts: reading a dict
+from Kotlin lands on the same attribute-versus-item trap. A list crosses
+as a list and is unambiguous.
+
+## `Engine.colours`
+
+``[bg, fg, *ramp]`` as Kotlin should draw them, OLED applied.
+
+The modes never see this. They emit ramp *indices* and Kotlin turns
+those into colours, so the whole OLED treatment is a remap of this one
+list — no mode changes, no engine fork, and nothing for the desktop to
+carry.
+
+## `Engine.use_theme`
+
+Switch theme and hand back every colour Kotlin needs, in one call.
+
+``[bg, fg, *ramp]``, or ``None`` for a theme that does not exist —
+which is what a config saved by a newer build looks like to an older
+one. Combined rather than ``set_theme`` plus two reads because those
+three can half-fail: a theme that switches and then fails to yield its
+ramp leaves Kotlin drawing the old colours over the new background,
+and nothing in the app would say so.
+
+``oled`` rides along for the same reason: the toggle and the theme
+both decide the same list, and applying them in two calls means one
+frame drawn with the new theme and the old floor.
+
+## `Engine.set_bands`
+
+Change how many bars are drawn, live — desktop's band-count setting.
+
+One control, two mechanisms, same as the widget: up to the analyser's
+native resolution the modes simply draw fewer bars out of the same
+analysis; past it, the analyser resolves more bands for real. ``0``
+fits the grid. Returns what was taken, so Kotlin can show the clamped
+value rather than the one it asked for.
+
+## `Engine.set_sensitivity`
+
+Manual trim on top of the analyser's autosens — desktop's ``[``/``]``.
+
+Autosens normalises the bands to the loudest thing it has heard
+recently, which is what stops a quiet track drawing a flat line. It
+cannot know how *busy* you want the picture, and modes that trigger on
+level rather than draw it — Fireworks launches at
+``0.35 + energy * 7`` per second — turn that preference into a rate.
+Same range as the desktop's, so a value means the same on both.
+
+## `Engine.set_motion`
+
+Switch the motion profile, live — desktop settings' motion row.
+
+Same table and same conditioning as ``AudioVisualizer.set_motion``,
+so ``glide`` feels identical on both platforms. Springs are retuned
+in place rather than replaced, so position and velocity survive the
+switch; the pre-blends are dropped because history accumulated under
+one profile is history the other never saw. Returns what was taken,
+so Kotlin can show the settled value rather than the ask.
+
+## `Engine.mode_names`
+
+The modes the picker offers — everything except the hidden ones.
+
+The twelve hidden variants draw through Unicode 16 octants (U+1CD00
+and up), which landed in 2024 and which no font on Android carries
+yet. Offering them would put twelve entries in the picker that render
+as tofu, and tofu on a visualiser reads as a crash rather than as a
+missing glyph. ``render`` still accepts them by name, exactly as
+desktop keeps a hidden mode selectable from a config file.
+
+## `Engine.theme_swatches`
+
+``[name, bg, fg, *n ramp colours]`` per theme, for painting the picker.
+
+Fifty-four theme names is a list, not a choice — nobody knows what
+"ayu-mirage" looks like, and finding out by selecting each in turn is
+the whole afternoon. The picker draws the colours instead.
+
+Built once and cached: constructing a ``Palette`` interpolates the
+whole ramp, and doing that for every theme is worth about a tenth of a
+second. That is nothing on first open and everything at 30 fps, so it
+never happens on a frame.
+
+*Line 472, above `step = max(1, len(hexes) // n)`:*
+
+Spread across the ramp rather than taking the first n: the
+low end of most ramps is near-background, so the first six
+colours of a dozen themes are six near-identical smudges.
+
+*Line 477, on `while len(picked) < n:`:*
+
+very short ramps
+
+## `Engine`
+
+*Line 483, above `def render(self, name: str, w: int, h: int) -> bytes:`:*
+
+── one frame ──
+
+## `Engine.render`
+
+Run one mode at this grid size and return the packed grid.
+
+``w``/``h`` come from Kotlin's measured cell metrics every frame. The
+engine is resolution-agnostic on desktop for exactly this reason, so
+nothing here caches a size or objects to it changing mid-session — a
+rotation is just a different pair of numbers.
+
+*Line 499, above `if name != self._mode_name:`:*
+
+Mode scratch is keyed to the mode, and switching mode must not hand
+the next one the last one's arrays. This mirrors the desktop widget,
+which drops the dict on a switch for the same reason.
+
+*Line 511, above `f = self._analyser.frame`:*
+
+``Analyser.frame`` is a property holding the newest published Frame —
+there is no ``snapshot()``, and the Frame carries neither ``peaks``
+nor ``energy`` nor ``bars``. This block is the widget's ``_tick``,
+which is where those actually come from.
+
+*Line 517, above `n = len(f.bands)`:*
+
+The band count is settable at runtime, so the springs follow the
+analyser rather than a constant fixed at construction — and the
+mode's scratch goes with them: cached geometry can be sized to
+the old count. The desktop widget drops the same dict on this
+event (``_resize_bands``). Rebuilt under the current motion
+profile, so a resize never silently resets the personality.
+
+*Line 531, above `if self._motion == "glide":`:*
+
+Motion profile conditioning, exactly as the widget's _tick does it:
+glide pre-blends temporally then spreads to neighbours; snappy
+feeds the raw spectrum straight through.
+
+*Line 549, above `onsets = max(0, f.onset_seq - self._last_onset_seq)`:*
+
+Differenced once here, not in every mode that wants beats. Clamped at
+zero because a restarted analyser counts from nothing again, and a
+negative delta is not a burst of beats played backwards.
+
+*Line 562, above `self._pulse *= math.exp(-dt / _PULSE_TAU)`:*
+
+Onset envelope, integrated here because the shader cannot keep one.
+
+## `Engine._pack_scene`
+
+One scene frame: ``planes == 5``, a flat block of float32.
+
+No geometry crosses here and no picture does either. A raymarched
+scene is defined entirely by its own shader; what it cannot know is
+what the music is doing, and that is all of forty numbers. Kotlin
+hands them straight to a uniform array.
+
+The bands are resampled to a fixed [SCENE_BANDS] rather than shipped at
+whatever count the analyser resolved. A shader indexing a uniform array
+wants a constant bound, and the scenes read bands as *positions along a
+spectrum* — a metaball's third orbit, a lattice's third rank — which is
+a fraction of the way up, not an FFT bin. Resampling keeps that meaning
+fixed while the band-count setting moves underneath it.
+
+*Line 636, above `float(t % 3600.0),`:*
+
+Wrapped, not raw. A float32 loses its fractional resolution as it
+grows, and a scene left running overnight would drift from
+smooth motion into visible stepping. An hour is longer than any
+period in these shaders, so the wrap is invisible.
+
+## `Engine.set_field_mode`
+
+Draw as a picture rather than as glyphs.
+
+The glyph grid is the terminal's constraint, not the mode's: Chladni
+computes a smooth nodal field and then throws most of it away choosing
+a half-block to stand for each cell. Android has a canvas and no such
+constraint, so this returns the field itself and lets Kotlin scale it —
+which is the difference between a 118x34 mosaic and a picture.
+
+## `(module)`
+
+*Line 675, above `FIELD_EMPTY = 255`:*
+
+Ramp indices are 0..63, so 255 is free to mean "nothing here — paint the
+background". A separate plane would double the buffer to carry one bit.
+
+*Line 679, above `_BRAILLE_BITS = ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 0), (3, 1))`:*
+
+Braille dot bits, in Unicode's order, as (sub-row, sub-col) in a 4x2 cell.
+Dots 1-3 run down the left column, 4-6 down the right, and 7-8 are the low
+pair added when braille went to eight dots — which is why the last two are
+not where counting straight down would put them.
+
+## `_field`
+
+Unpack a glyph grid into the picture those glyphs would have drawn.
+
+A cell is not a pixel. Braille carries eight, the half-block trick carries
+two, and the mode computed its field at that finer resolution before
+choosing a glyph to approximate it with. Drawing the glyph throws the
+difference away; this puts it back, so the bitmap renderer can draw what
+the mode actually computed instead of a 118x34 mosaic of it.
+
+Sub-cell shape follows the geometry rather than being fixed: braille
+modes give 4x2 a cell, block modes 2x1, and a mode drawing text gives 1x1
+because there is nothing finer in it to recover.
+
+*Line 712, above `solid = ~braille & (codes != 0) & (codes != 0x20)`:*
+
+Cells that are not braille still have to say something. Anything
+solid fills its whole cell; a blank leaves the background showing.
+
+*Line 722, above `upper = codes == 0x2580`:*
+
+The half-block plane: `▀` is the top half in fg over the bottom half in
+bg, which is two rows of picture per row of cells and the reason these
+modes look twice as tall as they read.
+
+*Line 743, above `solid = (codes != 0) & (codes != 0x20)`:*
+
+Nothing sub-cell to recover — text, box drawing, geometric shapes.
+
+## `_pack`
+
+Header then planes, each C-contiguous, no padding between them.
+
+``tobytes`` on an already-contiguous array is a straight memcpy; the
+``ascontiguousarray`` calls are there because a mode is free to return a
+slice or a transpose and several do.
