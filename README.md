@@ -56,7 +56,7 @@ desk. See [spektr on Android](#spektr-on-android).
 
 > [!TIP]
 > **Linux or macOS, one line.** This installs spektr in `~/.local/bin` (the Linux
-> binary, or from PyPI on macOS) and tells you if any audio library is missing:
+> binary, or from PyPI on macOS, see [docs/macos.md](docs/macos.md) for what a Mac needs) and tells you if any audio library is missing:
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh
@@ -394,7 +394,7 @@ which is what the Stereo, VU, Needle and Gonio modes read.
 |---|---|
 | **Windows** | WASAPI loopback through `soundcard`. Works out of the box. |
 | **Linux** | PulseAudio or PipeWire monitor through `soundcard`, or a monitor input. |
-| **macOS** | Needs a loopback device such as BlackHole or Soundflower. |
+| **macOS** | Needs a loopback device such as BlackHole or Soundflower. Untested on real hardware. Setup in [docs/macos.md](docs/macos.md). |
 
 It taps whatever your system calls the default output and stays there. It will never pick
 your microphone on its own. If the picture is flat, run `spektr --diagnose`: it opens every

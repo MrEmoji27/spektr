@@ -197,7 +197,8 @@ tells you which ones actually carry sound, and how loud. Then:
   **default output**. Headphones plugged in after spektr started are a
   different device; restart spektr.
 - On macOS, the system does not let programs hear its output directly. Install
-  a loopback driver (BlackHole is free) and route your music through it.
+  a loopback driver (BlackHole is free) and route your music through it. The
+  steps are in [docs/macos.md](macos.md#hear-your-music).
 - `spektr --mic` listens to the microphone instead.
 
 ## Now playing

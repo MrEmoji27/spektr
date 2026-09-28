@@ -55,6 +55,10 @@ and installing both into one environment overwrote files. The commands
 only code that imports spektr sees the new name, and old plugins that import
 `spektr.api` still load.
 
+**macOS.** New [docs/macos.md](docs/macos.md): what works, what does not, and
+how to route audio through BlackHole. It is honest that nobody has run spektr
+on a Mac yet.
+
 **The code's comments** moved to `docs/code-notes/`, one page per source file.
 spektr was built in debugging sessions with AI, where long comments served as
 in-depth, compact descriptions; the code now keeps one-line docstrings.
