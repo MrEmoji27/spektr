@@ -149,7 +149,7 @@ column and then the right.
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **JP Drift** | the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
 | **Riptide** | two currents of wave lines sweeping across each other, sparking where they cross, bent by every hit | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
-| **Twin Storms** | two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle | **JP LED Wall** | a wall of LEDs: the spectrum glows underneath and every hit plays a light show |
+| **Twin Storms** | two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle | **JP LED Wall** | a wall of big LED tiles: the spectrum glows underneath and every beat throws one wave across it |
 | **Arc Storm** | lightning across the screen, an arc per slice of the spectrum, forking on every hit | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
 | **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
@@ -166,7 +166,8 @@ where each drum draws its own light show: a kick rings out from the centre, a
 snare throws a cross, a hat blinks a few pads. **JP Chords** names the chord it
 hears on a synth's display. **JP Panel** lights a drum machine's pads where each
 drum lands, **JP Tracker** scrolls the notes and drums past like a tracker, and
-**JP LED Wall** is a wall of LEDs, one per subcell, where every hit plays a light show.
+**JP LED Wall** is a wall of big LED tiles, one per Sequencer pad and bigger,
+where every beat throws a single wave of light out from the middle.
 They read the drums, the bar and the harmony the analyser now hears, and when
 they are not sure, of the bar or the chord, they say so rather than guess.
 

@@ -4,7 +4,7 @@ Notes moved out of the code (see [the index](../../README.md)). Grouped by where
 
 ## `(module)`
 
-The JP family's music machines: four pieces of hardware the song plays.
+The JP family's music machines: five pieces of hardware the song plays.
 
 Where :mod:`spektr_audio.modes.jp` is the level meter on a head unit's faceplate,
 these are the boxes on a producer's desk, each driven by what the 0.6.0
@@ -15,7 +15,8 @@ analysis hears rather than by the spectrum alone:
 - ``JP Chords``, a synth's chord display, naming the chord it hears;
 - ``JP Panel``, a drum machine's front panel, the drums lighting the step
   they landed on;
-- ``JP Tracker``, the song scrolling past as notes and drum lanes.
+- ``JP Tracker``, the song scrolling past as notes and drum lanes;
+- ``JP LED Wall``, a wall of LED tiles, one wave from the middle on every beat.
 
 They keep the family's ink weights -- a lit bulb, a peak, a trail, an unlit
 dot -- and its honesty about what it does not know: no step one is claimed
@@ -125,6 +126,18 @@ has to reach to glow.
 *Line 168, above `return np.abs((dr + dc) - reach) < 0.75`:*
 
 a wipe: a diagonal front from the corner at (r, c)
+
+## `_pad_gaps`, `_pad_size`
+
+Two numbers decide the Sequencer's grid: the gutters between its pads, and the
+pad itself. They were inline in the mode until the wall needed to know how big
+a pad is at the current size, so a tile could be made plainly bigger than one.
+Split out rather than recomputed, so the two cannot drift apart.
+
+*Line 112, above `return 1 if rows >= 2 + _PADS * 2 + (_PADS - 1) else 0, 2 if w >= 60 else 1`:*
+
+A row gutter only where the grid is tall enough to want one, and a two-cell
+column gutter once there is width for it.
 
 ## `jp_sequencer`
 
@@ -368,38 +381,167 @@ a hit is a block two columns wide, so a single one reads at a glance
 
 bar lines through the whole height, under anything written
 
-## `jp_led_wall` (added 2026-09-27, reworked the same day)
+## `jp_led_wall` (added 2026-09-27, reworked 2026-09-29)
 
-The Sequencer's pads as a wall of small LED tiles. Each tile is a pad: 3 LEDs
-wide and 6 tall (`_TILE_W`, `_TILE_H`), one-LED gutters across and one-cell
-gutters down (so a text cell is never half tile, half gutter), as many as fit,
-centred. One LED is one octant subcell with a dark subcell beside and below.
+A wall of LED tiles, and one wave from the middle on every beat.
 
-It reacts exactly like the Sequencer because it runs the same engine:
-`_pads_step(ctx, st, geo)` (drum light shows, glow, bar playhead) on the wall's
-own tile grid, from `_pad_geometry(rows, cols)`. Show reach scales with the
-grid (`_SHOW_REACH` is for 8x8). The Sequencer runs the same function on
-`_GEO8`, unchanged (its golden output is identical).
+It used to run the Sequencer's own engine, `_pads_step`, on a grid of small
+tiles. That bought consistency and cost clarity: every hit picked a show and a
+pad to play it on, a hat blinked two or three tiles at random, the corner
+wipe came out as a full-height column down the edge, and flux sparkles added
+one to three more lit tiles at a time. Four unrelated things at once, at
+1.5 cells by 3 cells, so nothing read as a shape. The Sequencer keeps all of
+it; the wall now plays exactly one show.
 
-Tile states follow the Sequencer's pad states: full (whole tile lit, hot on a
-show's front), peak (a checkerboard), trail (the bottom LED row), off (faint
-dots in the recede colour). Ambient rings from the spectrum light the bottom
-row dimly. The top text row holds one lamp per tile column showing the bar
-playhead, like the Sequencer's lamps, so the mode is in the audit's
-`SELF_ANIMATING` set.
+**The tiles are big, and big means bigger than a pad.** `_tile_size` grows the
+Sequencer's pad (`_pad_size`, so the two cannot drift) by half again in width
+and double in height, with a floor of 5 by 4 cells. At 96x30 that is a 10x5
+tile against a 6x2 pad, and 40 tiles instead of the 168 the old 3x6 LEDs
+needed; at 400x100, 26x13 against 24x11. The pads grow with the window, so
+the rule is a formula and not a constant: a fixed tile would be larger than a
+pad in a small terminal and smaller than one on a big one. Gutters are a whole
+text cell, so a cell is never half tile, and the grid starts on a cell
+boundary for the same reason. The top text row is the playhead's lamps and no
+tile is drawn under it.
 
-Octant glyph quirk: a lone top or bottom subcell in a cell maps to a quadrant
-block (twice the height), because Unicode has no single octant there. So when
-a cell's top LED is lit and its bottom one is not, both are drawn lit.
+**One show, one shape.** A wave leaves the middle tile on every beat and every
+hard hit and is across the wall by the next one: a bright rim
+(`|distance - reach| < _SHOW_BAND`, hot, the whole tile lit) with the wall
+behind it held at `_SHOW_WASH` of the rim in the colour of the loudest drum in
+the hit. The reach is timed to the beat (the beat interval, clamped to
+`_SHOW_MIN_S`..`_SHOW_MAX_S`; `_SHOW_LIFE_S` with no tempo), so the wall is
+lit all the way from one beat to the next at any tempo, and the age is
+advanced by `ctx.dt` so that is seconds and not frames. It starts at the
+*innermost tile* rather than at zero: on an even grid there is no tile at the
+centre, and a wave that began at radius zero would show nothing for the first
+tenth of every beat. A soft hit (an onset under `_SHOW_FULL`, off the beat)
+plays the same wave over `_SHOW_SMALL` of the wall, shorter and dimmer, and
+only when no full wave is still travelling: an accent never cuts the main wave
+in half. With no tempo at all there is no beat to pace to, so every hit throws
+the whole wall.
+
+**Four weights, and every one of them the same on every tile.** `face` in the
+layout is what a tile lights at each level: the whole tile (the rim), a
+checkerboard anchored to the tile's own centre (the wash), its bottom text row
+(the spectrum breathing through), and a mark at its exact centre (unlit). The
+anchoring matters: a checkerboard counted from the wall's left edge is not the
+same pattern under a mirror, and neither is a centre mark that picks one of two
+centre cells. `tests/test_jp_music.py` holds the picture to that: left-right
+symmetric, every frame, over the tiles.
+
+The breathing is the Sequencer's, unchanged: each tile's glow is raised to its
+spectrum ring's level (`ring_of`) times `_BREATH`, cool-coloured, skipped in
+silence. The top row keeps one lamp per tile column running the bar in eighths,
+which is also what puts the mode in the audit's `SELF_ANIMATING` set: with a
+frozen spectrum and no tempo the lamps still run, on `dt`.
+
+*Line 737, above `_TILE_MIN_W = 5`:*
+
+The smallest a tile may be, in text cells. A ring on a grid of two tiles is a
+rectangle.
+
+*Line 740, above `_SHOW_LIFE_S = 0.45`:*
+
+How long a wave lives with no tempo to pace it to, in seconds.
+
+*Line 741, above `_SHOW_MIN_S = 0.2`:*
+
+The bounds on a wave's life, in seconds: a 300 BPM beat is 0.2 s, and past
+about 54 BPM the wave is over long before the next one.
+
+*Line 743, above `_SHOW_MERGE_S = 0.15`:*
+
+A hit this soon after a full wave is the same beat (the detector reports
+accents tens of milliseconds late), and does not throw a second one.
+
+*Line 744, above `_SHOW_FULL = 0.8`:*
+
+The onset strength, as the hit strength the rest of the family uses, at which
+a hit throws the whole wall rather than `_SHOW_SMALL` of it.
+
+*Line 745, above `_SHOW_SMALL = 0.45`:*
+
+How much of the wall a soft hit's wave crosses: the middle, and no further.
+
+*Line 746, above `_SHOW_SOFT = 0.8`:*
+
+A soft hit's wave, as a share of the full one in brightness and in life.
+
+*Line 747, above `_SHOW_BAND = 0.45`:*
+
+Half the rim's thickness, in tiles. Just under half a tile pitch, so the rim
+is one shell of tiles thick and not two.
+
+*Line 748, above `_SHOW_WASH = 0.5`:*
+
+What the wall keeps lit behind the rim, as a share of the rim's brightness:
+enough to read as lit, not enough to look like a second rim.
+
+*Line 749, above `_SHOW_FADE = 0.35`:*
+
+How the wave dims as it travels, as the exponent on the life left. Below one,
+so the rim stays a rim for most of its way over and the last of it dies at the
+edge.
+
+*Line 750, above `_SHOW_HEAT = 0.7`:*
+
+The wave's colour when the drums cannot be named.
+
+*Line 754, in `_tile_size`:*
+
+the pad, grown: half again as wide, twice as tall, never below the floor
+
+*Line 770, in `_wall_layout`:*
+
+`face[t]` is what a tile at level `t` lights, all four stacked, so the mode
+picks one by index instead of testing four masks per subcell.
+
+*Line 776, above `rr = (np.arange(h * 4) - top) % (cell_h * 4 + 4)`:*
+
+where each subcell sits inside its tile, wrapping at the gutter, so one
+expression describes the tile's four weights
+
+*Line 779, above `panel &= (np.arange(h * 4) >= 4)[:, None]`:*
+
+the top text row belongs to the lamps
+
+*Line 818, above `if st["full"] and (st["since"] < _SHOW_MERGE_S or (st["age"] >= 0.0 and not big))`:*
+
+the same beat, and an accent will not cut a travelling wave short
+
+*Line 835, above `reach = lay["near"] + (st["far"] - lay["near"]) * p`:*
+
+from the innermost tile, not from the middle of a gap
+
+*Line 837, above `ring = np.abs(centre - reach) < _SHOW_BAND`:*
+
+the rim, hot, and the whole tile lit; behind it the wash
+
+*Line 840, above `heat = np.where(ring, 1.0, np.where(wash, st["heat"], _WALL_HEAT))`:*
+
+the rim takes the top of the ramp, the wash the colour of the drum
+
+*Line 868, above `for step, tile in enumerate(lay["face"]):`:*
+
+each tile drawn with the one face its level calls for
+
+*Line 876, above `cidx[lit] = colour[np.maximum(tr[0::4], 0)][:, np.maximum(tc[0::2], 0)][lit]`:*
+
+a cell takes the colour of the tile it is in, and only if something is lit
+
+*Line 885, above `if here and beating:`:*
+
+the eighth the bar is on, and a beat under it when there is one
 
 Desktop-only for now (`modes.DESKTOP_ONLY`): the Android font has no octant
 glyphs, and new modes stay off Android until the user picks them.
+
 ## Pad engine reactivity layers (2026-09-27)
 
 The pads used to light only when the onset detector fired a hit. On real
 music it misses a lot (30 s of RWC r012, about 100 beats: 14 hits), so the
-Sequencer sat completely still for 15-42% of frames. `_pads_step` now adds,
-for both JP Sequencer and JP LED Wall:
+Sequencer sat completely still for 15-42% of frames. `_pads_step` now adds
+three layers, for the Sequencer:
 
 1. **Beat backstop.** On every tracked beat (`ctx.beat_phase` wraps) with no
    detected hit in the last `_BACKSTOP_GAP` (0.15 s), a softer show plays
@@ -415,10 +557,12 @@ for both JP Sequencer and JP LED Wall:
    shows. Skipped when the input is silent.
 
 Measured on 30 s of three RWC songs, frames where nothing moves: Sequencer
-15-42% -> 2-4%, LED Wall 4-7% -> 0.6-1%.
+15-42% -> 2-4%, and the LED wall was 0.6-1% on the same material.
 
-The LED wall uses no diagonal shows (`_pad_geometry(..., diagonals=False)`,
-`_NO_DIAGONALS`): on its wide, short tile grid the snare's X and the corner
-wipe read as long slashes across everything. The X becomes a `burst` (a square
-outline growing from where it lands) and the wipe a `sweep` (a full-height
-column running across from the left or right edge).
+The wall's share of it is the beat and the breathing, which it keeps, and none
+of the rest: it throws one wave per beat off the beat clock (`ctx.beat_phase`),
+plays a smaller one for a soft onset, and breathes from the spectrum between
+them. It reads no drums for the show's shape (only for the wash's colour), so
+there is no per-drum show to place, no `rng`, and no diagonal-show swap: the
+`_NO_DIAGONALS` table and the `diagonals` argument of `_pad_geometry` went with
+them, since the wall was their only caller.

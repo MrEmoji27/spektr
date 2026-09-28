@@ -8,6 +8,7 @@ import spektr_audio.modes as M
 from spektr_audio.analysis import N_BANDS
 from spektr_audio.modes import Ctx
 from spektr_audio.modes.jp import _LED, _TRAIL
+from spektr_audio.modes.jp_music import _pad_size, _tile_size
 from spektr_audio.palette import BUILTIN, Palette
 from spektr_audio.render import SPACE
 
@@ -137,6 +138,82 @@ def test_the_top_lamps_run_across_the_bar():
 def test_without_a_beat_the_lamps_run_dim():
     lamps = _lamps(draw("JP Sequencer", {}, tempo_bpm=0.0)[0])
     assert _LED not in lamps and _TRAIL in lamps
+
+
+# ── JP LED Wall ──────────────────────────────────────────────────────────────
+
+#: A wall tile has to be plainly bigger than the pad the Sequencer would draw at
+#: the same terminal size, at every size: the pads grow with the window, and a
+#: tile that only matched them at 96x30 would be smaller than a pad on a big one.
+SIZES = ((24, 80), (30, 96), (40, 160), (50, 200), (60, 240), (100, 400))
+
+
+@pytest.mark.parametrize("h, w", SIZES)
+def test_a_tile_is_bigger_than_a_pad(h, w):
+    pad_h, pad_w = _pad_size(h, w)
+    tile_h, tile_w = _tile_size(h, w)
+    assert tile_w > pad_w and tile_h > pad_h
+    assert tile_w * tile_h > 2 * pad_w * pad_h
+
+
+def test_the_wall_is_one_shape_and_the_same_on_every_tile():
+    """Left-right mirror symmetry, frame by frame.
+
+    The wall used to run the Sequencer's engine, so every hit painted its own
+    show at a pad of its own choosing and a hat blinked a few tiles at random:
+    no picture of that has a mirror in it. One show from the middle has to.
+
+    Compared over the tiles, not the screen: the grid starts on a whole cell so
+    a cell is never half tile, and that leaves the two margins a cell apart.
+    """
+    st: dict = {}
+    for i in range(40):
+        codes, cidx = draw("JP LED Wall", st, t=i / 60, level=0.6,
+                           onsets=1 if i == 31 else 0, onset_strength=0.9,
+                           drums=KICK, beat_phase=(i % 30) / 30.0,
+                           tempo_bpm=120.0, bar_confidence=0.9)
+        wall = _state(st, "jp_wall_layout")["tc"][0::2] >= 0
+        for arr in (codes[1:][:, wall], cidx[1:][:, wall]):
+            assert np.array_equal(arr, arr[:, ::-1]), f"frame {i} is not symmetric"
+
+
+def test_a_wave_crosses_the_whole_wall_between_beats():
+    st: dict = {}
+    draw("JP LED Wall", st, t=0.0, beat_phase=0.9, level=0.6, **BAR)
+    draw("JP LED Wall", st, t=0.02, beat_phase=0.01, level=0.6, **BAR)
+    thrown = _state(st, "jp_wall")
+    assert thrown["full"] and thrown["age"] < 0.05, "the beat threw nothing"
+    for i in range(1, 20):
+        draw("JP LED Wall", st, t=0.02 + i / 60, beat_phase=0.01 + i / 120,
+             level=0.6, **BAR)
+    wave = _state(st, "jp_wall")
+    over = wave["age"] / wave["life"]
+    assert 0.6 < over < 1.0, f"the wave is {over:.2f} of the way over after a third of a beat"
+
+
+def test_a_soft_hit_plays_the_same_wave_over_less_of_the_wall():
+    beats: dict = {}
+    draw("JP LED Wall", beats, t=0.0, beat_phase=0.9, level=0.6, **BAR)
+    draw("JP LED Wall", beats, t=0.02, beat_phase=0.01, level=0.6, **BAR)
+    soft: dict = {}
+    draw("JP LED Wall", soft, t=1.0, level=0.6, drums=HAT, onsets=1,
+         onset_strength=0.2, **BAR)
+    hard, small = _state(beats, "jp_wall"), _state(soft, "jp_wall")
+    assert hard["full"] and not small["full"]
+    assert small["far"] < 0.6 * hard["far"], "the soft hit's wave is no smaller"
+
+
+def test_without_a_tempo_a_hit_still_throws_the_whole_wall():
+    st: dict = {}
+    draw("JP LED Wall", st, t=0.0, level=0.6, drums=HAT, onsets=1,
+         onset_strength=0.2, tempo_bpm=0.0)
+    assert _state(st, "jp_wall")["full"]
+
+
+def test_silence_throws_nothing():
+    st: dict = {}
+    draw("JP LED Wall", st, t=0.0, level=0.0, onsets=1, onset_strength=0.9, **BAR)
+    assert _state(st, "jp_wall")["age"] < 0.0
 
 
 # ── JP Chords ────────────────────────────────────────────────────────────────

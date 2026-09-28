@@ -21,10 +21,14 @@ same clock. Same 40 songs: median 0.65; 7 songs still mostly miss, against
 Measured with a new real-music test bench (`tools/realmusic/`) on labelled RWC
 songs; see `docs/code-notes/spektr_audio/audio/tempo.md`.
 
-**The pads.** JP Sequencer and the new **JP LED Wall** (the Sequencer's pads as
-a wall of small LED tiles, one LED per subcell) now play a show on every beat
-the tracker finds, react to soft hits, and breathe with the spectrum between
-hits. They used to sit still for up to four frames in ten.
+**The pads.** JP Sequencer and the new **JP LED Wall** (a wall of big LED tiles,
+each one bigger than a Sequencer pad) now play a show on every beat the tracker
+finds, react to soft hits, and breathe with the spectrum between hits. They used
+to sit still for up to four frames in ten. The wall used to give every drum its
+own light show at its own place on the wall, which on a wall of small tiles read
+as a mess rather than a show. It plays one show now: a wave of light leaves the
+middle of the wall on every beat and is across it by the next one, and a soft
+hit off the beat plays the same wave over less of the wall.
 
 **When something looks wrong.** `spektr --doctor` says what this machine is,
 what works on it, and what to do about what does not, and every problem links
