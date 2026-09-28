@@ -46,7 +46,8 @@ the Linux binary, PATH), each with the words you see and what to do.
 an optional C extension; without it spektr uses its Python writer, as before.
 
 **Shuffle.** A new timing, "on the bar": a due switch waits for the next bar to
-start. Shuffle no longer overwrites the mode and theme you saved.
+start, or for the fourth beat when spektr is not sure where the bar begins.
+Shuffle no longer overwrites the mode and theme you saved.
 
 **The package is `spektr_audio` now.** PyPI has an unrelated `spektr` package,
 and installing both into one environment overwrote files. The commands
