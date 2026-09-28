@@ -64,9 +64,9 @@ _DRIFT_SETTLE_S = 0.08
 
 _DRIFT_FLASH_TAU = 0.12
 
-_STACK_FALL_S = 0.35
-_STACK_SPAWN_S = 0.04
-_STACK_SHED_S = 0.6
+_STACK_FALL_S = 0.6
+_STACK_SPAWN_S = 0.08
+_STACK_SHED_S = 0.9
 
 
 def _drift_rest(levels: np.ndarray) -> np.ndarray:
