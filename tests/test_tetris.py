@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import numpy as np
+from test_jp_music import DT, H, W, ctx
 
 import spektr_audio.modes as M
 from spektr_audio.modes import tetris as T
-from test_jp_music import DT, H, W, ctx
 
 
 def _run(seconds, bpm=120.0, level=0.5, silent_after=None, drums=None):
