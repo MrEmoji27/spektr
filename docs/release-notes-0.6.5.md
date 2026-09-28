@@ -38,13 +38,16 @@ is in
 
 **JP Sequencer** and the new **JP LED Wall** play a show on every beat the
 tracker finds, react to soft hits, and breathe with the music in between.
-They used to sit still for four frames in ten.
+They used to sit still for four frames in ten. The wall gives up the per-drum
+shows it used to scatter across itself: it plays one show now, a wave of light
+out from the middle of the wall on every beat, and a smaller one on a soft hit
+off the beat.
 
 ### One new visual
 
 | Visual | What you see |
 |---|---|
-| **JP LED Wall** | the Sequencer's pads as a wall of small LED tiles, one light for every part of a cell |
+| **JP LED Wall** | a wall of big LED tiles, each one bigger than a Sequencer pad, and one wave of light across them on every beat |
 
 ### When something looks wrong
 

@@ -1,4 +1,4 @@
-"""The JP family's music machines: four pieces of hardware the song plays."""
+"""The JP family's music machines: five pieces of hardware the song plays."""
 from __future__ import annotations
 
 import numpy as np
@@ -87,8 +87,7 @@ _SHOW_SPEED = 12.0
 
 _SHOWS = 16
 
-_SHOW_REACH = {"ring": 5.5, "square": 4.5, "cross": 8.0, "x": 8.0, "wipe": 15.0, "burst": 4.5}
-_NO_DIAGONALS = {"x": "burst", "wipe": "sweep"}
+_SHOW_REACH = {"ring": 5.5, "square": 4.5, "cross": 8.0, "x": 8.0, "wipe": 15.0}
 
 _DOUBLE_AT = 0.85
 _DOUBLE_S = 0.1
@@ -110,7 +109,19 @@ _FLUX_GAP = 0.09
 _BREATH = 0.5
 
 
-def _pad_geometry(n_r: int, n_c: int, diagonals: bool = True) -> dict:
+def _pad_gaps(rows: int, w: int) -> tuple[int, int]:
+    """The Sequencer's gutters between pads, in text cells."""
+    return 1 if rows >= 2 + _PADS * 2 + (_PADS - 1) else 0, 2 if w >= 60 else 1
+
+
+def _pad_size(rows: int, w: int) -> tuple[int, int]:
+    """The Sequencer's pad in text cells at this size: tall, and about square on a cell."""
+    gr, gc = _pad_gaps(rows, w)
+    pad_h = (rows - 2 - gr * (_PADS - 1)) // _PADS
+    return pad_h, min((w - gc * (_PADS - 1)) // _PADS, 2 * pad_h + 2)
+
+
+def _pad_geometry(n_r: int, n_c: int) -> dict:
     """Distances and layout for an ``n_r`` by ``n_c`` pad grid."""
     gr, gc = np.mgrid[0:n_r, 0:n_c]
     mr, mc = (n_r - 1) / 2, (n_c - 1) / 2
@@ -120,8 +131,7 @@ def _pad_geometry(n_r: int, n_c: int, diagonals: bool = True) -> dict:
         "rows": n_r, "cols": n_c, "r": gr, "c": gc, "centre": centre,
         "square": np.maximum(np.abs(gr - mr), np.abs(gc - mc)),
         "ring_of": np.minimum((centre * scale).astype(int), 3),
-        "reach": {**{k: v / scale for k, v in _SHOW_REACH.items()}, "sweep": float(n_c)},
-        "swap": {} if diagonals else _NO_DIAGONALS,
+        "reach": {k: v / scale for k, v in _SHOW_REACH.items()},
         "corners": ((0, 0), (0, n_c - 1), (n_r - 1, n_c - 1), (n_r - 1, 0)),
     }
 
@@ -135,10 +145,6 @@ def _show_front(kind: str, r: int, c: int, reach: float, geo: dict) -> np.ndarra
     dr, dc = np.abs(geo["r"] - r), np.abs(geo["c"] - c)
     if kind == "cross":
         return ((dr == 0) | (dc == 0)) & (np.maximum(dr, dc) <= reach)
-    if kind == "burst":
-        return np.abs(np.maximum(dr, dc) - reach) < 0.5
-    if kind == "sweep":
-        return np.abs(dc - reach) < 0.5
     if kind == "x":
         return (dr == dc) & (dr <= reach)
     return np.abs((dr + dc) - reach) < 0.75
@@ -176,7 +182,7 @@ def _pads_step(ctx: Ctx, st: dict, geo: dict) -> tuple:
     def launch(kind, r, c, amp, h, delay=0.0):
         if len(st["shows"]) >= _SHOWS:
             st["shows"].pop(0)
-        st["shows"].append((geo["swap"].get(kind, kind), r, c, ctx.t + delay, amp, h))
+        st["shows"].append((kind, r, c, ctx.t + delay, amp, h))
 
     heats = dict(_ROWS)
     merged = ctx.onsets and ctx.t - st["backstop_t"] < _BACKSTOP_MERGE
@@ -262,11 +268,8 @@ def _pads_step(ctx: Ctx, st: dict, geo: dict) -> tuple:
 def jp_sequencer(ctx: Ctx):
     """Eight by eight pads, and a light show for every hit."""
     rows, w = ctx.h, ctx.w
-    gr = 1 if rows >= 2 + _PADS * 2 + (_PADS - 1) else 0
-    pad_h = (rows - 2 - gr * (_PADS - 1)) // _PADS
-    gc = 2 if w >= 60 else 1
-    avail = w - gc * (_PADS - 1)
-    pad_w = min(avail // _PADS, 2 * pad_h + 2)
+    gr, gc = _pad_gaps(rows, w)
+    pad_h, pad_w = _pad_size(rows, w)
     if pad_h < 1 or pad_w < 1:
         return empty(w, rows)
 
@@ -731,75 +734,152 @@ def jp_tracker(ctx: Ctx):
     return codes, cidx
 
 
-_TILE_W = 3
-_TILE_H = 6
+_TILE_MIN_W = 5
+_TILE_MIN_H = 4
+
+_SHOW_LIFE_S = 0.45
+_SHOW_MIN_S = 0.2
+_SHOW_MAX_S = 0.9
+_SHOW_MERGE_S = 0.15
+_SHOW_FULL = 0.8
+_SHOW_SMALL = 0.45
+_SHOW_SOFT = 0.8
+_SHOW_BAND = 0.45
+_SHOW_WASH = 0.5
+_SHOW_FADE = 0.35
+_SHOW_HEAT = 0.7
+_WALL_HEAT = 0.25
 
 
-def _tiles(n: int, size: int, gap: int) -> tuple[np.ndarray, int]:
-    """Tile index of each LED along one axis (-1 in a gutter or margin), and the tile count."""
+def _tile_size(rows: int, w: int) -> tuple[int, int]:
+    """A wall tile in text cells, tall and wide: the Sequencer's pad, grown to be plainly bigger."""
+    pad_h, pad_w = _pad_size(rows, w)
+    return max(_TILE_MIN_H, pad_h * 2 + 1), max(_TILE_MIN_W, pad_w * 3 // 2 + 1)
+
+
+def _tiles(n: int, size: int, gap: int) -> tuple[np.ndarray, int, int]:
+    """Tile index of each subcell along one axis (-1 in a gutter or margin), the tile count, the first tile's offset."""
     pitch = size + gap
     count = max(1, (n + gap) // pitch)
     start = (n - (count * pitch - gap)) // 2 // gap * gap
     i = np.arange(n) - start
     inside = (i >= 0) & (i < count * pitch - gap) & (i % pitch < size)
-    return np.where(inside, i // pitch, -1), count
+    return np.where(inside, i // pitch, -1), count, start
 
 
-def _wall_layout(rows: int, cols: int) -> dict:
-    tr, n_r = _tiles(rows, _TILE_H, 2)
-    tc, n_c = _tiles(cols, _TILE_W, 1)
-    geo = _pad_geometry(n_r, n_c, diagonals=False)
-    inner_r = np.where(tr >= 0, (np.arange(rows) - np.argmax(tr >= 0)) % (_TILE_H + 2), -1)
-    return {"geo": geo, "tr": tr, "tc": tc, "inner_r": inner_r,
-            "panel": (tr >= 0)[:, None] & (tc >= 0)[None, :]}
+def _wall_layout(h: int, w: int) -> dict:
+    """Which tile each subcell is in, and what a tile at each of its four levels lights."""
+    cell_h, cell_w = _tile_size(h, w)
+    tr, n_r, top = _tiles(h * 4, cell_h * 4, 4)
+    tc, n_c, left = _tiles(w * 2, cell_w * 2, 2)
+    geo = _pad_geometry(n_r, n_c)
+    rr = (np.arange(h * 4) - top) % (cell_h * 4 + 4)
+    cc = (np.arange(w * 2) - left) % (cell_w * 2 + 2)
+    panel = (tr >= 0)[:, None] & (tc >= 0)[None, :]
+    panel &= (np.arange(h * 4) >= 4)[:, None]
+    near_r = np.minimum(rr // 4, cell_h - 1 - rr // 4)
+    near_c = np.minimum(cc // 2, cell_w - 1 - cc // 2)
+    dot = (near_r == 0)[:, None] & (near_c == 0)[None, :] & (rr % 4 == 1)[:, None]
+    foot = (rr >= cell_h * 4 - 4)[:, None] & (rr < cell_h * 4)[:, None]
+    half = (near_r[:, None] + near_c[None, :]) % 2 == 1
+    return {"geo": geo, "tr": tr, "tc": tc, "near": float(geo["centre"].min()),
+            "far": float(geo["centre"].max()),
+            "face": np.stack([dot & panel, foot & panel, half & panel, panel])}
+
+
+def _wall_state() -> dict:
+    """The show in flight, how long since one was thrown, and the playhead's own count."""
+    return {"age": -1.0, "life": 1.0, "far": 0.0, "amp": 0.0, "heat": _SHOW_HEAT,
+            "since": 9.0, "full": False, "beat_prev": 0.0,
+            "last_beat": 0.0, "count": 0, "idle": 0.0}
+
+
+def _wall_show(ctx: Ctx, st: dict, lay: dict) -> None:
+    """Throw one wave on every beat and every hard hit, a smaller one on a soft hit."""
+    dt = max(ctx.dt, 0.0)
+    st["since"] += dt
+    if st["age"] >= 0.0:
+        st["age"] += dt
+        if st["age"] >= st["life"]:
+            st["age"] = -1.0
+    beat = ctx.tempo_bpm > 0.0 and ctx.beat_phase < st["beat_prev"] - 0.5
+    st["beat_prev"] = ctx.beat_phase
+    size, heat = 0.0, _SHOW_HEAT
+    if ctx.onsets and not ctx.silent:
+        heat = max([h for name, h in _ROWS if name in named(ctx.drums or {})]
+                   or [_SHOW_HEAT])
+        amp = 0.55 + 0.45 * min(1.0, float(ctx.onset_strength))
+        size = 1.0 if amp >= _SHOW_FULL or ctx.tempo_bpm <= 0.0 else _SHOW_SMALL
+    if beat and not ctx.silent:
+        size = 1.0
+    if not size:
+        return
+    big = size == 1.0
+    if st["full"] and (st["since"] < _SHOW_MERGE_S or (st["age"] >= 0.0 and not big)):
+        return
+    life = _SHOW_LIFE_S
+    if ctx.tempo_bpm > 0.0:
+        life = min(_SHOW_MAX_S, max(_SHOW_MIN_S, 60.0 / ctx.tempo_bpm))
+    st.update(age=0.0, life=life if big else life * _SHOW_SOFT,
+              far=lay["near"] + (lay["far"] - lay["near"]) * size,
+              amp=1.0 if big else _SHOW_SOFT, heat=heat, since=0.0, full=big)
+
+
+def _wall_light(ctx: Ctx, st: dict, lay: dict) -> tuple[np.ndarray, np.ndarray]:
+    """How lit each tile is and how hot: the wave, and the spectrum between waves."""
+    centre = lay["geo"]["centre"]
+    glow = np.zeros(centre.shape)
+    heat = np.full(centre.shape, _WALL_HEAT)
+    if st["age"] >= 0.0:
+        p = st["age"] / st["life"]
+        reach = lay["near"] + (st["far"] - lay["near"]) * p
+        fade = st["amp"] * (1.0 - p) ** _SHOW_FADE
+        ring = np.abs(centre - reach) < _SHOW_BAND
+        wash = centre < reach
+        glow = np.where(ring, fade, np.where(wash, fade * _SHOW_WASH, 0.0))
+        heat = np.where(ring, 1.0, np.where(wash, st["heat"], _WALL_HEAT))
+    if not ctx.silent:
+        rings = np.array([ctx.range(k / 4, (k + 1) / 4) for k in range(4)])
+        breath = rings[lay["geo"]["ring_of"]] * _BREATH
+        up = breath > glow
+        glow = np.where(up, breath, glow)
+        heat = np.where(up, _WALL_HEAT + 0.35 * breath, heat)
+    return glow, heat
 
 
 @mode("JP LED Wall", group="jp", after="JP Sequencer",
-      blurb="a wall of small LED pads: every drum plays its own light show across it")
+      blurb="a wall of big LED tiles: every beat throws one wave across it")
 def jp_led_wall(ctx: Ctx):
-    """The Sequencer's pads as a wall of LED tiles, one LED a subcell."""
+    """A wall of LED tiles, and one wave from the middle on every beat."""
     w, h = ctx.w, ctx.h
     if w < 8 or h < 5:
         return empty(w, h)
-    rows, cols = (h - 1) * 2, w
-    lay = ctx.scratch("jp_wall_layout", lambda: _wall_layout(rows, cols))
+    lay = ctx.scratch("jp_wall_layout", lambda: _wall_layout(h, w))
     geo = lay["geo"]
-    st = ctx.scratch("jp_wall", lambda: _pads_state(geo, 12))
-    front, phase, known, beating = _pads_step(ctx, st, geo)
-    glow, heat = st["glow"], st["heat"]
+    st = ctx.scratch("jp_wall", _wall_state)
+    phase, known, beating = _playhead(ctx, st)
+    _wall_show(ctx, st, lay)
+    glow, heat = _wall_light(ctx, st, lay)
+    level = np.where(glow > 0.55, 3, np.where(glow > 0.25, 2, np.where(glow > 0.08, 1, 0)))
 
-    rings = np.array([ctx.range(k / 4, (k + 1) / 4) for k in range(4)])
-    ambient = (rings[geo["ring_of"]] > _AMBIENT) & (not ctx.silent)
-    level = np.where(front | (glow > 0.55), 3, np.where(glow > 0.25, 2, np.where(glow > 0.08, 1, 0)))
-    level = np.where((level == 0) & ambient, 1, level)
-    hot = int(np.asarray(ctx.ramp(np.float32(1.0))))
-    dim = int(np.asarray(ctx.ramp(np.float32(0.25))))
-    tile_colour = np.asarray(ctx.ramp((heat * (0.35 + 0.65 * glow)).astype(np.float32)))
-    tile_colour = np.where(front, hot, np.where(glow > 0.08, tile_colour, dim)).astype(np.int32)
-
-    tr, tc, panel = lay["tr"], lay["tc"], lay["panel"]
-    r_idx, c_idx = np.maximum(tr, 0), np.maximum(tc, 0)
-    lvl = level[r_idx][:, c_idx]
-    rr = np.arange(rows)[:, None]
-    cc = np.arange(cols)[None, :]
-    lit = np.where(lvl == 3, True, np.where(lvl == 2, (rr + cc) % 2 == 0,
-                   (lvl == 1) & (lay["inner_r"][:, None] == _TILE_H - 1))) & panel
-
-    pair_lit = lit.reshape(rows // 2, 2, cols)
-    cell_lit = pair_lit.any(axis=1)
-    lit[1::2] |= lit[0::2] & ~lit[1::2]
-    dots = (lit | ~np.repeat(cell_lit, 2, axis=0)) & panel
+    tr, tc = lay["tr"], lay["tc"]
+    levels = level[np.maximum(tr, 0)][:, np.maximum(tc, 0)]
     sub = np.zeros((h * 4, w * 2), bool)
-    sub[4::2, 0::2] = dots
+    for step, tile in enumerate(lay["face"]):
+        sub |= (levels == step) & tile
+
     recede = recede_index(ctx.palette)
-    colour = tile_colour[r_idx[0::2]][:, c_idx]
+    hot = int(np.asarray(ctx.ramp(np.float32(1.0))))
+    colour = np.asarray(ctx.ramp((heat * (0.35 + 0.65 * glow)).astype(np.float32)))
     cidx = np.full((h, w), recede, dtype=np.int32)
-    cidx[1:] = np.where(cell_lit, colour, recede)
+    lit = sub.reshape(h, 4, w, 2).any(axis=(1, 3))
+    cidx[lit] = colour[np.maximum(tr[0::4], 0)][:, np.maximum(tc[0::2], 0)][lit]
 
     eighth = int(phase * geo["cols"]) % geo["cols"]
     warm = int(np.asarray(ctx.ramp(np.float32(0.8))))
-    mids = [int(np.flatnonzero(tc == c).mean()) for c in range(geo["cols"])]
-    for c, x in enumerate(mids):
+    cols = tc[0::2]
+    for c in range(geo["cols"]):
+        x = int(np.flatnonzero(cols == c).mean())
         here = c == eighth
         sub[1, 2 * x] = True
         if here and beating:
