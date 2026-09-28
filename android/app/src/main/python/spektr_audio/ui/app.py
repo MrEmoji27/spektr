@@ -230,7 +230,7 @@ class Spektr(App):
         self._lyrics_state = "off"
         self._lyrics_key: tuple[str, str] | None = None
         self._lyrics: lyrics.Lyrics | None = None
-        self._lyrics_song = None
+        self._lyrics_song: nowplaying.Track | None = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -610,6 +610,8 @@ class Spektr(App):
     def _shuffle_candidates(self) -> list[str]:
         viz = self.viz
         others = [n for n in viz.mode_names if n != viz.mode_name]
+        if not self.settings.lyrics_lookup:
+            others = [n for n in others if n != "Lyrics"]
         if viz.eco_active():
             affordable = [n for n in others if viz.affordable(n)]
             others = affordable or others
@@ -832,10 +834,10 @@ class Spektr(App):
 
     # ── the Lyrics mode ────────────────────────────────────────────────────
     #
-    # The clock starts when the song changes rather than when it begins,
-    # because the OS media session reports a title and an artist and nothing
-    # else: no position to read it from. Half a poll back pays for the delay
-    # between the song starting and us hearing about it.
+    # The clock starts when we hear about the song rather than when it starts:
+    # the media session gives a title and an artist and no position. Half a
+    # poll back pays for the delay. The rest is in
+    # docs/code-notes/spektr_audio/lyrics.md.
 
     def _lyrics_wanted(self) -> bool:
         """Whether the Lyrics mode is the one on screen and the setting is on."""
