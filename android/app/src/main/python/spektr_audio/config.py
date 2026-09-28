@@ -59,6 +59,7 @@ class Settings:
     cells: str = "octant"
     fine_modes: bool = False
     startup_check: bool = True
+    lyrics_lookup: bool = False
     loadout: list[str] = field(default_factory=list)
 
     def clamp(self) -> "Settings":
@@ -85,6 +86,9 @@ class Settings:
         self.fine_modes = bool(self.fine_modes)
         self.chrome = bool(self.chrome)
         self.transparent_background = bool(self.transparent_background)
+        # The only setting that leaves the machine, so junk must not turn it
+        # on: a string, a number or null in a hand-edited file means off.
+        self.lyrics_lookup = self.lyrics_lookup is True
         raw = self.loadout
         if isinstance(raw, str):
             raw = [raw]

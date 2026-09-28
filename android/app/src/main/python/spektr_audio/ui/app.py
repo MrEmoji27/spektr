@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
 import sys
 import time
@@ -11,7 +12,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import Footer, Header
 
-from .. import __version__, config, nowplaying
+from .. import __version__, config, lyrics, nowplaying
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
@@ -34,6 +35,9 @@ SHUFFLE_THEME_EVERY = 3
 
 NOWPLAYING_POLL_SECONDS = 5.0
 
+#: How far ``[`` and ``]`` move the words against the music, in seconds.
+LYRICS_NUDGE_S = 0.5
+
 CHROME_IDLE_S = 4.0
 
 
@@ -50,8 +54,8 @@ _KEY_HELP = {
     "default_source": "back to the default output",
     "reload": "reload themes and plugins from disk",
     "toggle_shuffle": "shuffle on or off",
-    "gain(-1)": "less sensitive",
-    "gain(1)": "more sensitive",
+    "gain(-1)": "less sensitive, or half a second earlier in Lyrics",
+    "gain(1)": "more sensitive, or half a second later in Lyrics",
     "gate(-1)": "lower the noise gate",
     "gate(1)": "raise the noise gate",
     "help": "this help",
@@ -222,6 +226,11 @@ class Spektr(App):
         self._capture_status = self.SUB_TITLE
         self._now_playing: str | None = None
         self._shuffle_track: str | None = None
+        self._lyrics_clock = lyrics.LyricsClock()
+        self._lyrics_state = "off"
+        self._lyrics_key: tuple[str, str] | None = None
+        self._lyrics: lyrics.Lyrics | None = None
+        self._lyrics_song = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -763,6 +772,9 @@ class Spektr(App):
         )
 
     def action_gain(self, direction: int) -> None:
+        """``[`` and ``]``: sensitivity everywhere, the words in Lyrics."""
+        if self._nudge_lyrics(direction):
+            return
         v = self.viz.nudge_sensitivity(1.35 if direction > 0 else 1 / 1.35)
         self.notify(f"sensitivity ×{v:.2f}", timeout=1)
 
@@ -815,7 +827,108 @@ class Spektr(App):
                 and self.settings.shuffle_timing == "track"
             ):
                 self._shuffle_tick()
+        self._follow_song(track)
         self._update_subtitle()
+
+    # ── the Lyrics mode ────────────────────────────────────────────────────
+    #
+    # The clock starts when the song changes rather than when it begins,
+    # because the OS media session reports a title and an artist and nothing
+    # else: no position to read it from. Half a poll back pays for the delay
+    # between the song starting and us hearing about it.
+
+    def _lyrics_wanted(self) -> bool:
+        """Whether the Lyrics mode is the one on screen and the setting is on."""
+        if not self.settings.lyrics_lookup:
+            return False
+        try:
+            return self.viz.mode_name == "Lyrics"
+        except Exception:  # noqa: BLE001 — no widget yet, or on the way out
+            return False
+
+    def _follow_song(self, track) -> None:
+        """A new song resets the clock and starts a lookup for its words."""
+        self._lyrics_song = track
+        if not self._lyrics_wanted():
+            return
+        if track is None:
+            self._lyrics_state = "waiting"
+            self._lyrics_key = None
+            self._lyrics = None
+            return
+        key = (track.artist, track.title)
+        if key == self._lyrics_key and self._lyrics_state in ("searching", "ready", "none"):
+            return
+        self._lyrics_key = key
+        self._lyrics = None
+        self._lyrics_state = "searching"
+        self._lyrics_clock.start(-0.5 * NOWPLAYING_POLL_SECONDS)
+        self._look_up_lyrics(track)
+
+    def _look_up_lyrics(self, track) -> None:
+        """Ask lrclib.net on a thread, so a slow answer cannot stutter a frame."""
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        asyncio.create_task(self._fetch_lyrics(track))
+
+    async def _fetch_lyrics(self, track) -> None:
+        try:
+            got = await asyncio.to_thread(lyrics.fetch, track.title, track.artist)
+        except Exception:  # noqa: BLE001 — the fetch never raises itself
+            got = None
+        if (track.artist, track.title) != self._lyrics_key:
+            return
+        self._lyrics = got
+        self._lyrics_state = "ready" if got is not None else "none"
+
+    def _lyrics_words(self) -> lyrics.LyricsView:
+        """What the mode should draw right now, in one frozen object."""
+        song = self._lyrics_song
+        track = str(song) if song is not None else None
+        if not self._lyrics_wanted():
+            return lyrics.LyricsView("off", track)
+        state = self._lyrics_state
+        if state not in ("searching", "ready", "none"):
+            state = "waiting"
+        found = self._lyrics
+        if state != "ready" or found is None:
+            return lyrics.LyricsView(state, track)
+        if not found.synced:
+            words = tuple(line for _when, line in found.lines)
+            return lyrics.LyricsView(
+                "ready", track,
+                words[0] if words else "",
+                words[1] if len(words) > 1 else "",
+                words[2] if len(words) > 2 else "",
+                0.0, False, words, self._lyrics_clock.position,
+            )
+        position = self._lyrics_clock.position
+        index, progress = lyrics.line_at(found.lines, position)
+        if index < 0:
+            index, progress = 0, 0.0
+        return lyrics.LyricsView(
+            "ready", track,
+            found.lines[index - 1][1] if index > 0 else "",
+            found.lines[index][1],
+            found.lines[index + 1][1] if index + 1 < len(found.lines) else "",
+            progress, True,
+            tuple(line for _when, line in found.lines), position,
+        )
+
+    def lyrics_view(self, *, tick: float = 0.0, silent: bool = False) -> lyrics.LyricsView:
+        """The snapshot for the mode, with the clock moved on by this frame."""
+        self._lyrics_clock.tick(tick, silent)
+        return self._lyrics_words()
+
+    def _nudge_lyrics(self, direction: int) -> bool:
+        """``[`` and ``]`` move the words, but only where there are words."""
+        if not self._lyrics_wanted() or self._lyrics_state != "ready":
+            return False
+        self._lyrics_clock.nudge(LYRICS_NUDGE_S * direction)
+        self.notify(f"lyrics {LYRICS_NUDGE_S * direction:+.1f} s", timeout=1)
+        return True
 
     def _update_subtitle(self) -> None:
         self.sub_title = self._now_playing or self._capture_status
@@ -1093,6 +1206,17 @@ class Spektr(App):
                 "how to fix them. spektr --doctor runs the full check.",
             ),
             Setting(
+                "lyrics_lookup",
+                "lyrics lookup",
+                (False, True),
+                lambda v: "on" if v else "off",
+                self._set_lyrics_lookup,
+                "For the Lyrics mode: it sends the song title and the artist name "
+                "to lrclib.net, and nothing else, and only while that mode is on "
+                "screen. Answers are kept in the config folder; a song with no "
+                "lyrics is not looked up again for a week. Off until you say so.",
+            ),
+            Setting(
                 "fine_modes",
                 "subcell modes",
                 (False, True),
@@ -1158,6 +1282,7 @@ class Spektr(App):
             "morph": s.morph,
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,
+            "lyrics_lookup": s.lyrics_lookup,
             "eco": s.eco,
             "cells": s.cells,
             "sensitivity": s.sensitivity,
@@ -1221,6 +1346,12 @@ class Spektr(App):
     def _set_startup_check(self, on: bool) -> None:
         self.settings.startup_check = on
         self._save_settings()
+
+    def _set_lyrics_lookup(self, on: bool) -> None:
+        """Turn the lookup on or off, and follow the song again straight away."""
+        self.settings.lyrics_lookup = bool(on)
+        self._save_settings()
+        self._follow_song(self._lyrics_song)
 
     def _set_fine_modes(self, on: bool) -> None:
         """Put the subcell variants on the menu, or take them off again."""

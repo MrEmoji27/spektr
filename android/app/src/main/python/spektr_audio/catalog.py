@@ -44,6 +44,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Warp', 'scenes', 'starfield, accelerating with the music', False, 'scenes'),
     ('Matrix', 'scenes', "digital rain, falling faster when it's loud", False, 'scenes'),
     ('Boot', 'scenes', 'an old PC waking up — BIOS POST, a boot log, a blinking cursor', False, 'scenes'),
+    ('Lyrics', 'scenes', 'the words of the song as they are sung, looked up by title and artist', False, 'lyrics'),
     ('Spectro', 'fields', 'scrolling waterfall — frequency up, time across', False, 'field_spectral'),
     ('Plasma', 'fields', 'solid colour field, warped by the spectrum', False, 'field_spectral'),
     ('Plasma (o)', 'fields', 'the same field at eight samples a cell instead of two — needs Unicode 16 octants', True, 'field_spectral'),

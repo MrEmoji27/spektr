@@ -55,6 +55,7 @@ class Ctx:
     key: str | None = None
     key_confidence: float = 0.0
     key_uncertain: bool = False
+    lyric: object | None = None
 
     @property
     def size(self) -> tuple[int, int]:
@@ -285,7 +286,7 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
-DESKTOP_ONLY = frozenset({"JP LED Wall", "JP Stack", "Tetris"})
+DESKTOP_ONLY = frozenset({"JP LED Wall", "JP Stack", "Lyrics", "Tetris"})
 
 
 def android_offered() -> list[Mode]:
