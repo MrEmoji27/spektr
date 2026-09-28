@@ -298,8 +298,16 @@ if (-not $env:SPEKTR_NO_SHORTCUT) {
 function Watch([string]$label, [string[]]$argv) {
     $State.Step = $label
     $outFile = [IO.Path]::GetTempFileName()
-    $p = Start-Process -FilePath $Exe -ArgumentList $argv -NoNewWindow -PassThru `
-        -RedirectStandardOutput $outFile -RedirectStandardError "$outFile.err"
+    # A locked-down PC (school lab, work laptop) can refuse to start a program
+    # from your user folder: "Access is denied". Remember that, do not crash.
+    try {
+        $p = Start-Process -FilePath $Exe -ArgumentList $argv -NoNewWindow -PassThru `
+            -RedirectStandardOutput $outFile -RedirectStandardError "$outFile.err"
+    } catch {
+        $State.Refused = $_.Exception.GetBaseException().Message
+        Remove-Item $outFile, "$outFile.err" -Force -ErrorAction SilentlyContinue
+        return $null
+    }
     # read the handle now: without it Windows PowerShell never learns the exit code
     $null = $p.Handle
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -319,7 +327,18 @@ function Watch([string]$label, [string[]]$argv) {
 }
 
 $version = Watch 'Checking it starts' @('--version')
-if (-not $version) { Fail 'spektr.exe is installed but would not start.' "Try running it yourself: $Exe" }
+if (-not $version) {
+    $python = 'Or skip the .exe and use Python: py -m pip install --user spektr-audio, then py -m spektr_audio'
+    if (-not (Test-Path $Exe)) {
+        Fail 'Something deleted spektr.exe right after it was installed.' `
+            ("Antivirus, or a school or work PC policy, took it away. Allow it there, or ask whoever runs this PC.`n    " + $python)
+    }
+    if ($State.ContainsKey('Refused')) {
+        Fail "Windows would not let spektr.exe run: $($State.Refused)" `
+            ("This PC blocks programs in your user folder (school or work lockdown, or antivirus).`n    " + $python)
+    }
+    Fail 'spektr.exe is installed but would not start.' "Try running it yourself: $Exe"
+}
 Done $version
 # --check-modes arrived in 0.5.5; an older build would start the visualiser
 $v = [version]'0.0'
