@@ -64,6 +64,10 @@ _DRIFT_SETTLE_S = 0.08
 
 _DRIFT_FLASH_TAU = 0.12
 
+_STACK_FALL_S = 0.35
+_STACK_SPAWN_S = 0.04
+_STACK_SHED_S = 0.6
+
 
 def _drift_rest(levels: np.ndarray) -> np.ndarray:
     """The height a Drift pile settles at under a steady level."""
@@ -321,6 +325,85 @@ def jp_drift(ctx: Ctx):
                 sub_x[bulb, cols_b[hit]] = ladder[bulb]
 
     codes[rws], cidx[rws] = sub_c, sub_x
+    return codes, cidx
+
+
+@mode("JP Stack", group="jp", after="JP Drift",
+      blurb="the meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris")
+def jp_stack(ctx: Ctx):
+    """The meter, grown a bulb at a time by pieces that fall from the top and stack."""
+    rows, w = ctx.h, ctx.w
+    n = ctx.n_display
+    col_band, active = band_columns(w, n)
+    lv = ctx.display_bands(n)
+    nb = bulb_count(rows)
+
+    st = ctx.scratch("jp_stack", lambda: {
+        "y": np.full(_FALL_MAX, -1.0, dtype=np.float32),
+        "v": np.zeros(_FALL_MAX, dtype=np.float32),
+        "band": np.zeros(_FALL_MAX, dtype=np.int32),
+        "stack": np.zeros(n, dtype=np.int32),
+        "cool": np.zeros(n, dtype=np.float32),
+        "shed": np.zeros(n, dtype=np.float32),
+        "nb": nb,
+    })
+    if st["stack"].shape != (n,) or st["nb"] != nb:
+        st.update(stack=np.zeros(n, dtype=np.int32), cool=np.zeros(n, dtype=np.float32),
+                  shed=np.zeros(n, dtype=np.float32), nb=nb)
+        st["y"][:] = -1.0
+
+    dt = max(ctx.dt, 0.0)
+    y, v, band = st["y"], st["v"], st["band"]
+    stack, cool, shed = st["stack"], st["cool"], st["shed"]
+    target = np.clip(crest_bulb(lv, rows) + 1, 0, nb)
+
+    live = y >= 0.0
+    if live.any():
+        v[live] -= np.float32(2.0 * nb / _STACK_FALL_S ** 2) * dt
+        y[live] += v[live] * dt
+        landed = live & (y <= stack[band])
+        if landed.any():
+            np.add.at(stack, band[landed], 1)
+            y[landed] = -1.0
+            v[landed] = 0.0
+    inflight = np.bincount(band[y >= 0.0], minlength=n)
+
+    cool -= np.float32(dt)
+    want = np.flatnonzero((target > stack + inflight) & (cool <= 0.0))
+    free = np.flatnonzero(y < 0.0)
+    take = min(want.size, free.size)
+    if take:
+        slot, col = free[:take], want[:take]
+        y[slot] = np.float32(nb)
+        v[slot] = 0.0
+        band[slot] = col
+        cool[col] = _STACK_SPAWN_S
+
+    over = stack > target
+    shed[over] += np.float32(nb / _STACK_SHED_S * dt)
+    shed[~over] = 0.0
+    drop = np.floor(shed).astype(np.int32)
+    stack[over] = np.maximum(target, stack - drop)[over]
+    shed -= drop
+
+    full = np.ones(w, dtype=np.float32)
+    codes, cidx = bar_panel(ctx, rows, full, active)
+    panel = bulb_rows(rows)[:, None] & active[None, :]
+    k = np.maximum(rows - 1 - np.arange(rows), 0) // 2
+    lit = panel & (k[:, None] < stack[col_band][None, :])
+    recede = recede_index(ctx.palette)
+    codes = np.where(lit, _LED, np.where(panel, _OFF, SPACE)).astype(np.int32)
+    cidx = np.where(lit, cidx, recede).astype(np.int32)
+
+    flying = np.flatnonzero(y >= 0.0)
+    if flying.size:
+        rws = bulb_row_index(rows)
+        ladder = ladder_colours(ctx, rows)
+        for b, bulb in zip(band[flying], np.clip(np.floor(y[flying]).astype(np.int32), 0, nb - 1)):
+            cols_b = np.flatnonzero((col_band == b) & active)
+            hit = cols_b[codes[rws[bulb], cols_b] != _LED]
+            codes[rws[bulb], hit] = _LED
+            cidx[rws[bulb], hit] = ladder[rws[bulb]]
     return codes, cidx
 
 
