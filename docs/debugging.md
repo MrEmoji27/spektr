@@ -90,16 +90,22 @@ On Linux and macOS, see [Locale](#locale).
 number is which character. 65001 is UTF-8. 437 is the character set of the
 original IBM PC from 1981. It has no braille and very few blocks.
 
-**What you see.** The same as a bad [output encoding](#output-encoding): `?`
-and junk.
+**Does it matter?** Almost never. Python talks to the console in UTF-16 and
+skips the code page. So on a normal setup, `spektr --doctor` shows 437 as a
+plain note, not a problem, and spektr draws fine.
 
-**Fix.** In the window, before you start spektr:
+**When it does.** Only if the environment variable `PYTHONLEGACYWINDOWSSTDIO`
+is set. That switch tells Python to write through the code page like it did in
+2015. Then you see `?` and junk, the same as a bad
+[output encoding](#output-encoding), and the doctor flags it.
+
+**Fix.** Remove the variable. Or, in the window, before you start spektr:
 
 ```
 chcp 65001
 ```
 
-To make it stick in PowerShell, add this line to your profile (run
+To make that stick in PowerShell, add this line to your profile (run
 `notepad $PROFILE` to open it):
 
 ```

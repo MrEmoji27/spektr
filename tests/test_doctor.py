@@ -16,10 +16,19 @@ def test_a_broken_old_console_is_named_and_explained():
     got = _by_name(checks)
     assert got["terminal"].value.startswith("classic console")
     assert got["terminal"].status == doctor.WARN and "Windows Terminal" in got["terminal"].advice
-    assert got["code page"].status == doctor.WARN and "chcp 65001" in got["code page"].advice
+    assert got["code page"].status == doctor.INFO and not got["code page"].advice
     assert got["escape codes"].status == doctor.BAD
     assert got["font"].status == doctor.WARN and "Cascadia" in got["font"].advice
     assert "Something here will break spektr" in doctor.report(checks)
+
+
+def test_a_dos_code_page_only_matters_with_legacy_stdio():
+    con = {"codepage": 437, "vt": True, "font": None}
+    legacy = {"WT_SESSION": "1", "PYTHONLEGACYWINDOWSSTDIO": "1"}
+    got = _by_name(doctor.collect(env=legacy, system="Windows", audio=False, console=con))
+    assert got["code page"].status == doctor.WARN and "chcp 65001" in got["code page"].advice
+    got = _by_name(doctor.collect(env={"WT_SESSION": "1"}, system="Windows", audio=False, console=con))
+    assert got["code page"].status == doctor.INFO
 
 
 def test_a_good_windows_terminal_passes():
@@ -98,7 +107,7 @@ def test_every_link_lands_on_a_section_of_the_guide():
 
 
 def test_every_problem_says_what_to_do_and_where_to_read_more():
-    checks = doctor.collect(env=CONHOST, system="Windows", audio=False,
+    checks = doctor.collect(env={**CONHOST, "PYTHONLEGACYWINDOWSSTDIO": "1"}, system="Windows", audio=False,
                             console={"codepage": 437, "vt": False, "font": "Terminal"})
     for c in doctor.problems(checks):
         assert "Fix:" in c.advice, c.name

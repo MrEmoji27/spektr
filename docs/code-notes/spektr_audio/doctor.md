@@ -7,7 +7,7 @@ Notes for `spektr --doctor` (see [the index](../README.md)). Added 2026-09-27.
 A friend ran spektr in PowerShell and every mode and theme came out broken,
 with the screen full of odd characters. Nobody could tell why without
 guessing. The usual causes on Windows are the old console window (conhost)
-instead of Windows Terminal, a non-UTF-8 code page or output encoding, colour
+instead of Windows Terminal, a non-UTF-8 output encoding, colour
 escape codes switched off, and a console font without the braille and block
 characters. On macOS, Apple Terminal has no 24-bit colour.
 
@@ -47,3 +47,13 @@ seconds after it opens. A failure inside the check itself never stops spektr.
 Each advice line says what is wrong on this machine, what the user will see,
 and the exact fix (for example the code page's name, `chcp 65001`, the
 "Use legacy console" box, the font to pick).
+
+## The code page check
+
+Code page 437 is not a problem by itself. Textual writes through Python's
+console stream, which sends UTF-16 to the console and ignores the code page
+(PEP 528). Flagging 437 as a warning was a false alarm on every default
+Windows Terminal, found on the maintainer's own machine on 2026-09-29. The
+check is now `INFO` for any non-UTF-8 page, and `WARN` only when
+`PYTHONLEGACYWINDOWSSTDIO` is set, the one switch that makes Python use the
+code page again.
