@@ -285,7 +285,7 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
-DESKTOP_ONLY = frozenset({"JP LED Wall", "JP Stack"})
+DESKTOP_ONLY = frozenset({"JP LED Wall", "JP Stack", "Tetris"})
 
 
 def android_offered() -> list[Mode]:

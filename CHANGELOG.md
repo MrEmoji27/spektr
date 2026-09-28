@@ -35,6 +35,13 @@ built by bulbs dropping in from the top like Tetris pieces and stacking up.
 The bar still follows the music; the fall is how it grows. Desktop only for
 now.
 
+**Tetris.** A new wild mode: a Tetris board that plays itself. A piece
+locks in on every beat, kicks, snares and hats choose the shape, full lines
+flash and clear, and the walls are bass and treble meters. Desktop only for
+now.
+
+**Locket Beat** sends its rings out about a quarter slower.
+
 **When something looks wrong.** `spektr --doctor` says what this machine is,
 what works on it, and what to do about what does not, and every problem links
 to its section of the new `docs/debugging.md`. spektr runs the quick half of

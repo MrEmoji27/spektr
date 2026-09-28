@@ -51,6 +51,7 @@ where the note sat when it was moved.
 | [`spektr_audio/modes/scope.py`](spektr_audio/modes/scope.md) | 177 |
 | [`spektr_audio/modes/spectrum.py`](spektr_audio/modes/spectrum.md) | 26 |
 | [`spektr_audio/modes/terrain.py`](spektr_audio/modes/terrain.md) | 101 |
+| [`spektr_audio/modes/tetris.py`](spektr_audio/modes/tetris.md) | 40 |
 | [`spektr_audio/modes/wild.py`](spektr_audio/modes/wild.md) | 98 |
 | [`spektr_audio/motion.py`](spektr_audio/motion.md) | 81 |
 | [`spektr_audio/platform/display.py`](spektr_audio/platform/display.md) | 43 |
