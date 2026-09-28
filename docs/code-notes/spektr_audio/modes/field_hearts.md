@@ -486,14 +486,19 @@ How each drum's ring is drawn: width against a plain beat, and brightness.
 A kick is a thick heavy ring, a hat a thin one. A beat whose hit the drums
 cannot name is drawn as a plain one.
 
-*Line 645, above `_SHOT_BEATS = 2.0`:*
+*Line 645, above `_SHOT_BEATS = 2.5`:*
 
 How many beats a ring takes to cross from the heart to the edge of the frame.
 
-*Line 648, above `_SHOT_LIFE_RANGE = (0.7, 1.8)`:*
+*Line 648, above `_SHOT_LIFE_RANGE = (0.9, 2.2)`:*
 
 The flight time in seconds is held to this, whatever the tempo, and is the
-flight time when there is no tempo at all.
+flight time when there is no tempo at all (`_SHOT_LIFE_S`, 1.4).
+
+Slowed on 2026-09-29 at the user's request, about a quarter: 2.0 beats became
+2.5, the range (0.7, 1.8) became (0.9, 2.2) and the no-tempo flight 1.1 s became
+1.4 s. A ring now shows at the frame's heart about 0.03 s later, and up to
+about eight are in flight at once, inside the twelve slots.
 
 *Line 653, above `_SHOT_WIDTH = 0.024`:*
 

@@ -76,7 +76,7 @@ def test_two_onsets_in_one_frame_are_one_ring():
     assert np.array_equal(a, b)
 
 
-def _ring_after(drums, secs=0.12):
+def _ring_after(drums, secs=0.18):
     st: dict = {}
     frame(st, 0.0, onsets=1, drums=drums)
     codes, _ = frame(st, secs, drums=drums)
@@ -85,7 +85,7 @@ def _ring_after(drums, secs=0.12):
 
 def test_a_kick_s_ring_is_heavier_than_a_hat_s():
     kick = _ring_after({"kick": 1.0, "snare": 0.0, "hat": 0.0})
-    hat = _ring_after({"kick": 0.0, "snare": 0.0, "hat": 1.0}, secs=0.06)
+    hat = _ring_after({"kick": 0.0, "snare": 0.0, "hat": 1.0})
     assert kick > hat * 1.3, (kick, hat)
 
 
