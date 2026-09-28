@@ -16,15 +16,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 # The app writes its settings back on exit (app.on_unmount), and the test
-# drives real UI changes through those settings — including saving a loadout,
-# which writes loadouts.json next to config.json. Both config.py and
-# loadouts.py build their path from palette.config_dir(), so redirecting it
-# scratches both at once rather than needing a matching patch per module added
-# under this directory later.
-import spektr_audio.palette as _palette  # noqa: E402
+# drives real UI changes through those settings, including saving a loadout,
+# which writes loadouts.json next to config.json. config.config_dir is the one
+# source for that folder and palette.config_dir forwards to it, so redirecting
+# it scratches every module at once. Only when run as a script: pytest imports
+# this file too (it holds no pytest tests), and conftest already isolates
+# there. A rebind at import time under pytest leaked into later tests.
+import spektr_audio.config as _config  # noqa: E402
 
 _scratch_dir = Path(tempfile.mkdtemp(prefix="spektr-test-"))
-_palette.config_dir = lambda: _scratch_dir  # type: ignore[attr-defined]
+if __name__ == "__main__":
+    _config.config_dir = lambda: _scratch_dir  # type: ignore[attr-defined]
 
 # cp1252 consoles cannot encode the … and — in this file's output.
 if hasattr(sys.stdout, "reconfigure"):
