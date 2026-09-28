@@ -40,6 +40,19 @@ locks in on every beat, kicks, snares and hats choose the shape, full lines
 flash and clear, and the walls are bass and treble meters. Desktop only for
 now.
 
+**Lyrics.** A new mode that draws the words of the song. It has none to draw
+until you ask for them: press `c`, turn on **lyrics lookup**, and the Lyrics
+mode sends the song title and the artist name to lrclib.net, and nothing else,
+and only while that mode is on the screen. It is off until you turn it on. The
+line being sung sits in the middle, lit as far as the song has got, with the
+lines either side of it dim above and below; words with no times step one line
+a bar and say "unsynced" at the bottom. If the words are early or late, `[`
+and `]` move them half a second at a time there, and are the sensitivity keys
+everywhere else. It needs the system to say what is playing, which is Windows
+and Linux. Answers are kept in the config folder, so a song is never looked up
+twice, and a song with no lyrics is not looked up again for a week. Desktop
+only for now.
+
 **Locket Beat** sends its rings out about a quarter slower.
 
 **When something looks wrong.** `spektr --doctor` says what this machine is,

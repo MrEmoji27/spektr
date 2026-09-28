@@ -705,6 +705,18 @@ class AudioVisualizer(Widget):
             bidx = np.where(lit, shifted_b, bidx)
         return cidx, bidx
 
+    def _lyrics_view(self, name: str, frame, dt: float):
+        """The app's lyrics snapshot, for the one mode that draws words."""
+        if name != "Lyrics":
+            return None
+        view = getattr(getattr(self, "app", None), "lyrics_view", None)
+        if view is None:
+            return None
+        try:
+            return view(tick=dt, silent=bool(getattr(frame, "silent", False)))
+        except Exception:  # noqa: BLE001 — a mode is never taken down by this
+            return None
+
     def _render_mode(self, name: str, frame, w: int, h: int, onsets: int) -> tuple:
         m = mode_registry.get(name)
         if m is None:
@@ -715,6 +727,7 @@ class AudioVisualizer(Widget):
         if state is None:
             self._refresh_mode_window(self._dissolve_from)
             state = self._mode_state.get(name, {})
+        dt = getattr(self, "_dt", 1.0 / self._fps)
         ctx = Ctx(
             w=w,
             h=h,
@@ -726,7 +739,7 @@ class AudioVisualizer(Widget):
             stereo=frame.stereo,
             frame=self._frame,
             t=time.monotonic() - self._t0,
-            dt=getattr(self, "_dt", 1.0 / self._fps),
+            dt=dt,
             energy=float(self._spring.x.mean()),
             silent=frame.silent,
             palette=self.palette,
@@ -746,6 +759,7 @@ class AudioVisualizer(Widget):
             key=frame.key,
             key_confidence=frame.key_confidence,
             key_uncertain=frame.key_uncertain,
+            lyric=self._lyrics_view(name, frame, dt),
         )
 
         self._warmer.claim(name)

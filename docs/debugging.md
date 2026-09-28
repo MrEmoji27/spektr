@@ -43,6 +43,7 @@ Start here if you do not want to read the whole thing.
 | The picture is squashed or modes say they have no room | the window is too small | [Size](#size) |
 | Nothing moves, or it moves without music | spektr is not hearing your audio | [Listens to](#listens-to) |
 | No song titles, shuffle by song does nothing | no now-playing service | [Now playing](#now-playing) |
+| Lyrics never show anything, or say one thing when another is wrong | the lookup setting, the song title, or no match | [Lyrics](#lyrics) |
 | spektr will not install, or will not start at all | the PC, the network, or the Python | [Installing](#installing) |
 
 ## Terminal
@@ -212,6 +213,43 @@ changes.
 **Fix.** Nothing is broken; spektr just cannot read titles on this system, or
 your player does not publish them. Everything else works. On Linux, use a player
 that supports MPRIS (most do).
+
+## Lyrics
+
+**What it is.** The Lyrics mode draws the words of the song. There are none
+inside the music, so spektr asks [lrclib.net](https://lrclib.net) for them,
+using the title and the artist your system already knows. The words that come
+back are timed, so the mode can show the line being sung and sweep through it.
+
+**What you see.** One line in plain words, and that line is the diagnosis.
+
+| It says | What that means |
+|---|---|
+| Lyrics lookup is off | nobody has asked for it yet. Press `c`, find **lyrics lookup**, turn it on |
+| Waiting for the song title | the system has not told us what is playing. See [Now playing](#now-playing) |
+| Looking for the lyrics... | we asked lrclib.net and it has not answered yet |
+| No lyrics found for this song | lrclib.net has nothing under that title and artist |
+
+**Fix.** Almost always one of three things. The setting is off, so nothing is
+sent at all. The system does not say what is playing, so there is no title to
+send; that works on Windows and Linux, and on a Mac it never will, because the
+system does not tell programs. Or the service simply has no match, which is
+common with local files and with anything renamed.
+
+**If the words are right but late.** spektr starts the clock when it hears about
+the song, not when the song starts, because the system reports a title and an
+artist and no position anywhere. A song that was already playing when you
+switched spektr on will therefore be behind. Press `[` to pull the words half a
+second earlier, `]` to push them half a second later, as often as you like.
+Those keys are the sensitivity keys everywhere else; they only mean this in the
+Lyrics mode.
+
+**What leaves your machine.** The song title and the artist name, to
+lrclib.net, and nothing else, and only while the Lyrics mode is on the screen.
+The setting is off until you turn it on. The answers are kept in
+`lyrics-cache/` in your config folder, so a song you have already looked up is
+never sent twice, and a song with no lyrics is not looked up again for a week.
+Delete that folder to start over.
 
 ## Installing
 

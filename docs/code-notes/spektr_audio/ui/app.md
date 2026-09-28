@@ -403,6 +403,50 @@ now playing wins when there is one — it's the more interesting fact
 once music is actually going: capture status is diagnostic, this is
 content
 
+## `Spektr._follow_song`
+
+The Lyrics mode's half of the now-playing poll. The same poll that fills the
+header decides whether a new song means a new clock and a new lookup, which is
+why it is here rather than in a timer of its own.
+
+Three rules, and the reason for each:
+
+1. **Only when the setting is on and this mode is the one showing**
+   (`_lyrics_wanted`). Nothing is sent while another mode is on the screen,
+   which is the difference between a setting and a habit.
+2. **A changed title or artist resets everything.** `Track` has a title and an
+   artist and no position, so the clock cannot be read from the system; it is
+   started at `-0.5 * NOWPLAYING_POLL_SECONDS` and run from the widget's `dt`
+   (see `spektr_audio/lyrics.md`). Half a poll back pays for the time between
+   the song starting and the poll noticing.
+3. **The same song again changes nothing.** A poll that finds the same track
+   while the answer is in flight, ready, or a known miss leaves the state
+   alone, so the header refreshing every five seconds cannot restart a lookup.
+
+`lyrics.fetch` runs through `asyncio.to_thread`, so a slow answer from
+lrclib.net cannot hold the frame, and a result that arrives for a song we have
+already moved past is dropped rather than shown.
+
+## `Spektr.lyrics_view`
+
+The snapshot the mode draws, built fresh each frame and frozen. `tick` and
+`silent` are the frame's own numbers, passed in by the widget, which is the
+only place that knows them: this is why the clock is ticked here rather than by
+the mode, which never sees `dt`.
+
+The state it reports is one of `off`, `waiting`, `searching`, `none` and
+`ready`, and the mode has a sentence for each. `off` covers both "the setting
+is off" and "this mode is not the one on screen", which is the same thing to
+anyone reading it.
+
+## `Spektr.action_gain`
+
+`[` and `]` are the sensitivity keys, and were since 0.5.0. In the Lyrics mode
+they move the words half a second instead (`_nudge_lyrics`), because that is
+where a user with words a beat out needs them and nowhere else does. The
+binding, the action name and the footer label are untouched, so nothing else
+in the app moved, and the help sentence says both.
+
 ## `Spektr.action_help`
 
 Every key, and where the files are: generated, never written out.

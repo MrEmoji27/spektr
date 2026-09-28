@@ -31,6 +31,7 @@ where the note sat when it was moved.
 | [`spektr_audio/config.py`](spektr_audio/config.md) | 185 |
 | [`spektr_audio/dissolve.py`](spektr_audio/dissolve.md) | 415 |
 | [`spektr_audio/loadouts.py`](spektr_audio/loadouts.md) | 29 |
+| [`spektr_audio/lyrics.py`](spektr_audio/lyrics.md) | new |
 | [`spektr_audio/modes/__init__.py`](spektr_audio/modes/__init__.md) | 243 |
 | [`spektr_audio/modes/_shared.py`](spektr_audio/modes/_shared.md) | 104 |
 | [`spektr_audio/modes/cosmos.py`](spektr_audio/modes/cosmos.md) | 604 |
@@ -44,6 +45,7 @@ where the note sat when it was moved.
 | [`spektr_audio/modes/halftone.py`](spektr_audio/modes/halftone.md) | 491 |
 | [`spektr_audio/modes/jp.py`](spektr_audio/modes/jp.md) | 348 |
 | [`spektr_audio/modes/jp_music.py`](spektr_audio/modes/jp_music.md) | 149 |
+| [`spektr_audio/modes/lyrics.py`](spektr_audio/modes/lyrics.md) | new |
 | [`spektr_audio/modes/lofi.py`](spektr_audio/modes/lofi.md) | 282 |
 | [`spektr_audio/modes/maelstrom.py`](spektr_audio/modes/maelstrom.md) | 100 |
 | [`spektr_audio/modes/particles.py`](spektr_audio/modes/particles.md) | 770 |
@@ -71,6 +73,7 @@ where the note sat when it was moved.
 | [`spektr_audio/ui/widget.py`](spektr_audio/ui/widget.md) | 446 |
 | [`spektr_audio/visualizer.py`](spektr_audio/visualizer.md) | 9 |
 | [`tools/build_catalog.py`](tools/build_catalog.md) | 19 |
+| [`tools/readme_table.py`](tools/readme_table.md) | new |
 | [`tools/realmusic/__init__.py`](tools/realmusic/__init__.md) | 5 |
 | [`tools/realmusic/clock.py`](tools/realmusic/clock.md) | 7 |
 | [`tools/realmusic/datasets.py`](tools/realmusic/datasets.md) | 2 |

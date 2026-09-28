@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-72-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-73-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-55-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Seventy-two render modes. Fifty-five themes. 60 fps, or your display's.**
+**Seventy-three render modes. Fifty-five themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. See [spektr on Android](#spektr-on-android).
@@ -118,8 +118,8 @@ column and then the right.
 
 | | | | |
 |---|---|---|---|
-| **Bars** | the classic, bars with peak markers | **Matrix** | digital rain, falling faster when it's loud |
-| **Bricks** | chunky, no partial cells | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
+| **Bars** | the classic, bars with peak markers | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
+| **Bricks** | chunky, no partial cells | **Lyrics** | the song's words as they are sung, looked up by title and artist |
 | **Columns** | gapless, interpolated across the full width | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Ladder** | segmented LED stack | **Plasma** | solid colour field, warped by the spectrum |
 | **Mirror** | grows out from the centre line | **Chladni** | vibrating-plate figure that snaps between real resonances |
@@ -154,6 +154,7 @@ column and then the right.
 | **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
 | **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
+| **Matrix** | digital rain, falling faster when it's loud |  |  |
 
 The nine **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,
@@ -197,8 +198,8 @@ shared reactivity budget. Each one maps real band data into its geometry,
 so what the music changes is what the object is doing, not just how bright
 the picture is.
 
-A seventy-third entry, **None**, is registered as the off switch, it draws nothing.
-That is why the test output counts 73 against the seventy-two listed here, and 85
+A seventy-fourth entry, **None**, is registered as the off switch, it draws nothing.
+That is why the test output counts 74 against the seventy-three listed here, and 86
 in total, because the twelve subcell variants below are registered whether or not
 the setting that offers them is on.
 
@@ -328,7 +329,7 @@ frame and the mistakes that are easy to make: **[docs/plugins.md](docs/plugins.m
 |---|---|---|---|---|
 | `v` | Visualizer picker, live preview, `/` filter | | `d` / `D` | Next audio source / back to the default |
 | `l` | Loadout, which modes are offered at all | | `s` | Shuffle on/off, set what it cycles in `c` |
-| `t` | Theme picker, live preview, `/` filter | | `[` `]` | Sensitivity down / up |
+| `t` | Theme picker, live preview, `/` filter | | `[` `]` | Sensitivity down / up, or the words half a second earlier or later in Lyrics |
 | `c` | Settings, frame rate, bands, sensitivity, gate, source | | `g` `G` | Noise gate down / up |
 | `m` / `space` | Next mode (`M` for previous) | | `r` | Reload themes and plugins from disk |
 | `T` | Next theme | | `p` | Frame time and FPS |
@@ -337,6 +338,15 @@ frame and the mistakes that are easy to make: **[docs/plugins.md](docs/plugins.m
 
 Mode, theme, frame rate, band count, sensitivity, gate, shuffle with its scope, and the
 loadout are all remembered between runs.
+
+> [!NOTE]
+> **Lyrics sends two strings.** The Lyrics mode looks the song up on
+> [lrclib.net](https://lrclib.net) so it has something to draw. It sends the song
+> title and the artist name, nothing else, and only while that mode is on the
+> screen with the **lyrics lookup** setting in `c` turned on. That setting is off
+> until you turn it on. Answers are kept in the config folder, and a song with no
+> lyrics is not asked about again for a week. If nothing appears, the reasons and
+> what to do about them are in [docs/debugging.md](docs/debugging.md#lyrics).
 
 Changing mode fades one picture into the other rather than cutting. Within a family the
 outgoing picture keeps moving to the music while it changes shape. Between families the
