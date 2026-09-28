@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
@@ -125,11 +126,20 @@ def _clamp_number(value, low: float, high: float, default: float) -> float:
     return float(min(high, max(low, number)))
 
 
+def config_dir() -> Path:
+    """Where spektr keeps its settings, themes and plugins, on this platform."""
+    if os.name == "nt":
+        base = os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming"
+        return Path(base) / "spektr"
+    base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
+    return Path(base) / "spektr"
+
+
 def _path(config_dir: Path | None = None):
     if config_dir is None:
-        from . import palette
+        from . import config
 
-        config_dir = palette.config_dir()
+        config_dir = config.config_dir()
     return config_dir / "config.json"
 
 

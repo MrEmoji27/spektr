@@ -45,6 +45,10 @@ the Linux binary, PATH), each with the words you see and what to do.
 **Faster.** Busy, colourful frames are written about 2.5 times faster, through
 an optional C extension; without it spektr uses its Python writer, as before.
 
+**Faster listing.** `spektr --list-modes` reads the prebuilt mode catalogue
+instead of the whole registry when no plugins are installed, so it answers
+about four times quicker and never imports numpy.
+
 **Shuffle.** A new timing, "on the bar": a due switch waits for the next bar to
 start, or for the fourth beat when spektr is not sure where the bar begins.
 Shuffle no longer overwrites the mode and theme you saved.

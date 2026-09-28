@@ -11,6 +11,7 @@ import numpy as np
 from rich.color import Color
 from rich.style import Style
 
+from .. import config as _config
 from . import palette
 
 RAMP_STEPS = 64
@@ -425,11 +426,8 @@ AUTO = "auto"
 
 
 def config_dir() -> Path:
-    if os.name == "nt":
-        base = os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming"
-        return Path(base) / "spektr"
-    base = os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config"
-    return Path(base) / "spektr"
+    """The platform's config folder, re-exported so callers and tests keep one name."""
+    return _config.config_dir()
 
 
 def _root(config_dir: Path | None = None) -> Path:

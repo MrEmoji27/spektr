@@ -253,15 +253,33 @@ disagree and the default is all the mode has to say.
 
 NaN survives float() and passes every comparison
 
+## `config_dir`
+
+Where spektr keeps its settings, themes and plugins, on this platform.
+
+*Line 129, above `if os.name == "nt":`:*
+
+Windows gets the roaming AppData folder, everything else the XDG one, and
+both fall back to the home directory when the environment says nothing.
+
+This lived in the palette until 0.6.5, which is where the reasoning in
+``_path`` below used to end. It is a path, not a colour, and it has to be
+answerable by a command that imports nothing heavy: ``spektr --list-modes``
+has to find the plugins folder to know whether the catalogue is enough, and
+asking the palette pulls in numpy and rich, which is the 390 ms it was
+trying to avoid. The palette still exports it, so every other caller and
+every test that redirects the config folder keeps the name it had.
+
 ## `_path`
 
-*Line 281, above `from . import palette`:*
+*Line 139, above `from . import config`:*
 
-Imported here, not at the top: the palette pulls in the renderer and
-the UI toolkit, and ``spektr --version`` should not wait for either.
-Still through the palette module rather than a copy of the function,
-because that is the one place tests redirect the config folder --
-anything that bypassed it would write the real config from a test.
+Imported here, not at the top, and resolved through the module rather
+than a bound name: this is the one place tests redirect the config
+folder, and anything that bypassed it would write the real config from
+a test. It was the palette that had to be imported lazily, for the
+palette pulls in the renderer and the UI toolkit; the function it was
+asking for now lives in this file, which neither does.
 
 ## `load`
 
@@ -272,7 +290,7 @@ JSON, a top-level array instead of an object, and a field of the wrong
 type all end at the same place — a usable :class:`Settings`.
 
 ``config_dir`` overrides where the settings file lives; None means the
-platform default from :func:`palette.config_dir`.
+platform default from :func:`config_dir`.
 
 *Line 308, above `if "chrome_mode" not in values and "chrome" in values:`:*
 
