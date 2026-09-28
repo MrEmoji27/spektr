@@ -88,14 +88,16 @@ pip install -e .
 spektr
 ```
 
-Or from PyPI:
+Or from PyPI, with whichever tool you use:
 
 ```bash
-pipx install spektr-audio
+pipx install spektr-audio     # its own environment; the safest
+uv tool install spektr-audio  # the same idea, with uv
+pip install spektr-audio      # into the Python you are in
 spektr
 ```
 
-The command is `spektr`; `spektr-audio` runs the same program, for when another tool has taken the short name. `pipx` gives spektr its own environment. Plain `pip install spektr-audio` works too. One rare catch: an unrelated logging package on PyPI is also called `spektr`, and if both are pip-installed into the same environment they overwrite each other's files. The chance of that is very low, and `pipx` or the installers above avoid it entirely.
+The command is `spektr`; `spektr-audio` runs the same program, for when another tool has taken the short name. `pipx` and `uv tool` give spektr an environment of its own. Plain `pip` is fine too, with one rare catch: an unrelated logging package on PyPI is also called `spektr`, and if both are pip-installed into the same environment they overwrite each other's files. The chance of that is very low, and `pipx`, `uv tool` and the installers above avoid it entirely. To update later: `pipx upgrade spektr-audio`, `uv tool upgrade spektr-audio` or `pip install -U spektr-audio`.
 
 If pip says `from versions: none`, your Python is older than 3.10. If a school or work PC says `Access is denied` or deletes `spektr.exe`, it does not let you run downloaded programs. Both have a way round in [docs/debugging.md](docs/debugging.md#installing).
 
