@@ -43,9 +43,7 @@ Start here if you do not want to read the whole thing.
 | The picture is squashed or modes say they have no room | the window is too small | [Size](#size) |
 | Nothing moves, or it moves without music | spektr is not hearing your audio | [Listens to](#listens-to) |
 | No song titles, shuffle by song does nothing | no now-playing service | [Now playing](#now-playing) |
-| `Access is denied` when spektr starts, or `spektr.exe` is gone after installing | the PC does not let you run programs you downloaded | [Installing](#installing) |
-| Setup says `IPersistFile::Save failed; code 0x8007007B` | a bug in the 0.6.0 installer | [Installing](#installing) |
-| pip says `from versions: none` | your Python is older than 3.10 | [Installing](#installing) |
+| spektr will not install, or will not start at all | the PC, the network, or the Python | [Installing](#installing) |
 
 ## Terminal
 
@@ -211,21 +209,122 @@ that supports MPRIS (most do).
 ## Installing
 
 `spektr --doctor` cannot help if spektr never starts. These are the ways it does
-not get that far.
+not get that far. Find the words you see, then go to the section.
 
-### Access is denied, or spektr.exe vanished
+| You see | Go to |
+|---|---|
+| `'irm' is not recognized as an internal or external command` | [Wrong window](#wrong-window) |
+| `Method invocation is supported only on core types in this language mode` | [Locked PowerShell](#locked-powershell) |
+| `The download failed`, `Unable to connect`, `Could not establish trust relationship` | [No download](#no-download) |
+| `Windows protected your PC` | [SmartScreen](#smartscreen) |
+| `Access is denied`, `spektr.exe` is gone, `Failed to load Python DLL`, `contains malicious content` | [Blocked by the PC](#blocked-by-the-pc) |
+| spektr was installed yesterday, today it is gone | [Lab PCs forget](#lab-pcs-forget) |
+| `spektr is not recognized`, `spektr: command not found` | [Not on PATH](#not-on-path) |
+| `IPersistFile::Save failed; code 0x8007007B` | [The 0.6.0 setup bug](#the-060-setup-bug) |
+| pip says `from versions: none` | [Python too old](#python-too-old) |
+| `error: externally-managed-environment` | [pip not allowed](#pip-not-allowed) |
+| `pip` or `py` is not recognized, `No module named pip`, `Python was not found` | [No pip](#no-pip) |
+| `GLIBC_2.28 not found`, `Exec format error`, `Permission denied`, `failed to map segment` | [Linux binary](#linux-binary) |
+| The installer says PortAudio or libpulse is missing | [Linux audio libraries](#linux-audio-libraries) |
+| `running scripts is disabled on this system` | [Scripts disabled](#scripts-disabled) |
 
-**What you see.** The one-line install gets as far as the Start Menu entry, then
-Windows says `Start-Process : This command cannot be run due to the error: Access
-is denied.` Afterwards `spektr` is not found, and `spektr.exe` is no longer in
-`%LOCALAPPDATA%\spektr`. Or the installer says the same in plain words.
+Two things are true of almost all of these. First, nothing is wrong with spektr
+or the download; the machine said no. Second, there are three ways in, and a PC
+that blocks one often allows another:
+
+1. The one-line install. A single `spektr.exe`, or a single `spektr` on Linux.
+2. Python: `py -m pip install --user spektr-audio` on Windows, then
+   `py -m spektr_audio`.
+3. uv, which brings its own Python and needs no admin: install
+   [uv](https://docs.astral.sh/uv/), then `uv tool install spektr-audio`.
+
+### Wrong window
+
+**What you see.** `'irm' is not recognized as an internal or external command`.
+
+**What it is.** You pasted the Windows one-liner into Command Prompt. `irm` and
+`iex` are PowerShell words. Command Prompt does not know them.
+
+**Fix.** Open **PowerShell** (Start, type PowerShell) or Windows Terminal, and
+paste it there.
+
+### Locked PowerShell
+
+**What you see.** The one-liner stops before it prints anything useful, with
+`Cannot invoke method. Method invocation is supported only on core types in this
+language mode.`
+
+**What it is.** Constrained Language Mode. Locked-down PCs switch PowerShell to a
+cut-down version of itself that cannot call most of .NET, and the installer
+needs .NET to download and check the file. Check with:
+
+```
+$ExecutionContext.SessionState.LanguageMode
+```
+
+`FullLanguage` is normal. `ConstrainedLanguage` is this.
+
+**Fix.** You cannot switch it off; the PC's owner set it. Use the Python way, or
+download `spektr.exe` from the release page in a browser. On a PC this locked,
+expect [Blocked by the PC](#blocked-by-the-pc) next.
+
+### No download
+
+**What you see.** `The download failed`, with a reason under it: `Unable to
+connect to the remote server`, `The remote name could not be resolved`, or
+`Could not establish trust relationship for the SSL/TLS secure channel`. On
+Linux, curl says the same in its words.
+
+**What it is.** The network will not let you reach GitHub. School and office
+networks block sites, or send everything through a proxy, or open every secure
+connection to look inside it. The last one is what "trust relationship" means.
+
+**Fix.** Try another network: a phone hotspot is enough. Or download `spektr.exe`
+(or the Linux `spektr`) on any machine that can, and carry it over. Then just
+run it. It does not need installing. If you want it installed properly, on
+PATH and in the Start Menu, carry `install.ps1` (or `install.sh`) across too,
+and run it from the folder holding both:
+
+```
+$env:SPEKTR_FROM = "$PWD\spektr.exe"; Get-Content -Raw .\install.ps1 | iex
+SPEKTR_FROM="$PWD/spektr" sh install.sh
+```
+
+pip behind a proxy takes `--proxy http://host:port`; ask whoever runs the
+network for the address.
+
+### SmartScreen
+
+**What you see.** A blue box: `Windows protected your PC`, when you open
+`spektr.exe` or the setup.
+
+**What it is.** A warning, not a block. Windows has not seen this program many
+times before, and it is not signed, because signing costs money.
+
+**Fix.** **More info**, then **Run anyway**. If there is no Run anyway button,
+the PC's owner removed it; see the next section.
+
+### Blocked by the PC
+
+**What you see.** Any of these:
+
+- The one-line install gets as far as the Start Menu entry, then says Windows
+  would not let `spektr.exe` run (`Access is denied`), or that something deleted
+  it. Older copies of the installer crash here with a raw `Start-Process` error.
+- `spektr.exe` was there and now is not in `%LOCALAPPDATA%\spektr`.
+- `Failed to load Python DLL`, naming a file in a `_MEI` folder in your temp
+  folder.
+- PowerShell: `This script contains malicious content and has been blocked by
+  your antivirus software.`
 
 **What it is.** The PC is locked down. School labs and work laptops often do not
 let you run programs from your own user folder (AppLocker or a similar policy),
-and antivirus often deletes a program it has never seen before. spektr.exe is
-not signed, because signing costs money, so to such a policy it is a stranger.
-Nothing is wrong with spektr and nothing is wrong with the download. The PC
-said no.
+and antivirus often deletes a program it has never seen before. spektr.exe
+unpacks itself into your temp folder each time it starts, and that folder is
+blocked too. The last message is antivirus refusing the idea of "download a
+script and run it", whatever the script is. To such a policy spektr is a
+stranger. Nothing is wrong with spektr and nothing is wrong with the download.
+The PC said no.
 
 **Fix.** On your own PC: let it through your antivirus, then install again. On a
 PC someone else runs: ask them. Or skip the .exe. If Python 3.10 or newer is
@@ -239,7 +338,42 @@ py -m spektr_audio
 Use `py -m spektr_audio` and not `spektr`. The `spektr` command pip makes is
 also a small .exe in your user folder, and the same policy will refuse it.
 
-### Setup says IPersistFile::Save failed
+### Lab PCs forget
+
+**What you see.** spektr worked yesterday. Today `spektr` is not found and the
+folder is empty.
+
+**What it is.** Many lab PCs put themselves back the way they were at every
+restart (Deep Freeze, Reboot Restore, and friends). Everything you installed is
+thrown away. Your settings too.
+
+**Fix.** Nothing to fix. Install again each session, or keep `spektr.exe` on a USB
+stick and run it from there, if the PC lets you.
+
+### Not on PATH
+
+**What you see.** Install said it worked. Then `spektr` gives `The term 'spektr'
+is not recognized` on Windows, or `spektr: command not found` on Linux.
+
+**What it is.** PATH is the list of folders your terminal searches for commands.
+The installer adds spektr's folder to it, but a terminal reads PATH once, when it
+opens. The one you installed from is older than the change. On Linux, the
+installer puts spektr in `~/.local/bin`, and some systems leave that folder off
+PATH; the installer tells you when.
+
+**Fix.** Open a new terminal. If it is still not found, run it by its full path:
+`%LOCALAPPDATA%\spektr\spektr.exe` on Windows, `~/.local/bin/spektr` on Linux.
+On Linux, to fix it for good, add this line to `~/.bashrc` (or your shell's own
+file), then open a new terminal:
+
+```
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+If the file is not there at all, it was never installed or something took it:
+see [Blocked by the PC](#blocked-by-the-pc).
+
+### The 0.6.0 setup bug
 
 **What you see.** `spektr-0.6.0-setup.exe` stops while making shortcuts with
 `IPersistFile::Save failed; code 0x8007007B. The filename, directory name, or
@@ -252,7 +386,7 @@ fails on every PC. Fixed in 0.6.5.
 **Fix.** Until 0.6.5, use the one-line install or `spektr.exe` on its own. Both
 are in the README.
 
-### pip says from versions: none
+### Python too old
 
 **What you see.**
 
@@ -267,18 +401,92 @@ why. Ubuntu 20.04 ships Python 3.8, so this is what it says there. Check with
 `python3 --version`.
 
 **Fix.** On Linux, do not use pip at all. The one-line install gets the Linux
-binary, which needs no Python and runs on Ubuntu 18.10 and newer:
+binary, which needs no Python:
 
 ```
 curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh
 ```
 
-It also needs PortAudio (`libportaudio2` on Ubuntu), and tells you if it is
-missing. Elsewhere, get a newer Python, or let uv bring its own, no admin
-needed: install [uv](https://docs.astral.sh/uv/), then `uv tool install
-spektr-audio`.
+Elsewhere, get a newer Python, or use uv, which brings its own.
 
-### Running scripts is disabled
+### pip not allowed
+
+**What you see.** `error: externally-managed-environment`, and a long note about
+the system Python.
+
+**What it is.** Newer Linux (Ubuntu 23.04 and later, Debian 12 and later, and
+others) does not let pip put things into the Python the system itself runs on.
+That is a good rule. Do not break it with `--break-system-packages`.
+
+**Fix.** Use the one-line install, or `pipx install spektr-audio`, or uv. Each
+gives spektr a place of its own.
+
+### No pip
+
+**What you see.** One of these:
+
+- Linux: `pip: command not found`, or `No module named pip`.
+- Windows: `'py' is not recognized`, or `Python was not found; run without
+  arguments to install from the Microsoft Store`.
+- Windows, after pip worked: `WARNING: The scripts spektr-audio.exe and
+  spektr.exe are installed in '...\Scripts' which is not on PATH`.
+
+**What it is.** Ubuntu ships Python without pip. Windows ships no Python at all;
+typing `python` there opens a shortcut to the Store, not Python. The warning
+means pip worked and put the `spektr` command where your terminal does not look.
+
+**Fix.** Linux: use the one-line install or uv; neither needs pip or sudo.
+Windows: install Python 3.10 or newer from python.org (tick **Add python.exe to
+PATH**), or use the one-line install and never touch Python. After the warning,
+start spektr with `py -m spektr_audio`; it always works.
+
+### Linux binary
+
+**What you see.** Running the Linux `spektr` says one of these:
+
+- ``version `GLIBC_2.28' not found``
+- `cannot execute binary file: Exec format error`
+- `Permission denied`
+- `error while loading shared libraries` with `failed to map segment from
+  shared object`
+
+**What it is.** In order:
+
+- Your Linux is older than the binary. It needs glibc 2.28: Ubuntu 18.10,
+  Debian 10, Fedora 29, or newer.
+- The binary is for x86-64 PCs. Yours is something else, a Raspberry Pi or an
+  ARM laptop. The one-line install knows this and uses uv instead; a hand
+  download does not.
+- The file was not marked as a program. Downloads never are.
+- spektr unpacks itself into `/tmp` each time it starts, and your `/tmp` does not
+  allow programs to run from it (`noexec`). Locked-down machines do this.
+
+**Fix.** In order:
+
+- Use uv. Its Python runs on much older systems.
+- Use the one-line install, or uv.
+- `chmod +x spektr`, then `./spektr`.
+- Point it at a folder you own:
+
+```
+mkdir -p ~/.cache/spektr-tmp
+TMPDIR=~/.cache/spektr-tmp spektr
+```
+
+### Linux audio libraries
+
+**What you see.** The installer says `missing PortAudio` or `missing libpulse`,
+with a command. Or spektr starts and nothing moves.
+
+**What it is.** spektr talks to your sound system through two libraries the
+system provides: PortAudio and libpulse (PipeWire gives you libpulse through
+`pipewire-pulse`). The binary cannot carry them; they must match your system.
+
+**Fix.** Run the command the installer printed. On Ubuntu and Debian it is
+`sudo apt install libportaudio2 libpulse0`. No sudo, on a lab PC? Then only the
+person who runs it can add them. Ask.
+
+### Scripts disabled
 
 **What you see.** `uninstall.ps1 cannot be loaded because running scripts is
 disabled on this system.`

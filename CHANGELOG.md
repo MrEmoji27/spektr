@@ -38,8 +38,9 @@ in its name, and Windows does not allow that in a file name. Gone. The one-line
 install used to crash with a bare PowerShell error when a locked-down PC (a
 school lab, a work laptop, antivirus) refused to run `spektr.exe` or deleted
 it; it now says which one happened and how to get spektr through Python
-instead. `docs/debugging.md` has a new **Installing** section for these, and
-for pip's `from versions: none`, which means Python older than 3.10.
+instead. `docs/debugging.md` has a new **Installing** section: every way we know
+the install can fail (locked PCs, blocked networks, old Python, pip refusing,
+the Linux binary, PATH), each with the words you see and what to do.
 
 **Faster.** Busy, colourful frames are written about 2.5 times faster, through
 an optional C extension; without it spektr uses its Python writer, as before.
