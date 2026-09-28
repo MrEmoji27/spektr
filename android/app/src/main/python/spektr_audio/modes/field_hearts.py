@@ -312,10 +312,10 @@ _SHOT_RINGS = 12
 
 _SHOT = {"kick": (1.8, 1.0), "snare": (1.2, 0.9), "hat": (0.6, 0.7)}
 
-_SHOT_BEATS = 2.0
+_SHOT_BEATS = 2.5
 
-_SHOT_LIFE_RANGE = (0.7, 1.8)
-_SHOT_LIFE_S = 1.1
+_SHOT_LIFE_RANGE = (0.9, 2.2)
+_SHOT_LIFE_S = 1.4
 
 _SHOT_WIDTH = 0.024
 
