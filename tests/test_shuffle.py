@@ -299,3 +299,16 @@ def test_shuffle_picks_a_turn_ahead_and_keeps_its_word(tmp_path):
             assert app.viz._upcoming is None
 
     asyncio.run(run())
+
+
+def test_shuffle_skips_lyrics_until_the_lookup_is_on(tmp_path):
+    """Landing on a screen that says 'lookup is off' is a bad surprise."""
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(shuffle_scope="modes"), config_dir=tmp_path)
+        async with app.run_test(size=(80, 24)):
+            assert "Lyrics" in app.viz.mode_names
+            assert "Lyrics" not in app._shuffle_candidates()
+            app.settings.lyrics_lookup = True
+            assert "Lyrics" in app._shuffle_candidates()
+
+    asyncio.run(run())
