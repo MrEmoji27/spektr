@@ -158,6 +158,60 @@ _TRUST_WARNING = """
 """
 
 
+_Row = tuple[str, str, bool, str | None]
+
+
+def _plugins_installed() -> bool:
+    """True when the plugins folder holds anything at all."""
+    try:
+        return any((config.config_dir() / "plugins").iterdir())
+    except OSError:
+        return False
+
+
+def _catalogue_rows() -> list[_Row] | None:
+    """Every built-in mode as (name, blurb, hidden, plugin), or None if unusable."""
+    try:
+        from .catalog import CATALOG
+    except Exception:  # noqa: BLE001
+        return None
+    live = getattr(sys.modules.get("spektr_audio.modes"), "MODES", None)
+    if live is not None and [m.name for m in live] != [row[0] for row in CATALOG]:
+        return None
+    return [(row[0], row[2], row[3], None) for row in CATALOG]
+
+
+def _load_plugins(argv: list[str]) -> None:
+    """Load the installed plugins, saying out loud about any that failed."""
+    if "--no-plugins" in argv:
+        return
+    from .plugins import load_all
+
+    for p in load_all():
+        if p.error:
+            print(f"plugin {p.name}: {p.error.splitlines()[-1]}", file=sys.stderr)
+
+
+def _registry_rows(argv: list[str]) -> list[_Row]:
+    """Every registered mode as (name, blurb, hidden, plugin), plugins and all."""
+    from . import modes as mode_registry
+
+    _load_plugins(argv)
+    return [(m.name, m.blurb, m.hidden, m.plugin) for m in mode_registry.MODES]
+
+
+def _list_modes(argv: list[str]) -> None:
+    """Print every mode, the catalogue unless a plugin may have added one to it."""
+    rows = _catalogue_rows() if "--no-plugins" in argv or not _plugins_installed() else None
+    if rows is None:
+        rows = _registry_rows(argv)
+    width = max(len(row[0]) for row in rows)
+    for name, blurb, hidden, plugin in rows:
+        tag = f"  [{plugin}]" if plugin else ""
+        mark = "  (opt-in: settings, or --mode)" if hidden else ""
+        print(f"  {name:<{width}}  {blurb}{tag}{mark}")
+
+
 def _glyph_test() -> None:
     """Show whether this terminal can draw the modes that need octants."""
     import os
@@ -330,6 +384,9 @@ def main() -> None:
     if "--version" in argv:
         print(f"spektr {__version__}")
         return
+    if "--list-modes" in argv and "--check-modes" not in argv:
+        _list_modes(argv)
+        return
 
     from .capture import install_shutdown_filter
 
@@ -359,12 +416,7 @@ def main() -> None:
 
     from . import modes as mode_registry
 
-    if "--no-plugins" not in argv:
-        from .plugins import load_all
-
-        for p in load_all():
-            if p.error:
-                print(f"plugin {p.name}: {p.error.splitlines()[-1]}", file=sys.stderr)
+    _load_plugins(argv)
 
     if "--check-modes" in argv:
         mode_registry.load_all()
@@ -375,13 +427,6 @@ def main() -> None:
         print(f"{len(mode_registry.MODES)} modes loaded")
         return
 
-    if "--list-modes" in argv:
-        width = max(len(m.name) for m in mode_registry.MODES)
-        for m in mode_registry.MODES:
-            tag = f"  [{m.plugin}]" if m.is_plugin else ""
-            mark = "  (opt-in: settings, or --mode)" if m.hidden else ""
-            print(f"  {m.name:<{width}}  {m.blurb}{tag}{mark}")
-        return
     if "--glyph-test" in argv:
         _glyph_test()
         return
