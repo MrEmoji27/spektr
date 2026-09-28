@@ -26,7 +26,7 @@ def test_it_is_in_the_family_and_desktop_only():
 
 
 def test_silence_lights_nothing():
-    codes, _ = _run({}, 0.0, 30)
+    codes, _ = _run({}, 0.0, 60)
     assert not _lit(codes).any()
 
 
@@ -40,24 +40,24 @@ def test_a_bulb_is_seen_falling_before_the_bar_reaches_it():
 
 def test_the_bar_grows_to_the_level_and_stays_built():
     st: dict = {}
-    codes, t = _run(st, 0.8, 90)
+    codes, t = _run(st, 0.8, 180)
     lit = _lit(codes)
     heights = lit.sum(axis=0)
     band = heights[heights > 0]
     assert band.size and band.min() >= 0.6 * lit.shape[0] * 0.8
     assert lit[0, heights > 0].all(), "a bar has no bulb on the floor"
-    again, _ = _run(st, 0.8, 30, t0=t)
+    again, _ = _run(st, 0.8, 60, t0=t)
     assert np.array_equal(_lit(again).sum(axis=0), heights)
 
 
 def test_the_bar_sheds_from_the_top_when_the_music_stops():
     st: dict = {}
-    _, t = _run(st, 0.8, 90)
-    codes, _ = _run(st, 0.0, 60, t0=t)
+    _, t = _run(st, 0.8, 180)
+    codes, _ = _run(st, 0.0, 120, t0=t)
     assert not _lit(codes).any()
 
 
 def test_a_taller_bar_needs_more_falls_than_a_short_one():
-    short, _ = _run({}, 0.2, 90)
-    tall, _ = _run({}, 0.8, 90)
+    short, _ = _run({}, 0.2, 180)
+    tall, _ = _run({}, 0.8, 180)
     assert _lit(tall).sum() > _lit(short).sum()
