@@ -545,3 +545,24 @@ little ink to compete with a spoke that is lit, whatever the ramp.
 A cell holding any lit or peak dot takes that colour; a cell holding
 only unlit dots takes the recede colour. A cell with no dots paints
 nothing whatever its index says (see tests/test_blank_runs.py).
+
+## `jp_stack` (JP Stack)
+
+Added 2026-09-29 at the user's request: the meter stands on the floor as usual
+and follows the spectrum, but a bar *grows* by bulbs that fall in from the top
+of the frame like Tetris pieces and land on the stack.
+
+Per band there is a stack height (whole bulbs) and a target: the bulbs the
+band's level would light (`crest_bulb + 1`, clipped to the column). A band whose
+stack plus bulbs still in flight is under its target throws a new bulb from the
+top, at most one per `_STACK_SPAWN_S` (0.04 s). Bulbs fall under a gravity set
+from the column height, so the whole drop always takes `_STACK_FALL_S` (0.35 s)
+at any terminal height, and one that reaches the stack adds a bulb to it. When
+the target drops, bulbs leave the top of the stack at about a column height per
+`_STACK_SHED_S` (0.6 s). Silence drains the stack to nothing.
+
+So the reaction on the bar is delayed by the fall time (about a third of a
+second), on purpose: that delay is what makes the falling read as the growth.
+The pool is `_FALL_MAX` (shared with Drift). It is in `modes.DESKTOP_ONLY`
+until the user has seen it and picked it (prototype rule); the Android engine
+copy is synced but the picker hides it.

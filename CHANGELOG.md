@@ -30,6 +30,11 @@ as a mess rather than a show. It plays one show now: a wave of light leaves the
 middle of the wall on every beat and is across it by the next one, and a soft
 hit off the beat plays the same wave over less of the wall.
 
+**JP Stack.** A new JP meter that stands on the floor, but whose bars are
+built by bulbs dropping in from the top like Tetris pieces and stacking up.
+The bar still follows the music; the fall is how it grows. Desktop only for
+now.
+
 **When something looks wrong.** `spektr --doctor` says what this machine is,
 what works on it, and what to do about what does not, and every problem links
 to its section of the new `docs/debugging.md`. spektr runs the quick half of
