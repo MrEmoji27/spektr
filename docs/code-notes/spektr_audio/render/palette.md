@@ -278,9 +278,26 @@ Pseudo-theme: derive the ramp from whatever Textual theme is active.
 
 An injected config root, or the platform default via :func:`config_dir`.
 
-Resolved through the module rather than a bound name — tests patch
+Resolved through the module rather than a bound name -- tests patch
 ``config_dir`` and every default must follow the patch, while a caller
 that knows the root passes it straight through.
+
+## `config_dir`
+
+The platform's config folder, re-exported so callers and tests keep one name.
+
+*Line 428, above `def config_dir() -> Path:`:*
+
+It used to be defined here. It is a path, not a colour, and
+``spektr --list-modes`` needs it to find the plugins folder without
+importing numpy and rich, so it moved to :mod:`spektr_audio.config`.
+
+A forwarding call rather than a re-export on purpose. ``config_dir`` is
+the one name every caller and every test uses to redirect the config
+folder, and a re-export would be two attributes holding one function:
+patching either would leave the other half of the codebase reading the
+real folder from a test. This way there is one thing to patch, and
+patching it here still reaches the palette, the plugins and the themes.
 
 ## `load_user_themes`
 

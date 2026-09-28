@@ -27,8 +27,8 @@ where the note sat when it was moved.
 | [`spektr_audio/audio/sections.py`](spektr_audio/audio/sections.md) | 102 |
 | [`spektr_audio/bluenoise.py`](spektr_audio/bluenoise.md) | 40 |
 | [`spektr_audio/catalog.py`](spektr_audio/catalog.md) | 9 |
-| [`spektr_audio/cli.py`](spektr_audio/cli.md) | 51 |
-| [`spektr_audio/config.py`](spektr_audio/config.md) | 174 |
+| [`spektr_audio/cli.py`](spektr_audio/cli.md) | 94 |
+| [`spektr_audio/config.py`](spektr_audio/config.md) | 185 |
 | [`spektr_audio/dissolve.py`](spektr_audio/dissolve.md) | 415 |
 | [`spektr_audio/loadouts.py`](spektr_audio/loadouts.md) | 29 |
 | [`spektr_audio/modes/__init__.py`](spektr_audio/modes/__init__.md) | 243 |
@@ -61,7 +61,7 @@ where the note sat when it was moved.
 | [`spektr_audio/plugins.py`](spektr_audio/plugins.md) | 59 |
 | [`spektr_audio/render/__init__.py`](spektr_audio/render/__init__.md) | 4 |
 | [`spektr_audio/render/direct.py`](spektr_audio/render/direct.md) | 63 |
-| [`spektr_audio/render/palette.py`](spektr_audio/render/palette.md) | 321 |
+| [`spektr_audio/render/palette.py`](spektr_audio/render/palette.md) | 331 |
 | [`spektr_audio/render/render.py`](spektr_audio/render/render.md) | 505 |
 | [`spektr_audio/ui/app.py`](spektr_audio/ui/app.md) | 321 |
 | [`spektr_audio/ui/pickers.py`](spektr_audio/ui/pickers.md) | 219 |
