@@ -43,6 +43,9 @@ Start here if you do not want to read the whole thing.
 | The picture is squashed or modes say they have no room | the window is too small | [Size](#size) |
 | Nothing moves, or it moves without music | spektr is not hearing your audio | [Listens to](#listens-to) |
 | No song titles, shuffle by song does nothing | no now-playing service | [Now playing](#now-playing) |
+| `Access is denied` when spektr starts, or `spektr.exe` is gone after installing | the PC does not let you run programs you downloaded | [Installing](#installing) |
+| Setup says `IPersistFile::Save failed; code 0x8007007B` | a bug in the 0.6.0 installer | [Installing](#installing) |
+| pip says `from versions: none` | your Python is older than 3.10 | [Installing](#installing) |
 
 ## Terminal
 
@@ -204,6 +207,87 @@ changes.
 **Fix.** Nothing is broken; spektr just cannot read titles on this system, or
 your player does not publish them. Everything else works. On Linux, use a player
 that supports MPRIS (most do).
+
+## Installing
+
+`spektr --doctor` cannot help if spektr never starts. These are the ways it does
+not get that far.
+
+### Access is denied, or spektr.exe vanished
+
+**What you see.** The one-line install gets as far as the Start Menu entry, then
+Windows says `Start-Process : This command cannot be run due to the error: Access
+is denied.` Afterwards `spektr` is not found, and `spektr.exe` is no longer in
+`%LOCALAPPDATA%\spektr`. Or the installer says the same in plain words.
+
+**What it is.** The PC is locked down. School labs and work laptops often do not
+let you run programs from your own user folder (AppLocker or a similar policy),
+and antivirus often deletes a program it has never seen before. spektr.exe is
+not signed, because signing costs money, so to such a policy it is a stranger.
+Nothing is wrong with spektr and nothing is wrong with the download. The PC
+said no.
+
+**Fix.** On your own PC: let it through your antivirus, then install again. On a
+PC someone else runs: ask them. Or skip the .exe. If Python 3.10 or newer is
+installed, it is already allowed to run, and spektr is plain Python:
+
+```
+py -m pip install --user spektr-audio
+py -m spektr_audio
+```
+
+Use `py -m spektr_audio` and not `spektr`. The `spektr` command pip makes is
+also a small .exe in your user folder, and the same policy will refuse it.
+
+### Setup says IPersistFile::Save failed
+
+**What you see.** `spektr-0.6.0-setup.exe` stops while making shortcuts with
+`IPersistFile::Save failed; code 0x8007007B. The filename, directory name, or
+volume label syntax is incorrect.`
+
+**What it is.** My bug. The 0.6.0 installer names a Start Menu shortcut
+"what am I listening to?", and Windows does not allow `?` in a file name. It
+fails on every PC. Fixed in 0.6.5.
+
+**Fix.** Until 0.6.5, use the one-line install or `spektr.exe` on its own. Both
+are in the README.
+
+### pip says from versions: none
+
+**What you see.**
+
+```
+ERROR: Could not find a version that satisfies the requirement spektr-audio (from versions: none)
+ERROR: No matching distribution found for spektr-audio
+```
+
+**What it is.** spektr needs Python 3.10 or newer. pip hides every version your
+Python is too old for, then says there are none. Older pip does not tell you
+why. Ubuntu 20.04 ships Python 3.8, so this is what it says there. Check with
+`python3 --version`.
+
+**Fix.** On Linux, do not use pip at all. The one-line install gets the Linux
+binary, which needs no Python and runs on Ubuntu 18.10 and newer:
+
+```
+curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh
+```
+
+It also needs PortAudio (`libportaudio2` on Ubuntu), and tells you if it is
+missing. Elsewhere, get a newer Python, or let uv bring its own, no admin
+needed: install [uv](https://docs.astral.sh/uv/), then `uv tool install
+spektr-audio`.
+
+### Running scripts is disabled
+
+**What you see.** `uninstall.ps1 cannot be loaded because running scripts is
+disabled on this system.`
+
+**What it is.** Windows refuses `.ps1` files by default. The install still
+worked, because it was pasted, not run from a file.
+
+**Fix.** Run `spektr-uninstall` (it is a `.cmd`, which Windows allows), not
+`uninstall.ps1`.
 
 ## Still stuck
 

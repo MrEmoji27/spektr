@@ -58,7 +58,8 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{group}\{#AppName} - what am I listening to?"; Filename: "{app}\{#AppExe}"; Parameters: "--diagnose"; Comment: "Probe every audio source and report what it delivers"
+; No '?' in the name: it is a file name, and Windows refuses it (0x8007007B).
+Name: "{group}\{#AppName} - what am I listening to"; Filename: "{app}\{#AppExe}"; Parameters: "--diagnose"; Comment: "Probe every audio source and report what it delivers"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]

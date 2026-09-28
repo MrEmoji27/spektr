@@ -32,6 +32,15 @@ to its section of the new `docs/debugging.md`. spektr runs the quick half of
 that check before it starts and warns you first; turn it off in settings
 (**check on start**) or with `--no-check`.
 
+**Installing.** The 0.6.0 Windows installer stopped on every PC with
+`IPersistFile::Save failed; code 0x8007007B`: a Start Menu shortcut had a `?`
+in its name, and Windows does not allow that in a file name. Gone. The one-line
+install used to crash with a bare PowerShell error when a locked-down PC (a
+school lab, a work laptop, antivirus) refused to run `spektr.exe` or deleted
+it; it now says which one happened and how to get spektr through Python
+instead. `docs/debugging.md` has a new **Installing** section for these, and
+for pip's `from versions: none`, which means Python older than 3.10.
+
 **Faster.** Busy, colourful frames are written about 2.5 times faster, through
 an optional C extension; without it spektr uses its Python writer, as before.
 

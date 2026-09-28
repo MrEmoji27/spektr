@@ -97,6 +97,8 @@ spektr
 
 The command is `spektr`; `spektr-audio` runs the same program, for when another tool has taken the short name. `pipx` gives spektr its own environment. Plain `pip install spektr-audio` works too. One rare catch: an unrelated logging package on PyPI is also called `spektr`, and if both are pip-installed into the same environment they overwrite each other's files. The chance of that is very low, and `pipx` or the installers above avoid it entirely.
 
+If pip says `from versions: none`, your Python is older than 3.10. If a school or work PC says `Access is denied` or deletes `spektr.exe`, it does not let you run downloaded programs. Both have a way round in [docs/debugging.md](docs/debugging.md#installing).
+
 > [!NOTE]
 > The package is `spektr-audio`, because `spektr` on PyPI belongs to an unrelated
 > project. The command is still `spektr`.
