@@ -163,11 +163,14 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
             add(Check("console", "console api", f"unavailable: {exc}", INFO))
         cp = console.get("codepage")
         if cp is not None:
-            add(Check("console", "code page", str(cp), OK if cp == 65001 else WARN,
-                      "" if cp == 65001 else (f"Code page {cp}{CODEPAGES.get(cp, '')} is not "
-                                              "UTF-8, so the block and braille characters the "
-                                              "modes draw show as ? or random letters. Fix: run "
-                                              "chcp 65001 in this window before spektr.")))
+            legacy = bool(env.get("PYTHONLEGACYWINDOWSSTDIO"))
+            bad = cp != 65001 and legacy
+            add(Check("console", "code page", str(cp), WARN if bad else (OK if cp == 65001 else INFO),
+                      f"Code page {cp}{CODEPAGES.get(cp, '')} is not UTF-8, and "
+                      "PYTHONLEGACYWINDOWSSTDIO makes Python write through it, so the block and "
+                      "braille characters the modes draw show as ? or random letters. Fix: "
+                      "remove that variable, or run chcp 65001 in this window before spektr."
+                      if bad else ""))
         vt = console.get("vt")
         if vt is not None:
             add(Check("console", "escape codes", "on" if vt else "off", OK if vt else BAD,
