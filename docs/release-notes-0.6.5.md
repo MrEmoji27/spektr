@@ -118,9 +118,9 @@ sound card for the same number about 560 times a second, and the key detector
 re-worked the key on every 5 ms step. Both now do it as often as it can matter. The
 audio analysis itself is about 30% cheaper too, and it gives exactly the same
 answers: every frame it produces was checked, bit for bit, on 38,600 frames of real
-music. On the same test song, Bars went from about 59% to about 48% of a processor
-core and JP Sequencer from about 50% to about 38%, with the same beats and the same
-key.
+music. Against 0.6.0, on the same test song and the same machine, Bars went from about
+55% to about 40% of a processor core and JP Sequencer from about 52% to about 41%.
+Starting up and memory are the same as before.
 
 `spektr --list-modes` is about five times quicker (415 ms down to 83 ms).
 

@@ -118,10 +118,12 @@ capture thread was. Its library asked the sound card for the same number about
 analysis step. Both now do it as often as it can matter. The analyser itself
 then got about 30% cheaper (0.83 ms a step down to 0.58 ms), by doing the same
 work out of buffers that stay put and summing only the bins the bars actually
-reach. On the same test song, the same window and the same machine, Bars went
-from about 59% to about 48% of a processor core and JP Sequencer from about 50%
-to about 38%, the analyser thread alone from 36 to 40% down to 25%, with the
-same beats and the same key. Memory was already small (38 MB private, 54 MB with every mode
+reach. Measured against the 0.6.0 release, on the same test song, the same window
+and the same machine (two runs each, about 4 points of noise): Bars went from about
+55% to about 40% of a processor core and JP Sequencer from about 52% to about 41%,
+the analyser thread alone from about 36% to about 25%, and the capture thread from
+about 5% to about 2%. The same song made 0.6.0 report its tempo as anything from
+119 to 153 beats a minute; it says 120 or 121 now. Memory was already small (38 MB private, 54 MB with every mode
 loaded) and starting up is unchanged.
 
 Every frame the analyser publishes is now bit for bit what it was before any of
