@@ -118,7 +118,7 @@ moved with it.
 | Linux or macOS | paste into a terminal: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh \| sh` |
 | Linux, no install | download `spektr`, then `chmod +x spektr` and run it. Needs Ubuntu 18.10, Debian 10, Fedora 29 or newer |
 | Python | `pip install spektr-audio`, or `pipx install spektr-audio` to give it an environment of its own. Then run `spektr` |
-| Android | `spektr-android-0.4.0-arm64-v8a.apk`, Android 10 or newer |
+| Android | `spektr-android-0.5.0-arm64-v8a.apk`, Android 10 or newer |
 
 Windows may warn the first time because the app isn't signed: choose **More
 info**, then **Run anyway**.

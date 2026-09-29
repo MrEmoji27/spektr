@@ -765,6 +765,25 @@ The frame budget is 16.7 ms at 60 fps and the whole app has to fit in it.
 * Tagging a release now builds and attaches the Windows exe, the Windows
   installer, the Linux binary and the Android APK from one tag.
 
+## Android v0.5.0 — ships in spektr 0.6.5
+
+### The engine, two releases on
+
+The port runs spektr's engine unmodified, so it carries everything since the
+0.4.0 build: the music analysis (drums, bars, the chords and the key), the
+rewritten beat tracker, the wild family's own morph, and the package rename to
+`spektr_audio`. Modes that only make sense on a desktop terminal are hidden from
+the picker: **JP LED Wall**, **JP Stack**, **Tetris** and **Lyrics**, which needs
+the system's media session that Android does not give us.
+
+The version moves because the APK's contents did, and this is the fix for a slip:
+spektr 0.6.0 shipped a new engine under the 0.4.0 number, so a phone that had the
+0.5.0 build installed saw the same `versionCode` (400) and would not update over
+it. It is 500 now, so this one installs over either.
+
+Not yet tried on a device: the renamed package and the new beat tracker have run
+in the tests and on a desktop, not on the tablet.
+
 ## Android v0.4.0 — ships in spektr 0.5.0
 
 ### The new engine
