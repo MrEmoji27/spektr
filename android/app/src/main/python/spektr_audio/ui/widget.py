@@ -158,6 +158,8 @@ class AudioVisualizer(Widget):
         self.capture.start()
         self.analyser.start()
         self._retime(self.settings.fps, requested=True)
+        if self.settings.eco == "on":
+            self._apply_eco()
 
     def on_unmount(self) -> None:
         self._warmer.stop()
@@ -535,8 +537,11 @@ class AudioVisualizer(Widget):
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
 
-    def set_bands(self, n: int) -> int:
-        """Change how many bars are drawn, live."""
+    def set_bands(self, n: int, *, eco: bool = False) -> int:
+        """Change how many bars are drawn, live. A choice by hand ends eco's hold on the count."""
+        if not eco:
+            self._eco_bands_were = None
+            self.settings._bands_kept = None
         n = int(n)
         self.settings.bands = 0 if n <= 0 else max(8, min(64, n))
         self.analyser.set_bands(self.settings.bands or N_BANDS)
@@ -572,6 +577,15 @@ class AudioVisualizer(Widget):
         eco = self.settings.eco
         return eco == "on" or (eco == "auto" and self._gov.level >= eco_governor.ECO)
 
+    def _ceiling(self, fps: int) -> int:
+        """The most frames a second the eco choice allows, given a rate someone asked for."""
+        eco = self.settings.eco
+        if eco == "on":
+            return min(fps, ECO_FPS)
+        if eco == "auto":
+            return self._gov.fps(fps)
+        return fps
+
     def eco_label(self) -> str:
         """The eco choice for a settings row, with what auto is doing right now."""
         if self.settings.eco != "auto":
@@ -600,13 +614,14 @@ class AudioVisualizer(Widget):
             self._still_since = None
         if self.eco_active():
             if self.settings.bands > ECO_BANDS:
-                self._eco_bands_were = self.settings.bands
-                self.set_bands(ECO_BANDS)
-            self._retime(min(self._fps or ECO_FPS, ECO_FPS))
+                self._eco_bands_were = self.settings._bands_kept = self.settings.bands
+                self.set_bands(ECO_BANDS, eco=True)
+            self._target_fps = self._ceiling(self._resolve_fps(self.settings.fps))
+            self._retime(min(self._fps or ECO_FPS, self._target_fps))
         else:
             if self._eco_bands_were is not None:
-                self.set_bands(self._eco_bands_were)
-                self._eco_bands_were = None
+                self.set_bands(self._eco_bands_were, eco=True)
+                self._eco_bands_were = self.settings._bands_kept = None
             self._gov.reset()
             self._gov_at, self._cpu_mark = time.monotonic(), time.process_time()
             self._target_fps = self._resolve_fps(self.settings.fps)
@@ -616,8 +631,7 @@ class AudioVisualizer(Widget):
         """Re-pace the render timer."""
         resolved = self._resolve_fps(fps)
         if requested:
-            if self.settings.eco == "auto":
-                resolved = self._gov.fps(resolved)
+            resolved = self._ceiling(resolved)
             self._target_fps = resolved
             self.settings.fps = int(fps)
             self._idle_from = None
