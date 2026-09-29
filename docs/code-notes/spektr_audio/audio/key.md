@@ -215,3 +215,14 @@ Two things make an answer trustworthy, and both belong in the
 number: how well the winner fits, and how far clear of the next one
 it is. A key sitting a hair above its relative minor is still the
 best reading of the notes -- it just is not a confident one.
+
+## Judged every 50 ms, not every hop (2026-09-29)
+
+`KeyEstimator.feed` used to average the chroma and then run `_decide` (24 profile
+scores, an argsort and a standard deviation) on every analysis hop, about 190 times
+a second, for a result that moves over seconds. The average and the heard time are
+still updated every hop; `_decide` now runs once `DECIDE_EVERY_S` (0.05 s) of music
+has accumulated, and is handed all the time owed (`_owed`), so the challenger's
+hold timer counts the same seconds as before. The worst change is a key switch
+landing up to 50 ms later. In the profile it was about a twentieth of the
+analyser.

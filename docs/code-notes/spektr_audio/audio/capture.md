@@ -485,3 +485,30 @@ Where the zeros start is the answer.
 What the app is actually choosing between. When this disagrees with
 --diagnose, the disagreement *is* the bug — enumeration is not returning
 the same devices in both places.
+
+## Calming soundcard's record loop (2026-09-29)
+
+Found by profiling the whole app with a synthetic song playing (a 120 bpm
+groove fed into the ring): the app took about 60% of a core, nearly the same
+for every mode and size, and a quarter of that was one thing, the capture
+thread. `soundcard`'s `_Recorder._record_chunk`, while it waits for audio,
+loops: ask the device how many frames are ready, ask it for its *period* (a
+fresh COM call plus two cffi allocations), sleep a quarter of the minimum
+period, repeat. That was about 560 spins a second.
+
+`_calm_soundcard` (called by the capture thread before the recorder opens)
+patches two things in `soundcard.mediafoundation`, once: `_AudioClient.deviceperiod`
+becomes a per-instance cached property (the period cannot change while a stream
+is open), and the module's `time` becomes a proxy whose `sleep` never waits less
+than `MIN_POLL_S` (2 ms). Everything else on the proxy passes through. It returns
+False and touches nothing when soundcard is missing, is not the Windows backend,
+or no longer looks the way it was written against (a property named
+`deviceperiod` on `_AudioClient`), so a library update degrades to the old
+behaviour, not to a crash.
+
+It cannot move a beat: analysis timestamps come from sample counts
+(`self._at / sr`), not from when a block arrived. It adds at most 2 ms of
+latency before a block reaches the ring.
+
+Measured, same harness, before and after: Bars at 120x30 went from 59.0% to
+49.4% of a core, JP Sequencer from 50.1% to 40.6%.

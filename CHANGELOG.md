@@ -77,6 +77,16 @@ the Linux binary, PATH), each with the words you see and what to do.
 **Faster.** Busy, colourful frames are written about 2.5 times faster, through
 an optional C extension; without it spektr uses its Python writer, as before.
 
+**Lighter while it plays.** Profiling the whole app with a song playing found
+that the modes were never the cost (1 to 2 ms of a 16 ms frame); the audio
+capture thread was. Its library asked the sound card for the same number about
+560 times a second, and the key detector re-judged the key on every 5 ms
+analysis step. Both now do it as often as it can matter. On the same test song,
+the same window and the same machine, Bars went from 59% to 49% of a processor
+core and JP Sequencer from 50% to 41%, with the same beats and the same key.
+Memory was already small (38 MB private, 54 MB with every mode loaded) and
+starting up is unchanged.
+
 **Faster listing.** `spektr --list-modes` reads the prebuilt mode catalogue
 instead of the whole registry when no plugins are installed, so it answers
 about four times quicker and never imports numpy.
