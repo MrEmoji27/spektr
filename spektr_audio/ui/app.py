@@ -229,7 +229,7 @@ class Spektr(App):
         self._capture_status = self.SUB_TITLE
         self._now_playing: str | None = None
         self._shuffle_track: str | None = None
-        self._tasks: set[asyncio.Task] = set()
+        self._lyric_tasks: set[asyncio.Task] = set()
         self._lyrics_clock = lyrics.LyricsClock()
         self._lyrics_state = "off"
         self._lyrics_key: tuple[str, str] | None = None
@@ -303,10 +303,14 @@ class Spektr(App):
         )
 
     def on_unmount(self) -> None:
-        config.save(self.settings, config_dir=self._config_dir)
+        self._write_settings()
 
     def _save_settings(self) -> None:
         """Persist the current settings immediately."""
+        self._write_settings()
+
+    def _write_settings(self) -> None:
+        """Write the settings file. (``config.save`` keeps the bar count eco has cut.)"""
         config.save(self.settings, config_dir=self._config_dir)
 
     def _open_overlay(self, widget, on_done) -> None:
@@ -710,7 +714,7 @@ class Spektr(App):
                 self._name_loadout(names)
                 return
             self.settings.loadout = names
-            config.save(self.settings, config_dir=self._config_dir)
+            self._write_settings()
             n = len(viz.mode_names)
             self.notify(
                 f"loadout off — all {n} modes" if not names
@@ -894,8 +898,8 @@ class Spektr(App):
         except RuntimeError:
             return
         task = asyncio.create_task(self._fetch_lyrics(track))
-        self._tasks.add(task)              # the loop holds tasks weakly; keep this one alive
-        task.add_done_callback(self._tasks.discard)
+        self._lyric_tasks.add(task)              # the loop holds tasks weakly; keep this one alive
+        task.add_done_callback(self._lyric_tasks.discard)
 
     async def _fetch_lyrics(self, track) -> None:
         try:

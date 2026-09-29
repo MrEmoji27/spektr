@@ -263,3 +263,93 @@ def test_a_hand_set_frame_rate_is_obeyed_when_eco_is_off():
     viz.set_interval = lambda *a, **k: object()
     viz._retime(120, requested=True)
     assert viz._target_fps == 120 and viz._fps == 120
+
+
+# ── eco "on" must hold, survive a restart, and never eat the saved bar count ─
+
+import asyncio  # noqa: E402
+
+
+def test_eco_on_caps_a_hand_set_frame_rate_too():
+    viz = _viz(eco="on", fps=60)
+    viz.set_interval = lambda *a, **k: object()
+    viz._retime(120, requested=True)
+    assert viz._target_fps == config.ECO_FPS and viz._fps == config.ECO_FPS
+
+
+def test_eco_on_lowers_the_ceiling_so_the_speed_up_ramp_cannot_undo_it():
+    viz = _viz(eco="on", fps=60)
+    viz._target_fps = viz._fps = 60
+    viz._retime = lambda fps, **kw: setattr(viz, "_fps", viz._resolve_fps(fps))
+    viz._apply_eco()
+    assert viz._target_fps == config.ECO_FPS
+
+
+def test_a_saved_eco_on_is_in_force_right_after_start(tmp_path):
+    async def run():
+        from spektr_audio.app import Spektr as App
+
+        app = App(settings=config.Settings(eco="on", fps=60, bands=32, startup_check=False),
+                  config_dir=tmp_path)
+        app.notify = lambda *a, **k: None
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(1.0)
+            viz = app.viz
+            return viz._fps, viz._target_fps, viz.settings.bands
+
+    fps, ceiling, bands = asyncio.run(run())
+    assert fps == config.ECO_FPS and ceiling == config.ECO_FPS
+    assert bands <= config.ECO_BANDS
+
+
+def test_eco_never_eats_the_bar_count_you_saved(tmp_path):
+    async def run():
+        from spektr_audio.app import Spektr as App
+
+        app = App(settings=config.Settings(eco="on", fps=60, bands=32, startup_check=False),
+                  config_dir=tmp_path)
+        app.notify = lambda *a, **k: None
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.8)
+            assert app.viz.settings.bands <= config.ECO_BANDS      # eco really is in force
+            app._save_settings()
+            mid = config.load(config_dir=tmp_path).bands
+        return mid, config.load(config_dir=tmp_path).bands          # and again after the app closed
+
+    mid, after = asyncio.run(run())
+    assert mid == 32 and after == 32
+
+
+def test_switching_eco_off_gives_back_the_bars_after_a_restart(tmp_path):
+    async def run():
+        from spektr_audio.app import Spektr as App
+
+        app = App(settings=config.Settings(eco="on", bands=32, startup_check=False), config_dir=tmp_path)
+        app.notify = lambda *a, **k: None
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.6)
+            app._set_eco("off")
+            await pilot.pause(0.4)
+            return app.viz.settings.bands
+
+    assert asyncio.run(run()) == 32
+
+
+def test_a_bar_count_chosen_by_hand_under_eco_is_the_one_that_is_saved(tmp_path):
+    viz = _viz(eco="on", fps=60, bands=32)
+    viz._apply_eco()
+    assert viz.settings.bands == config.ECO_BANDS
+    viz.set_bands(24)                                   # the user picks 24 in settings
+    config.save(viz.settings, config_dir=tmp_path)
+    assert config.load(config_dir=tmp_path).bands == 24
+    viz.settings.eco = "off"
+    viz._apply_eco()
+    assert viz.settings.bands == 24                     # and turning eco off does not undo it
+
+
+def test_the_file_keeps_what_the_user_chose_while_eco_has_cut_the_bars(tmp_path):
+    viz = _viz(eco="on", fps=60, bands=32)
+    viz._apply_eco()
+    config.save(viz.settings, config_dir=tmp_path)
+    assert config.load(config_dir=tmp_path).bands == 32
+    assert viz.settings.bands == config.ECO_BANDS       # the running program is still in eco

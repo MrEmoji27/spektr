@@ -97,6 +97,12 @@ once; a real "off" or "on" you chose is kept. Battery and load are read on
 Windows and Linux; elsewhere spektr assumes mains power and looks only at how
 hard it is working.
 
+Fixed on the way: a saved eco **on** did nothing after a restart (it only applied
+when you toggled it in settings); eco **on** did not hold its 30 fps, because the
+speed-up ramp climbed back to your frame rate within seconds; leaving idle or setting
+a frame rate by hand could step over eco's ceiling; and quitting while eco had cut the
+bars saved 12 for good, losing the bar count you chose.
+
 **Lighter while it plays.** Profiling the whole app with a song playing found
 that the modes were never the cost (1 to 2 ms of a 16 ms frame); the audio
 capture thread was. Its library asked the sound card for the same number about

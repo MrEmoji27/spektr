@@ -768,3 +768,20 @@ immediate) and toasts once when crossing into or out of eco. `eco_active()` is t
 `on`, or for `auto` at eco level or lower, so shuffle keeps away from the heavy modes when
 the machine asked for that. Turning eco off or on resets the governor and puts the ceiling
 back to what the user asked for. `eco_label()` and `eco_status()` feed the settings row.
+
+### Hardening pass (2026-09-29)
+
+Found by reading and by failing tests, not by a user report:
+
+* `_ceiling(fps)` is the one place that knows the frame-rate cap for each eco choice
+  (`on` is 30, `auto` is the governor's level, `off` is none). `_retime(requested=True)`,
+  `_apply_governor` and `_apply_eco_now` all go through it, and `_pace_idle` caps the rate
+  it goes back to, so no path steps over the ceiling. The idle memory (`_idle_from`) is
+  lowered too when the ceiling falls while idle.
+* Eco `on` used to leave `_target_fps` at the user's rate, so the "speed up when frames
+  are cheap" ramp in `_tick` climbed straight back from 30 to 60. It also only applied when
+  toggled in settings, never at startup. `on_mount` now applies a saved `on`.
+* Eco cuts the bar count in the same `Settings` object the file is written from. The user's
+  number is remembered on the settings object as `_bands_kept` and `config.save` writes that
+  number, so quitting under eco no longer saves 12 for good. `set_bands` by hand (not
+  `eco=True`) drops the memory, so a bar count you pick under eco is the one that is kept.

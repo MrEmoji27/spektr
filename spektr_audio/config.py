@@ -179,6 +179,9 @@ def save(settings: Settings, config_dir: Path | None = None) -> None:
         path = _path(config_dir)
         path.parent.mkdir(parents=True, exist_ok=True)
         data = {**getattr(settings, "_extra", {}), **asdict(settings)}
+        kept = getattr(settings, "_bands_kept", None)
+        if kept is not None:
+            data["bands"] = kept        # eco cut the bars for now; the file keeps what the user chose
         path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     except Exception:
         pass
