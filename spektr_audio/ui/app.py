@@ -1012,7 +1012,9 @@ class Spektr(App):
                 ("morph", "how one mode becomes the next. clean"),
                 ("", "sweeps the new one in its own way;"),
                 ("", "classic bends the two into each other."),
-                ("eco", "30 fps and fewer bars, for a slow machine."),
+                ("eco", "auto watches battery, load and cores and"),
+                ("", "eases the frame rate by itself. on always"),
+                ("", "runs light: 30 fps, fewer bars. off never."),
                 ("memory", "at most five modes are kept in memory: the"),
                 ("", "one on screen and the likeliest next. the"),
                 ("", "rest are let go and come back when needed."),
@@ -1037,7 +1039,7 @@ class Spektr(App):
                            else "none yet: pick some modes in l and press s")),
                 ("motion", s.motion),
                 ("morph", s.morph),
-                ("eco", s.eco),
+                ("eco", viz.eco_label()),
                 ("memory", f"{len(viz.held_modes())} of 5 modes held"),
                 ("frame rate", rate),
                 ("shuffle", (f"on, {s.shuffle_scope}, by {s.shuffle_timing}"
@@ -1251,8 +1253,15 @@ class Spektr(App):
                 config.ECO_CHOICES,
                 lambda v: v,
                 self._set_eco,
-                "Easier on an older machine: 30 fps, fewer bars, and shuffle "
-                "keeps away from the heaviest modes.",
+                note=lambda: (
+                    "auto: spektr looks at the battery, how busy the machine is "
+                    "and how many cores it has, and eases the frame rate by "
+                    "itself, then comes back when things are calm. on: always "
+                    "30 fps and fewer bars. off: never. Shuffle keeps away from "
+                    "the heaviest modes whenever eco is in force. Right now: "
+                    + viz.eco_status() + "."
+                ),
+                live=lambda: viz.eco_label(),
             ),
             Setting(
                 "memory",

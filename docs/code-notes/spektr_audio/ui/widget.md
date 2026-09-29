@@ -755,3 +755,16 @@ Both painters' caches: the strips Textual holds, and our cells.
 Anything that makes the cached frame stale — a new picture, a different
 theme, another size — has to make it stale for both, or the one that
 was not invalidated goes on drawing under the old one.
+
+## Eco: auto (2026-09-29)
+
+`settings.eco` is `auto`, `on` or `off`. In `auto` the widget owns a `Governor`, a
+`MachineLoad` and a CPU mark. Every `EVAL_S` (2 s) `_tick` calls `_govern`, which reads
+spektr's own CPU share (process CPU seconds over wall seconds), the machine's busy share,
+the power state, and whether the last frame build was over half its budget, and asks the
+governor. When the level changes, `_apply_governor` sets `_target_fps` (the ceiling the
+existing +6 ramp in `_tick` climbs to, so speeding up is gradual and slowing down is
+immediate) and toasts once when crossing into or out of eco. `eco_active()` is true for
+`on`, or for `auto` at eco level or lower, so shuffle keeps away from the heavy modes when
+the machine asked for that. Turning eco off or on resets the governor and puts the ceiling
+back to what the user asked for. `eco_label()` and `eco_status()` feed the settings row.

@@ -258,6 +258,29 @@ The setting is off until you turn it on. The answers are kept in
 never sent twice, and a song with no lyrics is not looked up again for a week.
 Delete that folder to start over.
 
+## The frame rate changes by itself
+
+**What it is.** The **eco** setting is on **auto** by default. spektr looks at the
+machine it is running on and eases its own frame rate to fit, so it stays out of the
+way of whatever else you are doing.
+
+**What you see.** A short message ("easing off to 30 fps: running on battery"), and the
+picture moves a little less often. The eco row in settings (`c`) says what it is doing
+right now and why.
+
+**Why it happens.**
+- On battery it draws at up to 30 frames a second. With a low battery, or battery
+  saver on, 20.
+- If the whole machine is busy, or spektr is a heavy guest on a machine with few
+  processors, it steps down one level at a time, at most once every eight seconds.
+- It comes back the same way, one step at a time, after twenty calm seconds. Plugging
+  in does not bring it back at once, on purpose.
+
+**Fix.** Nothing is broken. To stop it, set eco to **off** in settings, or start with
+`spektr --eco off`. **on** keeps 30 fps and fewer bars all the time. A frame rate you set
+yourself is the ceiling: it never draws faster than you asked, only slower when needed.
+On a desktop on mains power with processors to spare it does nothing at all.
+
 ## Installing
 
 `spektr --doctor` cannot help if spektr never starts. These are the ways it does

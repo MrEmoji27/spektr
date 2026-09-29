@@ -80,6 +80,23 @@ the Linux binary, PATH), each with the words you see and what to do.
 **Faster.** Busy, colourful frames are written about 2.5 times faster, through
 an optional C extension; without it spektr uses its Python writer, as before.
 
+**Eco is automatic now.** spektr looks at the machine it is running on and eases
+its own frame rate to fit. On battery it draws at up to 30 frames a second, on a
+low battery or with battery saver on it goes to 20, and when the whole machine is
+busy or spektr is a heavy guest on a machine with few cores (its share of all the
+processors above about 30%) it steps down one level at a time, at most one step
+every eight seconds, and only after the pressure has lasted four seconds. It
+comes back the same way, one step at a time, after twenty calm seconds, so it
+never flaps. A machine that is fine, such as a desktop on mains, stays at full
+quality and spektr does nothing at all. It only moves the frame rate, never the
+bar count, so nothing on screen resets. A short message says when it eases off
+and why, and the eco row in settings shows what it is doing right now. The choice
+is **auto** (new, and the default), **on** (always 30 fps and fewer bars, as
+before) or **off**. Configs that still hold the old default "off" become "auto"
+once; a real "off" or "on" you chose is kept. Battery and load are read on
+Windows and Linux; elsewhere spektr assumes mains power and looks only at how
+hard it is working.
+
 **Lighter while it plays.** Profiling the whole app with a song playing found
 that the modes were never the cost (1 to 2 ms of a 16 ms frame); the audio
 capture thread was. Its library asked the sound card for the same number about
@@ -211,7 +228,7 @@ and the light modes stopped dropping frames altogether.
 
 There is also an **eco** setting: 30 frames a second, fewer bars, and shuffle
 staying away from the visuals your machine has been measured struggling with.
-It is off until you turn it on.
+(0.6.5 made it automatic: see below.)
 
 ### Modes change by morphing
 

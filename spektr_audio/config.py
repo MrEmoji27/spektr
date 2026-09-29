@@ -27,8 +27,14 @@ SHUFFLE_DEFAULT = "both"
 CHROME_CHOICES = ("shown", "auto", "hidden")
 CHROME_DEFAULT = "shown"
 
-ECO_CHOICES = ("on", "off")
-ECO_DEFAULT = "off"
+#: "auto" reads the machine (power, load, cores) and eases the frame rate on its
+#: own; "on" always runs the light settings; "off" never does.
+ECO_CHOICES = ("auto", "on", "off")
+ECO_DEFAULT = "auto"
+
+#: Bumped when the meaning of the eco setting changed. Before 1, "off" was the
+#: default and got saved into every config, so an old "off" is not a choice.
+ECO_VERSION = 1
 
 ECO_FPS = 30
 ECO_BANDS = 12
@@ -56,6 +62,7 @@ class Settings:
     shuffle_timing: str = SHUFFLE_TIMING_DEFAULT
     chrome_mode: str = CHROME_DEFAULT
     eco: str = ECO_DEFAULT
+    eco_version: int = ECO_VERSION
     cells: str = "octant"
     fine_modes: bool = False
     startup_check: bool = True
@@ -115,6 +122,7 @@ class Settings:
         self.chrome = self.chrome_mode != "hidden"
         if self.eco not in ECO_CHOICES:
             self.eco = ECO_DEFAULT
+        self.eco_version = ECO_VERSION
         if self.shuffle_timing not in SHUFFLE_TIMINGS:
             self.shuffle_timing = SHUFFLE_TIMING_DEFAULT
         return self
@@ -157,6 +165,8 @@ def load(config_dir: Path | None = None) -> Settings:
         values = {k: v for k, v in raw.items() if k in known}
         if "chrome_mode" not in values and "chrome" in values:
             values["chrome_mode"] = CHROME_DEFAULT if values["chrome"] else "hidden"
+        if raw.get("eco_version", 0) < ECO_VERSION and values.get("eco") == "off":
+            values["eco"] = ECO_DEFAULT
         settings = Settings(**values).clamp()
         settings._extra = {k: v for k, v in raw.items() if k not in known}
         return settings

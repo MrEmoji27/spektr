@@ -18,13 +18,13 @@ def _viz(**settings) -> AudioVisualizer:
     return AudioVisualizer(settings=app.settings)
 
 
-def test_eco_is_off_unless_asked_for():
+def test_eco_is_automatic_unless_told_otherwise():
     viz = _viz()
-    assert viz.settings.eco == "off"
-    assert viz.eco_active() is False
+    assert viz.settings.eco == "auto"
+    assert viz.eco_active() is False        # and at full quality until the machine says otherwise
 
 
-@pytest.mark.parametrize("choice, active", [("on", True), ("off", False)])
+@pytest.mark.parametrize("choice, active", [("on", True), ("off", False), ("auto", False)])
 def test_an_explicit_choice_is_obeyed(choice, active):
     assert _viz(eco=choice).eco_active() is active
 
@@ -88,3 +88,138 @@ def test_an_expensive_switch_across_families_holds_the_last_frame():
     viz._frozen_old = frozen
     viz._render_mode = lambda *a: pytest.fail("should not re-render an expensive pair")
     assert viz._outgoing("Chladni Extreme (o)", None, 80, 24, 0) is frozen
+
+
+# ── eco: auto ────────────────────────────────────────────────────────────────
+
+from spektr_audio.platform import power as power_probe  # noqa: E402
+from spektr_audio.ui import governor as gov  # noqa: E402
+
+
+def test_auto_is_active_only_while_the_governor_has_eased_off():
+    viz = _viz(eco="auto")
+    for level, active in ((gov.FULL, False), (gov.EASY, False), (gov.ECO, True), (gov.MINIMAL, True)):
+        viz._gov.level = level
+        assert viz.eco_active() is active
+
+
+def _stub_timer(viz):
+    """These widgets are not mounted, so there is no timer to re-pace: record the rate instead."""
+    viz._retime = lambda fps, **kw: setattr(viz, "_fps", viz._resolve_fps(fps))
+
+
+def test_a_governor_level_becomes_a_frame_rate_ceiling():
+    viz = _viz(eco="auto", fps=60)
+    _stub_timer(viz)
+    viz._target_fps = viz._fps = 60
+    viz._gov.level = gov.ECO
+    viz._apply_governor(gov.FULL)
+    assert viz._target_fps == 30 and viz._fps <= 30
+    viz._gov.level = gov.FULL
+    viz._apply_governor(gov.ECO)
+    assert viz._target_fps == 60          # the ceiling is back; the frame rate climbs to it as frames allow
+
+
+def test_the_ceiling_never_goes_above_what_the_user_asked_for():
+    viz = _viz(eco="auto", fps=24)
+    _stub_timer(viz)
+    viz._gov.level = gov.EASY
+    viz._apply_governor(gov.FULL)
+    assert viz._target_fps == 24
+
+
+def test_the_battery_makes_auto_ease_off_on_the_next_look(monkeypatch):
+    viz = _viz(eco="auto", fps=60)
+    _stub_timer(viz)
+    viz._target_fps = viz._fps = 60
+    monkeypatch.setattr(power_probe, "power", lambda: power_probe.Power(True, 60))
+    monkeypatch.setattr(viz._load, "sample", lambda: 0.2)
+    viz._gov_at = 0.0
+    viz._govern(10.0)
+    assert viz._gov.level == gov.ECO and viz._target_fps == 30
+
+
+def test_it_does_not_look_again_before_its_time(monkeypatch):
+    viz = _viz(eco="auto")
+    seen = []
+    monkeypatch.setattr(viz._gov, "update", lambda now, reading: seen.append(reading) or False)
+    monkeypatch.setattr(power_probe, "power", lambda: power_probe.Power())
+    viz._gov_at = 100.0
+    viz._govern(100.5)
+    assert not seen
+    viz._govern(102.5)
+    assert len(seen) == 1
+
+
+def test_a_slow_frame_build_is_reported_as_late(monkeypatch):
+    viz = _viz(eco="auto")
+    viz._fps = 60
+    viz._build_ms = 20.0                  # over half the 16.7 ms budget
+    seen = []
+    monkeypatch.setattr(viz._gov, "update", lambda now, reading: seen.append(reading) or False)
+    monkeypatch.setattr(power_probe, "power", lambda: power_probe.Power())
+    viz._gov_at = 0.0
+    viz._govern(5.0)
+    assert seen[0].late is True
+
+
+def test_switching_auto_off_puts_the_frame_rate_back():
+    viz = _viz(eco="auto", fps=60)
+    viz._gov.level = gov.MINIMAL
+    viz._target_fps = 20
+    viz.settings.eco = "off"
+    viz._apply_eco()
+    assert viz._gov.level == gov.FULL and viz._target_fps == 60
+
+
+def test_on_and_off_leave_the_governor_alone(monkeypatch):
+    for choice in ("on", "off"):
+        viz = _viz(eco=choice)
+        called = []
+        monkeypatch.setattr(viz, "_govern", lambda now: called.append(now))
+        assert viz.settings.eco != "auto" and not called
+
+
+def test_the_settings_row_says_what_auto_is_doing():
+    viz = _viz(eco="auto")
+    assert viz.eco_label() == "auto (full quality)"
+    viz._gov.level = gov.ECO
+    viz._gov.reason = "running on battery"
+    assert viz.eco_label() == "auto (eco)"
+    assert "running on battery" in viz.eco_status()
+    assert _viz(eco="on").eco_label() == "on" and _viz(eco="off").eco_label() == "off"
+    assert "30 fps" in _viz(eco="on").eco_status()
+
+
+# ── the setting on disk ──────────────────────────────────────────────────────
+
+import json  # noqa: E402
+
+
+def _saved(tmp_path, **values):
+    (tmp_path / "config.json").write_text(json.dumps(values), encoding="utf-8")
+    return config.load(config_dir=tmp_path)
+
+
+def test_an_old_saved_off_was_only_the_old_default_so_it_becomes_auto(tmp_path):
+    assert _saved(tmp_path, mode="Bars", eco="off").eco == "auto"
+
+
+def test_a_saved_off_from_after_the_change_is_a_real_choice(tmp_path):
+    assert _saved(tmp_path, eco="off", eco_version=1).eco == "off"
+
+
+def test_a_saved_on_is_always_a_choice(tmp_path):
+    assert _saved(tmp_path, eco="on").eco == "on"
+    assert _saved(tmp_path, eco="on", eco_version=1).eco == "on"
+
+
+def test_junk_becomes_auto_and_the_version_is_written_back(tmp_path):
+    settings = _saved(tmp_path, eco="sometimes", eco_version=1)
+    assert settings.eco == "auto" and settings.eco_version == config.ECO_VERSION
+    config.save(settings, config_dir=tmp_path)
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))["eco_version"] == 1
+
+
+def test_a_fresh_install_is_auto():
+    assert config.Settings().eco == "auto"

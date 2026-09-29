@@ -60,6 +60,7 @@ where the note sat when it was moved.
 | [`spektr_audio/platform/linux.py`](spektr_audio/platform/linux.md) | 11 |
 | [`spektr_audio/platform/macos.py`](spektr_audio/platform/macos.md) | 12 |
 | [`spektr_audio/platform/nowplaying.py`](spektr_audio/platform/nowplaying.md) | 28 |
+| [`spektr_audio/platform/power.py`](spektr_audio/platform/power.md) | 40 |
 | [`spektr_audio/platform/windows.py`](spektr_audio/platform/windows.md) | 11 |
 | [`spektr_audio/plugins.py`](spektr_audio/plugins.md) | 59 |
 | [`spektr_audio/render/__init__.py`](spektr_audio/render/__init__.md) | 4 |
@@ -69,6 +70,7 @@ where the note sat when it was moved.
 | [`spektr_audio/ui/app.py`](spektr_audio/ui/app.md) | 321 |
 | [`spektr_audio/ui/pickers.py`](spektr_audio/ui/pickers.md) | 219 |
 | [`spektr_audio/ui/settings.py`](spektr_audio/ui/settings.md) | 42 |
+| [`spektr_audio/ui/governor.py`](spektr_audio/ui/governor.md) | 45 |
 | [`spektr_audio/ui/warm.py`](spektr_audio/ui/warm.md) | 42 |
 | [`spektr_audio/ui/widget.py`](spektr_audio/ui/widget.md) | 446 |
 | [`spektr_audio/visualizer.py`](spektr_audio/visualizer.md) | 9 |

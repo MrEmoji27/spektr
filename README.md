@@ -374,7 +374,9 @@ spektr --fps unlimited  run at the detected display rate (experimental)
 spektr --motion glide   snappy or glide: reactive or smooth bars
 spektr --morph classic  clean or classic: how one mode changes into the next
 spektr --bands 24       how many bars, 8 to 64, or 0 to fit the terminal
-spektr --eco on         30 fps, fewer bars, shuffle skips the heavy modes
+spektr --eco auto       (the default) watches battery and load, eases the frame rate by itself
+spektr --eco on         always 30 fps and fewer bars, shuffle skips the heavy modes
+spektr --eco off        never eases off
 spektr --shuffle modes  modes, themes, both, or off
 spektr --mic            allow the microphone as an automatic source
 spektr --list-modes     print visualiser names (including the opt-in ones)
