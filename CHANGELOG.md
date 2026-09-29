@@ -103,6 +103,19 @@ speed-up ramp climbed back to your frame rate within seconds; leaving idle or se
 a frame rate by hand could step over eco's ceiling; and quitting while eco had cut the
 bars saved 12 for good, losing the bar count you chose.
 
+**Fixed in the final review.** A song title from another program could carry terminal
+escape codes to your screen (a web page playing media can set one); titles are cleaned
+now, control characters and text-reordering characters become spaces and the length is
+capped at 200. One NaN or infinite value in the chroma, which a glitchy audio driver can
+produce, used to poison the key detector for the rest of the session; a bad reading is
+skipped now. `spektr --doctor --save` crashed with a traceback in a folder it could not
+write to (an administrator prompt in `C:\Windows\System32`); it saves to the home folder
+and says so, and the debugging guide now says the report names your audio device. The
+lyrics lookup task is kept alive until it finishes (Python may drop a task nobody holds)
+and an answer over 2 MB is refused. Every one of these has a test, and the new
+`tests/test_robustness.py` throws seeded random input at the governor, config files,
+lyrics parsing, timing, the key detector and every new mode at fifteen window sizes.
+
 **Lighter while it plays.** Profiling the whole app with a song playing found
 that the modes were never the cost (1 to 2 ms of a 16 ms frame); the audio
 capture thread was. Its library asked the sound card for the same number about

@@ -11,7 +11,8 @@ start up
   --bands <n>          how many bars: 8 to 64, or 0 to fit the terminal
   --fps <n>            frame rate cap, 15 to 240, or unlimited for the
                        display's own refresh rate (experimental)
-  --eco <on|off>       30 fps, fewer bars, shuffle skips the heavy modes
+  --eco <auto|on|off>  auto eases the frame rate for battery or a busy
+                       machine; on is 30 fps and fewer bars, always
   --shuffle <what>     modes, themes, both, or off
   --cells quadrant     draw the (o) modes with block elements only: half the
                        detail, works in every font (see --glyph-test)

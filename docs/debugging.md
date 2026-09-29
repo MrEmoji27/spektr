@@ -575,8 +575,12 @@ worked, because it was pasted, not run from a file.
 ## Still stuck
 
 1. Run `spektr --doctor --save`. It writes `spektr-doctor.txt`. Your home
-   folder is replaced with `~`; nothing else personal is in it. Read it before
-   you send it anyway. That is good practice.
+   folder is replaced with `~`. It does name your audio output device (for
+   example your headphones, which can carry your name), your Windows version
+   and your terminal. Nothing else personal is in it. Read it before you send
+   it anyway. That is good practice. If it cannot write the file in the folder
+   you are in (an administrator prompt starts in `C:\Windows\System32`), it
+   saves to your home folder and says so.
 2. Open an issue at <https://github.com/MrEmoji27/spektr/issues> and attach it.
    Say what you see, and which mode and theme. A screenshot is worth a thousand
    words and costs nothing.

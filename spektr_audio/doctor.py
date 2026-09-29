@@ -265,6 +265,32 @@ def run(save: bool = False) -> None:
     print("  " + colour_bar())
     _glyph_test()
     if save:
-        path = Path.cwd() / "spektr-doctor.txt"
-        path.write_text(text + "\n", encoding="utf-8")
-        print(f"saved {path.name} in this folder")
+        print(save_report(text))
+
+
+def save_report(text: str) -> str:
+    """Write the report where it can be written and say where. Never raises.
+
+    An administrator's prompt starts in ``C:\\Windows\\System32``, and a lab PC may allow
+    writing almost nowhere, so this tries the current folder, then the home folder, and if
+    both refuse it says so: the report was already printed, so nothing is lost.
+    """
+    name = "spektr-doctor.txt"
+    try:
+        here = Path.cwd()
+    except OSError:                                    # the folder it was run in is gone
+        here = None
+    refused = ""
+    for folder in (here, Path.home()):
+        if folder is None:
+            continue
+        path = folder / name
+        try:
+            path.write_text(text + "\n", encoding="utf-8")
+        except OSError as exc:
+            refused = refused or (exc.strerror or type(exc).__name__)
+            continue
+        if folder == here:
+            return f"saved {name} in this folder"
+        return f"could not save it in this folder ({refused}); saved {path} instead"
+    return f"could not save {name} ({refused or 'no writable folder'}). Copy the report above instead."

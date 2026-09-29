@@ -17,7 +17,7 @@ did not work. Now it tracks the beat the way beat trackers do, and counts the
 bars on the same clock. On 40 songs it had never heard, it now misses the
 beat on 7 of them. Before, it missed it on 38.
 
-**Beat found on 33 of 40 unheard songs (was 2) · one new visual**
+**Beat found on 33 of 40 unheard songs (was 2) · four new visuals · live lyrics · eco that watches your machine**
 
 ### It holds the beat
 
@@ -45,11 +45,48 @@ them, and one show at a time. A small director watches the music and changes
 what the wall does as the song goes, so a build widens and quickens, a peak
 strobes on the downbeat, and a breakdown leaves nothing but the hats.
 
-### One new visual
+### Four new visuals
 
 | Visual | What you see |
 |---|---|
 | **JP LED Wall** | a wall of small LEDs, the spectrum glowing under them, and a show crossing the wall on every beat |
+| **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris pieces and stack up |
+| **Tetris** | a Tetris board that plays itself: a piece lands on every beat, kicks and snares choose the shape, and full lines flash and clear |
+| **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
+
+These four are for the desktop app. The Android app does not show them.
+
+**Locket Beat** also sends its rings out about a quarter slower.
+
+### Live lyrics
+
+The **Lyrics** mode reads your player's real position once a second, so the words
+follow a seek, a pause or a new song by themselves. The line being sung is bright
+and lit as far as the song has got, the lines around it fade away, and three dots
+fill through a break with no singing. A thin bar and the time sit at the bottom. If
+your player does not report where it is, spektr says so, and `[` and `]` move the
+words half a second at a time.
+
+It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
+the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
+and nothing else, and only while the mode is on the screen. It is off until you turn
+it on. Answers are kept on your computer, so a song is never looked up twice. It needs
+the system to say what is playing, so it works on Windows and Linux.
+
+### Eco is automatic now
+
+spektr looks at the machine it is running on and eases its own frame rate to fit.
+On battery it draws at up to 30 frames a second, on a low battery or with battery
+saver on it goes to 20, and when the whole machine is busy, or spektr is a heavy
+guest on a machine with few processors, it steps down one level at a time. It comes
+back slowly, one step at a time, after the machine has been calm for twenty seconds,
+so it never flaps. A desktop on mains power with room to spare stays at full quality
+and spektr does nothing at all. It only changes the frame rate, never the bars, so
+nothing on the screen resets, and a short message says when it eases off and why.
+
+The choice is **auto** (the default), **on** (always 30 fps and fewer bars) or
+**off**, in settings or with `--eco`. If your saved setting was the old default
+"off", it becomes "auto" once. A choice you made on purpose is kept.
 
 ### When something looks wrong
 
@@ -77,10 +114,28 @@ first. Turn it off in settings (**check on start**) or skip it once with
   locked PCs, blocked networks, old Python, pip refusing, the Linux binary,
   PATH. Each one with the words you see and what to do.
 
-### Faster
+### Faster and lighter
 
 Busy, colourful frames are written about 2.5 times faster, through an optional
 C extension. Without it, spektr uses its Python writer, as before.
+
+We also looked at what spektr costs while a song plays, with real measurements, and
+the modes were never the cost. The audio capture thread was: its library asked the
+sound card for the same number about 560 times a second, and the key detector
+re-worked the key on every 5 ms step. Both now do it as often as it can matter. On
+the same test song, Bars went from 59% to 49% of a processor core and JP Sequencer
+from 50% to 41%, with the same beats and the same key.
+
+`spektr --list-modes` is about five times quicker (415 ms down to 83 ms).
+
+### On a Mac
+
+There is a new guide, [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md):
+what a Mac needs, how to route your music to spektr with BlackHole, and which terminal
+to use. It says plainly that nobody has run spektr on a Mac yet. If you have one, a
+report is very welcome.
+
+The README now shows the install with `pipx`, `uv` and `pip`.
 
 ### Shuffle
 
@@ -109,6 +164,30 @@ one page per source file. spektr was built in debugging sessions with AI,
 where long comments served as in-depth, compact descriptions of what each
 part does and why. The code now keeps one line per function, and the words
 moved with it.
+
+### Fixes
+
+- **A song title could send commands to your terminal.** Titles come from other
+  programs, including any web page playing media, and the escape characters in one
+  went straight to the screen. They are stripped now, along with the characters that
+  make text read backwards.
+- **A saved eco "on" did nothing after a restart**, and **eco "on" did not hold 30 fps**
+  (it crept back up to your frame rate in seconds). Both fixed.
+- **Quitting while eco had cut the bars saved 12 bars for good.** Your own bar count is
+  kept now.
+- **One bad audio value could spoil key detection for the rest of the session.** A
+  glitchy audio driver can produce them. They are skipped now.
+- **`spektr --doctor --save` crashed** in a folder it could not write to, such as an
+  administrator prompt in `C:\Windows\System32`. It saves to your home folder instead,
+  and says so.
+- **The doctor cried wolf about code page 437** on a normal Windows Terminal, where it
+  does not matter. It only warns when it really does.
+- **A lyrics lookup could be cut off partway**, and an enormous answer could have been
+  read whole. It is held until it finishes and capped at 2 MB.
+- **The 0.6.0 Android app could not be updated over the 0.5.0 one**, because the new
+  engine shipped under the old version number. The app has its own number again, 0.5.0,
+  so this one installs over either.
+- **The 0.6.0 Windows installer failed on every PC.** Fixed, as above.
 
 ### Which file
 
