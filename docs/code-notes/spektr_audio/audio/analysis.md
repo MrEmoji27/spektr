@@ -1485,3 +1485,76 @@ Downsample the internal 32 bands to however many a mode wants to draw.
 
 Uses area-averaging rather than nearest-neighbour so that widening the
 terminal doesn't make bars pop between values.
+
+## Making the hop cheaper without changing it (2026-09-29)
+
+One hop, every 5.3 ms, about 187 a second. The whole thing has to come out
+bit for bit the same, or it is not an optimisation. So it was built backwards:
+first `tools/analyser_equivalence.py`, which replays the first 45 s of five real
+songs through the real Analyser with no threads and no wall clock, writes down
+every field of every frame, and then re-runs and compares with `np.array_equal`
+and `==`. 38600 frames, five songs, one answer. Every change below was checked
+against the recording made before any of them. A change that moves one bit is
+not committed.
+
+What that bought, on the same machine, the same window, both engines in one
+process so the noise cancels: **0.619 ms to 0.464 ms a hop, 25.1% less.** Every
+song landed between 24.6% and 25.9%.
+
+The tool's own `--time` reads 0.94 ms before and 0.50 ms after, which is a
+bigger drop than the truth. The before numbers were taken on a quiet machine and
+the after numbers on a busy one. Trust the paired run, not the two separate
+ones; `--time` is here to catch a change that moves the number a lot, not to
+compare across days.
+
+**The scale rides in the window.** `bass` was built by stacking the two channels,
+scaling by 32768, then multiplying by the hanning window: three passes over a
+128 KB array to produce one. 32768 is a power of two, so `x * 32768` is exact
+and `x * (32768 * w)` rounds to the same float64 as `(x * 32768) * w`. Folding
+it into the window removes the middle pass and the stack.
+
+**The long windows live in buffers.** The stereo pair, the mono sum, the raw
+bar sums and the two spectra are allocated once per plan, not once per hop. The
+channel conversion writes straight into a `(2, n)` float64 array with
+`np.copyto`, so `left` and `right` come out contiguous instead of strided. The
+indices, the running total and the two gathers for the bar sums are prepared
+with the plan too.
+
+**The running total stops early.** `_band_sums` summed all 4097 bins of the bass
+spectrum and all 2049 of the middle one. The bars do not go that high: at 48 kHz
+the last bass band reaches bin 19 of 4097, and the last middle band reaches 854
+of 2049. A prefix sum of a prefix is that prefix, so the total is now cut to the
+last bin any bar reaches. The bass total is 0.5% of what it was.
+
+**`np.mean` is `sum` over a count.** Five calls a hop, and each one is a Python
+function that does the reduction, counts the items, then divides. The reduction
+is the same reduction and the division is the same division, so
+`x.sum() / x.size` gives the identical float, and it skips the Python in
+between. Worth about 5 microseconds a call.
+
+**The onset threshold keeps its scratch.** The median, the deviation, the scaled
+peak fraction and the threshold are four numbers wide and were rebuilt every
+hop. `frac` never changes at all, so it is built once. The `abs` and the sums
+run into memory that is already the right shape.
+
+`np.roll` in the beat envelopes went too; see `tempo.md`.
+
+Left alone on purpose: `HOP`, both FFT sizes, the two `rfft` calls and their
+`abs`, every threshold and constant, and the order of every operation that
+feeds a decision. Sums taken in a different order give different bits, and a
+bit that moves a median can move a beat.
+
+### Tried and dropped
+
+- **`collections.deque` for `_spec_hist` and `_win`.** What the notes here asked
+  for. It measures 0.02 microseconds a hop: the history is 131 entries and
+  `pop(0)` moves 131 pointers. Reverted, not committed. A list was the right
+  answer all along.
+- **Reusing the arrays that go into the Frame** (`wave`, `stereo`, the bands).
+  They are handed to modes, and a mode that kept one would watch it change under
+  its feet. That is a change to what is published, so it is out of bounds here
+  whatever it saves.
+- **Truncating the chroma fold to the bins the weights use.** Only 6 to 195 of
+  the middle spectrum's 2049 bins are non-zero, so most of the multiply adds
+  nothing. It would reorder the accumulation, and the bits would move. That is
+  the one thing this work is not allowed to do.

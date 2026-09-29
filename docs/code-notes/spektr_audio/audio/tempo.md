@@ -101,3 +101,18 @@ lines sit on the off-beats and it pulled the lock there (weight 1: median 0.60,
 Result on the 75 songs (offline): median beat F 0.60 -> 0.68, bottom quarter
 0.43 -> 0.61, songs under 0.5 25 -> 9, songs at 0.9 or better 8 -> 19. What is
 left is mostly the tempo level (double or half) on a few songs.
+
+## The envelopes stopped being copied (2026-09-29)
+
+`BeatTracker.feed` used to shift both envelopes a place along with `np.roll`
+and drop the new value in at the end. That copies 1500 float64s twice a hop,
+187 times a second, to move one number: about 6.5% of the whole analysis.
+
+Both rings are now twice as long as the history and every value is written at
+both ends of a lap, so the last *n* values are always one contiguous slice of
+memory with no copy and no allocation. The oldest-first view a caller gets is
+byte for byte the array `np.roll` produced. The whole change is worth 6.5% of a
+hop on its own; it is in the 25% figure in `analysis.md` along with the rest.
+
+The autocorrelation behind `_update` is untouched. It runs every 0.25 s rather
+than every hop, and it is where the maths lives.

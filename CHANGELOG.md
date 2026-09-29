@@ -81,11 +81,17 @@ an optional C extension; without it spektr uses its Python writer, as before.
 that the modes were never the cost (1 to 2 ms of a 16 ms frame); the audio
 capture thread was. Its library asked the sound card for the same number about
 560 times a second, and the key detector re-judged the key on every 5 ms
-analysis step. Both now do it as often as it can matter. On the same test song,
-the same window and the same machine, Bars went from 59% to 49% of a processor
-core and JP Sequencer from 50% to 41%, with the same beats and the same key.
-Memory was already small (38 MB private, 54 MB with every mode loaded) and
-starting up is unchanged.
+analysis step. Both now do it as often as it can matter. The analyser itself
+then got about a quarter cheaper, by doing the same work out of buffers that
+stay put and summing only the bins the bars actually reach. On the same test
+song, the same window and the same machine, Bars went from 59% to 49% of a
+processor core and JP Sequencer from 50% to 41%, with the same beats and the
+same key. Memory was already small (38 MB private, 54 MB with every mode
+loaded) and starting up is unchanged.
+
+Every frame the analyser publishes is now bit for bit what it was before any of
+this, checked on 38600 frames of real music by
+`tools/analyser_equivalence.py`.
 
 **Faster listing.** `spektr --list-modes` reads the prebuilt mode catalogue
 instead of the whole registry when no plugins are installed, so it answers
