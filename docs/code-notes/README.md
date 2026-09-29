@@ -74,6 +74,7 @@ where the note sat when it was moved.
 | [`spektr_audio/ui/warm.py`](spektr_audio/ui/warm.md) | 42 |
 | [`spektr_audio/ui/widget.py`](spektr_audio/ui/widget.md) | 446 |
 | [`spektr_audio/visualizer.py`](spektr_audio/visualizer.md) | 9 |
+| `tools/analyser_equivalence.py` | `tools/analyser_equivalence.md` | new |
 | [`tools/build_catalog.py`](tools/build_catalog.md) | 19 |
 | [`tools/readme_table.py`](tools/readme_table.md) | new |
 | [`tools/realmusic/__init__.py`](tools/realmusic/__init__.md) | 5 |
