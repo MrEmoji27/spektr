@@ -276,6 +276,7 @@ class OnsetDetector:
         self._last_t = -1e9
         self._span = self.PEAK_SPAN * 2 + 1
         self._spec_hist: list[tuple[float, np.ndarray]] = []
+        self._thresh_scratch: dict | None = None
 
     def feed(self, spectrum: np.ndarray, now: float) -> None:
         """Consume one hop's magnitude spectrum, taken at time ``now``."""
@@ -317,7 +318,7 @@ class OnsetDetector:
 
         flat = float(diff.sum()) / diff.size
         floor = max(flat * self.WHITEN_FLOOR, 1e-6)
-        whitened = float(np.mean(diff / np.maximum(self._band_avg, floor)))
+        whitened = float((diff / np.maximum(self._band_avg, floor)).sum() / diff.size)
 
         sub_flat = np.add.reduceat(diff, self._edges[:-1]) / self._widths
         sub_floor = np.maximum(sub_flat * self.WHITEN_FLOOR, 1e-6)
@@ -368,16 +369,25 @@ class OnsetDetector:
         if self._filled >= self.MIN_HISTORY and len(self._win) == self._span:
             hist = self._hist[: self._filled]
             n_h, k_h = hist.shape[0], hist.shape[0] // 2
+            scratch = self._scratch(curve.size)
             if n_h % 2:
                 med = np.partition(hist, k_h, axis=0)[k_h]
             else:
                 part = np.partition(hist, (k_h - 1, k_h), axis=0)
-                med = 0.5 * (part[k_h - 1] + part[k_h])
-            mad = np.mean(np.abs(hist - med), axis=0)
-            peak_frac = np.full(curve.size, self.PEAK_FRAC)
-            peak_frac[-1] = self.RESCUE_PEAK_FRAC
-            thresh = np.maximum(med + self.K_MAD * mad,
-                                peak_frac * self._peak)
+                med = scratch["med"]
+                np.add(part[k_h - 1], part[k_h], out=med)
+                med *= 0.5
+            spread = scratch["spread"][:n_h]
+            np.subtract(hist, med, out=spread)
+            np.abs(spread, out=spread)
+            mad = scratch["mad"]
+            np.sum(spread, axis=0, out=mad)
+            mad /= n_h
+            thresh = scratch["thresh"]
+            np.multiply(mad, self.K_MAD, out=thresh)
+            thresh += med
+            np.multiply(scratch["frac"], self._peak, out=scratch["scaled"])
+            np.maximum(thresh, scratch["scaled"], out=thresh)
 
             t_mid, b = self._win[self.PEAK_SPAN]
             win = np.stack([v for _, v in self._win])
@@ -405,6 +415,29 @@ class OnsetDetector:
 
         self.tempo_bpm, self.beat_phase = self._tracker.feed(self.beat_env, now, self.low_flux)
 
+    def _scratch(self, width: int) -> dict:
+        """The small working set the threshold pass needs, kept between hops.
+
+        It is four numbers wide and rebuilt only when the band count changes,
+        so the same additions, multiplications and maxima run into memory that
+        is already the right size and shape. ``frac`` never changes at all.
+        """
+        scratch = self._thresh_scratch
+        if scratch is not None and scratch["frac"].size == width:
+            return scratch
+        n = max(8, int(self.HISTORY_S * self.hop_rate))
+        frac = np.full(width, self.PEAK_FRAC)
+        frac[-1] = self.RESCUE_PEAK_FRAC
+        self._thresh_scratch = scratch = {
+            "frac": frac,
+            "med": np.zeros(width),
+            "mad": np.zeros(width),
+            "thresh": np.zeros(width),
+            "scaled": np.zeros(width),
+            "spread": np.empty((n, width)),
+        }
+        return scratch
+
     def _beat_strength(self, spectrum: np.ndarray) -> None:
         """The beat tracker's evidence: log energy's rise over the loudest of the last hops."""
         logp = 2.0 * np.log(np.maximum(spectrum, 1e-10))
@@ -413,7 +446,7 @@ class OnsetDetector:
             logs.clear()
         rise = 0.0
         if len(logs) == BEAT_LOOKBACK:
-            rise = float(np.maximum(logp - np.max(logs, axis=0), 0.0).mean())
+            rise = float(np.maximum(logp - np.max(logs, axis=0), 0.0).sum()) / logp.size
             logs.pop(0)
         logs.append(logp)
         self._beat_peak = max(rise, self._beat_peak * self._peak_decay)
@@ -572,6 +605,8 @@ class Analyser:
         self._plan_key = ()
         self._bass_win: np.ndarray | None = None
         self._mid_win: np.ndarray | None = None
+        self._stereo: np.ndarray | None = None
+        self._mono: np.ndarray | None = None
         self._bars = N_BANDS
 
         self._sens = 1.0
@@ -637,8 +672,22 @@ class Analyser:
             return
         self._plan = BandPlan(sr, bars=self._bars)
         self._plan_key = key
-        self._bass_win = np.hanning(self._plan.bass_size)
-        self._mid_win = np.hanning(self._plan.mid_size)
+        # The scale rides in the windows: 32768 is a power of two, so scaling
+        # before or after the window rounds to the same float64.
+        self._bass_win = np.hanning(self._plan.bass_size) * _PCM_SCALE
+        self._mid_win = np.hanning(self._plan.mid_size) * _PCM_SCALE
+        self._stereo = np.empty((2, self._plan.bass_size))
+        self._mono = np.empty(self._plan.bass_size)
+        self._raw = np.empty((2, self._bars))
+        self._spec_bass = np.empty((2, self._plan.bass_size // 2 + 1))
+        self._spec_mid = np.empty((2, self._plan.mid_size // 2 + 1))
+        cut = self._plan.bass_bar
+        self._sums = (
+            self._prepare_sums(self._plan.bass_size // 2 + 1,
+                               self._plan.lower[:cut], self._plan.upper[:cut]),
+            self._prepare_sums(self._plan.mid_size // 2 + 1,
+                               self._plan.lower[cut:], self._plan.upper[cut:]),
+        )
         edges = np.asarray(self._plan.cutoff[:self._bars + 1], dtype=np.float64)
         self._band_hz = np.sqrt(
             np.maximum(edges[:-1], 1e-9) * np.maximum(edges[1:], 1e-9)
@@ -673,12 +722,35 @@ class Analyser:
                     self._at = self._ring.written
                     return
 
-    def _band_sums(self, spec: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
+    @staticmethod
+    def _prepare_sums(bins: int, lower: np.ndarray,
+                      upper: np.ndarray) -> tuple[np.ndarray, ...]:
+        """Everything one window's band sums need, ready to reuse.
+
+        The bin indices depend only on the plan, so they are clipped once
+        rather than every hop, and the running total, the two gathers and the
+        answer get buffers of their own. The leading column stays zero: it is
+        the total before the first bin.
+
+        The total is cut to the last bin any bar reaches, which at 48 kHz is 19
+        of the bass window's 4097. A prefix sum of a prefix is that prefix, so
+        the sums handed on are the ones a full-length cumsum would have given.
+        """
+        span = min(bins, int(np.maximum(upper, lower).max()) + 1)
+        cum = np.zeros((2, span + 1))
+        shape = (2, lower.size)
+        return (span, cum, cum[:, 1:], lower, np.minimum(upper + 1, span),
+                np.empty(shape), np.empty(shape), np.empty(shape))
+
+    @staticmethod
+    def _band_sums(prepped: tuple[np.ndarray, ...], spec: np.ndarray) -> np.ndarray:
         """Sum the magnitudes in each bar's bin range, inclusive of both ends."""
-        spec = np.asarray(spec)
-        cum = np.zeros(spec.shape[:-1] + (spec.shape[-1] + 1,))
-        np.cumsum(spec, axis=-1, out=cum[..., 1:])
-        return cum[..., np.minimum(upper + 1, spec.shape[-1])] - cum[..., lower]
+        span, cum, tail, lower, upper, at_upper, at_lower, out = prepped
+        np.cumsum(spec[:, :span], axis=-1, out=tail)
+        np.take(cum, upper, axis=-1, out=at_upper)
+        np.take(cum, lower, axis=-1, out=at_lower)
+        np.subtract(at_upper, at_lower, out=out)
+        return out
 
     def _analyse_once(self, end: int | None = None, now: float | None = None) -> None:
         sr = int(self._get_sr() or 48000)
@@ -694,11 +766,13 @@ class Analyser:
         if buf is None:
             return
 
-        left = buf[:, 0].astype(np.float64)
-        right = buf[:, 1].astype(np.float64)
-        mono = (left + right) * 0.5
+        np.copyto(self._stereo, buf.T)
+        left, right = self._stereo
+        mono = self._mono
+        np.add(left, right, out=mono)
+        mono *= 0.5
 
-        rms = float(np.sqrt(np.mean(mono * mono))) + 1e-12
+        rms = float(np.sqrt((mono * mono).sum() / mono.size)) + 1e-12
         now = self._clock() if now is None else now
 
         if rms > self._gate_abs:
@@ -740,18 +814,18 @@ class Analyser:
 
         knee = float(np.clip((rms / self._gate_abs - 1.0) / (_KNEE - 1.0), 0.0, 1.0))
 
-        bass = np.stack((left, right)) * _PCM_SCALE
-        spec_bass = np.abs(np.fft.rfft(bass * self._bass_win, axis=1))
-        spec_mid = np.abs(np.fft.rfft(bass[:, -plan.mid_size:] * self._mid_win, axis=1))
+        spec_bass = self._spec_bass
+        np.abs(np.fft.rfft(self._stereo * self._bass_win, axis=1), out=spec_bass)
+        spec_mid = self._spec_mid
+        np.abs(np.fft.rfft(
+            self._stereo[:, -plan.mid_size:] * self._mid_win, axis=1), out=spec_mid)
         spec_mid_l, spec_mid_r = spec_mid
 
         cut = plan.bass_bar
-        lower, upper = plan.lower, plan.upper
-
-        raw = np.empty((2, len(lower)))
+        raw = self._raw
         if cut:
-            raw[:, :cut] = self._band_sums(spec_bass, lower[:cut], upper[:cut])
-        raw[:, cut:] = self._band_sums(spec_mid, lower[cut:], upper[cut:])
+            raw[:, :cut] = self._band_sums(self._sums[0], spec_bass)
+        raw[:, cut:] = self._band_sums(self._sums[1], spec_mid)
         raw_l, raw_r = raw
 
         raw_l *= plan.eq
@@ -856,7 +930,7 @@ class Analyser:
         """Feed this hop's energy, and count the onset just found if it is one."""
         n = max(1, int(rate * ACCENT_WINDOW_S))
         tail = mono[-n:]
-        self._accent.feed(now, float(np.sqrt(np.mean(tail * tail))))
+        self._accent.feed(now, float(np.sqrt((tail * tail).sum() / tail.size)))
         if self._onset.seq == self._accent_onset_seq:
             return
         self._accent_onset_seq = self._onset.seq
