@@ -29,8 +29,13 @@ class BeatTracker:
     def __init__(self, hop_rate: float, min_s: float = 1.0 / 3.0, max_s: float = 1.0) -> None:
         self.hop_rate = float(hop_rate)
         self.min_s, self.max_s = min_s, max_s
-        self._env = np.zeros(int(ENV_S * self.hop_rate))
+        self._size = int(ENV_S * self.hop_rate)
+        # Twice the ring, written at both ends of every lap, so the last n
+        # values are always one contiguous slice. np.roll copied the whole
+        # 1500-sample envelope twice a hop to move one number.
+        self._env = np.zeros(2 * self._size)
         self._low = np.zeros_like(self._env)
+        self._at = 0
         self._n = 0
         self._since = 0.0
         self._last_now: float | None = None
@@ -65,15 +70,23 @@ class BeatTracker:
     def reset(self) -> None:
         self.__init__(self.hop_rate, self.min_s, self.max_s)
 
+    def _window(self, ring: np.ndarray) -> np.ndarray:
+        """The ``_n`` values written so far, oldest first."""
+        end = self._at + self._size
+        return ring[end - self._n : end]
+
     def feed(self, strength: float, now: float, low: float = 0.0) -> tuple[float, float]:
         dt = 0.0 if self._last_now is None else max(0.0, now - self._last_now)
         self._last_now = now
         self._quiet = 0.0 if strength >= QUIET_LEVEL else self._quiet + dt
-        self._env = np.roll(self._env, -1)
-        self._env[-1] = strength
-        self._low = np.roll(self._low, -1)
-        self._low[-1] = low
-        self._n = min(self._n + 1, self._env.size)
+        at = self._at
+        self._env[at] = strength
+        self._env[at + self._size] = strength
+        self._low[at] = low
+        self._low[at + self._size] = low
+        at += 1
+        self._at = 0 if at == self._size else at
+        self._n = min(self._n + 1, self._size)
         if self.period > 0.0:
             self.phase += dt / self.period
         self._since += dt
@@ -83,7 +96,7 @@ class BeatTracker:
         return self.tempo_bpm, self.beat_phase
 
     def _update(self) -> None:
-        env = self._env[-self._n:]
+        env = self._window(self._env)
         x = env - env.mean()
         n = x.size
         size = 1 << (2 * n - 1).bit_length()
@@ -133,7 +146,7 @@ class BeatTracker:
         self.phase += PHASE_GAIN * err
 
     def _phase_env(self) -> np.ndarray:
-        return self._env[-self._n:] + LOW_WEIGHT * self._low[-self._n:]
+        return self._window(self._env) + LOW_WEIGHT * self._window(self._low)
 
     def _measure(self, env: np.ndarray, lag: float) -> float:
         n = env.size
