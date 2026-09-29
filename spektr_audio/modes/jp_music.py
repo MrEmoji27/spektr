@@ -1097,7 +1097,7 @@ def _wall_light(ctx: Ctx, st: dict, lay: dict, section: str, phase: float) -> tu
     return glow, heat
 
 
-@mode("JP LED Wall", group="jp", after="JP Sequencer",
+@mode("JP LED Wall", group="jp", after="JP Sequencer", hidden=True,
       blurb="a wall of small LEDs: a show crosses it on every beat, and the wall changes with the song")
 def jp_led_wall(ctx: Ctx):
     """A wall of small LEDs, a show on every beat, and a director that changes what the wall does."""

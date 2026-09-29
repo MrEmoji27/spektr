@@ -736,3 +736,14 @@ The wall's share of it is the beat, the breathing and the playhead, which it
 keeps, and none of the rest. It has its own show vocabulary and its own
 director, and reads the drums for a show's shape now that a show is a shape;
 see `jp_led_wall` below.
+
+## JP LED Wall is withheld from 0.6.5 (2026-09-29)
+
+The maintainer's verdict on the second version of the wall (fine LEDs, a section
+director): "would not even release it". It is registered with `hidden=True`, the same
+flag the subcell "(o)" variants use, so it is out of the normal picker, the README table
+and every count, and only reachable with `--mode "JP LED Wall"` or by turning the subcell
+modes on. The code, the director and all its tests are kept as they are, for a redesign.
+What to think about before another round: two attempts have now been rejected, so per the
+working notes, ask before building (what should it look like, what should it react to),
+and consider showing a mock render for approval first.

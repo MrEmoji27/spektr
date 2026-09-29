@@ -49,6 +49,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import sys
+import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -177,9 +178,14 @@ def measure(mode_name: str, signal, samplerate, clock, *, ticks=None) -> dict:
     tick = [0]
     original = mode.fn
 
+    measuring = threading.current_thread()
+
     def spy(ctx):
         out = original(ctx)
-        drawn.append((tick[0], int(getattr(ctx, "onsets", 0)), _cells(out)))
+        # The widget's warmer renders likely-next modes on a thread of its own, through
+        # this same registry. Only what the measuring thread draws reaches the screen.
+        if threading.current_thread() is measuring:
+            drawn.append((tick[0], int(getattr(ctx, "onsets", 0)), _cells(out)))
         return out
 
     # Mode is frozen, so both registries are swapped rather than mutated: the

@@ -21,17 +21,12 @@ same clock. Same 40 songs: median 0.65; 7 songs still mostly miss, against
 Measured with a new real-music test bench (`tools/realmusic/`) on labelled RWC
 songs; see `docs/code-notes/spektr_audio/audio/tempo.md`.
 
-**The pads.** JP Sequencer and the new **JP LED Wall** now play a show on every
-beat the tracker finds, react to soft hits, and breathe with the spectrum
-between hits. They used to sit still for up to four frames in ten. The wall
-used to be a grid of big tiles, each one bigger than a Sequencer pad, with every
-drum throwing its own light show at its own place on it, which on a wall that
-size read as a mess rather than a show. It is a wall of many small LEDs now, the
-spectrum glowing under them, and one show at a time: a ring from the middle on a
-quiet passage, a ring or a wipe for a hit, a twinkle for a hat. A small director
-watches the music and changes what the wall does as the song goes, so a build
-widens and quickens, a peak strobes on the downbeat, and a breakdown leaves
-nothing but the hats.
+**The pads.** JP Sequencer now plays a show on every beat the tracker finds, reacts
+to soft hits, and breathes with the spectrum between hits. It used to sit still for
+up to four frames in ten. A **JP LED Wall** was built on the same idea, a wall of small
+LEDs with a director that changes what it does through a song, and then held back from
+this release: it is in the code, hidden from the picker (`--mode "JP LED Wall"` or the
+subcell modes setting shows it), until it has been redesigned.
 
 **JP Stack.** A new JP meter that stands on the floor, but whose bars are
 built by bulbs dropping in from the top like Tetris pieces and stacking up.
@@ -121,11 +116,12 @@ that the modes were never the cost (1 to 2 ms of a 16 ms frame); the audio
 capture thread was. Its library asked the sound card for the same number about
 560 times a second, and the key detector re-judged the key on every 5 ms
 analysis step. Both now do it as often as it can matter. The analyser itself
-then got about a quarter cheaper, by doing the same work out of buffers that
-stay put and summing only the bins the bars actually reach. On the same test
-song, the same window and the same machine, Bars went from 59% to 49% of a
-processor core and JP Sequencer from 50% to 41%, with the same beats and the
-same key. Memory was already small (38 MB private, 54 MB with every mode
+then got about 30% cheaper (0.83 ms a step down to 0.58 ms), by doing the same
+work out of buffers that stay put and summing only the bins the bars actually
+reach. On the same test song, the same window and the same machine, Bars went
+from about 59% to about 48% of a processor core and JP Sequencer from about 50%
+to about 38%, the analyser thread alone from 36 to 40% down to 25%, with the
+same beats and the same key. Memory was already small (38 MB private, 54 MB with every mode
 loaded) and starting up is unchanged.
 
 Every frame the analyser publishes is now bit for bit what it was before any of
@@ -134,7 +130,7 @@ this, checked on 38600 frames of real music by
 
 **Faster listing.** `spektr --list-modes` reads the prebuilt mode catalogue
 instead of the whole registry when no plugins are installed, so it answers
-about four times quicker and never imports numpy.
+about five times quicker (415 ms down to 83 ms) and never imports numpy.
 
 **Shuffle.** A new timing, "on the bar": a due switch waits for the next bar to
 start, or for the fourth beat when spektr is not sure where the bar begins.
@@ -828,7 +824,7 @@ The port runs spektr's engine unmodified, so it carries everything since the
 0.4.0 build: the music analysis (drums, bars, the chords and the key), the
 rewritten beat tracker, the wild family's own morph, and the package rename to
 `spektr_audio`. Modes that only make sense on a desktop terminal are hidden from
-the picker: **JP LED Wall**, **JP Stack**, **Tetris** and **Lyrics**, which needs
+the picker: **JP Stack**, **Tetris** and **Lyrics**, which needs
 the system's media session that Android does not give us.
 
 The version moves because the APK's contents did, and this is the fix for a slip:

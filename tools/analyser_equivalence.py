@@ -321,7 +321,7 @@ def main() -> int:
         print("  ms per hop, median of 3 runs")
         for song in songs:
             ms = time_hops(song, args.seconds)
-            print(f"    {song}  {ms:7.4f} ms  ({ms * 187.5 / 100.0:5.2f} % of a core at 48 kHz)")
+            print(f"    {song}  {ms:7.4f} ms  ({ms * 187.5 / 10.0:5.2f} % of a core at 48 kHz)")
 
     if not (args.record or args.compare or args.time):
         parser.print_help()

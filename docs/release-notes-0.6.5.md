@@ -17,7 +17,7 @@ did not work. Now it tracks the beat the way beat trackers do, and counts the
 bars on the same clock. On 40 songs it had never heard, it now misses the
 beat on 7 of them. Before, it missed it on 38.
 
-**Beat found on 33 of 40 unheard songs (was 2) · four new visuals · live lyrics · eco that watches your machine**
+**Beat found on 33 of 40 unheard songs (was 2) · three new visuals · live lyrics · eco that watches your machine**
 
 ### It holds the beat
 
@@ -36,25 +36,18 @@ is in
 
 ### The pads move now
 
-**JP Sequencer** and the new **JP LED Wall** play a show on every beat the
-tracker finds, react to soft hits, and breathe with the music in between.
-They used to sit still for four frames in ten. The wall used to be a grid of
-big tiles with every drum throwing its own show at its own place on it, which
-read as a mess. It is a wall of many small LEDs now, the spectrum glowing under
-them, and one show at a time. A small director watches the music and changes
-what the wall does as the song goes, so a build widens and quickens, a peak
-strobes on the downbeat, and a breakdown leaves nothing but the hats.
+**JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
+and breathes with the music in between. It used to sit still for four frames in ten.
 
-### Four new visuals
+### Three new visuals
 
 | Visual | What you see |
 |---|---|
-| **JP LED Wall** | a wall of small LEDs, the spectrum glowing under them, and a show crossing the wall on every beat |
 | **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris pieces and stack up |
 | **Tetris** | a Tetris board that plays itself: a piece lands on every beat, kicks and snares choose the shape, and full lines flash and clear |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 
-These four are for the desktop app. The Android app does not show them.
+These three are for the desktop app. The Android app does not show them.
 
 **Locket Beat** also sends its rings out about a quarter slower.
 
@@ -122,9 +115,12 @@ C extension. Without it, spektr uses its Python writer, as before.
 We also looked at what spektr costs while a song plays, with real measurements, and
 the modes were never the cost. The audio capture thread was: its library asked the
 sound card for the same number about 560 times a second, and the key detector
-re-worked the key on every 5 ms step. Both now do it as often as it can matter. On
-the same test song, Bars went from 59% to 49% of a processor core and JP Sequencer
-from 50% to 41%, with the same beats and the same key.
+re-worked the key on every 5 ms step. Both now do it as often as it can matter. The
+audio analysis itself is about 30% cheaper too, and it gives exactly the same
+answers: every frame it produces was checked, bit for bit, on 38,600 frames of real
+music. On the same test song, Bars went from about 59% to about 48% of a processor
+core and JP Sequencer from about 50% to about 38%, with the same beats and the same
+key.
 
 `spektr --list-modes` is about five times quicker (415 ms down to 83 ms).
 
