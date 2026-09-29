@@ -572,6 +572,8 @@ class Analyser:
         self._plan_key = ()
         self._bass_win: np.ndarray | None = None
         self._mid_win: np.ndarray | None = None
+        self._stereo: np.ndarray | None = None
+        self._mono: np.ndarray | None = None
         self._bars = N_BANDS
 
         self._sens = 1.0
@@ -637,8 +639,12 @@ class Analyser:
             return
         self._plan = BandPlan(sr, bars=self._bars)
         self._plan_key = key
-        self._bass_win = np.hanning(self._plan.bass_size)
-        self._mid_win = np.hanning(self._plan.mid_size)
+        # The scale rides in the windows: 32768 is a power of two, so scaling
+        # before or after the window rounds to the same float64.
+        self._bass_win = np.hanning(self._plan.bass_size) * _PCM_SCALE
+        self._mid_win = np.hanning(self._plan.mid_size) * _PCM_SCALE
+        self._stereo = np.empty((2, self._plan.bass_size))
+        self._mono = np.empty(self._plan.bass_size)
         edges = np.asarray(self._plan.cutoff[:self._bars + 1], dtype=np.float64)
         self._band_hz = np.sqrt(
             np.maximum(edges[:-1], 1e-9) * np.maximum(edges[1:], 1e-9)
@@ -694,9 +700,11 @@ class Analyser:
         if buf is None:
             return
 
-        left = buf[:, 0].astype(np.float64)
-        right = buf[:, 1].astype(np.float64)
-        mono = (left + right) * 0.5
+        np.copyto(self._stereo, buf.T)
+        left, right = self._stereo
+        mono = self._mono
+        np.add(left, right, out=mono)
+        mono *= 0.5
 
         rms = float(np.sqrt(np.mean(mono * mono))) + 1e-12
         now = self._clock() if now is None else now
@@ -740,9 +748,9 @@ class Analyser:
 
         knee = float(np.clip((rms / self._gate_abs - 1.0) / (_KNEE - 1.0), 0.0, 1.0))
 
-        bass = np.stack((left, right)) * _PCM_SCALE
-        spec_bass = np.abs(np.fft.rfft(bass * self._bass_win, axis=1))
-        spec_mid = np.abs(np.fft.rfft(bass[:, -plan.mid_size:] * self._mid_win, axis=1))
+        spec_bass = np.abs(np.fft.rfft(self._stereo * self._bass_win, axis=1))
+        spec_mid = np.abs(np.fft.rfft(
+            self._stereo[:, -plan.mid_size:] * self._mid_win, axis=1))
         spec_mid_l, spec_mid_r = spec_mid
 
         cut = plan.bass_bar
