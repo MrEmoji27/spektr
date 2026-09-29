@@ -119,7 +119,7 @@ column and then the right.
 | | | | |
 |---|---|---|---|
 | **Bars** | the classic, bars with peak markers | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
-| **Bricks** | chunky, no partial cells | **Lyrics** | the song's words as they are sung, looked up by title and artist |
+| **Bricks** | chunky, no partial cells | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
 | **Columns** | gapless, interpolated across the full width | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Ladder** | segmented LED stack | **Plasma** | solid colour field, warped by the spectrum |
 | **Mirror** | grows out from the centre line | **Chladni** | vibrating-plate figure that snaps between real resonances |

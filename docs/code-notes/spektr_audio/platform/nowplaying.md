@@ -46,3 +46,16 @@ needs to know which.
 
 They moved to platform/windows.py and platform/linux.py; tests and any
 caller that reached for them here keep working.
+
+## Timing (2026-09-29)
+
+`Track` now carries `position`, `duration`, `playing` and `at` (when it was read,
+monotonic), none of which take part in equality, so "the same song" still means the
+same title and artist. `Track.now()` gives the position extrapolated to the present:
+frozen when paused, capped at the length. Windows fills them from the session
+(`platform/windows.py::_timing`: playback status 4 is playing, 5 is paused; the
+timeline's position plus the time since the player last reported it, when playing;
+nothing at all when the timeline has no length, or when the extrapolated position
+runs more than 5 s past the end, which is a player that never updates). Linux reads
+MPRIS `Position` and `mpris:length`. A player with no timeline leaves the fields
+empty and lyrics fall back to their own clock. macOS has no reader.

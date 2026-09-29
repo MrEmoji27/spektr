@@ -236,13 +236,20 @@ send; that works on Windows and Linux, and on a Mac it never will, because the
 system does not tell programs. Or the service simply has no match, which is
 common with local files and with anything renamed.
 
-**If the words are right but late.** spektr starts the clock when it hears about
-the song, not when the song starts, because the system reports a title and an
-artist and no position anywhere. A song that was already playing when you
-switched spektr on will therefore be behind. Press `[` to pull the words half a
-second earlier, `]` to push them half a second later, as often as you like.
-Those keys are the sensitivity keys everywhere else; they only mean this in the
-Lyrics mode.
+**If the words are late, early, or stuck.** spektr reads the song's position
+from your system's media session once a second while Lyrics is showing, so it
+follows seeks and pauses on its own. The picture tells you which case you are in.
+A thin bar and a time (`1:12 / 3:45`) at the bottom mean the position comes from
+the player and the words are locked to it. A dim note, *timing estimated*, means
+your player does not report a position, so spektr started a clock when it first
+saw the song; a song that was already playing then will be behind. Press `[` to
+pull the words half a second earlier and `]` half a second later, as often as
+you like. Those keys are the sensitivity keys everywhere else; they only mean
+this in the Lyrics mode. *II paused* means the player says it is paused.
+
+If the words never move, check the note at the bottom. Browsers and some
+players report no position at all; the media player that ships with your
+system, Spotify and most desktop players do.
 
 **What leaves your machine.** The song title and the artist name, to
 lrclib.net, and nothing else, and only while the Lyrics mode is on the screen.

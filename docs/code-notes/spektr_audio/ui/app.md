@@ -613,3 +613,13 @@ Turning it *off* while one is showing leaves it showing: the mode is
 still perfectly good, and yanking the picture out from under someone
 because a menu setting changed would be the wrong reading of what this
 does. It simply stops being offered next time.
+
+## Lyrics polling (2026-09-29)
+
+`_poll_now_playing` still runs every 5 s for the subtitle and shuffle. While the
+Lyrics mode is on screen with the lookup on, `_poll_lyrics` runs it once a second
+(`LYRICS_POLL_SECONDS`), so the player's position is read often enough to follow
+seeks, pauses and a new song, and so a song is picked up within a second of
+switching into the mode. `_follow_song` anchors the clock from the track's position
+(`_sync_clock`); `_lyrics_words` builds the view with the line index, the line
+times, the duration, the play state and whether the position is exact.

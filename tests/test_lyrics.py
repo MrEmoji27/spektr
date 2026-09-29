@@ -91,9 +91,9 @@ def test_lines_come_back_in_time_order():
     assert [line for _when, line in lyrics.parse_lrc(text)] == ["first", "third", "second"]
 
 
-def test_blank_and_untimed_lines_are_dropped():
+def test_a_timed_blank_line_is_a_gap_and_untimed_words_are_dropped():
     assert lyrics.parse_lrc("[00:01.00]\n\njust words\n[00:02.00]singing\n") == [
-        (2.0, "singing")
+        (1.0, ""), (2.0, "singing")
     ]
 
 
@@ -281,6 +281,63 @@ def test_a_backwards_frame_does_not_run_the_clock_backwards():
     assert clock.position == pytest.approx(4.0)
 
 
+def _live(start=100.0):
+    now = [start]
+    return lyrics.LyricsClock(now=lambda: now[0]), now
+
+
+def test_a_synced_clock_follows_the_players_position_between_reports():
+    clock, now = _live()
+    clock.sync(50.0, True)
+    now[0] += 2.0
+    assert clock.position == pytest.approx(52.0)
+    assert clock.synced and not clock.paused
+
+
+def test_a_synced_clock_ignores_the_frame_counter():
+    clock, now = _live()
+    clock.sync(10.0, True)
+    clock.tick(5.0, silent=False)
+    assert clock.position == pytest.approx(10.0)
+
+
+def test_a_report_that_agrees_within_the_jitter_keeps_the_running_clock():
+    clock, now = _live()
+    clock.sync(50.0, True)
+    now[0] += 2.0
+    clock.sync(52.2, True)
+    assert clock.position == pytest.approx(52.0)
+
+
+def test_a_seek_moves_the_clock():
+    clock, now = _live()
+    clock.sync(50.0, True)
+    now[0] += 2.0
+    clock.sync(120.0, True)
+    assert clock.position == pytest.approx(120.0)
+
+
+def test_a_paused_player_freezes_the_clock_and_a_resume_moves_it_again():
+    clock, now = _live()
+    clock.sync(70.0, False)
+    now[0] += 5.0
+    assert clock.position == pytest.approx(70.0) and clock.paused
+    clock.sync(70.0, True)
+    now[0] += 1.0
+    assert clock.position == pytest.approx(71.0) and not clock.paused
+
+
+def test_a_hand_nudge_survives_a_resync_and_a_new_song_forgets_it():
+    clock, now = _live()
+    clock.sync(50.0, True)
+    clock.nudge(-1.5)
+    now[0] += 10.0
+    clock.sync(200.0, True)
+    assert clock.position == pytest.approx(198.5)
+    clock.start(0.0)
+    assert clock.position == 0.0 and not clock.synced
+
+
 # ── which line is being sung ────────────────────────────────────────────────
 
 LINES = [(1.0, "one"), (5.0, "two"), (5.0, "two again"), (9.0, "three")]
@@ -347,81 +404,138 @@ def test_no_view_at_all_is_the_setting_being_off():
     assert "Lyrics lookup is off" in drawn(ctx_for(view=None))
 
 
-def test_the_three_lines_are_above_and_below():
-    view = lyrics.LyricsView(state="ready", prev="before", current="now",
-                             next="after", progress=0.0, synced=True)
-    rows = drawn(ctx_for(view=view)).splitlines()
-    at = [i for i, row in enumerate(rows) if "now" in row][0]
-    assert "before" in rows[at - 2]
-    assert "after" in rows[at + 2]
+WORDS = ("first line here", "second line here", "", "fourth line here", "fifth line here")
+TIMES = (10.0, 14.0, 18.0, 24.0, 28.0)
+
+
+def view_at(index, progress=0.0, **kw):
+    base = dict(state="ready", track="Blur - Song 2", lines=WORDS, times=TIMES, index=index,
+                progress=progress, synced=True, position=TIMES[max(index, 0)] + 1.0,
+                duration=200.0, playing=True, exact=True)
+    base.update(kw)
+    return lyrics.LyricsView(**base)
+
+
+def run(view, frames=90, state=None, **kw):
+    """The mode run for a while on one state, so its scroll catches up."""
+    state = {} if state is None else state
+    out = None
+    for _ in range(frames):
+        c = ctx_for(view=view, **kw)
+        c.state = state
+        out = lyrics_mode.lyrics(c)
+    return out
+
+
+def rows_of(out):
+    return ["".join(chr(int(x)) if x != SPACE else " " for x in row) for row in out[0]]
+
+
+def text_of(out) -> str:
+    return "\n".join(rows_of(out))
+
+
+def row_with(out, text):
+    return next(i for i, row in enumerate(rows_of(out)) if text in row)
+
+
+def test_the_list_scrolls_the_line_being_sung_to_the_same_place():
+    at = [row_with(run(view_at(i)), WORDS[i]) for i in (0, 1, 3, 4)]
+    assert len(set(at)) == 1, at
+
+
+def test_the_lines_around_it_sit_above_and_below_in_order():
+    out = run(view_at(1))
+    assert row_with(out, "first") < row_with(out, "second") < row_with(out, "fourth")
+
+
+def test_the_line_being_sung_is_the_brightest():
+    out = run(view_at(3, progress=1.0))
+    row, other = row_with(out, "fourth"), row_with(out, "fifth")
+    lit = out[0] != SPACE
+    assert out[1][row][lit[row]].max() > out[1][other][lit[other]].max()
 
 
 def test_the_sweep_moves_with_the_progress():
-    early = lyrics_mode.lyrics(ctx_for(view=lyrics.LyricsView(
-        state="ready", current="sung words here", progress=0.0, synced=True)))
-    late = lyrics_mode.lyrics(ctx_for(view=lyrics.LyricsView(
-        state="ready", current="sung words here", progress=0.95, synced=True)))
+    assert lit_cells(run(view_at(1, progress=0.95))) > lit_cells(run(view_at(1, progress=0.0)))
+
+
+def test_the_display_glides_to_a_new_line_instead_of_jumping():
+    state: dict = {}
+    run(view_at(0), 60, state)
+    first = row_with(run(view_at(1), 1, state), "second")
+    final = row_with(run(view_at(1), 90, state), "second")
+    assert final < first, "the list never moved up"
+
+
+def test_a_seek_snaps_instead_of_scrolling_through_everything():
+    words = tuple(f"line {i} of many" for i in range(40))
+    times = tuple(float(i * 4) for i in range(40))
+
+    def view(index):
+        return lyrics.LyricsView(state="ready", lines=words, times=times, index=index,
+                                 synced=True, exact=True, position=times[index] + 1)
+
+    state: dict = {}
+    run(view(0), 30, state)
+    jumped = run(view(30), 1, state)
+    settled = run(view(30), 90)
+    assert row_with(jumped, "line 30 ") == row_with(settled, "line 30 ")
+
+
+def test_an_instrumental_gap_shows_dots_that_fill_as_it_passes():
+    early, late = run(view_at(2, progress=0.0)), run(view_at(2, progress=1.0))
+    assert lyrics_mode._DOT in text_of(early) and lyrics_mode._DOT in text_of(late)
     assert lit_cells(late) > lit_cells(early)
-    assert not np.array_equal(early[1], late[1])
+
+
+def test_before_the_first_line_there_are_dots_and_the_first_line_waits_below():
+    text = text_of(run(view_at(-1, position=3.0)))
+    assert lyrics_mode._DOT in text and "first line here" in text
+
+
+def test_the_progress_bar_and_the_time_show_only_with_an_exact_position():
+    exact = text_of(run(view_at(1)))
+    assert "\u25ac" in exact and "0:15 / 3:20" in exact
+    guess = text_of(run(view_at(1, exact=False)))
+    assert "\u25ac" not in guess and "timing estimated" in guess
+
+
+def test_a_paused_player_says_so():
+    assert "II paused" in text_of(run(view_at(1, playing=False)))
+    assert "II paused" not in text_of(run(view_at(1, playing=True)))
+
+
+def test_plain_lyrics_are_labelled_and_scroll_with_the_song():
+    assert "plain lyrics" in text_of(run(view_at(1, synced=False)))
+    a = row_with(run(view_at(1, synced=False)), "second")
+    b = row_with(run(view_at(3, synced=False)), "fourth")
+    assert a == b
 
 
 def test_the_current_line_answers_the_music():
-    view = lyrics.LyricsView(state="ready", current="sung words here", synced=True)
-    quiet = lyrics_mode.lyrics(ctx_for(view=view, energy=0.02))
-    loud = lyrics_mode.lyrics(ctx_for(view=view, energy=0.95))
-    assert not np.array_equal(quiet[1], loud[1])
-    beat = lyrics_mode.lyrics(ctx_for(view=view, tempo_bpm=120.0, beat_phase=0.05))
-    off_beat = lyrics_mode.lyrics(ctx_for(view=view, tempo_bpm=120.0, beat_phase=0.9))
-    assert beat[1].max() > off_beat[1].max()
+    assert not np.array_equal(run(view_at(1), energy=0.02)[1], run(view_at(1), energy=0.95)[1])
 
 
 def test_a_long_line_wraps_and_never_runs_off_the_screen():
-    view = lyrics.LyricsView(state="ready", current=" ".join(["word"] * 40), synced=True)
-    out = lyrics_mode.lyrics(ctx_for(view=view))
-    rows = [row for row in out[0] if (row != SPACE).any()]
-    assert 1 < len(rows) <= 3
+    long = " ".join(["word"] * 40)
+    v = lyrics.LyricsView(state="ready", lines=(long, "after"), times=(1.0, 9.0), index=0,
+                          synced=True, exact=True, position=2.0)
+    out = run(v)
     assert out[0].shape == (24, 80)
-    for row in rows:
-        text = "".join(chr(int(x)) for x in row if x != SPACE)
-        assert len(text) <= 80
+    for row in rows_of(out):
+        assert len(row.rstrip()) <= 80
+    assert sum("word" in row for row in rows_of(out)) <= 3
 
 
 def test_wide_characters_become_question_marks():
-    assert lyrics_mode.safe_text("晴れ") == "??"
+    assert lyrics_mode.safe_text("\u6674\u308c") == "??"
     assert lyrics_mode.safe_text("plain words") == "plain words"
     assert lyrics_mode.safe_text("a\nb\tc") == "a b c"
-    view = lyrics.LyricsView(state="ready", current="晴れ の 日", synced=True)
-    out = lyrics_mode.lyrics(ctx_for(view=view))
-    assert "?" in drawn(ctx_for(view=view))
-    assert out[0].shape == (24, 80)
-
-
-def test_unsynced_words_step_one_line_at_a_time():
-    lines = ("one", "two", "three", "four")
-    seen = []
-    for at in (0.0, 4.0, 8.0):
-        view = lyrics.LyricsView(state="ready", synced=False, lines=lines, position=at)
-        text = drawn(ctx_for(view=view))
-        rows = text.splitlines()
-        _above, top, _below = lyrics_mode._place(24, 1, True)
-        seen.append(rows[top].strip())
-        assert "unsynced" in text
-    assert seen == ["one", "two", "three"]
-
-
-def test_unsynced_words_step_a_bar_at_a_time_when_there_is_a_tempo():
-    lines = ("one", "two", "three", "four")
-
-    def current_at(position: float, bpm: float) -> str:
-        view = lyrics.LyricsView(state="ready", synced=False, lines=lines,
-                                 position=position)
-        rows = drawn(ctx_for(view=view, tempo_bpm=bpm)).splitlines()
-        _above, top, _below = lyrics_mode._place(24, 1, True)
-        return rows[top].strip()
-
-    assert current_at(2.0, 120.0) == "two"     # a two second bar at 120 bpm
-    assert current_at(2.0, 60.0) == "one"      # four seconds at 60 bpm
-    assert current_at(0.0, 0.0) == "one"       # and four with no tempo at all
+    v = lyrics.LyricsView(state="ready", lines=("\u6674\u308c \u306e \u65e5",), times=(1.0,), index=0,
+                          synced=True, exact=True, position=2.0)
+    out = run(v)
+    assert "?" in text_of(out) and out[0].shape == (24, 80)
 
 
 def test_a_ready_state_with_no_words_says_so():
@@ -458,9 +572,15 @@ def test_the_config_folder_is_where_the_answers_live():
 # ── what the app hands the mode ─────────────────────────────────────────────
 
 class _Song:
-    def __init__(self, title="Song 2", artist="Blur"):
+    def __init__(self, title="Song 2", artist="Blur", position=None, duration=None, playing=None):
         self.title = title
         self.artist = artist
+        self.position = position
+        self.duration = duration
+        self.playing = playing
+
+    def now(self):
+        return self.position
 
     def __str__(self) -> str:
         return f"{self.artist} - {self.title}"
@@ -531,7 +651,7 @@ def test_an_answer_arriving_makes_it_ready(app_for, monkeypatch):
     view = app.lyrics_view(tick=5.0)
     assert (view.prev, view.current, view.next) == ("one", "two", "three")
     assert view.progress == pytest.approx(0.25)
-    assert view.synced is True
+    assert view.synced is True and view.index == 1
 
 
 def test_no_answer_leaves_it_saying_none(app_for, monkeypatch):
@@ -552,6 +672,51 @@ def test_an_answer_for_a_song_we_have_moved_past_is_dropped(app_for, monkeypatch
     monkeypatch.setattr(lyrics, "fetch", lambda *a, **k: lyrics.Lyrics([(0.0, "one")], True))
     asyncio.run(app._fetch_lyrics(_Song("Old Song", "Blur")))
     assert app.lyrics_view().state == "searching"
+
+
+def test_a_song_that_reports_its_position_anchors_the_clock(app_for):
+    app = app_for(lyrics_lookup=True)
+    app._follow_song(_Song(position=61.0, duration=200.0, playing=True))
+    assert app._lyrics_clock.synced
+    assert app._lyrics_clock.position == pytest.approx(61.0, abs=0.2)
+
+
+def test_a_seek_reported_by_the_player_moves_the_words(app_for):
+    app = app_for(lyrics_lookup=True)
+    app._follow_song(_Song(position=10.0, duration=200.0, playing=True))
+    app._follow_song(_Song(position=150.0, duration=200.0, playing=True))
+    assert app._lyrics_clock.position == pytest.approx(150.0, abs=0.2)
+
+
+def _ready(app, lines, synced=True):
+    app._lyrics_state = "ready"
+    app._lyrics = lyrics.Lyrics(lines, synced)
+    app._lyrics_key = ("Blur", "Song 2")
+
+
+def test_a_paused_player_shows_as_paused_in_the_view(app_for):
+    app = app_for(lyrics_lookup=True)
+    _ready(app, [(0.0, "one"), (4.0, "two")])
+    app._follow_song(_Song(position=5.0, duration=200.0, playing=False))
+    view = app.lyrics_view()
+    assert view.playing is False and view.exact is True and view.index == 1
+
+
+def test_a_view_carries_the_index_times_and_duration_the_mode_scrolls_by(app_for):
+    app = app_for(lyrics_lookup=True)
+    _ready(app, [(0.0, "one"), (4.0, ""), (8.0, "three")])
+    app._follow_song(_Song(position=5.0, duration=200.0, playing=True))
+    view = app.lyrics_view()
+    assert view.lines == ("one", "", "three") and view.times == (0.0, 4.0, 8.0)
+    assert view.index == 1 and view.duration == 200.0
+
+
+def test_plain_lyrics_are_spread_over_the_songs_length(app_for):
+    app = app_for(lyrics_lookup=True)
+    _ready(app, [(0.0, "a"), (0.0, "b"), (0.0, "c"), (0.0, "d")], synced=False)
+    app._follow_song(_Song(position=150.0, duration=200.0, playing=True))
+    view = app.lyrics_view()
+    assert view.times == (0.0, 50.0, 100.0, 150.0) and view.index == 3
 
 
 def test_the_clock_only_runs_on_frames_the_widget_says(app_for):
@@ -624,7 +789,9 @@ def test_the_widget_hands_the_snapshot_to_the_mode():
         def lyrics_view(self, *, tick: float = 0.0, silent: bool = False):
             seen.append(tick)
             return lyrics.LyricsView("ready", "Blur - Song 2", "before",
-                                     "the words", "after", 0.4, True)
+                                     "the words", "after", 0.4, True,
+                                     ("before", "the words", "after"), 5.0, 1,
+                                     (0.0, 4.0, 8.0))
 
     async def drive():
         app = _Probe()

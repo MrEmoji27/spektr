@@ -1,75 +1,52 @@
 # `spektr_audio/modes/lyrics.py`
 
-Written for this project, not moved out of code (see [the index](../README.md)).
+Written for this project, not moved out of code (see [the index](../../README.md)).
+Rebuilt 2026-09-29 to look like the lyric views of Spotify, Apple Music and YouTube
+Music: a list that scrolls, not three lines.
 
-## The mode
+## What it draws
 
-**Lyrics** (scenes family, desktop only) draws the words of the song: the
-line being sung in the middle, the one before it dim above, the one after it
-dim below, and the whole lot answered by the music.
+The mode gets one `LyricsView` (`Ctx.lyric`, built by `app.lyrics_view`) and never
+touches the network or the clock. In the `ready` state:
 
-It is the only mode that does not read the audio for its subject. What it is
-about comes from `Ctx.lyric`, a frozen `LyricsView` the app builds every
-frame (`ui/app.py`). Everything the mode needs it reads with `getattr` and a
-default, so a `Ctx` with no view at all is the "the setting is off" picture
-and nothing raises.
+- **A scrolling list.** Every line is word-wrapped to a column (up to 72 wide,
+  centred on the screen, text left-aligned like the apps) with one blank row
+  between lines. The line being sung sits at 40% of the height. The lines around
+  it fade with their distance (`_lit`: 1.0, then 0.4, then a floor of 0.2) and
+  the ones already sung are a shade dimmer than the ones to come.
+- **A smooth scroll.** The display index chases the real one with a
+  `_SCROLL_TAU` (0.16 s) ease, so a new line glides up instead of jumping. A jump
+  of more than `_SNAP` (6) lines is a seek and snaps. Rows are whole cells, so the
+  glide is a few row steps, not a pixel slide; a terminal cannot do better.
+- **The sweep.** The current line's characters up to `progress` are fully lit,
+  the rest lit less (the karaoke fill), and the whole line breathes with the beat
+  and the level (`_gain`).
+- **Gaps.** A timed blank line in the lyric is an instrumental break. While it is
+  current the mode draws three dots `● ● ●` that fill as it passes, like the apps
+  do; the intro before the first line is the same dots, filling toward the first
+  line, with that line dim below.
+- **A header and a footer** when the terminal is 8 rows or more: the song at the
+  top, `II paused` at its right when the player is paused; at the bottom a thin
+  bar (`▬`) and `m:ss / m:ss` when the position comes from the player
+  (`exact`), else a dim note (`timing estimated: [ and ] to adjust`), and for plain
+  lyrics `plain lyrics, scrolled by the song's length`.
 
-| state | what it draws |
-|---|---|
-| `off` | the lookup setting is off, and says what turning it on sends |
-| `waiting` | no title from the system yet, so there is nothing to look up |
-| `searching` | asked lrclib.net, waiting for the answer |
-| `none` | lrclib.net has no match for this song |
-| `ready` | the words |
+Plain (untimed) lyrics use the same list. The app spreads the lines evenly over
+the song's length when it is known (else one line every 4 seconds), so they
+scroll roughly with the song and are labelled as plain.
 
-## Reading the picture
+## The other states
 
-Text is characters in cells, so the geometry is the layout: `_place` finds
-the rows for the three lines, the gap closes from two to one when the terminal
-is too short for it, and the current line wraps to at most `_ROWS` (3) rows
-through `wrap`. Under 20x6 there is nowhere to put a sentence and the mode
-draws nothing at all.
+`off`, `waiting`, `searching` and `none` draw one short sentence, centred
+(`_MESSAGES`), with the song name on the top row when there is room. Unknown
+states read as `off`; a view of `None` reads as `off`. A terminal under 20x6 draws
+nothing. Wide characters (CJK) would take two columns and slide the rest of the row
+out of place, so they become `?` (`safe_text`).
 
-**The sweep** is the karaoke cursor. `_sweep` gives every character of the
-current line its own ramp position: the words sung so far are at the top of
-the ramp, the ones still to come sit at 0.40, and the character the cursor is
-crossing is part of the way up. It moves because `progress` moves, which is
-because the app's clock moves.
+## Cost and audit
 
-**The light** is a bell across the row (`_pool`, a `sin(pi x)` to the 1.4) so
-the words are brightest in the middle and fall away at the ends, scaled by
-`_gain` = the beat swell (`ctx.pulse`, which is `beat_phase` squared) and the
-level (`ctx.energy`). The same bell at a lower ceiling draws the neighbouring
-lines, which is what makes them read as behind the current one.
-
-That bell is also how the mode answers the audit's ramp check honestly: a
-gradient across the width of the text rather than one flat colour, so the
-picture has contrast and the theme's gradient is visible in it.
-
-**Wide characters** (`unicodedata.east_asian_width` in `WF`) become `?` in
-`safe_text`, and anything unprintable becomes a space. A fullwidth character
-occupies two cells and would slide every row after it out of place, which is
-the whole reason this exists. `W` (plain wide, which is most CJK) is not
-covered, because the rule as written says `WF`; adding it is a one-character
-change if it turns out to matter.
-
-## Plain words
-
-With no timings there is nothing to sweep, so the mode steps: one line every
-four beats, taken from `ctx.tempo_bpm`, or one every four seconds when there
-is no tempo. The index comes from the app's clock (`LyricsView.position`),
-not from `bar_phase`, because a bar boundary the tracker is unsure about
-would jump the words. The word "unsynced" sits in the bottom row, which is
-what `_place` reserves a row for.
-
-## Costs and audit
-
-No per-mode state and no `ctx.scratch`, so there is nothing to leak on a
-resize. It does not move on its own: with a frozen spectrum the energy is
-constant, the beat swell is zero and the sweep is wherever the clock put it,
-so it is not in `SELF_ANIMATING` in `tests/test_audit.py`. It still moves
-when the spectrum moves, because the words brighten with it.
-
-One frame is a few hundred `ord` calls and a handful of small numpy arrays:
-well under a millisecond at 400x100, which is why the fetch, not the drawing,
-is the part that had to be thought about.
+The wrapped lines are cached in the mode's scratch by (words, width). A frame is
+mostly `numpy` ramp lookups per visible row. The audit's "moves on steady input"
+check passes because the sweep and the glide never settle in its window; the mode
+is desktop only (`modes.DESKTOP_ONLY`) because it needs the media session, which
+Android does not have.

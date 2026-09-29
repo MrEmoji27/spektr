@@ -40,7 +40,7 @@
   Warp                    starfield, accelerating with the music
   Matrix                  digital rain, falling faster when it's loud
   Boot                    an old PC waking up — BIOS POST, a boot log, a blinking cursor
-  Lyrics                  the words of the song as they are sung, looked up by title and artist
+  Lyrics                  the words of the song scrolling as they are sung, looked up by title and artist
   Spectro                 scrolling waterfall — frequency up, time across
   Plasma                  solid colour field, warped by the spectrum
   Plasma (o)              the same field at eight samples a cell instead of two — needs Unicode 16 octants  (opt-in: settings, or --mode)

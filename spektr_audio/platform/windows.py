@@ -120,4 +120,38 @@ async def _windows() -> Track | None:
     title = (info.title or "").strip()
     if not title:
         return None
-    return Track(title=title, artist=(info.artist or "").strip())
+    return Track(title=title, artist=(info.artist or "").strip(), **_timing(session))
+
+
+#: ``GlobalSystemMediaTransportControlsSessionPlaybackStatus``: 4 plays, 5 is paused.
+_PLAYING, _PAUSED = 4, 5
+
+
+def _timing(session) -> dict:
+    """The session's own position, length and play state, when it reports them."""
+    import datetime
+    import time
+
+    out: dict = {"at": time.monotonic()}
+    try:
+        status = int(session.get_playback_info().playback_status)
+    except Exception:  # noqa: BLE001 — a player with no playback info
+        status = None
+    if status in (_PLAYING, _PAUSED):
+        out["playing"] = status == _PLAYING
+    try:
+        line = session.get_timeline_properties()
+        length = (line.end_time - line.start_time).total_seconds()
+        pos = line.position.total_seconds()
+        if length <= 0.0:
+            return out
+        if out.get("playing"):
+            updated = line.last_updated_time
+            if updated is not None:
+                pos += max(0.0, (datetime.datetime.now(datetime.timezone.utc) - updated).total_seconds())
+        if pos > length + 5.0:
+            return out
+        out["position"], out["duration"] = min(pos, length), length
+    except Exception:  # noqa: BLE001 — no timeline: the caller falls back to its own clock
+        pass
+    return out

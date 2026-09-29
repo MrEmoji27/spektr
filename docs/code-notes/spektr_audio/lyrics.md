@@ -71,22 +71,28 @@ Only a 404 or a real answer is.
 
 ## LyricsClock
 
-Seconds into the song. `tick(dt, silent)` advances only while the input is not
-silent, which is the whole reason it is a class rather than a float on the
-view: the widget knows the frame time and whether the gate is shut, and the
-mode knows neither.
+Seconds into the song, two ways.
 
-It starts at `-0.5 * NOWPLAYING_POLL_SECONDS`. The OS media session gives a
-title and an artist and no position (`platform/nowplaying.py`: `Track` has two
-strings and nothing else), so there is nothing to read the true offset from,
-and the clock has to be started at the moment we hear about the song instead.
-Half a poll back pays for the delay between the song starting and the poll
-noticing. A song that was already playing when spektr started is therefore
-behind by however long it had been on: `[` and `]` exist for exactly that,
-`LyricsClock.nudge`, and they are the sensitivity keys everywhere else.
+**Anchored** (`sync`): the media session reports the real position (see
+`platform/nowplaying.py`, `Track.now`). The clock keeps that anchor and runs
+with the wall clock from it, paused when the player is paused. The app re-reads
+the session once a second while Lyrics is showing (`LYRICS_POLL_SECONDS`) and
+calls `sync` again; a report within `JITTER_S` (0.4 s) of where the running clock
+already is is ignored, so the players' rounding never makes the words jitter, and
+anything bigger is a seek and moves the clock. A synced clock ignores `tick`.
 
-Pausing the player also stops the clock (silence), and seeking does not: the
-clock has no idea a seek happened and neither can we.
+**Free** (`tick`): a player that reports no position. The clock counts frames,
+pauses in silence, and starts when the song is first seen, half a poll back to pay
+for the delay. Silence is a loudness gate, not "the music stopped", so this mode
+drifts across quiet passages; that is why anchoring is the main path.
+
+`nudge` (the `[` and `]` keys) adds a hand-set offset on top of either, kept across
+resyncs and forgotten when the song changes (`start`).
+
+The first version of this file only had the free clock and froze the words on one
+line whenever the input read as silent (a quiet passage, or a low system volume).
+Found 2026-09-29 by reading the whole data path before changing anything: the app
+loop was fine, only the clock's gate was wrong.
 
 ## line_at
 
