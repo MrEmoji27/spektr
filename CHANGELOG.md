@@ -9,7 +9,7 @@ line because it moves at its own pace, and ships inside a spektr release: the
 APK carries the release's version number, and the heading below says which
 port version that is.
 
-## Unreleased (0.6.5)
+## spektr 0.6.5
 
 **The beat.** spektr used to find the beat by the gaps between hits it heard.
 On real songs that fell apart: on 40 songs it had never heard, the tempo
