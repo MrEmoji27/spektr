@@ -317,7 +317,7 @@ class OnsetDetector:
 
         flat = float(diff.sum()) / diff.size
         floor = max(flat * self.WHITEN_FLOOR, 1e-6)
-        whitened = float(np.mean(diff / np.maximum(self._band_avg, floor)))
+        whitened = float((diff / np.maximum(self._band_avg, floor)).sum() / diff.size)
 
         sub_flat = np.add.reduceat(diff, self._edges[:-1]) / self._widths
         sub_floor = np.maximum(sub_flat * self.WHITEN_FLOOR, 1e-6)
@@ -373,7 +373,7 @@ class OnsetDetector:
             else:
                 part = np.partition(hist, (k_h - 1, k_h), axis=0)
                 med = 0.5 * (part[k_h - 1] + part[k_h])
-            mad = np.mean(np.abs(hist - med), axis=0)
+            mad = np.abs(hist - med).sum(axis=0) / n_h
             peak_frac = np.full(curve.size, self.PEAK_FRAC)
             peak_frac[-1] = self.RESCUE_PEAK_FRAC
             thresh = np.maximum(med + self.K_MAD * mad,
@@ -413,7 +413,7 @@ class OnsetDetector:
             logs.clear()
         rise = 0.0
         if len(logs) == BEAT_LOOKBACK:
-            rise = float(np.maximum(logp - np.max(logs, axis=0), 0.0).mean())
+            rise = float(np.maximum(logp - np.max(logs, axis=0), 0.0).sum()) / logp.size
             logs.pop(0)
         logs.append(logp)
         self._beat_peak = max(rise, self._beat_peak * self._peak_decay)
@@ -734,7 +734,7 @@ class Analyser:
         np.add(left, right, out=mono)
         mono *= 0.5
 
-        rms = float(np.sqrt(np.mean(mono * mono))) + 1e-12
+        rms = float(np.sqrt((mono * mono).sum() / mono.size)) + 1e-12
         now = self._clock() if now is None else now
 
         if rms > self._gate_abs:
@@ -892,7 +892,7 @@ class Analyser:
         """Feed this hop's energy, and count the onset just found if it is one."""
         n = max(1, int(rate * ACCENT_WINDOW_S))
         tail = mono[-n:]
-        self._accent.feed(now, float(np.sqrt(np.mean(tail * tail))))
+        self._accent.feed(now, float(np.sqrt((tail * tail).sum() / tail.size)))
         if self._onset.seq == self._accent_onset_seq:
             return
         self._accent_onset_seq = self._onset.seq
