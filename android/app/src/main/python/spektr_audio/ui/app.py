@@ -35,6 +35,9 @@ SHUFFLE_THEME_EVERY = 3
 
 NOWPLAYING_POLL_SECONDS = 5.0
 
+#: While Lyrics is showing, the player's position is read this often.
+LYRICS_POLL_SECONDS = 1.0
+
 #: How far ``[`` and ``]`` move the words against the music, in seconds.
 LYRICS_NUDGE_S = 0.5
 
@@ -257,6 +260,7 @@ class Spektr(App):
         if self.settings.shuffle:
             self._start_shuffle()
         self.set_interval(NOWPLAYING_POLL_SECONDS, self._poll_now_playing)
+        self.set_interval(LYRICS_POLL_SECONDS, self._poll_lyrics)
         if self._startup_notes:
             self.set_timer(2.0, self._show_startup_notes)
 
@@ -834,10 +838,23 @@ class Spektr(App):
 
     # ── the Lyrics mode ────────────────────────────────────────────────────
     #
-    # The clock starts when we hear about the song rather than when it starts:
-    # the media session gives a title and an artist and no position. Half a
-    # poll back pays for the delay. The rest is in
-    # docs/code-notes/spektr_audio/lyrics.md.
+    # The clock follows the media session's own position when it reports one
+    # (Windows and Linux players mostly do), read once a second while Lyrics
+    # is on screen, and pauses when the player pauses. When a player reports
+    # none, the clock starts when we hear about the song, half a poll back to
+    # pay for the delay, and the [ and ] keys correct it by hand. The rest is
+    # in docs/code-notes/spektr_audio/lyrics.md.
+
+    async def _poll_lyrics(self) -> None:
+        """A faster look at the player, only while the words are on screen."""
+        if self._lyrics_wanted():
+            await self._poll_now_playing()
+
+    def _sync_clock(self, track) -> None:
+        """Anchor the clock to the player's position, when it gave one."""
+        pos = track.now() if track is not None else None
+        if pos is not None:
+            self._lyrics_clock.sync(pos, track.playing)
 
     def _lyrics_wanted(self) -> bool:
         """Whether the Lyrics mode is the one on screen and the setting is on."""
@@ -860,11 +877,13 @@ class Spektr(App):
             return
         key = (track.artist, track.title)
         if key == self._lyrics_key and self._lyrics_state in ("searching", "ready", "none"):
+            self._sync_clock(track)
             return
         self._lyrics_key = key
         self._lyrics = None
         self._lyrics_state = "searching"
         self._lyrics_clock.start(-0.5 * NOWPLAYING_POLL_SECONDS)
+        self._sync_clock(track)
         self._look_up_lyrics(track)
 
     def _look_up_lyrics(self, track) -> None:
@@ -897,26 +916,25 @@ class Spektr(App):
         found = self._lyrics
         if state != "ready" or found is None:
             return lyrics.LyricsView(state, track)
-        if not found.synced:
-            words = tuple(line for _when, line in found.lines)
-            return lyrics.LyricsView(
-                "ready", track,
-                words[0] if words else "",
-                words[1] if len(words) > 1 else "",
-                words[2] if len(words) > 2 else "",
-                0.0, False, words, self._lyrics_clock.position,
-            )
-        position = self._lyrics_clock.position
-        index, progress = lyrics.line_at(found.lines, position)
-        if index < 0:
-            index, progress = 0, 0.0
+        clock = self._lyrics_clock
+        position = clock.position
+        words = tuple(line for _when, line in found.lines)
+        if found.synced:
+            times = tuple(when for when, _line in found.lines)
+        else:
+            span = song.duration if song is not None and song.duration else 0.0
+            step = span / len(words) if span else lyrics.UNSYNCED_STEP_S
+            times = tuple(i * step for i in range(len(words)))
+        index, progress = lyrics.line_at(list(zip(times, words)), position)
         return lyrics.LyricsView(
             "ready", track,
-            found.lines[index - 1][1] if index > 0 else "",
-            found.lines[index][1],
-            found.lines[index + 1][1] if index + 1 < len(found.lines) else "",
-            progress, True,
-            tuple(line for _when, line in found.lines), position,
+            words[index - 1] if index > 0 else "",
+            words[index] if index >= 0 else "",
+            words[index + 1] if 0 <= index + 1 < len(words) else "",
+            progress, found.synced, words, position, index, times,
+            song.duration if song is not None else None,
+            False if clock.paused else (True if clock.synced else None),
+            clock.synced,
         )
 
     def lyrics_view(self, *, tick: float = 0.0, silent: bool = False) -> lyrics.LyricsView:

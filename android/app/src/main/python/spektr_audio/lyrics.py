@@ -27,6 +27,9 @@ USER_AGENT = f"spektr/{__version__} (https://github.com/MrEmoji27/spektr)"
 #: How long a "nothing there" answer is remembered before asking again.
 MISS_TTL_S = 7 * 24 * 60 * 60
 
+#: With no known length, plain lyrics step one line this often, in seconds.
+UNSYNCED_STEP_S = 4.0
+
 #: How long the last line of a synced lyric is assumed to run on for.
 LAST_LINE_S = 6.0
 
@@ -58,6 +61,11 @@ class LyricsView:
     synced: bool = False
     lines: tuple[str, ...] = ()
     position: float = 0.0
+    index: int = -1
+    times: tuple[float, ...] = ()
+    duration: float | None = None
+    playing: bool | None = None
+    exact: bool = False
 
 
 def _seconds(tag: re.Match) -> float:
@@ -73,8 +81,9 @@ def parse_lrc(text: str) -> list[tuple[float, str]]:
     """Every timed line in an LRC lyric, in time order.
 
     Metadata tags (``[ar:...]``, ``[ti:...]``, ``[length:...]``) are not times
-    and are skipped, blank lines are dropped, and several tags in front of one
-    line mean that line is sung at each of them.
+    and are skipped, and several tags in front of one line mean that line is
+    sung at each of them. A timed line with no words is kept as ``""``: it is an
+    instrumental gap, and the last line must not hang on through it.
     """
     out: list[tuple[float, str]] = []
     for raw in (text or "").splitlines():
@@ -82,8 +91,6 @@ def parse_lrc(text: str) -> list[tuple[float, str]]:
         if not tags:
             continue
         line = raw[tags[-1].end():].strip()
-        if not line:
-            continue
         for tag in tags:
             out.append((_seconds(tag), line))
     out.sort(key=lambda row: row[0])
@@ -102,7 +109,7 @@ def _from_payload(data) -> Lyrics | None:
     synced = data.get("syncedLyrics")
     if isinstance(synced, str) and synced.strip():
         lines = parse_lrc(synced)
-        if lines:
+        if any(text for _when, text in lines):
             return Lyrics(lines, True)
     plain = data.get("plainLyrics")
     if isinstance(plain, str) and plain.strip():
@@ -200,28 +207,70 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0) -> Lyrics | None:
     return found
 
 
-class LyricsClock:
-    """Seconds into the song, counting only while something is playing."""
+#: A new position within this of where the clock already is is the player's
+#: rounding, not a seek: keep the running clock, so the words never jitter.
+JITTER_S = 0.4
 
-    def __init__(self, position: float = 0.0):
+
+class LyricsClock:
+    """Seconds into the song.
+
+    With a media session that reports its position the clock is *anchored* to
+    it (:meth:`sync`) and runs with the wall clock between reports, paused when
+    the player says it is paused. Without one it counts frames, pausing in
+    silence (:meth:`tick`), and starts when the song is first seen. Either
+    way :meth:`nudge` adds a hand-set offset, kept until the song changes.
+    """
+
+    def __init__(self, position: float = 0.0, now=time.monotonic):
+        self._now = now
         self._position = float(position)
+        self._offset = 0.0
+        self._synced = False
+        self._anchor = 0.0
+        self._at = 0.0
+        self._running = True
 
     def start(self, offset: float = 0.0) -> None:
         """Begin again from ``offset`` seconds, which may be negative."""
         self._position = float(offset)
+        self._offset = 0.0
+        self._synced = False
+
+    def sync(self, position: float, playing: bool | None = True, when: float | None = None) -> None:
+        """Anchor to the player's own position, keeping the clock if it agrees."""
+        now = self._now() if when is None else when
+        running = playing is not False
+        if self._synced and self._running and running:
+            if abs(self._anchor + (now - self._at) - position) < JITTER_S:
+                return
+        self._synced, self._running = True, running
+        self._anchor, self._at = float(position), now
 
     def tick(self, dt: float, silent: bool) -> None:
-        """Move on by the frame, unless the input is silent."""
-        if not silent:
+        """Move on by the frame, unless silent. A synced clock keeps its own time."""
+        if not self._synced and not silent:
             self._position += max(0.0, float(dt))
 
     def nudge(self, seconds: float) -> None:
         """Move the words against the music, by hand."""
-        self._position += float(seconds)
+        self._offset += float(seconds)
+
+    @property
+    def synced(self) -> bool:
+        """Whether the position comes from the player, not from counting frames."""
+        return self._synced
+
+    @property
+    def paused(self) -> bool:
+        return self._synced and not self._running
 
     @property
     def position(self) -> float:
-        return self._position
+        if self._synced:
+            run = (self._now() - self._at) if self._running else 0.0
+            return self._anchor + run + self._offset
+        return self._position + self._offset
 
 
 def line_at(lines, position: float) -> tuple[int, float]:

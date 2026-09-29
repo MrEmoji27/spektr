@@ -3,16 +3,33 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
 class Track:
+    """What is playing. Equality is the song: the timing never takes part."""
+
     title: str
     artist: str
+    position: float | None = field(default=None, compare=False, repr=False)
+    duration: float | None = field(default=None, compare=False, repr=False)
+    playing: bool | None = field(default=None, compare=False, repr=False)
+    at: float = field(default=0.0, compare=False, repr=False)
 
     def __str__(self) -> str:
         return f"{self.artist} — {self.title}" if self.artist else self.title
+
+    def now(self, when: float | None = None) -> float | None:
+        """Seconds into the song at ``when`` (monotonic), or None when unknown."""
+        if self.position is None:
+            return None
+        if not self.playing:
+            return self.position
+        moved = (time.monotonic() if when is None else when) - self.at
+        pos = self.position + max(0.0, moved)
+        return min(pos, self.duration) if self.duration else pos
 
 
 def _reader(name: str):

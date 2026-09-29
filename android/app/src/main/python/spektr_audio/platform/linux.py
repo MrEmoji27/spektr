@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import time
 
 from .nowplaying import Track
 
@@ -109,4 +110,13 @@ async def _mpris_player(bus, name: str) -> tuple[Track | None, bool]:
     if not title:
         return None, playing
     artist = ", ".join(artist_v.value) if artist_v and artist_v.value else ""
-    return Track(title=title, artist=artist), playing
+    timing: dict = {"playing": playing, "at": time.monotonic()}
+    try:
+        length_v = fields.get("mpris:length")
+        if length_v and length_v.value:
+            timing["duration"] = float(length_v.value) / 1e6
+        pos = await props.call_get("org.mpris.MediaPlayer2.Player", "Position")
+        timing["position"] = float(pos.value) / 1e6
+    except Exception:  # noqa: BLE001 — many players do not expose a position
+        timing.pop("position", None)
+    return Track(title=title, artist=artist, **timing), playing
