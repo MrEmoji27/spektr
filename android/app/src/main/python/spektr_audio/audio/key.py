@@ -12,6 +12,10 @@ MEMORY_S = 8.0
 
 MIN_EVIDENCE_S = 4.0
 
+#: The key is judged this often, in seconds of music, not on every analysis hop:
+#: it moves over seconds, and the judging costs about a twentieth of the analyser.
+DECIDE_EVERY_S = 0.05
+
 MIN_FIT = 0.55
 
 FIT_RANGE = 0.30
@@ -80,7 +84,7 @@ class KeyEstimator:
     """Accumulates chroma and reports a key when the evidence supports one."""
 
     __slots__ = (
-        "_avg", "_challenger", "_challenger_for", "_heard",
+        "_avg", "_challenger", "_challenger_for", "_heard", "_owed",
         "confidence", "key", "uncertain",
     )
 
@@ -90,6 +94,7 @@ class KeyEstimator:
     def reset(self) -> None:
         self._avg: np.ndarray | None = None
         self._heard = 0.0
+        self._owed = 0.0
         self._challenger: str | None = None
         self._challenger_for = 0.0
         self.key: str | None = None
@@ -107,7 +112,10 @@ class KeyEstimator:
         else:
             self._avg += (c - self._avg) * alpha
         self._heard = min(self._heard + dt, MEMORY_S * 4)
-        self._decide(dt)
+        self._owed += dt
+        if self._owed >= DECIDE_EVERY_S:
+            self._decide(self._owed)
+            self._owed = 0.0
 
     def _decide(self, dt: float = 0.0) -> None:
         if self._avg is None or self._heard < MIN_EVIDENCE_S:

@@ -104,6 +104,51 @@ def _com_uninit() -> None:
         pass
 
 
+#: The shortest wait between two looks at the sound card, in seconds.
+MIN_POLL_S = 0.002
+
+
+def _calm_soundcard() -> bool:
+    """Stop soundcard's record loop from spinning; True when it was changed.
+
+    While it waits for audio, ``soundcard`` asks the device for its period (a
+    fresh COM call and allocations) and sleeps a quarter of it, over and over:
+    about 560 looks a second, a fifth of the app's CPU. The period never changes
+    while a stream is open, so it is asked once, and a wait is never shorter than
+    ``MIN_POLL_S``. Timestamps come from sample counts, so this cannot move a beat.
+    """
+    try:
+        from soundcard import mediafoundation as mf
+    except Exception:  # noqa: BLE001 — not Windows, or not installed
+        return False
+    client = getattr(mf, "_AudioClient", None)
+    period = getattr(client, "deviceperiod", None)
+    real = getattr(mf, "time", None)
+    if client is None or not isinstance(period, property) or real is None:
+        return False
+    if getattr(real, "spektr_calm", False):
+        return False
+
+    def cached(self):
+        got = self.__dict__.get("_spektr_period")
+        if got is None:
+            got = self.__dict__["_spektr_period"] = period.fget(self)
+        return got
+
+    class _Time:
+        spektr_calm = True
+
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def sleep(self, seconds):
+            real.sleep(max(seconds, MIN_POLL_S))
+
+    client.deviceperiod = property(cached)
+    mf.time = _Time()
+    return True
+
+
 def default_tap(notes: "list[str] | None" = None) -> "Optional[Source]":
     """Loopback of whatever the OS currently calls the default output."""
     try:
@@ -164,6 +209,7 @@ class _LoopbackStream:
 
     def _pump(self) -> None:
         mine = _com_init()
+        _calm_soundcard()
         try:
             with self._mic.recorder(
                 samplerate=self._sr, channels=self._ch, blocksize=self._bs
