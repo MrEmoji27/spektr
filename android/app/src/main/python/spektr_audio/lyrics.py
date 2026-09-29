@@ -24,6 +24,9 @@ API = "https://lrclib.net/api/get"
 
 USER_AGENT = f"spektr/{__version__} (https://github.com/MrEmoji27/spektr)"
 
+#: The most bytes of an answer it will read. A real lyric is a few kilobytes.
+MAX_BODY = 2_000_000
+
 #: How long a "nothing there" answer is remembered before asking again.
 MISS_TTL_S = 7 * 24 * 60 * 60
 
@@ -134,7 +137,9 @@ def _request(title: str, artist: str, timeout: float) -> tuple[Lyrics | None, bo
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            body = response.read()
+            body = response.read(MAX_BODY + 1)
+        if len(body) > MAX_BODY:
+            return None, False
     except HTTPError as exc:
         return None, exc.code == 404
     except Exception:  # noqa: BLE001 — the network, whatever it is doing

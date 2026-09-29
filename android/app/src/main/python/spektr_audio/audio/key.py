@@ -103,8 +103,8 @@ class KeyEstimator:
 
     def feed(self, chroma, dt: float) -> None:
         c = np.asarray(chroma, dtype=np.float64)
-        if c.size != 12 or not c.any() or dt <= 0.0:
-            return
+        if c.size != 12 or not c.any() or not dt > 0.0 or not np.isfinite(c).all():
+            return          # a bad reading is skipped, never averaged in: one NaN would poison the key for good
 
         alpha = 1.0 - float(np.exp(-dt / MEMORY_S))
         if self._avg is None:
