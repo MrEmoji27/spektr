@@ -645,6 +645,16 @@ class Analyser:
         self._mid_win = np.hanning(self._plan.mid_size) * _PCM_SCALE
         self._stereo = np.empty((2, self._plan.bass_size))
         self._mono = np.empty(self._plan.bass_size)
+        self._raw = np.empty((2, self._bars))
+        self._spec_bass = np.empty((2, self._plan.bass_size // 2 + 1))
+        self._spec_mid = np.empty((2, self._plan.mid_size // 2 + 1))
+        cut = self._plan.bass_bar
+        self._sums = (
+            self._prepare_sums(self._plan.bass_size // 2 + 1,
+                               self._plan.lower[:cut], self._plan.upper[:cut]),
+            self._prepare_sums(self._plan.mid_size // 2 + 1,
+                               self._plan.lower[cut:], self._plan.upper[cut:]),
+        )
         edges = np.asarray(self._plan.cutoff[:self._bars + 1], dtype=np.float64)
         self._band_hz = np.sqrt(
             np.maximum(edges[:-1], 1e-9) * np.maximum(edges[1:], 1e-9)
@@ -679,12 +689,30 @@ class Analyser:
                     self._at = self._ring.written
                     return
 
-    def _band_sums(self, spec: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
+    @staticmethod
+    def _prepare_sums(bins: int, lower: np.ndarray,
+                      upper: np.ndarray) -> tuple[np.ndarray, ...]:
+        """Everything one window's band sums need, ready to reuse.
+
+        The bin indices depend only on the plan, so they are clipped once
+        rather than every hop, and the running total, the two gathers and the
+        answer get buffers of their own. The leading column stays zero: it is
+        the total before the first bin.
+        """
+        cum = np.zeros((2, bins + 1))
+        shape = (2, lower.size)
+        return (cum, cum[:, 1:], lower, np.minimum(upper + 1, bins),
+                np.empty(shape), np.empty(shape), np.empty(shape))
+
+    @staticmethod
+    def _band_sums(prepped: tuple[np.ndarray, ...], spec: np.ndarray) -> np.ndarray:
         """Sum the magnitudes in each bar's bin range, inclusive of both ends."""
-        spec = np.asarray(spec)
-        cum = np.zeros(spec.shape[:-1] + (spec.shape[-1] + 1,))
-        np.cumsum(spec, axis=-1, out=cum[..., 1:])
-        return cum[..., np.minimum(upper + 1, spec.shape[-1])] - cum[..., lower]
+        cum, tail, lower, upper, at_upper, at_lower, out = prepped
+        np.cumsum(spec, axis=-1, out=tail)
+        np.take(cum, upper, axis=-1, out=at_upper)
+        np.take(cum, lower, axis=-1, out=at_lower)
+        np.subtract(at_upper, at_lower, out=out)
+        return out
 
     def _analyse_once(self, end: int | None = None, now: float | None = None) -> None:
         sr = int(self._get_sr() or 48000)
@@ -748,18 +776,18 @@ class Analyser:
 
         knee = float(np.clip((rms / self._gate_abs - 1.0) / (_KNEE - 1.0), 0.0, 1.0))
 
-        spec_bass = np.abs(np.fft.rfft(self._stereo * self._bass_win, axis=1))
-        spec_mid = np.abs(np.fft.rfft(
-            self._stereo[:, -plan.mid_size:] * self._mid_win, axis=1))
+        spec_bass = self._spec_bass
+        np.abs(np.fft.rfft(self._stereo * self._bass_win, axis=1), out=spec_bass)
+        spec_mid = self._spec_mid
+        np.abs(np.fft.rfft(
+            self._stereo[:, -plan.mid_size:] * self._mid_win, axis=1), out=spec_mid)
         spec_mid_l, spec_mid_r = spec_mid
 
         cut = plan.bass_bar
-        lower, upper = plan.lower, plan.upper
-
-        raw = np.empty((2, len(lower)))
+        raw = self._raw
         if cut:
-            raw[:, :cut] = self._band_sums(spec_bass, lower[:cut], upper[:cut])
-        raw[:, cut:] = self._band_sums(spec_mid, lower[cut:], upper[cut:])
+            raw[:, :cut] = self._band_sums(self._sums[0], spec_bass)
+        raw[:, cut:] = self._band_sums(self._sums[1], spec_mid)
         raw_l, raw_r = raw
 
         raw_l *= plan.eq
