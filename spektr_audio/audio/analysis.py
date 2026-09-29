@@ -276,6 +276,7 @@ class OnsetDetector:
         self._last_t = -1e9
         self._span = self.PEAK_SPAN * 2 + 1
         self._spec_hist: list[tuple[float, np.ndarray]] = []
+        self._thresh_scratch: dict | None = None
 
     def feed(self, spectrum: np.ndarray, now: float) -> None:
         """Consume one hop's magnitude spectrum, taken at time ``now``."""
@@ -368,16 +369,25 @@ class OnsetDetector:
         if self._filled >= self.MIN_HISTORY and len(self._win) == self._span:
             hist = self._hist[: self._filled]
             n_h, k_h = hist.shape[0], hist.shape[0] // 2
+            scratch = self._scratch(curve.size)
             if n_h % 2:
                 med = np.partition(hist, k_h, axis=0)[k_h]
             else:
                 part = np.partition(hist, (k_h - 1, k_h), axis=0)
-                med = 0.5 * (part[k_h - 1] + part[k_h])
-            mad = np.abs(hist - med).sum(axis=0) / n_h
-            peak_frac = np.full(curve.size, self.PEAK_FRAC)
-            peak_frac[-1] = self.RESCUE_PEAK_FRAC
-            thresh = np.maximum(med + self.K_MAD * mad,
-                                peak_frac * self._peak)
+                med = scratch["med"]
+                np.add(part[k_h - 1], part[k_h], out=med)
+                med *= 0.5
+            spread = scratch["spread"][:n_h]
+            np.subtract(hist, med, out=spread)
+            np.abs(spread, out=spread)
+            mad = scratch["mad"]
+            np.sum(spread, axis=0, out=mad)
+            mad /= n_h
+            thresh = scratch["thresh"]
+            np.multiply(mad, self.K_MAD, out=thresh)
+            thresh += med
+            np.multiply(scratch["frac"], self._peak, out=scratch["scaled"])
+            np.maximum(thresh, scratch["scaled"], out=thresh)
 
             t_mid, b = self._win[self.PEAK_SPAN]
             win = np.stack([v for _, v in self._win])
@@ -404,6 +414,29 @@ class OnsetDetector:
         self._filled = min(self._filled + 1, len(self._hist))
 
         self.tempo_bpm, self.beat_phase = self._tracker.feed(self.beat_env, now, self.low_flux)
+
+    def _scratch(self, width: int) -> dict:
+        """The small working set the threshold pass needs, kept between hops.
+
+        It is four numbers wide and rebuilt only when the band count changes,
+        so the same additions, multiplications and maxima run into memory that
+        is already the right size and shape. ``frac`` never changes at all.
+        """
+        scratch = self._thresh_scratch
+        if scratch is not None and scratch["frac"].size == width:
+            return scratch
+        n = max(8, int(self.HISTORY_S * self.hop_rate))
+        frac = np.full(width, self.PEAK_FRAC)
+        frac[-1] = self.RESCUE_PEAK_FRAC
+        self._thresh_scratch = scratch = {
+            "frac": frac,
+            "med": np.zeros(width),
+            "mad": np.zeros(width),
+            "thresh": np.zeros(width),
+            "scaled": np.zeros(width),
+            "spread": np.empty((n, width)),
+        }
+        return scratch
 
     def _beat_strength(self, spectrum: np.ndarray) -> None:
         """The beat tracker's evidence: log energy's rise over the loudest of the last hops."""
