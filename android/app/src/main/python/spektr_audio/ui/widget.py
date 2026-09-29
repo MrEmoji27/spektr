@@ -36,8 +36,10 @@ from ..motion import (
     spread,
 )
 from ..palette import AUTO, RAMP_STEPS, Palette, all_themes, theme_from_textual
+from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
 from ..render import SPACE, direct, make_strips
+from . import governor as eco_governor
 from .warm import ModeWarmer
 
 SLOW_MODE_MS = 11.0
@@ -129,6 +131,10 @@ class AudioVisualizer(Widget):
         self._dissolve_quick = False
         self._dissolve_push = 0.0
         self._eco_bands_were: int | None = None
+        self._gov = eco_governor.Governor(power_probe.cores())
+        self._load = power_probe.MachineLoad()
+        self._gov_at = self._t0
+        self._cpu_mark = time.process_time()
         self._last_frame: tuple | None = None
         self._last_frame_mode: str | None = None
         self._frozen_old: tuple | None = None
@@ -562,8 +568,24 @@ class AudioVisualizer(Widget):
         return one is not None and two is not None and one.group == two.group
 
     def eco_active(self) -> bool:
-        """Whether eco is in force."""
-        return self.settings.eco == "on"
+        """Whether eco is in force: chosen, or (in auto) the machine asked for it."""
+        eco = self.settings.eco
+        return eco == "on" or (eco == "auto" and self._gov.level >= eco_governor.ECO)
+
+    def eco_label(self) -> str:
+        """The eco choice for a settings row, with what auto is doing right now."""
+        if self.settings.eco != "auto":
+            return self.settings.eco
+        return f"auto ({eco_governor.NAMES[self._gov.level]})"
+
+    def eco_status(self) -> str:
+        """One plain sentence: what eco is doing and why."""
+        eco = self.settings.eco
+        if eco == "on":
+            return f"always on: {ECO_FPS} fps and fewer bars"
+        if eco == "off":
+            return "off: always as good as your settings allow"
+        return f"{self._gov.status}, drawing at up to {self._target_fps} fps"
 
     def _apply_eco(self) -> None:
         """Put the frame rate and band count where eco wants them."""
@@ -585,7 +607,10 @@ class AudioVisualizer(Widget):
             if self._eco_bands_were is not None:
                 self.set_bands(self._eco_bands_were)
                 self._eco_bands_were = None
-            self._retime(self._resolve_fps(self.settings.fps))
+            self._gov.reset()
+            self._gov_at, self._cpu_mark = time.monotonic(), time.process_time()
+            self._target_fps = self._resolve_fps(self.settings.fps)
+            self._retime(self._target_fps)
 
     def _retime(self, fps: int, *, requested: bool = False) -> None:
         """Re-pace the render timer."""
@@ -649,6 +674,8 @@ class AudioVisualizer(Widget):
             self._warm_window(size.width, size.height)
 
         self._pace_idle(frame, now)
+        if self.settings.eco == "auto":
+            self._govern(now)
 
         if self._idle_from is None and self._frame % 45 == 0 and self._build_ms is not None:
             budget = 1000.0 / self._fps * 0.5
@@ -665,6 +692,44 @@ class AudioVisualizer(Widget):
             return
 
         self._paint()
+
+    def _govern(self, now: float) -> None:
+        """Every couple of seconds, look at the machine and let the governor decide."""
+        span = now - self._gov_at
+        if span < eco_governor.EVAL_S:
+            return
+        cpu = time.process_time()
+        own = (cpu - self._cpu_mark) / span
+        self._gov_at, self._cpu_mark = now, cpu
+        budget = 1000.0 / max(1, self._fps) * 0.5
+        late = (
+            self._idle_from is None
+            and self._build_ms is not None
+            and self._build_ms > budget
+        )
+        seen = eco_governor.Reading(own, self._load.sample(), power_probe.power(), late)
+        before = self._gov.level
+        if self._gov.update(now, seen):
+            self._apply_governor(before)
+
+    def _apply_governor(self, before: int) -> None:
+        """Carry out a level change: a new ceiling for the frame rate, and a word to the user."""
+        self._target_fps = self._gov.fps(self._resolve_fps(self.settings.fps))
+        if self._idle_from is None:
+            try:
+                self._retime(min(self._fps, self._target_fps))
+            except RuntimeError:        # the timer needs a running app; on the way out it is gone
+                pass
+        level = self._gov.level
+        if max(level, before) >= eco_governor.ECO:
+            try:
+                if level > before:
+                    text = f"easing off to {self._target_fps} fps: {self._gov.reason}"
+                else:
+                    text = f"back to {eco_governor.NAMES[level]}: {self._gov.reason}"
+                self.app.notify(text, timeout=4)
+            except Exception:  # noqa: BLE001 — no app yet, or on the way out
+                pass
 
     def _pace_idle(self, frame, now: float) -> None:
         """Slow down while nothing is playing and nothing is moving."""
