@@ -16,7 +16,8 @@ analysis hears rather than by the spectrum alone:
 - ``JP Panel``, a drum machine's front panel, the drums lighting the step
   they landed on;
 - ``JP Tracker``, the song scrolling past as notes and drum lanes;
-- ``JP LED Wall``, a wall of LED tiles, one wave from the middle on every beat.
+- ``JP LED Wall``, a wall of small LEDs with a show on every beat, and a
+  director that changes the show as the song goes.
 
 They keep the family's ink weights -- a lit bulb, a peak, a trail, an unlit
 dot -- and its honesty about what it does not know: no step one is claimed
@@ -129,10 +130,12 @@ a wipe: a diagonal front from the corner at (r, c)
 
 ## `_pad_gaps`, `_pad_size`
 
-Two numbers decide the Sequencer's grid: the gutters between its pads, and the
-pad itself. They were inline in the mode until the wall needed to know how big
-a pad is at the current size, so a tile could be made plainly bigger than one.
-Split out rather than recomputed, so the two cannot drift apart.
+The Sequencer's gutters between its pads, in text cells, and the pad itself in
+text cells: about square on a terminal's tall cells, as wide as there is room
+for. The wall used to ask how big a pad was and make a tile plainly bigger;
+it does not any more, but these two are still the grid's only description of
+its own size, and they are in one place so the gutters and the pad cannot drift
+apart.
 
 *Line 112, above `return 1 if rows >= 2 + _PADS * 2 + (_PADS - 1) else 0, 2 if w >= 60 else 1`:*
 
@@ -381,157 +384,327 @@ a hit is a block two columns wide, so a single one reads at a glance
 
 bar lines through the whole height, under anything written
 
-## `jp_led_wall` (added 2026-09-27, reworked 2026-09-29)
+## `jp_led_wall` (added 2026-09-27, tiles 2026-09-29, reworked 2026-09-29)
 
-A wall of LED tiles, and one wave from the middle on every beat.
+A wall of small LEDs, one show at a time, and a director that changes what the
+wall does as the song goes.
 
-It used to run the Sequencer's own engine, `_pads_step`, on a grid of small
-tiles. That bought consistency and cost clarity: every hit picked a show and a
-pad to play it on, a hat blinked two or three tiles at random, the corner
-wipe came out as a full-height column down the edge, and flux sparkles added
-one to three more lit tiles at a time. Four unrelated things at once, at
-1.5 cells by 3 cells, so nothing read as a shape. The Sequencer keeps all of
-it; the wall now plays exactly one show.
+The wall used to be a grid of big tiles, each one plainly bigger than a
+Sequencer pad. That was a rule about size, and a rule about size is the wrong
+thing to hang a mode on: it made the wall a grid of pictures of LEDs rather
+than a wall of LEDs, there were forty of them at 96x30, and the padding between
+them was more screen than picture. The rule is gone. The wall is now the LED
+grid itself, drawn at subcell resolution, and it is small.
 
-**The tiles are big, and big means bigger than a pad.** `_tile_size` grows the
-Sequencer's pad (`_pad_size`, so the two cannot drift) by half again in width
-and double in height, with a floor of 5 by 4 cells. At 96x30 that is a 10x5
-tile against a 6x2 pad, and 40 tiles instead of the 168 the old 3x6 LEDs
-needed; at 400x100, 26x13 against 24x11. The pads grow with the window, so
-the rule is a formula and not a constant: a fixed tile would be larger than a
-pad in a small terminal and smaller than one on a big one. Gutters are a whole
-text cell, so a cell is never half tile, and the grid starts on a cell
-boundary for the same reason. The top text row is the playhead's lamps and no
-tile is drawn under it.
+**The LEDs.** One LED every second subcell. A text cell is 2 subcells wide and
+4 tall, so the wall puts two LED rows and one LED column in a cell, and a
+one-dot gap between every two LEDs. That makes an LED pitch square on screen
+(1 cell wide, half a cell tall) and the wall is 59 by 95 at 96x30, 199 by 399
+at 400x100. One dot of margin all round, which is the smallest a subcell grid
+can have: a 2w-wide field holds w-1 LEDs and the gaps between them with one dot
+left over, and one dot cannot be split in two. The gap and the margin are the
+point. A grid of LEDs with no gap between them is a picture; a grid with a gap
+is hardware.
 
-**One show, one shape.** A wave leaves the middle tile on every beat and every
-hard hit and is across the wall by the next one: a bright rim
-(`|distance - reach| < _SHOW_BAND`, hot, the whole tile lit) with the wall
-behind it held at `_SHOW_WASH` of the rim in the colour of the loudest drum in
-the hit. The reach is timed to the beat (the beat interval, clamped to
-`_SHOW_MIN_S`..`_SHOW_MAX_S`; `_SHOW_LIFE_S` with no tempo), so the wall is
-lit all the way from one beat to the next at any tempo, and the age is
-advanced by `ctx.dt` so that is seconds and not frames. It starts at the
-*innermost tile* rather than at zero: on an even grid there is no tile at the
-centre, and a wave that began at radius zero would show nothing for the first
-tenth of every beat. A soft hit (an onset under `_SHOW_FULL`, off the beat)
-plays the same wave over `_SHOW_SMALL` of the wall, shorter and dimmer, and
-only when no full wave is still travelling: an accent never cuts the main wave
-in half. With no tempo at all there is no beat to pace to, so every hit throws
-the whole wall.
+**The director.** A wall that plays one show on every beat looks the same in
+minute 1 and minute 3, because the beat is the beat. So the mode reads three
+slow features off what `Ctx` gives it and keeps them in `ctx.scratch`: a slow
+average of `ctx.energy` over eight seconds, a fast one over one second, and
+the rate of accented onsets over four seconds. Those three name a section:
 
-**Four weights, and every one of them the same on every tile.** `face` in the
-layout is what a tile lights at each level: the whole tile (the rim), a
-checkerboard anchored to the tile's own centre (the wash), its bottom text row
-(the spectrum breathing through), and a mark at its exact centre (unlit). The
-anchoring matters: a checkerboard counted from the wall's left edge is not the
-same pattern under a mirror, and neither is a centre mark that picks one of two
-centre cells. `tests/test_jp_music.py` holds the picture to that: left-right
-symmetric, every frame, over the tiles.
+- **calm** -- low energy, few onsets. The spectrum as a soft field, one slow
+  wave about a bar long, and only a ring or a corner ring when something hits.
+- **build** -- energy rising over the last few seconds. Shows that widen and
+  quicken as the build goes on: each show reaches further than the last, over
+  twelve seconds from a third of the wall to all of it, and crosses in 60% of
+  the time so the wall both grows and speeds up. The spectrum's floor rises
+  with it.
+- **hit** -- the steady groove. The per-beat wave from the middle, plus a drum
+  show for every hit the drums can name.
+- **peak** -- energy and onset rate both high. The fullest shows, the hottest
+  colour, and on the first beat of the bar a strobe: a checker that flips, or
+  the whole wall at once.
+- **break** -- the floor fell out after a loud stretch. Nothing plays on the
+  beat at all; the hats throw a broken ring and everything else stays dim.
 
-The breathing is the Sequencer's, unchanged: each tile's glow is raised to its
-spectrum ring's level (`ring_of`) times `_BREATH`, cool-coloured, skipped in
-silence. The top row keeps one lamp per tile column running the bar in eighths,
-which is also what puts the mode in the audit's `SELF_ANIMATING` set: with a
-frozen spectrum and no tempo the lamps still run, on `dt`.
+A section holds for three seconds before the next can take it. That is the
+hysteresis: without it the wall trades places between two readings of the same
+stretch several times a bar, which is worse than being a bar late. It is also
+why `st["held"]` counts seconds and not `ctx.t`: the dwell is a duration, so it
+has to be timed in seconds, and it is the same rule the whole family obeys.
 
-*Line 737, above `_TILE_MIN_W = 5`:*
+**The vocabulary.** Ten shows, and who plays each one:
 
-The smallest a tile may be, in text cells. A ring on a grid of two tiles is a
-rectangle.
+| show | what it is | played by |
+|---|---|---|
+| `ring` | a rim out from the middle | beat, kick |
+| `ring_corner` | the same out from the top-left corner | beat |
+| `square` | an expanding square from the middle | beat |
+| `spokes` | eight arms out of the middle | beat |
+| `cross` | a cross out of the middle | snare, beat |
+| `h_wipe` | a bar crossing the wall top to bottom | snare, beat |
+| `v_wipe` | the same left to right | snare, beat |
+| `pulse` | the whole wall at once | kick, the peak downbeat |
+| `checker` | a checker of 2x2 LED blocks, flipping | the peak downbeat |
+| `sparkle` | a broken ring, and a broken field behind it | hat |
 
-*Line 740, above `_SHOW_LIFE_S = 0.45`:*
+A hit the drums cannot name plays the section's own beat list, and so does a
+hit with no tempo behind it at all. Nothing is listed more than twice running:
+`_wall_pick` remembers the last show and, once it has run twice, bans it until
+the list offers something else. That is the whole of the variety rule, and it
+is why a four-show list does not feel like four shows.
 
-How long a wave lives with no tempo to pace it to, in seconds.
+**One show, one shape.** Every show is a single mask over the whole LED grid,
+and the mask is a *shape*: a distance band, a square band, one bar, one pair of
+arms, or a checker. There is no per-LED randomness anywhere in the wall, and no
+`rng`. That was the old wall's mistake, and it cost more than it looks: with
+four unrelated things happening at once at 1.5 cells by 3 cells, nothing read
+as a shape, and a mirror had no place in any frame of it. `tests/test_jp_music.py`
+now checks every show against the family it belongs to, and that the lit LEDs
+of one show lie in one band.
 
-*Line 741, above `_SHOW_MIN_S = 0.2`:*
+The show is timed off the beat clock (`ctx.beat_phase` wrapping), never off the
+onsets, when there is a tempo: the detector reports a beat late and misses most
+of them on real music. A show's life is the beat interval clamped, so the wall
+is lit from one beat to the next at any tempo, and the age is advanced by
+`ctx.dt` so that is seconds and not frames. It starts at the *innermost* LED of
+its family rather than at zero, because on an even grid there is no LED at the
+centre and a wave that began at radius zero would show nothing for the first
+tenth of every beat. A soft hit (an onset under `_WALL_FULL`, off the beat)
+plays the same show over `_WALL_SMALL` of the wall and at `_WALL_SOFT` of the
+brightness, and only when nothing is still travelling: an accent never cuts the
+main show in half.
 
-The bounds on a wave's life, in seconds: a 300 BPM beat is 0.2 s, and past
-about 54 BPM the wave is over long before the next one.
+**The field under the show.** One band a row, the bass at the foot, so the
+wall is lit from the bottom up as far as the spectrum reaches. A slow wave
+crosses it, quickening through a build. A radial bowl keeps the middle a shade
+brighter than the corners. The colour of a row follows its level, the section's
+tint and the wave, and the key nudges the whole thing along the ramp when the
+key is sure enough, slowly, so the wall sits somewhere different in a song in F
+than in a song in A. A show always sits above all of that, which is what makes
+it read as a show on the wall rather than as more wall.
 
-*Line 743, above `_SHOW_MERGE_S = 0.15`:*
+**The playhead** is the wall's own top row of LEDs: one light running the bar,
+on the same clock as the rest of the JP family and on the idle bar when there is
+no tempo at all. It is why the wall moves on a frozen spectrum, which is what
+puts it in the audit's `SELF_ANIMATING` set.
 
-A hit this soon after a full wave is the same beat (the detector reports
-accents tens of milliseconds late), and does not throw a second one.
+**Silence** shows the idle lattice -- one LED in four, dim, still, no shows --
+so the wall is visibly there and off, and the first beat after the music comes
+back lands on a wall that was waiting rather than a blank one.
 
-*Line 744, above `_SHOW_FULL = 0.8`:*
+*Line 742, above `_WALL_DOT = 0.05`:*
 
-The onset strength, as the hit strength the rest of the family uses, at which
-a hit throws the whole wall rather than `_SHOW_SMALL` of it.
+An LED at or under this glow is off. It is the wall's own black level, and the
+field is read against it, so it also decides how much of the wall is lit: the
+spectrum's top end flickers across it as the slow wave goes by, which is the
+wall breathing.
 
-*Line 745, above `_SHOW_SMALL = 0.45`:*
+*Line 746, above `_WALL_BREATH = 1.0`:*
 
-How much of the wall a soft hit's wave crosses: the middle, and no further.
+How much of the spectrum the wall shows between shows, and the floor under it
+(`_WALL_FLOOR_LIT`). A wall with the music on is never entirely out: at 0.06
+the dimmest end of the spectrum still lights the foot of the wall at the
+shimmer's trough, and at 1.0 the loudest end is at about 0.8, under a show.
 
-*Line 746, above `_SHOW_SOFT = 0.8`:*
+*Line 750, above `_WALL_WAVE_LIT = 0.3`:*
 
-A soft hit's wave, as a share of the full one in brightness and in life.
+The slow wave, as a share of the field it rides on. Enough to read as a wave
+crossing the wall, not enough to put the wall out.
 
-*Line 747, above `_SHOW_BAND = 0.45`:*
+*Line 753, above `_WALL_WASH = 0.5`:*
 
-Half the rim's thickness, in tiles. Just under half a tile pitch, so the rim
-is one shell of tiles thick and not two.
+What the wall keeps lit behind a show's front, and the colour it keeps there as
+a share of the front's. Enough to read as lit, not enough to look like a second
+rim.
 
-*Line 748, above `_SHOW_WASH = 0.5`:*
+*Line 756, above `_WALL_FADE = 0.5`:*
 
-What the wall keeps lit behind the rim, as a share of the rim's brightness:
-enough to read as lit, not enough to look like a second rim.
+How a show dims as it travels: the exponent on the life it has left.
 
-*Line 749, above `_SHOW_FADE = 0.35`:*
+*Line 758, above `_WALL_BAND = 1.5`:*
 
-How the wave dims as it travels, as the exponent on the life left. Below one,
-so the rim stays a rim for most of its way over and the last of it dies at the
-edge.
+Half a travelling show's rim, in LED pitches. It is in LED pitches and not in
+cells because a cell is two rows and one column: 1.5 is three LED rows of rim
+at the top of the wall and three columns at the side, which is one shell of
+LEDs either way.
 
-*Line 750, above `_SHOW_HEAT = 0.7`:*
+*Line 760, above `_WALL_LINE = 1.2`:*
 
-The wave's colour when the drums cannot be named.
+Half a wipe's bar, in LED rows or columns, so a wipe is two LEDs thick.
 
-*Line 754, in `_tile_size`:*
+*Line 762, above `_WALL_ARM = 1.5`:*
 
-the pad, grown: half again as wide, twice as tall, never below the floor
+Half the cross's arms, in LEDs: three columns across and three rows down.
 
-*Line 770, in `_wall_layout`:*
+*Line 764, above `_WALL_ARMS = 8`:*
 
-`face[t]` is what a tile at level `t` lights, all four stacked, so the mode
-picks one by index instead of testing four masks per subcell.
+Spokes in a spokes show, and how many LEDs the twinkle keeps in three. The
+twinkle is a distance band with a hole in it, one LED in three, which is what
+makes a hat read as a hat and not as a smaller ring.
 
-*Line 776, above `rr = (np.arange(h * 4) - top) % (cell_h * 4 + 4)`:*
+*Line 767, above `_WALL_CHECK = 2`:*
 
-where each subcell sits inside its tile, wrapping at the gutter, so one
-expression describes the tile's four weights
+The checker's blocks, in LEDs a side. Two, because one LED a side is a checker
+you cannot see at 96 columns and three is a grid of squares.
 
-*Line 779, above `panel &= (np.arange(h * 4) >= 4)[:, None]`:*
+*Line 769, above `_WALL_IDLE = 4`:*
 
-the top text row belongs to the lamps
+One LED in this many is lit while the music is off, and where on the ramp: the
+idle lattice is dim but it is not off, or the wall would look broken rather than
+idle.
 
-*Line 818, above `if st["full"] and (st["since"] < _SHOW_MERGE_S or (st["age"] >= 0.0 and not big))`:*
+*Line 776, above `_WALL_LOW = 0.03`:*
 
-the same beat, and an accent will not cut a travelling wave short
+The floor of the wall's own colour and the span the spectrum covers across it,
+`_WALL_LOW + _WALL_SPAN * level`. A show always sits above this, and the gap
+between the two is what makes a show read as a show. The span is wide on
+purpose: the audit wants a mode to use the ramp it is handed, and a vertical
+gradient across the wall is the honest way to use all of it.
 
-*Line 835, above `reach = lay["near"] + (st["far"] - lay["near"]) * p`:*
+*Line 778, above `_WALL_TINT`:*
 
-from the innermost tile, not from the middle of a gap
+How far each section's mood pushes the spectrum under it: down in a calm
+passage and a break, up a little at a peak. The show carries the brightness, not
+the field, so the field's tint stays small.
 
-*Line 837, above `ring = np.abs(centre - reach) < _SHOW_BAND`:*
+*Line 779, above `_WALL_TWINKLE_HEAT = 0.07`:*
 
-the rim, hot, and the whole tile lit; behind it the wash
+How far the slow wave moves each row's colour as it goes by. A little, or the
+gradient under it stops being a gradient.
 
-*Line 840, above `heat = np.where(ring, 1.0, np.where(wash, st["heat"], _WALL_HEAT))`:*
+*Line 783, above `_WALL_LAMP = 0.8`:*
 
-the rim takes the top of the ramp, the wash the colour of the drum
+The playhead: how bright, and how wide a share of the wall its light is. Bright
+enough to beat the field, or it would not be a playhead.
 
-*Line 868, above `for step, tile in enumerate(lay["face"]):`:*
+*Line 789, above `_WALL_LIFE_S = 0.5`:*
 
-each tile drawn with the one face its level calls for
+A show's life with no tempo to pace it to, in seconds, and the bounds on a
+paced one (`_WALL_MIN_LIFE_S`, `_WALL_MAX_LIFE_S`): a 300 BPM beat is 0.2 s, and
+past about 54 BPM a show is over long before the next beat arrives.
 
-*Line 876, above `cidx[lit] = colour[np.maximum(tr[0::4], 0)][:, np.maximum(tc[0::2], 0)][lit]`:*
+*Line 793, above `_WALL_FLASH_S = 0.2`:*
 
-a cell takes the colour of the tile it is in, and only if something is lit
+How long a flash lives. A pulse or a checker is a hit, not a wave, and pacing it
+to a beat would leave it hanging over the next two.
 
-*Line 885, above `if here and beating:`:*
+*Line 796, above `_WALL_MERGE_S = 0.15`:*
 
-the eighth the bar is on, and a beat under it when there is one
+Two events this close are the same beat, and do not start two shows. The
+detector reports accents tens of milliseconds late, so a snare on beat two
+arrives after the beat two show has already gone.
+
+*Line 799, above `_WALL_FULL = 0.8`:*
+
+The onset strength, as the hit strength the rest of the family uses, at which a
+hit plays the whole wall rather than a share of it.
+
+*Line 802, above `_WALL_SMALL = 0.45`:*
+
+How much of the wall a soft hit's show crosses, and how bright it is as a
+share of a full one.
+
+*Line 807, above `_WALL_BUILD_S = 12.0`:*
+
+A build fills the wall as it goes: this share at its start, over this many
+seconds, and its shows cross in `_WALL_RUSH` of the time. The wall both widens
+and quickens, which is what a build is.
+
+*Line 812, above `_WALL_SLOW_S = 8.0`:*
+
+The director's slow features: how far back the two levels lean, in seconds, and
+the window the onset rate is counted over. The slow one is about a phrase, the
+fast one about a bar, and the difference between them is what "changing" means
+here.
+
+*Line 817, above `_WALL_RATE_PEAK = 1.2`:*
+
+Onsets a second, at the top of the rate scale, and the rate a quiet passage has
+to stay under to count as calm. A peak is a busy second; a calm passage is not
+a slow second, it is an empty one.
+
+*Line 821, above `_WALL_DWELL_S = 3.0`:*
+
+A section holds this long before the next can take it, in seconds.
+
+*Line 824, above `_WALL_CALM = 0.1`:*
+
+Energy below this, with few onsets, is a calm passage; above this
+(`_WALL_PEAK`), with plenty, is a peak.
+
+*Line 828, above `_WALL_RISE = 1.18`:*
+
+The fast level over the slow one by this much is a build, and under it by this
+much (`_WALL_FALL`) from a stretch that was loud (`_WALL_LOUD`) is a break. The
+break is checked first: it is the floor falling out of something, and it is
+also loud and rising for the first second of a drop, so it has to win.
+
+*Line 833, above `_WALL_KEY_SURE = 0.7`:*
+
+How sure the key has to be before it nudges the wall's colour, how far it can
+nudge it, and how slowly it moves there.
+
+*Line 840, above `_WALL_HEAT`:*
+
+Where a show's own colour sits on the ramp, per section, and how many seconds
+the slow shimmer takes to cross the wall in each. A calm passage breathes about
+as slowly as a bar; a peak does it several times over.
+
+*Line 847, above `_WALL_BEATS`:*
+
+The show vocabulary, the downbeat list and the drum list. The break's beat list
+is empty on purpose: a break is sparse, and only the hats play.
+
+*Line 871, in `_wall_layout`:*
+
+The three distance families a show reaches along -- from the middle, from the
+top-left corner, and out to the wall's edge as a square -- and each show's own
+`near` and `far` on them, so a show crosses the same distance whatever the
+terminal size. `near` is the innermost LED, never zero: on an even grid there
+is no LED at the centre.
+
+*Line 909, in `_wall_layout`:*
+
+the wall a shade brighter in the middle than at its corners
+
+*Line 1004, above `if section == "build":`:*
+
+the build's share of the wall, growing as the section runs
+
+*Line 1007, above `base = _WALL_HEAT[section]:`:*
+
+a show's colour: the section's own, or the drum's where the drums named one,
+weighted so the section sets the mood and the drum sets the identity
+
+*Line 1042, at the end of `_wall_front`:*
+
+a wipe's masks are one row or one column tall; the wall is always read whole,
+so they are spread back over it here
+
+*Line 1052, on `if ctx.silent:`*
+
+the idle lattice, and no shows at all
+
+*Line 1060, above `rush = 1.0 + min(1.0, st["held"] / _WALL_BUILD_S)`:*
+
+the slow shimmer, quickening through a build
+
+*Line 1068, above `level = np.asarray(ctx.display_bands(n_r), np.float32)[::-1][:, None]`:*
+
+one band a row, the bass at the foot, and a wave crossing the wall
+
+*Line 1085, on `over = lit > glow`:*
+
+a show takes an LED only where it beats the field; the other way round the
+spectrum would swallow every rim
+
+*Line 1121, on `on = lit[0::2].copy()`:*
+
+a text cell holds LED rows 2r and 2r+1 and one LED column, and takes the
+brighter of the two, so it is lit if either of them is; the last cell holds one
+row, and the right-hand column is the wall's margin. This was wrong by half a
+cell once, which put every colour half a row off the lights it belonged to.
 
 Desktop-only for now (`modes.DESKTOP_ONLY`): the Android font has no octant
 glyphs, and new modes stay off Android until the user picks them.
@@ -559,10 +732,7 @@ three layers, for the Sequencer:
 Measured on 30 s of three RWC songs, frames where nothing moves: Sequencer
 15-42% -> 2-4%, and the LED wall was 0.6-1% on the same material.
 
-The wall's share of it is the beat and the breathing, which it keeps, and none
-of the rest: it throws one wave per beat off the beat clock (`ctx.beat_phase`),
-plays a smaller one for a soft onset, and breathes from the spectrum between
-them. It reads no drums for the show's shape (only for the wash's colour), so
-there is no per-drum show to place, no `rng`, and no diagonal-show swap: the
-`_NO_DIAGONALS` table and the `diagonals` argument of `_pad_geometry` went with
-them, since the wall was their only caller.
+The wall's share of it is the beat, the breathing and the playhead, which it
+keeps, and none of the rest. It has its own show vocabulary and its own
+director, and reads the drums for a show's shape now that a show is a shape;
+see `jp_led_wall` below.
