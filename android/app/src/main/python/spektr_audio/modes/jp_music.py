@@ -1097,8 +1097,11 @@ def _wall_light(ctx: Ctx, st: dict, lay: dict, section: str, phase: float) -> tu
     return glow, heat
 
 
-@mode("JP LED Wall", group="jp", after="JP Sequencer", hidden=True,
-      blurb="a wall of small LEDs: a show crosses it on every beat, and the wall changes with the song")
+# Withheld from 0.6.5: no @mode line, so it is in no picker, no catalogue and no count.
+# Everything below still works and is tested by calling the function directly. To bring
+# it back after a redesign, restore the decorator:
+#   @mode("JP LED Wall", group="jp", after="JP Sequencer",
+#         blurb="a wall of small LEDs: a show crosses it on every beat, and the wall changes with the song")
 def jp_led_wall(ctx: Ctx):
     """A wall of small LEDs, a show on every beat, and a director that changes what the wall does."""
     w, h = ctx.w, ctx.h
