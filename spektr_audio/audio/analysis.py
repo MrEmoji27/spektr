@@ -698,17 +698,22 @@ class Analyser:
         rather than every hop, and the running total, the two gathers and the
         answer get buffers of their own. The leading column stays zero: it is
         the total before the first bin.
+
+        The total is cut to the last bin any bar reaches, which at 48 kHz is 19
+        of the bass window's 4097. A prefix sum of a prefix is that prefix, so
+        the sums handed on are the ones a full-length cumsum would have given.
         """
-        cum = np.zeros((2, bins + 1))
+        span = min(bins, int(np.maximum(upper, lower).max()) + 1)
+        cum = np.zeros((2, span + 1))
         shape = (2, lower.size)
-        return (cum, cum[:, 1:], lower, np.minimum(upper + 1, bins),
+        return (span, cum, cum[:, 1:], lower, np.minimum(upper + 1, span),
                 np.empty(shape), np.empty(shape), np.empty(shape))
 
     @staticmethod
     def _band_sums(prepped: tuple[np.ndarray, ...], spec: np.ndarray) -> np.ndarray:
         """Sum the magnitudes in each bar's bin range, inclusive of both ends."""
-        cum, tail, lower, upper, at_upper, at_lower, out = prepped
-        np.cumsum(spec, axis=-1, out=tail)
+        span, cum, tail, lower, upper, at_upper, at_lower, out = prepped
+        np.cumsum(spec[:, :span], axis=-1, out=tail)
         np.take(cum, upper, axis=-1, out=at_upper)
         np.take(cum, lower, axis=-1, out=at_lower)
         np.subtract(at_upper, at_lower, out=out)
