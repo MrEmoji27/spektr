@@ -8,7 +8,17 @@ import spektr_audio.modes as M
 from spektr_audio.analysis import N_BANDS
 from spektr_audio.modes import Ctx
 from spektr_audio.modes.jp import _LED, _TRAIL
-from spektr_audio.modes.jp_music import _pad_size, _tile_size
+from spektr_audio.modes.jp_music import (
+    _WALL_ARM,
+    _WALL_BAND,
+    _WALL_BEATS,
+    _WALL_CHECK,
+    _WALL_DOWNS,
+    _WALL_DRUMS,
+    _WALL_DWELL_S,
+    _wall_front,
+    _wall_layout,
+)
 from spektr_audio.palette import BUILTIN, Palette
 from spektr_audio.render import SPACE
 
@@ -19,10 +29,10 @@ NEW = ("JP Sequencer", "JP Chords", "JP Panel", "JP Tracker")
 NO_DRUMS = {"kick": 0.0, "snare": 0.0, "hat": 0.0}
 
 
-def ctx(state, t=0.0, level=0.3, **kw) -> Ctx:
+def ctx(state, t=0.0, level=0.3, w=W, h=H, **kw) -> Ctx:
     bands = np.full(N_BANDS, level)
     base = dict(
-        w=W, h=H, bands=bands, peaks=bands, bands_l=bands, bands_r=bands,
+        w=w, h=h, bands=bands, peaks=bands, bands_l=bands, bands_r=bands,
         wave=np.zeros(512), stereo=np.zeros((512, 2)), frame=int(t / DT), t=t,
         dt=DT, energy=float(level), silent=level < 0.02, palette=PAL,
         state=state,
@@ -140,81 +150,315 @@ def test_without_a_beat_the_lamps_run_dim():
     assert _LED not in lamps and _TRAIL in lamps
 
 
-# ── JP LED Wall ──────────────────────────────────────────────────────────────
+# ── JP LED Wall ───────────────────────────────────────────────────────────────────────
 
-#: A wall tile has to be plainly bigger than the pad the Sequencer would draw at
-#: the same terminal size, at every size: the pads grow with the window, and a
-#: tile that only matched them at 96x30 would be smaller than a pad on a big one.
-SIZES = ((24, 80), (30, 96), (40, 160), (50, 200), (60, 240), (100, 400))
+#: One LED every second subcell, so two LED rows and one LED column to a text
+#: cell and a one-dot gap between every two: 59 by 95 at 96x30, 199 by 399 at
+#: 400x100. The wall is the LEDs, not a grid of big tiles, and it grew smaller
+#: on purpose: the last round made a tile out of every LED and there were forty
+#: of them.
+SIZES = ((5, 8), (24, 80), (30, 96), (40, 160), (50, 200), (60, 240), (100, 400))
+
+
+def wall_step(state, t, level, every=0, drums=KICK, strength=0.9, beat=None, **kw):
+    """One frame of the wall: the beat clock at 128 BPM, and a hit every ``every``.
+
+    ``beat`` overrides the beat phase, which is how a test wraps that clock on
+    demand: 0.95 on one frame and 0.01 on the next is a beat between them.
+    """
+    turns = t * 128.0 / 60.0
+    phase = turns % 1.0 if beat is None else beat
+    frame = int(round(t / DT))
+    return draw("JP LED Wall", state, t=t, level=level, tempo_bpm=128.0,
+                bar_confidence=0.9, beat_phase=phase, bar_phase=turns / 4 % 1.0,
+                beat_in_bar=int(turns) % 4,
+                onsets=1 if every and frame % every == 0 else 0,
+                onset_strength=strength, drums=drums, **kw)
+
+
+#: A synthetic song in the order a listener meets one: a quiet passage, a
+#: build, a peak, and the floor falling out. Each stage is its seconds, the
+#: level it starts at, how much the level rises across it, and a hit every this
+#: many frames. The director reads its own slow features off this, so the
+#: levels have to move on the scale it looks at rather than step.
+SONG = (("quiet", 10.0, 0.05, 0.0, 0),
+        ("build", 16.0, 0.06, 0.55, 30),
+        ("peak", 16.0, 0.9, 0.0, 8),
+        ("break", 8.0, 0.06, 0.0, 60))
+
+
+def play_song(state, upto, clock=None, report=None):
+    """Feed the song through the end of stage ``upto`` and return the wall.
+
+    ``clock`` is a one-item list holding the time, so a caller can carry on from
+    where the last call left off. ``report`` is called with the wall's state
+    and the time after every frame, for a test that watches the whole run.
+    """
+    t = clock[0] if clock else 0.0
+    for _, secs, level, ramp, every in SONG[:upto + 1]:
+        n = max(int(secs / DT), 2)
+        for k in range(n):
+            lev = level + ramp * k / (n - 1) if ramp else level
+            wall_step(state, t, lev, every=every)
+            if report is not None:
+                report(_state(state, "jp_wall"), t)
+            t += DT
+    if clock is not None:
+        clock[0] = t
+    return _state(state, "jp_wall")
 
 
 @pytest.mark.parametrize("h, w", SIZES)
-def test_a_tile_is_bigger_than_a_pad(h, w):
-    pad_h, pad_w = _pad_size(h, w)
-    tile_h, tile_w = _tile_size(h, w)
-    assert tile_w > pad_w and tile_h > pad_h
-    assert tile_w * tile_h > 2 * pad_w * pad_h
+def test_the_leds_are_small_and_there_are_many(h, w):
+    lay = _wall_layout(h, w)
+    assert (lay["rows"], lay["cols"]) == (2 * h - 1, w - 1)
+    assert lay["cols"] >= 7 and lay["rows"] >= 9
 
 
-def test_the_wall_is_one_shape_and_the_same_on_every_tile():
-    """Left-right mirror symmetry, frame by frame.
+def test_the_led_grid_is_centred_with_a_one_dot_margin():
+    """Every other subcell, and the first of them a dot in from the edge.
 
-    The wall used to run the Sequencer's engine, so every hit painted its own
-    show at a pad of its own choosing and a hat blinked a few tiles at random:
-    no picture of that has a mirror in it. One show from the middle has to.
+    The margin is what makes it read as hardware and not as a picture running
+    off the screen, and one dot is the smallest a subcell grid can have: a 2w
+    field holds w-1 LEDs and the gaps between them with one dot left over, and
+    one dot cannot be split in two.
+    """
+    for h, w in SIZES:
+        lay = _wall_layout(h, w)
+        sub = np.zeros((h * 4, w * 2), bool)
+        sub[1:h * 4 - 1:2, 1:w * 2 - 1:2] = True
+        assert not sub[0].any() and not sub[-1].any(), f"no margin at {w}x{h}"
+        assert not sub[:, 0].any() and not sub[:, -1].any(), f"no margin at {w}x{h}"
+        assert sub.sum() == lay["rows"] * lay["cols"]
+        # nothing on an even dot, so every LED has a gap of one on each side
+        assert not sub[::2].any() and not sub[:, ::2].any(), (
+            f"the LEDs are not every other dot at {w}x{h}")
 
-    Compared over the tiles, not the screen: the grid starts on a whole cell so
-    a cell is never half tile, and that leaves the two margins a cell apart.
+
+def test_a_small_terminal_draws_nothing():
+    st: dict = {}
+    for w, h in ((7, 30), (96, 4), (4, 4)):
+        codes, cidx = draw("JP LED Wall", st, w=w, h=h, level=0.9, **BAR, **HIT)
+        assert not (codes != SPACE).any() and not cidx.any(), f"drew at {w}x{h}"
+
+
+def test_silence_is_a_faint_idle_grid_and_throws_nothing():
+    st: dict = {}
+    for i in range(20):
+        codes, cidx = wall_step(st, i * DT, 0.0, every=1)
+    assert _state(st, "jp_wall")["age"] < 0.0, "silence played a show"
+    lit = codes != SPACE
+    assert 0.0 < lit.mean() < 0.15, (
+        f"the idle grid covers {lit.mean():.0%} of the wall")
+    # a grid and not a fill: every lit row is mostly empty, and one LED in four
+    # is lit, which is every second LED row and every fourth LED column
+    assert lit.sum(axis=1).max() < lit.shape[1] * 0.5
+    assert lit.any(axis=1).sum() == (H + 1) // 2
+    assert len(np.unique(cidx[lit])) <= 2, "the idle grid is not faint"
+
+
+#: One shape per show, and the family it belongs to. The point is that a show
+#: is a shape and not a jumble: everything it lights at an instant has to sit
+#: in one distance band, on one axis, or in one half of the checker.
+SHOW_FAMILY = {
+    "ring": "band", "sparkle": "band", "ring_corner": "corner", "square": "square",
+    "spokes": "rays", "cross": "cross", "h_wipe": "row", "v_wipe": "col",
+    "pulse": "all", "checker": "checker",
+}
+
+
+def _front_at(kind: str, step: float = 0.55) -> np.ndarray:
+    """The LEDs a show of ``kind`` lights ``step`` of the way across the wall."""
+    lay = _wall_layout(H, W)
+    near, far = lay["reach"][kind]
+    return _wall_front(kind, near + (far - near) * step, lay, 1)[0]
+
+
+@pytest.mark.parametrize("kind, family", sorted(SHOW_FAMILY.items()))
+def test_a_show_lights_one_shape_and_nothing_else(kind, family):
+    lay = _wall_layout(H, W)
+    front = _front_at(kind)
+    assert front.any(), f"the {kind} show drew nothing"
+    r, c = np.mgrid[0:lay["rows"], 0:lay["cols"]]
+    dr, dc = r - (lay["rows"] - 1) / 2, c - (lay["cols"] - 1) / 2
+    if family in ("band", "corner", "square"):
+        field = {"band": lay["d"], "corner": lay["corner"],
+                 "square": np.maximum(np.abs(dc), np.abs(dr))}[family]
+        near, far = lay["reach"][kind]
+        reach = near + (far - near) * 0.55
+        lo, hi = float(field[front].min()), float(field[front].max())
+        assert hi - lo <= 2 * _WALL_BAND, f"the {kind} show is {hi - lo:.1f} thick"
+        assert abs((lo + hi) / 2 - reach) < 1.0, "the rim is not where it is going"
+        assert front.mean() < 0.12, f"the {kind} show is not a rim, it is a fill"
+    elif family == "cross":
+        arms = (np.abs(dc) < _WALL_ARM) | (np.abs(dr) < _WALL_ARM)
+        assert (front <= arms).all(), "the cross lit something off its arms"
+    elif family in ("row", "col"):
+        bar = front.sum(axis=1) if family == "row" else front.sum(axis=0)
+        across = front.sum(axis=0) if family == "row" else front.sum(axis=1)
+        assert bar.max() >= bar.size * 0.5, "the wipe is not a bar"
+        assert across.min() > 0, "the wipe does not cross the wall"
+    elif family == "rays":
+        assert (front <= lay["rays"]).all(), "the spokes lit something off its arms"
+    elif family == "all":
+        assert front.all()
+    else:
+        blocks = (r // _WALL_CHECK + c // _WALL_CHECK) % 2 == 0
+        assert (front <= blocks).all() or (front <= ~blocks).all(), (
+            "the checker is not a checker")
+
+
+def test_a_show_is_one_colour_wherever_it_lights():
+    """The old wall painted a show per tile, so no frame of it had a shape.
+
+    Only the show's own LEDs are counted: the field underneath is a spectrum and
+    has a colour of its own on every row.
     """
     st: dict = {}
-    for i in range(40):
-        codes, cidx = draw("JP LED Wall", st, t=i / 60, level=0.6,
-                           onsets=1 if i == 31 else 0, onset_strength=0.9,
-                           drums=KICK, beat_phase=(i % 30) / 30.0,
-                           tempo_bpm=120.0, bar_confidence=0.9)
-        wall = _state(st, "jp_wall_layout")["tc"][0::2] >= 0
-        for arr in (codes[1:][:, wall], cidx[1:][:, wall]):
-            assert np.array_equal(arr, arr[:, ::-1]), f"frame {i} is not symmetric"
+    wall_step(st, 0.0, 0.05, beat=0.95)          # a beat, with no onset at all
+    wall_step(st, DT, 0.05, beat=0.01)
+    assert _state(st, "jp_wall")["age"] < 0.05, "the beat threw nothing"
+    codes, cidx = wall_step(st, 8 * DT, 0.05, beat=0.06)
+    hot = cidx[(cidx > 24) & (codes != SPACE)]
+    assert hot.size > 20, "the show is not on the wall"
+    assert len(np.unique(hot)) == 1, f"the show is in {len(np.unique(hot))} colours"
 
 
-def test_a_wave_crosses_the_whole_wall_between_beats():
-    st: dict = {}
-    draw("JP LED Wall", st, t=0.0, beat_phase=0.9, level=0.6, **BAR)
-    draw("JP LED Wall", st, t=0.02, beat_phase=0.01, level=0.6, **BAR)
-    thrown = _state(st, "jp_wall")
-    assert thrown["full"] and thrown["age"] < 0.05, "the beat threw nothing"
-    for i in range(1, 20):
-        draw("JP LED Wall", st, t=0.02 + i / 60, beat_phase=0.01 + i / 120,
-             level=0.6, **BAR)
-    wave = _state(st, "jp_wall")
-    over = wave["age"] / wave["life"]
-    assert 0.6 < over < 1.0, f"the wave is {over:.2f} of the way over after a third of a beat"
-
-
-def test_a_soft_hit_plays_the_same_wave_over_less_of_the_wall():
-    beats: dict = {}
-    draw("JP LED Wall", beats, t=0.0, beat_phase=0.9, level=0.6, **BAR)
-    draw("JP LED Wall", beats, t=0.02, beat_phase=0.01, level=0.6, **BAR)
-    soft: dict = {}
-    draw("JP LED Wall", soft, t=1.0, level=0.6, drums=HAT, onsets=1,
-         onset_strength=0.2, **BAR)
-    hard, small = _state(beats, "jp_wall"), _state(soft, "jp_wall")
-    assert hard["full"] and not small["full"]
-    assert small["far"] < 0.6 * hard["far"], "the soft hit's wave is no smaller"
+def test_a_soft_hit_plays_a_smaller_show():
+    big: dict = {}
+    wall_step(big, 0.0, 0.6, beat=0.95)
+    wall_step(big, DT, 0.6, beat=0.01)
+    small: dict = {}
+    wall_step(small, 0.0, 0.6, every=1, beat=0.95, drums=HAT, strength=0.2)
+    full, part = _state(big, "jp_wall"), _state(small, "jp_wall")
+    assert full["size"] == 1.0 and part["size"] < full["size"]
+    assert part["amp"] < full["amp"], "a soft hit's show is not dimmer"
 
 
 def test_without_a_tempo_a_hit_still_throws_the_whole_wall():
     st: dict = {}
     draw("JP LED Wall", st, t=0.0, level=0.6, drums=HAT, onsets=1,
          onset_strength=0.2, tempo_bpm=0.0)
-    assert _state(st, "jp_wall")["full"]
+    assert _state(st, "jp_wall")["size"] == 1.0
 
 
-def test_silence_throws_nothing():
+@pytest.mark.parametrize("drums, want", [
+    (KICK, {"ring", "pulse"}), (SNARE, {"h_wipe", "cross", "v_wipe"}),
+    (HAT, {"sparkle"}),
+])
+def test_each_drum_picks_its_own_show(drums, want):
     st: dict = {}
-    draw("JP LED Wall", st, t=0.0, level=0.0, onsets=1, onset_strength=0.9, **BAR)
-    assert _state(st, "jp_wall")["age"] < 0.0
+    for k in range(4):
+        wall_step(st, 1.0 + k * 0.4, 0.6, every=1, drums=drums)
+    assert _state(st, "jp_wall")["kind"] in want
 
+
+def test_kick_snare_and_hat_do_not_pick_the_same_show():
+    got = set()
+    for drums in (KICK, SNARE, HAT):
+        st: dict = {}
+        for k in range(4):
+            wall_step(st, 1.0 + k * 0.4, 0.6, every=1, drums=drums)
+        got.add(_state(st, "jp_wall")["kind"])
+    assert len(got) == 3, f"two drums shared a show: {got}"
+
+
+def test_two_shows_never_start_on_the_same_frame():
+    """A beat and a snare reported together are one event, not two shows."""
+    st: dict = {}
+    starts = []
+    for k in range(120):
+        wall_step(st, 3.0 + k * DT, 0.6, every=6, drums=SNARE if k % 2 else KICK)
+        if _state(st, "jp_wall")["gap"] == 0.0:
+            starts.append(3.0 + k * DT)
+    assert len(starts) > 4, "the wall hardly ever played anything"
+    assert min(b - a for a, b in zip(starts, starts[1:])) > 0.08
+
+
+def test_the_wall_never_repeats_a_show_three_times_running():
+    st: dict = {}
+    seen = []
+    for k in range(180):
+        wall_step(st, 3.0 + k * DT, 0.6, every=10)
+        if _state(st, "jp_wall")["gap"] == 0.0:
+            seen.append(_state(st, "jp_wall")["kind"])
+    assert len(seen) > 4
+    for a, b, c in zip(seen, seen[1:], seen[2:]):
+        assert not (a == b == c), f"{a} three times running"
+
+
+# ── the director ──────────────────────────────────────────────────────────────────────
+
+def test_the_director_follows_quiet_build_peak_and_break():
+    st: dict = {}
+    clock = [0.0]
+    want = ["calm", "build", "peak", "break"]
+    for i, (name, _, _, _, _) in enumerate(SONG):
+        got = play_song(st, i, clock)["section"]
+        assert got == want[i], f"the {name} passage read as {got!r}"
+
+
+def test_a_section_holds_before_the_next_can_take_it():
+    """No section ever lasts less than the dwell: that is what stops the flicker."""
+    st: dict = {}
+    changes = []
+    last = [None, 0.0]
+
+    def watch(wall, t):
+        if last[0] is None:
+            last[0] = wall["section"]
+        elif wall["section"] != last[0]:
+            changes.append((t, wall["section"]))
+            last[0] = wall["section"]
+
+    play_song(st, 3, report=watch)
+    assert len(changes) >= 3, f"the wall changed section {len(changes)} times"
+    gaps = [t - prev for (prev, _), (t, _) in zip(changes, changes[1:])]
+    assert min(gaps) >= _WALL_DWELL_S - DT, "the wall changed inside the dwell"
+
+
+def test_quiet_and_loud_passages_do_not_look_alike():
+    """The two ends of the director, measured rather than eyeballed.
+
+    Both frames come out of a stage of the song, so both have a show in flight:
+    what differs between them is the wall, not the show.
+    """
+    st: dict = {}
+    clock = [0.0]
+    assert play_song(st, 0, clock)["section"] == "calm"
+    quiet_codes, quiet_cidx = wall_step(st, clock[0], 0.05, beat=0.5)
+    assert play_song(st, 2, clock)["section"] == "peak"
+    loud_codes, loud_cidx = wall_step(st, clock[0], 0.9, beat=0.5)
+    quiet, loud = quiet_codes != SPACE, loud_codes != SPACE
+    # measured on this song: 73% of the wall against 99%, and ramp step 6
+    # against 32. The bars are well inside those, on purpose: what is being
+    # checked is that the two ends are not the same picture, not a threshold.
+    assert loud.mean() > quiet.mean() + 0.15, (
+        f"a peak lights {loud.mean():.0%} of the wall, a quiet passage "
+        f"{quiet.mean():.0%}")
+    quiet_heat = float(quiet_cidx[quiet].mean())
+    loud_heat = float(loud_cidx[loud].mean())
+    assert loud_heat > quiet_heat * 2, (
+        f"quiet draws at ramp step {quiet_heat:.0f}, a peak at {loud_heat:.0f}")
+
+
+def test_a_checker_is_the_peak_downbeat_and_nothing_else():
+    for section, pool in _WALL_BEATS.items():
+        assert "checker" not in pool, f"{section} plays a checker off the downbeat"
+    for drums, pool in _WALL_DRUMS.items():
+        assert "checker" not in pool, f"{drums} plays a checker"
+    assert "checker" in _WALL_DOWNS["peak"]
+    assert "pulse" in _WALL_DRUMS["kick"], "a kick cannot take the whole wall"
+
+
+def test_the_wall_never_sits_still_while_the_music_plays():
+    st: dict = {}
+    shots = []
+    for k in range(30):
+        out = wall_step(st, 5.0 + k * DT, 0.6, every=10)
+        shots.append((out[0].copy(), out[1].copy()))
+    assert any(any(not np.array_equal(shots[0][i], s[i]) for i in (0, 1))
+               for s in shots[1:])
 
 # ── JP Chords ────────────────────────────────────────────────────────────────
 

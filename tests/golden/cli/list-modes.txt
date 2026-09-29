@@ -79,7 +79,7 @@
   JP Stack                the meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris
   JP Pulse                the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat
   JP Sequencer            a grid of light-up pads: every drum plays its own light show across it
-  JP LED Wall             a wall of big LED tiles: every beat throws one wave across it
+  JP LED Wall             a wall of small LEDs: a show crosses it on every beat, and the wall changes with the song
   JP Chords               a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it
   JP Panel                a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on
   JP Tracker              the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked
