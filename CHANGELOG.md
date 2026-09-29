@@ -25,8 +25,8 @@ songs; see `docs/code-notes/spektr_audio/audio/tempo.md`.
 to soft hits, and breathes with the spectrum between hits. It used to sit still for
 up to four frames in ten. A **JP LED Wall** was built on the same idea, a wall of small
 LEDs with a director that changes what it does through a song, and then held back from
-this release: it is in the code, hidden from the picker (`--mode "JP LED Wall"` or the
-subcell modes setting shows it), until it has been redesigned.
+this release: the code is kept, but it is not registered, so it is in no picker, no
+list and no count, until it has been redesigned.
 
 **JP Stack.** A new JP meter that stands on the floor, but whose bars are
 built by bulbs dropping in from the top like Tetris pieces and stacking up.

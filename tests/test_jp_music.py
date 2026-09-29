@@ -7,6 +7,7 @@ import pytest
 import spektr_audio.modes as M
 from spektr_audio.analysis import N_BANDS
 from spektr_audio.modes import Ctx
+from spektr_audio.modes import jp_music as _jp_music  # noqa: E402
 from spektr_audio.modes.jp import _LED, _TRAIL
 from spektr_audio.modes.jp_music import (
     _WALL_ARM,
@@ -21,6 +22,9 @@ from spektr_audio.modes.jp_music import (
 )
 from spektr_audio.palette import BUILTIN, Palette
 from spektr_audio.render import SPACE
+
+#: Written and tested but not registered, so not in any picker: called directly.
+WITHHELD = {"JP LED Wall": _jp_music.jp_led_wall}
 
 PAL = Palette(BUILTIN["gruvbox"])
 DT = 1 / 60
@@ -42,7 +46,7 @@ def ctx(state, t=0.0, level=0.3, w=W, h=H, **kw) -> Ctx:
 
 
 def draw(name, state, **kw):
-    return M.get(name).fn(ctx(state, **kw))
+    return WITHHELD[name](ctx(state, **kw)) if name in WITHHELD else M.get(name).fn(ctx(state, **kw))
 
 
 @pytest.mark.parametrize("name", NEW)

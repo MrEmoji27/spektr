@@ -210,6 +210,13 @@ SIZES = [(1, 1), (2, 2), (5, 3), (7, 4), (8, 5), (19, 6), (20, 6), (23, 9), (24,
 MODES = ["Tetris", "JP Stack", "JP LED Wall", "JP Sequencer", "Lyrics", "Locket Beat", "JP Bars", "JP Drift"]
 
 
+def _fn(name):
+    """A registered mode's function; the withheld LED Wall is called directly."""
+    from spektr_audio.modes import jp_music
+
+    return jp_music.jp_led_wall if name == "JP LED Wall" else M.get(name).fn
+
+
 def _view(rng):
     n = rng.randrange(0, 12)
     words = tuple(rng.choice(["", "hello world", "晴れ の 日", "x" * rng.randrange(1, 90), _garbage(rng, 30)])
@@ -241,7 +248,7 @@ def _ctx(rng, w, h, state, i):
 
 @pytest.mark.parametrize("name", MODES)
 def test_the_new_modes_survive_every_size_and_a_storm_of_states(name):
-    fn = M.get(name).fn
+    fn = _fn(name)
     for seed in range(4):
         rng = random.Random(seed)
         for w, h in SIZES:
@@ -258,7 +265,7 @@ def test_the_new_modes_survive_every_size_and_a_storm_of_states(name):
 
 @pytest.mark.parametrize("name", MODES)
 def test_the_new_modes_survive_a_resize_in_the_middle(name):
-    fn = M.get(name).fn
+    fn = _fn(name)
     rng = random.Random(9)
     state: dict = {}
     for i, (w, h) in enumerate(SIZES * 2):

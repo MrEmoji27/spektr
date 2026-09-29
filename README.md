@@ -196,7 +196,7 @@ so what the music changes is what the object is doing, not just how bright
 the picture is.
 
 A seventy-third entry, **None**, is registered as the off switch, it draws nothing.
-That is why the test output counts 73 against the seventy-two listed here, and 86
+That is why the test output counts 73 against the seventy-two listed here, and 85
 in total, because the twelve subcell variants below are registered whether or not
 the setting that offers them is on.
 

@@ -740,10 +740,14 @@ see `jp_led_wall` below.
 ## JP LED Wall is withheld from 0.6.5 (2026-09-29)
 
 The maintainer's verdict on the second version of the wall (fine LEDs, a section
-director): "would not even release it". It is registered with `hidden=True`, the same
-flag the subcell "(o)" variants use, so it is out of the normal picker, the README table
-and every count, and only reachable with `--mode "JP LED Wall"` or by turning the subcell
-modes on. The code, the director and all its tests are kept as they are, for a redesign.
+director): "would not even release it". `hidden=True` was tried first and rejected by
+`tests/test_hidden_modes.py`, which holds that the hidden set is exactly the subcell "(o)"
+variants. So the function `jp_led_wall` has no `@mode` line: it is in no picker, no
+catalogue, no golden and no count, and `--mode "JP LED Wall"` does not find it. The code,
+the director and all their tests are kept; the tests call the function directly
+(`WITHHELD` in `tests/test_jp_music.py`, `_fn` in `tests/test_robustness.py`). To bring it
+back after a redesign, restore the decorator noted above the function, add the name to
+`DESKTOP_ONLY`, rebuild the catalogue and goldens, and put its README row back.
 What to think about before another round: two attempts have now been rejected, so per the
 working notes, ask before building (what should it look like, what should it react to),
 and consider showing a mock render for approval first.

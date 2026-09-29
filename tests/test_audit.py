@@ -44,7 +44,7 @@ SELF_ANIMATING = {
     # flows while the music is playing
     # (and JP Stack, whose bulbs keep falling in while a bar builds toward a
     # steady level)
-    "JP Panel", "JP Tracker", "JP LED Wall", "JP Stack", "Locket Beat",
+    "JP Panel", "JP Tracker", "JP Stack", "Locket Beat",
     # the wild family: currents that keep running, storms that keep
     # spinning, lightning that keeps jumping
     "Riptide", "Twin Storms", "Arc Storm",
