@@ -616,6 +616,8 @@ class AudioVisualizer(Widget):
         """Re-pace the render timer."""
         resolved = self._resolve_fps(fps)
         if requested:
+            if self.settings.eco == "auto":
+                resolved = self._gov.fps(resolved)
             self._target_fps = resolved
             self.settings.fps = int(fps)
             self._idle_from = None
@@ -715,7 +717,9 @@ class AudioVisualizer(Widget):
     def _apply_governor(self, before: int) -> None:
         """Carry out a level change: a new ceiling for the frame rate, and a word to the user."""
         self._target_fps = self._gov.fps(self._resolve_fps(self.settings.fps))
-        if self._idle_from is None:
+        if self._idle_from is not None:
+            self._idle_from = min(self._idle_from, self._target_fps)
+        else:
             try:
                 self._retime(min(self._fps, self._target_fps))
             except RuntimeError:        # the timer needs a running app; on the way out it is gone
@@ -739,7 +743,7 @@ class AudioVisualizer(Widget):
             if not still:
                 fps, self._idle_from = self._idle_from, None
                 self._still_since = None
-                self._retime(fps)
+                self._retime(min(fps, self._target_fps))
             return
         if not still:
             self._still_since = None

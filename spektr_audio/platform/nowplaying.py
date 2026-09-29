@@ -4,7 +4,31 @@ from __future__ import annotations
 
 import sys
 import time
+import unicodedata
 from dataclasses import dataclass, field
+
+#: Characters that reorder text on screen: a title can use them to spoof another.
+_BIDI = frozenset("‎‏‪‫‬‭‮⁦⁧⁨⁩")
+
+#: No title is longer than this on screen; a longer one is somebody's attack or accident.
+MAX_TEXT = 200
+
+
+def clean(text: str, limit: int = MAX_TEXT) -> str:
+    """Make text from another program safe to draw.
+
+    A song title is written by whoever made the song, the page or the player, so it is
+    data from a stranger. Control characters (an escape starts a terminal command:
+    clear the screen, set the window title, write the clipboard) and characters that
+    reorder text become spaces, runs of white space become one, and the length is capped.
+    """
+    if not isinstance(text, str):
+        return ""
+    out = "".join(
+        " " if unicodedata.category(c) in ("Cc", "Cs", "Co") or c in _BIDI else c
+        for c in text
+    )
+    return " ".join(out.split())[:limit]
 
 
 @dataclass(frozen=True)
@@ -17,6 +41,10 @@ class Track:
     duration: float | None = field(default=None, compare=False, repr=False)
     playing: bool | None = field(default=None, compare=False, repr=False)
     at: float = field(default=0.0, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "title", clean(self.title))
+        object.__setattr__(self, "artist", clean(self.artist))
 
     def __str__(self) -> str:
         return f"{self.artist} — {self.title}" if self.artist else self.title

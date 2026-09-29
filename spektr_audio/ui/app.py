@@ -229,6 +229,7 @@ class Spektr(App):
         self._capture_status = self.SUB_TITLE
         self._now_playing: str | None = None
         self._shuffle_track: str | None = None
+        self._tasks: set[asyncio.Task] = set()
         self._lyrics_clock = lyrics.LyricsClock()
         self._lyrics_state = "off"
         self._lyrics_key: tuple[str, str] | None = None
@@ -892,7 +893,9 @@ class Spektr(App):
             asyncio.get_running_loop()
         except RuntimeError:
             return
-        asyncio.create_task(self._fetch_lyrics(track))
+        task = asyncio.create_task(self._fetch_lyrics(track))
+        self._tasks.add(task)              # the loop holds tasks weakly; keep this one alive
+        task.add_done_callback(self._tasks.discard)
 
     async def _fetch_lyrics(self, track) -> None:
         try:

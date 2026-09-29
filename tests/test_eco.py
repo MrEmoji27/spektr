@@ -223,3 +223,43 @@ def test_junk_becomes_auto_and_the_version_is_written_back(tmp_path):
 
 def test_a_fresh_install_is_auto():
     assert config.Settings().eco == "auto"
+
+
+# ── the ceiling must survive idling and a hand-set frame rate ───────────────
+
+from types import SimpleNamespace  # noqa: E402
+
+
+def test_coming_out_of_idle_respects_the_governors_ceiling():
+    """Idle remembers the rate it left; if the ceiling fell meanwhile, it must not go back to it."""
+    viz = _viz(eco="auto", fps=60)
+    seen = []
+    viz._retime = lambda fps, **kw: seen.append(fps)
+    viz._idle_from, viz._target_fps = 60, 30
+    viz._pace_idle(SimpleNamespace(silent=False), 10.0)
+    assert seen == [30]
+
+
+def test_a_ceiling_that_falls_while_idle_is_remembered():
+    viz = _viz(eco="auto", fps=60)
+    viz._retime = lambda fps, **kw: None
+    viz._idle_from = 60
+    viz._gov.level = gov.ECO
+    viz._apply_governor(gov.FULL)
+    assert viz._idle_from == 30
+
+
+def test_a_frame_rate_chosen_by_hand_is_still_capped_by_auto():
+    viz = _viz(eco="auto", fps=60)
+    viz.set_interval = lambda *a, **k: object()
+    viz._gov.level = gov.ECO
+    viz._retime(120, requested=True)
+    assert viz._target_fps == 30 and viz._fps == 30
+    assert viz.settings.fps == 120        # what the user asked for is kept, as the ceiling to return to
+
+
+def test_a_hand_set_frame_rate_is_obeyed_when_eco_is_off():
+    viz = _viz(eco="off", fps=60)
+    viz.set_interval = lambda *a, **k: object()
+    viz._retime(120, requested=True)
+    assert viz._target_fps == 120 and viz._fps == 120
