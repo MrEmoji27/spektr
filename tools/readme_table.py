@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 NEW = {
     "Lyrics": "the song's words as they are sung, looked up by title and artist",
+    "Now Line": "only the line being sung, as big as fits, in block letters that light as it is sung",
 }
 
 HEAD = "| | | | |\n|---|---|---|---|\n"

@@ -17,7 +17,7 @@ did not work. Now it tracks the beat the way beat trackers do, and counts the
 bars on the same clock. On 40 songs it had never heard, it now misses the
 beat on 7 of them. Before, it missed it on 38.
 
-**Beat found on 33 of 40 unheard songs (was 2) · three new visuals · live lyrics · eco that watches your machine**
+**Beat found on 33 of 40 unheard songs (was 2) · four new visuals · live lyrics · eco that watches your machine**
 
 ### It holds the beat
 
@@ -39,15 +39,16 @@ is in
 **JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
 and breathes with the music in between. It used to sit still for four frames in ten.
 
-### Three new visuals
+### Four new visuals
 
 | Visual | What you see |
 |---|---|
 | **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris pieces and stack up |
 | **Tetris** | a Tetris board that plays itself: a piece lands on every beat, kicks and snares choose the shape, and full lines flash and clear |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
+| **Now Line** | only the line being sung, as big as fits, in block letters that rise into place and light as it is sung |
 
-These three are for the desktop app. The Android app does not show them.
+These four are for the desktop app. The Android app does not show them.
 
 **Locket Beat** also sends its rings out about a quarter slower.
 
@@ -65,6 +66,15 @@ the mode sends the song title and the artist name to [lrclib.net](https://lrclib
 and nothing else, and only while the mode is on the screen. It is off until you turn
 it on. Answers are kept on your computer, so a song is never looked up twice. It needs
 the system to say what is playing, so it works on Windows and Linux.
+
+**Now Line** uses the same lookup and the same setting. It draws only the line being
+sung, as big as the screen lets it be: block letters if the line fits, smaller block
+letters if not, plain type if nothing else fits.
+
+**Other languages.** Lookup works for any language. Drawing does not, yet. Latin,
+Cyrillic and Greek lines draw fine. Chinese, Japanese and Korean lines show as `?`,
+because a terminal cell holds one character and these take two. Arabic, Hindi and Thai
+need more than that. This is a known gap and it is not fixed in 0.6.5.
 
 ### Eco is automatic now
 

@@ -620,7 +620,7 @@ class Spektr(App):
         viz = self.viz
         others = [n for n in viz.mode_names if n != viz.mode_name]
         if not self.settings.lyrics_lookup:
-            others = [n for n in others if n != "Lyrics"]
+            others = [n for n in others if n not in mode_registry.LYRIC_MODES]
         if viz.eco_active():
             affordable = [n for n in others if viz.affordable(n)]
             others = affordable or others
@@ -866,7 +866,7 @@ class Spektr(App):
         if not self.settings.lyrics_lookup:
             return False
         try:
-            return self.viz.mode_name == "Lyrics"
+            return self.viz.mode_name in mode_registry.LYRIC_MODES
         except Exception:  # noqa: BLE001 — no widget yet, or on the way out
             return False
 

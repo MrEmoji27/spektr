@@ -790,7 +790,7 @@ class AudioVisualizer(Widget):
 
     def _lyrics_view(self, name: str, frame, dt: float):
         """The app's lyrics snapshot, for the one mode that draws words."""
-        if name != "Lyrics":
+        if name not in mode_registry.LYRIC_MODES:
             return None
         view = getattr(getattr(self, "app", None), "lyrics_view", None)
         if view is None:

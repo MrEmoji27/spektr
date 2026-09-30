@@ -54,6 +54,16 @@ to say what is playing, which is Windows and Linux. Answers are kept in the conf
 folder, so a song is never looked up twice, and a song with no lyrics is not looked
 up again for a week. Desktop only for now.
 
+**Now Line.** A second lyrics mode, and nothing like the first. It shows only the line
+being sung, and draws it as big as the screen allows: block letters built from half
+blocks when the line fits, smaller block letters when it does not, plain type when
+nothing else fits. The line rises into place when it changes, lights up as it is sung,
+swells on the beat and dims when the music pauses. Same lookup, same setting, same
+privacy line as Lyrics, and shuffle skips it until the lookup is on. The block letters
+know A to Z, the digits and the usual marks; accents are dropped in them (plain type
+keeps them). Other alphabets are drawn in plain type. Chinese, Japanese and Korean
+still show as `?`: that is next. Desktop only.
+
 **Locket Beat** sends its rings out about a quarter slower.
 
 **When something looks wrong.** `spektr --doctor` says what this machine is,
@@ -826,7 +836,7 @@ The port runs spektr's engine unmodified, so it carries everything since the
 0.4.0 build: the music analysis (drums, bars, the chords and the key), the
 rewritten beat tracker, the wild family's own morph, and the package rename to
 `spektr_audio`. Modes that only make sense on a desktop terminal are hidden from
-the picker: **JP Stack**, **Tetris** and **Lyrics**, which needs
+the picker: **JP Stack**, **Tetris**, **Lyrics** and **Now Line**, which need
 the system's media session that Android does not give us.
 
 The version moves because the APK's contents did, and this is the fix for a slip:
