@@ -37,7 +37,7 @@
   Arc Storm               lightning across the screen, an arc per slice of the spectrum, forking on every hit
   Shatter                 a pane of glass in shards that fill with the music and blow apart where a hit lands
   Tetris                  a Tetris board that plays itself: a piece lands on every beat, kicks and snares choosing the shape
-  Tetris Wide             a Tetris board as big as the window: kicks, snares and hats each land pieces on their own beats
+  Tetris Wide             the Tetris board stretched to fill the window: wide blocks, a piece on every beat
   Warp                    starfield, accelerating with the music
   Matrix                  digital rain, falling faster when it's loud
   Boot                    an old PC waking up — BIOS POST, a boot log, a blinking cursor

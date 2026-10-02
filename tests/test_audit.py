@@ -44,9 +44,7 @@ SELF_ANIMATING = {
     # flows while the music is playing
     # (and JP Stack, whose bulbs keep falling in while a bar builds toward a
     # steady level)
-    # (and Tetris Wide, which with no tempo plays on its own 0.6 s timer,
-    # a piece every half beat from the first one)
-    "JP Panel", "JP Tracker", "JP Stack", "Locket Beat", "Tetris Wide",
+    "JP Panel", "JP Tracker", "JP Stack", "Locket Beat",
     # the wild family: currents that keep running, storms that keep
     # spinning, lightning that keeps jumping
     "Riptide", "Twin Storms", "Arc Storm",

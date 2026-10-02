@@ -86,20 +86,11 @@ Planning is 1 ms, once a beat.
 
 ## Shared with Tetris Wide
 
-`tetris.py` is also the engine for [Tetris Wide](tetris_wide.md), so the width is a
-parameter (`geo["cols"]`, `board.shape[1]`), not the constant `_COLS`:
-
-- `_geometry(w, h, wide)` gives either the classic 10-wide geometry or the wide one.
-- `render(ctx, st, geo, pieces, ghost)` draws the board, any number of pieces in the
-  air, walls, floor and sparks. The classic mode passes one piece.
-- `_commit` puts a landed piece on the board and starts a clear; `_lock` is the
-  classic mode's wrapper. `_advance` runs the timers and the sparks. `_game_over`
-  starts the drain.
-- `_plan(..., keep=N)` scores only an `N`-candidate shortlist (`_shortlist`).
-- `_pose(p, cols)` takes `straight` pieces (the wide mode's) as well.
-
-Nothing here changed what the classic mode draws: the goldens were identical before
-and after the move.
+[Tetris Wide](tetris_wide.md) is this same mode with a different shape. `draw(ctx, key,
+wide)` is the whole mode; `tetris` calls it with `wide=False`. `_geometry(w, h, wide)`
+is the only place the two differ in size, and `_pose(p, smooth)` the only place in how
+a piece moves. The classic mode draws exactly what it drew before: the goldens did not
+move.
 
 ## Not done
 
