@@ -72,8 +72,16 @@ nothing else fits. The line rises into place when it changes, lights up as it is
 swells on the beat and dims when the music pauses. Same lookup, same setting, same
 privacy line as Lyrics, and shuffle skips it until the lookup is on. The block letters
 know A to Z, the digits and the usual marks; accents are dropped in them (plain type
-keeps them). Other alphabets are drawn in plain type. Chinese, Japanese and Korean
-still show as `?`: that is next. Desktop only.
+keeps them). Other alphabets are drawn in plain type. Desktop only.
+
+**Lyrics in other languages.** The two lyric modes used to show every Chinese, Japanese
+or Korean character as `?`. They are drawn now, as are Cyrillic, Greek and accented Latin:
+a new text engine (`spektr_audio/lyrictext.py`) knows how wide each character is, wraps
+by width, and draws a wide character in its own cell and the next, which the terminal
+shows as one wide glyph. Lines wrap anywhere in a language with no spaces, and a wide
+character is never cut in half at an edge. A song in a script spektr cannot draw yet
+(Arabic, Hindi, Thai, Hebrew) says so in plain words instead of showing `?????`. Tested
+by hand in Windows Terminal; Linux and macOS terminals are untested.
 
 **Locket Beat** sends its rings out about a quarter slower.
 

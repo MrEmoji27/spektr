@@ -40,8 +40,8 @@ scroll roughly with the song and are labelled as plain.
 `off`, `waiting`, `searching` and `none` draw one short sentence, centred
 (`_MESSAGES`), with the song name on the top row when there is room. Unknown
 states read as `off`; a view of `None` reads as `off`. A terminal under 20x6 draws
-nothing. Wide characters (CJK) would take two columns and slide the rest of the row
-out of place, so they become `?` (`safe_text`).
+nothing. Wide characters (CJK) are drawn: see [`lyrictext`](../lyrictext.md). A song in
+a script spektr cannot draw gets one sentence (`_undrawable`, worked out once per song).
 
 ## Cost and audit
 

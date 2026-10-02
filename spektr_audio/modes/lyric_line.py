@@ -6,9 +6,10 @@ import unicodedata
 
 import numpy as np
 
+from .. import lyrictext as LT
 from ..render import SPACE
 from . import Ctx, empty, mode
-from .lyrics import _DOT, _MESSAGES, _MIN_H, _MIN_W, _gain, _put, _say, safe_text, wrap
+from .lyrics import _DOT, _MESSAGES, _MIN_H, _MIN_W, _gain, _put, _say, _undrawable, safe_text, wrap
 
 #: Top half, bottom half, both halves: two pixel rows in one cell.
 _UPPER, _LOWER, _FULL = "▀", "▄", "█"
@@ -197,11 +198,11 @@ def _plain(ctx, codes, cidx, text, progress, synced, age, gain) -> None:
     """The line in ordinary type, wrapped, for whatever the font cannot draw."""
     rows = wrap(text, ctx.w - 4, _PLAIN_ROWS)
     top = max(0, (ctx.h - len(rows)) // 2)
-    total = sum(len(r) for r in rows)
+    total = sum(LT.width(r) for r in rows)
     done = 0
     seen = float(np.clip(age / _RISE_S, 0.0, 1.0))
     for r, row in enumerate(rows):
-        n = len(row)
+        n = LT.width(row)
         if synced:
             sung = np.clip(progress * total - done - np.arange(n), 0.0, 1.0)
         else:
@@ -229,6 +230,9 @@ def lyric_line(ctx: Ctx):
     lines = tuple(getattr(view, "lines", ()) or ())
     if not lines:
         return _say(ctx, _MESSAGES["none"], track)
+    refusal = _undrawable(ctx.scratch("now_line_script", dict), lines)
+    if refusal:
+        return _say(ctx, refusal, track)
     index = int(getattr(view, "index", -1))
     progress = float(getattr(view, "progress", 0.0))
     synced = bool(getattr(view, "synced", False))
@@ -243,7 +247,7 @@ def lyric_line(ctx: Ctx):
 
     gain = _gain(ctx) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)
-    text = safe_text(lines[index]).strip() if 0 <= index < len(lines) else ""
+    text = safe_text(lines[index]) if 0 <= index < len(lines) else ""
 
     if not text:
         fill = progress if index >= 0 else 0.0

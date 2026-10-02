@@ -24,9 +24,10 @@ The line is drawn as big as it can be. It tries three sizes, biggest first.
 `bigify` decides if block letters are possible. It upper-cases, folds `’ “ ” – — …` to
 their plain twins, and drops accents (a mark needs a row the font does not have). If
 any character is not in the font, the whole line goes plain. Plain type keeps the
-accents. Cyrillic and Greek go plain for now. Wide characters still become `?`
-(`safe_text` from `lyrics.py`). That is the lyric engine's job, planned in
-`docs/superpowers/specs/2026-09-30-lyric-engine-and-now-line-design.md`.
+accents. Cyrillic, Greek and the wide scripts (Chinese, Japanese, Korean) always go
+plain: the block font only has Latin. Wide characters are drawn through
+[`lyrictext`](../lyrictext.md); plain type wraps and centres by cells (`LT.width`).
+A song in a script spektr cannot draw gets one sentence, as in Lyrics.
 
 ## Motion
 

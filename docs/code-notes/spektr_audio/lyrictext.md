@@ -1,0 +1,69 @@
+# `spektr_audio/lyrictext.py`
+
+Written for this project, not moved out of code (see [the index](../README.md)).
+Added 2026-10-03. Planned in `docs/superpowers/specs/2026-09-30-lyric-engine-and-now-line-design.md`.
+
+## Why
+
+The screen is one code point per cell, and the writer decodes the whole grid as one UTF-32
+string, so cell index equals string index. The lyric modes used `len(text)` as a width
+everywhere. That is right for Latin and wrong for Chinese, Japanese and Korean, whose
+characters take two columns: one such character slid every cell after it out of place. So the
+modes turned them all into `?`.
+
+## What a wide character is
+
+A character whose `east_asian_width` is `W` or `F` is **wide**. It is drawn in its own cell and
+the next, and the next cell holds U+200B (a zero-width space, `ZWSP`). A terminal draws the wide
+glyph over two columns and the space as nothing, so the cell model and the terminal agree on
+where the cursor is. This was checked by hand in the user's Windows Terminal on 2026-09-30
+(Japanese, Chinese and Korean, plus decomposed accents). It is not checked on any other
+terminal.
+
+## What is in it
+
+- `normalise(text)`: NFC; control, bidi and other format characters, and accents that did not
+  compose, are dropped; every run of spaces (an ideographic space too) is one space; wide
+  symbols such as emoji are dropped; a letter in a script spektr cannot draw becomes `?` (one
+  cell), so a stray Arabic word in an English song cannot throw the row out of line.
+  `lyrics.safe_text` is this.
+- `script_of(ch)`, `classify(text)`: LATIN, CYRILLIC, GREEK, CJK (kana, han, hangul, bopomofo),
+  OTHER (anything else that is a letter) and NONE. By Unicode name, cached.
+- `undrawable(lines)`: the message `UNDRAWABLE` when more than half the letters in a song are
+  OTHER (Arabic, Hebrew, Indic scripts, Thai...), else `None`. The modes ask once per song.
+- `width(text)`, `layout(text)`, `clip(text, cells)`: display width in cells, the cells (a code
+  each, with the partner after a wide character), and the start of a string that fits.
+- `wrap(text, cells, rows)`: word wrap by width. A word longer than the row breaks wherever it
+  fits, which is how a line with no spaces wraps. A wide character is never split from its
+  partner. For Latin it is the old algorithm with `width` for `len`: a test compares the two on
+  random text.
+- `put(codes, cidx, row, col, text, colours)`, `centre(...)`: write one row. `colours` is one
+  entry per cell.
+
+## The rules that matter
+
+1. **The cell count is the width**, always (a test on random text).
+2. **A wide character's partner has the same colour index.** The writer merges runs by colour
+   key; two keys would split the pair, and the second run's `MOVE` would land inside a wide glyph
+   and erase half of it. `put` forces the partner to the colour of the first cell. A test runs a
+   real frame through `render.direct.Screen` and checks that no colour escape ever sits between
+   a wide character and its partner.
+3. **Nothing wide is cut at an edge.** A pair cut by the left or right edge of the grid is
+   dropped whole (a test, over random text and positions).
+4. **Latin, Cyrillic and Greek behave as before.** The goldens did not move. The one change:
+   runs of spaces in a track title now collapse to one.
+
+## What still does not work
+
+- **Thai and any script where marks ride on a base letter**: needs a cell that holds more than
+  one code point, which is a change to the render core. Not in 0.6.5. The C++ rewrite should
+  have it from the start.
+- **Hindi and Arabic**: not predictable per cell (the terminal shapes and reorders by itself),
+  and probably worse still when every character has its own colour. They show the message.
+- **Hebrew**: the user said no.
+- **Emoji** are dropped.
+- **Linux and macOS terminals** are untested.
+- **The Textual path**: while a panel or a banner is open, or on a transparent theme, the frame
+  goes through Textual's strips instead of the direct writer (`widget._painting_directly`).
+  Rich counts a wide character as two columns and U+200B as none (checked), so a pair is two
+  cells there too. Not yet looked at in a terminal.

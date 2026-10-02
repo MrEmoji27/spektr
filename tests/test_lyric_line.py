@@ -102,10 +102,40 @@ def test_unknown_glyphs_fall_back_to_plain_text():
     assert not any(ch in picture for ch in BLOCKS)
 
 
-def test_wide_characters_never_break_the_row():
+def test_wide_characters_are_drawn_and_never_break_the_row():
+    from spektr_audio import lyrictext as LT
+
     out = settle(view(["こんにちは"]))
-    picture = text_of(out)
-    assert "こ" not in picture, "wide characters are not drawn until the engine lands"
+    assert "こんにちは" in text_of(out).replace(LT.ZWSP, "")
+    codes, cidx = out
+    for y, x in zip(*np.nonzero(codes == ord(LT.ZWSP))):
+        assert LT.is_wide(chr(codes[y, x - 1])) and cidx[y, x] == cidx[y, x - 1]
+
+
+def test_a_wide_line_wraps_by_cells_and_stays_whole_at_every_width():
+    from spektr_audio import lyrictext as LT
+
+    for w in range(20, 80):
+        codes, cidx = settle(view(["こんにちは世界" * 5]), w, 24)
+        for y in range(codes.shape[0]):
+            for x in range(w):
+                c = chr(codes[y, x])
+                if c == LT.ZWSP:
+                    assert x > 0 and LT.is_wide(chr(codes[y, x - 1])), (w, y, x)
+                elif LT.is_wide(c):
+                    assert x + 1 < w and codes[y, x + 1] == ord(LT.ZWSP), (w, y, x)
+
+
+def test_korean_and_chinese_are_drawn_too():
+    from spektr_audio import lyrictext as LT
+
+    for line in ("안녕하세요 세계", "你好，世界"):
+        assert line in text_of(settle(view([line]))).replace(LT.ZWSP, "")
+
+
+def test_cyrillic_and_greek_are_drawn_in_plain_type():
+    for line in ("Привет, мир", "Γειά σου κόσμε"):
+        assert line in text_of(settle(view([line])))
 
 
 def test_rows_never_overflow_the_screen():

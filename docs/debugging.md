@@ -264,6 +264,12 @@ If the words never move, check the note at the bottom. Browsers and some
 players report no position at all; the media player that ships with your
 system, Spotify and most desktop players do.
 
+**Which languages.** Latin with accents, Cyrillic, Greek, Chinese, Japanese and Korean
+draw. Arabic, Hindi, Thai and Hebrew do not, and say so ("These lyrics are in a script
+spektr cannot draw yet."). If a character shows as a box, your terminal font has no glyph
+for it: pick a font with one, such as Noto Sans CJK or a Nerd Font with CJK fallback. If a
+Japanese or Korean line looks one cell off from the rest, tell me which terminal it is.
+
 **What leaves your machine.** The song title and the artist name, to
 lrclib.net, and nothing else, and only while the Lyrics mode is on the screen.
 The setting is off until you turn it on. The answers are kept in

@@ -528,14 +528,77 @@ def test_a_long_line_wraps_and_never_runs_off_the_screen():
     assert sum("word" in row for row in rows_of(out)) <= 3
 
 
-def test_wide_characters_become_question_marks():
-    assert lyrics_mode.safe_text("\u6674\u308c") == "??"
+def test_wide_characters_are_drawn_in_two_cells():
+    from spektr_audio import lyrictext as LT
+
+    assert lyrics_mode.safe_text("\u6674\u308c") == "\u6674\u308c"       # kept, not turned into ?
     assert lyrics_mode.safe_text("plain words") == "plain words"
     assert lyrics_mode.safe_text("a\nb\tc") == "a b c"
     v = lyrics.LyricsView(state="ready", lines=("\u6674\u308c \u306e \u65e5",), times=(1.0,), index=0,
                           synced=True, exact=True, position=2.0)
     out = run(v)
-    assert "?" in text_of(out) and out[0].shape == (24, 80)
+    picture = text_of(out).replace(LT.ZWSP, "")
+    assert "\u6674\u308c \u306e \u65e5" in picture and out[0].shape == (24, 80)
+    codes, cidx = out
+    for y, x in zip(*np.nonzero(codes == ord(LT.ZWSP))):
+        assert LT.is_wide(chr(codes[y, x - 1])) and cidx[y, x] == cidx[y, x - 1]
+
+
+def test_a_japanese_korean_and_chinese_song_are_drawn():
+    from spektr_audio import lyrictext as LT
+
+    for line in ("\u3053\u3093\u306b\u3061\u306f\u4e16\u754c", "\uc548\ub155\ud558\uc138\uc694 \uc138\uacc4",
+                 "\u4f60\u597d\uff0c\u4e16\u754c"):
+        v = lyrics.LyricsView(state="ready", lines=(line, line), times=(1.0, 3.0), index=0,
+                              synced=True, exact=True, position=1.5, progress=0.4)
+        picture = text_of(run(v)).replace(LT.ZWSP, "")
+        assert line in picture, line
+
+
+def test_a_wide_line_never_leaves_half_a_character_at_any_width():
+    from spektr_audio import lyrictext as LT
+
+    line = "\u3053\u3093\u306b\u3061\u306f\u4e16\u754c" * 6
+    for w in range(20, 70):
+        v = lyrics.LyricsView(state="ready", lines=(line, "abc"), times=(1.0, 3.0), index=0,
+                              synced=True, exact=True, position=1.5, progress=0.5)
+        codes, cidx = lyrics_mode.lyrics(ctx_for(view=v, w=w, h=24))
+        for y in range(codes.shape[0]):
+            for x in range(w):
+                c = chr(codes[y, x])
+                if c == LT.ZWSP:
+                    assert x > 0 and LT.is_wide(chr(codes[y, x - 1])), (w, y, x)
+                elif LT.is_wide(c):
+                    assert x + 1 < w and codes[y, x + 1] == ord(LT.ZWSP), (w, y, x)
+
+
+def test_the_direct_writer_keeps_every_wide_pair_in_one_run():
+    """The real writer, on a real frame: no colour change lands between a character and its partner."""
+    import re
+
+    from spektr_audio import lyrictext as LT
+    from spektr_audio.modes import lyric_line
+    from spektr_audio.render.direct import Screen
+
+    line = "こんにちは世界 안녕하세요 你好"
+    v = lyrics.LyricsView(state="ready", lines=(line, "next"), times=(1.0, 3.0), index=0,
+                          synced=True, exact=True, position=1.8, progress=0.5)
+    for mode_fn in (lyrics_mode.lyrics, lyric_line.lyric_line):
+        codes, cidx = mode_fn(ctx_for(view=v, w=90, h=24))
+        out = Screen().frame(codes, cidx, None, PAL)
+        assert not re.search(r"[ᄀ-ᇿ぀-퟿＀-￯](?!​)", out), "a wide character lost its partner"
+        assert not re.search(r"​[^\x1b]*​​", out)
+        seen = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", out).replace(LT.ZWSP, "")
+        assert "こんにちは世界" in seen
+
+
+def test_a_song_in_a_script_it_cannot_draw_says_so_in_both_modes():
+    from spektr_audio.modes import lyric_line
+
+    thai = lyrics.LyricsView(state="ready", lines=("\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35",) * 3,
+                             times=(1.0, 3.0, 5.0), index=0, synced=True, exact=True, position=1.5)
+    assert "cannot draw" in drawn(ctx_for(view=thai))
+    assert "cannot draw" in text_of(lyric_line.lyric_line(ctx_for(view=thai)))
 
 
 def test_a_ready_state_with_no_words_says_so():

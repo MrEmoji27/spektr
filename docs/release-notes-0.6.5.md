@@ -72,10 +72,21 @@ the system to say what is playing, so it works on Windows and Linux.
 sung, as big as the screen lets it be: block letters if the line fits, smaller block
 letters if not, plain type if nothing else fits.
 
-**Other languages.** Lookup works for any language. Drawing does not, yet. Latin,
-Cyrillic and Greek lines draw fine. Chinese, Japanese and Korean lines show as `?`,
-because a terminal cell holds one character and these take two. Arabic, Hindi and Thai
-need more than that. This is a known gap and it is not fixed in 0.6.5.
+**Other languages.** Lookup works for any language, and now so does drawing for most
+of the ones people sing in:
+
+- **Works:** Latin with accents, Cyrillic, Greek, Chinese, Japanese and Korean. A wide
+  character takes two cells, lines with no spaces wrap anywhere, and nothing is cut in
+  half at the edge of the window.
+- **Says so:** Arabic, Hindi, Thai and Hebrew. A song in one of those shows "These lyrics
+  are in a script spektr cannot draw yet." Those scripts need a terminal cell that holds
+  more than one character, and spektr's does not yet.
+- **Tested:** in Windows Terminal, by hand and in the test suite. **Linux and macOS
+  terminals are untested.** If your terminal draws a Japanese line a little too wide or
+  too narrow, it may treat the invisible second cell differently, and I want to hear
+  about it.
+- **Fonts:** a terminal can only draw what its font has. If a character shows as a box,
+  the font lacks it.
 
 ### Eco is automatic now
 
