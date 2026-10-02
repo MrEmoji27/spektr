@@ -33,10 +33,14 @@ built by bulbs dropping in from the top like Tetris pieces and stacking up.
 The bar still follows the music; the fall is how it grows. Desktop only for
 now.
 
-**Tetris.** A new wild mode: a Tetris board that plays itself. A piece
-locks in on every beat, kicks, snares and hats choose the shape, full lines
-flash and clear, and the walls are bass and treble meters. Desktop only for
-now.
+**Tetris.** A new wild mode: a Tetris board that plays itself. A piece falls into
+view over a whole beat and lands exactly on the next one, sliding smoothly instead
+of hopping a cell at a time. Kicks, snares and hats choose the shape. The player
+keeps the right-hand column open and drops an I piece in for four lines at once,
+which sweeps away in a shower of sparks, and it leaves about a third as many holes
+as the first version did. Cells are bevelled, the walls are bass and treble meters,
+and when the board fills it greys, wipes away and waits before starting again.
+Desktop only for now.
 
 **Lyrics.** A new mode that shows the words of the song the way the streaming
 apps do: a list that scrolls, the line being sung bright and lit as far as the

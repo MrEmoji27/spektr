@@ -1,6 +1,8 @@
 # `spektr_audio/modes/tetris.py`
 
 Written for this project, not moved out of code (see [the index](../../README.md)).
+Reworked 2026-10-02 (stage 1 of the Tetris plan; stage 2, a wide board that uses the
+whole screen, is a separate mode, not built yet).
 
 ## The mode
 
@@ -8,21 +10,24 @@ Written for this project, not moved out of code (see [the index](../../README.md
 music. One piece locks in on every beat.
 
 Board: 10 columns, up to 20 rows, one cell a text row by two text columns so a
-cell looks square. The cell grows with the terminal (`ch` = 2 columns per unit,
-capped by height and width). Below 12 rows or 24 columns it draws nothing.
+cell looks square. The cell grows with the terminal (`ch` text rows by `2*ch`
+columns, capped by height and width). One extra row under the board is the floor.
+Below 12 rows or 24 columns it draws nothing (`_geometry`).
 
 ## How a piece moves
 
-Everything is timed in seconds through `ctx.dt`, and the drop is timed off the
-beat clock, not off onsets.
+Everything is timed in seconds, and the fall is timed off the beat clock.
 
-1. On a beat the last piece is forced down (if it is still in flight) and locks,
-   and a new one spawns.
-2. The AI (`_plan`) already chose where it goes. The piece rotates in steps of
-   `_ROTATE_S` and glides sideways over half the beat, sinking slowly.
-3. `_DROP_S` (0.07 s) before the next beat it hard drops, so the impact lands
-   *on* the beat, not after it. The test measures the median lock at under 0.06 s
-   from a beat at 120 bpm.
+1. On a beat the last piece locks, and a new one spawns above the board.
+2. The AI (`_plan`) has already chosen where it goes. The piece falls for the whole
+   beat: its height is `u ** _FALL_POW` of the way down, `u` being the beat phase
+   (or the 0.6 s timer when there is no tempo), so it lands exactly on the next beat
+   and falls faster as it goes. It never rises: `p["u"]` only grows.
+3. It turns and slides sideways while it is still in the free band at the top
+   (`_FREE_BAND`, `u_end` per piece), so it can never cut through the stack. Turns
+   and the slide are centred, so a turning piece spins about its middle.
+4. It is drawn at **half-row steps**: a half-row bitmap, folded two rows to a text
+   row into `▀`, `▄` or `█`, so it slides instead of hopping a whole cell.
 
 With no tempo the same cycle runs from a 0.6 s timer. Silence freezes the game.
 
@@ -34,27 +39,55 @@ generator is seeded (`_SEED`), so goldens stay stable.
 
 ## The player
 
-A greedy placement search over every turn and column, scored with the usual
-four numbers: aggregate height, lines cleared, holes, bumpiness (weights from
-Yiyuan Lee's well-known Tetris AI, `_W_*`). No look-ahead, so it leaves the odd
-hole and the stack drifts up over minutes; at `_TOP_FREE` (4) rows from the top
-the board is cleared with a dissolve (`_OVER_S`) and play restarts. In a
-3-minute run at 120 bpm it cleared lines all the way through and never topped out.
+A greedy placement search over every turn and column, one piece deep, scored by
+`_score`: holes (the heaviest cost), bumpiness of columns 0 to 8, height above
+`_TARGET`, a cost for filling the last column, and a reward for clearing lines
+(`_CLEAR`: 1 line is small, 4 lines is big).
 
-A full row flashes for `_FLASH_S` while the rows above it drop at once (the
-flash is drawn from a copy, so the board logic never waits for the animation).
-A lock lights its cells and pulses the whole board (`_HIT_S`, `_IMPACT_S`).
+The last column is kept open as a **well**. Rows cannot complete without it, so
+the stack builds up solid, and an I piece dropped upright clears four lines at
+once. Above `_DANGER` rows the well is given up so the stack cannot top out. The
+weights were found by simulation (`_W_*`, `_TARGET`, `_DANGER`) on six seeds of
+1200 seven-bag pieces:
 
-## What the music does besides the beat
+| | before (Lee's four numbers) | now |
+|---|---|---|
+| holes, mean on the board | 2.4 | 0.7 |
+| four-line clears | 0 to 2 | about 33 |
+| mean stack height | 3.4 rows | 4.5 rows |
+| game overs | 0 | about 3 per 1200 pieces |
+| search time per piece | 4.7 ms | 1.0 ms |
 
-The two walls are level meters: the left one follows the bass (`ctx.range(0,
-0.15)`), the right one the treble (`ctx.range(0.5, 1)`). A ghost (`▒`) marks where
-the falling piece will land.
+The landing row comes from the column heights (`_tops`, `_landing`), not from
+trying every row. A game over is when something lives in the top `_TOP_FREE` rows
+at a spawn.
 
-Cost: about 14 ms on a spawn frame at 96x30 (the placement search), well under
-1 ms otherwise. That is once a beat.
+## Look
+
+- **Cells** have a lit top and left and a shaded bottom and right (`_bevel`), by
+  colour only, so they read as blocks on any size and theme. The falling piece uses
+  the same edges.
+- **Ghost**: where the piece will land, `░` in a dim version of its own colour.
+- **Frame**: the bass meter (left) and treble meter (right) are the walls, and a
+  floor with corners closes the bottom.
+- **A lock** lights its cells and gives the board a one-row nudge down that fades.
+- **A line clear** sweeps left to right (`_view`): a bright front, cells behind it
+  gone. Sparks fly off each row. Then the rows above fall into place
+  (`_collapse`, with `shift` saying how far each fell). The sweep is 0.45 of a beat
+  and the fall 0.30, so it is done before the next piece lands. More lines mean a
+  bigger flash and more sparks.
+- **Sparks** are a pool of 96 (`sy`, `sx`, `svy`, `svx`, `sl`). `sy < 0` is a free
+  slot, and a spark that leaves the top of the screen is dead too.
+- **Game over** greys the stack, wipes it away from the top down, and then waits
+  (`_OVER_S`, `_HOLD_S`) with no piece, before play starts again.
+
+Cost at 188x50: 0.5 ms a frame on average, about 2 ms at the 99th percentile.
+Planning is 1 ms, once a beat.
 
 ## Not done
 
 Playing it by hand was ruled out for now (asked and answered 2026-09-29): a
 music-driven show only. It is in `modes.DESKTOP_ONLY` until the user has seen it.
+
+The board is still one 10-wide board. On a wide terminal most of the screen is
+empty. Stage 2 is the answer, as its own mode.
