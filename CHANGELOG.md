@@ -118,7 +118,8 @@ font in that case.
 **Banners.** The pop-up notes (the startup check, the audio status, a mode that
 stopped) now look like the panels: the same surface and left bar, a bold title,
 a tag column with the text hanging under it, and a dim line at the end for
-where to read more. Short ones (`mode — Bars`) stay one line.
+where to read more. They are a little bigger than a panel row: 62 columns wide, with a row of
+space above and below the words. Short ones (`mode — Bars`) are one line.
 
 **Installing.** The 0.6.0 Windows installer stopped on every PC with
 `IPersistFile::Save failed; code 0x8007007B`: a Start Menu shortcut had a `?`

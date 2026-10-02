@@ -61,7 +61,7 @@ def test_width_follows_a_narrow_terminal():
     class A:
         class size:  # noqa: N801
             width = 40
-    assert banner.width_for(A) == 32
+    assert banner.width_for(A) == 30                   # 90% of 40, less the bar and the padding
     A.size.width = 200
     assert banner.width_for(A) == banner.BODY
 
@@ -87,6 +87,6 @@ def test_a_toast_is_drawn_in_the_panel_style(tmp_path):
             seen["text"] = toast.render().plain
 
     asyncio.run(run())
-    assert seen["width"] == 45 and seen["width"] > banner.BODY  # 48 less the bar and the padding
+    assert seen["width"] == 57 and seen["width"] > banner.BODY  # 62 less the bar and the padding
     assert seen["border"] == "tall"
     assert "terminal" in seen["text"] and "Cascadia" in seen["text"]

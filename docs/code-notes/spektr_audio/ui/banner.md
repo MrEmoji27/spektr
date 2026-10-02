@@ -16,7 +16,7 @@ Two parts.
 
 - **Look.** CSS in `Spektr.CSS` (`ui/app.py`), next to the panel rules: `Toast`
   gets the panel surface, a `tall` left bar (colour by severity: accent,
-  warning, error), a bold title, a muted body, width 48 and `max-width: 90%`.
+  warning, error), a bold title, a muted body, width 62, padding 1 2 (a row above and below, two columns at the sides) and `max-width: 90%`.
   Short banners such as `mode — Bars` are still one plain line.
 - **Layout.** `banner.rows()` writes a tag column and wraps the text so a long
   line hangs under its own column (`textwrap`, then the tag is padded; `[` is
@@ -33,7 +33,9 @@ is `level` as rows) and `_mode_disabled`. `viz.level` itself is unchanged.
 
 - `run_test()` turns notifications off. A test that wants a toast passes
   `notifications=True`.
-- A toast's `size.width` is the content, 45 for a 48-wide toast (the bar and the
-  padding take 3). The text width is 44.
+- A toast's `size.width` is the content, 57 for a 62-wide toast (the bar and the
+  padding take 5). The text width is 56 (`BODY`), and `width_for` takes 6 off 90% of a narrow window.
 - Textual re-wraps anything wider than the toast, which would break the hanging
   indent. Keep `width` at or under the content width.
+
+Made bigger on 2026-10-03 at the user's request: 48 wide with no vertical padding before.

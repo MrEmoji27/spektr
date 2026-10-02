@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import textwrap
 
-BODY = 44
+BODY = 56
 TAG_MAX = 10
 GUIDE_HINT = "spektr --doctor · docs/debugging.md"
 
@@ -14,7 +14,7 @@ def _safe(text: str) -> str:
 
 def width_for(app) -> int:
     """Text width that fits the toast on this terminal (it is 90% wide at most)."""
-    return max(16, min(BODY, int(app.size.width * 0.9) - 4))
+    return max(16, min(BODY, int(app.size.width * 0.9) - 6))
 
 
 def rows(pairs: list[tuple[str, str]], width: int = BODY) -> str:
