@@ -207,7 +207,7 @@ def test_the_key_estimator_survives_any_chroma(seed):
 
 SIZES = [(1, 1), (2, 2), (5, 3), (7, 4), (8, 5), (19, 6), (20, 6), (23, 9), (24, 12), (31, 13),
          (60, 16), (97, 31), (120, 30), (200, 50), (400, 100)]
-MODES = ["Tetris", "JP Stack", "JP LED Wall", "JP Sequencer", "Lyrics", "Locket Beat", "JP Bars", "JP Drift"]
+MODES = ["Tetris", "Tetris Wide", "JP Stack", "JP LED Wall", "JP Sequencer", "Lyrics", "Locket Beat", "JP Bars", "JP Drift"]
 
 
 def _fn(name):

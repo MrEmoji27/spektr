@@ -17,7 +17,7 @@ did not work. Now it tracks the beat the way beat trackers do, and counts the
 bars on the same clock. On 40 songs it had never heard, it now misses the
 beat on 7 of them. Before, it missed it on 38.
 
-**Beat found on 33 of 40 unheard songs (was 2) · four new visuals · live lyrics · eco that watches your machine**
+**Beat found on 33 of 40 unheard songs (was 2) · five new visuals · live lyrics · eco that watches your machine**
 
 ### It holds the beat
 
@@ -39,16 +39,17 @@ is in
 **JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
 and breathes with the music in between. It used to sit still for four frames in ten.
 
-### Four new visuals
+### Five new visuals
 
 | Visual | What you see |
 |---|---|
 | **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris pieces and stack up |
 | **Tetris** | a Tetris board that plays itself: each piece falls into view and lands on a beat, kicks and snares choose the shape, and four lines at once sweep away in sparks |
+| **Tetris Wide** | the same game on a board as big as the window: kicks, snares and hats each land pieces on their own beats, several at once, and the stack builds up and clears in bursts |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 | **Now Line** | only the line being sung, as big as fits, in block letters that rise into place and light as it is sung |
 
-These four are for the desktop app. The Android app does not show them.
+These five are for the desktop app. The Android app does not show them.
 
 **Locket Beat** also sends its rings out about a quarter slower.
 

@@ -42,6 +42,15 @@ as the first version did. Cells are bevelled, the walls are bass and treble mete
 and when the board fills it greys, wipes away and waits before starting again.
 Desktop only for now.
 
+**Tetris Wide.** The Tetris mode on a board as big as the window, as its own mode: on
+a 188 by 50 terminal it is 46 cells across and 24 high, and it grows with the screen.
+It listens for which drum plays on which half-beat of the bar, and a bar later it
+sends pieces to land there: kicks land on the beat and bring the most pieces, snares
+on the backbeat, hats in between, so the groove shows in the landings, several pieces
+in the air at once. Rows only complete through a well kept open on the right, so the
+stack builds up over the screen and clears in bursts, an I piece clearing four rows
+at a time. Desktop only for now.
+
 **Lyrics.** A new mode that shows the words of the song the way the streaming
 apps do: a list that scrolls, the line being sung bright and lit as far as the
 song has got, the lines around it fading away, three dots that fill through an

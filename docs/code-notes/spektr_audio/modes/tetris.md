@@ -84,6 +84,23 @@ at a spawn.
 Cost at 188x50: 0.5 ms a frame on average, about 2 ms at the 99th percentile.
 Planning is 1 ms, once a beat.
 
+## Shared with Tetris Wide
+
+`tetris.py` is also the engine for [Tetris Wide](tetris_wide.md), so the width is a
+parameter (`geo["cols"]`, `board.shape[1]`), not the constant `_COLS`:
+
+- `_geometry(w, h, wide)` gives either the classic 10-wide geometry or the wide one.
+- `render(ctx, st, geo, pieces, ghost)` draws the board, any number of pieces in the
+  air, walls, floor and sparks. The classic mode passes one piece.
+- `_commit` puts a landed piece on the board and starts a clear; `_lock` is the
+  classic mode's wrapper. `_advance` runs the timers and the sparks. `_game_over`
+  starts the drain.
+- `_plan(..., keep=N)` scores only an `N`-candidate shortlist (`_shortlist`).
+- `_pose(p, cols)` takes `straight` pieces (the wide mode's) as well.
+
+Nothing here changed what the classic mode draws: the goldens were identical before
+and after the move.
+
 ## Not done
 
 Playing it by hand was ruled out for now (asked and answered 2026-09-29): a
