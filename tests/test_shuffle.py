@@ -312,3 +312,97 @@ def test_shuffle_skips_lyrics_until_the_lookup_is_on(tmp_path):
             assert "Lyrics" in app._shuffle_candidates()
 
     asyncio.run(run())
+
+
+# ── Ctrl+S: shuffle on demand ────────────────────────────────────────────────
+
+def test_ctrl_s_is_bound_and_in_the_help():
+    from spektr_audio.ui import app as ui_app
+
+    keys = {b.key: b.action for b in Spektr.BINDINGS}
+    assert keys["ctrl+s"] == "shuffle_now" and keys["s"] == "toggle_shuffle"
+    assert "ctrl+s" in ui_app._KEY_HELP["shuffle_now"] or "shuffle now" in ui_app._KEY_HELP["shuffle_now"]
+
+
+def test_ctrl_s_shuffles_once_and_leaves_shuffle_off(tmp_path):
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(shuffle=False, shuffle_scope="modes", fps=15),
+                     config_dir=tmp_path)
+        app.notify = lambda *a, **k: None  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)) as pilot:
+            mode, theme = app.settings.mode, app.settings.theme
+            before = app.viz.mode_name
+            await pilot.press("ctrl+s")
+            await pilot.pause(0.1)
+            assert app.viz.mode_name != before
+            assert app.settings.shuffle is False and app._shuffle_timer is None
+            assert app._shuffle_next is None
+            assert (app.settings.mode, app.settings.theme) == (mode, theme)
+
+    asyncio.run(run())
+
+
+def test_ctrl_s_with_shuffle_on_keeps_it_on_and_restarts_the_clock(tmp_path):
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(shuffle=True, shuffle_scope="modes",
+                                              shuffle_timing="seconds", fps=15), config_dir=tmp_path)
+        app.notify = lambda *a, **k: None  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)) as pilot:
+            timer, before = app._shuffle_timer, app.viz.mode_name
+            assert timer is not None
+            await pilot.press("ctrl+s")
+            await pilot.pause(0.1)
+            assert app.viz.mode_name != before
+            assert app.settings.shuffle is True
+            assert app._shuffle_timer is not None and app._shuffle_timer is not timer
+            assert app._shuffle_next is not None
+
+    asyncio.run(run())
+
+
+def test_ctrl_s_changes_the_theme_when_shuffle_is_on_themes(tmp_path):
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(shuffle=False, shuffle_scope="themes", fps=15),
+                     config_dir=tmp_path)
+        app.notify = lambda *a, **k: None  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)) as pilot:
+            mode, theme, saved = app.viz.mode_name, app.viz.theme_name, app.settings.theme
+            await pilot.press("ctrl+s")
+            await pilot.pause(0.1)
+            assert app.viz.theme_name != theme and app.viz.mode_name == mode
+            assert app.settings.theme == saved
+
+    asyncio.run(run())
+
+
+def test_ctrl_s_skips_lyrics_until_the_lookup_is_on(tmp_path):
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(shuffle=False, shuffle_scope="modes", fps=15),
+                     config_dir=tmp_path)
+        app.notify = lambda *a, **k: None  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)) as pilot:
+            from spektr_audio import modes as M
+
+            seen = set()
+            for _ in range(60):
+                await pilot.press("ctrl+s")
+                seen.add(app.viz.mode_name)
+            assert not (seen & set(M.LYRIC_MODES))
+
+    asyncio.run(run())
+
+
+def test_ctrl_s_does_nothing_while_a_panel_is_open(tmp_path):
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(shuffle=False, fps=15), config_dir=tmp_path)
+        app.notify = lambda *a, **k: None  # type: ignore[method-assign]
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.press("c")                      # the settings panel
+            await pilot.pause(0.1)
+            assert app._overlay is not None
+            before = app.viz.mode_name
+            await pilot.press("ctrl+s")
+            await pilot.pause(0.1)
+            assert app.viz.mode_name == before
+
+    asyncio.run(run())

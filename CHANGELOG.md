@@ -72,7 +72,9 @@ nothing else fits. The line rises into place when it changes, lights up as it is
 swells on the beat and dims when the music pauses. Same lookup, same setting, same
 privacy line as Lyrics, and shuffle skips it until the lookup is on. The block letters
 know A to Z, the digits and the usual marks; accents are dropped in them (plain type
-keeps them). Other alphabets are drawn in plain type. Desktop only.
+keeps them). Other alphabets are drawn in plain type. The **now line backdrop** setting in
+`c` is black (the default, just the words) or spectrum: faint bars that move with the music
+behind them, drawn only where the words are not. Desktop only.
 
 **Lyrics in other languages.** The two lyric modes used to show every Chinese, Japanese
 or Korean character as `?`. They are drawn now, as are Cyrillic, Greek and accented Latin:
@@ -175,7 +177,11 @@ about five times quicker (415 ms down to 83 ms) and never imports numpy.
 
 **Shuffle.** A new timing, "on the bar": a due switch waits for the next bar to
 start, or for the fourth beat when spektr is not sure where the bar begins.
-Shuffle no longer overwrites the mode and theme you saved.
+Shuffle no longer overwrites the mode and theme you saved. **Ctrl+S** is shuffle on
+demand: one press takes one shuffle step right now, the next mode and, if the shuffle scope
+says so, the theme, whether or not shuffle is on. It does not turn shuffle on or off or touch
+what you saved, and with shuffle on its clock starts over so the next step does not come
+straight after. Like shuffle itself it skips the lyric modes until the lookup is on.
 
 **The package is `spektr_audio` now.** PyPI has an unrelated `spektr` package,
 and installing both into one environment overwrote files. The commands

@@ -623,3 +623,27 @@ seeks, pauses and a new song, and so a song is picked up within a second of
 switching into the mode. `_follow_song` anchors the clock from the track's position
 (`_sync_clock`); `_lyrics_words` builds the view with the line index, the line
 times, the duration, the play state and whether the position is exact.
+
+## Shuffle now: Ctrl+S (2026-10-03)
+
+`action_shuffle_now` takes one shuffle step right away, the way `_shuffle_tick` would, whether
+or not shuffle is on. It calls `_shuffle_now`, which already puts the saved mode and theme back
+afterwards, and `_shuffle_switch`, which uses `_shuffle_candidates` (so it skips the lyric
+modes until the lookup is on, and the heavy ones under eco) and the scope rule (modes, themes,
+both, the theme every third step under both). It does not change `settings.shuffle`.
+
+With shuffle on it stops and starts the shuffle clock, so the next automatic step is a full
+interval away, not a moment. With shuffle off it clears `_shuffle_next` and the widget's
+"expect" (the warmed-up next mode), which `_shuffle_switch` set. `check_action` already blocks
+every action while a panel is open, so Ctrl+S does nothing then.
+
+Ctrl+S is XOFF on a cooked terminal. Textual puts the terminal in raw mode, so it normally
+arrives. It was not checked in Windows Terminal; the help line and the debugging guide say a
+terminal may keep it, and that `s` is the fallback.
+
+## The now line backdrop row (2026-10-03)
+
+`_settings_rows` has a row `now_line_backdrop`, labelled "now line backdrop", next to the
+lyrics lookup, with the choices from `config.NOW_LINE_BACKDROPS`. `_set_now_line_backdrop`
+stores a valid choice and saves it, and ignores anything else. The widget hands the setting to
+every mode as `ctx.backdrop`; only Now Line reads it (see `modes/lyric_line.md`).

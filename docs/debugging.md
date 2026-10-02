@@ -70,6 +70,11 @@ can hide it, so only the terminal can. Settings, your profile, Appearance,
 **Scrollbar visibility**, **Hidden**. Or add `"scrollbarState": "hidden"` to
 `profiles.defaults` in `settings.json`.
 
+**Ctrl+S does nothing?** Old terminals use Ctrl+S to freeze the screen. It is called
+XOFF. spektr runs the terminal raw, which turns that off, so Ctrl+S normally gets through.
+If yours keeps it (tmux, screen and some ssh sessions do), run `stty -ixon` before spektr.
+Or press `s`: it turns shuffle on, which does the same job on a timer.
+
 **Told you have the old window, but you are in Windows Terminal?** That was a
 bug. Opening `spektr.exe` straight from Start or Run left the check blind to
 Windows Terminal. It is fixed. `spektr --doctor` prints a **console host** line.

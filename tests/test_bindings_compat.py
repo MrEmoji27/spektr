@@ -32,6 +32,13 @@ EXPECTED = [
 ]
 
 
+#: Keys added since 0.5.0. Adding one is fine; changing or removing one of EXPECTED is not.
+NEW = [
+    ("ctrl+s", "shuffle_now"),      # 0.6.5: shuffle right now
+]
+
+
 def test_the_bindings_are_the_0_5_0_bindings():
     got = [(b.key, b.action) for b in Spektr.BINDINGS]
-    assert got == EXPECTED
+    assert [g for g in got if g not in NEW] == EXPECTED
+    assert all(n in got for n in NEW)

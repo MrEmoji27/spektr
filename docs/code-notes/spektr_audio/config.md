@@ -309,3 +309,9 @@ this version adds survives a downgrade and an upgrade again.
 *Line 330, on `pass`:*
 
 a read-only home should never take the visualiser down
+
+## `Settings.now_line_backdrop` (2026-10-03)
+
+What is behind the words in the Now Line mode: `black` (the default) or `spectrum`
+(`NOW_LINE_BACKDROPS`). A value that is neither, from a hand-edited file, means `black`
+(`clamp`). It is not a security setting like `lyrics_lookup`, so there is no stricter rule.

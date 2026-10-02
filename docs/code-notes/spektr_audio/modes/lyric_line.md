@@ -43,6 +43,17 @@ A song in a script spektr cannot draw gets one sentence, as in Lyrics.
 - **Gaps and intro.** A blank line, or the time before the first line, shows three
   dots that fill as the wait runs out, the same as Lyrics.
 
+## The backdrop (2026-10-03)
+
+The setting `now_line_backdrop` (`config.NOW_LINE_BACKDROPS`: `black`, the default, or
+`spectrum`) reaches the mode as `ctx.backdrop`, which the widget fills from the settings.
+`_backdrop` runs last, after the words, and fills only cells that are still `SPACE`: so the words
+are never overwritten and the bars show through the gaps in block letters and between the words of
+plain type. The bars are `░`, two cells apart (three on a window of 90 or more columns), as tall as
+the band they stand for (`resample_bands`), and drawn in the dimmest part of the ramp
+(`_BACKDROP_LOW` to `_BACKDROP_TOP`, 0.10 to 0.34), a little brighter on the beat and nearer the
+floor, so they never fight the words. Messages (`_say`) and the paused tag have no bars.
+
 ## Things to know
 
 - Registered in group `scenes`, after Lyrics. Desktop only (`DESKTOP_ONLY`), and in
@@ -50,6 +61,7 @@ A song in a script spektr cannot draw gets one sentence, as in Lyrics.
   what makes shuffle skip it until the lookup is on.
 - The `_pixels` canvas is taller than a glyph so a rising letter has room to start
   below its place. Those extra rows are blank when the letter has arrived.
-- `_fit` measures in characters, not cells. Fine while every block letter is one
-  narrow character. The engine work changes this to display width.
+- `_fit` measures in characters, which is exact: the block font has only narrow Latin
+  letters, and a line with a wide or non-Latin character never reaches it (`bigify`
+  refuses it, so it goes plain).
 - Latin lines in Lyrics (the other mode) are not touched by this file.

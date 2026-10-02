@@ -121,7 +121,7 @@ column and then the right.
 | **Bars** | the classic, bars with peak markers | **Matrix** | digital rain, falling faster when it's loud |
 | **Bricks** | chunky, no partial cells | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
 | **Columns** | gapless, interpolated across the full width | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
-| **Ladder** | segmented LED stack | **Now Line** | only the line being sung, as big as fits, in block letters that light as it is sung |
+| **Ladder** | segmented LED stack | **Now Line** | only the line being sung, as big as fits, in block letters that light as it is sung; the backdrop, black or faint spectrum bars, is a setting |
 | **Mirror** | grows out from the centre line | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Readout** | scrolling numeric ticker, band levels as plain digits | **Plasma** | solid colour field, warped by the spectrum |
 | **Stereo** | per-band L/R meters, mirrored from centre | **Chladni** | vibrating-plate figure that snaps between real resonances |
@@ -332,7 +332,7 @@ frame and the mistakes that are easy to make: **[docs/plugins.md](docs/plugins.m
 | `m` / `space` | Next mode (`M` for previous) | | `r` | Reload themes and plugins from disk |
 | `T` | Next theme | | `p` | Frame time and FPS |
 | `f` | Hide header and footer, full-screen visual | | `h` / `?` | Help, every key, and what each thing means |
-| `q` | Quit | | | |
+| `q` | Quit | `Ctrl`+`S` | Shuffle now: the next mode (and theme) right away, whether or not shuffle is on |
 
 Mode, theme, frame rate, band count, sensitivity, gate, shuffle with its scope, and the
 loadout are all remembered between runs.

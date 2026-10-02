@@ -406,3 +406,27 @@ def test_chrome_shown_and_hidden_ignore_the_timer():
 
     assert asyncio.run(run("shown")) is True
     assert asyncio.run(run("hidden")) is False
+
+
+# ── now line backdrop ────────────────────────────────────────────────────────
+
+def test_the_backdrop_row_is_in_the_panel_and_explained():
+    _, _, rows, values = _rows()
+    row = next(r for r in rows if r.key == "now_line_backdrop")
+    assert tuple(row.choices) == config.NOW_LINE_BACKDROPS == ("black", "spectrum")
+    assert values["now_line_backdrop"] == "black"
+    assert "Now Line" in row.about() and "spectrum" in row.about().lower()
+
+
+def test_the_backdrop_is_saved_and_survives_a_restart(tmp_path):
+    app = Spektr(settings=Settings(), config_dir=tmp_path)
+    app._set_now_line_backdrop("spectrum")
+    assert config.load(tmp_path).now_line_backdrop == "spectrum"
+    app._set_now_line_backdrop("nonsense")
+    assert app.settings.now_line_backdrop == "spectrum"          # an unknown choice is ignored
+
+
+@pytest.mark.parametrize("junk", [None, 7, "", "Spectrum", ["spectrum"], True])
+def test_a_bad_backdrop_in_the_file_means_black(junk):
+    assert Settings(now_line_backdrop=junk).clamp().now_line_backdrop == "black"
+    assert Settings(now_line_backdrop="spectrum").clamp().now_line_backdrop == "spectrum"

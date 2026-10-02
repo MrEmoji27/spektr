@@ -58,6 +58,7 @@ _KEY_HELP = {
     "default_source": "back to the default output",
     "reload": "reload themes and plugins from disk",
     "toggle_shuffle": "shuffle on or off",
+    "shuffle_now": "shuffle right now, on or off (a terminal may keep ctrl+s)",
     "gain(-1)": "less sensitive, or half a second earlier in Lyrics",
     "gain(1)": "more sensitive, or half a second later in Lyrics",
     "gate(-1)": "lower the noise gate",
@@ -214,6 +215,7 @@ class Spektr(App):
         Binding("D", "default_source", "Default output", show=False),
         Binding("r", "reload", "Reload themes + plugins", show=False),
         Binding("s", "toggle_shuffle", "Shuffle"),
+        Binding("ctrl+s", "shuffle_now", "Shuffle now", show=False),
         Binding("left_square_bracket", "gain(-1)", "Sens -", show=False),
         Binding("right_square_bracket", "gain(1)", "Sens +", show=False),
         Binding("g", "gate(-1)", "Gate -", show=False),
@@ -620,6 +622,20 @@ class Spektr(App):
         else:
             self._stop_shuffle()
             self.notify("shuffle off", timeout=2)
+
+    def action_shuffle_now(self) -> None:
+        """One shuffle step right now, the way shuffle would take it, whether or not shuffle is on.
+
+        It does not turn shuffle on or off and does not touch the saved mode and theme. With
+        shuffle on, its clock starts over, so the next step does not come straight after.
+        """
+        self._shuffle_now()
+        if self.settings.shuffle:
+            self._stop_shuffle()
+            self._start_shuffle()
+        else:
+            self._shuffle_next = None
+            self.viz.expect(None)
 
     def _start_shuffle(self) -> None:
         if self.settings.shuffle_scope in ("modes", "both"):
@@ -1261,6 +1277,16 @@ class Spektr(App):
                 "lyrics is not looked up again for a week. Off until you say so.",
             ),
             Setting(
+                "now_line_backdrop",
+                "now line backdrop",
+                config.NOW_LINE_BACKDROPS,
+                lambda v: v,
+                self._set_now_line_backdrop,
+                "Behind the line in the Now Line mode. Black is plain black, so the "
+                "words are all there is. Spectrum draws faint bars that move with the "
+                "music behind them.",
+            ),
+            Setting(
                 "fine_modes",
                 "subcell modes",
                 (False, True),
@@ -1334,6 +1360,7 @@ class Spektr(App):
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,
             "lyrics_lookup": s.lyrics_lookup,
+            "now_line_backdrop": s.now_line_backdrop,
             "eco": s.eco,
             "cells": s.cells,
             "sensitivity": s.sensitivity,
@@ -1403,6 +1430,12 @@ class Spektr(App):
         self.settings.lyrics_lookup = bool(on)
         self._save_settings()
         self._follow_song(self._lyrics_song)
+
+    def _set_now_line_backdrop(self, choice: str) -> None:
+        """Black or faint spectrum bars behind the Now Line words."""
+        if choice in config.NOW_LINE_BACKDROPS:
+            self.settings.now_line_backdrop = choice
+            self._save_settings()
 
     def _set_fine_modes(self, on: bool) -> None:
         """Put the subcell variants on the menu, or take them off again."""

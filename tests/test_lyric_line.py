@@ -32,8 +32,8 @@ def view(lines, index=0, progress=0.5, state="ready", playing=True, **kw):
     )
 
 
-def ctx_for(v, w=100, h=24, state=None, dt=1 / 60, **kw) -> Ctx:
-    bands = np.full(N_BANDS, 0.4, dtype=np.float64)
+def ctx_for(v, w=100, h=24, state=None, dt=1 / 60, level=0.4, **kw) -> Ctx:
+    bands = np.full(N_BANDS, level, dtype=np.float64)
     return Ctx(
         w=w, h=h, bands=bands, peaks=bands, bands_l=bands, bands_r=bands,
         wave=np.zeros(16), stereo=np.zeros((16, 2)), frame=0, t=1.0, dt=dt,
@@ -217,3 +217,92 @@ def test_the_app_looks_words_up_while_now_line_is_on_screen(tmp_path):
             assert not app._lyrics_wanted()
 
     asyncio.run(run())
+
+
+# ── the backdrop setting ─────────────────────────────────────────────────────
+
+def _draw(backdrop, level=0.4, lines=("never gonna give you up",), w=100, h=24, **kw):
+    state: dict = {}
+    for _ in range(40):
+        out = lyric_line.lyric_line(ctx_for(view(list(lines), **kw), w, h, state,
+                                            level=level, backdrop=backdrop))
+    return out
+
+
+SHADE = ord("░")
+
+
+def test_black_is_the_default_and_draws_no_bars():
+    assert config.Settings().now_line_backdrop == "black"
+    codes, _ = _draw("black")
+    assert not (codes == SHADE).any()
+    out = lyric_line.lyric_line(ctx_for(view(["HI"])))             # no backdrop given at all
+    assert not (out[0] == SHADE).any()
+
+
+def test_spectrum_draws_faint_bars_and_never_touches_the_words():
+    black, black_x = _draw("black")
+    spec, spec_x = _draw("spectrum")
+    bars = spec == SHADE
+    assert bars.any()
+    text = black != SPACE
+    assert (spec[text] == black[text]).all() and (spec_x[text] == black_x[text]).all()
+    assert (black[bars] == SPACE).all()                             # bars only fill empty cells
+
+
+def test_the_bars_are_dimmer_than_the_words_and_follow_the_music():
+    spec, spec_x = _draw("spectrum", level=0.4)
+    words = (spec != SPACE) & (spec != SHADE)
+    bars = spec == SHADE
+    assert spec_x[bars].max() < spec_x[words].min()
+    quiet = (_draw("spectrum", level=0.1)[0] == SHADE).sum()
+    loud = (_draw("spectrum", level=0.8)[0] == SHADE).sum()
+    assert loud > quiet > 0
+    assert (_draw("spectrum", level=0.0)[0] == SHADE).sum() == 0
+
+
+def test_the_backdrop_shows_in_a_gap_and_between_the_words_of_plain_type():
+    gap, _ = _draw("spectrum", lines=("",))
+    assert (gap == SHADE).any()
+    black, _ = _draw("black", lines=("Привет мир как дела",))
+    spec, _ = _draw("spectrum", lines=("Привет мир как дела",))
+    row = int(np.flatnonzero((black == ord("П")).any(axis=1))[0])
+    inside = slice(int(np.flatnonzero(black[row] != SPACE)[0]), int(np.flatnonzero(black[row] != SPACE)[-1]))
+    between = (black[row, inside] == SPACE) & (spec[row, inside] == SHADE)
+    assert between.any(), "the gaps between words should show the bars"
+
+
+def test_messages_have_no_backdrop():
+    out = lyric_line.lyric_line(ctx_for(lyrics.LyricsView("off", None), backdrop="spectrum"))
+    assert not (out[0] == SHADE).any()
+
+
+def test_the_backdrop_stays_on_the_screen_at_every_size():
+    for w, h in ((20, 6), (24, 8), (40, 12), (80, 24), (200, 60), (400, 100)):
+        codes, cidx = _draw("spectrum", w=w, h=h)
+        assert codes.shape == (h, w) == cidx.shape
+
+
+def test_the_widget_hands_the_setting_to_the_mode(tmp_path):
+    seen: list[str] = []
+    real = get_mode("Now Line")
+    original = real.fn
+
+    def spy(ctx):
+        seen.append(ctx.backdrop)
+        return original(ctx)
+
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(now_line_backdrop="spectrum", fps=15), config_dir=tmp_path)
+        async with app.run_test(size=(80, 24)) as pilot:
+            app.viz.set_mode("Now Line")
+            await pilot.pause(0.5)
+            app._set_now_line_backdrop("black")
+            await pilot.pause(0.5)
+
+    object.__setattr__(real, "fn", spy)          # the registered mode is frozen
+    try:
+        asyncio.run(run())
+    finally:
+        object.__setattr__(real, "fn", original)
+    assert "spectrum" in seen and "black" in seen

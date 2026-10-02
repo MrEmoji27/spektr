@@ -70,7 +70,9 @@ the system to say what is playing, so it works on Windows and Linux.
 
 **Now Line** uses the same lookup and the same setting. It draws only the line being
 sung, as big as the screen lets it be: block letters if the line fits, smaller block
-letters if not, plain type if nothing else fits.
+letters if not, plain type if nothing else fits. A setting in `c`, **now line backdrop**,
+chooses what is behind the words: plain black (the default), or faint bars that move
+with the music.
 
 **Other languages.** Lookup works for any language, and now so does drawing for most
 of the ones people sing in:
@@ -163,6 +165,11 @@ The README now shows the install with `pipx`, `uv` and `pip`.
 
 A new timing called **on the bar**: a switch waits for the next bar to start.
 Shuffle also no longer overwrites the mode and theme you saved.
+
+New key: **Ctrl+S** shuffles right now. One press, one step: the next mode, and the theme
+too if your shuffle scope says so. It works whether shuffle is on or off, and it does not
+change that setting or what you saved. Some terminals keep Ctrl+S for themselves; if yours
+does, `s` turns shuffle on instead.
 
 ### The package is `spektr_audio` now
 
