@@ -65,8 +65,11 @@ for the first. `WT_PROFILE_ID` counts like `WT_SESSION`. The old-console font
 check only runs when the terminal is judged classic, so it goes away with the
 false alarm. The class is shown as the **console host** line in the report.
 
-Not yet confirmed on a real Windows Terminal: the class value. The tests stub
-it. If `--doctor` shows a different class there, change `PSEUDO_HOST`.
+Confirmed 2026-10-02 on the maintainer's Windows Terminal: `--doctor` showed
+`PseudoConsoleWindow` as the console host. That run had `WT_SESSION` set, so the
+direct-launch path (no variable) is covered by the tests, which stub the class,
+and by the same class value, not by a separate run. If another terminal shows a
+different class, change `PSEUDO_HOST`.
 
 ## The code page check
 
