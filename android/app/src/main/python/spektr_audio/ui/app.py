@@ -16,6 +16,7 @@ from .. import __version__, config, lyrics, nowplaying
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
+from . import banner
 from .barcue import BarCue
 from .pickers import (
     ColourPicker,
@@ -176,6 +177,23 @@ class Spektr(App):
     Picker #hint, SettingsPanel #hint, NamePrompt #hint, HelpPanel #hint {
         color: $text-muted;
     }
+    /* Banners are Textual toasts. Same surface, same left bar, same bold title
+       and muted body as the panels; the bar keeps its severity colour. Width
+       matches the panels, and gives way on a narrow terminal. */
+    Toast {
+        width: 48;
+        max-width: 90%;
+        margin-top: 1;
+        padding: 0 1;
+        background: $surface;
+        color: $text-muted;
+    }
+    Toast.-information { border-left: tall $accent; }
+    Toast.-warning { border-left: tall $warning; }
+    Toast.-error { border-left: tall $error; }
+    Toast.-information .toast--title { color: $accent; }
+    Toast.-warning .toast--title { color: $text-warning; }
+    Toast.-error .toast--title { color: $text-error; }
     """
 
     TITLE = "spektr"
@@ -266,11 +284,10 @@ class Spektr(App):
             self.set_timer(2.0, self._show_startup_notes)
 
     def _show_startup_notes(self) -> None:
-        self.notify(
-            "\n\n".join(self._startup_notes)
-            + "\n\nspektr --doctor explains more, and the guide: github.com/MrEmoji27/"
-            "spektr/blob/main/docs/debugging.md. Turn this check off in settings.",
-            title="this terminal", severity="warning", timeout=12,
+        banner.show(
+            self, "this terminal", banner.note_rows(self._startup_notes),
+            hint=f"{banner.GUIDE_HINT}\nturn off: settings, check on start",
+            severity="warning", timeout=12,
         )
 
     def _display(self, screen, renderable) -> None:
@@ -296,11 +313,8 @@ class Spektr(App):
 
     def _mode_disabled(self, name: str, message: str) -> None:
         """A mode failed repeatedly and was quarantined."""
-        self.notify(
-            f"{message}\nrun: spektr plugins doctor",
-            severity="error",
-            timeout=8,
-        )
+        banner.show(self, "mode stopped", [(name, message)], hint="spektr plugins doctor",
+                    severity="error", timeout=8)
 
     def on_unmount(self) -> None:
         self._write_settings()
@@ -822,7 +836,8 @@ class Spektr(App):
         else:
             severity = "warning"
 
-        self.notify(f"{status}\n{viz.level}", severity=severity, timeout=7)
+        title, pairs = banner.status_banner(status)
+        banner.show(self, title, pairs + viz.level_rows, severity=severity, timeout=7)
 
     async def _poll_now_playing(self) -> None:
         track = await nowplaying.current()
