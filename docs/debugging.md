@@ -64,6 +64,13 @@ make it the default for everything, open Windows Terminal, Settings, Startup,
 On macOS and Linux, any modern terminal works: iTerm2, WezTerm, Ghostty, kitty,
 Alacritty, GNOME Terminal, Konsole.
 
+**Told you have the old window, but you are in Windows Terminal?** That was a
+bug. Opening `spektr.exe` straight from Start or Run left the check blind to
+Windows Terminal. It is fixed. `spektr --doctor` prints a **console host** line.
+`PseudoConsoleWindow` means a modern terminal. `ConsoleWindowClass` means the
+old window. If the line says the first and the warning still shows, open an
+issue and paste the line.
+
 ## Output encoding
 
 **What it is.** How Python turns the characters spektr draws into bytes for the

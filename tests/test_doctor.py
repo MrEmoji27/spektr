@@ -39,6 +39,39 @@ def test_a_good_windows_terminal_passes():
     assert got["colour"].status == doctor.OK and "font" not in got
 
 
+def test_windows_terminal_launched_directly_is_not_called_the_old_console():
+    # spektr.exe opened straight from Start or Run: Windows hands the window to
+    # Windows Terminal, and WT_SESSION is not set in the process. The console
+    # host's window class says what really draws it.
+    con = {"codepage": 437, "vt": True, "font": "Consolas", "host": "PseudoConsoleWindow"}
+    got = _by_name(doctor.collect(env=CONHOST, system="Windows", audio=False, console=con))
+    assert got["terminal"].value.startswith("Windows Terminal")
+    assert got["terminal"].status == doctor.OK and not got["terminal"].advice
+    assert got["colour"].status == doctor.OK
+    assert "font" not in got
+    assert not [c for c in doctor.problems(list(got.values()))
+                if c.area in ("console", "terminal") and c.name in ("terminal", "colour", "font")]
+
+
+def test_the_real_old_console_is_still_named_by_its_window_class():
+    con = {"codepage": 437, "vt": True, "font": "Consolas", "host": "ConsoleWindowClass"}
+    got = _by_name(doctor.collect(env=CONHOST, system="Windows", audio=False, console=con))
+    assert got["terminal"].value.startswith("classic console")
+    assert got["font"].status == doctor.WARN
+
+
+def test_the_console_host_is_shown_in_the_report():
+    con = {"codepage": 65001, "vt": True, "font": None, "host": "PseudoConsoleWindow"}
+    got = _by_name(doctor.collect(env=CONHOST, system="Windows", audio=False, console=con))
+    assert got["console host"].value == "PseudoConsoleWindow"
+
+
+def test_a_windows_terminal_profile_variable_is_enough():
+    got = _by_name(doctor.collect(env={"WT_PROFILE_ID": "{x}"}, system="Windows", audio=False,
+                                  console={"codepage": 65001, "vt": True, "font": None}))
+    assert got["terminal"].value == "Windows Terminal"
+
+
 def test_apple_terminal_is_warned_about_colour():
     checks = doctor.collect(env={"TERM_PROGRAM": "Apple_Terminal", "LANG": "en_US.UTF-8"},
                             system="Darwin", audio=False)

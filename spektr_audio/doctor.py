@@ -20,7 +20,8 @@ SECTION = {"terminal": "terminal", "output encoding": "output-encoding",
            "colour": "colour", "locale": "locale", "size": "size",
            "output is a terminal": "output-is-a-terminal", "listens to": "listens-to",
            "now playing": "now-playing"}
-GOOD_FONTS = ("cascadia", "jetbrains", "fira", "hack", "iosevka", "dejavu", "noto", "nerd")
+PSEUDO_HOST = "PseudoConsoleWindow"
+GOOD_FONTS =("cascadia", "jetbrains", "fira", "hack", "iosevka", "dejavu", "noto", "nerd")
 
 
 @dataclass
@@ -43,7 +44,12 @@ def _windows_console() -> dict:
     from ctypes import wintypes
 
     k32 = ctypes.windll.kernel32
-    out = {"codepage": k32.GetConsoleOutputCP(), "vt": None, "font": None}
+    out = {"codepage": k32.GetConsoleOutputCP(), "vt": None, "font": None, "host": None}
+    hwnd = k32.GetConsoleWindow()
+    if hwnd:
+        name = ctypes.create_unicode_buffer(64)
+        if ctypes.windll.user32.GetClassNameW(hwnd, name, 64):
+            out["host"] = name.value
     handle = k32.GetStdHandle(-11)
     mode = wintypes.DWORD()
     if k32.GetConsoleMode(handle, ctypes.byref(mode)):
@@ -64,8 +70,8 @@ def _windows_console() -> dict:
     return out
 
 
-def terminal_name(env: dict, system: str) -> str:
-    if env.get("WT_SESSION"):
+def terminal_name(env: dict, system: str, host: str | None = None) -> str:
+    if env.get("WT_SESSION") or env.get("WT_PROFILE_ID"):
         return "Windows Terminal"
     program = env.get("TERM_PROGRAM", "")
     if program:
@@ -77,6 +83,8 @@ def terminal_name(env: dict, system: str) -> str:
         if env.get(var):
             return name
     if system == "Windows":
+        if host == PSEUDO_HOST:
+            return "Windows Terminal or similar"
         return "classic console window (conhost)"
     return env.get("TERM", "unknown")
 
@@ -93,8 +101,9 @@ def shell_name(env: dict, system: str) -> str:
 
 
 def colour_support(env: dict, term: str) -> tuple[str, str, str]:
-    if env.get("COLORTERM", "").lower() in ("truecolor", "24bit") or term in (
-            "Windows Terminal", "VS Code", "iTerm2", "kitty", "WezTerm", "Alacritty", "Ghostty"):
+    if env.get("COLORTERM", "").lower() in ("truecolor", "24bit") or term.startswith(
+            "Windows Terminal") or term in (
+            "VS Code", "iTerm2", "kitty", "WezTerm", "Alacritty", "Ghostty"):
         return "24-bit", OK, ""
     if term == "Apple Terminal":
         return "256 colours", WARN, ("Apple Terminal has no 24-bit colour, so themes look off. Fix: use "
@@ -123,7 +132,16 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     add(Check("system", "os", f"{platform.system()} {platform.release()} ({platform.version()})"))
     add(Check("system", "machine", platform.machine()))
 
-    term = terminal_name(env, system)
+    console_note = None
+    if system == "Windows" and console is None:
+        try:
+            console = _windows_console()
+        except Exception as exc:  # noqa: BLE001
+            console = {}
+            console_note = Check("console", "console api", f"unavailable: {exc}", INFO)
+    host = (console or {}).get("host")
+
+    term = terminal_name(env, system, host)
     status, advice = OK, ""
     if term.startswith("classic console"):
         status = WARN
@@ -156,11 +174,11 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     add(Check("terminal", "colour", colour, status, advice))
 
     if system == "Windows":
-        try:
-            console = _windows_console() if console is None else console
-        except Exception as exc:  # noqa: BLE001
-            console = {}
-            add(Check("console", "console api", f"unavailable: {exc}", INFO))
+        console = console or {}
+        if console_note:
+            add(console_note)
+        if host:
+            add(Check("console", "console host", host))
         cp = console.get("codepage")
         if cp is not None:
             legacy = bool(env.get("PYTHONLEGACYWINDOWSSTDIO"))

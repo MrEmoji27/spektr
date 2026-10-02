@@ -103,6 +103,10 @@ spektr runs the quick half of that check before it starts and warns you
 first. Turn it off in settings (**check on start**) or skip it once with
 `--no-check`.
 
+The pop-up notes (that check, the audio status, a mode that stopped) look like the
+panels now: same surface and bar, a tag column, and a dim line saying where to read
+more.
+
 ### Installing stops failing
 
 - **The 0.6.0 Windows installer failed on every PC** with
@@ -188,6 +192,9 @@ moved with it.
   and says so.
 - **The doctor cried wolf about code page 437** on a normal Windows Terminal, where it
   does not matter. It only warns when it really does.
+- **The doctor called Windows Terminal "the old console window"** when `spektr.exe` was
+  opened straight from Start or Run, and told you to change a font that was fine. It now
+  asks Windows which window draws the screen.
 - **A lyrics lookup could be cut off partway**, and an enormous answer could have been
   read whole. It is held until it finishes and capped at 2 MB.
 - **The 0.6.0 Android app could not be updated over the 0.5.0 one**, because the new

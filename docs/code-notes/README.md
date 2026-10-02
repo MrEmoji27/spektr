@@ -92,3 +92,4 @@ where the note sat when it was moved.
 | [`spektr_audio/ui/barcue.py`](spektr_audio/ui/barcue.md) | new |
 | [`spektr_audio/audio/tempo.py`](spektr_audio/audio/tempo.md) | new |
 | [`spektr_audio/doctor.py`](spektr_audio/doctor.md) | new |
+| [`spektr_audio/ui/banner.py`](spektr_audio/ui/banner.md) | new |

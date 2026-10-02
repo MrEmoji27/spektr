@@ -48,6 +48,26 @@ Each advice line says what is wrong on this machine, what the user will see,
 and the exact fix (for example the code page's name, `chcp 65001`, the
 "Use legacy console" box, the font to pick).
 
+## Which window draws the screen (2026-10-02)
+
+`WT_SESSION` alone was the test for Windows Terminal, and a screenshot from the
+maintainer's machine showed it wrong: `spektr.exe` opened straight from Start
+or Run, in a window that was plainly Windows Terminal, got the "old console
+window" note and a font note. Windows hands such a console to Windows Terminal
+and the child process does not get `WT_SESSION`. The font it reports there
+(`GetCurrentConsoleFontEx`) is a stand-in, Consolas, not the real one.
+
+Now `_windows_console()` also reads the class of `GetConsoleWindow()`:
+`PseudoConsoleWindow` is a pseudo-console (ConPTY) host, which is Windows
+Terminal or something like it; `ConsoleWindowClass` is the real old console.
+`terminal_name()` takes it as `host` and answers "Windows Terminal or similar"
+for the first. `WT_PROFILE_ID` counts like `WT_SESSION`. The old-console font
+check only runs when the terminal is judged classic, so it goes away with the
+false alarm. The class is shown as the **console host** line in the report.
+
+Not yet confirmed on a real Windows Terminal: the class value. The tests stub
+it. If `--doctor` shows a different class there, change `PSEUDO_HOST`.
+
 ## The code page check
 
 Code page 437 is not a problem by itself. Textual writes through Python's

@@ -197,6 +197,14 @@ class AudioVisualizer(Widget):
         )
 
     @property
+    def level_rows(self) -> list[tuple[str, str]]:
+        """``level`` as banner rows."""
+        from .banner import level_rows
+
+        f = self.analyser.frame
+        return level_rows(f.rms, self.analyser.gate, f.silent, f.confidence)
+
+    @property
     def mode_names(self) -> list[str]:
         """Every mode the picker, the cycle keys and shuffle offer."""
         pool = mode_registry.MODES if self.show_fine else mode_registry.listed()

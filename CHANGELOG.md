@@ -70,7 +70,17 @@ still show as `?`: that is next. Desktop only.
 what works on it, and what to do about what does not, and every problem links
 to its section of the new `docs/debugging.md`. spektr runs the quick half of
 that check before it starts and warns you first; turn it off in settings
-(**check on start**) or with `--no-check`.
+(**check on start**) or with `--no-check`. The doctor used to call Windows
+Terminal "the old console window" when `spektr.exe` was opened straight from
+Start or Run, because Windows does not set `WT_SESSION` for a window it hands
+to Windows Terminal that way. It now asks the console which window class draws
+it (`--doctor` prints it as **console host**), and no longer warns about the
+font in that case.
+
+**Banners.** The pop-up notes (the startup check, the audio status, a mode that
+stopped) now look like the panels: the same surface and left bar, a bold title,
+a tag column with the text hanging under it, and a dim line at the end for
+where to read more. Short ones (`mode — Bars`) stay one line.
 
 **Installing.** The 0.6.0 Windows installer stopped on every PC with
 `IPersistFile::Save failed; code 0x8007007B`: a Start Menu shortcut had a `?`
