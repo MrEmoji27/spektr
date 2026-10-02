@@ -45,7 +45,7 @@ and breathes with the music in between. It used to sit still for four frames in 
 |---|---|
 | **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris pieces and stack up |
 | **Tetris** | a Tetris board that plays itself: each piece falls into view and lands on a beat, kicks and snares choose the shape, and four lines at once sweep away in sparks |
-| **Tetris Wide** | the same Tetris stretched to fill the window: wide blocks that slide smoothly, one piece on every beat |
+| **Tetris Wide** | four Tetris boards side by side, each its own game, landing on different parts of the beat, with one spectrum meter across the walls |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 | **Now Line** | only the line being sung, as big as fits, in block letters that rise into place and light as it is sung |
 

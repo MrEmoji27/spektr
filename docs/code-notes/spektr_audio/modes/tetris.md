@@ -86,11 +86,12 @@ Planning is 1 ms, once a beat.
 
 ## Shared with Tetris Wide
 
-[Tetris Wide](tetris_wide.md) is this same mode with a different shape. `draw(ctx, key,
-wide)` is the whole mode; `tetris` calls it with `wide=False`. `_geometry(w, h, wide)`
-is the only place the two differ in size, and `_pose(p, smooth)` the only place in how
-a piece moves. The classic mode draws exactly what it drew before: the goldens did not
-move.
+[Tetris Wide](tetris_wide.md) is four of these boards in a row, so this file holds the pieces
+both use. `draw` is the classic mode: it calls `_board_body` (the stack, the ghost and the
+falling piece as text), `_place` (put it on the screen, nudged on a landing), `_meter` (a wall)
+and `_sparks_on`. `draw_bank` calls the same four for each board. `_state(rows, seed, clock)`
+takes a seed and a starting clock so each board is its own game. The classic mode draws exactly
+what it drew before the split: the goldens did not move.
 
 ## Not done
 

@@ -1,4 +1,4 @@
-"""Tetris Wide: the Tetris board stretched across the whole window."""
+"""Tetris Wide: four Tetris boards side by side, each its own game."""
 from __future__ import annotations
 
 from . import Ctx, mode
@@ -6,7 +6,7 @@ from . import tetris as T
 
 
 @mode("Tetris Wide", group="wild", after="Tetris",
-      blurb="the Tetris board stretched to fill the window: wide blocks, a piece on every beat")
+      blurb="four Tetris boards side by side, each its own game, landing on different parts of the beat")
 def tetris_wide(ctx: Ctx):
-    """The same self-playing board as Tetris, its cells stretched to fill the width."""
-    return T.draw(ctx, "tetris_wide", True)
+    """Four self-playing boards in a row, a spectrum meter between them."""
+    return T.draw_bank(ctx, "tetris_wide")

@@ -1,41 +1,53 @@
 # `spektr_audio/modes/tetris_wide.py`
 
 Written for this project, not moved out of code (see [the index](../../README.md)).
-Added 2026-10-02 (stage 2 of the Tetris plan), and redone the same day.
+Added 2026-10-02 (stage 2 of the Tetris plan), and redone twice the same day.
 
 ## What it is
 
-The [Tetris](tetris.md) board stretched across the window. It is the same game: ten
-columns, twenty rows, one piece on every beat, the same player, the same effects. The
-only change is the shape of a cell. In Tetris a cell is square in characters (`2*ch`
-wide, `ch` tall). Here it keeps the same height and grows to `(w - 4) // 10` wide. On a
-188x50 terminal that is 18 characters, against 4: the board goes from 44 columns to 182,
-four and a half times wider. On 120x30 a cell is 11 wide against 2.
+Four [Tetris](tetris.md) boards side by side, merged into one mode: four separate games, each
+the size and look of the classic board, sharing one floor and one set of walls. On a 188x50
+terminal they take 165 of 188 columns. `tetris_wide.py` is one line of code,
+`tetris.draw_bank(ctx, "tetris_wide")`; everything else is in `tetris.py`.
 
-`tetris_wide.py` is one line of code: `tetris.draw(ctx, "tetris_wide", True)`.
+`_bank_geometry(w, h)` gives the layout. The number of boards is the most that fit at the
+smallest cell, up to four (`_BANK`): 4 from 85 columns, 3 from 64, 2 from 43, 1 from 22. The
+cell height is the classic one. The cell width is the classic one too, or up to half again as
+wide (`3 * ch`) when there is width to spare, so a 150-column window is not mostly empty.
 
-## What changes besides the width
+## Four different games
 
-- **The slide is in characters.** In Tetris a piece slides sideways a whole column at
-  a time. With cells 18 wide that would jump 18 characters, so `_pose(p, smooth)`
-  keeps the left edge as a fraction, and `_piece_layer` places each cell at
-  `round((left + dc) * cw)`. The cells of one piece stay a whole `cw` apart, and a piece
-  comes to rest exactly on its column. Tetris keeps the whole-column slide.
-- **The height does not change.** The cell height is `h // 20`, the same as in Tetris,
-  so the board is as tall as it was. On a tall, narrow window the wide mode is the
-  same size as Tetris, because the cell cannot be narrower than a square.
-- Bevel, sweep, sparks and the game-over drain run on the stretched cells unchanged. The
-  bevel is one character on each side of a cell, so a big cell is mostly flat colour.
+- **Own seed.** `_SEED + 11 * i`, so each board has its own piece sequence. Each board also
+  reads the drums at its own moment, so which pieces the kicks and snares choose differs too.
+- **Own part of the beat.** Board `i` runs the classic `_step` on a beat phase shifted by
+  `_OFFSETS[i]` (0, 0.5, 0.25, 0.75 of a beat), so its pieces lock there: on the beat, half a
+  beat after it, and a quarter either side. With no tempo, the shift is a different starting
+  point on the 0.6 s timer. The landings ripple across the screen.
+- **Own everything else.** A board's stack, sweep, sparks and game-over drain are its own: one
+  board filling up and draining does not stop the others (a test checks it).
+
+## Shared frame
+
+- **Walls** are one spectrum meter, `n + 1` walls for `n` boards: each lights from the floor
+  with a slice of the spectrum, bass on the left to treble on the right
+  (`edges = (arange(n + 2) / (n + 1)) ** 1.7`, a curve so the bass does not take half the
+  bands).
+- **One floor** runs under every board, with a `┻` foot under each inner wall and `┗` `┛` at
+  the ends.
+- Sparks of every board are drawn last, so they fly over the walls.
+
+Cost at 188x50: about 1.6 ms a frame on average, about 3.3 ms at the 99th percentile. At
+400x100 about 2.1 ms.
 
 ## History
 
-The first wide mode (commit `1f53211`) was a different idea: a board 46 columns wide with
-several small pieces in the air, landing on the groove. It was tried and judged a miss.
-The groove idea (learn which drum plays on which half-beat of the bar, and land pieces
-there a bar later) is in that commit if it is ever wanted again.
+Commit `1f53211` was a different idea: one 46-column board with several small pieces in the
+air, landing on the groove (it learned which drum plays on which half-beat of the bar). The
+user called it a miss. Commit `5ea2fc0` was the classic board stretched four and a half times
+wider: also not what was meant. This is the third, and it is what was meant: four games merged.
+The groove code is in `1f53211` if it is ever wanted.
 
 ## Not done
 
-The cell is wider than it is tall, about 4.5 to 1 on a big terminal, so the blocks look
-like flat bars. If that is too much, cap the cell width (and leave margins), or let the
-board grow to more than ten columns.
+The four boards do not talk to each other. A clear on one board could send rows to the next, as
+in a two-player game, but nobody asked for it.

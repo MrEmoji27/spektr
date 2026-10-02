@@ -42,11 +42,12 @@ as the first version did. Cells are bevelled, the walls are bass and treble mete
 and when the board fills it greys, wipes away and waits before starting again.
 Desktop only for now.
 
-**Tetris Wide.** The same self-playing Tetris, stretched to fill the whole window as its own
-mode: the board is still ten across and twenty high, but each cell grows to fit the width,
-four or five times wider than in Tetris on a big terminal, so the blocks are wide and the
-game fills the screen. The pieces slide sideways a character at a time instead of jumping
-a whole cell. Desktop only for now.
+**Tetris Wide.** Four Tetris boards side by side, each its own game, as one mode that fills a
+wide window. Every board is the size and look of Tetris, with its own piece sequence, and they
+lock their pieces on different parts of the beat, on it, half a beat after it and a quarter
+either side, so the landings ripple across the screen. The walls between them are one spectrum
+meter, bass on the left to treble on the right, over a single floor. A narrower window gets
+three boards, or two, or one. Desktop only for now.
 
 **Lyrics.** A new mode that shows the words of the song the way the streaming
 apps do: a list that scrolls, the line being sung bright and lit as far as the
