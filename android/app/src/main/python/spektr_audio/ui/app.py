@@ -246,6 +246,7 @@ class Spektr(App):
         self._cue_poll = None
         self._shuffle_count = 0
         self._shuffle_next: str | None = None
+        self._np_warned = False
         self._loadouts = loadouts_module.load(config_dir)
         self._capture_status = self.SUB_TITLE
         self._now_playing: str | None = None
@@ -858,6 +859,14 @@ class Spektr(App):
 
     async def _poll_now_playing(self) -> None:
         track = await nowplaying.current()
+        if track is None and nowplaying.stuck() and not self._np_warned:
+            self._np_warned = True
+            banner.show(
+                self, "song titles",
+                [("system", "Windows is not answering when spektr asks what song is playing, so there "
+                            "is no title for Lyrics or shuffle by song. Restarting the PC usually clears it.")],
+                hint="spektr --doctor · docs/debugging.md#now-playing", severity="warning", timeout=14,
+            )
         current = str(track) if track else None
         previous = self._shuffle_track
         self._now_playing = current

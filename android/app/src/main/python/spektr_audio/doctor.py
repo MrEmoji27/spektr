@@ -214,12 +214,32 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
         else:
             add(Check("audio", "listens to", "nothing found", BAD,
                       (notes[0] + ". " if notes else "") + "Fix: run spektr --diagnose to see which source carries sound."))
-        from .platform import nowplaying
-        np_ok = nowplaying.available()
-        add(Check("audio", "now playing", "available" if np_ok else "not available",
-                  OK if np_ok else INFO,
-                  "" if np_ok else "Song titles and shuffle by song need it; everything else works. Nothing to fix."))
+        add(_now_playing())
     return checks
+
+
+def _now_playing() -> Check:
+    """Ask the system what is playing, for real: being installed is not being answered."""
+    from .platform import nowplaying
+
+    got = nowplaying.probe()
+    if got.state == "ok":
+        return Check("audio", "now playing", f"answers: {got.track}", OK)
+    if got.state == "idle":
+        return Check("audio", "now playing", "answers, nothing is playing right now", OK)
+    if got.state == "hung":
+        windows = platform.system() == "Windows"
+        secs = f"{nowplaying.POLL_TIMEOUT_S:.0f}"
+        return Check("audio", "now playing", f"installed, but {'Windows' if windows else 'the system'} does not answer", WARN,
+                     f"The {'Windows' if windows else 'system'} media service did not reply in {secs} seconds, so spektr "
+                     "cannot see song titles: no title at the top, no Lyrics, no shuffle by song. Everything else "
+                     "works. Fix: restart the PC, or sign out and back in; the media service can get stuck. "
+                     "Windows Update has fixed it for some people.")
+    if got.state == "error":
+        return Check("audio", "now playing", "failed", INFO,
+                     f"The system answered with an error ({got.detail}). Song titles are off; everything else works.")
+    return Check("audio", "now playing", "not available", INFO,
+                 "Song titles and shuffle by song need it; everything else works. Nothing to fix.")
 
 
 def link(c: Check) -> str:
