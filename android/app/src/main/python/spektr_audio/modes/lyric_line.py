@@ -7,6 +7,7 @@ import unicodedata
 import numpy as np
 
 from .. import lyrictext as LT
+from ..analysis import resample_bands
 from ..render import SPACE
 from . import Ctx, empty, mode
 from .lyrics import _DOT, _MESSAGES, _MIN_H, _MIN_W, _gain, _put, _say, _undrawable, safe_text, wrap
@@ -32,6 +33,10 @@ _RISE_PIXELS = 3
 
 #: The very first line is simply there.
 _SETTLED_S = 10.0
+
+#: The spectrum backdrop: a light shade, in the dimmest part of the ramp, so it never fights the words.
+_BACKDROP_GLYPH = "░"
+_BACKDROP_LOW, _BACKDROP_RANGE, _BACKDROP_TOP = 0.10, 0.22, 0.34
 
 _GLYPHS = {
     "A": (".#.", "#.#", "###", "#.#", "#.#"),
@@ -159,6 +164,26 @@ def _dots(ctx: Ctx, codes, cidx, row: int, fill: float, gain: float) -> None:
         _put(codes, cidx, row, start + 2 * j, _DOT, ctx.ramp(np.array([min(1.0, lit * gain)])))
 
 
+def _backdrop(ctx: Ctx, codes, cidx) -> None:
+    """Faint bars that move with the music, in the cells the words left empty."""
+    w, h = ctx.w, ctx.h
+    step = 3 if w >= 90 else 2
+    n = max(4, w // step)
+    levels = np.clip(resample_bands(ctx.bands, n) * 1.4, 0.0, 1.0)
+    tall = np.rint(levels * (h - 1)).astype(int)
+    x = np.arange(w)
+    bar = np.minimum(x // step, n - 1)
+    solid = (x % step) < step - 1
+    rows = np.arange(h)[:, None]
+    lit = (rows >= (h - tall[bar])[None, :]) & solid[None, :] & (codes == SPACE)
+    depth = (h - np.arange(h)) / max(1, h)
+    pos = np.clip(_BACKDROP_LOW + _BACKDROP_RANGE * depth * (0.7 + 0.5 * float(ctx.pulse)),
+                  0.0, _BACKDROP_TOP).astype(np.float32)
+    colours = np.asarray(ctx.ramp(pos), dtype=np.int32)
+    codes[lit] = ord(_BACKDROP_GLYPH)
+    cidx[lit] = np.broadcast_to(colours[:, None], lit.shape)[lit]
+
+
 def _big(ctx, codes, cidx, scale, rows, progress, synced, age, gain) -> None:
     """The line in the pixel font, centred, the sung part lit."""
     w, h = ctx.w, ctx.h
@@ -265,6 +290,8 @@ def lyric_line(ctx: Ctx):
         else:
             _plain(ctx, codes, cidx, text, progress, synced, age, gain)
 
+    if ctx.backdrop == "spectrum":
+        _backdrop(ctx, codes, cidx)
     if playing is False and h >= 8:
         tag = "II paused"
         _put(codes, cidx, h - 1, max(0, (w - len(tag)) // 2), tag,
