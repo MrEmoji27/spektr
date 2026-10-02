@@ -64,6 +64,12 @@ make it the default for everything, open Windows Terminal, Settings, Startup,
 On macOS and Linux, any modern terminal works: iTerm2, WezTerm, Ghostty, kitty,
 Alacritty, GNOME Terminal, Konsole.
 
+**A dark strip down the right edge, outside the picture?** That is Windows
+Terminal's scrollbar gutter. spektr has nothing to scroll, and no escape code
+can hide it, so only the terminal can. Settings, your profile, Appearance,
+**Scrollbar visibility**, **Hidden**. Or add `"scrollbarState": "hidden"` to
+`profiles.defaults` in `settings.json`.
+
 **Told you have the old window, but you are in Windows Terminal?** That was a
 bug. Opening `spektr.exe` straight from Start or Run left the check blind to
 Windows Terminal. It is fixed. `spektr --doctor` prints a **console host** line.
