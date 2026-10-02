@@ -80,3 +80,12 @@ Windows Terminal, found on the maintainer's own machine on 2026-09-29. The
 check is now `INFO` for any non-UTF-8 page, and `WARN` only when
 `PYTHONLEGACYWINDOWSSTDIO` is set, the one switch that makes Python use the
 code page again.
+
+## The now-playing line asks for real (2026-10-03)
+
+It used to print "available" when the library imported, which said OK on a laptop where the Windows
+media service never answered. `_now_playing` calls `nowplaying.probe()` (a thread, three seconds,
+see `platform/windows.md`) and reports `ok` (with the track), `idle` (answers, nothing playing),
+`hung` (a warning with a Fix: restart, sign out, Windows Update), `error`, or the old "not available"
+for a system without the library. Only `--doctor` does this; the check before every start does not,
+so starting spektr never waits three seconds for it.

@@ -102,6 +102,14 @@ version of the same recording (about the same length, so the timing still fits) 
 because lyrics a person spelled beat ones a rule spelled. The same server, the same two strings
 (cleaned), at most two requests.
 
+**Song titles on a PC where Windows does not answer.** On one laptop the Windows call that says what
+is playing never returned, and never gave up when cancelled either. spektr asked again every
+5 seconds (every second with Lyrics open), so each ask left a stuck task behind, and nothing
+said why there was no song name. Now an ask that runs out of time is set aside and no new one
+starts until it ends. `spektr --doctor` asks for real (it used to say "available" because the
+library was installed) and says "installed, but Windows does not answer" with what to try, and
+the app says so once in a banner.
+
 **Locket Beat** sends its rings out about a quarter slower.
 
 **When something looks wrong.** `spektr --doctor` says what this machine is,

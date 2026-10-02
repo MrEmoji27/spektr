@@ -232,6 +232,14 @@ changes.
 your player does not publish them. Everything else works. On Linux, use a player
 that supports MPRIS (most do).
 
+**Windows does not answer.** `spektr --doctor` asks for real, and says "installed, but
+Windows does not answer" if the media service takes more than three seconds. The same
+thing shows once, as a banner, when spektr is running. It is Windows, not spektr: the
+call spektr uses to ask what is playing never returns, whatever program makes it,
+PowerShell included. Restart the PC, or sign out and back in. If it keeps happening, run
+Windows Update. Until it answers, spektr keeps asking quietly, one ask at a time, so it
+costs nothing.
+
 ## Lyrics
 
 **What it is.** The Lyrics mode draws the words of the song. There are none

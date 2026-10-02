@@ -222,6 +222,10 @@ moved with it.
 - **`spektr --doctor --save` crashed** in a folder it could not write to, such as an
   administrator prompt in `C:\Windows\System32`. It saves to your home folder instead,
   and says so.
+- **Song titles never showed on a PC where Windows's media service does not answer**, and nothing
+  said why. The ask is set aside after three seconds and not repeated until it ends (it used to
+  leave a stuck task behind on every poll), `spektr --doctor` really asks and says so, and the app
+  says so once. The fix for the PC itself is a restart; see the debugging guide.
 - **The doctor cried wolf about code page 437** on a normal Windows Terminal, where it
   does not matter. It only warns when it really does.
 - **The doctor called Windows Terminal "the old console window"** when `spektr.exe` was
