@@ -10,7 +10,19 @@ from .. import lyrictext as LT
 from ..analysis import resample_bands
 from ..render import SPACE
 from . import Ctx, empty, mode
-from .lyrics import _DOT, _MESSAGES, _MIN_H, _MIN_W, _gain, _put, _say, _undrawable, safe_text, wrap
+from .lyrics import (
+    _DOT,
+    _MESSAGES,
+    _MIN_H,
+    _MIN_W,
+    _gain,
+    _latin,
+    _put,
+    _say,
+    _undrawable,
+    safe_text,
+    wrap,
+)
 
 #: Top half, bottom half, both halves: two pixel rows in one cell.
 _UPPER, _LOWER, _FULL = "▀", "▄", "█"
@@ -272,7 +284,7 @@ def lyric_line(ctx: Ctx):
 
     gain = _gain(ctx) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)
-    text = safe_text(lines[index]) if 0 <= index < len(lines) else ""
+    text = safe_text(lines[index], _latin(ctx)) if 0 <= index < len(lines) else ""
 
     if not text:
         fill = progress if index >= 0 else 0.0

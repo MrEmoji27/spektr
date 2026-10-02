@@ -7,6 +7,8 @@ from functools import lru_cache
 
 import numpy as np
 
+from . import romanise
+
 #: A wide character fills its own cell and this one, which a terminal draws as nothing.
 ZWSP = "​"
 
@@ -18,6 +20,7 @@ class Script(Enum):
     CYRILLIC = "cyrillic"
     GREEK = "greek"
     CJK = "cjk"
+    INDIC = "indic"
     OTHER = "other"
     NONE = "none"
 
@@ -25,7 +28,9 @@ class Script(Enum):
 _NAMED = {
     "LATIN": Script.LATIN, "CYRILLIC": Script.CYRILLIC, "GREEK": Script.GREEK,
     "CJK": Script.CJK, "HIRAGANA": Script.CJK, "KATAKANA": Script.CJK, "HANGUL": Script.CJK,
-    "BOPOMOFO": Script.CJK, "IDEOGRAPHIC": Script.CJK,
+    "BOPOMOFO": Script.CJK, "IDEOGRAPHIC": Script.CJK, "DEVANAGARI": Script.INDIC,
+    "BENGALI": Script.INDIC, "GURMUKHI": Script.INDIC, "GUJARATI": Script.INDIC, "ORIYA": Script.INDIC,
+    "TAMIL": Script.INDIC, "TELUGU": Script.INDIC, "KANNADA": Script.INDIC, "MALAYALAM": Script.INDIC,
 }
 
 
@@ -56,7 +61,10 @@ def classify(text: str) -> Script:
 
 
 def undrawable(lines) -> str | None:
-    """The message to show when most of the letters in ``lines`` are in a script spektr cannot draw."""
+    """The message to show when most of the letters in ``lines`` are in a script spektr cannot draw.
+
+    The Indian scripts do not count: they are written out in Latin letters (see :mod:`indic`).
+    """
     other = total = 0
     for line in lines or ():
         for ch in line:
@@ -82,15 +90,22 @@ def _tidy(ch: str) -> str:
     return ch
 
 
-def normalise(text: str) -> str:
+def normalise(text: str, latin: bool = False) -> str:
     """The text composed (NFC), with only characters that take one cell, or a wide one that takes two.
 
-    Control and bidi characters go, accents that did not compose go, runs of spaces become one
-    (an ideographic space is a space), wide symbols such as emoji go, and a letter in a script
-    spektr cannot draw becomes ``?``.
+    The Indian scripts become Latin letters (Hindi as Hinglish), always, because they cannot be drawn
+    as they are. With ``latin`` set, Russian, Greek, Korean and Japanese kana do too (see
+    :mod:`romanise`). Control and bidi characters go, accents that did not compose go, runs of spaces
+    become one (an ideographic space is a space), wide symbols such as emoji go, and a letter in a
+    script spektr cannot draw becomes ``?``.
     """
-    out = "".join(_tidy(ch) for ch in unicodedata.normalize("NFC", text or ""))
-    return " ".join(out.split())
+    return _normalise(text or "", bool(latin))
+
+
+@lru_cache(maxsize=4096)
+def _normalise(text: str, latin: bool) -> str:
+    text = romanise.to_latin(unicodedata.normalize("NFC", text), native=not latin)
+    return " ".join("".join(_tidy(ch) for ch in text).split())
 
 
 def width(text: str) -> int:

@@ -39,6 +39,9 @@ ECO_VERSION = 1
 ECO_FPS = 30
 ECO_BANDS = 12
 
+LYRICS_SCRIPTS = ("native", "latin")
+LYRICS_SCRIPT_DEFAULT = "native"
+
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"
 
@@ -71,6 +74,7 @@ class Settings:
     startup_check: bool = True
     lyrics_lookup: bool = False
     now_line_backdrop: str = NOW_LINE_BACKDROP_DEFAULT
+    lyrics_script: str = LYRICS_SCRIPT_DEFAULT
     loadout: list[str] = field(default_factory=list)
 
     def clamp(self) -> "Settings":
@@ -100,6 +104,8 @@ class Settings:
         # The only setting that leaves the machine, so junk must not turn it
         # on: a string, a number or null in a hand-edited file means off.
         self.lyrics_lookup = self.lyrics_lookup is True
+        if self.lyrics_script not in LYRICS_SCRIPTS:
+            self.lyrics_script = LYRICS_SCRIPT_DEFAULT
         if self.now_line_backdrop not in NOW_LINE_BACKDROPS:
             self.now_line_backdrop = NOW_LINE_BACKDROP_DEFAULT
         raw = self.loadout

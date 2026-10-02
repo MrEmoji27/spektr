@@ -57,6 +57,7 @@ class Ctx:
     key_uncertain: bool = False
     lyric: object | None = None
     backdrop: str = "black"
+    lyric_script: str = "native"
 
     @property
     def size(self) -> tuple[int, int]:

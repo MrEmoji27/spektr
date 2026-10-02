@@ -39,9 +39,17 @@ _MESSAGES = {
 }
 
 
-def safe_text(text: str) -> str:
-    """The text as the grid can draw it: composed, cleaned, wide characters kept (see ``lyrictext``)."""
-    return LT.normalise(text)
+def safe_text(text: str, latin: bool = False) -> str:
+    """The text as the grid can draw it: composed, cleaned, wide characters kept (see ``lyrictext``).
+
+    ``latin`` writes the scripts spektr can romanise in Latin letters (the Indian ones always are).
+    """
+    return LT.normalise(text, latin)
+
+
+def _latin(ctx: Ctx) -> bool:
+    """Whether the setting asks for Latin letters."""
+    return getattr(ctx, "lyric_script", "native") == "latin"
 
 
 def wrap(text: str, width: int, rows: int = _ROWS) -> list[str]:
@@ -93,14 +101,14 @@ def _label(ctx: Ctx, codes, cidx, track) -> None:
     """The song, dim, on the top row when there is room for it."""
     if ctx.h < _TRACK_ROW or not track:
         return
-    text = LT.clip(safe_text(str(track)), ctx.w - 2)
+    text = LT.clip(safe_text(str(track), _latin(ctx)), ctx.w - 2)
     _stamp(codes, cidx, 0, text, ctx.ramp(_fade(text, 0.16, 0.45)))
 
 
 def _say(ctx: Ctx, text: str, track=None) -> tuple:
     """A short sentence in plain words, centred, answering the beat."""
     codes, cidx = empty(ctx.w, ctx.h)
-    rows = wrap(safe_text(text), ctx.w - 2)
+    rows = wrap(safe_text(text, _latin(ctx)), ctx.w - 2)
     top = max(0, (ctx.h - len(rows)) // 2)
     for i, row in enumerate(rows):
         _stamp(codes, cidx, top + i, row, ctx.ramp(_fade(row, 0.28, 1.0, _gain(ctx))))
@@ -143,12 +151,12 @@ def _undrawable(st: dict, lines) -> str | None:
     return st["undrawable"]
 
 
-def _wrapped(st: dict, lines, width: int) -> list[list[str]]:
-    """Every line wrapped to the column, remembered while the words and width hold."""
-    key = (id(lines), len(lines), width)
+def _wrapped(st: dict, lines, width: int, latin: bool = False) -> list[list[str]]:
+    """Every line wrapped to the column, remembered while the words, width and script hold."""
+    key = (id(lines), len(lines), width, latin)
     if st.get("key") != key:
         st["key"] = key
-        st["rows"] = [wrap(safe_text(t), width) for t in lines]
+        st["rows"] = [wrap(safe_text(t, latin), width) for t in lines]
     return st["rows"]
 
 
@@ -195,7 +203,7 @@ def lyrics(ctx: Ctx):
 
     col_w = min(w - 6, _COL_MAX)
     left = (w - col_w) // 2
-    rows = _wrapped(st, lines, col_w)
+    rows = _wrapped(st, lines, col_w, _latin(ctx))
     off = _offsets(rows)
 
     target = float(max(index, 0))
@@ -259,7 +267,7 @@ def lyrics(ctx: Ctx):
                  ctx.ramp(np.array([min(1.0, lit * gain)])))
 
     if h >= _TRACK_ROW and track:
-        head = LT.clip(safe_text(str(track)), col_w - 12)
+        head = LT.clip(safe_text(str(track), _latin(ctx)), col_w - 12)
         _put(codes, cidx, 0, left, head, ctx.ramp(_fade(head, 0.20, 0.42)))
         if playing is False:
             tag = "II paused"

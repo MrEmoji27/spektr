@@ -8,19 +8,22 @@ app behind it still works.
 
 from __future__ import annotations
 
+import difflib
 import hashlib
 import json
 import re
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from . import __version__, config
+from . import __version__, config, lyrictext, romanise
 
 API = "https://lrclib.net/api/get"
+SEARCH = "https://lrclib.net/api/search"
 
 USER_AGENT = f"spektr/{__version__} (https://github.com/MrEmoji27/spektr)"
 
@@ -46,6 +49,7 @@ class Lyrics:
 
     lines: list[tuple[float, str]] = field(default_factory=list)
     synced: bool = False
+    duration: float = 0.0
 
     def __bool__(self) -> bool:
         return bool(self.lines)
@@ -113,28 +117,31 @@ def _from_payload(data) -> Lyrics | None:
     if isinstance(synced, str) and synced.strip():
         lines = parse_lrc(synced)
         if any(text for _when, text in lines):
-            return Lyrics(lines, True)
+            return Lyrics(lines, True, _length(data))
     plain = data.get("plainLyrics")
     if isinstance(plain, str) and plain.strip():
         lines = _plain(plain)
         if lines:
-            return Lyrics(lines, False)
+            return Lyrics(lines, False, _length(data))
     return None
 
 
-def _request(title: str, artist: str, timeout: float) -> tuple[Lyrics | None, bool]:
-    """Ask lrclib.net. Returns ``(answer, whether it is worth remembering)``.
+def _length(data: dict) -> float:
+    """How long the recording is, in seconds, or 0 when the answer does not say."""
+    try:
+        value = float(data.get("duration") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return value if value == value and value > 0.0 else 0.0
 
-    Only a 404 or a real "no lyrics for this song" is worth remembering: a
-    timeout or a refused connection is this machine's day, not the song's.
+
+def _call(url: str, timeout: float):
+    """GET ``url`` as JSON. Returns ``(answer, whether it is worth remembering)``.
+
+    Only a 404 or a real answer is worth remembering: a timeout or a refused
+    connection is this machine's day, not the song's.
     """
-    query = {"track_name": title}
-    if artist:
-        query["artist_name"] = artist
-    request = Request(
-        f"{API}?{urlencode(query)}",
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-    )
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
         with urlopen(request, timeout=timeout) as response:
             body = response.read(MAX_BODY + 1)
@@ -145,10 +152,116 @@ def _request(title: str, artist: str, timeout: float) -> tuple[Lyrics | None, bo
     except Exception:  # noqa: BLE001 — the network, whatever it is doing
         return None, False
     try:
-        data = json.loads(body.decode("utf-8", "replace"))
+        return json.loads(body.decode("utf-8", "replace")), True
     except Exception:  # noqa: BLE001 — a proxy's HTML, an empty reply
         return None, False
-    return _from_payload(data), True
+
+
+def _request(title: str, artist: str, timeout: float) -> tuple[Lyrics | None, bool]:
+    """Ask lrclib.net for exactly this song. Returns ``(answer, whether it is worth remembering)``."""
+    query = {"track_name": title}
+    if artist:
+        query["artist_name"] = artist
+    data, ok = _call(f"{API}?{urlencode(query)}", timeout)
+    return (_from_payload(data) if data is not None else None), ok
+
+
+# ── a second try on the same server, for songs the exact lookup misses ──────
+
+_BRACKETS = re.compile(r"\s*[\(\[][^\)\]]*[\)\]]")
+_TRAILER = re.compile(
+    r"\s+[-\u2013\u2014]\s+(?:from|remaster|re-?master|version|mono|stereo|single|deluxe|radio|edit|live"
+    r"|original|\d{4}).*$", re.I)
+_ARTISTS = re.compile(r"\s*(?:,|&|;|/|\bfeat\.?|\bft\.?|\bx\b|\band\b|\bwith\b)\s*", re.I)
+
+#: A search answer is the song only if its title is this close to the one asked for.
+SAME_TITLE = 0.82
+
+#: Timestamps from another recording only fit if it is about as long, in seconds.
+SAME_LENGTH_S = 3.0
+
+MAX_CANDIDATES = 25
+
+
+def clean_title(title: str) -> str:
+    """The title without the decoration players add: ``(From "Film")``, ``- Remastered 2011``."""
+    title = (title or "").strip()
+    return _TRAILER.sub("", _BRACKETS.sub("", title)).strip() or title
+
+
+def first_artist(artist: str) -> str:
+    """The first of several artists: ``Arijit Singh, Shilpa Rao`` is ``Arijit Singh``."""
+    parts = [p.strip() for p in _ARTISTS.split(artist or "") if p.strip()]
+    return parts[0] if parts else (artist or "").strip()
+
+
+def _key(text: str) -> str:
+    """A title or a name as plain Latin words, whatever script it came in, so Hindi can meet Hinglish."""
+    latin = romanise.to_latin(unicodedata.normalize("NFKC", text or ""), native=False)
+    return " ".join(re.findall(r"[a-z0-9]+", latin.casefold()))
+
+
+def _same_song(rec, title: str, artist: str) -> bool:
+    if not isinstance(rec, dict):
+        return False
+    name, who = rec.get("trackName"), rec.get("artistName")
+    if not isinstance(name, str) or not isinstance(who, str):
+        return False
+    wanted = _key(clean_title(title))
+    if not wanted or difflib.SequenceMatcher(None, _key(clean_title(name)), wanted).ratio() < SAME_TITLE:
+        return False
+    if not artist:
+        return True
+    want, have = set(_key(artist).split()), set(_key(who).split())
+    if any(len(word) >= 3 for word in want & have):
+        return True
+    return difflib.SequenceMatcher(None, _key(first_artist(artist)), _key(who)).ratio() >= 0.6
+
+
+def _is_indic(found: Lyrics) -> bool:
+    """Whether most of the letters are in an Indian script, which spektr draws in Latin letters."""
+    counts: dict = {}
+    for _when, line in found.lines:
+        for ch in line:
+            kind = lyrictext.script_of(ch)
+            if kind is not lyrictext.Script.NONE:
+                counts[kind] = counts.get(kind, 0) + 1
+    total = sum(counts.values())
+    return bool(total) and counts.get(lyrictext.Script.INDIC, 0) * 2 > total
+
+
+def _search(title: str, artist: str, timeout: float) -> tuple[list, bool]:
+    """lrclib.net's fuzzy search, with the title cleaned and the first artist. ``(results, remember)``."""
+    query = " ".join(x for x in (clean_title(title), first_artist(artist)) if x)
+    data, ok = _call(f"{SEARCH}?{urlencode({'q': query})}", timeout)
+    return (data if isinstance(data, list) else []), ok
+
+
+def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None) -> Lyrics | None:
+    """The best result that really is this song, or None.
+
+    Timed beats untimed, and lyrics already in Latin letters beat the Indian scripts (a person
+    spelled them, not a rule). When replacing lyrics that were found, only a Latin version of
+    the same recording will do: about the same length, so its timestamps still fit.
+    """
+    best, best_rank = None, None
+    for order, rec in enumerate(cands[:MAX_CANDIDATES]):
+        if not _same_song(rec, title, artist):
+            continue
+        found = _from_payload(rec)
+        if found is None:
+            continue
+        indic = _is_indic(found)
+        if replacing is not None:
+            if indic or not found.synced:
+                continue
+            if not (replacing.duration and found.duration
+                    and abs(found.duration - replacing.duration) <= SAME_LENGTH_S):
+                continue
+        rank = (found.synced, not indic, -order)
+        if best_rank is None or rank > best_rank:
+            best, best_rank = found, rank
+    return best
 
 
 def _cache_path(artist: str, title: str) -> Path:
@@ -206,7 +319,15 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0) -> Lyrics | None:
     hit, stored = _read_cache(path)
     if hit:
         return stored
+    started = time.monotonic()
     found, worth_keeping = _request(title, artist, timeout)
+    if found is None or _is_indic(found):
+        left = min(timeout, max(1.0, 2.0 * timeout - (time.monotonic() - started)))
+        results, answered = _search(title, artist, left)
+        better = _choose(results, title, artist, found)
+        if better is not None:
+            found = better
+        worth_keeping = worth_keeping and answered
     if worth_keeping:
         _write_cache(path, found)
     return found
