@@ -9,9 +9,13 @@ from . import Ctx, empty, mode
 from .jp import recede_index
 
 _BLOCK = ord("█")
-_GHOST = ord("▒")
+_UPPER = ord("▀")
+_LOWER = ord("▄")
+_GHOST = ord("░")
 _WALL_ON = ord("┃")
 _WALL_OFF = ord("│")
+_FLOOR, _CORNER_L, _CORNER_R = ord("━"), ord("┗"), ord("┛")
+_SPARK_GLYPH = (ord("*"), ord("·"))
 
 _COLS = 10
 _ROWS_MAX = 20
@@ -32,16 +36,22 @@ _TINT = np.linspace(0.18, 0.95, len(_KINDS)).astype(np.float32)
 
 _PERIOD = (0.3, 1.2)
 _PERIOD_FREE_S = 0.6
-_DROP_S = 0.07
-_GLIDE = 0.5
-_ROTATE_S = 0.07
-_FLASH_S = 0.3
+_FALL_POW = 1.7
+_Y0 = -2.5
+_FREE_BAND = 4.5
+_SWEEP, _COLLAPSE = 0.45, 0.30
 _HIT_S = 0.18
 _IMPACT_S = 0.14
-_OVER_S = 0.7
+_OVER_S, _HOLD_S = 1.1, 0.4
+_LIT, _SHADE = 0.10, -0.14
+_SPARKS = 96
+_SPARK_G = 34.0
 _SEED = 7
 
-_W_HEIGHT, _W_LINES, _W_HOLES, _W_BUMP = -0.51, 0.76, -0.36, -0.18
+_W_HOLE, _W_BUMP, _W_OVER, _W_WELL = -16.0, -1.0, -2.0, -2.0
+_CLEAR = (0.0, 1.0, 3.0, 6.0, 24.0)
+_TARGET = 9
+_DANGER = 13
 
 
 def _rotations(cells) -> list[np.ndarray]:
@@ -61,42 +71,44 @@ def _rotations(cells) -> list[np.ndarray]:
 _ROTS = {k: _rotations(v) for k, v in _SHAPES.items()}
 
 
-def _fits(board: np.ndarray, cells: np.ndarray, r: int, c: int) -> bool:
-    rr, cc = cells[:, 0] + r, cells[:, 1] + c
-    return bool(rr.max() < board.shape[0] and cc.max() < _COLS and (board[rr, cc] == 0).all())
+def _tops(board: np.ndarray) -> np.ndarray:
+    """The row of the highest filled cell in each column, or the row count if it is empty."""
+    filled = board > 0
+    return np.where(filled.any(axis=0), filled.argmax(axis=0), board.shape[0])
 
 
-def _landing(board: np.ndarray, cells: np.ndarray, c: int) -> int | None:
+def _landing(top: np.ndarray, cells: np.ndarray, c: int) -> int | None:
     """The row a piece dropped down column ``c`` rests on, or None if it does not fit."""
-    if not _fits(board, cells, 0, c):
-        return None
-    r = 0
-    while _fits(board, cells, r + 1, c):
-        r += 1
-    return r
+    r = int((top[cells[:, 1] + c] - cells[:, 0]).min()) - 1
+    return r if r >= 0 else None
 
 
 def _score(board: np.ndarray, cells: np.ndarray, r: int, c: int) -> float:
+    """How good the board is after a piece lands: no holes, a smooth top, the last column a well."""
+    rows = board.shape[0]
     b = board.copy()
     b[cells[:, 0] + r, cells[:, 1] + c] = 1
     full = b.all(axis=1)
     lines = int(full.sum())
-    rows = board.shape[0]
-    b = np.vstack([np.zeros((lines, _COLS), dtype=b.dtype), b[~full]])
+    if lines:
+        b = np.vstack([np.zeros((lines, _COLS), dtype=b.dtype), b[~full]])
     filled = b > 0
-    top = np.where(filled.any(axis=0), filled.argmax(axis=0), rows)
-    heights = rows - top
-    holes = int(sum((~filled[t:, x]).sum() for x, t in enumerate(top) if t < rows))
-    bump = int(np.abs(np.diff(heights)).sum())
-    return _W_HEIGHT * float(heights.sum()) + _W_LINES * lines + _W_HOLES * holes + _W_BUMP * bump
+    heights = rows - _tops(b)
+    holes = int(((~filled) & (np.cumsum(filled, axis=0) > 0)).sum())
+    bump = int(np.abs(np.diff(heights[:-1])).sum())
+    over = max(0, int(heights.max()) - _TARGET)
+    well = 0 if heights.max() >= _DANGER else int(heights[-1])
+    return (_W_HOLE * holes + _W_BUMP * bump + _W_OVER * over + _W_WELL * well
+            + _CLEAR[min(lines, 4)])
 
 
 def _plan(board: np.ndarray, kind: str) -> tuple[int, int, int] | None:
     """The best ``(turn, column, row)`` to put a piece, or None if there is nowhere."""
     best, pick = -1e9, None
+    top = _tops(board)
     for i, cells in enumerate(_ROTS[kind]):
         for c in range(_COLS - int(cells[:, 1].max())):
-            r = _landing(board, cells, c)
+            r = _landing(top, cells, c)
             if r is None:
                 continue
             s = _score(board, cells, r, c)
@@ -105,10 +117,23 @@ def _plan(board: np.ndarray, kind: str) -> tuple[int, int, int] | None:
     return pick
 
 
+def _geometry(w: int, h: int) -> dict | None:
+    """Cell size and where the board sits, or None when the terminal is too small."""
+    ch = max(1, min(h // _ROWS_MAX, (w - 4) // (2 * _COLS)))
+    cw = 2 * ch
+    rows = min(_ROWS_MAX, (h - 1) // ch)
+    if rows < 12 or w < _COLS * cw + 4:
+        return None
+    return {"ch": ch, "cw": cw, "rows": rows, "h": h,
+            "top": (h - (rows * ch + 1)) // 2, "left": (w - _COLS * cw) // 2}
+
+
 def _state(rows: int) -> dict:
     return {"board": np.zeros((rows, _COLS), dtype=np.int8), "hit": np.zeros((rows, _COLS), np.float32),
             "rng": np.random.default_rng(_SEED), "bag": [], "piece": None, "clock": 0.0,
-            "prev": 0.0, "flash": [], "over": [], "impact": 0.0, "rows": rows}
+            "prev": 0.0, "u": 0.0, "clear": None, "over": None, "impact": 0.0, "rows": rows,
+            "sy": np.full(_SPARKS, -1.0), "sx": np.zeros(_SPARKS), "svy": np.zeros(_SPARKS),
+            "svx": np.zeros(_SPARKS), "sl": np.zeros(_SPARKS), "sl0": np.ones(_SPARKS)}
 
 
 def _pick(ctx: Ctx, st: dict) -> str:
@@ -121,25 +146,45 @@ def _pick(ctx: Ctx, st: dict) -> str:
     return str(st["bag"].pop())
 
 
-def _spawn(ctx: Ctx, st: dict, period: float) -> None:
+def _spawn(ctx: Ctx, st: dict) -> None:
     board = st["board"]
     if board[:_TOP_FREE].any():
-        st["over"] = [(r, c, int(board[r, c])) for r, c in zip(*np.nonzero(board))]
-        st["over_t"] = 0.0
+        st["over"] = {"board": board.copy(), "t": 0.0}
+        st["clear"] = None
+        st["impact"] = 1.6
         board[:] = 0
         st["hit"][:] = 0.0
+        st["piece"] = None
+        return
     kind = _pick(ctx, st)
     plan = _plan(board, kind)
     if plan is None:
         st["piece"] = None
         return
     turn, col, row = plan
-    start = (_COLS - int(_ROTS[kind][0][:, 1].max()) - 1) // 2
-    st["piece"] = {"kind": kind, "turn": turn, "col": col, "row": row, "start": start,
-                   "age": 0.0, "y": 0.0, "vy": 0.0, "dropping": False, "period": period}
+    final = _ROTS[kind][turn]
+    d = row + (int(final[:, 0].max()) + 1) / 2.0 - _Y0
+    reach = min(1.0, (_FREE_BAND - _Y0) / d)
+    st["piece"] = {"kind": kind, "turn": turn, "col": col, "row": row, "u": 0.0, "d": d,
+                   "u_end": float(np.clip(reach ** (1.0 / _FALL_POW), 0.25, 0.6))}
 
 
-def _lock(st: dict) -> None:
+def _sparks(st: dict, geo: dict, full: np.ndarray) -> None:
+    """Throw sparks off every cleared row."""
+    rng, ch, cw = st["rng"], geo["ch"], geo["cw"]
+    for r in full:
+        free = np.flatnonzero(st["sy"] < 0)[:10 + 4 * full.size]
+        k = free.size
+        if not k:
+            return
+        st["sy"][free] = geo["top"] + int(r) * ch + ch / 2.0
+        st["sx"][free] = geo["left"] + rng.random(k) * _COLS * cw
+        st["svy"][free] = -(3.0 + rng.random(k) * 11.0)
+        st["svx"][free] = (rng.random(k) - 0.5) * 26.0
+        st["sl"][free] = st["sl0"][free] = 0.35 + 0.45 * rng.random(k)
+
+
+def _lock(st: dict, geo: dict, period: float) -> None:
     p = st["piece"]
     board = st["board"]
     cells = _ROTS[p["kind"]][p["turn"]]
@@ -148,20 +193,28 @@ def _lock(st: dict) -> None:
     st["hit"][rr, cc] = 1.0
     st["impact"] = 1.0
     st["piece"] = None
-    full = np.flatnonzero(board.all(axis=1))
-    if full.size:
-        st["flash"] = [(int(r), board[r].copy(), 0.0) for r in full]
-        keep = np.flatnonzero(~board.all(axis=1))
-        shifted = np.zeros_like(board)
-        hit = np.zeros_like(st["hit"])
-        if keep.size:
-            shifted[-keep.size:] = board[keep]
-            hit[-keep.size:] = st["hit"][keep]
-        board[:] = shifted
-        st["hit"][:] = hit
+    done = board.all(axis=1)
+    if not done.any():
+        return
+    rows = board.shape[0]
+    full, keep = np.flatnonzero(done), np.flatnonzero(~done)
+    old = board.copy()
+    shifted = np.zeros_like(board)
+    hit = np.zeros_like(st["hit"])
+    shift = np.zeros(rows)
+    if keep.size:
+        shifted[-keep.size:] = board[keep]
+        hit[-keep.size:] = st["hit"][keep]
+        shift[-keep.size:] = np.arange(rows - keep.size, rows) - keep
+    board[:] = shifted
+    st["hit"][:] = hit
+    st["clear"] = {"old": old, "full": full, "shift": shift, "t": 0.0,
+                   "sweep": _SWEEP * period, "collapse": _COLLAPSE * period}
+    st["impact"] = 1.0 + 0.5 * (full.size - 1)
+    _sparks(st, geo, full)
 
 
-def _step(ctx: Ctx, st: dict) -> None:
+def _step(ctx: Ctx, st: dict, geo: dict) -> None:
     dt = 0.0 if ctx.silent else max(ctx.dt, 0.0)
     tempo = ctx.tempo_bpm > 0.0
     period = min(_PERIOD[1], max(_PERIOD[0], 60.0 / ctx.tempo_bpm)) if tempo else _PERIOD_FREE_S
@@ -169,57 +222,137 @@ def _step(ctx: Ctx, st: dict) -> None:
     if tempo:
         beat = ctx.beat_phase < st["prev"] - 0.5
         st["prev"] = ctx.beat_phase
+        if not ctx.silent:
+            st["u"] = float(np.clip(ctx.beat_phase, 0.0, 1.0))
     else:
         st["clock"] += dt
         if st["clock"] >= period:
             st["clock"] = 0.0
             beat = True
+        if not ctx.silent:
+            st["u"] = st["clock"] / period
     st["impact"] *= float(np.exp(-dt / _IMPACT_S))
     st["hit"] = np.maximum(st["hit"] - dt / _HIT_S, 0.0)
-    st["flash"] = [(r, row, t + dt) for r, row, t in st["flash"] if t + dt < _FLASH_S]
-    if st["over"]:
-        st["over_t"] += dt
-        if st["over_t"] >= _OVER_S:
-            st["over"] = []
+    if st["clear"] is not None:
+        st["clear"]["t"] += dt
+        if st["clear"]["t"] >= st["clear"]["sweep"] + st["clear"]["collapse"]:
+            st["clear"] = None
+    if st["over"] is not None:
+        st["over"]["t"] += dt
+        if st["over"]["t"] >= _OVER_S + _HOLD_S:
+            st["over"] = None
+
+    alive = st["sy"] >= 0
+    if alive.any():
+        st["svy"][alive] += _SPARK_G * dt
+        st["sy"][alive] += st["svy"][alive] * dt
+        st["sx"][alive] += st["svx"][alive] * dt
+        st["sl"][alive] -= dt
+        st["sy"][alive & ((st["sl"] <= 0.0) | (st["sy"] >= geo["h"]))] = -1.0
 
     p = st["piece"]
     if p is not None:
-        p["age"] += dt
-        if not p["dropping"]:
-            nearly = (ctx.beat_phase >= 1.0 - _DROP_S / period) if tempo else (period - st["clock"]) <= _DROP_S
-            if nearly and p["age"] > _DROP_S:
-                p["dropping"] = True
-                p["vy"] = max(p["row"] - p["y"], 0.0) / _DROP_S
-        else:
-            p["y"] = min(float(p["row"]), p["y"] + p["vy"] * dt)
-            if p["y"] >= p["row"]:
-                _lock(st)
-                p = None
-        if p is not None and not p["dropping"]:
-            p["y"] = min(2.0, p["age"] * 3.0, float(p["row"]))
+        p["u"] = max(p["u"], st["u"])
     if beat and not ctx.silent:
         if st["piece"] is not None:
-            st["piece"]["dropping"] = True
-            st["piece"]["y"] = float(st["piece"]["row"])
-            _lock(st)
-        _spawn(ctx, st, period)
+            st["piece"]["u"] = 1.0
+            _lock(st, geo, period)
+        if st["over"] is None:
+            _spawn(ctx, st)
 
 
-def _piece_cells(st: dict) -> tuple[np.ndarray, np.ndarray, int]:
-    """Where the falling piece is drawn now: its cells, where it will land, and its kind."""
-    p = st["piece"]
-    kind = p["kind"]
-    turns = _ROTS[kind]
-    steps = min(p["turn"], int(p["age"] / _ROTATE_S)) if p["turn"] else 0
-    cells = turns[steps]
-    glide = min(1.0, p["age"] / max(_GLIDE * p["period"], 1e-3))
-    ease = glide * glide * (3.0 - 2.0 * glide)
-    col = int(round(p["start"] + (p["col"] - p["start"]) * ease))
-    col = int(np.clip(col, 0, _COLS - 1 - int(cells[:, 1].max())))
-    row = int(np.floor(p["y"]))
+def _pose(p: dict, cols_mid: float = _COLS / 2.0) -> tuple[np.ndarray, float, int]:
+    """Where the falling piece is now: its cells, its top edge in rows (fractional) and its left column."""
+    u = min(1.0, p["u"])
+    turns = _ROTS[p["kind"]]
     final = turns[p["turn"]]
-    return (cells + np.array([row, col]),
-            final + np.array([p["row"], p["col"]]), _KINDS.index(kind) + 1)
+    spin = min(1.0, u / (0.6 * p["u_end"]))
+    cells = turns[min(p["turn"], int(spin * (p["turn"] + 1)))]
+    w_s, h_s = int(cells[:, 1].max()) + 1, int(cells[:, 0].max()) + 1
+    glide = min(1.0, u / p["u_end"])
+    ease = glide * glide * (3.0 - 2.0 * glide)
+    centre_end = p["col"] + (int(final[:, 1].max()) + 1) / 2.0
+    left = int(round(cols_mid + (centre_end - cols_mid) * ease - w_s / 2.0))
+    left = int(np.clip(left, 0, _COLS - w_s))
+    y_centre = _Y0 + p["d"] * u ** _FALL_POW
+    return cells, y_centre - h_s / 2.0, left
+
+
+def _bevel(ch: int, cw: int) -> np.ndarray:
+    """Light on the top and left of a cell, shade on the bottom and right."""
+    rb, cb = np.zeros(ch, np.float32), np.zeros(cw, np.float32)
+    if ch >= 2:
+        rb[0], rb[-1] = _LIT, _SHADE
+    cb[0], cb[-1] = _LIT, _SHADE
+    return rb[:, None] + cb[None, :]
+
+
+def _text(a: np.ndarray, ch: int, cw: int) -> np.ndarray:
+    return np.repeat(np.repeat(a, ch, axis=0), cw, axis=1)
+
+
+def _piece_layer(p: dict, geo: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The falling piece at half-row steps: a glyph, a brightness and a mask per text cell."""
+    ch, cw, rows = geo["ch"], geo["cw"], geo["rows"]
+    hr = 2 * ch
+    mask = np.zeros((2 * rows * ch, _COLS * cw), bool)
+    shade = np.zeros(mask.shape, np.float32)
+    vb, hb = np.zeros(hr, np.float32), _bevel(1, cw)[0]
+    if ch >= 2:
+        vb[:2], vb[-2:] = _LIT, _SHADE
+    cells, y_top, left = _pose(p)
+    y0 = int(round(y_top * hr))
+    for dr, dc in cells:
+        a = y0 + int(dr) * hr
+        lo, hi = max(a, 0), min(a + hr, mask.shape[0])
+        if hi <= lo:
+            continue
+        x = (left + int(dc)) * cw
+        mask[lo:hi, x:x + cw] = True
+        shade[lo:hi, x:x + cw] = vb[lo - a:hi - a][:, None] + hb[None, :]
+    top, bot = mask[0::2], mask[1::2]
+    glyph = np.where(top & bot, _BLOCK, np.where(top, _UPPER, np.where(bot, _LOWER, SPACE)))
+    bright = np.where(top & bot, (shade[0::2] + shade[1::2]) / 2.0,
+                      np.where(top, shade[0::2], shade[1::2]))
+    return glyph.astype(np.int32), bright.astype(np.float32), top | bot
+
+
+def _view(st: dict, hit_light: np.ndarray) -> tuple[np.ndarray, np.ndarray, bool]:
+    """The board's cells and their light this frame: sweeping, draining or at rest."""
+    over, clear = st["over"], st["clear"]
+    rows = st["rows"]
+    if over is not None:
+        kind = np.where(over["board"] > 0, 1, 0)
+        front = over["t"] / _OVER_S * (rows + 2) - 1.0
+        r = np.arange(rows)[:, None]
+        kind = np.where(r < front - 1.0, 0, kind)
+        light = np.where((r >= front - 1.0) & (r < front), 1.5, 0.1)
+        return kind, light * np.ones((1, _COLS)), True
+    if clear is not None and clear["t"] < clear["sweep"]:
+        kind = clear["old"].astype(np.int32)
+        light = np.full(kind.shape, 0.62 + 0.25 * st["impact"])
+        front = clear["t"] / clear["sweep"] * (_COLS + 4) - 2.0
+        d = np.arange(_COLS) - front
+        for r in clear["full"]:
+            kind[r, d < -1.5] = 0
+            hot = np.abs(d) <= 1.5
+            kind[r, hot] = len(_KINDS)
+            light[r, hot] = 1.4
+            light[r, d > 1.5] = 1.3
+        return kind, light, False
+    return st["board"].astype(np.int32), hit_light, False
+
+
+def _collapse(c: np.ndarray, x: np.ndarray, st: dict, ch: int, recede: int) -> None:
+    """Let the rows above a cleared line fall, in place, over the collapse time."""
+    clear = st["clear"]
+    e = float(np.clip((clear["t"] - clear["sweep"]) / clear["collapse"], 0.0, 1.0))
+    e = e * e * (3.0 - 2.0 * e)
+    src_c, src_x = c.copy(), x.copy()
+    c[:], x[:] = SPACE, recede
+    for i in np.flatnonzero((st["board"] > 0).any(axis=1)):
+        dest = int(i) * ch - int(round(clear["shift"][i] * (1.0 - e) * ch))
+        c[dest:dest + ch], x[dest:dest + ch] = src_c[i * ch:(i + 1) * ch], src_x[i * ch:(i + 1) * ch]
 
 
 @mode("Tetris", group="wild", after="Shatter",
@@ -227,59 +360,69 @@ def _piece_cells(st: dict) -> tuple[np.ndarray, np.ndarray, int]:
 def tetris(ctx: Ctx):
     """A self-playing Tetris board, one piece locked in on every beat."""
     w, h = ctx.w, ctx.h
-    ch = max(1, min(h // _ROWS_MAX, (w - 4) // (2 * _COLS)))
-    cw = 2 * ch
-    rows = min(_ROWS_MAX, h // ch)
-    if rows < 12 or w < _COLS * cw + 4:
+    geo = _geometry(w, h)
+    if geo is None:
         return empty(w, h)
+    rows, ch, cw = geo["rows"], geo["ch"], geo["cw"]
     st = ctx.scratch("tetris", lambda: _state(rows))
     if st["rows"] != rows:
         st.update(_state(rows))
-    _step(ctx, st)
-
-    kind = st["board"].astype(np.int32)
-    light = 0.62 + 0.38 * st["hit"] + 0.25 * st["impact"]
-    ghost = np.zeros(kind.shape, bool)
-    if st["piece"] is not None:
-        cells, land, k = _piece_cells(st)
-        ghost[land[:, 0], land[:, 1]] = True
-        ok = (cells[:, 0] >= 0) & (cells[:, 0] < rows)
-        kind[cells[ok, 0], cells[ok, 1]] = k
-        light[cells[ok, 0], cells[ok, 1]] = 1.0
-    for r, row, t in st["flash"]:
-        fade = 1.0 - t / _FLASH_S
-        kind[r] = np.where(row > 0, row, 1)
-        light[r] = 1.0 + fade
-    if st["over"]:
-        fade = 1.0 - st["over_t"] / _OVER_S
-        for r, c, k in st["over"]:
-            if (r * 7 + c * 3) % 10 < int(10 * fade) and not kind[r, c]:
-                kind[r, c] = k
-                light[r, c] = 0.4 * fade + 0.2
-
-    tint = np.where(kind > 0, _TINT[np.maximum(kind - 1, 0)], 0.0)
-    pos = np.clip(tint * 0.7 + 0.3 * np.minimum(light, 1.4), 0.0, 1.0).astype(np.float32)
-    colour = np.asarray(ctx.ramp(pos), dtype=np.int32)
+    _step(ctx, st, geo)
     recede = recede_index(ctx.palette)
 
-    cell_codes = np.where(kind > 0, _BLOCK, np.where(ghost, _GHOST, SPACE)).astype(np.int32)
-    cell_cidx = np.where(kind > 0, colour, recede).astype(np.int32)
-    body_c = np.repeat(np.repeat(cell_codes, ch, axis=0), cw, axis=1)
-    body_x = np.repeat(np.repeat(cell_cidx, ch, axis=0), cw, axis=1)
+    light = 0.62 + 0.38 * st["hit"] + 0.25 * st["impact"]
+    kind, light, cold = _view(st, light)
+    tint = np.where(kind > 0, _TINT[np.maximum(kind - 1, 0)], 0.0)
+    base = tint * 0.7 + 0.3 * np.minimum(light, 1.4)
+    bevel = np.tile(_bevel(ch, cw), (rows, _COLS))
+    pos = np.clip(_text(base, ch, cw) + bevel, 0.0, 1.0).astype(np.float32)
+    filled = _text(kind > 0, ch, cw)
+    body_c = np.where(filled, _BLOCK, SPACE).astype(np.int32)
+    body_x = np.where(filled, np.asarray(ctx.ramp(pos), dtype=np.int32), recede).astype(np.int32)
+    clear = st["clear"]
+    if clear is not None and clear["t"] >= clear["sweep"] and not cold:
+        _collapse(body_c, body_x, st, ch, recede)
+
+    p = st["piece"]
+    if p is not None:
+        final = _ROTS[p["kind"]][p["turn"]]
+        land = np.zeros((rows, _COLS), bool)
+        land[final[:, 0] + p["row"], final[:, 1] + p["col"]] = True
+        k = _KINDS.index(p["kind"]) + 1
+        shadow = _text(land, ch, cw) & (body_c == SPACE)
+        ghost_pos = np.full(shadow.shape, 0.2 + 0.4 * _TINT[k - 1], np.float32)
+        body_c[shadow] = _GHOST
+        body_x[shadow] = np.asarray(ctx.ramp(ghost_pos), dtype=np.int32)[shadow]
+        glyph, bright, on = _piece_layer(p, geo)
+        piece_pos = np.clip(_TINT[k - 1] * 0.7 + 0.3 + bright, 0.0, 1.0)
+        body_c[on] = glyph[on]
+        body_x[on] = np.asarray(ctx.ramp(piece_pos.astype(np.float32)), dtype=np.int32)[on]
 
     codes = np.full((h, w), SPACE, dtype=np.int32)
     cidx = np.full((h, w), recede, dtype=np.int32)
-    top = (h - rows * ch) // 2
-    left = (w - _COLS * cw) // 2
-    codes[top:top + rows * ch, left:left + _COLS * cw] = body_c
-    cidx[top:top + rows * ch, left:left + _COLS * cw] = body_x
+    top, left, hb = geo["top"], geo["left"], rows * ch
+    nudge = 1 if st["impact"] > 0.55 else 0
+    codes[top + nudge:top + hb, left:left + _COLS * cw] = body_c[:hb - nudge]
+    cidx[top + nudge:top + hb, left:left + _COLS * cw] = body_x[:hb - nudge]
 
     bass, treble = ctx.range(0.0, 0.15), ctx.range(0.5, 1.0)
-    for x, level in ((left - 2, bass), (left + _COLS * cw + 1, treble)):
-        lit = int(round(float(np.clip(level * 1.6, 0.0, 1.0)) * rows * ch))
-        ys = np.arange(top, top + rows * ch)
-        up = (top + rows * ch - 1 - ys) < lit
+    for x, level in ((left - 1, bass), (left + _COLS * cw, treble)):
+        lit = int(round(float(np.clip(level * 1.6, 0.0, 1.0)) * hb))
+        ys = np.arange(top, top + hb)
+        up = (top + hb - 1 - ys) < lit
         codes[ys, x] = np.where(up, _WALL_ON, _WALL_OFF)
         hot = np.asarray(ctx.ramp(np.float32(0.35 + 0.6 * min(1.0, level * 1.6))))
         cidx[ys, x] = np.where(up, hot, recede)
+    floor = top + hb
+    codes[floor, left - 1:left + _COLS * cw + 1] = _FLOOR
+    codes[floor, left - 1], codes[floor, left + _COLS * cw] = _CORNER_L, _CORNER_R
+    cidx[floor, left - 1:left + _COLS * cw + 1] = np.asarray(ctx.ramp(np.float32(0.35)))
+
+    live = np.flatnonzero(st["sy"] >= 0)
+    if live.size:
+        yy, xx = np.round(st["sy"][live]).astype(int), np.round(st["sx"][live]).astype(int)
+        ok = (yy >= 0) & (yy < h) & (xx >= 0) & (xx < w)
+        life = (st["sl"][live] / st["sl0"][live])[ok]
+        codes[yy[ok], xx[ok]] = np.where(life > 0.45, _SPARK_GLYPH[0], _SPARK_GLYPH[1])
+        cidx[yy[ok], xx[ok]] = np.asarray(ctx.ramp((0.55 + 0.45 * life).astype(np.float32)))
     return codes, cidx
