@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import unicodedata
-
 import numpy as np
 
+from .. import lyrictext as LT
 from . import Ctx, empty, mode
 
 #: Below this there is nowhere to put a sentence, so it draws nothing.
@@ -41,45 +40,13 @@ _MESSAGES = {
 
 
 def safe_text(text: str) -> str:
-    """Characters a terminal can hold in one cell each.
-
-    A fullwidth or wide character takes two columns, which would slide every
-    row after it out of place, so it becomes ``?``. So does anything the
-    terminal cannot print.
-    """
-    out = []
-    for ch in text or "":
-        if unicodedata.east_asian_width(ch) in "WF":
-            out.append("?")
-        elif ch.isprintable():
-            out.append(ch)
-        else:
-            out.append(" ")
-    return "".join(out)
+    """The text as the grid can draw it: composed, cleaned, wide characters kept (see ``lyrictext``)."""
+    return LT.normalise(text)
 
 
 def wrap(text: str, width: int, rows: int = _ROWS) -> list[str]:
-    """Word wrap to ``width`` columns, at most ``rows`` rows of it."""
-    width = max(4, int(width))
-    out: list[str] = []
-    row = ""
-    for word in (text or "").split():
-        while len(word) > width:
-            if row:
-                out.append(row)
-                row = ""
-            out.append(word[:width])
-            word = word[width:]
-        if not row:
-            row = word
-        elif len(row) + 1 + len(word) <= width:
-            row = f"{row} {word}"
-        else:
-            out.append(row)
-            row = word
-    if row and len(out) < rows:
-        out.append(row)
-    return out[:rows]
+    """Word wrap to ``width`` cells, at most ``rows`` rows of it."""
+    return LT.wrap(text, width, rows)
 
 
 def _pool(n: int) -> np.ndarray:
@@ -92,12 +59,12 @@ def _pool(n: int) -> np.ndarray:
 
 def _fade(text: str, floor: float, top: float, gain: float = 1.0) -> np.ndarray:
     """Ramp position per character: ``floor`` at the edges, ``top`` in the middle."""
-    return np.clip((floor + (top - floor) * _pool(len(text))) * gain, 0.0, 1.0)
+    return np.clip((floor + (top - floor) * _pool(LT.width(text))) * gain, 0.0, 1.0)
 
 
 def _sweep(text: str, progress: float, gain: float) -> np.ndarray:
     """Ramp position per character: the words sung so far lit, the rest behind."""
-    n = len(text)
+    n = LT.width(text)
     at = min(1.0, max(0.0, float(progress))) * n
     sung = np.clip(at - np.arange(n, dtype=np.float64), 0.0, 1.0)
     return np.clip((0.40 + 0.60 * sung) * _pool(n) * gain, 0.0, 1.0)
@@ -118,22 +85,15 @@ def _place(h: int, rows: int, note: bool) -> tuple[int, int, int | None]:
 
 
 def _stamp(codes, cidx, row: int, text: str, colours: np.ndarray) -> None:
-    """One centred row of text, one ramp index per character."""
-    if row < 0 or row >= codes.shape[0] or not text:
-        return
-    w = codes.shape[1]
-    text = text[:w]
-    start = max(0, (w - len(text)) // 2)
-    xs = np.arange(start, start + len(text))
-    codes[row, xs] = np.array([ord(c) for c in text], dtype=np.int32)
-    cidx[row, xs] = np.asarray(colours, dtype=np.int32)[:len(text)]
+    """One centred row of text, one ramp index per cell."""
+    LT.centre(codes, cidx, row, text, colours)
 
 
 def _label(ctx: Ctx, codes, cidx, track) -> None:
     """The song, dim, on the top row when there is room for it."""
     if ctx.h < _TRACK_ROW or not track:
         return
-    text = safe_text(str(track))[: ctx.w - 2]
+    text = LT.clip(safe_text(str(track)), ctx.w - 2)
     _stamp(codes, cidx, 0, text, ctx.ramp(_fade(text, 0.16, 0.45)))
 
 
@@ -170,16 +130,17 @@ def _fmt(seconds: float) -> str:
 
 
 def _put(codes, cidx, row: int, col: int, text: str, colours) -> None:
-    """Text from ``col`` on one row, one ramp index per character, clipped."""
-    if row < 0 or row >= codes.shape[0] or not text:
-        return
-    room = codes.shape[1] - col
-    text = text[: max(0, room)]
-    if not text:
-        return
-    xs = np.arange(col, col + len(text))
-    codes[row, xs] = np.array([ord(c) for c in text], dtype=np.int32)
-    cidx[row, xs] = np.asarray(colours, dtype=np.int32)[: len(text)]
+    """Text from ``col`` on one row, one ramp index per cell, clipped."""
+    LT.put(codes, cidx, row, col, text, colours)
+
+
+def _undrawable(st: dict, lines) -> str | None:
+    """The message for a song in a script spektr cannot draw, worked out once per song."""
+    key = (id(lines), len(lines))
+    if st.get("undrawable_key") != key:
+        st["undrawable_key"] = key
+        st["undrawable"] = LT.undrawable(lines)
+    return st["undrawable"]
 
 
 def _wrapped(st: dict, lines, width: int) -> list[list[str]]:
@@ -187,7 +148,7 @@ def _wrapped(st: dict, lines, width: int) -> list[list[str]]:
     key = (id(lines), len(lines), width)
     if st.get("key") != key:
         st["key"] = key
-        st["rows"] = [wrap(safe_text(t).strip(), width) for t in lines]
+        st["rows"] = [wrap(safe_text(t), width) for t in lines]
     return st["rows"]
 
 
@@ -219,6 +180,10 @@ def lyrics(ctx: Ctx):
     lines = tuple(getattr(view, "lines", ()) or ())
     if not lines:
         return _say(ctx, _MESSAGES["none"], track)
+    st = ctx.scratch("lyrics_scroll", dict)
+    refusal = _undrawable(st, lines)
+    if refusal:
+        return _say(ctx, refusal, track)
     times = tuple(getattr(view, "times", ()) or ())
     index = int(getattr(view, "index", -1))
     progress = float(getattr(view, "progress", 0.0))
@@ -230,7 +195,6 @@ def lyrics(ctx: Ctx):
 
     col_w = min(w - 6, _COL_MAX)
     left = (w - col_w) // 2
-    st = ctx.scratch("lyrics_scroll", dict)
     rows = _wrapped(st, lines, col_w)
     off = _offsets(rows)
 
@@ -276,14 +240,14 @@ def lyrics(ctx: Ctx):
             if row < first or row > last:
                 continue
             if current and synced:
-                done = sum(len(t) for t in block[:r])
-                n = len(text)
-                sung = np.clip(progress * sum(len(t) for t in block) - done - np.arange(n), 0.0, 1.0)
+                done = sum(LT.width(t) for t in block[:r])
+                n = LT.width(text)
+                sung = np.clip(progress * sum(LT.width(t) for t in block) - done - np.arange(n), 0.0, 1.0)
                 colours = np.clip((0.40 + 0.60 * sung) * gain, 0.0, 1.0)
             elif current:
-                colours = np.full(len(text), min(1.0, gain))
+                colours = np.full(LT.width(text), min(1.0, gain))
             else:
-                colours = np.full(len(text), min(1.0, base * 0.55))
+                colours = np.full(LT.width(text), min(1.0, base * 0.55))
             _put(codes, cidx, row, left, text, ctx.ramp(np.asarray(colours, dtype=np.float32)))
 
     if index < 0 and times:
@@ -295,7 +259,7 @@ def lyrics(ctx: Ctx):
                  ctx.ramp(np.array([min(1.0, lit * gain)])))
 
     if h >= _TRACK_ROW and track:
-        head = safe_text(str(track))[: col_w - 12]
+        head = LT.clip(safe_text(str(track)), col_w - 12)
         _put(codes, cidx, 0, left, head, ctx.ramp(_fade(head, 0.20, 0.42)))
         if playing is False:
             tag = "II paused"
