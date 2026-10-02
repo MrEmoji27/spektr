@@ -269,14 +269,26 @@ If the words never move, check the note at the bottom. Browsers and some
 players report no position at all; the media player that ships with your
 system, Spotify and most desktop players do.
 
-**Which languages.** Latin with accents, Cyrillic, Greek, Chinese, Japanese and Korean
-draw. Arabic, Hindi, Thai and Hebrew do not, and say so ("These lyrics are in a script
-spektr cannot draw yet."). If a character shows as a box, your terminal font has no glyph
-for it: pick a font with one, such as Noto Sans CJK or a Nerd Font with CJK fallback. If a
-Japanese or Korean line looks one cell off from the rest, tell me which terminal it is.
+**Which languages.** Latin with accents, Cyrillic, Greek, Chinese, Japanese and Korean draw
+as they are written. Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and
+Malayalam come out in Latin letters (Hindi as Hinglish), because they cannot be drawn in their
+own letters yet. Press `c` and **lyrics script** to also have Russian, Greek, Korean and
+Japanese kana in Latin letters. Arabic, Hebrew and Thai do not draw and say so ("These lyrics
+are in a script spektr cannot draw yet."). The Latin spelling of the Indian scripts comes from
+rules, so a word can be off ("Kesriya" for Kesariya); when LRCLIB has a Latin version of the
+same recording, spektr uses that instead. If a character shows as a box, your terminal font has
+no glyph for it: pick a font with one, such as Noto Sans CJK or a Nerd Font with CJK fallback.
+If a Japanese or Korean line looks one cell off from the rest, tell me which terminal it is.
+
+**No lyrics at all?** Two things look like this. spektr asks for the song under the name your
+player gives it, so a title full of extras can miss: it tries a second, cleaned-up search
+before giving up. And a song that LRCLIB only has in an Indian script used to show "cannot draw
+yet"; it is drawn in Latin letters now.
 
 **What leaves your machine.** The song title and the artist name, to
-lrclib.net, and nothing else, and only while the Lyrics mode is on the screen.
+lrclib.net, and nothing else, and only while the Lyrics mode is on the screen. If the first
+answer is missing, or is in an Indian script, one more request goes to the same server with the
+title cleaned of its extras and the first artist: still only those two strings.
 The setting is off until you turn it on. The answers are kept in
 `lyrics-cache/` in your config folder, so a song you have already looked up is
 never sent twice, and a song with no lyrics is not looked up again for a week.

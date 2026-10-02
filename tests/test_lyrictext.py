@@ -56,14 +56,15 @@ def test_the_scripts_are_told_apart():
     assert L.classify(GREEK) is L.Script.GREEK
     for text in (JAPANESE, CHINESE, KOREAN):
         assert L.classify(text) is L.Script.CJK
-    for text in (THAI, HINDI, ARABIC):
+    for text in (THAI, ARABIC):
         assert L.classify(text) is L.Script.OTHER
+    assert L.classify(HINDI) is L.Script.INDIC
     assert L.classify("123 ... !!") is L.Script.NONE
 
 
 def test_a_song_in_a_script_it_cannot_draw_gets_the_message():
     assert L.undrawable([THAI, THAI]) == L.UNDRAWABLE
-    assert L.undrawable([HINDI]) == L.UNDRAWABLE
+    assert L.undrawable([HINDI]) is None                              # Hindi is written out in Latin letters
     assert L.undrawable([ARABIC]) == L.UNDRAWABLE
     assert L.undrawable(["hello", JAPANESE, CYRILLIC]) is None
     assert L.undrawable(["hello hello world again", "so long " + ARABIC[:4]]) is None   # a word of Arabic in an English song

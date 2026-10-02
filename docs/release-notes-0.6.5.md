@@ -75,14 +75,27 @@ chooses what is behind the words: plain black (the default), or faint bars that 
 with the music.
 
 **Other languages.** Lookup works for any language, and now so does drawing for most
-of the ones people sing in:
+of the ones people sing in. A new setting, **lyrics script** (press `c`), chooses how:
 
-- **Works:** Latin with accents, Cyrillic, Greek, Chinese, Japanese and Korean. A wide
-  character takes two cells, lines with no spaces wrap anywhere, and nothing is cut in
-  half at the edge of the window.
-- **Says so:** Arabic, Hindi, Thai and Hebrew. A song in one of those shows "These lyrics
-  are in a script spektr cannot draw yet." Those scripts need a terminal cell that holds
-  more than one character, and spektr's does not yet.
+- **Native script** (the default): Latin with accents, Cyrillic, Greek, Chinese, Japanese
+  and Korean are drawn as they are written. A wide character takes two cells, lines with no
+  spaces wrap anywhere, and nothing is cut in half at the edge of the window.
+- **Latin letters:** the same songs written in English letters. Russian, Greek, Korean and
+  Japanese kana are romanised (not translated). Chinese characters and Japanese kanji have no
+  rules to read them by, so they stay as they are.
+- **Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and Malayalam** cannot be
+  drawn in their own letters yet, so they always come out in Latin letters, whichever you
+  chose: Hindi as Hinglish ("Tum hi ho, ab tum hi ho"). The spelling comes from rules, not a
+  dictionary, so it is good and not perfect: "Kesariya" comes out "Kesriya".
+- **Says so:** Arabic, Hebrew and Thai. A song in one of those shows "These lyrics are in a
+  script spektr cannot draw yet." They leave their vowels out, so no rules can read them.
+
+**More songs found.** The first lookup asks for the song exactly as your player names it. If
+that finds nothing, spektr asks the same server's search once, with the title cleaned of
+`(From "Film")` and `- Remastered` and only the first artist, and takes a result only if it is
+the same song. If the lyrics found are in an Indian script, it prefers a Latin version of the
+same recording when there is one. Still lrclib.net, still the title and artist, never more
+than two requests a song.
 - **Tested:** in Windows Terminal, by hand and in the test suite. **Linux and macOS
   terminals are untested.** If your terminal draws a Japanese line a little too wide or
   too narrow, it may treat the invisible second cell differently, and I want to hear

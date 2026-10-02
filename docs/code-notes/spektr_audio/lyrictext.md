@@ -22,15 +22,18 @@ terminal.
 
 ## What is in it
 
-- `normalise(text)`: NFC; control, bidi and other format characters, and accents that did not
-  compose, are dropped; every run of spaces (an ideographic space too) is one space; wide
+- `normalise(text, latin=False)`: NFC; the Indian scripts become Latin letters (`indic`), and with
+  `latin` Russian, Greek, Korean and Japanese kana do too (`romanise`); control, bidi and other
+  format characters, and accents that did not compose, are dropped; every run of spaces (an ideographic space too) is one space; wide
   symbols such as emoji are dropped; a letter in a script spektr cannot draw becomes `?` (one
   cell), so a stray Arabic word in an English song cannot throw the row out of line.
   `lyrics.safe_text` is this.
 - `script_of(ch)`, `classify(text)`: LATIN, CYRILLIC, GREEK, CJK (kana, han, hangul, bopomofo),
-  OTHER (anything else that is a letter) and NONE. By Unicode name, cached.
+  INDIC (the nine Indian scripts), OTHER (anything else that is a letter) and NONE. By Unicode
+  name, cached.
 - `undrawable(lines)`: the message `UNDRAWABLE` when more than half the letters in a song are
-  OTHER (Arabic, Hebrew, Indic scripts, Thai...), else `None`. The modes ask once per song.
+  OTHER (Arabic, Hebrew, Thai...), else `None`. The Indian scripts are not OTHER: they are
+  written in Latin letters. The modes ask once per song.
 - `width(text)`, `layout(text)`, `clip(text, cells)`: display width in cells, the cells (a code
   each, with the partner after a wide character), and the start of a string that fits.
 - `wrap(text, cells, rows)`: word wrap by width. A word longer than the row breaks wherever it
@@ -55,11 +58,12 @@ terminal.
 
 ## What still does not work
 
-- **Thai and any script where marks ride on a base letter**: needs a cell that holds more than
-  one code point, which is a change to the render core. Not in 0.6.5. The C++ rewrite should
-  have it from the start.
-- **Hindi and Arabic**: not predictable per cell (the terminal shapes and reorders by itself),
-  and probably worse still when every character has its own colour. They show the message.
+- **Drawing Indian scripts, Thai and any script where marks ride on a base letter in their own
+  letters**: needs a cell that holds more than one code point, which is a change to the render
+  core. Not in 0.6.5. The C++ rewrite should have it from the start. The Indian scripts are
+  written in Latin letters instead; Thai shows the message.
+- **Arabic**: not predictable per cell (the terminal shapes and reorders by itself), and probably
+  worse still when every character has its own colour. It shows the message.
 - **Hebrew**: the user said no.
 - **Emoji** are dropped.
 - **Linux and macOS terminals** are untested.

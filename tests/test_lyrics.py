@@ -213,7 +213,7 @@ def test_a_cached_answer_is_not_asked_for_twice(wire, _isolated_config_dir):
 def test_a_song_with_no_lyrics_is_remembered_for_a_week(wire, _isolated_config_dir):
     calls = wire(HTTPError("https://lrclib.net", 404, "Not Found", None, None))
     assert lyrics.fetch("Nothing", "Nobody") is None
-    assert len(calls) == 1
+    assert len(calls) == 2 and "api/get" in calls[0] and "api/search" in calls[1]
     again = wire(SYNCED)
     assert lyrics.fetch("Nothing", "Nobody") is None
     assert again == [], "a cached miss must not be asked about again"
@@ -592,6 +592,21 @@ def test_the_direct_writer_keeps_every_wide_pair_in_one_run():
         assert "こんにちは世界" in seen
 
 
+def test_a_hindi_song_is_drawn_in_hinglish_in_both_modes():
+    from spektr_audio.modes import lyric_line
+
+    lines = ("तुम ही हो", "क्या हुआ")
+    v = lyrics.LyricsView(state="ready", track="तुम ही हो - Arijit",
+                          lines=lines, times=(1.0, 3.0), index=0, synced=True, exact=True,
+                          position=1.5, progress=0.4)
+    picture = drawn(ctx_for(view=v))
+    assert "Tum hi ho" in picture and "cannot draw" not in picture
+    assert not any(0x900 <= ord(c) <= 0x97F for c in picture)
+    line_pic = text_of(lyric_line.lyric_line(ctx_for(view=v)))
+    assert "cannot draw" not in line_pic and not any(0x900 <= ord(c) <= 0x97F for c in line_pic)
+    assert any(c in line_pic for c in "▀▄█"), "Now Line should draw it in block letters"
+
+
 def test_a_song_in_a_script_it_cannot_draw_says_so_in_both_modes():
     from spektr_audio.modes import lyric_line
 
@@ -870,3 +885,180 @@ def test_the_widget_hands_the_snapshot_to_the_mode():
     text = asyncio.run(drive())
     assert seen, "the widget never asked the app for the lyrics"
     assert "the words" in text and "Blur - Song 2" in text
+
+
+# ── a second try on the same server ─────────────────────────────────────────
+
+@pytest.fixture
+def route(monkeypatch):
+    """A urlopen that answers by what the address contains, and 404s for the rest."""
+
+    def install(table):
+        calls: list = []
+
+        def fake(request, timeout=None):
+            calls.append(request.full_url)
+            for needle, answer in table:
+                if needle in request.full_url:
+                    if isinstance(answer, Exception):
+                        raise answer
+                    return _Response(json.dumps(answer).encode())
+            raise HTTPError(request.full_url, 404, "Not Found", None, None)
+
+        monkeypatch.setattr(lyrics, "urlopen", fake)
+        return calls
+
+    return install
+
+
+def _rec(title="Tere Vaaste", artist="Varun Jain", length=250.0, lines=("tere vaaste", "main aaya"), synced=True):
+    stamps = "".join(f"[00:{i * 4 + 1:02d}.00]{t}\n" for i, t in enumerate(lines))
+    rec = {"trackName": title, "artistName": artist, "duration": length}
+    rec["syncedLyrics" if synced else "plainLyrics"] = stamps if synced else "\n".join(lines)
+    return rec
+
+
+DEVA = ("तेरे वास्ते", "मैं आया")
+NOT_FOUND = HTTPError("https://lrclib.net", 404, "Not Found", None, None)
+
+
+def test_titles_lose_the_decoration_players_add():
+    assert lyrics.clean_title('Tum Hi Ho - From "Aashiqui 2"') == "Tum Hi Ho"
+    assert lyrics.clean_title('Kesariya (From "Brahmastra")') == "Kesariya"
+    assert lyrics.clean_title("Heeriye (feat. Arijit Singh)") == "Heeriye"
+    assert lyrics.clean_title("Song 2 - Remastered 2011") == "Song 2"
+    assert lyrics.clean_title("Plain Title") == "Plain Title"
+    assert lyrics.clean_title("(Untitled)") == "(Untitled)"
+    assert lyrics.clean_title("") == ""
+
+
+def test_the_first_of_several_artists_is_asked_for():
+    assert lyrics.first_artist("Arijit Singh, Shilpa Rao") == "Arijit Singh"
+    assert lyrics.first_artist("Jubin Nautiyal & Asees Kaur") == "Jubin Nautiyal"
+    assert lyrics.first_artist("Jasleen Royal feat. Arijit") == "Jasleen Royal"
+    assert lyrics.first_artist("Blur") == "Blur" and lyrics.first_artist("") == ""
+
+
+def test_an_exact_hit_in_latin_letters_is_one_request(route, _isolated_config_dir):
+    calls = route([("api/get", _rec())])
+    got = lyrics.fetch("Tere Vaaste", "Varun Jain")
+    assert got is not None and len(calls) == 1
+
+
+def test_a_miss_is_tried_again_with_the_search_and_the_cleaned_title(route, _isolated_config_dir):
+    calls = route([("api/search", [_rec("Other Song", "Someone"), _rec()])])
+    got = lyrics.fetch('Tere Vaaste (From "Zara Hatke Zara Bachke")', "Varun Jain, Sachin-Jigar")
+    assert got is not None and [t for _w, t in got.lines] == ["tere vaaste", "main aaya"]
+    assert len(calls) == 2 and "api/search" in calls[1]
+    assert "q=Tere+Vaaste+Varun+Jain" in calls[1]
+    assert "Zara" not in calls[1] and "Sachin" not in calls[1]          # only the cleaned strings go
+
+
+def test_a_search_answer_that_is_another_song_is_not_used(route, _isolated_config_dir):
+    route([("api/search", [_rec("A Completely Different Song", "Varun Jain"), _rec("Tere Vaaste", "Somebody Else")])])
+    assert lyrics.fetch("Tere Vaaste", "Varun Jain") is None
+
+
+def test_timed_beats_untimed_and_latin_beats_devanagari_in_a_search(route, _isolated_config_dir):
+    route([("api/search", [_rec(synced=False), _rec(lines=DEVA), _rec(lines=("latin one", "latin two"))])])
+    got = lyrics.fetch("Tere Vaaste", "Varun Jain")
+    assert got is not None and got.synced and got.lines[0][1] == "latin one"
+
+
+def test_a_hindi_title_finds_the_song_by_its_latin_spelling(route, _isolated_config_dir):
+    calls = route([("api/search", [_rec("Tum Hi Ho", "Arijit Singh")])])
+    got = lyrics.fetch("तुम ही हो", "Arijit Singh")
+    assert got is not None and "api/search" in calls[1]
+
+
+def test_devanagari_lyrics_are_swapped_for_a_latin_twin_of_the_same_recording(route, _isolated_config_dir):
+    route([("api/get", _rec(lines=DEVA)),
+           ("api/search", [_rec(lines=DEVA), _rec(length=251.0, lines=("tere vaaste", "main aaya"))])])
+    got = lyrics.fetch("Tere Vaaste", "Varun Jain")
+    assert got is not None and got.lines[0][1] == "tere vaaste"
+
+
+def test_a_latin_version_of_a_different_length_is_not_swapped_in(route, _isolated_config_dir):
+    route([("api/get", _rec(lines=DEVA)), ("api/search", [_rec(length=300.0, lines=("tere vaaste", "main aaya"))])])
+    got = lyrics.fetch("Tere Vaaste", "Varun Jain")
+    assert got is not None and got.lines[0][1] == DEVA[0]               # kept, its timing is the one that fits
+
+
+def test_devanagari_with_no_twin_is_cached_only_when_the_search_answered(route, _isolated_config_dir):
+    route([("api/get", _rec(lines=DEVA)), ("api/search", TimeoutError("timed out"))])
+    got = lyrics.fetch("Tere Vaaste", "Varun Jain")
+    assert got is not None and got.lines[0][1] == DEVA[0]
+    assert not list((_isolated_config_dir / "lyrics-cache").glob("*.json")), "try again next time"
+    route([("api/get", _rec(lines=DEVA)), ("api/search", [])])
+    assert lyrics.fetch("Tere Vaaste", "Varun Jain") is not None
+    assert len(list((_isolated_config_dir / "lyrics-cache").glob("*.json"))) == 1
+
+
+def test_a_failed_search_does_not_make_a_miss_stick(route, _isolated_config_dir):
+    route([("api/get", NOT_FOUND), ("api/search", OSError("refused"))])
+    assert lyrics.fetch("Nothing", "Nobody") is None
+    assert not list((_isolated_config_dir / "lyrics-cache").glob("*.json"))
+
+
+def test_a_found_song_carries_its_length():
+    assert lyrics._from_payload(_rec(length=250.0)).duration == 250.0
+    assert lyrics._from_payload({"plainLyrics": "a\nb", "duration": "junk"}).duration == 0.0
+
+
+def test_it_never_asks_more_than_twice(route, _isolated_config_dir):
+    calls = route([])
+    lyrics.fetch("Nothing", "Nobody")
+    assert len(calls) == 2
+
+
+def test_only_the_title_and_the_artist_ever_leave(route, _isolated_config_dir):
+    calls = route([])
+    lyrics.fetch("Some Song (Live)", "Some Artist")
+    for url in calls:
+        assert url.startswith(("https://lrclib.net/api/get?", "https://lrclib.net/api/search?"))
+        assert "Some" in url
+    assert all(("track_name" in u or "q=" in u) for u in calls)
+
+
+# ── lyrics script: both modes follow the setting ────────────────────────────
+
+def _song(*lines):
+    return lyrics.LyricsView(state="ready", track="Song", lines=tuple(lines),
+                             times=tuple(float(i * 3 + 1) for i in range(len(lines))), index=0,
+                             synced=True, exact=True, position=1.5, progress=0.4)
+
+
+def test_native_draws_russian_and_korean_as_they_are_and_latin_romanises_them():
+    from spektr_audio import lyrictext as LT
+
+    for line, roman in (("Привет, мир", "Privet, mir"), ("안녕하세요", "annyeonghaseyo"),
+                        ("こんにちは", "konnichiwa"), ("Γειά σου", "Geia sou")):
+        v = _song(line, "next")
+        native = drawn(ctx_for(view=v)).replace(LT.ZWSP, "")
+        latin = drawn(ctx_for(view=v, lyric_script="latin")).replace(LT.ZWSP, "")
+        assert line in native and roman not in native, line
+        assert roman in latin and line not in latin, line
+
+
+def test_hindi_is_in_latin_letters_whichever_is_chosen():
+    v = _song("तुम ही हो", "next")
+    for choice in ("native", "latin"):
+        assert "Tum hi ho" in drawn(ctx_for(view=v, lyric_script=choice))
+
+
+def test_the_song_title_follows_the_choice_too():
+    v = lyrics.LyricsView(state="ready", track="Привет - Мир", lines=("a", "b"), times=(1.0, 3.0), index=0,
+                          synced=True, exact=True, position=1.5)
+    assert "Привет" in drawn(ctx_for(view=v)) and "Privet" in drawn(ctx_for(view=v, lyric_script="latin"))
+
+
+def test_switching_the_setting_redraws_at_once_not_from_a_stale_cache():
+    state: dict = {}
+    v = _song("Привет, мир", "next")
+    def draw(**kw):
+        ctx = ctx_for(view=v, **kw)
+        ctx.state = state                      # the same scratch every frame, as in the app
+        return drawn(ctx)
+
+    a, b, c = draw(), draw(lyric_script="latin"), draw()
+    assert "Привет" in a and "Privet" in b and "Привет" in c

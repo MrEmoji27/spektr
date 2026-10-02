@@ -342,8 +342,10 @@ loadout are all remembered between runs.
 > [lrclib.net](https://lrclib.net) so it has something to draw. It sends the song
 > title and the artist name, nothing else, and only while that mode is on the
 > screen with the **lyrics lookup** setting in `c` turned on. That setting is off
-> until you turn it on. Answers are kept in the config folder, and a song with no
-> lyrics is not asked about again for a week. If nothing appears, the reasons and
+> until you turn it on. If the first answer is missing, one more request goes to the
+> same server with the title cleaned of its extras: still only those two strings.
+> Answers are kept in the config folder, and a song with no lyrics is not asked about
+> again for a week. If nothing appears, the reasons and
 > what to do about them are in [docs/debugging.md](docs/debugging.md#lyrics).
 
 Changing mode fades one picture into the other rather than cutting. Within a family the

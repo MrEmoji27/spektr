@@ -1277,6 +1277,19 @@ class Spektr(App):
                 "lyrics is not looked up again for a week. Off until you say so.",
             ),
             Setting(
+                "lyrics_script",
+                "lyrics script",
+                config.LYRICS_SCRIPTS,
+                lambda v: "native script" if v == "native" else "latin letters",
+                self._set_lyrics_script,
+                "How the lyric modes write other languages. Native script draws each "
+                "one in its own letters where spektr can: Latin, Cyrillic, Greek, "
+                "Chinese, Japanese and Korean. Latin letters writes Russian, Greek, "
+                "Korean and Japanese kana in English letters too (romanised, not "
+                "translated). The Indian scripts, Hindi, Punjabi, Tamil and the rest, "
+                "always come out in Latin letters, because they cannot be drawn yet.",
+            ),
+            Setting(
                 "now_line_backdrop",
                 "now line backdrop",
                 config.NOW_LINE_BACKDROPS,
@@ -1361,6 +1374,7 @@ class Spektr(App):
             "startup_check": s.startup_check,
             "lyrics_lookup": s.lyrics_lookup,
             "now_line_backdrop": s.now_line_backdrop,
+            "lyrics_script": s.lyrics_script,
             "eco": s.eco,
             "cells": s.cells,
             "sensitivity": s.sensitivity,
@@ -1430,6 +1444,12 @@ class Spektr(App):
         self.settings.lyrics_lookup = bool(on)
         self._save_settings()
         self._follow_song(self._lyrics_song)
+
+    def _set_lyrics_script(self, choice: str) -> None:
+        """Native script, or Latin letters, for the words of the lyric modes."""
+        if choice in config.LYRICS_SCRIPTS:
+            self.settings.lyrics_script = choice
+            self._save_settings()
 
     def _set_now_line_backdrop(self, choice: str) -> None:
         """Black or faint spectrum bars behind the Now Line words."""

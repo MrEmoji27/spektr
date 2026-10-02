@@ -50,3 +50,10 @@ mostly `numpy` ramp lookups per visible row. The audit's "moves on steady input"
 check passes because the sweep and the glide never settle in its window; the mode
 is desktop only (`modes.DESKTOP_ONLY`) because it needs the media session, which
 Android does not have.
+
+## Lyrics script (2026-10-03)
+
+`ctx.lyric_script` (`native` or `latin`, from `settings.lyrics_script`, handed over by the widget) is
+read by `_latin(ctx)` and passed to `safe_text` for every line, the song title and the messages.
+`_wrapped` keys its cache on it too, so flipping the setting redraws at once. Both lyric modes
+share this. See [`lyrictext`](../lyrictext.md), [`indic`](../indic.md) and [`romanise`](../romanise.md).

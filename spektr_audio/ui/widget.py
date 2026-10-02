@@ -852,6 +852,7 @@ class AudioVisualizer(Widget):
             key_uncertain=frame.key_uncertain,
             lyric=self._lyrics_view(name, frame, dt),
             backdrop=self.settings.now_line_backdrop,
+            lyric_script=self.settings.lyrics_script,
         )
 
         self._warmer.claim(name)

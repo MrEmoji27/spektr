@@ -77,13 +77,30 @@ keeps them). Other alphabets are drawn in plain type. The **now line backdrop** 
 behind them, drawn only where the words are not. Desktop only.
 
 **Lyrics in other languages.** The two lyric modes used to show every Chinese, Japanese
-or Korean character as `?`. They are drawn now, as are Cyrillic, Greek and accented Latin:
-a new text engine (`spektr_audio/lyrictext.py`) knows how wide each character is, wraps
-by width, and draws a wide character in its own cell and the next, which the terminal
-shows as one wide glyph. Lines wrap anywhere in a language with no spaces, and a wide
-character is never cut in half at an edge. A song in a script spektr cannot draw yet
-(Arabic, Hindi, Thai, Hebrew) says so in plain words instead of showing `?????`. Tested
-by hand in Windows Terminal; Linux and macOS terminals are untested.
+or Korean character as `?`, and refused Hindi. A new text engine (`spektr_audio/lyrictext.py`)
+knows how wide each character is, wraps by width, and draws a wide character in its own cell and
+the next, which the terminal shows as one wide glyph. Chinese, Japanese, Korean, Cyrillic, Greek
+and accented Latin are drawn as they are written. A line with no spaces wraps anywhere, and a wide
+character is never cut in half at an edge.
+
+**Lyrics in Latin letters.** The Indian scripts cannot be drawn as they are, so Hindi (and
+Marathi), Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and Malayalam are written out
+in Latin letters: Hindi as Hinglish, "tum hi ho" for तुम ही हो. A new setting in `c`, **lyrics
+script**, chooses for the rest: **native script** (the default) draws each language in its own
+letters, and **latin letters** also writes Russian, Greek, Korean and Japanese kana in English
+letters (romanised, not translated). The rules are in `spektr_audio/indic.py` and
+`spektr_audio/romanise.py`: no dictionary and no extra download, so they are good, not perfect.
+Chinese characters, Japanese kanji, Arabic, Hebrew and Thai have no rules to read them by, so
+they stay as they are, and a song in Arabic, Hebrew or Thai says "These lyrics are in a script
+spektr cannot draw yet." Tested by hand in Windows Terminal; Linux and macOS terminals are untested.
+
+**Finding more lyrics.** In a test of 16 Hindi songs, LRCLIB's exact lookup missed 4 and its
+search found 3 of those. When the exact lookup finds nothing, spektr now asks LRCLIB's search once, with the title
+cleaned of `(From "Film")` and `- Remastered` and the first artist, and takes a result only if it
+is really the same song. When the lyrics it found are in an Indian script, it looks for a Latin
+version of the same recording (about the same length, so the timing still fits) and uses that,
+because lyrics a person spelled beat ones a rule spelled. The same server, the same two strings
+(cleaned), at most two requests.
 
 **Locket Beat** sends its rings out about a quarter slower.
 

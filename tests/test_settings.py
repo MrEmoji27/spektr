@@ -430,3 +430,23 @@ def test_the_backdrop_is_saved_and_survives_a_restart(tmp_path):
 def test_a_bad_backdrop_in_the_file_means_black(junk):
     assert Settings(now_line_backdrop=junk).clamp().now_line_backdrop == "black"
     assert Settings(now_line_backdrop="spectrum").clamp().now_line_backdrop == "spectrum"
+
+
+# ── lyrics script: native or Latin letters ──────────────────────────────────
+
+def test_the_lyrics_script_row_is_in_the_panel_and_explained():
+    _, _, rows, values = _rows()
+    row = next(r for r in rows if r.key == "lyrics_script")
+    assert tuple(row.choices) == config.LYRICS_SCRIPTS == ("native", "latin")
+    assert values["lyrics_script"] == "native"
+    assert [row.render(c) for c in row.choices] == ["native script", "latin letters"]
+    about = row.about().lower()
+    assert "native script" in about and "latin letters" in about and "romanised" in about
+
+
+def test_the_lyrics_script_is_saved_and_an_unknown_choice_is_ignored(tmp_path):
+    app = Spektr(settings=Settings(), config_dir=tmp_path)
+    app._set_lyrics_script("latin")
+    assert config.load(tmp_path).lyrics_script == "latin"
+    app._set_lyrics_script("klingon")
+    assert app.settings.lyrics_script == "latin"

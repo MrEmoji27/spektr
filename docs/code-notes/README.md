@@ -95,3 +95,5 @@ where the note sat when it was moved.
 | [`spektr_audio/ui/banner.py`](spektr_audio/ui/banner.md) | new |
 | [`spektr_audio/modes/tetris_wide.py`](spektr_audio/modes/tetris_wide.md) | new |
 | [`spektr_audio/lyrictext.py`](spektr_audio/lyrictext.md) | new |
+| [`spektr_audio/indic.py`](spektr_audio/indic.md) | new |
+| [`spektr_audio/romanise.py`](spektr_audio/romanise.md) | new |
