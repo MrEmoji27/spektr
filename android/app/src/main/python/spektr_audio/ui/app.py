@@ -179,13 +179,14 @@ class Spektr(App):
         color: $text-muted;
     }
     /* Banners are Textual toasts. Same surface, same left bar, same bold title
-       and muted body as the panels; the bar keeps its severity colour. Width
-       matches the panels, and gives way on a narrow terminal. */
+       and muted body as the panels; the bar keeps its severity colour. A little
+       wider and roomier than a panel row, since a banner is read at a glance, and it
+       gives way on a narrow terminal. */
     Toast {
-        width: 48;
+        width: 62;
         max-width: 90%;
         margin-top: 1;
-        padding: 0 1;
+        padding: 1 2;
         background: $surface;
         color: $text-muted;
     }
