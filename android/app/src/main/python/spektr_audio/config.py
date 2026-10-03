@@ -45,8 +45,13 @@ LYRICS_SCRIPT_DEFAULT = "original"
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"
 
-LYRIC_LINE_FONTS = ("standard", "bold", "slant", "small", "double", "outline", "thin", "plain")
-LYRIC_LINE_FONT_DEFAULT = "standard"
+LYRIC_LINE_FONTS = (
+    "pixel", "slant-relief", "terrace", "tmplr", "ansi-compact", "future-smooth", "colossal",
+    "cyberlarge", "def-leppard", "kban", "lean", "acidtronics", "adome", "ansi-shadow",
+    "delta-corps-priest-1", "dos-rebel", "bloody", "electronic", "the-edge", "shaded-blocky",
+    "rubifont", "elite", "calvin-s", "pagga", "graffiti", "sub-zero", "poison", "plain",
+)
+LYRIC_LINE_FONT_DEFAULT = "pixel"
 
 SHUFFLE_TIMINGS = ("timer", "bar", "track")
 SHUFFLE_TIMING_DEFAULT = "timer"
