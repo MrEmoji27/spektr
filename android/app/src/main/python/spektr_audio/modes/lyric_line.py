@@ -338,7 +338,7 @@ def lyric_line(ctx: Ctx):
         _dots(ctx, codes, cidx, h // 2, fill, gain)
     else:
         font = str(getattr(ctx, "lyric_line_font", "pixel"))
-        art = _art_fit(font, text, w, h) if font in fonts.FONTS else None
+        art = _art_fit(font, text, w, h) if fonts.known(font) else None
         if art:
             _art(ctx, codes, cidx, art, progress, synced, age, gain)
         else:

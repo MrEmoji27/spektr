@@ -1,7 +1,8 @@
-"""Art fonts for Lyric Line: FIGlet (.flf, .tlf) and TheDraw (.tdf) files kept beside this one."""
+"""Art fonts for Lyric Line: FIGlet (.flf, .tlf) and TheDraw (.tdf) files, built in or the user's own."""
 
 from __future__ import annotations
 
+import re
 import struct
 import unicodedata
 from dataclasses import dataclass
@@ -345,17 +346,87 @@ def _shades(glyphs) -> dict[int, float]:
     return shade
 
 
+USER_PREFIX = "user:"
+USER_SUFFIXES = (".flf", ".tlf", ".tdf")
+USER_MAX_BYTES = 4 * 1024 * 1024
+USER: dict[str, tuple[str, Path]] = {}
+REJECTED: list[tuple[str, str]] = []
+
+
+def user_dir(config_dir: Path | None = None) -> Path:
+    """The folder a user drops font files into: ``fonts`` beside config.json."""
+    if config_dir is None:
+        from .. import config
+
+        config_dir = config.config_dir()
+    return Path(config_dir) / "fonts"
+
+
+def _parse(path: Path) -> Figlet | TheDraw:
+    if path.stat().st_size > USER_MAX_BYTES:
+        raise ValueError("too big")
+    raw = path.read_bytes()
+    return TheDraw(raw) if path.suffix.lower() == ".tdf" else Figlet(raw)
+
+
+def _label(stem: str) -> str:
+    return " ".join(w[:1].upper() + w[1:] for w in re.split(r"[-_\s]+", stem) if w) or stem
+
+
+def load_user_fonts(config_dir: Path | None = None) -> int:
+    """Read every font file in the user's folder; the ones that cannot draw letters go to ``REJECTED``."""
+    USER.clear()
+    REJECTED.clear()
+    load.cache_clear()
+    render.cache_clear()
+    folder = user_dir(config_dir)
+    try:
+        files = sorted((p for p in folder.iterdir() if p.is_file()), key=lambda p: p.name.lower())
+    except OSError:
+        return 0
+    for path in files:
+        if path.suffix.lower() not in USER_SUFFIXES:
+            continue
+        key = USER_PREFIX + path.stem.lower()
+        if key in USER:
+            REJECTED.append((path.name, f"{USER[key][1].name} has the same name"))
+            continue
+        try:
+            font = _parse(path)
+            line = prepare("Lyrics", font)
+            ok = line is not None and font.render(line) is not None
+        except (OSError, ValueError, IndexError, struct.error, UnicodeError):
+            REJECTED.append((path.name, "not a FIGlet or TheDraw font spektr can read"))
+            continue
+        if not ok:
+            REJECTED.append((path.name, "it has no letters spektr can draw"))
+            continue
+        USER[key] = (_label(path.stem), path)
+    return len(USER)
+
+
+def known(key: str) -> bool:
+    return key in FONTS or key in USER
+
+
+def label(key: str) -> str:
+    """A font as the settings panel names it."""
+    if key in USER:
+        return USER[key][0] + " (yours)"
+    return FONTS.get(key, (key,))[0]
+
+
 @lru_cache(maxsize=None)
 def load(key: str) -> Figlet | TheDraw | None:
     """The font for a setting key, read once; None if the key or the file is unknown."""
     entry = FONTS.get(key)
-    if entry is None:
+    path = HERE / entry[1] if entry is not None else USER[key][1] if key in USER else None
+    if path is None:
         return None
-    path = HERE / entry[1]
     try:
-        raw = path.read_bytes()
-        return TheDraw(raw) if path.suffix == ".tdf" else Figlet(raw)
-    except (OSError, ValueError, IndexError, struct.error):
+        return _parse(path) if key in USER else (
+            TheDraw(path.read_bytes()) if path.suffix == ".tdf" else Figlet(path.read_bytes()))
+    except (OSError, ValueError, IndexError, struct.error, UnicodeError):
         return None
 
 

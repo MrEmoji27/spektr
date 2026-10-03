@@ -85,7 +85,12 @@ def _font_label(key: str) -> str:
         return "Pixel (sized to fit)"
     if key == "plain":
         return "Plain text"
-    return fonts.FONTS.get(key, (key,))[0]
+    return fonts.label(key)
+
+
+def lyric_fonts() -> tuple:
+    """Every Lyric Line font on offer: pixel, the built-in ones, the user's own, plain text last."""
+    return config.LYRIC_LINE_FONTS[:-1] + tuple(fonts.USER) + config.LYRIC_LINE_FONTS[-1:]
 
 
 class Spektr(App):
@@ -298,6 +303,7 @@ class Spektr(App):
         return rack is not None and rack.showing
 
     def on_mount(self) -> None:
+        fonts.load_user_fonts(self._config_dir)
         self._banners = banner.BannerRack(id="banners")
         self.screen.mount(self._banners)
         for notice in self._early_notices:
@@ -830,13 +836,17 @@ class Spektr(App):
         viz = self.viz
         themes = viz.reload_themes()
         viz.quarantine.clear()
+        n_fonts = fonts.load_user_fonts(self._config_dir)
 
         loaded = reload_all(config_dir=self._config_dir)
         ok = sum(1 for p in loaded if p.loaded)
         stale = [p.name for p in loaded if not p.trusted]
         broken = [p.name for p in loaded if p.error]
 
-        parts = [f"{themes} themes", f"{ok} plugins"]
+        parts = [f"{themes} themes", f"{ok} plugins", f"{n_fonts} of your fonts"]
+        if fonts.REJECTED:
+            parts.append(f"{len(fonts.REJECTED)} fonts skipped: "
+                         + ", ".join(f"{name} ({why})" for name, why in fonts.REJECTED))
         if stale:
             parts.append(f"{len(stale)} need re-approval: {', '.join(stale)}")
         if broken:
@@ -847,7 +857,7 @@ class Spektr(App):
 
         self.notify(
             " · ".join(parts),
-            severity="warning" if (stale or broken) else "information",
+            severity="warning" if (stale or broken or fonts.REJECTED) else "information",
             timeout=4,
         )
 
@@ -1361,13 +1371,15 @@ class Spektr(App):
             Setting(
                 "lyric_line_font",
                 "lyric line font",
-                config.LYRIC_LINE_FONTS,
+                lyric_fonts(),
                 _font_label,
                 self._set_lyric_line_font,
                 "The font in the Lyric Line mode. Pixel is spektr's own block letters, "
                 "sized to fit. The rest are FIGlet and TheDraw fonts from patorjk.com. "
                 "Big fonts need a big window: a line that does not fit drops to pixel, "
-                "then to plain text.",
+                "then to plain text. Add your own: drop .flf, .tlf or .tdf files into "
+                f"{fonts.user_dir(self._config_dir)} and press r; they are listed here "
+                "marked (yours).",
             ),
             Setting(
                 "fine_modes",
@@ -1570,7 +1582,7 @@ class Spektr(App):
 
     def _set_lyric_line_font(self, choice: str) -> None:
         """The font Lyric Line draws the words in."""
-        if choice in config.LYRIC_LINE_FONTS:
+        if choice in lyric_fonts():
             self.settings.lyric_line_font = choice
             self._save_settings()
 
