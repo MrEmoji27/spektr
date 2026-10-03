@@ -51,6 +51,7 @@ ENTRANCES = {
     "terrain": "rise",
     "lofi": "fall",
     "scope": "draw",
+    "lyrics": "draw",
     "particles": "burst",
     "cosmos": "burst",
     "fields": "ripple",

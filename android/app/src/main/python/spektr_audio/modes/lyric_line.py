@@ -250,7 +250,7 @@ def _plain(ctx, codes, cidx, text, progress, synced, age, gain) -> None:
         done += n
 
 
-@mode("Now Line", group="scenes", after="Lyrics",
+@mode("Lyric Line", group="lyrics", after="Lyrics",
       blurb="only the line being sung, as big as fits, swept as it is sung")
 def lyric_line(ctx: Ctx):
     """One lyric line at a time: block letters if they fit, ordinary type if not."""

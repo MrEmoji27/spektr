@@ -183,7 +183,7 @@ class Spektr(App):
        wider and roomier than a panel row, since a banner is read at a glance, and it
        gives way on a narrow terminal. */
     Toast {
-        width: 62;
+        width: 54;
         max-width: 90%;
         margin-top: 1;
         padding: 1 2;

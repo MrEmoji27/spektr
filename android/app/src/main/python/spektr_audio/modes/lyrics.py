@@ -171,7 +171,7 @@ def _lit(distance: float, past: bool) -> float:
     return max(0.20, 1.0 - 0.6 * distance) * (0.85 if past else 1.0)
 
 
-@mode("Lyrics", group="scenes", after="Boot",
+@mode("Lyrics", group="lyrics", after="Boot",
       blurb="the words of the song scrolling as they are sung, looked up by title and artist")
 def lyrics(ctx: Ctx):
     """A scrolling lyric list: the line being sung bright and swept, the rest fading away."""

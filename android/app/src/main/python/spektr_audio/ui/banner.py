@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import textwrap
 
-BODY = 56
+BODY = 52
 TAG_MAX = 10
 GUIDE_HINT = "spektr --doctor · docs/debugging.md"
 
