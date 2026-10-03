@@ -736,7 +736,9 @@ lyrics view asked with `tick=0.0` so the lyrics clock is not moved twice a frame
 quarantine, no timing stats, no warmer. One render per visualiser frame per size
 (`_mini_cache`), however many banners ask. A mode that raises at that size, or averages
 over `MINI_BUDGET_MS` (3 ms), is skipped for the session (`_mini_skip`) and the banner
-falls back to its strip. Measured at 0.35 to 0.6 ms for Bars, Scope, Plasma, Radial,
+falls back to its strip. The first `MINI_WARMUP` (5) renders of a mode are not counted: many
+modes build lookup tables on their first frame, and one slow setup frame used to skip a mode
+for good (Locket Beat measured 13 ms first, about 1 ms after). Measured at 0.35 to 0.6 ms for Bars, Scope, Plasma, Radial,
 Fireworks, Tunnel, Matrix and Kaleidoscope at 49 by 3.
 
 ## `AudioVisualizer.banner_feed` (2026-10-03)
