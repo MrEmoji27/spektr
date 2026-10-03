@@ -189,15 +189,14 @@ class Spektr(App):
         padding: 1 2;
         background: $surface;
         color: $text-muted;
-        /* Fade in on appearance */
         transition: opacity 400ms in_out_cubic;
     }
     Toast.-information { border-left: tall $accent; }
     Toast.-warning { border-left: tall $warning; }
     Toast.-error { border-left: tall $error; }
-    Toast.-information .toast--title { color: $accent; }
-    Toast.-warning .toast--title { color: $text-warning; }
-    Toast.-error .toast--title { color: $text-error; }
+    Toast.-information .toast--title { color: $accent; text-style: bold; }
+    Toast.-warning .toast--title { color: $text-warning; text-style: bold; }
+    Toast.-error .toast--title { color: $text-error; text-style: bold; }
     """
 
     TITLE = "spektr"

@@ -34,7 +34,7 @@ def test_square_brackets_in_text_cannot_become_markup():
 def test_a_hint_is_dim_and_set_apart():
     out = banner.compose([("a", "b")], hint="spektr --doctor", width=40)
     assert out.endswith("[dim]spektr --doctor[/dim]")
-    assert "\n\n" in out
+    assert "─" in out  # divider line separates hint from main content
 
 
 def test_startup_notes_split_at_the_first_colon_only():

@@ -35,7 +35,8 @@ def compose(pairs: list[tuple[str, str]], hint: str = "", width: int = BODY) -> 
     if hint:
         lines = [w for part in hint.split("\n")
                  for w in textwrap.wrap(part, width, break_long_words=True)]
-        text += "\n\n" + "\n".join(f"[dim]{_safe(line)}[/dim]" for line in lines)
+        hint_text = "\n".join(f"[dim]{_safe(line)}[/dim]" for line in lines)
+        text += f"\n[dim]{'─' * min(width, 50)}[/dim]\n{hint_text}"
     return text
 
 
