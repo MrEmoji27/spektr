@@ -53,6 +53,7 @@ TEMPO_REFERENCE = 120.0
 
 
 MINI_BUDGET_MS = 3.0
+MINI_WARMUP = 5
 
 
 class AudioVisualizer(Widget):
@@ -121,6 +122,7 @@ class AudioVisualizer(Widget):
         self._mini_cache: tuple = (None, None)
         self._mini_skip: set[str] = set()
         self._mini_ms: dict[str, float] = {}
+        self._mini_seen: dict[str, int] = {}
         self._mini_onset = 0
         self._last_onset_seq = 0
         self._t0 = time.monotonic()
@@ -1053,10 +1055,12 @@ class AudioVisualizer(Widget):
             self._mini_skip.add(name)
             return None
         ms = (time.perf_counter() - t0) * 1000.0
-        avg = self._mini_ms.get(name, ms) * 0.8 + ms * 0.2
-        self._mini_ms[name] = avg
-        if avg > MINI_BUDGET_MS:
-            self._mini_skip.add(name)
+        seen = self._mini_seen[name] = self._mini_seen.get(name, 0) + 1
+        if seen > MINI_WARMUP:
+            avg = self._mini_ms.get(name, ms) * 0.8 + ms * 0.2
+            self._mini_ms[name] = avg
+            if avg > MINI_BUDGET_MS:
+                self._mini_skip.add(name)
         self._mini_cache = (key, strips)
         return strips
 
