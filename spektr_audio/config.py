@@ -44,6 +44,8 @@ LYRICS_SCRIPT_DEFAULT = "original"
 
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"
+BANNER_STYLES = ("postcard", "name", "minimal")
+BANNER_STYLE_DEFAULT = "postcard"
 
 LYRIC_LINE_FONTS = (
     "pixel", "slant-relief", "terrace", "tmplr", "ansi-compact", "future-smooth", "colossal",
@@ -82,6 +84,7 @@ class Settings:
     startup_check: bool = True
     lyrics_lookup: bool = False
     barebones: bool = False
+    banner_style: str = BANNER_STYLE_DEFAULT
     lyric_line_backdrop: str = NOW_LINE_BACKDROP_DEFAULT
     lyric_line_font: str = LYRIC_LINE_FONT_DEFAULT
     lyrics_script: str = LYRICS_SCRIPT_DEFAULT
@@ -115,6 +118,8 @@ class Settings:
         # on: a string, a number or null in a hand-edited file means off.
         self.lyrics_lookup = self.lyrics_lookup is True
         self.barebones = self.barebones is True
+        if self.banner_style not in BANNER_STYLES:
+            self.banner_style = BANNER_STYLE_DEFAULT
         if self.lyrics_script not in LYRICS_SCRIPTS:
             self.lyrics_script = LYRICS_SCRIPT_DEFAULT
         if self.lyric_line_backdrop not in NOW_LINE_BACKDROPS:

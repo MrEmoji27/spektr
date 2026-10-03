@@ -547,3 +547,14 @@ Write a theme to ``<config>/themes/<name>.toml``, and return the path.
 Hand-rolled TOML: the standard library reads it and cannot write it, and
 six quoted hex strings do not justify a dependency. Every value here is a
 ``#rrggbb`` produced by ``rgb_to_hex``, so there is nothing to escape.
+
+## Twelve light themes (2026-10-03)
+
+The user: "we need more light mode themes". There were four (catppuccin-latte, flexoki-light,
+gruvbox-light, tokyo-night-day). Added, each from its published palette, after
+tokyo-night-day: `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`. 67 built in now, 16 light.
+
+low, mid, high are each palette's green, yellow (or orange) and red; accent its blue (iris for
+Rose Pine Dawn). Solarized's body text base00 is under 4.5:1 on base3, so fg is base01
+(4.98:1). All twelve pass `theme_visibility_problems`; the chrome theme marks them light
+(`dark=False`) because their background luminance is over 0.4.

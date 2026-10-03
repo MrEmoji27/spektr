@@ -52,6 +52,18 @@ and breathes with the music in between. It used to sit still for four frames in 
 
 These six are for the desktop app. The Android app does not show them.
 
+**Boot** is rebuilt. It boots a PC to the music: a BIOS screen counting memory as fast as
+the song is loud, listing the live tempo, key and drums as its devices; a boot menu that
+counts down on the beat; a service log printing what spektr hears; then an htop where the
+CPU meters are the bands and the processes are the kick, the snare, the bands and the
+twelve notes, re-sorting as the music moves. A big drop reboots it.
+
+### Twelve light themes
+
+solarized-light, rose-pine-dawn, github-light, one-light, everforest-light, ayu-light,
+kanagawa-lotus, dayfox, modus-operandi, papercolor-light, light-owl and alabaster, each
+from its published colours. That makes 67 themes, 16 of them light.
+
 **Locket Beat** also sends its rings out about a quarter slower.
 
 ### Live lyrics
@@ -152,6 +164,15 @@ lot to read. Hover to hold one; click to send it away. Pressing a key ten times 
 through the modes) gives one note that changes, not ten. The structured ones (the startup
 check, the audio status, a mode that stopped) keep the panel layout: a bold title, a tag
 column, and a dim line saying where to read more.
+
+If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in a
+block font, moving the mode's own way. All 88 modes have their own: Maelstrom whirls, Snow
+snows on it, Tetris drops the letters in one by one, ECG draws a heartbeat under it, JP LED
+Wall lights pads around it.
+
+Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
+name), **name** (always the animated name) or **minimal** (no picture at all, just the
+framed words and the countdown).
 
 For a plain app, turn on **barebones** in settings: banners become still cards with no
 mini view, a mode change cuts instead of morphing, and the lyric modes put a new line in

@@ -335,3 +335,8 @@ translation. Anything else means `original`.
 
 Off by default. On, the app is plain: no morphs, plain banners, no lyric motion (see
 `ui/widget.md`, "Barebones strips the extras"). Anything but `True` in the file means off.
+
+## `Settings.banner_style` (2026-10-03)
+
+`postcard` (default), `name` or `minimal` (`BANNER_STYLES`); anything else means `postcard`.
+What the banner's picture is: see `ui/banner.md`, "Name cards and the banner style".

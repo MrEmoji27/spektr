@@ -338,7 +338,8 @@ right now and why.
 Eco only changes the frame rate and the bars. To also take away the extras (morphs between
 modes, banner animations and their mini view of the mode, the lyric modes easing a line in),
 turn on **barebones** in settings. It is a separate switch, so eco's auto mode never does it
-for you.
+for you. To keep the motion but drop the banner's picture, set **banner style** to
+**minimal**; **name** keeps an animated name but never draws the live mode.
 
 **Fix.** Nothing is broken. To stop it, set eco to **off** in settings, or start with
 `spektr --eco off`. **on** keeps 30 fps and fewer bars all the time. A frame rate you set

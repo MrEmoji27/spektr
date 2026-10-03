@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
 [![Modes](https://img.shields.io/badge/render%20modes-75-ff6d00)](#modes)
-[![Themes](https://img.shields.io/badge/themes-55-7c4dff)](#themes)
+[![Themes](https://img.shields.io/badge/themes-67-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
 <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero.gif"
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Seventy-five render modes. Fifty-five themes. 60 fps, or your display's.**
+**Seventy-five render modes. Sixty-seven themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. See [spektr on Android](#spektr-on-android).
@@ -118,7 +118,7 @@ column and then the right.
 
 | | | | |
 |---|---|---|---|
-| **Bars** | the classic, bars with peak markers | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
+| **Bars** | the classic, bars with peak markers | **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop |
 | **Bricks** | chunky, no partial cells | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
 | **Columns** | gapless, interpolated across the full width | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
 | **Ladder** | segmented LED stack | **Spectro** | scrolling waterfall, frequency up, time across |
@@ -255,7 +255,7 @@ Still frames of a few of them, straight from the render path: **[docs/gallery.md
 
 <sub>The `t` picker recolours the running picture as you arrow through it.</sub>
 
-Fifty-five themes are built in and preview live from the `t` picker: `classic`, `gruvbox`,
+Sixty-seven themes are built in and preview live from the `t` picker: `classic`, `gruvbox`,
 `catppuccin` (+`-latte`), `dracula`, `nord`, `tokyo-night` (+`-day`), `rose-pine`,
 `everforest`, `kanagawa`, `ayu-mirage`, `monokai`, `solarized`, `nightfox`, `oxocarbon`,
 `miasma`, `osaka-jade`, `ristretto`, `flexoki-light`, `nightfly`, `material`, `gotham`,
@@ -263,7 +263,7 @@ Fifty-five themes are built in and preview live from the `t` picker: `classic`, 
 `nostromo`, `plasma`, `viridis`, `ice`, `vaporwave`, `infrared`, `deep-sea`, `magma`,
 `matte-black`, `vantablack`, `rainbow`, `phosphor-amber`, `sakura`, `toxic`, `copper`,
 `polar`, `bubblegum`, `hot-pink`, `ruby`, `emerald`, `sapphire`, `amethyst`, `citrine`,
-`tangerine`, `indigo`, plus `auto`, which builds a ramp from whatever Textual theme your
+`tangerine`, `indigo`, the light ones `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`, plus `auto`, which builds a ramp from whatever Textual theme your
 terminal is wearing.
 
 `rainbow` is animated. Its colours drift across the bands instead of sitting still, and the
@@ -313,7 +313,7 @@ def nightrider(ctx):
     return pack_braille(field > 0.10), ctx.ramp(cell_max(field))
 ```
 
-You return codepoints and heat, never colours, so every plugin works with all fifty-five
+You return codepoints and heat, never colours, so every plugin works with all sixty-seven
 themes for free.
 
 > [!WARNING]
@@ -471,7 +471,7 @@ written for the terminal works on the phone the day it is written.
 | | desktop | Android |
 |---|---|---|
 | modes | 60 | the subcell variants are missing, because no Android font has Unicode 16 octants yet |
-| themes | 55 | 55 |
+| themes | 67 | 67 |
 | frame rate | 60 | 30, and it is watched from across a room |
 | rendering | terminal cells | cells, or **smooth**, where the field is drawn as a picture instead of typeset as glyphs |
 

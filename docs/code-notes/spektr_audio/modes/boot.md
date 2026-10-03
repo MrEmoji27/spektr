@@ -1,0 +1,52 @@
+# `spektr_audio/modes/boot.py`
+
+**Boot**, rebuilt 2026-10-03 (the user: "the boot needs an overhaul"). The old Boot typed a
+loop of fake log lines and barely listened. This one boots a PC in four acts, each driven by
+the music, then reboots on a drop.
+
+## The acts
+
+1. **POST.** A BIOS screen. The memory count climbs at a rate set by energy and drive, up to
+   1 GB (`POST_MEMORY_K`). Then one device line per beat, and the lines are live readings:
+   the tempo, the key, the drums, the band count, the screen size and theme. The Energy Star
+   corner is the spectrum in twelve bars.
+2. **Loader.** A boot menu. "Executed automatically in 3s" counts down one beat a second,
+   then a progress bar fills an eighth a beat, faster when loud.
+3. **Log.** systemd lines, `[  OK  ] Started ...` one a beat, the services named after
+   spektr's own parts. Onsets add kernel lines with real numbers: onset strength, the loudest
+   band, the drums, the key and its confidence, the tempo and beat. Silence prints a WARN.
+   After 22 beats (`LOG_LINES`): htop.
+4. **Top.** An htop. The CPU meters are the bands (two columns when the screen is 70 or
+   wider), shaded low to high like htop's. Load average is energy on 1, 5 and 15 second
+   clocks. The process list is the analysis: kick.d, snare.d, hihat.d, the band ranges, the
+   onset detector, the beat tracker, the key finder, and twelve `chroma.<note>` processes,
+   one per pitch class. It re-sorts every frame, so the busiest part of the music climbs to
+   the top. TIME+ adds up each one's share.
+
+After 40 s in htop (`REBOOT_AFTER_S`), a hard onset with drive over 0.5 and no quiet
+before it halts the machine: four `Stopped` lines, a white flash, and POST again. After
+150 s (`REBOOT_MAX_S`) it reboots anyway.
+
+## Clocks
+
+Beats come from the tracker: a beat is `beat_phase` wrapping. With no tempo a quiet clock
+ticks every 0.5 s (`QUIET_BEAT_S`), so every act still runs in silence; the audit counts
+Boot as a mode that animates by itself. Everything is a function of `ctx.t`, `ctx.dt` and a
+seeded generator, so the golden fingerprints are stable.
+
+## Sizes
+
+Under 40 x 10 there is no room for a screen of text, so Boot draws htop's meters only, one per
+row (`_compact`). That is also what a banner shows. Text is clipped at the edges, never
+wrapped.
+
+## Colour
+
+Four levels (`DIM`, `TEXT`, `BRIGHT`, `HOT`) through the theme ramp; odd rows are 8% dimmer,
+the scanline look the old Boot had. New log lines glow for 0.6 s.
+
+## Cost
+
+0.6 to 1.2 ms a frame at 80 x 24 to 160 x 40. Against the median mode in `tests/bench.py` it
+sits where the old Boot did (0.21x beside Bars at 0.28x, against a recorded 0.13x and 0.17x),
+so the baseline was left alone.

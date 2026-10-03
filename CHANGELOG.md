@@ -173,6 +173,20 @@ Hover to hold it; click to send it away.
 now wear the theme you picked, not a fixed dark grey and orange. The **auto** theme still
 follows your terminal app's theme.
 
+**Banner styles.** A new setting in `c`: **postcard** (the default, the mode playing live and
+small), **name** (the mode's name, animated, never the live mode) or **minimal** (no picture,
+just the framed words and the countdown). When a mode cannot draw small, a postcard shows its
+name instead, in a block font, and every one of the 88 modes moves its own way: Maelstrom
+whirls, Snow snows, Tetris drops its letters in, ECG gets a heartbeat line.
+
+**Twelve light themes.** `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`. Sixty-seven themes, sixteen of them light.
+
+**Boot, rebuilt.** It boots a PC to the music now: a BIOS whose memory count runs with the
+energy and whose device lines are the live tempo, key and drums; a boot menu that counts
+down on the beat; a service log that prints the analysis; then an htop whose CPU meters are
+the bands and whose processes are the kick, the snare, the bands and the twelve notes,
+re-sorting as the music moves. A big drop reboots it.
+
 **Barebones.** A new setting in `c`, off by default: the plain app. A mode change cuts
 instead of morphing, banners are plain cards (no mini view, no motion, no typing, no
 pulse), and the lyric modes put a new line in place instead of easing it in. It is its

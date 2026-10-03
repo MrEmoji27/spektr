@@ -9,7 +9,7 @@ import pytest
 from spektr_audio import config
 from spektr_audio.palette import BUILTIN
 from spektr_audio.render.palette import contrast_ratio
-from spektr_audio.ui import banner
+from spektr_audio.ui import banner, namecard
 
 
 def _plain(markup: str) -> list[str]:
@@ -160,46 +160,55 @@ BANDS = np.linspace(0.0, 1.0, 32)
 WAVE = np.sin(np.linspace(0, 12, 256))
 
 
-@pytest.mark.parametrize("group", sorted(set(banner.FAMILY) | {"off", "nonsense"}))
-def test_every_family_fills_the_strip_with_readable_cells(group):
-    cells = banner.strip(group, 40, BANDS, WAVE, 0.5, 0.5, 1.0)
-    assert len(cells) == 40
-    assert all(len(ch) == 1 for ch, _ in cells)
-    assert all(0.0 <= level <= 1.0 for _, level in cells)
+def _card_frame(name, t, h=5, energy=0.3, bands=BANDS, wave=WAVE, w=50):
+    from spektr_audio import modes
+    from spektr_audio.render.palette import Palette
+
+    group = modes.get(name).group if modes.get(name) else "spectrum"
+    return namecard.frame(name, group, w, h, t, bands, wave, energy, 0.3, Palette(BUILTIN["hot-pink"]), "#202020")
 
 
-def test_each_family_looks_like_its_modes():
-    def chars(group):
-        return {ch for ch, _ in banner.strip(group, 60, BANDS, WAVE, 0.5, 0.8, 2.0)} - {" "}
+def test_every_mode_has_its_own_name_animation():
+    from spektr_audio import modes
 
-    assert chars("spectrum") <= set(banner._EIGHTHS)
-    assert chars("scope") <= set(banner._BRAILLE)
-    assert chars("fields") <= set(banner._SHADES)
-    assert chars("wild") <= set("╱╲")
-    assert chars("lyrics") <= set("♪♫")
-    assert chars("scenes") == {"━"}
-    assert chars("particles") <= set("·•")
-    assert chars("off") == {"─"}
-    kinds = {frozenset(chars(g)) for g in ("spectrum", "scope", "fields", "wild", "lyrics", "scenes")}
-    assert len(kinds) == 6
+    plan = namecard.plan()
+    assert set(plan) == set(modes.names())
+    assert len(set(plan.values())) == len(plan)                       # no two modes share one
+    assert {effect for effect, _ in plan.values()} == set(namecard.EFFECTS)
+    assert plan["Maelstrom"][0] == "whirl" and plan["Maelstrom (o)"][0] == "whirl"
 
 
-def test_the_strip_moves_with_the_music():
-    quiet = banner.strip("spectrum", 32, np.zeros(32), WAVE, 0.0, 0.0, 1.0)
-    loud = banner.strip("spectrum", 32, np.ones(32), WAVE, 1.0, 1.0, 1.0)
-    assert {ch for ch, _ in quiet} == {" "} and {ch for ch, _ in loud} == {"█"}
-    sparse = sum(ch != " " for ch, _ in banner.strip("particles", 400, BANDS, WAVE, 0.0, 0.0, 1.0))
-    dense = sum(ch != " " for ch, _ in banner.strip("particles", 400, BANDS, WAVE, 1.0, 0.0, 1.0))
-    assert dense > sparse
-    early = banner.strip("scenes", 40, BANDS, WAVE, 0.5, 0.0, 1.0)
-    later = banner.strip("scenes", 40, BANDS, WAVE, 0.5, 0.0, 1.3)
-    assert early != later                                    # and with time
+@pytest.mark.parametrize("h", [1, 3, 5, 7])
+def test_every_name_card_fills_the_picture_exactly(h):
+    from spektr_audio import modes
+
+    for m in modes.MODES:
+        for t in (0.0, 1.3, 4.2):
+            rows = _card_frame(m.name, t, h=h)
+            assert len(rows) == h and all(r.cell_len == 50 for r in rows), m.name
 
 
-def test_a_strip_survives_no_music_at_all():
-    for group in banner.FAMILY:
-        assert len(banner.strip(group, 10, None, None, 0.0, 0.0, 0.0)) == 10
-    assert banner.strip("spectrum", 0, BANDS, WAVE, 0.5, 0.5, 1.0) == []
+def test_a_name_card_spells_the_name_and_moves():
+    rows = _card_frame("Bars", 2.0, h=3, w=60)
+    flat = "".join(r.plain for r in rows).replace(" ", "")
+    assert flat                                                       # drawn, in a font
+    for name in ("Maelstrom", "Tetris", "Snow", "ECG", "Boot"):
+        frames = {"|".join(r.plain for r in _card_frame(name, t)) for t in (0.2, 0.9, 1.7, 2.6)}
+        assert len(frames) > 1, name
+
+
+def test_two_modes_with_the_same_effect_still_differ():
+    plan = namecard.plan()
+    whirls = [n for n, (e, _) in plan.items() if e == "whirl"]
+    assert len(whirls) >= 2
+    one, two = (["|".join(r.plain for r in _card_frame(n, 1.0))] for n in whirls[:2])
+    assert one != two
+
+
+def test_a_name_card_survives_no_music_and_tiny_space():
+    assert _card_frame("Bars", 1.0, bands=None, wave=None, energy=0.0)
+    assert _card_frame("Bars", 1.0, w=3) == []
+    assert len(_card_frame("An Unknown Plugin Mode", 1.0)) == 5
 
 
 # ── living on screen ───────────────────────────────────────────────────────
@@ -368,16 +377,6 @@ def test_the_text_types_itself_in_without_changing_height():
     assert start.plain.strip() == "" and start.plain.count("\n") == 1
     assert 0 < len(middle.plain.replace(" ", "").replace("\n", "")) < len(body.plain.replace(" ", "").replace("\n", ""))
     assert done.plain == body.plain and done.spans == body.spans
-
-
-def test_two_banners_over_the_same_mode_never_draw_the_same_strip():
-    seeds = [banner.Banner("a", "", "information", 4, True, "a").seed,
-             banner.Banner("b", "", "information", 4, True, "b").seed]
-    assert seeds[0] != seeds[1]
-    for group in ("spectrum", "particles", "fields", "scenes", "wild", "lyrics"):
-        one = banner.strip(group, 48, BANDS, WAVE, 0.5, 0.5, 2.0, seed=2)
-        two = banner.strip(group, 48, BANDS, WAVE, 0.5, 0.5, 2.0, seed=3)
-        assert one != two, group
 
 
 def test_each_entrance_moves_its_own_way():
@@ -665,3 +664,35 @@ def test_every_theme_makes_a_chrome_with_readable_cards():
         assert t.background == (theme.bg or "#000000")
         c = banner.colours(theme, "information")
         assert contrast_ratio(c["ink"], c["paper"]) >= 4.5, name
+
+
+@pytest.mark.parametrize("style", ["postcard", "name", "minimal"])
+def test_the_banner_style_setting_picks_the_picture(tmp_path, style):
+    seen = {}
+
+    async def run() -> None:
+        app = _bare_app(tmp_path, banner_style=style)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.set_mode("Plasma")
+            await pilot.pause(0.1)
+            calls = []
+            real = app.viz.mini_frame
+            app.viz.mini_frame = lambda w, h: (calls.append(1), real(w, h))[1]
+            app.notify("[b]source[/b]  x", title="listening", timeout=30)
+            await pilot.pause(0.6)
+            card = next(b for b in _banners(app) if b.heading == "listening")
+            seen["lines"] = [r.plain for r in card.render().renderables]
+            seen["live"] = bool(calls)
+
+    asyncio.run(run())
+    picture = len(seen["lines"]) - 2
+    if style == "minimal":
+        assert picture == 0 and not seen["live"]
+    else:
+        assert picture >= banner.PICTURE_ROWS[0]
+        assert seen["live"] == (style == "postcard")
+
+
+def test_a_junk_banner_style_falls_back_to_postcard():
+    assert config.Settings(banner_style="huge").clamp().banner_style == "postcard"

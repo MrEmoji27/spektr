@@ -40,7 +40,7 @@
   Tetris Wide             four Tetris boards side by side, each its own game, landing on different parts of the beat
   Warp                    starfield, accelerating with the music
   Matrix                  digital rain, falling faster when it's loud
-  Boot                    an old PC waking up — BIOS POST, a boot log, a blinking cursor
+  Boot                    a PC booting to the music: BIOS, boot loader, service log, then a live process monitor
   Lyrics                  the words of the song scrolling as they are sung, looked up by title and artist
   Lyric Line              only the line being sung, as big as fits, swept as it is sung
   Spectro                 scrolling waterfall — frequency up, time across

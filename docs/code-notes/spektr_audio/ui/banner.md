@@ -171,3 +171,28 @@ sits on the card; then the message; then the countdown. The border colour pulses
 **The layer.** The rack used Textual's private `_toastrack` layer, which only exists while
 Textual's own notifications are enabled; without it the rack fell under the panels. spektr's
 screen now declares its own top layer, `banners` (`Screen { layers: base overlay banners; }`).
+
+## Name cards and the banner style (2026-10-03, last)
+
+The user: "for the mode we cant or couldnt show preview or the mini just show their name in
+that space animated and each such mode should atleast get their own distinct animation". And
+then: "make ones where the preview of the modes are disabled and looks minimal and keep this
+as a setting".
+
+**Name cards.** The one-row strip that stood in when `mini_frame` gave nothing is gone, with
+`strip`, `FAMILY` and its glyph tables. In its place `namecard.frame` draws the mode's name in
+a block font, the picture's full height, moving the mode's own way (see `ui/namecard.md`). On
+the test machine only Maelstrom and its octant twin miss the mini budget, but a slower machine
+misses more, and a plugin can throw, so every mode has a card, not only the known ones. The
+blank mode (`off` group) gets no picture at all.
+
+**`banner_style`** (a setting in `c`, `config.BANNER_STYLES`):
+
+| style | picture |
+|---|---|
+| `postcard` (default) | the live mini view; the name card when there is none |
+| `name` | always the name card; `mini_frame` is never called, so it costs less |
+| `minimal` | no picture, and the border does not pulse; frame, title, words, countdown |
+
+`Banner._style()` reads it on every frame, so a change shows on the cards already up.
+Barebones still wins: plainer than `minimal`, with no motion either.
