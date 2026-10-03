@@ -55,6 +55,7 @@ TEMPO_REFERENCE = 120.0
 
 MINI_BUDGET_MS = 3.0
 MINI_WARMUP = 5
+_BLANKS = (SPACE, 0x2800)
 class AudioVisualizer(Widget):
     DEFAULT_CSS = """
     AudioVisualizer {
@@ -1076,7 +1077,7 @@ class AudioVisualizer(Widget):
             bidx = out[2] if len(out) == 3 else None
             if getattr(self.palette.theme, "animated", False):
                 cidx, bidx = self._animate_ramp(codes, cidx, bidx, w)
-            strips = make_strips(codes, cidx, self.palette, bidx, None)
+            strips = None if np.isin(codes, _BLANKS).all() else make_strips(codes, cidx, self.palette, bidx, None)
         except (Exception, BadModeOutput):  # noqa: BLE001 — a mode too small to draw gets the strip
             self._mini_skip.add(name)
             return None
