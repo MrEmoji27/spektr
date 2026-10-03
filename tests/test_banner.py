@@ -102,14 +102,16 @@ def test_a_banner_is_drawn_in_the_panel_style(tmp_path):
             seen["width"] = card.content_size.width
             seen["border"] = card.styles.border_left[0]
             seen["text"] = "\n".join(line.plain for line in card.render().renderables)
+            seen["title"] = str(card.border_title)
             from textual.widgets._toast import Toast
 
             seen["toasts"] = len(app.screen.query(Toast))
 
     asyncio.run(run())
     assert seen["width"] == banner.BODY                     # 54 less the bar and the padding
-    assert seen["border"] == "tall"
-    assert "terminal" in seen["text"] and "Cascadia" in seen["text"] and "spektr --doctor" in seen["text"]
+    assert seen["border"] == "round"                                # a framed postcard
+    assert "this terminal" in seen["title"]                           # the title sits in the frame
+    assert "Cascadia" in seen["text"] and "spektr --doctor" in seen["text"]
     assert seen["toasts"] == 0                               # Textual's own toasts are not used
 
 
@@ -414,7 +416,7 @@ def test_entrances_end_where_they_belong_on_screen(tmp_path):
             seen["end"] = {k: c.region.x for k, c in cards.items()}
 
     asyncio.run(run())
-    assert seen["end"]["warning"] == seen["end"]["error"] == 100 - 54
+    assert seen["end"]["warning"] == seen["end"]["error"] == 100 - 54 - 1    # one cell clear of the edge
     assert all(seen["start"][k] >= seen["end"][k] for k in seen["end"])
 
 
@@ -463,11 +465,13 @@ def test_a_banner_shows_the_real_mode_small_in_the_theme(tmp_path):
             await pilot.pause(0.6)
             card = next(b for b in _banners(app) if b.heading == "listening")
             lines = [r.plain for r in card.render().renderables]
-            seen["head"] = lines[banner.MINI_ROWS]
+            seen["head"] = f"{card.border_title} {card.border_subtitle}"
+            seen["picture"] = len(lines) - 2
 
     asyncio.run(run())
     assert seen["rows"] == banner.MINI_ROWS and seen["cached"]
     assert "listening" in seen["head"] and "Plasma · hot-pink" in seen["head"]
+    assert seen["picture"] >= banner.PICTURE_ROWS[0]                 # the postcard's picture
 
 
 def test_no_mini_for_the_blank_mode_and_a_mode_that_breaks_small_falls_back(tmp_path):
@@ -543,7 +547,7 @@ def test_barebones_banners_are_plain_cards_that_just_appear_and_go(tmp_path):
             app.notify("[b]source[/b]  x", title="listening", severity="error", timeout=30)
             await pilot.pause(0.1)
             card = next(b for b in _banners(app) if b.heading == "listening")
-            seen["x"], seen["home"] = card.region.x, 100 - 54
+            seen["x"], seen["home"] = card.region.x, 100 - 54 - 1
             seen["motion"] = card._motion
             lines = [r.plain for r in card.render().renderables]
             seen["lines"] = lines
@@ -554,8 +558,8 @@ def test_barebones_banners_are_plain_cards_that_just_appear_and_go(tmp_path):
 
     asyncio.run(run())
     assert seen["x"] == seen["home"] and seen["motion"] is None       # no slide, no shake
-    assert len(seen["lines"]) == 3                                    # title, text, clock: no mini, no strip
-    assert "source  x" in seen["lines"][1]                            # typed in at once
+    assert len(seen["lines"]) == 2                                    # text and clock: no picture
+    assert "source  x" in seen["lines"][0]                            # typed in at once
     assert seen["mini"] is None
     assert seen["gone"]                                               # no slide out
 
@@ -610,3 +614,54 @@ def test_the_barebones_row_is_in_the_panel_and_saved(tmp_path):
     app._set_barebones(True)
     assert config.load(tmp_path).barebones is True
     assert config.Settings(barebones="yes").clamp().barebones is False
+
+
+# ── one theme for the whole interface ──────────────────────────────────────
+
+def test_the_whole_interface_wears_the_spektr_theme_and_auto_hands_it_back(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.apply_theme("nord")
+            await pilot.pause(0.1)
+            seen["nord"] = (app.theme, app.get_css_variables()["background"].lower(),
+                            app.get_css_variables()["accent"].lower())
+            app.viz.apply_theme("gruvbox")
+            await pilot.pause(0.1)
+            seen["gruvbox"] = app.get_css_variables()["background"].lower()
+            app.viz.apply_theme("auto")
+            await pilot.pause(0.1)
+            seen["auto"] = app.theme
+
+    asyncio.run(run())
+    assert seen["nord"] == (banner.CHROME_THEME, BUILTIN["nord"].bg.lower(), BUILTIN["nord"].accent.lower())
+    assert seen["gruvbox"] == BUILTIN["gruvbox"].bg.lower()
+    assert seen["auto"] != banner.CHROME_THEME              # auto follows Textual's own theme again
+
+
+def test_banners_sit_above_the_panels(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            await pilot.press("c")
+            await pilot.pause(0.2)
+            layers = app.screen.layers
+            seen["order"] = layers.index("banners") > layers.index("overlay")
+            seen["rack"] = app._banners.styles.layer
+
+    asyncio.run(run())
+    assert seen["order"] and seen["rack"] == "banners"
+
+
+def test_every_theme_makes_a_chrome_with_readable_cards():
+    for name, theme in BUILTIN.items():
+        t = banner.chrome_theme(theme)
+        assert t.background == (theme.bg or "#000000")
+        c = banner.colours(theme, "information")
+        assert contrast_ratio(c["ink"], c["paper"]) >= 4.5, name

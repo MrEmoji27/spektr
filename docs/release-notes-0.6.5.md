@@ -140,10 +140,11 @@ turns it on; it is yours to choose.
 
 ### Banners that belong to the screen
 
-The pop-up notes are spektr's own now, and they match what you are watching. Each one
-wears your theme's colours, and switching theme recolours one already showing. Along its
-top runs a mini view of the mode on screen: the real mode, three rows tall, moving with
-the music, with its name and the theme's beside the title. A note slides in from the
+The pop-up notes are spektr's own now: small animated postcards of what you are watching.
+Each is framed in your theme's accent, with its title in the frame and the mode and theme
+named along the bottom edge, and the picture is the real mode, drawn small, moving with the
+music. And the whole app wears your theme now: the header, the footer, the settings panel
+and the pickers match it too, so a note blends with everything around it. A note slides in from the
 right, a warning overshoots and settles, an error lands with a shake; the text types
 itself in, the edge pulses on the beat, and a shrinking line shows how long it has left.
 A note stays 4 seconds, a warning 6, an error 10, never under 3, longer when there is a

@@ -169,6 +169,10 @@ it has left as a shrinking line before it slides out and fades. It stays
 4 seconds, 6 for a warning, 10 for an error, never under 3, longer for long text.
 Hover to hold it; click to send it away.
 
+**One theme for the whole app.** The header, the footer, the settings panel and every picker
+now wear the theme you picked, not a fixed dark grey and orange. The **auto** theme still
+follows your terminal app's theme.
+
 **Barebones.** A new setting in `c`, off by default: the plain app. A mode change cuts
 instead of morphing, banners are plain cards (no mini view, no motion, no typing, no
 pulse), and the lyric modes put a new line in place instead of easing it in. It is its

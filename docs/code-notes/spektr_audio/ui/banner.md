@@ -139,3 +139,35 @@ colour-space mixing and contrast checks run once per theme, not 20 times a secon
 returns is shared, so nothing writes into it. The strip's per-cell `Style` objects come from
 `_ink`, cached per colour. A redraw went from about 0.52 to 0.37 ms with the mini view, and 0.65
 to 0.44 ms with the strip.
+
+## Postcards, and one theme for everything (2026-10-03, later)
+
+The user's words: the banners "are not completely blending with the tui", "completely styled",
+"small animated postcard for every mode and theme". Rendered on screen, two things were wrong.
+The card's paper was the theme background lifted 9% toward the text colour in linear light,
+which on gruvbox is a grey-brown slab, and the mini view sat inside on the darker real
+background, a card with a hole in it. And the header, footer and panels wore Textual's own
+theme (its dark grey, its orange) whatever spektr theme was on, so a banner in the spektr
+theme could never match them.
+
+**One theme.** `chrome_theme(theme)` makes a Textual theme, named `spektr` (`CHROME_THEME`),
+from a spektr theme: its background, text and accent, a surface and a panel 6% and 10% of the
+way from background to text in plain sRGB (Textual's own derivation gives a fixed #1E1E1E,
+wrong for light themes), and warning and error leaning amber and red. The visualiser registers
+and sets it every time a theme is applied (`AudioVisualizer._dress_chrome`, from
+`_paint_background`), so the header, footer, panels and banners all wear the theme on screen.
+The **auto** theme runs the other way (spektr follows Textual), so under auto the chrome is
+left alone and the Textual theme the app started with is put back.
+
+**The card.** Styled in CSS from the theme's variables, exactly as the panels are:
+`background: $surface`, a rounded border in `$accent` (`$warning`, `$error` by kind), the
+title in the top border (`border_title`, bold, `$text-accent`), the mode and theme in the bottom
+border (`border_subtitle`). Colours the card computes itself (`app_colours`) are read from the
+app's live CSS variables, so they are the panels' colours. Inside: the picture, the real mode
+drawn small, 3 to 7 rows by the window's height (`PICTURE_ROWS`, `_picture_rows`), with the
+screen's background in its styles swapped for the card's surface (`_on_card`), so the picture
+sits on the card; then the message; then the countdown. The border colour pulses with the beat.
+
+**The layer.** The rack used Textual's private `_toastrack` layer, which only exists while
+Textual's own notifications are enabled; without it the rack fell under the panels. spektr's
+screen now declares its own top layer, `banners` (`Screen { layers: base overlay banners; }`).

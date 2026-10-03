@@ -18,9 +18,9 @@ from textual.message import Message
 from textual.widget import Widget
 
 from ..analysis import resample_bands
-from ..render.palette import contrast_ratio, mix
+from ..render.palette import _luminance, contrast_ratio, hex_to_rgb, mix, rgb_to_hex
 
-BODY = 49
+BODY = 50
 TAG_MAX = 10
 GUIDE_HINT = "spektr --doctor · docs/debugging.md"
 
@@ -96,6 +96,7 @@ READ_CHARS = 40
 
 FPS = 20
 MINI_ROWS = 3
+PICTURE_ROWS = (3, 7)
 MOTION_FPS = 60
 SLIDE_OUT_S = 0.22
 START_CELLS = 60
@@ -137,9 +138,41 @@ def key_of(title: str, message: str) -> str:
     return words[0] if words else ""
 
 
+CHROME_THEME = "spektr"
+
+
+def _lift(a: str, b: str, t: float) -> str:
+    x, y = hex_to_rgb(a), hex_to_rgb(b)
+    return rgb_to_hex(tuple(p + (q - p) * t for p, q in zip(x, y)))
+
+
+def chrome_theme(theme):
+    """A Textual theme with this spektr theme's colours, for everything around the picture."""
+    from textual.theme import Theme as TextualTheme
+
+    bg, fg = theme.bg or "#000000", theme.fg or "#ffffff"
+    accent = theme.accent or theme.mid
+    return TextualTheme(
+        name=CHROME_THEME, primary=accent, secondary=theme.mid, accent=accent,
+        foreground=fg, background=bg, surface=_lift(bg, fg, 0.06), panel=_lift(bg, fg, 0.10),
+        boost=_lift(bg, fg, 0.03), warning=mix(theme.mid, "#f0b400", 0.5),
+        error=mix(theme.high, "#ff3b30", 0.5), success=theme.low, dark=_luminance(bg) < 0.4,
+    )
+
+
 def colours(theme, severity: str) -> dict[str, str]:
-    """The card's paper, ink, dim ink and edge, all from the theme; warnings lean amber, errors red."""
-    return _colours(theme.bg or "#000000", theme.fg or "#ffffff", theme.accent or theme.mid, theme.high, severity)
+    """The card's colours for a spektr theme: the same surface and accents the panels get from it."""
+    t = chrome_theme(theme)
+    return _card(t.surface, t.foreground, t.accent, t.warning, t.error, severity)
+
+
+def app_colours(app, severity: str) -> dict[str, str] | None:
+    """The card's colours from the theme the app is wearing right now, so a banner always matches the panels."""
+    try:
+        v = app.get_css_variables()
+        return _card(v["surface"], v["foreground"], v["accent"], v["warning"], v["error"], severity)
+    except Exception:  # noqa: BLE001 — no app, or a theme without these: the caller falls back
+        return None
 
 
 @lru_cache(maxsize=512)
@@ -148,22 +181,24 @@ def _ink(colour: str) -> Style:
 
 
 @lru_cache(maxsize=256)
-def _colours(bg: str, fg: str, accent: str, high: str, severity: str) -> dict[str, str]:
-    paper = mix(bg, fg, 0.09)
-    edge = accent
-    if severity in _ALARM:
-        edge = mix(high if severity == "error" else accent, _ALARM[severity], 0.6)
+def _card(paper: str, fg: str, accent: str, warning: str, error: str, severity: str) -> dict[str, str]:
+    paper, fg = _hex(paper), _hex(fg)
+    edge = _hex({"warning": warning, "error": error}.get(severity, accent))
     for _ in range(4):
         if contrast_ratio(edge, paper) >= 3.0:
             break
         edge = mix(edge, fg, 0.35)
-    ink = fg
+    ink = _lift(paper, fg, 0.87)
     away = "#000000" if contrast_ratio(paper, "#000000") > contrast_ratio(paper, "#ffffff") else "#ffffff"
     for _ in range(8):
         if contrast_ratio(ink, paper) >= 4.5:
             break
         ink = mix(ink, away, 0.3)
-    return {"paper": paper, "ink": ink, "dim": mix(ink, paper, 0.5), "edge": edge}
+    return {"paper": paper, "ink": ink, "dim": _lift(paper, ink, 0.55), "edge": edge}
+
+
+def _hex(colour: str) -> str:
+    return "#" + colour.lstrip("#")[:6]
 
 
 def strip(group: str, width: int, bands, wave, energy: float, pulse: float,
@@ -235,10 +270,18 @@ class Banner(Widget):
         width: 54;
         max-width: 90%;
         height: auto;
-        margin-top: 1;
-        padding: 0 2;
+        margin: 1 1 0 0;
+        padding: 0 1;
+        background: $surface;
+        color: $text-muted;
+        border: round $accent;
+        border-title-color: $text-accent;
+        border-title-style: bold;
+        border-subtitle-color: $text-muted;
         visibility: visible;
     }
+    Banner.-warning { border: round $warning; border-title-color: $text-warning; }
+    Banner.-error { border: round $error; border-title-color: $text-error; }
     """
 
     def __init__(self, message: str, title: str, severity: str, life: float, markup: bool, key: str):
@@ -249,6 +292,8 @@ class Banner(Widget):
         self.held = False
         self.leaving = False
         self._look: tuple | None = None
+        self._card: dict[str, str] | None = None
+        self._restyled: dict = {}
         self._edge = self._ink = "#ffffff"
         self._beat = -1
         self._last = time.monotonic()
@@ -263,6 +308,12 @@ class Banner(Widget):
         self.text, self.heading, self.life, self.markup = message, title, life, markup
         self.remaining = life
         self.born = time.monotonic()
+        icon = ICON.get(self.severity, ICON["information"])
+        self.border_title = f"{icon} {title}" if title else icon
+
+    def _picture_rows(self) -> int:
+        lo, hi = PICTURE_ROWS
+        return max(lo, min(hi, int(getattr(self.app.size, "height", 30)) // 6))
 
     def renew(self, message: str, title: str, life: float, markup: bool) -> None:
         """Take a newer notice of the same kind in place: flash, type it again, start the clock again."""
@@ -309,20 +360,42 @@ class Banner(Widget):
         viz = getattr(self.app, "viz", None)
         return viz.banner_feed() if viz is not None and hasattr(viz, "banner_feed") else None
 
+    def _colours(self) -> dict[str, str]:
+        current = getattr(self.app, "current_theme", None)
+        look = (id(current), self.severity)
+        if self._look != look or self._card is None:
+            feed = self._feed()
+            got = app_colours(self.app, self.severity)
+            if got is None and feed:
+                got = colours(feed[5].theme, self.severity)
+            self._card = got or {"paper": "#1e1e1e", "edge": "#ffffff", "dim": "#808080", "ink": "#e0e0e0"}
+            self._look, self._restyled, self._beat = look, {}, -1
+        return self._card
+
     def _dress(self, pulse: float = 0.0) -> None:
-        feed = self._feed()
-        theme = getattr(feed[5], "theme", None) if feed else None
-        if theme is not None and self._look != (theme, self.severity):
-            self._look = (theme, self.severity)
-            c = colours(theme, self.severity)
-            self._edge, self._ink = c["edge"], c["ink"]
-            self.styles.background = c["paper"]
-            self.styles.color = c["ink"]
-            self._beat = -1
+        c = self._colours()
+        self._edge, self._ink = c["edge"], c["ink"]
         beat = int(round(max(0.0, min(1.0, pulse)) * BEAT_STEPS))
-        if beat != self._beat and self._look is not None:
+        if beat != self._beat:
             self._beat = beat
-            self.styles.border_left = ("tall", mix(self._edge, self._ink, 0.45 * beat / BEAT_STEPS))
+            self.styles.border = ("round", mix(self._edge, self._ink, 0.45 * beat / BEAT_STEPS))
+        viz = getattr(self.app, "viz", None)
+        feed_theme = getattr(getattr(viz, "palette", None), "name", "")
+        tag = f"{getattr(viz, 'mode_name', '')} · {feed_theme}" if viz is not None else ""
+        if self.border_subtitle != tag:
+            self.border_subtitle = tag
+
+    def _on_card(self, style, screen_bg: str, paper: str):
+        """A mini-view style with the screen's background swapped for the card's, so the view sits on the card."""
+        if style is None:
+            return None
+        got = self._restyled.get(style)
+        if got is None:
+            bg = style.bgcolor
+            same = bg is not None and bg.triplet is not None and bg.triplet.hex.lower() == screen_bg.lower()
+            got = style + Style(bgcolor=paper) if same or bg is None else style
+            self._restyled[style] = got
+        return got
 
     def _tick(self) -> None:
         now = time.monotonic()
@@ -368,20 +441,18 @@ class Banner(Widget):
         now = time.monotonic()
         feed = self._feed()
         width = max(1, self.content_size.width or BODY)
-        if feed:
-            c = colours(feed[5].theme, self.severity)
-        else:
-            c = {"edge": "#ffffff", "dim": "#808080", "ink": "#e0e0e0"}
+        c = self._colours()
         lines = []
         viz = getattr(self.app, "viz", None)
         bare = self._bare()
-        mini = viz.mini_frame(width, MINI_ROWS) if feed and not bare and hasattr(viz, "mini_frame") else None
+        mini = viz.mini_frame(width, self._picture_rows()) if feed and not bare and hasattr(viz, "mini_frame") else None
         if mini:
             boost = max(0.0, self.flash_until - now) / FLASH_S
+            screen_bg = feed[5].theme.bg or "#000000"
             for s in mini:
                 row = Text(no_wrap=True, overflow="crop")
                 for seg in s:
-                    style = seg.style
+                    style = self._on_card(seg.style, screen_bg, c["paper"])
                     if boost and style is not None:
                         style = style + Style(bold=True)
                     row.append(seg.text, style)
@@ -394,18 +465,7 @@ class Banner(Widget):
                 pick = palette.index(float(np.clip(level + boost, 0.0, 1.0)))
                 row.append(ch, _ink(palette.hexes[pick]))
             lines.append(row)
-        icon = ICON.get(self.severity, ICON["information"])
-        body = reveal(_body(self.text, self.markup, c["ink"]), now - self.born)
-        if self.heading:
-            head = Text(f"{icon} {self.heading}", style=Style(color=c["edge"], bold=True))
-            tag = f"{viz.mode_name} · {feed[5].name}" if feed and viz is not None else ""
-            room = width - head.cell_len - 2
-            if tag and room >= 8:
-                head.append(" " * max(2, room - len(tag) + 2) + tag[:room], style=Style(color=c["dim"]))
-            lines.append(head)
-            lines.append(body)
-        else:
-            lines.append(Text(f"{icon} ", style=Style(color=c["edge"], bold=True)) + body)
+        lines.append(reveal(_body(self.text, self.markup, c["ink"]), now - self.born))
         full = int(round(width * max(0.0, self.remaining) / max(1e-6, self.life)))
         bar = Text("━" * full, style=Style(color=c["edge"]))
         bar.append("─" * (width - full), style=Style(color=c["dim"]))
@@ -464,7 +524,7 @@ class BannerRack(Container):
 
     DEFAULT_CSS = """
     BannerRack {
-        layer: _toastrack;
+        layer: banners;
         dock: bottom;
         width: 1fr;
         height: auto;

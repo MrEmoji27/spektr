@@ -818,3 +818,10 @@ The user's rule: one switch makes the app plain, and it is not eco. When
 which the lyric modes read to skip their motion. It was first wired to `eco_active()`; the
 user moved it to its own setting the same day, so eco's auto easing on battery never takes
 the extras away. Eco itself still only changes the frame rate, the bars and shuffle's pool.
+
+## `AudioVisualizer._dress_chrome` (2026-10-03)
+
+Called from `_paint_background`, so on every theme apply and preview. Unless the theme is
+**auto**, it registers `banner.chrome_theme(palette.theme)` as Textual's `spektr` theme and
+switches the app to it (or refreshes the CSS if it is already on), remembering the Textual
+theme the app had (`_chrome_was`). Under auto it puts that theme back. See `ui/banner.md`.
