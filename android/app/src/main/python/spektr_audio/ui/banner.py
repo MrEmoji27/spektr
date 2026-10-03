@@ -4,6 +4,7 @@ from __future__ import annotations
 import textwrap
 import time
 import zlib
+from functools import lru_cache
 
 import numpy as np
 from rich.console import Group
@@ -138,12 +139,20 @@ def key_of(title: str, message: str) -> str:
 
 def colours(theme, severity: str) -> dict[str, str]:
     """The card's paper, ink, dim ink and edge, all from the theme; warnings lean amber, errors red."""
-    bg, fg = theme.bg or "#000000", theme.fg or "#ffffff"
-    accent = theme.accent or theme.mid
+    return _colours(theme.bg or "#000000", theme.fg or "#ffffff", theme.accent or theme.mid, theme.high, severity)
+
+
+@lru_cache(maxsize=512)
+def _ink(colour: str) -> Style:
+    return Style(color=colour)
+
+
+@lru_cache(maxsize=256)
+def _colours(bg: str, fg: str, accent: str, high: str, severity: str) -> dict[str, str]:
     paper = mix(bg, fg, 0.09)
     edge = accent
     if severity in _ALARM:
-        edge = mix(theme.high if severity == "error" else accent, _ALARM[severity], 0.6)
+        edge = mix(high if severity == "error" else accent, _ALARM[severity], 0.6)
     for _ in range(4):
         if contrast_ratio(edge, paper) >= 3.0:
             break
@@ -383,7 +392,7 @@ class Banner(Widget):
             row = Text(no_wrap=True, overflow="crop")
             for ch, level in strip(group, width, bands, wave, energy, pulse, now, self.seed):
                 pick = palette.index(float(np.clip(level + boost, 0.0, 1.0)))
-                row.append(ch, Style(color=palette.hexes[pick]))
+                row.append(ch, _ink(palette.hexes[pick]))
             lines.append(row)
         icon = ICON.get(self.severity, ICON["information"])
         body = reveal(_body(self.text, self.markup, c["ink"]), now - self.born)
