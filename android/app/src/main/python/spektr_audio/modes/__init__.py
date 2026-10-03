@@ -58,6 +58,7 @@ class Ctx:
     lyric: object | None = None
     backdrop: str = "black"
     lyric_script: str = "original"
+    lyric_line_font: str = "auto"
 
     @property
     def size(self) -> tuple[int, int]:

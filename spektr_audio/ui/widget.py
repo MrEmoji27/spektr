@@ -853,6 +853,7 @@ class AudioVisualizer(Widget):
             lyric=self._lyrics_view(name, frame, dt),
             backdrop=self.settings.lyric_line_backdrop,
             lyric_script=self.settings.lyrics_script,
+            lyric_line_font=self.settings.lyric_line_font,
         )
 
         self._warmer.claim(name)
