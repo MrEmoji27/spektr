@@ -306,3 +306,115 @@ def test_the_widget_hands_the_setting_to_the_mode(tmp_path):
     finally:
         object.__setattr__(real, "fn", original)
     assert "spectrum" in seen and "black" in seen
+
+
+# ── the font ────────────────────────────────────────────────────────────────
+
+BOXES = "┌┐└┘│─├┤┬┴╔╗╚╝║═╦╩"
+
+
+def drawn_in(font, lines=("HELLO",), w=100, h=24, **kw):
+    state: dict = {}
+    for _ in range(40):
+        out = lyric_line.lyric_line(ctx_for(view(list(lines), **kw), w, h, state, lyric_line_font=font))
+    return out
+
+
+def test_pixel_is_the_default_font():
+    assert config.Settings().lyric_line_font == "pixel"
+    assert any(ch in text_of(drawn_in("pixel")) for ch in BLOCKS)
+
+
+def test_an_art_font_draws_the_line_in_its_own_letters():
+    picture = text_of(drawn_in("calvin-s"))
+    assert any(ch in picture for ch in BOXES)
+    assert not any(ch in picture for ch in BLOCKS)
+
+
+def test_every_font_draws_something_different_from_pixel():
+    pixel = drawn_in("pixel", w=200, h=50)[0]
+    for font in config.LYRIC_LINE_FONTS[1:-1]:
+        codes = drawn_in(font, w=200, h=50)[0]
+        assert (codes != SPACE).any(), font
+        assert not np.array_equal(codes, pixel), f"{font} drew the pixel font"
+
+
+def test_a_line_too_big_for_the_font_drops_to_the_pixel_font():
+    picture = text_of(drawn_in("colossal", ["HELLO THERE MY OLD FRIEND"], w=80, h=24))
+    assert any(ch in picture for ch in BLOCKS) and "88" not in picture
+
+
+def test_plain_is_ordinary_type():
+    picture = text_of(drawn_in("plain"))
+    assert "HELLO" in picture and not any(ch in picture for ch in BLOCKS)
+
+
+def test_a_line_the_font_cannot_spell_drops_to_pixel():
+    picture = text_of(drawn_in("adome", ["TAKE 5"], w=200, h=50))      # Adome has no digits
+    assert any(ch in picture for ch in BLOCKS)
+
+
+def test_a_colour_font_paints_the_cells_behind_its_letters():
+    out = drawn_in("adome", w=120, h=30)
+    assert len(out) == 3 and (out[2] > 0).any()
+    assert len(drawn_in("calvin-s")) == 2                           # a FIGlet font has no paper
+
+
+def test_the_backdrop_leaves_a_colour_fonts_cells_alone():
+    black = drawn_in("adome", w=120, h=30, backdrop="black")
+    spec = drawn_in("adome", w=120, h=30, backdrop="spectrum")
+    paper = black[2] > 0
+    assert paper.any()
+    assert (spec[0][paper] == black[0][paper]).all() and (spec[2][paper] == black[2][paper]).all()
+
+
+def test_the_sweep_lights_the_sung_letters_in_an_art_font():
+    early = drawn_in("calvin-s", ["ABCDEF"], progress=0.1)[1]
+    late = drawn_in("calvin-s", ["ABCDEF"], progress=0.95)[1]
+    assert int(late.sum()) > int(early.sum())
+
+
+def test_an_art_line_rises_into_place_when_it_changes():
+    state: dict = {}
+    lines = ["ONE", "TWO"]
+    lyric_line.lyric_line(ctx_for(view(lines, 0), state=state, lyric_line_font="ansi-shadow"))
+    changed = lyric_line.lyric_line(ctx_for(view(lines, 1), state=state, lyric_line_font="ansi-shadow"))
+    settled = drawn_in("ansi-shadow", lines, index=1)
+
+    def top(out):
+        return int(np.flatnonzero((out[0] != SPACE).any(axis=1))[0])
+
+    assert top(changed) > top(settled), "the new line starts low"
+    assert int(changed[1].sum()) < int(settled[1].sum()), "and dim"
+
+
+def test_art_rows_never_overflow_the_screen():
+    for font in ("colossal", "def-leppard", "acidtronics", "terrace"):
+        for w, h in ((60, 20), (100, 24), (200, 50)):
+            out = drawn_in(font, ["never gonna give you up never gonna let you down"], w=w, h=h)
+            assert out[0].shape == (h, w), (font, w, h)
+
+
+def test_the_widget_hands_the_font_to_the_mode(tmp_path):
+    seen: list[str] = []
+    real = get_mode("Lyric Line")
+    original = real.fn
+
+    def spy(ctx):
+        seen.append(ctx.lyric_line_font)
+        return original(ctx)
+
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(lyric_line_font="graffiti", fps=15), config_dir=tmp_path)
+        async with app.run_test(size=(80, 24)) as pilot:
+            app.viz.set_mode("Lyric Line")
+            await pilot.pause(0.5)
+            app._set_lyric_line_font("adome")
+            await pilot.pause(0.5)
+
+    object.__setattr__(real, "fn", spy)
+    try:
+        asyncio.run(run())
+    finally:
+        object.__setattr__(real, "fn", original)
+    assert "graffiti" in seen and "adome" in seen

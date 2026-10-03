@@ -310,8 +310,23 @@ this version adds survives a downgrade and an upgrade again.
 
 a read-only home should never take the visualiser down
 
-## `Settings.now_line_backdrop` (2026-10-03)
+## `Settings.lyric_line_backdrop` (2026-10-03)
 
-What is behind the words in the Now Line mode: `black` (the default) or `spectrum`
+What is behind the words in the Lyric Line mode: `black` (the default) or `spectrum`
 (`NOW_LINE_BACKDROPS`). A value that is neither, from a hand-edited file, means `black`
 (`clamp`). It is not a security setting like `lyrics_lookup`, so there is no stricter rule.
+
+## `Settings.lyric_line_font` (2026-10-03)
+
+The font Lyric Line draws in. `LYRIC_LINE_FONTS` is `pixel` (the default, spektr's own
+block letters), the 26 keys of `fonts.FONTS` in the same order, and `plain`. This file does
+not import `fonts`; the list is written out here so loading settings reads no font files,
+and a test keeps it equal to `fonts.FONTS`. Anything else in the file, including the
+`auto`, `block`, `bold` and other values from builds before 2026-10-03 that never shipped,
+means `pixel`.
+
+## `Settings.lyrics_script` (2026-10-03)
+
+`original` (the default) or `english` (`LYRICS_SCRIPTS`), shown as "Original letters" and
+"English letters". English letters is romanisation, the same words in Latin letters, not a
+translation. Anything else means `original`.

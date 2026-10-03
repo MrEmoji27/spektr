@@ -1,0 +1,379 @@
+"""Art fonts for Lyric Line: FIGlet (.flf, .tlf) and TheDraw (.tdf) files kept beside this one."""
+
+from __future__ import annotations
+
+import struct
+import unicodedata
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+
+#: key -> (label, file). The order here is the order of the setting.
+FONTS: dict[str, tuple[str, str]] = {
+    "slant-relief": ("Slant Relief", "slant-relief.flf"),
+    "terrace": ("Terrace", "terrace.flf"),
+    "tmplr": ("Tmplr", "tmplr.flf"),
+    "ansi-compact": ("ANSI Compact", "ansi-compact.flf"),
+    "future-smooth": ("Future Smooth", "future-smooth.tlf"),
+    "colossal": ("Colossal", "colossal.flf"),
+    "cyberlarge": ("Cyberlarge", "cyberlarge.flf"),
+    "def-leppard": ("Def Leppard", "def-leppard.flf"),
+    "kban": ("Kban", "kban.flf"),
+    "lean": ("Lean", "lean.flf"),
+    "acidtronics": ("Acidtronics", "acidtronics.tdf"),
+    "adome": ("Adome", "adome.tdf"),
+    "ansi-shadow": ("ANSI Shadow", "ansi-shadow.flf"),
+    "delta-corps-priest-1": ("Delta Corps Priest 1", "delta-corps-priest-1.flf"),
+    "dos-rebel": ("DOS Rebel", "dos-rebel.flf"),
+    "bloody": ("Bloody", "bloody.flf"),
+    "electronic": ("Electronic", "electronic.flf"),
+    "the-edge": ("The Edge", "the-edge.flf"),
+    "shaded-blocky": ("Shaded Blocky", "shaded-blocky.flf"),
+    "rubifont": ("RubiFont", "rubifont.flf"),
+    "elite": ("Elite", "elite.flf"),
+    "calvin-s": ("Calvin S", "calvin-s.flf"),
+    "pagga": ("Pagga", "pagga.flf"),
+    "graffiti": ("Graffiti", "graffiti.flf"),
+    "sub-zero": ("Sub-Zero", "sub-zero.flf"),
+    "poison": ("Poison", "poison.flf"),
+}
+
+SPACE = ord(" ")
+
+_TWINS = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "..."})
+
+_EQUAL, _LOWLINE, _HIERARCHY, _PAIR, _BIGX, _HARDBLANK = 1, 2, 4, 8, 16, 32
+_KERN, _SMUSH = 64, 128
+_BORDERS = "|/\\[]{}()<>"
+_CLASSES = ("|", "/\\", "[]", "{}", "()", "<>")
+_REQUIRED = tuple(range(32, 127)) + (196, 214, 220, 228, 246, 252, 223)
+
+#: The sixteen CGA colours as (r, g, b), for ordering a TheDraw font's colours by brightness.
+_CGA = (
+    (0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170), (170, 0, 0), (170, 0, 170),
+    (170, 85, 0), (170, 170, 170), (85, 85, 85), (85, 85, 255), (85, 255, 85),
+    (85, 255, 255), (255, 85, 85), (255, 85, 255), (255, 255, 85), (255, 255, 255),
+)
+_CP437 = bytes(range(256)).decode("cp437")
+
+
+@dataclass(frozen=True)
+class Art:
+    """A row of words drawn in a font: characters, ink and cell shades, and which letter owns each column."""
+
+    chars: np.ndarray
+    ink: np.ndarray
+    paper: np.ndarray | None
+    owner: np.ndarray
+
+    @property
+    def height(self) -> int:
+        return int(self.chars.shape[0])
+
+    @property
+    def width(self) -> int:
+        return int(self.chars.shape[1])
+
+
+def _trim(chars: np.ndarray, ink: np.ndarray, paper: np.ndarray | None, owner: np.ndarray) -> Art | None:
+    """The art with blank rows and columns cut from every edge, or None if nothing is left."""
+    used = chars != SPACE
+    if paper is not None:
+        used |= paper > 0
+    rows, cols = np.flatnonzero(used.any(axis=1)), np.flatnonzero(used.any(axis=0))
+    if not len(rows):
+        return None
+    ys, xs = slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1)
+    return Art(chars[ys, xs], ink[ys, xs], None if paper is None else paper[ys, xs], owner[xs])
+
+
+def _drawable(cells) -> bool:
+    return any(c.strip() for c in cells)
+
+
+class Figlet:
+    """A FIGlet or TOIlet font: glyphs as rows of text, joined by the font's own layout rules."""
+
+    def __init__(self, raw: bytes):
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            text = raw.decode("latin-1")
+        lines = text.splitlines()
+        head = lines[0].split()
+        if not head or not head[0].startswith(("flf2a", "tlf2a")):
+            raise ValueError("not a FIGlet font")
+        self.hardblank = head[0][5:6] or None
+        self.height = int(head[1])
+        old = int(head[4])
+        full = int(head[7]) if len(head) > 7 else None
+        if full is None:
+            full = _KERN if old == 0 else 0 if old < 0 else (old & 31) | _SMUSH
+        self.layout = full & (63 | _KERN | _SMUSH)
+        self.glyphs: dict[str, list[str]] = {}
+        at = 1 + int(head[5])
+        for code in _REQUIRED:
+            glyph, at = self._take(lines, at)
+            if glyph is None:
+                return
+            self.glyphs[chr(code)] = glyph
+        while at < len(lines):
+            tag = lines[at].split()
+            code = _code(tag[0]) if tag else None
+            glyph, at = self._take(lines, at + 1)
+            if code is None or glyph is None:
+                return
+            if 0 <= code < 0x110000:
+                self.glyphs[chr(code)] = glyph
+
+    def _take(self, lines: list[str], at: int) -> tuple[list[str] | None, int]:
+        block = lines[at : at + self.height]
+        if len(block) < self.height:
+            return None, at
+        first = block[0].rstrip()
+        mark = first[-1:] if first else ""
+        rows = []
+        for i, line in enumerate(block):
+            s = line.rstrip()
+            for _ in range(2 if i == self.height - 1 else 1):
+                if mark and s.endswith(mark):
+                    s = s[:-1]
+            rows.append(s)
+        width = max(len(s) for s in rows)
+        return [s.ljust(width) for s in rows], at + self.height
+
+    def has(self, ch: str) -> bool:
+        glyph = self.glyphs.get(ch)
+        if glyph is None:
+            return False
+        return ch == " " or _drawable(s.replace(self.hardblank or "\0", " ") for s in glyph)
+
+    def _smush(self, left: str, right: str, wl: int, wr: int) -> str | None:
+        if left == " ":
+            return right
+        if right == " ":
+            return left
+        if wl < 2 or wr < 2 or not self.layout & _SMUSH:
+            return None
+        hb = self.hardblank
+        rules = self.layout & 63
+        if not rules:
+            return right if left == hb else left if right == hb else right
+        if rules & _HARDBLANK and left == hb and right == hb:
+            return left
+        if hb is not None and hb in (left, right):
+            return None
+        if rules & _EQUAL and left == right:
+            return left
+        if rules & _LOWLINE:
+            if left == "_" and right in _BORDERS:
+                return right
+            if right == "_" and left in _BORDERS:
+                return left
+        if rules & _HIERARCHY:
+            for i, cls in enumerate(_CLASSES):
+                later = "".join(_CLASSES[i + 1 :])
+                if left in cls and right in later:
+                    return right
+                if right in cls and left in later:
+                    return left
+        if rules & _PAIR and left + right in ("[]", "][", "{}", "}{", "()", ")("):
+            return "|"
+        if rules & _BIGX:
+            if left == "/" and right == "\\":
+                return "|"
+            if left == "\\" and right == "/":
+                return "Y"
+            if left == ">" and right == "<":
+                return "X"
+        return None
+
+    def _overlap(self, rows: list[str], glyph: list[str], wl: int) -> int:
+        width, wr = len(rows[0]), len(glyph[0])
+        if not width or not self.layout & (_KERN | _SMUSH):
+            return 0
+        best = wr
+        for left, right in zip(rows, glyph):
+            a, b = left.rstrip(" "), right.lstrip(" ")
+            amount = (width - len(a)) + (wr - len(b))
+            if a and b and self.layout & _SMUSH and self._smush(a[-1], b[0], wl, wr) is not None:
+                amount += 1
+            best = min(best, amount)
+        return min(best, width)
+
+    def render(self, text: str) -> Art | None:
+        rows = [""] * self.height
+        owner: list[int] = []
+        wl = 0
+        for k, ch in enumerate(text):
+            glyph = self.glyphs[ch]
+            wr = len(glyph[0])
+            start = len(rows[0]) - self._overlap(rows, glyph, wl)
+            joined = []
+            for left, right in zip(rows, glyph):
+                out = list(left.ljust(start + wr))
+                for i, c in enumerate(right):
+                    cur = out[start + i]
+                    out[start + i] = c if cur == " " else cur if c == " " else self._smush(cur, c, wl, wr) or c
+                joined.append("".join(out))
+            rows = joined
+            owner = owner[:start] + [k] * wr
+            wl = wr
+        if self.hardblank:
+            rows = [r.replace(self.hardblank, " ") for r in rows]
+        if not owner:
+            return None
+        chars = np.array([[ord(c) for c in r] for r in rows], dtype=np.int32)
+        ink = (chars != SPACE).astype(np.float32)
+        return _trim(chars, ink, None, np.array(owner, dtype=np.int32))
+
+
+def _code(tag: str) -> int | None:
+    t = tag.lower()
+    sign = -1 if t.startswith("-") else 1
+    t = t.lstrip("-")
+    try:
+        if t.startswith("0x"):
+            return sign * int(t, 16)
+        if len(t) > 1 and t.startswith("0"):
+            return sign * int(t, 8)
+        return sign * int(t)
+    except ValueError:
+        return None
+
+
+class TheDraw:
+    """The first font in a TheDraw file: block or colour glyphs, drawn as cells with ink and paper."""
+
+    def __init__(self, raw: bytes):
+        at = 20
+        if raw[1:19] != b"TheDraw FONTS file" or raw[at : at + 4] != b"\x55\xaa\x00\xff":
+            raise ValueError("not a TheDraw font")
+        kind, self.spacing = raw[at + 21], raw[at + 22]
+        if kind not in (1, 2):
+            raise ValueError("outline TheDraw fonts are not supported")
+        size = struct.unpack_from("<H", raw, at + 23)[0]
+        offsets = struct.unpack_from("<94H", raw, at + 25)
+        data = raw[at + 25 + 188 : at + 25 + 188 + size]
+        cells: dict[str, list[list[tuple[int, int]]]] = {}
+        for i, o in enumerate(offsets):
+            if o == 0xFFFF or o + 2 > len(data):
+                continue
+            rows: list[list[tuple[int, int]]] = [[]]
+            p = o + 2
+            while p < len(data) and data[p]:
+                if data[p] == 13:
+                    rows.append([])
+                    p += 1
+                    continue
+                attr = data[p + 1] if kind == 2 and p + 1 < len(data) else 0x07
+                rows[-1].append((data[p], attr))
+                p += 2 if kind == 2 else 1
+            while rows and not rows[-1]:
+                rows.pop()
+            if rows:
+                cells[chr(33 + i)] = rows
+        self.height = max((len(r) for r in cells.values()), default=0)
+        shade = _shades(cells.values())
+        self.glyphs: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+        for ch, rows in cells.items():
+            width = max(len(r) for r in rows)
+            chars = np.full((self.height, width), SPACE, dtype=np.int32)
+            ink = np.zeros((self.height, width), dtype=np.float32)
+            paper = np.zeros((self.height, width), dtype=np.float32)
+            for y, row in enumerate(rows):
+                for x, (c, attr) in enumerate(row):
+                    glyph = _CP437[c] if c >= 32 and c not in (127, 255) else " "
+                    paper[y, x] = shade[(attr >> 4) & 7]
+                    if glyph != " ":
+                        chars[y, x] = ord(glyph)
+                        ink[y, x] = shade[attr & 15]
+            if (chars != SPACE).any() or (paper > 0).any():
+                self.glyphs[ch] = (chars, ink, paper)
+        widths = [g[0].shape[1] for g in self.glyphs.values()]
+        self.space = max(2, int(round(np.mean(widths) / 3))) if widths else 2
+
+    def has(self, ch: str) -> bool:
+        return ch == " " or ch in self.glyphs
+
+    def render(self, text: str) -> Art | None:
+        parts, owner = [], []
+        for k, ch in enumerate(text):
+            if ch == " ":
+                blank = np.full((self.height, self.space), SPACE, dtype=np.int32)
+                parts.append((blank, np.zeros(blank.shape, np.float32), np.zeros(blank.shape, np.float32)))
+            else:
+                parts.append(self.glyphs[ch])
+            owner += [k] * parts[-1][0].shape[1]
+            if k < len(text) - 1 and self.spacing:
+                gap = np.full((self.height, self.spacing), SPACE, dtype=np.int32)
+                parts.append((gap, np.zeros(gap.shape, np.float32), np.zeros(gap.shape, np.float32)))
+                owner += [k] * self.spacing
+        if not parts:
+            return None
+        chars, ink, paper = (np.concatenate([p[i] for p in parts], axis=1) for i in range(3))
+        return _trim(chars, ink, paper, np.array(owner, dtype=np.int32))
+
+
+def _shades(glyphs) -> dict[int, float]:
+    """Each colour the font uses, ranked by brightness onto 0.45..1.0; black stays 0."""
+    used = set()
+    for rows in glyphs:
+        for row in rows:
+            for c, attr in row:
+                if (attr >> 4) & 7:
+                    used.add((attr >> 4) & 7)
+                if c >= 32 and c not in (127, 255) and _CP437[c] != " " and attr & 15:
+                    used.add(attr & 15)
+    order = sorted(used, key=lambda i: 0.299 * _CGA[i][0] + 0.587 * _CGA[i][1] + 0.114 * _CGA[i][2])
+    shade = dict.fromkeys(range(16), 0.0)
+    for rank, colour in enumerate(order):
+        shade[colour] = 1.0 if len(order) == 1 else 0.45 + 0.55 * rank / (len(order) - 1)
+    return shade
+
+
+@lru_cache(maxsize=None)
+def load(key: str) -> Figlet | TheDraw | None:
+    """The font for a setting key, read once; None if the key or the file is unknown."""
+    entry = FONTS.get(key)
+    if entry is None:
+        return None
+    path = HERE / entry[1]
+    try:
+        raw = path.read_bytes()
+        return TheDraw(raw) if path.suffix == ".tdf" else Figlet(raw)
+    except (OSError, ValueError, IndexError, struct.error):
+        return None
+
+
+def prepare(text: str, font: Figlet | TheDraw) -> str | None:
+    """The line as the font can spell it, or None if a letter or digit is missing from it."""
+    out = []
+    for ch in unicodedata.normalize("NFC", text.translate(_TWINS)):
+        if ch.isspace():
+            out.append(" ")
+            continue
+        for alt in (ch, _bare(ch), ch.upper(), _bare(ch).upper(), ch.lower()):
+            if alt and len(alt) == 1 and font.has(alt):
+                out.append(alt)
+                break
+        else:
+            if ch.isalnum():
+                return None
+    flat = " ".join("".join(out).split())
+    return flat or None
+
+
+def _bare(ch: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", ch) if not unicodedata.combining(c))
+
+
+@lru_cache(maxsize=1024)
+def render(key: str, text: str) -> Art | None:
+    """``text`` drawn in the font named by ``key``; ``text`` must come from :func:`prepare`."""
+    font = load(key)
+    return None if font is None else font.render(text)

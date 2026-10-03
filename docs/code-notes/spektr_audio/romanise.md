@@ -4,7 +4,8 @@ Written for this project, not moved out of code (see [the index](../README.md)).
 
 ## Why
 
-The **lyrics script** setting (`config.Settings.lyrics_script`: `native` or `latin`) lets the user
+The **lyrics script** setting (`config.Settings.lyrics_script`: `original` or `english`, shown as "Original letters" and
+"English letters") lets the user
 read other languages in English letters (romanised, not translated). This module holds the rules for
 everything except the Indian scripts, which are in [`indic`](indic.md).
 

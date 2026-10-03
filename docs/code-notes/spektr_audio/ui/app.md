@@ -641,9 +641,15 @@ Ctrl+S is XOFF on a cooked terminal. Textual puts the terminal in raw mode, so i
 arrives. It was not checked in Windows Terminal; the help line and the debugging guide say a
 terminal may keep it, and that `s` is the fallback.
 
-## The now line backdrop row (2026-10-03)
+## The lyric line rows (2026-10-03)
 
-`_settings_rows` has a row `now_line_backdrop`, labelled "now line backdrop", next to the
-lyrics lookup, with the choices from `config.NOW_LINE_BACKDROPS`. `_set_now_line_backdrop`
-stores a valid choice and saves it, and ignores anything else. The widget hands the setting to
-every mode as `ctx.backdrop`; only Now Line reads it (see `modes/lyric_line.md`).
+`_settings_rows` has three rows next to the lyrics lookup. `lyric_line_backdrop`, labelled
+"lyric line backdrop", has the choices from `config.NOW_LINE_BACKDROPS`. `lyric_line_font`,
+"lyric line font", has the 28 choices of `config.LYRIC_LINE_FONTS`, each named by
+`_font_label` ("Pixel (sized to fit)", the font's own name from `fonts.FONTS`, "Plain
+text"); its note says big fonts need a big window and what a line that does not fit falls
+back to. `lyrics_script`, "lyrics script", shows "Original letters" or "English letters".
+Each setter (`_set_lyric_line_backdrop`, `_set_lyric_line_font`, `_set_lyrics_script`)
+stores a valid choice and saves it, and ignores anything else. The widget hands them to
+every mode as `ctx.backdrop`, `ctx.lyric_line_font` and `ctx.lyric_script`; only the lyric
+modes read them (see `modes/lyric_line.md`).

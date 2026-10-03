@@ -47,7 +47,7 @@ and breathes with the music in between. It used to sit still for four frames in 
 | **Tetris** | a Tetris board that plays itself: each piece falls into view and lands on a beat, kicks and snares choose the shape, and four lines at once sweep away in sparks |
 | **Tetris Wide** | four Tetris boards side by side, each its own game, landing on different parts of the beat, with one spectrum meter across the walls |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
-| **Now Line** | only the line being sung, as big as fits, in block letters that rise into place and light as it is sung |
+| **Lyric Line** | only the line being sung, as big as fits, in one of 27 fonts, rising into place and lit as it is sung |
 
 These five are for the desktop app. The Android app does not show them.
 
@@ -65,22 +65,25 @@ words half a second at a time.
 It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
 the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
 and nothing else, and only while the mode is on the screen. It is off until you turn
-it on. Answers are kept on your computer, so a song is never looked up twice. It needs
+it on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
 the system to say what is playing, so it works on Windows and Linux.
 
-**Now Line** uses the same lookup and the same setting. It draws only the line being
-sung, as big as the screen lets it be: block letters if the line fits, smaller block
-letters if not, plain type if nothing else fits. A setting in `c`, **now line backdrop**,
-chooses what is behind the words: plain black (the default), or faint bars that move
-with the music.
+**Lyric Line** uses the same lookup and the same setting. It draws only the line being
+sung, as big as the screen lets it be, in the font you pick in `c` under **lyric line
+font**: spektr's own pixel letters (the default, sized to fit), 26 fonts from
+patorjk.com's ASCII art generator (Slant Relief, Colossal, Def Leppard, ANSI Shadow,
+Graffiti, the TheDraw colour fonts Acidtronics and Adome, and more), or plain text. Big
+fonts need a big window; a line that does not fit drops to the pixel letters. A second
+setting, **lyric line backdrop**, chooses what is behind the words: plain black (the
+default), or faint bars that move with the music.
 
 **Other languages.** Lookup works for any language, and now so does drawing for most
 of the ones people sing in. A new setting, **lyrics script** (press `c`), chooses how:
 
-- **Native script** (the default): Latin with accents, Cyrillic, Greek, Chinese, Japanese
+- **Original letters** (the default): Latin with accents, Cyrillic, Greek, Chinese, Japanese
   and Korean are drawn as they are written. A wide character takes two cells, lines with no
   spaces wrap anywhere, and nothing is cut in half at the edge of the window.
-- **Latin letters:** the same songs written in English letters. Russian, Greek, Korean and
+- **English letters:** the same songs written in English letters. Russian, Greek, Korean and
   Japanese kana are romanised (not translated). Chinese characters and Japanese kanji have no
   rules to read them by, so they stay as they are.
 - **Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and Malayalam** cannot be

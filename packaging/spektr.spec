@@ -21,7 +21,7 @@ import os
 import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all, collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).parent          # noqa: F821 — SPECPATH is injected
 sys.path.insert(0, str(ROOT))
@@ -80,6 +80,7 @@ for package in (
 # shipped once, because --version and --list-modes read the catalogue and
 # never load a mode at all.
 hiddenimports += collect_submodules("spektr_audio.modes")
+datas += collect_data_files("spektr_audio.fonts")
 hiddenimports.append("spektr_audio.render._runs")
 
 hiddenimports += [

@@ -72,6 +72,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 include = ["spektr_audio*"]
 
+[tool.setuptools.package-data]
+"spektr_audio.fonts" = ["*.flf", "*.tlf", "*.tdf"]
+
 # ── ruff ──────────────────────────────────────────────────────────────────────
 # Make "empty ruff run" reproducible. Without a repo config, ruff picks up
 # whatever ~/.config/ruff enables, so the same files lint differently per

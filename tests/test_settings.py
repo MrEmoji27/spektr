@@ -408,7 +408,7 @@ def test_chrome_shown_and_hidden_ignore_the_timer():
     assert asyncio.run(run("hidden")) is False
 
 
-# ── now line backdrop ────────────────────────────────────────────────────────
+# ── lyric line backdrop ───────────────────────────────────────────────────────
 
 def test_the_backdrop_row_is_in_the_panel_and_explained():
     _, _, rows, values = _rows()
@@ -432,21 +432,51 @@ def test_a_bad_backdrop_in_the_file_means_black(junk):
     assert Settings(lyric_line_backdrop="spectrum").clamp().lyric_line_backdrop == "spectrum"
 
 
-# ── lyrics script: native or Latin letters ──────────────────────────────────
+# ── lyric line font ─────────────────────────────────────────────────────────
+
+def test_the_font_row_names_every_font_and_explains_the_fallback():
+    _, _, rows, values = _rows()
+    row = next(r for r in rows if r.key == "lyric_line_font")
+    assert tuple(row.choices) == config.LYRIC_LINE_FONTS
+    assert values["lyric_line_font"] == "pixel"
+    labels = [row.render(c) for c in row.choices]
+    assert len(set(labels)) == len(labels) and all(labels)
+    assert labels[0].startswith("Pixel") and labels[-1] == "Plain text"
+    assert "Slant Relief" in labels and "Def Leppard" in labels and "Adome" in labels
+    about = row.about()
+    assert "patorjk" in about and "pixel" in about and "plain" in about
+
+
+def test_the_font_is_saved_and_an_unknown_choice_is_ignored(tmp_path):
+    app = Spektr(settings=Settings(), config_dir=tmp_path)
+    app._set_lyric_line_font("colossal")
+    assert config.load(tmp_path).lyric_line_font == "colossal"
+    app._set_lyric_line_font("comic-sans")
+    assert app.settings.lyric_line_font == "colossal"
+
+
+@pytest.mark.parametrize("junk", [None, 7, "", "Colossal", ["lean"], True, "auto", "bold", "standard"])
+def test_a_bad_font_in_the_file_means_pixel(junk):
+    assert Settings(lyric_line_font=junk).clamp().lyric_line_font == "pixel"
+    assert Settings(lyric_line_font="adome").clamp().lyric_line_font == "adome"
+
+
+# ── lyrics script: original or English letters ──────────────────────────────
 
 def test_the_lyrics_script_row_is_in_the_panel_and_explained():
     _, _, rows, values = _rows()
     row = next(r for r in rows if r.key == "lyrics_script")
-    assert tuple(row.choices) == config.LYRICS_SCRIPTS == ("native", "latin")
-    assert values["lyrics_script"] == "native"
-    assert [row.render(c) for c in row.choices] == ["native script", "latin letters"]
+    assert tuple(row.choices) == config.LYRICS_SCRIPTS == ("original", "english")
+    assert values["lyrics_script"] == "original"
+    assert [row.render(c) for c in row.choices] == ["Original letters", "English letters"]
     about = row.about().lower()
-    assert "native script" in about and "latin letters" in about and "romanised" in about
+    assert "original letters" in about and "english letters" in about
+    assert "romanised, not translated" in about          # English letters, not an English translation
 
 
 def test_the_lyrics_script_is_saved_and_an_unknown_choice_is_ignored(tmp_path):
     app = Spektr(settings=Settings(), config_dir=tmp_path)
-    app._set_lyrics_script("latin")
-    assert config.load(tmp_path).lyrics_script == "latin"
+    app._set_lyrics_script("english")
+    assert config.load(tmp_path).lyrics_script == "english"
     app._set_lyrics_script("klingon")
-    assert app.settings.lyrics_script == "latin"
+    assert app.settings.lyrics_script == "english"

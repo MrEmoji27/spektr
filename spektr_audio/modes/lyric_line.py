@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import unicodedata
+from functools import lru_cache
 
 import numpy as np
 
+from .. import fonts
 from .. import lyrictext as LT
 from ..analysis import resample_bands
 from ..render import SPACE
@@ -43,6 +45,9 @@ _STAGGER_S = 0.014
 #: How far a rising letter starts below its place, in pixel rows per scale step.
 _RISE_PIXELS = 3
 
+#: How far a rising letter of an art font starts below its place, in rows.
+_ART_RISE = 2
+
 #: The very first line is simply there.
 _SETTLED_S = 10.0
 
@@ -50,8 +55,7 @@ _SETTLED_S = 10.0
 _BACKDROP_GLYPH = "░"
 _BACKDROP_LOW, _BACKDROP_RANGE, _BACKDROP_TOP = 0.10, 0.22, 0.34
 
-#: Standard 3x5 pixel font — crisp and readable
-_GLYPHS_STANDARD = {
+_GLYPHS = {
     "A": (".#.", "#.#", "###", "#.#", "#.#"),
     "B": ("##.", "#.#", "##.", "#.#", "##."),
     "C": (".##", "#..", "#..", "#..", ".##"),
@@ -102,385 +106,25 @@ _GLYPHS_STANDARD = {
     " ": ("...", "...", "...", "...", "..."),
 }
 
-#: Bold 3x5 — thicker strokes from patorjk-inspired designs
-_GLYPHS_BOLD = {
-    "A": ("###", "###", "#.#", "###", "###"),
-    "B": ("##.", "###", "##.", "###", "##."),
-    "C": ("###", "##.", "##.", "##.", "###"),
-    "D": ("##.", "###", "###", "###", "##."),
-    "E": ("###", "##.", "###", "##.", "###"),
-    "F": ("###", "##.", "###", "##.", "##."),
-    "G": ("###", "##.", "#.#", "###", "###"),
-    "H": ("###", "###", "###", "###", "###"),
-    "I": ("###", ".#.", ".#.", ".#.", "###"),
-    "J": ("###", "..#", "..#", "#.#", "###"),
-    "K": ("###", "##.", "###", "###", "###"),
-    "L": ("##.", "##.", "##.", "##.", "###"),
-    "M": ("###", "###", "###", "###", "###"),
-    "N": ("###", "###", "###", "###", "###"),
-    "O": ("###", "###", "###", "###", "###"),
-    "P": ("##.", "###", "###", "##.", "##."),
-    "Q": ("###", "###", "###", "###", "..#"),
-    "R": ("##.", "###", "###", "###", "###"),
-    "S": ("###", "##.", "###", "..#", "###"),
-    "T": ("###", ".#.", ".#.", ".#.", ".#."),
-    "U": ("###", "###", "###", "###", "###"),
-    "V": ("###", "###", "###", "###", ".#."),
-    "W": ("###", "###", "###", "###", "###"),
-    "X": ("###", "###", ".#.", "###", "###"),
-    "Y": ("###", "###", ".#.", ".#.", ".#."),
-    "Z": ("###", "..#", ".#.", "##.", "###"),
-    "0": ("###", "###", "###", "###", "###"),
-    "1": ("###", "###", ".#.", ".#.", "###"),
-    "2": ("###", "..#", "###", "##.", "###"),
-    "3": ("###", "..#", "###", "..#", "###"),
-    "4": ("###", "###", "###", "..#", "..#"),
-    "5": ("###", "##.", "###", "..#", "###"),
-    "6": ("###", "##.", "###", "###", "###"),
-    "7": ("###", "..#", ".#.", ".#.", ".#."),
-    "8": ("###", "###", "###", "###", "###"),
-    "9": ("###", "###", "###", "..#", "###"),
-    ".": ("...", "...", "...", "...", "###"),
-    ",": ("...", "...", "...", "###", ".#."),
-    "!": ("###", "###", "###", "...", "###"),
-    "?": ("###", "..#", "###", "...", "###"),
-    "'": ("###", "###", "...", "...", "..."),
-    '"': ("###", "###", "...", "...", "..."),
-    "-": ("...", "...", "###", "...", "..."),
-    ":": ("...", "###", "...", "###", "..."),
-    "(": ("###", "##.", "##.", "##.", "###"),
-    ")": ("###", "..#", "..#", "..#", "###"),
-    "/": ("..#", "..#", ".#.", "##.", "##."),
-    " ": ("...", "...", "...", "...", "..."),
-}
-
-#: Slant 3x5 — italicized letters, patorjk-inspired
-_GLYPHS_SLANT = {
-    "A": ("..#", "#.#", ".##", "#.#", "#.."),
-    "B": (".##", "#.#", ".##", "#.#", ".##"),
-    "C": (".##", "#..", "#..", "#..", ".##"),
-    "D": (".##", "#.#", "#.#", "#.#", ".##"),
-    "E": (".##", "#..", ".##", "#..", ".##"),
-    "F": (".##", "#..", ".##", "#..", "#.."),
-    "G": (".##", "#..", "#.#", "#.#", ".##"),
-    "H": ("#.#", "#.#", ".##", "#.#", "#.."),
-    "I": (".##", "..#", "..#", "..#", ".##"),
-    "J": ("..#", "..#", "..#", "#.#", ".#."),
-    "K": ("#.#", "#.#", ".##", "#.#", "#.."),
-    "L": ("#..", "#..", "#..", "#..", ".##"),
-    "M": ("#.#", "###", "###", "#.#", "#.."),
-    "N": ("##.", "#.#", "#.#", "#.#", "#.."),
-    "O": (".##", "#.#", "#.#", "#.#", ".##"),
-    "P": (".##", "#.#", ".##", "#..", "#.."),
-    "Q": (".##", "#.#", "#.#", ".##", "..#"),
-    "R": (".##", "#.#", ".##", "#.#", "#.."),
-    "S": (".##", "#..", ".#.", "..#", ".##"),
-    "T": (".##", "..#", "..#", "..#", "..#"),
-    "U": ("#.#", "#.#", "#.#", "#.#", ".##"),
-    "V": ("#.#", "#.#", "#.#", ".#.", "..#"),
-    "W": ("#.#", "#.#", "###", "###", "#.."),
-    "X": ("#.#", "#.#", ".#.", "#.#", "#.."),
-    "Y": ("#.#", "#.#", ".#.", "..#", ".##"),
-    "Z": (".##", "..#", ".#.", "#..", ".##"),
-    "0": (".##", "#.#", "#.#", "#.#", ".##"),
-    "1": ("..#", ".##", "..#", "..#", ".##"),
-    "2": (".##", "..#", ".#.", "#..", ".##"),
-    "3": (".##", "..#", ".#.", "..#", ".##"),
-    "4": ("#.#", "#.#", ".##", "..#", "..#"),
-    "5": (".##", "#..", ".##", "..#", ".##"),
-    "6": (".##", "#..", ".##", "#.#", ".##"),
-    "7": (".##", "..#", ".#.", ".#.", "..#"),
-    "8": (".##", "#.#", ".##", "#.#", ".##"),
-    "9": (".##", "#.#", ".##", "..#", ".##"),
-    ".": ("...", "...", "...", "...", ".#."),
-    ",": ("...", "...", "...", ".#.", "#.."),
-    "!": (".#.", ".#.", ".#.", "...", ".#."),
-    "?": (".##", "..#", ".#.", "...", ".#."),
-    "'": (".#.", ".#.", "...", "...", "..."),
-    '"': ("#.#", "#.#", "...", "...", "..."),
-    "-": ("...", "...", ".##", "...", "..."),
-    ":": ("...", ".#.", "...", ".#.", "..."),
-    "(": ("..#", ".#.", ".#.", ".#.", "..#"),
-    ")": ("#..", ".#.", ".#.", ".#.", "#.."),
-    "/": ("..#", "..#", ".#.", "#..", "#.."),
-    " ": ("...", "...", "...", "...", "..."),
-}
-
-#: Small 3x5 — compact, minimalist (still 3 chars wide)
-_GLYPHS_SMALL = {
-    "A": (".#.", "#.#", "###", "#.#", "#.#"),
-    "B": ("##.", "#.#", "##.", "#.#", "##."),
-    "C": (".##", "#..", "#..", "#..", ".##"),
-    "D": ("##.", "#.#", "#.#", "#.#", "##."),
-    "E": ("###", "#..", "##.", "#..", "###"),
-    "F": ("###", "#..", "##.", "#..", "#.."),
-    "G": (".##", "#..", "#.#", "#.#", ".##"),
-    "H": ("#.#", "#.#", "###", "#.#", "#.#"),
-    "I": ("###", ".#.", ".#.", ".#.", "###"),
-    "J": ("..#", "..#", "..#", "#.#", ".#."),
-    "K": ("#.#", "#.#", "##.", "#.#", "#.#"),
-    "L": ("#..", "#..", "#..", "#..", "###"),
-    "M": ("#.#", "###", "###", "#.#", "#.#"),
-    "N": ("##.", "#.#", "#.#", "#.#", "#.#"),
-    "O": (".#.", "#.#", "#.#", "#.#", ".#."),
-    "P": ("##.", "#.#", "##.", "#..", "#.."),
-    "Q": (".#.", "#.#", "#.#", "###", "..#"),
-    "R": ("##.", "#.#", "##.", "#.#", "#.#"),
-    "S": (".##", "#..", ".#.", "..#", "##."),
-    "T": ("###", ".#.", ".#.", ".#.", ".#."),
-    "U": ("#.#", "#.#", "#.#", "#.#", "###"),
-    "V": ("#.#", "#.#", "#.#", "#.#", ".#."),
-    "W": ("#.#", "#.#", "###", "###", "#.#"),
-    "X": ("#.#", "#.#", ".#.", "#.#", "#.#"),
-    "Y": ("#.#", "#.#", ".#.", ".#.", ".#."),
-    "Z": ("###", "..#", ".#.", "#..", "###"),
-    "0": ("###", "#.#", "#.#", "#.#", "###"),
-    "1": (".#.", "##.", ".#.", ".#.", "###"),
-    "2": ("##.", "..#", ".#.", "#..", "###"),
-    "3": ("##.", "..#", ".#.", "..#", "##."),
-    "4": ("#.#", "#.#", "###", "..#", "..#"),
-    "5": ("###", "#..", "##.", "..#", "##."),
-    "6": (".##", "#..", "###", "#.#", "###"),
-    "7": ("###", "..#", ".#.", ".#.", ".#."),
-    "8": ("###", "#.#", "###", "#.#", "###"),
-    "9": ("###", "#.#", "###", "..#", "##."),
-    ".": ("...", "...", "...", "...", ".#."),
-    ",": ("...", "...", "...", ".#.", "#.."),
-    "!": (".#.", ".#.", ".#.", "...", ".#."),
-    "?": ("##.", "..#", ".#.", "...", ".#."),
-    "'": (".#.", ".#.", "...", "...", "..."),
-    '"': ("#.#", "#.#", "...", "...", "..."),
-    "-": ("...", "...", "###", "...", "..."),
-    ":": ("...", ".#.", "...", ".#.", "..."),
-    "(": (".#.", "#..", "#..", "#..", ".#."),
-    ")": (".#.", "..#", "..#", "..#", ".#."),
-    "/": ("..#", "..#", ".#.", "#..", "#.."),
-    " ": ("...", "...", "...", "...", "..."),
-}
-
-#: Double 3x5 — thicker, more filled
-_GLYPHS_DOUBLE = {
-    "A": ("###", "###", "#.#", "###", "###"),
-    "B": ("##.", "###", "##.", "###", "##."),
-    "C": ("###", "##.", "##.", "##.", "###"),
-    "D": ("##.", "###", "###", "###", "##."),
-    "E": ("###", "##.", "###", "##.", "###"),
-    "F": ("###", "##.", "###", "##.", "##."),
-    "G": ("###", "##.", "#.#", "###", "###"),
-    "H": ("###", "###", "###", "###", "###"),
-    "I": ("###", ".#.", ".#.", ".#.", "###"),
-    "J": ("###", "..#", "..#", "#.#", ".#."),
-    "K": ("###", "###", "###", "###", "###"),
-    "L": ("##.", "##.", "##.", "##.", "###"),
-    "M": ("###", "###", "###", "###", "###"),
-    "N": ("###", "###", "###", "###", "###"),
-    "O": ("###", "###", "###", "###", "###"),
-    "P": ("##.", "###", "###", "##.", "##."),
-    "Q": ("###", "###", "###", "###", "..#"),
-    "R": ("##.", "###", "###", "###", "###"),
-    "S": ("###", "##.", ".#.", "..#", "###"),
-    "T": ("###", ".#.", ".#.", ".#.", ".#."),
-    "U": ("###", "###", "###", "###", "###"),
-    "V": ("###", "###", "###", "###", ".#."),
-    "W": ("###", "###", "###", "###", "###"),
-    "X": ("###", "###", ".#.", "###", "###"),
-    "Y": ("###", "###", ".#.", ".#.", ".#."),
-    "Z": ("###", "..#", ".#.", "##.", "###"),
-    "0": ("###", "###", "###", "###", "###"),
-    "1": (".#.", "##.", ".#.", ".#.", "###"),
-    "2": ("###", "..#", "###", "##.", "###"),
-    "3": ("###", "..#", "###", "..#", "###"),
-    "4": ("###", "###", "###", "..#", "..#"),
-    "5": ("###", "##.", "###", "..#", "###"),
-    "6": ("###", "##.", "###", "###", "###"),
-    "7": ("###", "..#", ".#.", ".#.", ".#."),
-    "8": ("###", "###", "###", "###", "###"),
-    "9": ("###", "###", "###", "..#", "###"),
-    ".": ("...", "...", "...", "...", ".#."),
-    ",": ("...", "...", "...", ".#.", "#.."),
-    "!": (".#.", ".#.", ".#.", "...", ".#."),
-    "?": ("###", "..#", ".#.", "...", ".#."),
-    "'": (".#.", ".#.", "...", "...", "..."),
-    '"': ("#.#", "#.#", "...", "...", "..."),
-    "-": ("...", "...", "###", "...", "..."),
-    ":": ("...", ".#.", "...", ".#.", "..."),
-    "(": (".#.", "#..", "#..", "#..", ".#."),
-    ")": (".#.", "..#", "..#", "..#", ".#."),
-    "/": ("..#", "..#", ".#.", "#..", "#.."),
-    " ": ("...", "...", "...", "...", "..."),
-}
-
-#: Outline 3x5 — just borders, hollow letters
-_GLYPHS_OUTLINE = {
-    "A": (".#.", "#.#", "#.#", "#.#", "#.#"),
-    "B": ("##.", "#.#", "##.", "#.#", "##."),
-    "C": (".##", "#..", "#..", "#..", ".##"),
-    "D": ("##.", "#.#", "#.#", "#.#", "##."),
-    "E": ("###", "#..", "##.", "#..", "###"),
-    "F": ("###", "#..", "##.", "#..", "#.."),
-    "G": (".##", "#..", "#.#", "#.#", ".##"),
-    "H": ("#.#", "#.#", "###", "#.#", "#.#"),
-    "I": ("###", ".#.", ".#.", ".#.", "###"),
-    "J": ("..#", "..#", "..#", "#.#", ".#."),
-    "K": ("#.#", "#.#", "##.", "#.#", "#.#"),
-    "L": ("#..", "#..", "#..", "#..", "###"),
-    "M": ("#.#", "###", "###", "#.#", "#.#"),
-    "N": ("##.", "#.#", "#.#", "#.#", "#.#"),
-    "O": (".#.", "#.#", "#.#", "#.#", ".#."),
-    "P": ("##.", "#.#", "##.", "#..", "#.."),
-    "Q": (".#.", "#.#", "#.#", "###", "..#"),
-    "R": ("##.", "#.#", "##.", "#.#", "#.#"),
-    "S": (".##", "#..", ".#.", "..#", "##."),
-    "T": ("###", ".#.", ".#.", ".#.", ".#."),
-    "U": ("#.#", "#.#", "#.#", "#.#", "###"),
-    "V": ("#.#", "#.#", "#.#", "#.#", ".#."),
-    "W": ("#.#", "#.#", "###", "###", "#.#"),
-    "X": ("#.#", "#.#", ".#.", "#.#", "#.#"),
-    "Y": ("#.#", "#.#", ".#.", ".#.", ".#."),
-    "Z": ("###", "..#", ".#.", "#..", "###"),
-    "0": (".#.", "#.#", "#.#", "#.#", ".#."),
-    "1": (".#.", "##.", ".#.", ".#.", "###"),
-    "2": ("##.", "..#", ".#.", "#..", "###"),
-    "3": ("##.", "..#", ".#.", "..#", "##."),
-    "4": ("#.#", "#.#", "###", "..#", "..#"),
-    "5": ("###", "#..", "##.", "..#", "##."),
-    "6": (".##", "#..", "###", "#.#", "###"),
-    "7": ("###", "..#", ".#.", ".#.", ".#."),
-    "8": ("###", "#.#", "###", "#.#", "###"),
-    "9": ("###", "#.#", "###", "..#", "##."),
-    ".": ("...", "...", "...", "...", ".#."),
-    ",": ("...", "...", "...", ".#.", "#.."),
-    "!": (".#.", ".#.", ".#.", "...", ".#."),
-    "?": ("##.", "..#", ".#.", "...", ".#."),
-    "'": (".#.", ".#.", "...", "...", "..."),
-    '"': ("#.#", "#.#", "...", "...", "..."),
-    "-": ("...", "...", "###", "...", "..."),
-    ":": ("...", ".#.", "...", ".#.", "..."),
-    "(": (".#.", "#..", "#..", "#..", ".#."),
-    ")": (".#.", "..#", "..#", "..#", ".#."),
-    "/": ("..#", "..#", ".#.", "#..", "#.."),
-    " ": ("...", "...", "...", "...", "..."),
-}
-
-#: Thin 3x5 — minimal strokes, sparse
-_GLYPHS_THIN = {
-    "A": ("..#", ".#.", "#..", "...", "..."),
-    "B": ("#..", "#..", "#..", "#..", "#.."),
-    "C": ("..#", ".#.", ".#.", ".#.", "..#"),
-    "D": ("#..", "#.#", "#.#", "#.#", "#.."),
-    "E": ("#..", "#..", "##.", "#..", "#.."),
-    "F": ("#..", "#..", "##.", "#..", "..."),
-    "G": ("..#", ".#.", "#.#", "#.#", "..#"),
-    "H": ("#.#", "#.#", "###", "#.#", "#.#"),
-    "I": (".#.", ".#.", ".#.", ".#.", ".#."),
-    "J": ("..#", "..#", "..#", "#.#", ".#."),
-    "K": ("#.#", "#..", "##.", "#..", "#.#"),
-    "L": ("#..", "#..", "#..", "#..", "###"),
-    "M": ("#.#", "###", "#.#", "#..", "#.."),
-    "N": ("##.", "#.#", "#.#", "#..", "#.."),
-    "O": ("..#", "#.#", "#.#", "#.#", "..#"),
-    "P": ("##.", "#.#", "##.", "#..", "..."),
-    "Q": ("..#", "#.#", "#.#", ".##", "..#"),
-    "R": ("##.", "#.#", "##.", "#.#", "#.#"),
-    "S": (".##", "#..", ".#.", "..#", "##."),
-    "T": ("###", ".#.", ".#.", ".#.", ".#."),
-    "U": ("#.#", "#.#", "#.#", "#.#", ".#."),
-    "V": ("#.#", "#.#", "#.#", ".#.", "..#"),
-    "W": ("#.#", "#.#", "#.#", "#..", "#.."),
-    "X": ("#.#", ".#.", ".#.", ".#.", "#.#"),
-    "Y": ("#.#", ".#.", ".#.", ".#.", "..."),
-    "Z": ("###", "..#", ".#.", "#..", "###"),
-    "0": ("..#", "#.#", "#.#", "#.#", "..#"),
-    "1": (".#.", "#..", ".#.", ".#.", "###"),
-    "2": ("##.", "..#", ".#.", "#..", "###"),
-    "3": ("##.", "..#", ".#.", "..#", "##."),
-    "4": ("#.#", "#.#", "###", "..#", "..#"),
-    "5": ("###", "#..", "##.", "..#", "##."),
-    "6": (".##", "#..", "###", "#.#", "###"),
-    "7": ("###", "..#", ".#.", ".#.", ".#."),
-    "8": ("###", "#.#", "###", "#.#", "###"),
-    "9": ("###", "#.#", "###", "..#", "##."),
-    ".": ("...", "...", "...", "...", ".#."),
-    ",": ("...", "...", "...", ".#.", "#.."),
-    "!": (".#.", ".#.", ".#.", "...", ".#."),
-    "?": ("##.", "..#", ".#.", "...", ".#."),
-    "'": (".#.", ".#.", "...", "...", "..."),
-    '"': ("#.#", "#.#", "...", "...", "..."),
-    "-": ("...", "...", ".#.", "...", "..."),
-    ":": ("...", ".#.", "...", ".#.", "..."),
-    "(": (".#.", "#..", "#..", "#..", ".#."),
-    ")": (".#.", "..#", "..#", "..#", ".#."),
-    "/": ("..#", "..#", ".#.", "#..", "#.."),
-    " ": ("...", "...", "...", "...", "..."),
-}
-
-#: Bitmap sets for each font family
-_BITMAPS_STANDARD = {
+_BITMAPS = {
     ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS_STANDARD.items()
+    for ch, rows in _GLYPHS.items()
 }
-
-_BITMAPS_BOLD = {
-    ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS_BOLD.items()
-}
-
-_BITMAPS_SLANT = {
-    ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS_SLANT.items()
-}
-
-_BITMAPS_SMALL = {
-    ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS_SMALL.items()
-}
-
-_BITMAPS_DOUBLE = {
-    ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS_DOUBLE.items()
-}
-
-_BITMAPS_OUTLINE = {
-    ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS_OUTLINE.items()
-}
-
-_BITMAPS_THIN = {
-    ch: np.array([[c == "#" for c in row] for row in rows], dtype=bool)
-    for ch, rows in _GLYPHS_THIN.items()
-}
-
-#: Font family to bitmap map
-_FONT_BITMAPS = {
-    "standard": _BITMAPS_STANDARD,
-    "bold": _BITMAPS_BOLD,
-    "slant": _BITMAPS_SLANT,
-    "small": _BITMAPS_SMALL,
-    "double": _BITMAPS_DOUBLE,
-    "outline": _BITMAPS_OUTLINE,
-    "thin": _BITMAPS_THIN,
-}
-
-#: Default glyph and bitmap sets
-_GLYPHS = _GLYPHS_STANDARD
-_BITMAPS = _BITMAPS_STANDARD
 
 #: Typographic marks that have a plain twin in the font.
 _TWINS = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "."})
 
 
-def bigify(text: str, glyph_set: dict = None) -> str | None:
+def bigify(text: str) -> str | None:
     """The line in the font's capitals, or ``None`` if any letter is not in it.
 
     Accents are dropped (``é`` is drawn as ``E``), because a mark needs a row of
     its own the font does not have. Plain text keeps them.
     """
-    if glyph_set is None:
-        glyph_set = _GLYPHS
     flat = unicodedata.normalize("NFD", text.translate(_TWINS))
     flat = "".join(c for c in flat if not unicodedata.combining(c)).upper()
     flat = " ".join(flat.split())
-    if not flat or any(c not in glyph_set for c in flat):
+    if not flat or any(c not in _BITMAPS for c in flat):
         return None
     return flat
 
@@ -490,10 +134,8 @@ def _rows_needed(scale: int) -> int:
     return (5 * scale + 1) // 2
 
 
-def _fit(text: str, w: int, h: int, bitmaps: dict = None) -> tuple[int, list[str]] | None:
+def _fit(text: str, w: int, h: int) -> tuple[int, list[str]] | None:
     """The biggest scale at which every word fits, with the words wrapped for it."""
-    if bitmaps is None:
-        bitmaps = _BITMAPS
     words = text.split()
     for scale in _SCALES:
         per_row = (w - 2 + scale) // (4 * scale)
@@ -508,16 +150,14 @@ def _fit(text: str, w: int, h: int, bitmaps: dict = None) -> tuple[int, list[str
     return None
 
 
-def _pixels(row: str, scale: int, rise: np.ndarray, bitmaps: dict = None) -> np.ndarray:
+def _pixels(row: str, scale: int, rise: np.ndarray) -> np.ndarray:
     """One row of letters as pixels, each letter lowered by its own ``rise``."""
-    if bitmaps is None:
-        bitmaps = _BITMAPS
     tall = 5 * scale
     pad = _RISE_PIXELS * scale
     step = 4 * scale
     canvas = np.zeros((tall + pad + (tall + pad) % 2, step * len(row)), dtype=bool)
     for i, ch in enumerate(row):
-        glyph = np.kron(bitmaps[ch], np.ones((scale, scale), dtype=bool))
+        glyph = np.kron(_BITMAPS[ch], np.ones((scale, scale), dtype=bool))
         y = int(round(float(rise[i]) * pad))
         canvas[y : y + tall, i * step : i * step + 3 * scale] = glyph
     return canvas
@@ -541,7 +181,7 @@ def _dots(ctx: Ctx, codes, cidx, row: int, fill: float, gain: float) -> None:
         _put(codes, cidx, row, start + 2 * j, _DOT, ctx.ramp(np.array([min(1.0, lit * gain)])))
 
 
-def _backdrop(ctx: Ctx, codes, cidx) -> None:
+def _backdrop(ctx: Ctx, codes, cidx, bidx=None) -> None:
     """Faint bars that move with the music, in the cells the words left empty."""
     w, h = ctx.w, ctx.h
     step = 3 if w >= 90 else 2
@@ -553,6 +193,8 @@ def _backdrop(ctx: Ctx, codes, cidx) -> None:
     solid = (x % step) < step - 1
     rows = np.arange(h)[:, None]
     lit = (rows >= (h - tall[bar])[None, :]) & solid[None, :] & (codes == SPACE)
+    if bidx is not None:
+        lit &= bidx == 0
     depth = (h - np.arange(h)) / max(1, h)
     pos = np.clip(_BACKDROP_LOW + _BACKDROP_RANGE * depth * (0.7 + 0.5 * float(ctx.pulse)),
                   0.0, _BACKDROP_TOP).astype(np.float32)
@@ -561,10 +203,8 @@ def _backdrop(ctx: Ctx, codes, cidx) -> None:
     cidx[lit] = np.broadcast_to(colours[:, None], lit.shape)[lit]
 
 
-def _big(ctx, codes, cidx, scale, rows, progress, synced, age, gain, bitmaps=None) -> None:
+def _big(ctx, codes, cidx, scale, rows, progress, synced, age, gain) -> None:
     """The line in the pixel font, centred, the sung part lit."""
-    if bitmaps is None:
-        bitmaps = _BITMAPS
     w, h = ctx.w, ctx.h
     gap = 1
     height = len(rows) * _rows_needed(scale) + (len(rows) - 1) * gap
@@ -581,7 +221,7 @@ def _big(ctx, codes, cidx, scale, rows, progress, synced, age, gain, bitmaps=Non
         else:
             sung = np.ones(n)
         level = np.clip((0.40 + 0.60 * sung) * gain * (0.25 + 0.75 * seen), 0.0, 1.0)
-        pix = _pixels(row, scale, rise, bitmaps)
+        pix = _pixels(row, scale, rise)
         cells = _cells(pix)
         colours = ctx.ramp(np.repeat(level, 4 * scale).astype(np.float32))
         x0 = max(0, (w - pix.shape[1] + scale) // 2)
@@ -615,6 +255,61 @@ def _plain(ctx, codes, cidx, text, progress, synced, age, gain) -> None:
         x0 = max(0, (ctx.w - n) // 2)
         _put(codes, cidx, top + r, x0, row, ctx.ramp(level.astype(np.float32)))
         done += n
+
+
+@lru_cache(maxsize=64)
+def _art_fit(key: str, text: str, w: int, h: int) -> tuple | None:
+    """The line in an art font, wrapped by words into rows that fit the screen, or None."""
+    font = fonts.load(key)
+    spelled = fonts.prepare(text, font) if font is not None else None
+    if not spelled:
+        return None
+    rows: list[str] = []
+    for word in spelled.split():
+        trial = f"{rows[-1]} {word}" if rows else word
+        art = fonts.render(key, trial)
+        if rows and art is not None and art.width <= w - 2:
+            rows[-1] = trial
+            continue
+        art = fonts.render(key, word)
+        if art is None or art.width > w - 2 or art.height > h - 2:
+            return None
+        rows.append(word)
+    arts = tuple((row, fonts.render(key, row)) for row in rows)
+    height = sum(a.height for _, a in arts) + len(arts) - 1
+    return arts if height <= h - 2 else None
+
+
+def _art(ctx, codes, cidx, bidx, rows, progress, synced, age, gain) -> None:
+    """The line in an art font, centred, each letter rising in and lit as it is sung."""
+    w, h = ctx.w, ctx.h
+    y0 = max(0, (h - sum(a.height for _, a in rows) - len(rows) + 1) // 2)
+    total = sum(len(t) for t, _ in rows)
+    done = 0
+    for text, art in rows:
+        index = np.arange(len(text))
+        rise = 1.0 - np.clip((age - index * _STAGGER_S) / _RISE_S, 0.0, 1.0)
+        if synced:
+            sung = np.clip(progress * total - done - index, 0.0, 1.0)
+        else:
+            sung = np.ones(len(text))
+        level = np.clip((0.40 + 0.60 * sung) * gain * (0.25 + 0.75 * (1.0 - rise)), 0.0, 1.0)
+        lit = level[art.owner].astype(np.float32)
+        drop = np.rint(rise[art.owner] * _ART_RISE).astype(int)
+        xs = max(0, (w - art.width) // 2) + np.arange(art.width)
+        for y in range(art.height):
+            ys = y0 + y + drop
+            ok = (xs < w) & (ys >= 0) & (ys < h)
+            ink = ok & (art.chars[y] != SPACE)
+            if ink.any():
+                codes[ys[ink], xs[ink]] = art.chars[y][ink]
+                cidx[ys[ink], xs[ink]] = ctx.ramp((art.ink[y] * lit)[ink])
+            if bidx is not None and art.paper is not None:
+                paper = ok & (art.paper[y] > 0)
+                if paper.any():
+                    bidx[ys[paper], xs[paper]] = ctx.ramp((art.paper[y] * lit)[paper])
+        y0 += art.height + 1
+        done += len(text)
 
 
 @mode("Lyric Line", group="lyrics", after="Lyrics",
@@ -651,6 +346,7 @@ def lyric_line(ctx: Ctx):
 
     gain = _gain(ctx) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)
+    bidx = None
     text = safe_text(lines[index], _latin(ctx)) if 0 <= index < len(lines) else ""
 
     if not text:
@@ -662,31 +358,25 @@ def lyric_line(ctx: Ctx):
             fill = pos / lead if lead > 0 else 1.0
         _dots(ctx, codes, cidx, h // 2, fill, gain)
     else:
-        font = str(getattr(ctx, "lyric_line_font", "standard"))
-        bitmaps = _FONT_BITMAPS.get(font)
-        glyph_map = {
-            "standard": _GLYPHS_STANDARD,
-            "bold": _GLYPHS_BOLD,
-            "slant": _GLYPHS_SLANT,
-            "small": _GLYPHS_SMALL,
-            "double": _GLYPHS_DOUBLE,
-            "outline": _GLYPHS_OUTLINE,
-            "thin": _GLYPHS_THIN,
-        }
-        big = bigify(text, glyph_map.get(font))
-        fit = None
-        if font != "plain" and big and bitmaps:
-            fit = _fit(big, w, h, bitmaps)
-        if fit:
-            _big(ctx, codes, cidx, fit[0], fit[1], progress, synced, age, gain, bitmaps)
+        font = str(getattr(ctx, "lyric_line_font", "pixel"))
+        art = _art_fit(font, text, w, h) if font in fonts.FONTS else None
+        if art:
+            if any(a.paper is not None for _, a in art):
+                bidx = np.zeros_like(cidx)
+            _art(ctx, codes, cidx, bidx, art, progress, synced, age, gain)
         else:
-            _plain(ctx, codes, cidx, text, progress, synced, age, gain)
+            big = bigify(text) if font != "plain" else None
+            fit = _fit(big, w, h) if big else None
+            if fit:
+                _big(ctx, codes, cidx, fit[0], fit[1], progress, synced, age, gain)
+            else:
+                _plain(ctx, codes, cidx, text, progress, synced, age, gain)
 
     if ctx.backdrop == "spectrum":
-        _backdrop(ctx, codes, cidx)
+        _backdrop(ctx, codes, cidx, bidx)
     if playing is False and h >= 8:
         tag = "II paused"
         _put(codes, cidx, h - 1, max(0, (w - len(tag)) // 2), tag,
              ctx.ramp(np.full(len(tag), 0.5, dtype=np.float32)))
-    return codes, cidx
+    return (codes, cidx) if bidx is None else (codes, cidx, bidx)
 

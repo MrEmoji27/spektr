@@ -121,7 +121,7 @@ column and then the right.
 | **Bars** | the classic, bars with peak markers | **Matrix** | digital rain, falling faster when it's loud |
 | **Bricks** | chunky, no partial cells | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
 | **Columns** | gapless, interpolated across the full width | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
-| **Ladder** | segmented LED stack | **Now Line** | only the line being sung, as big as fits, in block letters that light as it is sung; the backdrop, black or faint spectrum bars, is a setting |
+| **Ladder** | segmented LED stack | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
 | **Mirror** | grows out from the centre line | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Readout** | scrolling numeric ticker, band levels as plain digits | **Plasma** | solid colour field, warped by the spectrum |
 | **Stereo** | per-band L/R meters, mirrored from centre | **Chladni** | vibrating-plate figure that snaps between real resonances |
@@ -344,8 +344,8 @@ loadout are all remembered between runs.
 > screen with the **lyrics lookup** setting in `c` turned on. That setting is off
 > until you turn it on. If the first answer is missing, one more request goes to the
 > same server with the title cleaned of its extras: still only those two strings.
-> Answers are kept in the config folder, and a song with no lyrics is not asked about
-> again for a week. If nothing appears, the reasons and
+> Answers are kept in memory while spektr runs and are gone when it quits; nothing
+> about your songs is written to disk. If nothing appears, the reasons and
 > what to do about them are in [docs/debugging.md](docs/debugging.md#lyrics).
 
 Changing mode fades one picture into the other rather than cutting. Within a family the

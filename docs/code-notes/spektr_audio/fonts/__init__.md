@@ -1,0 +1,145 @@
+# `spektr_audio/fonts/__init__.py`
+
+Written for this project (see [the index](../../README.md)). Added 2026-10-03 for the
+fonts of [Lyric Line](../modes/lyric_line.md).
+
+## What it is
+
+Two small font readers and the 26 font files they read. No dependency: the FIGlet
+reader is about a hundred lines, the TheDraw reader about fifty. pyfiglet exists, but it
+reads only FIGlet, it is one more thing to install on every platform and in the APK, and
+the whole job fits on two screens. The files sit beside the code and ship in the wheel
+(`[tool.setuptools.package-data]` in `pyproject.toml`), the exe (`collect_data_files` in
+`packaging/spektr.spec`) and the APK (the sync script copies the whole package).
+
+`FONTS` maps a setting key to a label and a file. Its order is the order of the setting
+(`config.LYRIC_LINE_FONTS`, which also has `pixel` first and `plain` last; a test keeps
+the two lists in step). `load(key)` reads a font once and keeps it. `render(key, text)`
+draws one row of words and keeps the last thousand. Both return None rather than raise:
+a bad or missing file means Lyric Line falls back to its pixel font, not a crash.
+
+## The result: `Art`
+
+Every font draws into the same thing.
+
+- `chars`: the characters, an (h, w) array of code points, `SPACE` where empty.
+- `ink`: how bright each character is, 0 to 1. Always 1 for a FIGlet font.
+- `paper`: how bright the cell behind is, 0 to 1, or None. Only TheDraw fonts have it.
+- `owner`: for each column, which character of the text it belongs to. The sweep and the
+  rise in Lyric Line read it.
+
+Blank rows and columns are cut from every edge (`_trim`), so a block centres on what can
+be seen.
+
+## FIGlet (`.flf`) and TOIlet (`.tlf`)
+
+The format is text. The first line is the header: `flf2a` (or `tlf2a`) and then, with no
+space, the *hardblank* character; then the height, the baseline, the longest line, the old
+layout, the number of comment lines, and optionally the print direction, the full layout and
+the count of tagged characters. TOIlet files may have no hardblank at all.
+
+After the comments come the glyphs, `height` lines each, for ASCII 32 to 126 and then
+seven German letters (Ä Ö Ü ä ö ü ß). Every line ends with an *endmark*, usually `@`; the
+last line of a glyph ends with two. `_take` reads the endmark off the first line, cuts one
+from every line and a second from the last, and keeps the glyph's own trailing spaces.
+Anything after the required glyphs is *code-tagged*: a line with a character code
+(decimal, `0x` hex, or octal with a leading 0) and then the glyph. That is how fonts
+carry Latin-1. Negative codes are skipped.
+
+### Joining letters
+
+FIGlet does not just put glyphs side by side. The layout says how close they go:
+
+- **Full width** (old layout -1): side by side.
+- **Kerning** (old layout 0, or full layout bit 64): slide the next glyph left until some
+  row would touch.
+- **Smushing** (full layout bit 128): one column further, where the two touching
+  characters merge. Which pairs merge is set by six rule bits: 1 equal characters, 2 an
+  underscore gives way to `| / \ [ ] { } ( ) < >`, 4 the later class in `| /\ [] {} () <>`
+  wins, 8 opposite brackets make `|`, 16 `/\` makes `|`, `\/` makes `Y`, `><` makes
+  `X`, 32 two hardblanks make one. With no rule bits it is *universal* smushing: the
+  later letter wins, except over a hardblank.
+
+With no full layout, the old one stands in: 0 means kerning, -1 full width, and a
+positive value means smushing with `old & 31` as the rules. That `& 31` drops the
+hardblank rule; FIGlet itself does the same. Glyphs one column wide never smush. A
+hardblank prints as a space but never merges, which is how a font keeps a gap open.
+
+`_overlap` finds how far the next glyph may slide: for each row, the left side's trailing
+spaces plus the right side's leading spaces, plus one if the two edge characters smush;
+the least over all rows; never more than the row so far. `render` then overlays the
+columns, merging where both are drawn. Checked against pyfiglet on Slant Relief,
+Cyberlarge, Def Leppard, Kban and Lean: the same, character for character. Colossal
+differs only in the word gap, because patorjk widened the space in his copy of the font.
+
+Vertical layout bits (256 and up) are ignored. Lyric Line stacks rows itself.
+
+## TheDraw (`.tdf`)
+
+TheDraw was a DOS ANSI editor; BBS artists drew fonts in it. A `.tdf` file is binary: 20
+bytes of header (`\x13TheDraw FONTS file\x1a`), then fonts, each starting
+`55 AA 00 FF`, a name, a type (0 outline, 1 block, 2 colour), a letter spacing, a data
+size, and 94 two-byte offsets for `!` to `~` (`FFFF` means missing). A glyph is a width
+byte, a height byte, then cells row by row: a character byte (code page 437), and for
+colour fonts an attribute byte (low four bits the colour of the character, the next three
+the colour of the cell). `\r` ends a row, `\0` ends the glyph. Only the first font in a
+file is read; spektr's two files hold one font each, cut from patorjk's bundle. Outline
+fonts are refused: their bytes are a drawing language, not cells.
+
+The colours are the sixteen CGA colours, and they would fight every theme. So
+`_shades` ranks the colours a font uses by brightness and spreads them from 0.45 to
+1.0, black staying 0. A font made of dark blue, magenta and light blue becomes three
+steps of the theme's ramp, dark to light, in the same places. The darkest step is 0.45,
+not 0, so no layer disappears.
+
+A space in a TheDraw font has no glyph. It is a third of the average letter width,
+at least two columns. Letters are `spacing` columns apart.
+
+## Spelling a line: `prepare`
+
+A font lacks things. `prepare` walks the line and, for each character, tries the
+character, then without its accent, then its capital, then the capital without the accent,
+then its small letter. The first one the font can draw wins. A glyph that is all blanks
+does not count as drawable (some fonts leave lower case empty). Punctuation the font
+lacks is left out. A letter or digit it lacks means the font cannot spell the line, and
+Lyric Line falls back. Both TheDraw fonts have letters only, so a line with a digit in it
+goes to the pixel font.
+
+## The fonts and who made them
+
+All from patorjk.com's Text to ASCII Art Generator, as it served them on 2026-10-03.
+Each FIGlet file keeps its header and comments, which carry the credits and any terms.
+The TheDraw files carry no credits at all; the table says what is known.
+
+| Font | File | Made by |
+|---|---|---|
+| Slant Relief | `slant-relief.flf` | Nick Bryant |
+| Terrace | `terrace.flf` | AJN |
+| Tmplr | `tmplr.flf` | Eugene Ghanizadeh Khoub |
+| ANSI Compact | `ansi-compact.flf` | Loic Cressot (MIT) |
+| Future Smooth | `future-smooth.tlf` | Sam Hocevar, smoothed by John Goodliff |
+| Colossal | `colossal.flf` | Jonathon (jon@mq.edu.au), patorjk |
+| Cyberlarge | `cyberlarge.flf` | Lennert Stock, converted by Kent Nassen |
+| Def Leppard | `def-leppard.flf` | Hanspeter Niederstrasser |
+| Kban | `kban.flf` | Randy Jae Weinstein |
+| Lean | `lean.flf` | Glenn Chappell |
+| Acidtronics | `acidtronics.tdf` | TheDraw font; the file names no author |
+| Adome | `adome.tdf` | TheDraw font, the blue one of its five colourings; no author named |
+| ANSI Shadow | `ansi-shadow.flf` | unknown |
+| Delta Corps Priest 1 | `delta-corps-priest-1.flf` | CoSMiC cHiLD |
+| DOS Rebel | `dos-rebel.flf` | Valerie Mates, after Ron Bliss |
+| Bloody | `bloody.flf` | converted by patorjk |
+| Electronic | `electronic.flf` | Derek Lemay |
+| The Edge | `the-edge.flf` | after TheDraw's `THE_EDGE.TDF` |
+| Shaded Blocky | `shaded-blocky.flf` | Jäger |
+| RubiFont | `rubifont.flf` | RubixTW |
+| Elite | `elite.flf` | unknown |
+| Calvin S | `calvin-s.flf` | unknown |
+| Pagga | `pagga.flf` | Sam Hocevar and pagga |
+| Graffiti | `graffiti.flf` | Leigh Purdie and Tim Maggio |
+| Sub-Zero | `sub-zero.flf` | Sub-Zero, converted by MEPH |
+| Poison | `poison.flf` | Vinney Thai and David Issel |
+
+To add a font: drop the file in this folder under a lowercase hyphenated name, add it to
+`FONTS` and to `config.LYRIC_LINE_FONTS`. The tests read every bundled font and spell a
+line in it, so a font that cannot do lower case or breaks the reader shows up at once.

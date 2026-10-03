@@ -277,11 +277,23 @@ If the words never move, check the note at the bottom. Browsers and some
 players report no position at all; the media player that ships with your
 system, Spotify and most desktop players do.
 
+**Lyric Line ignores the font I picked.** It did not ignore it; the line did not fit.
+Lyric Line never cuts a font in half. If the line is too wide or too tall for the
+font in this window, it draws the line in the pixel letters instead, and in plain
+type if even those do not fit. Big fonts (Colossal, Def Leppard, Slant Relief,
+Acidtronics) need a big window and a short line; make the window bigger or the
+terminal font smaller, and short lines will show in them first. Small fonts (Calvin S,
+Tmplr, Future Smooth, Pagga, ANSI Compact) fit almost anything. Two more reasons: the
+font lacks a letter or digit in the line (Acidtronics and Adome have letters only, so
+a line with a number drops to pixel), or the line is in an alphabet the fonts do not
+have (Cyrillic, Greek, Chinese, Japanese, Korean), which is always drawn in plain type.
+Punctuation a font lacks is simply left out.
+
 **Which languages.** Latin with accents, Cyrillic, Greek, Chinese, Japanese and Korean draw
 as they are written. Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and
 Malayalam come out in Latin letters (Hindi as Hinglish), because they cannot be drawn in their
-own letters yet. Press `c` and **lyrics script** to also have Russian, Greek, Korean and
-Japanese kana in Latin letters. Arabic, Hebrew and Thai do not draw and say so ("These lyrics
+own letters yet. Press `c` and set **lyrics script** to **English letters** to also have
+Russian, Greek, Korean and Japanese kana in Latin letters. Arabic, Hebrew and Thai do not draw and say so ("These lyrics
 are in a script spektr cannot draw yet."). The Latin spelling of the Indian scripts comes from
 rules, so a word can be off ("Kesriya" for Kesariya); when LRCLIB has a Latin version of the
 same recording, spektr uses that instead. If a character shows as a box, your terminal font has
@@ -297,10 +309,10 @@ yet"; it is drawn in Latin letters now.
 lrclib.net, and nothing else, and only while the Lyrics mode is on the screen. If the first
 answer is missing, or is in an Indian script, one more request goes to the same server with the
 title cleaned of its extras and the first artist: still only those two strings.
-The setting is off until you turn it on. The answers are kept in
-`lyrics-cache/` in your config folder, so a song you have already looked up is
-never sent twice, and a song with no lyrics is not looked up again for a week.
-Delete that folder to start over.
+The setting is off until you turn it on. The answers are kept in memory while
+spektr runs, so a song is not sent twice in one session, and they are gone when it
+quits. Nothing about your songs is written to disk. To ask again for a song that
+had no lyrics, restart spektr.
 
 ## The frame rate changes by itself
 

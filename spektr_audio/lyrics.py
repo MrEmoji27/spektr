@@ -377,7 +377,6 @@ class LyricsClock:
         self._anchor = 0.0
         self._at = 0.0
         self._running = True
-        self._last_paused = False
         self._skipped = False
 
     def start(self, offset: float = 0.0) -> None:
@@ -395,8 +394,6 @@ class LyricsClock:
         """
         now = self._now() if when is None else when
         running = playing is not False
-        was_paused = self._last_paused
-        self._last_paused = not running
         self._skipped = False
 
         if self._synced and self._running and running:

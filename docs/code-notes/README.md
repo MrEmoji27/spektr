@@ -97,3 +97,5 @@ where the note sat when it was moved.
 | [`spektr_audio/lyrictext.py`](spektr_audio/lyrictext.md) | new |
 | [`spektr_audio/indic.py`](spektr_audio/indic.md) | new |
 | [`spektr_audio/romanise.py`](spektr_audio/romanise.md) | new |
+| [`spektr_audio/modes/lyric_line.py`](spektr_audio/modes/lyric_line.md) | new |
+| [`spektr_audio/fonts/__init__.py`](spektr_audio/fonts/__init__.md) | new |

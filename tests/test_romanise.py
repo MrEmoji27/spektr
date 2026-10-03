@@ -137,14 +137,14 @@ def test_a_cache_does_not_mix_the_two_settings_up():
 
 # ── the setting ─────────────────────────────────────────────────────────────
 
-def test_the_setting_defaults_to_native_and_survives_a_save(tmp_path):
+def test_the_setting_defaults_to_original_and_survives_a_save(tmp_path):
     s = config.Settings()
-    assert s.lyrics_script == "native" and config.LYRICS_SCRIPTS == ("native", "latin")
-    config.save(config.Settings(lyrics_script="latin"), tmp_path)
-    assert config.load(tmp_path).lyrics_script == "latin"
+    assert s.lyrics_script == "original" and config.LYRICS_SCRIPTS == ("original", "english")
+    config.save(config.Settings(lyrics_script="english"), tmp_path)
+    assert config.load(tmp_path).lyrics_script == "english"
 
 
-@pytest.mark.parametrize("junk", [None, 3, "", "Latin", ["latin"], True])
-def test_a_bad_value_in_the_file_means_native(junk):
-    assert config.Settings(lyrics_script=junk).clamp().lyrics_script == "native"
-    assert config.Settings(lyrics_script="latin").clamp().lyrics_script == "latin"
+@pytest.mark.parametrize("junk", [None, 3, "", "English", ["english"], True, "latin"])
+def test_a_bad_value_in_the_file_means_original(junk):
+    assert config.Settings(lyrics_script=junk).clamp().lyrics_script == "original"
+    assert config.Settings(lyrics_script="english").clamp().lyrics_script == "english"

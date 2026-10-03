@@ -12,7 +12,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import Footer, Header
 
-from .. import __version__, config, lyrics, nowplaying
+from .. import __version__, config, fonts, lyrics, nowplaying
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
@@ -76,6 +76,15 @@ def _about_mode(m) -> str:
         return ""
     text = text[0].upper() + text[1:]
     return text if text[-1] in ".!?" else text + "."
+
+
+def _font_label(key: str) -> str:
+    """A Lyric Line font as the settings panel names it."""
+    if key == "pixel":
+        return "Pixel (sized to fit)"
+    if key == "plain":
+        return "Plain text"
+    return fonts.FONTS.get(key, (key,))[0]
 
 
 class Spektr(App):
@@ -1291,11 +1300,11 @@ class Spektr(App):
                 "lyrics_script",
                 "lyrics script",
                 config.LYRICS_SCRIPTS,
-                lambda v: "Show original" if v == "original" else "Convert to English",
+                lambda v: "Original letters" if v == "original" else "English letters",
                 self._set_lyrics_script,
-                "How the lyric modes write other languages. Show original draws each "
+                "How the lyric modes write other languages. Original letters draws each "
                 "one in its own letters where spektr can: Latin, Cyrillic, Greek, "
-                "Chinese, Japanese and Korean. Convert to English writes Russian, Greek, "
+                "Chinese, Japanese and Korean. English letters writes Russian, Greek, "
                 "Korean and Japanese kana in English letters too (romanised, not "
                 "translated). The Indian scripts, Hindi, Punjabi, Tamil and the rest, "
                 "always come out in Latin letters, because they cannot be drawn yet.",
@@ -1314,10 +1323,12 @@ class Spektr(App):
                 "lyric_line_font",
                 "lyric line font",
                 config.LYRIC_LINE_FONTS,
-                lambda v: v,
+                _font_label,
                 self._set_lyric_line_font,
-                "The font in the Lyric Line mode. Auto picks the biggest that fits. "
-                "Block, medium and small are scaled pixel fonts; plain is regular text.",
+                "The font in the Lyric Line mode. Pixel is spektr's own block letters, "
+                "sized to fit. The rest are FIGlet and TheDraw fonts from patorjk.com. "
+                "Big fonts need a big window: a line that does not fit drops to pixel, "
+                "then to plain text.",
             ),
             Setting(
                 "fine_modes",
@@ -1479,7 +1490,7 @@ class Spektr(App):
             self._save_settings()
 
     def _set_lyric_line_font(self, choice: str) -> None:
-        """Auto, block, medium, small, or plain ASCII font for Lyric Line."""
+        """The font Lyric Line draws the words in."""
         if choice in config.LYRIC_LINE_FONTS:
             self.settings.lyric_line_font = choice
             self._save_settings()

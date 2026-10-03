@@ -61,20 +61,28 @@ with no times scroll along the song's length and say they are plain. It has
 nothing to show until you ask: press `c`, turn on **lyrics lookup**, and the mode
 sends the song title and the artist name to lrclib.net, and nothing else, and only
 while that mode is on the screen. Off until you turn it on. It needs the system
-to say what is playing, which is Windows and Linux. Answers are kept in the config
-folder, so a song is never looked up twice, and a song with no lyrics is not looked
-up again for a week. Desktop only for now.
+to say what is playing, which is Windows and Linux. Answers are kept in memory for
+the session only, so a song is not looked up twice while spektr runs, and nothing
+about the songs you played is left on disk when it quits. Desktop only for now.
 
-**Now Line.** A second lyrics mode, and nothing like the first. It shows only the line
-being sung, and draws it as big as the screen allows: block letters built from half
-blocks when the line fits, smaller block letters when it does not, plain type when
-nothing else fits. The line rises into place when it changes, lights up as it is sung,
-swells on the beat and dims when the music pauses. Same lookup, same setting, same
-privacy line as Lyrics, and shuffle skips it until the lookup is on. The block letters
-know A to Z, the digits and the usual marks; accents are dropped in them (plain type
-keeps them). Other alphabets are drawn in plain type. The **now line backdrop** setting in
-`c` is black (the default, just the words) or spectrum: faint bars that move with the music
-behind them, drawn only where the words are not. Desktop only.
+**Lyric Line.** A second lyrics mode, and nothing like the first. It shows only the line
+being sung, and draws it as big as the screen allows. The line rises into place when it
+changes, lights up as it is sung, swells on the beat and dims when the music pauses. Same
+lookup, same setting, same privacy line as Lyrics, and shuffle skips it until the lookup is
+on. The **lyric line font** setting in `c` picks the letters, 27 fonts in all. **Pixel**, the
+default, is spektr's own block letters built from half blocks, as big as the line allows.
+The other 26 are FIGlet and TheDraw fonts from patorjk.com's ASCII art generator: Slant
+Relief, Terrace, Tmplr, ANSI Compact, Future Smooth, Colossal, Cyberlarge, Def Leppard,
+Kban, Lean, Acidtronics, Adome, ANSI Shadow, Delta Corps Priest 1, DOS Rebel, Bloody,
+Electronic, The Edge, Shaded Blocky, RubiFont, Elite, Calvin S, Pagga, Graffiti, Sub-Zero
+and Poison. spektr reads the font files itself, smushing letters together by each font's
+own rules. The two TheDraw fonts are colour fonts from the BBS days; their colours become
+light and dark steps of your theme, so they still match it. A big font needs a big window:
+a line that does not fit, or has a letter the font lacks, drops to Pixel, then to plain
+type. **Plain text** is also a choice. Accents the font has are drawn; the rest are dropped
+(plain type keeps them). Other alphabets are drawn in plain type. The **lyric line
+backdrop** setting is black (the default, just the words) or spectrum: faint bars that move
+with the music behind them, drawn only where the words are not. Desktop only.
 
 **Lyrics in other languages.** The two lyric modes used to show every Chinese, Japanese
 or Korean character as `?`, and refused Hindi. A new text engine (`spektr_audio/lyrictext.py`)
@@ -86,9 +94,9 @@ character is never cut in half at an edge.
 **Lyrics in Latin letters.** The Indian scripts cannot be drawn as they are, so Hindi (and
 Marathi), Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and Malayalam are written out
 in Latin letters: Hindi as Hinglish, "tum hi ho" for तुम ही हो. A new setting in `c`, **lyrics
-script**, chooses for the rest: **native script** (the default) draws each language in its own
-letters, and **latin letters** also writes Russian, Greek, Korean and Japanese kana in English
-letters (romanised, not translated). The rules are in `spektr_audio/indic.py` and
+script**, chooses for the rest: **Original letters** (the default) draws each language in its
+own letters, and **English letters** also writes Russian, Greek, Korean and Japanese kana in
+English letters (romanised, not translated). The rules are in `spektr_audio/indic.py` and
 `spektr_audio/romanise.py`: no dictionary and no extra download, so they are good, not perfect.
 Chinese characters, Japanese kanji, Arabic, Hebrew and Thai have no rules to read them by, so
 they stay as they are, and a song in Arabic, Hebrew or Thai says "These lyrics are in a script
@@ -897,7 +905,7 @@ The port runs spektr's engine unmodified, so it carries everything since the
 0.4.0 build: the music analysis (drums, bars, the chords and the key), the
 rewritten beat tracker, the wild family's own morph, and the package rename to
 `spektr_audio`. Modes that only make sense on a desktop terminal are hidden from
-the picker: **JP Stack**, **Tetris**, **Lyrics** and **Now Line**, which need
+the picker: **JP Stack**, **Tetris**, **Lyrics** and **Lyric Line**, which need
 the system's media session that Android does not give us.
 
 The version moves because the APK's contents did, and this is the fix for a slip:
