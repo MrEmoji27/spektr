@@ -107,3 +107,27 @@ gives one banner, not ten. At most four (`MAX_SHOWN`); the oldest goes first.
   `message` could.
 - `BODY` is 49: a 54-wide banner less the left bar and two columns of padding a side.
   `width_for` takes 6 off 90% of a narrow window.
+
+## Constants
+
+| Name | What it is |
+|---|---|
+| `LIFE` | seconds a notice stays when the caller does not say, by kind |
+| `QUICK_S` | 3 s: no notice goes faster; a status flash still has to be read |
+| `READ_CHARS` | long text gets a second more for every this many characters past 160 |
+| `ENTRANCE` | how each kind arrives: (seconds, easing) |
+| `SHAKE_S`, `SHAKE_CELLS` | how long and how far an error shakes after it lands |
+| `REVEAL_S`, `FLASH_S` | how long the text takes to type itself in; how long a replaced notice flashes |
+| `BEAT_STEPS` | the edge brightens with the beat in this many steps |
+| `FAMILY` | which fallback strip each group of modes plays |
+| `MINI_ROWS` | rows of the mini view |
+| `FPS`, `MOTION_FPS` | redraws a second while up; motion steps a second while moving |
+| `START_CELLS` | how far right of home a banner starts |
+
+## Under eco
+
+`Banner._eco()` asks the visualiser. Under eco a banner sits at home from the start (no
+motion timer, no shake), its text is shown whole (`born` is set back by `REVEAL_S`), it
+has no mini view and no strip, its edge does not pulse, a replaced notice does not flash,
+and `dismiss` removes it at once. The 20-a-second tick still runs to count down, but it
+redraws only when the clock bar loses a cell.

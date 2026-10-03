@@ -12,7 +12,6 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 
-#: key -> (label, file). The order here is the order of the setting.
 FONTS: dict[str, tuple[str, str]] = {
     "slant-relief": ("Slant Relief", "slant-relief.flf"),
     "terrace": ("Terrace", "terrace.flf"),
@@ -52,7 +51,6 @@ _BORDERS = "|/\\[]{}()<>"
 _CLASSES = ("|", "/\\", "[]", "{}", "()", "<>")
 _REQUIRED = tuple(range(32, 127)) + (196, 214, 220, 228, 246, 252, 223)
 
-#: The sixteen CGA colours as (r, g, b), for ordering a TheDraw font's colours by brightness.
 _CGA = (
     (0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170), (170, 0, 0), (170, 0, 170),
     (170, 85, 0), (170, 170, 170), (85, 85, 85), (85, 85, 255), (85, 255, 85),

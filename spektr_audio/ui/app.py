@@ -948,7 +948,7 @@ class Spektr(App):
         self._look_up_lyrics(track)
 
     def _look_up_lyrics(self, track) -> None:
-        """Ask lrclib.net on a thread, so a slow answer cannot stutter a frame."""
+        """Look the words up on a thread, so a slow answer cannot stutter a frame."""
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -959,7 +959,8 @@ class Spektr(App):
 
     async def _fetch_lyrics(self, track) -> None:
         try:
-            got = await asyncio.to_thread(lyrics.fetch, track.title, track.artist)
+            got = await asyncio.to_thread(lyrics.fetch, track.title, track.artist,
+                                          duration=float(track.duration or 0.0))
         except Exception:  # noqa: BLE001 — the fetch never raises itself
             got = None
         if (track.artist, track.title) != self._lyrics_key:
@@ -1296,10 +1297,11 @@ class Spektr(App):
                 (False, True),
                 lambda v: "on" if v else "off",
                 self._set_lyrics_lookup,
-                "For the Lyrics mode: it sends the song title and the artist name "
-                "to lrclib.net, and nothing else, and only while that mode is on "
-                "screen. Answers are kept in the config folder; a song with no "
-                "lyrics is not looked up again for a week. Off until you say so.",
+                "For the lyric modes: it sends the song title and the artist name "
+                "to lrclib.net, and nothing else, and only while a lyric mode is on "
+                "screen. If lrclib has no timed words, the same two strings go to "
+                "Kugou (kugou.com). Answers stay in memory until spektr quits; "
+                "nothing is written to disk. Off until you say so.",
             ),
             Setting(
                 "lyrics_script",

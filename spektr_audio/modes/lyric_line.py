@@ -26,32 +26,23 @@ from .lyrics import (
     wrap,
 )
 
-#: Top half, bottom half, both halves: two pixel rows in one cell.
 _UPPER, _LOWER, _FULL = "▀", "▄", "█"
 
-#: The pixel font is 3 wide and 5 tall. It is drawn at 3x, 2x and 1x, biggest first.
 _SCALES = (3, 2, 1)
 
-#: Most rows of words a big line may take, by scale.
 _BIG_ROWS = {3: 2, 2: 2, 1: 3}
 
-#: The plain line wraps to at most this many rows.
 _PLAIN_ROWS = 3
 
-#: A letter takes this long to rise into place, and each one starts a little later.
 _RISE_S = 0.16
 _STAGGER_S = 0.014
 
-#: How far a rising letter starts below its place, in pixel rows per scale step.
 _RISE_PIXELS = 3
 
-#: How far a rising letter of an art font starts below its place, in rows.
 _ART_RISE = 2
 
-#: The very first line is simply there.
 _SETTLED_S = 10.0
 
-#: The spectrum backdrop: a light shade, in the dimmest part of the ramp, so it never fights the words.
 _BACKDROP_GLYPH = "░"
 _BACKDROP_LOW, _BACKDROP_RANGE, _BACKDROP_TOP = 0.10, 0.22, 0.34
 
@@ -111,16 +102,11 @@ _BITMAPS = {
     for ch, rows in _GLYPHS.items()
 }
 
-#: Typographic marks that have a plain twin in the font.
 _TWINS = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "."})
 
 
 def bigify(text: str) -> str | None:
-    """The line in the font's capitals, or ``None`` if any letter is not in it.
-
-    Accents are dropped (``é`` is drawn as ``E``), because a mark needs a row of
-    its own the font does not have. Plain text keeps them.
-    """
+    """The line in the font's capitals, or ``None`` if any letter is not in it."""
     flat = unicodedata.normalize("NFD", text.translate(_TWINS))
     flat = "".join(c for c in flat if not unicodedata.combining(c)).upper()
     flat = " ".join(flat.split())
@@ -342,7 +328,7 @@ def lyric_line(ctx: Ctx):
         st["age"] = _SETTLED_S if "index" not in st else 0.0
         st["index"] = index
     st["age"] = float(st.get("age", 0.0)) + max(0.0, float(ctx.dt))
-    age = st["age"]
+    age = _SETTLED_S if getattr(ctx, "eco", False) else st["age"]
 
     gain = _gain(ctx) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)

@@ -95,3 +95,22 @@ little brighter on the beat and nearer the floor, so they never fight the words.
   letters, and a line with a wide or non-Latin character never reaches it (`bigify`
   refuses it, so it goes plain). `_art_fit` measures by drawing.
 - Latin lines in Lyrics (the other mode) are not touched by this file.
+
+## Constants
+
+| Name | What it is |
+|---|---|
+| `_UPPER`, `_LOWER`, `_FULL` | top half, bottom half, both: two pixel rows in one cell |
+| `_SCALES` | the pixel font is 3 wide and 5 tall, drawn at 3x, 2x and 1x, biggest first |
+| `_BIG_ROWS` | most rows of words a pixel line may take, by scale |
+| `_PLAIN_ROWS` | the plain line wraps to at most this many rows |
+| `_RISE_S`, `_STAGGER_S` | a letter takes this long to rise into place, each one starting a little later |
+| `_RISE_PIXELS` | how far a rising pixel letter starts below its place, in pixel rows per scale step |
+| `_ART_RISE` | how far a rising art-font letter starts below its place, in rows |
+| `_SETTLED_S` | the very first line is simply there |
+| `_BACKDROP_GLYPH`, `_BACKDROP_LOW`, `_BACKDROP_RANGE`, `_BACKDROP_TOP` | the spectrum backdrop: a light shade in the dimmest part of the ramp, so it never fights the words |
+| `_TWINS` | typographic marks that have a plain twin in the pixel font |
+
+## Under eco
+
+With `ctx.eco`, `age` is taken as `_SETTLED_S`: a new line is simply there, no rise, no fade.

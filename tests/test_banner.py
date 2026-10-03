@@ -76,7 +76,9 @@ def test_width_follows_a_narrow_terminal():
 def _app(tmp_path):
     from spektr_audio.app import Spektr
 
-    return Spektr(settings=config.Settings(fps=15), config_dir=tmp_path)
+    app = Spektr(settings=config.Settings(fps=15), config_dir=tmp_path)
+    app.action_show_status = lambda: None                  # the startup banner would land mid-test
+    return app
 
 
 def _banners(app):
@@ -269,11 +271,15 @@ def test_hovering_holds_a_banner_and_a_click_sends_it_away(tmp_path):
             seen["held"] = card.remaining == before
             card.held = False
             await pilot.click(card)
-            await pilot.pause(0.5)
+            seen["leaving"] = card.leaving
+            for _ in range(60):                                  # a busy machine runs timers late
+                await pilot.pause(0.05)
+                if card not in _banners(app):
+                    break
             seen["gone"] = card not in _banners(app)
 
     asyncio.run(run())
-    assert seen["held"] and seen["gone"]
+    assert seen["held"] and seen["leaving"] and seen["gone"]
 
 
 def test_no_more_than_a_handful_stack_up(tmp_path):
@@ -372,8 +378,22 @@ def test_two_banners_over_the_same_mode_never_draw_the_same_strip():
         assert one != two, group
 
 
-def test_entrances_move_differently_on_screen(tmp_path):
-    seen = {"warning": [], "error": []}
+def test_each_entrance_moves_its_own_way():
+    def path(kind):
+        return [banner.arrive_at(kind, i / 100)[0] for i in range(120)]
+
+    info, warn, err = path("information"), path("warning"), path("error")
+    assert min(info) >= 0 and info[0] == banner.START_CELLS        # glides in from the right
+    assert min(warn) < 0                                           # overshoots past home
+    land = int(banner.ENTRANCE["error"][0] * 100)
+    assert len(set(err[land + 1: land + 40])) > 1                  # shakes after landing
+    assert info[-1] == warn[-1] == err[-1] == 0
+    assert banner.arrive_at("information", 0.0)[1] < 1.0 == banner.arrive_at("information", 5.0)[1]
+    assert banner.leave_at(0.0, 50)[:2] == (0, 1.0) and banner.leave_at(1.0, 50) == (54, 0.0, True)
+
+
+def test_entrances_end_where_they_belong_on_screen(tmp_path):
+    seen = {}
 
     async def run() -> None:
         app = _app(tmp_path)
@@ -384,19 +404,18 @@ def test_entrances_move_differently_on_screen(tmp_path):
             await pilot.pause(0.1)
             app.notify("careful — now", severity="warning", timeout=30)
             app.notify("broken — badly", severity="error", timeout=30)
-            await pilot.pause(0.02)
+            await pilot.pause(0.03)
             cards = {b.severity: b for b in _banners(app)}
-            for _ in range(40):
-                await pilot.pause(0.02)
-                for kind in seen:
-                    seen[kind].append(cards[kind].region.x)
+            seen["start"] = {k: c.region.x for k, c in cards.items()}
+            for _ in range(60):
+                await pilot.pause(0.05)
+                if all(c._motion is None for c in cards.values()):
+                    break
+            seen["end"] = {k: c.region.x for k, c in cards.items()}
 
     asyncio.run(run())
-    settled = {k: v[-1] for k, v in seen.items()}
-    assert min(seen["warning"]) < settled["warning"]               # the warning overshot to the left
-    after_landing = seen["error"][10:30]
-    assert len(set(after_landing)) > 1                             # the error shook
-    assert seen["error"][-1] == settled["error"]
+    assert seen["end"]["warning"] == seen["end"]["error"] == 100 - 54
+    assert all(seen["start"][k] >= seen["end"][k] for k in seen["end"])
 
 
 def test_a_replaced_notice_flashes_and_types_again_and_a_leaving_one_fades(tmp_path):
@@ -502,3 +521,58 @@ def test_the_mini_view_never_moves_the_lyrics_clock(tmp_path):
 
     asyncio.run(run())
     assert seen["ticks"] and all(t == 0.0 for t in seen["ticks"])
+
+
+# ── eco: bare ───────────────────────────────────────────────────────────────
+
+def _eco_app(tmp_path):
+    from spektr_audio.app import Spektr
+
+    app = Spektr(settings=config.Settings(fps=15, eco="on"), config_dir=tmp_path)
+    app.action_show_status = lambda: None
+    return app
+
+
+def test_eco_banners_are_plain_cards_that_just_appear_and_go(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _eco_app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            assert app.viz.eco_active()
+            app.notify("[b]source[/b]  x", title="listening", severity="error", timeout=30)
+            await pilot.pause(0.1)
+            card = next(b for b in _banners(app) if b.heading == "listening")
+            seen["x"], seen["home"] = card.region.x, 100 - 54
+            seen["motion"] = card._motion
+            lines = [r.plain for r in card.render().renderables]
+            seen["lines"] = lines
+            seen["mini"] = app.viz.mini_frame(40, banner.MINI_ROWS)
+            card.dismiss()
+            await pilot.pause(0.05)
+            seen["gone"] = card not in _banners(app)
+
+    asyncio.run(run())
+    assert seen["x"] == seen["home"] and seen["motion"] is None       # no slide, no shake
+    assert len(seen["lines"]) == 3                                    # title, text, clock: no mini, no strip
+    assert "source  x" in seen["lines"][1]                            # typed in at once
+    assert seen["mini"] is None
+    assert seen["gone"]                                               # no slide out
+
+
+def test_eco_cuts_between_modes_instead_of_morphing(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _eco_app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.set_mode("Plasma", dissolve=True)
+            seen["eco"] = app.viz._dissolve_from
+            app.settings.eco = "off"
+            app.viz.set_mode("Bars", dissolve=True)
+            seen["full"] = app.viz._dissolve_from
+
+    asyncio.run(run())
+    assert seen["eco"] is None and seen["full"] == "Plasma"

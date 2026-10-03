@@ -214,7 +214,8 @@ def test_a_cached_answer_is_not_asked_for_twice(wire, _isolated_config_dir):
 def test_a_song_with_no_lyrics_is_remembered_for_the_session(wire):
     calls = wire(HTTPError("https://lrclib.net", 404, "Not Found", None, None))
     assert lyrics.fetch("Nothing", "Nobody") is None
-    assert len(calls) == 2 and "api/get" in calls[0] and "api/search" in calls[1]
+    assert len(calls) == 3                                  # lrclib twice, then Kugou
+    assert "api/get" in calls[0] and "api/search" in calls[1] and "kugou.com" in calls[2]
     again = wire(SYNCED)
     assert lyrics.fetch("Nothing", "Nobody") is None
     assert again == [], "a cached miss must not be asked about again in this session"
@@ -229,11 +230,11 @@ def test_a_network_failure_is_not_remembered_as_a_miss(wire, _isolated_config_di
     assert len(calls) == 1
 
 
-def test_an_unreadable_cache_is_not_fatal(_isolated_config_dir):
-    folder = _isolated_config_dir / "lyrics-cache"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "x.json").write_text("{not json", encoding="utf-8")
-    assert lyrics._read_cache(folder / "x.json") == (False, None)
+def test_nothing_about_a_song_is_ever_written_to_disk(wire, _isolated_config_dir):
+    wire(SYNCED)
+    assert lyrics.fetch("Song 2", "Blur") is not None
+    assert not (_isolated_config_dir / "lyrics-cache").exists()
+    assert not any(_isolated_config_dir.rglob("*.json"))
 
 
 # ── the clock ───────────────────────────────────────────────────────────────
@@ -631,12 +632,6 @@ def test_junk_never_turns_the_lookup_on(junk):
     assert Settings(lyrics_lookup=True).clamp().lyrics_lookup is True
 
 
-def test_the_config_folder_is_where_the_answers_live():
-    folder = lyrics._cache_path("Blur", "Song 2")
-    assert folder.parent.name == "lyrics-cache"
-    assert folder.parent.parent == config.config_dir()
-
-
 # ── what the app hands the mode ─────────────────────────────────────────────
 
 class _Song:
@@ -836,6 +831,7 @@ def test_the_settings_panel_has_a_row_for_it(app_for):
     assert row.choices == (False, True)
     assert values["lyrics_lookup"] is True
     assert "lrclib.net" in row.about() and "artist" in row.about()
+    assert "Kugou" in row.about() and "nothing is written to disk" in row.about()   # says every place it asks
     row.apply(True)
     assert app.settings.lyrics_lookup is True
 
@@ -1001,19 +997,104 @@ def test_a_found_song_carries_its_length():
     assert lyrics._from_payload({"plainLyrics": "a\nb", "duration": "junk"}).duration == 0.0
 
 
-def test_it_never_asks_more_than_twice(route, _isolated_config_dir):
+def test_a_miss_asks_each_service_once_and_never_more_than_five_requests(route, _isolated_config_dir):
     calls = route([])
     lyrics.fetch("Nothing", "Nobody")
-    assert len(calls) == 2
+    assert len(calls) == 3
+    many = {"candidates": [{"id": str(i), "accesskey": "a", "singer": "Nobody", "song": "Nothing",
+                            "duration": 0} for i in range(9)]}
+    lyrics._SESSION_CACHE.clear()
+    calls = route([("krcs.kugou.com", many), ("lyrics.kugou.com", {"content": ""})])
+    lyrics.fetch("Nothing", "Nobody")
+    assert len(calls) == 2 + 1 + lyrics.KUGOU_TRIES == 5
 
 
 def test_only_the_title_and_the_artist_ever_leave(route, _isolated_config_dir):
     calls = route([])
-    lyrics.fetch("Some Song (Live)", "Some Artist")
+    lyrics.fetch("Some Song (Live)", "Some Artist", duration=200.0)
+    assert len(calls) == 3
+    hosts = ("https://lrclib.net/api/get?", "https://lrclib.net/api/search?",
+             "https://krcs.kugou.com/search?")
     for url in calls:
-        assert url.startswith(("https://lrclib.net/api/get?", "https://lrclib.net/api/search?"))
+        assert url.startswith(hosts), url
         assert "Some" in url
-    assert all(("track_name" in u or "q=" in u) for u in calls)
+    asked = " ".join(calls)
+    for other in ("user", "path", "device", "token", "key="):
+        assert other not in asked.lower()
+
+
+# ── more places to look ─────────────────────────────────────────────────────
+
+def _lrc(text: str) -> dict:
+    import base64
+
+    return {"status": 200, "content": base64.b64encode(text.encode("utf-8")).decode("ascii")}
+
+
+KUGOU_HIT = {"candidates": [{"id": "1", "accesskey": "abc", "singer": "Blur", "song": "Song 2",
+                             "duration": 122000}]}
+KUGOU_WORDS = _lrc("[00:00.00]Song 2 - Blur\n[00:00.50]作词：Damon Albarn\n"
+                   "[00:01.00]Written by: Blur\n[00:02.00]woo hoo\n[00:05.00]when I feel heavy metal\n")
+
+
+def test_kugou_finds_timed_words_when_lrclib_has_none(route):
+    calls = route([("krcs.kugou.com", KUGOU_HIT), ("lyrics.kugou.com", KUGOU_WORDS)])
+    got = lyrics.fetch("Song 2", "Blur", duration=122.0)
+    assert got is not None and got.synced and got.duration == 122.0
+    assert got.lines == [(2.0, "woo hoo"), (5.0, "when I feel heavy metal")]   # credits and title gone
+    search = next(u for u in calls if "krcs.kugou.com" in u)
+    assert "keyword=Blur+-+Song+2" in search and "duration=122000" in search
+
+
+def test_kugou_timed_words_replace_plain_ones_from_lrclib(route):
+    route([("lrclib.net/api/get", {"plainLyrics": "woo hoo\nplain"}),
+           ("krcs.kugou.com", KUGOU_HIT), ("lyrics.kugou.com", KUGOU_WORDS)])
+    got = lyrics.fetch("Song 2", "Blur")
+    assert got.synced and got.lines[0][1] == "woo hoo"
+
+
+def test_plain_words_from_lrclib_stay_when_kugou_has_nothing(route):
+    route([("lrclib.net/api/get", {"plainLyrics": "woo hoo\nplain"})])
+    got = lyrics.fetch("Song 2", "Blur")
+    assert got is not None and not got.synced and got.lines[0][1] == "woo hoo"
+
+
+@pytest.mark.parametrize("cand", [
+    {"id": "1", "accesskey": "a", "singer": "Somebody Else", "song": "Song 2", "duration": 122000},
+    {"id": "1", "accesskey": "a", "singer": "Blur", "song": "Another Song", "duration": 122000},
+    {"id": "1", "accesskey": "a", "singer": "Blur", "song": "Song 2", "duration": 180000},
+])
+def test_kugou_never_takes_another_song_or_another_recording(route, cand):
+    calls = route([("krcs.kugou.com", {"candidates": [cand]}), ("lyrics.kugou.com", KUGOU_WORDS)])
+    assert lyrics.fetch("Song 2", "Blur", duration=122.0) is None
+    assert not any("lyrics.kugou.com" in u for u in calls)
+
+
+def test_kugou_words_that_are_not_base64_are_skipped(route):
+    route([("krcs.kugou.com", KUGOU_HIT), ("lyrics.kugou.com", {"content": "%%% not base64 %%%"})])
+    assert lyrics.fetch("Song 2", "Blur") is None
+
+
+def test_kugou_credit_lines_of_every_kind_are_dropped():
+    lines = [(0.07, "Drums：FRANTS"), (0.08, "Bass：FRANTS"), (0.1, "Producer: Somebody"),
+             (0.2, "Dynamite - BTS"), (3.0, "Cause I, I, I'm in the stars tonight"),
+             (9.0, "Shining through the city with a little funk and soul: yeah")]
+    kept = lyrics._strip_credits(lines, "Dynamite", "BTS")
+    assert kept == lines[4:]
+
+
+def test_a_slow_lookup_gives_up_on_the_later_services(route, monkeypatch):
+    monkeypatch.setattr(lyrics, "FETCH_BUDGET_S", 0.5)
+    calls = route([])
+    assert lyrics.fetch("Song 2", "Blur") is None
+    assert not any("kugou" in u for u in calls)
+
+
+def test_a_kugou_failure_is_not_remembered_as_a_miss(route):
+    route([("krcs.kugou.com", TimeoutError("slow"))])
+    assert lyrics.fetch("Song 2", "Blur") is None
+    calls = route([("krcs.kugou.com", KUGOU_HIT), ("lyrics.kugou.com", KUGOU_WORDS)])
+    assert lyrics.fetch("Song 2", "Blur") is not None and calls
 
 
 # ── lyrics script: both modes follow the setting ────────────────────────────
@@ -1058,3 +1139,11 @@ def test_switching_the_setting_redraws_at_once_not_from_a_stale_cache():
 
     a, b, c = draw(), draw(lyric_script="english"), draw()
     assert "Привет" in a and "Privet" in b and "Привет" in c
+
+
+def test_eco_jumps_to_the_new_line_instead_of_gliding():
+    state: dict = {}
+    run(view_at(0), 60, state, eco=True)
+    first = row_with(run(view_at(1), 1, state, eco=True), "second")
+    final = row_with(run(view_at(1), 90, state, eco=True), "second")
+    assert first == final

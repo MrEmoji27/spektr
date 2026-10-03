@@ -97,8 +97,11 @@ of the ones people sing in. A new setting, **lyrics script** (press `c`), choose
 that finds nothing, spektr asks the same server's search once, with the title cleaned of
 `(From "Film")` and `- Remastered` and only the first artist, and takes a result only if it is
 the same song. If the lyrics found are in an Indian script, it prefers a Latin version of the
-same recording when there is one. Still lrclib.net, still the title and artist, never more
-than two requests a song.
+same recording when there is one. And when lrclib.net has no timed words at all, spektr
+asks Kugou, a big music service with timed lyrics for many Indian, Korean and Chinese
+songs, for the same title and artist, and takes its words only if the singer, the title
+and the length match. Still only the title and artist (and the length, to pick the right
+recording), never more than five requests a song.
 - **Tested:** in Windows Terminal, by hand and in the test suite. **Linux and macOS
   terminals are untested.** If your terminal draws a Japanese line a little too wide or
   too narrow, it may treat the invisible second cell differently, and I want to hear
@@ -116,6 +119,10 @@ back slowly, one step at a time, after the machine has been calm for twenty seco
 so it never flaps. A desktop on mains power with room to spare stays at full quality
 and spektr does nothing at all. It only changes the frame rate, never the bars, so
 nothing on the screen resets, and a short message says when it eases off and why.
+
+While eco is in force, whether you chose it or auto did, the extras go too: a mode
+change cuts instead of morphing, banners are plain cards with no mini view and no
+animation, and the lyric modes put a new line in place instead of easing it in.
 
 The choice is **auto** (the default), **on** (always 30 fps and fewer bars) or
 **off**, in settings or with `--eco`. If your saved setting was the old default

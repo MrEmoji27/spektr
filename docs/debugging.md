@@ -253,8 +253,8 @@ back are timed, so the mode can show the line being sung and sweep through it.
 |---|---|
 | Lyrics lookup is off | nobody has asked for it yet. Press `c`, find **lyrics lookup**, turn it on |
 | Waiting for the song title | the system has not told us what is playing. See [Now playing](#now-playing) |
-| Looking for the lyrics... | we asked lrclib.net and it has not answered yet |
-| No lyrics found for this song | lrclib.net has nothing under that title and artist |
+| Looking for the lyrics... | we asked lrclib.net (and Kugou, if needed) and they have not answered yet |
+| No lyrics found for this song | neither lrclib.net nor Kugou has that title and artist |
 
 **Fix.** Almost always one of three things. The setting is off, so nothing is
 sent at all. The system does not say what is playing, so there is no title to
@@ -306,9 +306,11 @@ before giving up. And a song that LRCLIB only has in an Indian script used to sh
 yet"; it is drawn in Latin letters now.
 
 **What leaves your machine.** The song title and the artist name, to
-lrclib.net, and nothing else, and only while the Lyrics mode is on the screen. If the first
+lrclib.net, and nothing else, and only while a lyric mode is on the screen. If the first
 answer is missing, or is in an Indian script, one more request goes to the same server with the
-title cleaned of its extras and the first artist: still only those two strings.
+title cleaned of its extras and the first artist: still only those two strings. If lrclib.net
+has no timed words, the same two strings go to Kugou (krcs.kugou.com and lyrics.kugou.com),
+with the song's length if your player reports it. A whole lookup gives up after 12 seconds.
 The setting is off until you turn it on. The answers are kept in memory while
 spektr runs, so a song is not sent twice in one session, and they are gone when it
 quits. Nothing about your songs is written to disk. To ask again for a song that
@@ -331,6 +333,11 @@ right now and why.
   processors, it steps down one level at a time, at most once every eight seconds.
 - It comes back the same way, one step at a time, after twenty calm seconds. Plugging
   in does not bring it back at once, on purpose.
+
+While eco is in force spektr is also bare: a mode change cuts straight over instead of
+morphing, banners are plain cards (no mini view of the mode, no sliding, shaking or typing
+in, no pulse), and the lyric modes draw a new line in place instead of rising or gliding
+to it. The fonts and the backdrop you chose stay; they cost nothing per frame.
 
 **Fix.** Nothing is broken. To stop it, set eco to **off** in settings, or start with
 `spektr --eco off`. **on** keeps 30 fps and fewer bars all the time. A frame rate you set

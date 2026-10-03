@@ -87,13 +87,10 @@ def level_rows(rms: float, gate: float, silent: bool, confidence: float) -> list
             ("over", f"{ratio:.1f}x"), ("strength", f"{confidence * 100:.0f}%")]
 
 
-#: How long a notice stays when the caller does not say, by kind, in seconds.
 LIFE = {"information": 4.0, "warning": 6.0, "error": 10.0}
 
-#: No notice goes faster than this: a status flash still has to be read.
 QUICK_S = 3.0
 
-#: Long text gets more time: one second for every this many characters past 160.
 READ_CHARS = 40
 
 FPS = 20
@@ -103,21 +100,16 @@ SLIDE_OUT_S = 0.22
 START_CELLS = 60
 MAX_SHOWN = 4
 
-#: How each kind arrives: (seconds, easing). Information glides in, a warning overshoots
-#: and settles back, an error snaps in and then shakes.
 ENTRANCE = {"information": (0.28, "out_cubic"), "warning": (0.45, "out_back"), "error": (0.18, "out_expo")}
 SHAKE_S, SHAKE_CELLS = 0.45, 2
 
-#: The text types itself in over this long; a replaced notice flashes for FLASH_S.
 REVEAL_S, FLASH_S = 0.35, 0.35
 
-#: The edge brightens with the beat in this many steps.
 BEAT_STEPS = 4
 
 ICON = {"information": "●", "warning": "▲", "error": "■"}
 _ALARM = {"warning": "#f0b400", "error": "#ff3b30"}
 
-#: Which strip each family of modes plays.
 FAMILY = {
     "spectrum": "bars", "stereo": "bars", "jp": "bars", "terrain": "bars",
     "scope": "wave", "particles": "spark", "cosmos": "spark", "fields": "field",
@@ -167,11 +159,7 @@ def colours(theme, severity: str) -> dict[str, str]:
 
 def strip(group: str, width: int, bands, wave, energy: float, pulse: float,
           t: float, seed: int = 0) -> list[tuple[str, float]]:
-    """One row that plays the mode's family: (character, brightness 0..1) per cell.
-
-    ``seed`` makes each banner its own: a different phase, different sparks, and every
-    other banner mirrored.
-    """
+    """One row that plays the mode's family: (character, brightness 0..1) per cell."""
     if width <= 0:
         return []
     cells = _strip(group, width, bands, wave, energy, pulse, t + (seed % 997) * 0.731, seed)
@@ -260,6 +248,7 @@ class Banner(Widget):
         self.flash_until = 0.0
         self._motion = None
         self._place = (START_CELLS, 1.0)
+        self._bar = -1
 
     def _take(self, message: str, title: str, life: float, markup: bool) -> None:
         self.text, self.heading, self.life, self.markup = message, title, life, markup
@@ -269,14 +258,24 @@ class Banner(Widget):
     def renew(self, message: str, title: str, life: float, markup: bool) -> None:
         """Take a newer notice of the same kind in place: flash, type it again, start the clock again."""
         self._take(message, title, life, markup)
-        self.flash_until = self.born + FLASH_S
+        if self._eco():
+            self.born -= REVEAL_S
+        else:
+            self.flash_until = self.born + FLASH_S
         self.refresh(layout=True)
+
+    def _eco(self) -> bool:
+        viz = getattr(self.app, "viz", None)
+        return bool(viz is not None and hasattr(viz, "eco_active") and viz.eco_active())
 
     def on_mount(self) -> None:
         self.arrived = time.monotonic()
-        self.styles.offset = (START_CELLS, 0)
         self._dress()
         self.set_interval(1 / FPS, self._tick)
+        if self._eco():
+            self.born -= REVEAL_S
+            return
+        self.styles.offset = (START_CELLS, 0)
         self._motion = self.set_interval(1 / MOTION_FPS, self._move)
 
     def _move(self) -> None:
@@ -323,6 +322,13 @@ class Banner(Widget):
         self._last = now
         if self.remaining <= 0:
             self.dismiss()
+        if self._eco():
+            self._dress()
+            bar = int(round(BODY * max(0.0, self.remaining) / max(1e-6, self.life)))
+            if bar != self._bar:
+                self._bar = bar
+                self.refresh()
+            return
         feed = self._feed()
         self._dress(feed[4] if feed else 0.0)
         self.refresh()
@@ -333,6 +339,9 @@ class Banner(Widget):
             return
         self.leaving = True
         self.left_at = time.monotonic()
+        if self._eco():
+            self.remove()
+            return
         if self._motion is None and self.is_mounted:
             self._motion = self.set_interval(1 / MOTION_FPS, self._move)
 
@@ -356,7 +365,8 @@ class Banner(Widget):
             c = {"edge": "#ffffff", "dim": "#808080", "ink": "#e0e0e0"}
         lines = []
         viz = getattr(self.app, "viz", None)
-        mini = viz.mini_frame(width, MINI_ROWS) if feed and hasattr(viz, "mini_frame") else None
+        eco = self._eco()
+        mini = viz.mini_frame(width, MINI_ROWS) if feed and not eco and hasattr(viz, "mini_frame") else None
         if mini:
             boost = max(0.0, self.flash_until - now) / FLASH_S
             for s in mini:
@@ -367,7 +377,7 @@ class Banner(Widget):
                         style = style + Style(bold=True)
                     row.append(seg.text, style)
                 lines.append(row)
-        elif feed:
+        elif feed and not eco:
             group, bands, wave, energy, pulse, palette = feed
             boost = 0.6 * max(0.0, self.flash_until - now) / FLASH_S
             row = Text(no_wrap=True, overflow="crop")

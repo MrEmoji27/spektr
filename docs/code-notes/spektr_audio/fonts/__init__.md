@@ -143,3 +143,12 @@ The TheDraw files carry no credits at all; the table says what is known.
 To add a font: drop the file in this folder under a lowercase hyphenated name, add it to
 `FONTS` and to `config.LYRIC_LINE_FONTS`. The tests read every bundled font and spell a
 line in it, so a font that cannot do lower case or breaks the reader shows up at once.
+
+## Constants
+
+| Name | What it is |
+|---|---|
+| `FONTS` | key to (label, file); its order is the order of the setting |
+| `_CGA` | the sixteen CGA colours as (r, g, b), for ranking a TheDraw font's colours by brightness |
+| `_TWINS` | typographic marks folded to their plain twins before spelling |
+| `_REQUIRED` | the characters every FIGlet font has, in file order: ASCII 32 to 126, then Ä Ö Ü ä ö ü ß |

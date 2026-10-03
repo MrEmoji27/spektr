@@ -59,7 +59,8 @@ position it says "timing estimated", and `[` and `]` move the words half a
 second at a time there (they are the sensitivity keys everywhere else). Words
 with no times scroll along the song's length and say they are plain. It has
 nothing to show until you ask: press `c`, turn on **lyrics lookup**, and the mode
-sends the song title and the artist name to lrclib.net, and nothing else, and only
+sends the song title and the artist name to lrclib.net (and to Kugou when lrclib.net
+has no timed words), and nothing else, and only
 while that mode is on the screen. Off until you turn it on. It needs the system
 to say what is playing, which is Windows and Linux. Answers are kept in memory for
 the session only, so a song is not looked up twice while spektr runs, and nothing
@@ -102,6 +103,13 @@ Chinese characters, Japanese kanji, Arabic, Hebrew and Thai have no rules to rea
 they stay as they are, and a song in Arabic, Hebrew or Thai says "These lyrics are in a script
 spektr cannot draw yet." Tested by hand in Windows Terminal; Linux and macOS terminals are untested.
 
+**A second source.** When lrclib.net has no timed words for a song, spektr asks Kugou,
+a big music service, for the same title and artist (and the length, when the player gives
+it, so the right recording comes back). Its words are taken only if the singer, the title
+and the length match, with Kugou's credit lines ("Drums：…", "作词：…") taken out. A whole
+lookup gives up after 12 seconds. lyrics.ovh was tried and left out: its certificate has
+expired. NetEase was tried and left out: it does not answer from every network.
+
 **Finding more lyrics.** In a test of 16 Hindi songs, LRCLIB's exact lookup missed 4 and its
 search found 3 of those. When the exact lookup finds nothing, spektr now asks LRCLIB's search once, with the title
 cleaned of `(From "Film")` and `- Remastered` and the first artist, and takes a result only if it
@@ -143,7 +151,8 @@ error lands with a shake), the text types itself in, two banners over the same m
 draw their strips differently, the edge pulses on the beat, and a banner shows the time
 it has left as a shrinking line before it slides out and fades. It stays
 4 seconds, 6 for a warning, 10 for an error, never under 3, longer for long text.
-Hover to hold it; click to send it away. Pressing `m` ten times gives one banner that
+Hover to hold it; click to send it away. Under eco a banner is a plain card: no mini
+view, no motion, no typing, no pulse. Pressing `m` ten times gives one banner that
 changes, not ten. The structured ones (the startup check, the audio status, a mode
 that stopped) keep the panel layout: a bold title, a tag column with the text hanging
 under it, and a dim line at the end for where to read more.

@@ -807,3 +807,11 @@ Found by reading and by failing tests, not by a user report:
   number is remembered on the settings object as `_bands_kept` and `config.save` writes that
   number, so quitting under eco no longer saves 12 for good. `set_bands` by hand (not
   `eco=True`) drops the memory, so a bar count you pick under eco is the one that is kept.
+
+## Eco strips the extras (2026-10-03)
+
+The user's rule: eco keeps the app bare. While `eco_active()` is true, besides the frame
+rate and bar cut it always did: `_start_morph` does nothing, so a mode change is an
+instant cut; `mini_frame` returns None, so banners get no mini view; and every mode gets
+`ctx.eco=True`, which the lyric modes read to skip their motion. It is checked each time,
+so auto easing in or out changes this on the next switch or frame.

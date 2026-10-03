@@ -343,8 +343,11 @@ loadout are all remembered between runs.
 > title and the artist name, nothing else, and only while that mode is on the
 > screen with the **lyrics lookup** setting in `c` turned on. That setting is off
 > until you turn it on. If the first answer is missing, one more request goes to the
-> same server with the title cleaned of its extras: still only those two strings.
-> Answers are kept in memory while spektr runs and are gone when it quits; nothing
+> same server with the title cleaned of its extras. If lrclib.net has no timed words
+> for the song, the same two strings go to [Kugou](https://www.kugou.com), a large
+> music service with timed lyrics for many Indian, Korean and Chinese songs. Still only
+> those two strings, plus the song's length when your player reports it, so the right
+> recording is picked. Answers are kept in memory while spektr runs and are gone when it quits; nothing
 > about your songs is written to disk. If nothing appears, the reasons and
 > what to do about them are in [docs/debugging.md](docs/debugging.md#lyrics).
 
@@ -373,7 +376,8 @@ spektr --motion glide   snappy or glide: reactive or smooth bars
 spektr --morph classic  clean or classic: how one mode changes into the next
 spektr --bands 24       how many bars, 8 to 64, or 0 to fit the terminal
 spektr --eco auto       (the default) watches battery and load, eases the frame rate by itself
-spektr --eco on         always 30 fps and fewer bars, shuffle skips the heavy modes
+spektr --eco on         always 30 fps and fewer bars, shuffle skips the heavy modes, no morphs
+                        or banner animations: the plain picture
 spektr --eco off        never eases off
 spektr --shuffle modes  modes, themes, both, or off
 spektr --mic            allow the microphone as an automatic source

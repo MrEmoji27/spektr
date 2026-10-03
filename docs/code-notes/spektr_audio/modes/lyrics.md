@@ -57,3 +57,7 @@ Android does not have.
 read by `_latin(ctx)` and passed to `safe_text` for every line, the song title and the messages.
 `_wrapped` keys its cache on it too, so flipping the setting redraws at once. Both lyric modes
 share this. See [`lyrictext`](../lyrictext.md), [`indic`](../indic.md) and [`romanise`](../romanise.md).
+
+## Under eco
+
+With `ctx.eco`, the display jumps to the new line instead of gliding (`_SCROLL_TAU`).

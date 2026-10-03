@@ -387,3 +387,8 @@ opt-in mode disappears from all three at once while staying available to
 ## `unregister_plugin`
 
 Drop every mode a plugin registered. Returns the names removed.
+
+## `Ctx.eco` (2026-10-03)
+
+True while eco is in force. A mode should draw its plain picture: no rise-ins, glides or
+other flourishes. A plugin that ignores it still works; the field defaults to False.

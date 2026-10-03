@@ -52,7 +52,6 @@ RAINBOW_SECONDS_PER_CYCLE = 10.7
 TEMPO_REFERENCE = 120.0
 
 
-#: A banner's mini view of the mode is dropped for any mode slower than this to draw small.
 MINI_BUDGET_MS = 3.0
 
 
@@ -348,7 +347,10 @@ class AudioVisualizer(Widget):
         )
 
     def _start_morph(self, source: str, *, quick: bool) -> None:
-        """Begin morphing out of ``source``'s picture into the current mode."""
+        """Begin morphing out of ``source``'s picture into the current mode; eco cuts straight over."""
+        if self.eco_active():
+            self._dissolve_from = None
+            return
         self._dissolve_from = source
         self._dissolve_started = time.monotonic()
         self._dissolve_quick = quick
@@ -863,6 +865,7 @@ class AudioVisualizer(Widget):
             backdrop=self.settings.lyric_line_backdrop,
             lyric_script=self.settings.lyrics_script,
             lyric_line_font=self.settings.lyric_line_font,
+            eco=self.eco_active(),
         )
 
         self._warmer.claim(name)
@@ -998,7 +1001,7 @@ class AudioVisualizer(Widget):
         """The current mode drawn small in the current theme, for a banner: strips, or None."""
         name = self.mode_name
         m = mode_registry.get(name)
-        if m is None or m.group == "off" or w < 4 or h < 1 or name in self._mini_skip:
+        if m is None or m.group == "off" or w < 4 or h < 1 or name in self._mini_skip or self.eco_active():
             return None
         key = (self._frame, w, h, name, self.palette.name)
         if self._mini_cache[0] == key:
