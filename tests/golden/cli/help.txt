@@ -36,6 +36,7 @@ audio
 look it up
   --list-modes         every mode, including the opt-in ones
   --list-themes        every theme
+  --list-fonts         every Lyric Line font, and the folder to drop your own into
   --glyph-test         can this terminal draw the (o) modes?
   --doctor             what this system is and what works on it; --save writes a report
   --no-check           skip the terminal check spektr runs before it starts

@@ -161,3 +161,27 @@ line in it, so a font that cannot do lower case or breaks the reader shows up at
 | `_CGA` | the sixteen CGA colours as (r, g, b), for ranking a TheDraw font's colours by brightness |
 | `_TWINS` | typographic marks folded to their plain twins before spelling |
 | `_REQUIRED` | the characters every FIGlet font has, in file order: ASCII 32 to 126, then Ä Ö Ü ä ö ü ß |
+
+## Your own fonts (2026-10-03)
+
+The user: "make it easier for people to add fonts for the lyric mode". Adding one used to mean
+a file in the package and a line in `FONTS` and `config.LYRIC_LINE_FONTS`. Now a file dropped
+into `user_dir()` (`fonts` beside config.json) is enough.
+
+- `load_user_fonts(config_dir)` reads the folder: every `.flf`, `.tlf`, `.tdf` (any case), sorted
+  by name. Key `user:<stem in lower case>`, so a user font never shadows a built-in one. A file
+  is kept only if it parses and can draw "Lyrics"; otherwise it goes to `REJECTED` with a reason
+  (not a font, no usable letters, a second file with the same stem, over `USER_MAX_BYTES`, 4 MB).
+  It clears the `load` and `render` caches, so a changed file is read again.
+- Called on mount and on `r` (`Spektr.action_reload`, which reports the count and any skipped
+  file). `spektr --list-fonts` calls it too and prints both lists, the folder and the skips.
+- `known(key)`, `label(key)` ("Retro Block (yours)" from `retro_block.flf`). `load` reads a user
+  font from its path.
+- `config.Settings.clamp` keeps any `user:<name>`, even one not loaded yet: the folder is read
+  after the settings, and a deleted font must not rewrite the saved choice. Lyric Line draws an
+  unknown key in pixel letters (`fonts.known` fails, the pixel path runs); the settings row shows
+  it as Pixel.
+- `ui.app.lyric_fonts()` is the row's list: pixel, the built-in fonts, the user's, plain last.
+  The row's note names the folder.
+
+Tests: `tests/test_user_fonts.py`.

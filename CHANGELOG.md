@@ -241,6 +241,11 @@ speed-up ramp climbed back to your frame rate within seconds; leaving idle or se
 a frame rate by hand could step over eco's ceiling; and quitting while eco had cut the
 bars saved 12 for good, losing the bar count you chose.
 
+**Your own Lyric Line fonts.** Drop a FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) file into
+the `fonts` folder beside your settings and press `r`: it is listed under **lyric line font**,
+named after the file. `spektr --list-fonts` shows every font, the folder, and any file it
+skipped and why.
+
 **Your settings survive updates.** spektr writes only the settings you change, onto the
 file as it is, and leaves everything else in it alone; changing nothing leaves the file
 untouched. A settings file it cannot read (a typo from editing by hand) used to be replaced

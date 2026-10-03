@@ -291,6 +291,19 @@ accent = "#268bd2"
 cliamp's `green`, `yellow`, `red` and `bright_fg` names work as aliases, so its themes port
 across unchanged.
 
+### Your own Lyric Line fonts
+
+Drop a FIGlet font (`.flf`, or a TOIlet `.tlf`) or a TheDraw font (`.tdf`) into
+`~/.config/spektr/fonts/`, or `%APPDATA%\spektr\fonts\` on Windows, and press `r`. It shows
+up in settings (`c`) under **lyric line font**, named after the file and marked (yours):
+`retro_block.flf` becomes "Retro Block (yours)". No code, no restart.
+
+Where to get them: [patorjk.com's generator](https://patorjk.com/software/taag/) (every font it
+shows is a `.flf` file in its source), the [FIGlet font database](http://www.figlet.org/fontdb.cgi),
+and the TheDraw archives the BBS scene left behind. Two rules: the font needs letters (a font of
+only symbols is skipped), and a file over 4 MB is not read. `spektr --list-fonts` shows every font,
+the folder spektr reads, and any file it skipped with the reason.
+
 ## Plugins
 
 Write your own visualiser and drop it in `~/.config/spektr/plugins/`. It appears in the `v`

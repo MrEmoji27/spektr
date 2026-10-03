@@ -91,6 +91,12 @@ fonts need a big window; a line that does not fit drops to the pixel letters. A 
 setting, **lyric line backdrop**, chooses what is behind the words: plain black (the
 default), or faint bars that move with the music.
 
+**Your own fonts.** Drop any FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) font file into the
+`fonts` folder next to your settings (`%APPDATA%\spektr\fonts` on Windows,
+`~/.config/spektr/fonts` elsewhere) and press `r`. It shows up under **lyric line font**,
+named after the file. `spektr --list-fonts` lists every font, says where the folder is, and
+tells you why a file was skipped.
+
 **Other languages.** Lookup works for any language, and now so does drawing for most
 of the ones people sing in. A new setting, **lyrics script** (press `c`), chooses how:
 

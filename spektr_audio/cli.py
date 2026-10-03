@@ -58,6 +58,7 @@ audio
 look it up
   --list-modes         every mode, including the opt-in ones
   --list-themes        every theme
+  --list-fonts         every Lyric Line font, and the folder to drop your own into
   --glyph-test         can this terminal draw the (o) modes?
   --doctor             what this system is and what works on it; --save writes a report
   --no-check           skip the terminal check spektr runs before it starts
@@ -80,10 +81,30 @@ _OPTIONS = {
     "--bands": True, "--fps": True, "--eco": True, "--shuffle": True,
     "--cells": True, "--background": True, "--device": True,
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
-    "--list-modes": False, "--list-themes": False, "--glyph-test": False,
+    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
     "--check-modes": False, "--doctor": False, "--save": False, "--no-check": False,
 }
+
+
+def _list_fonts() -> None:
+    from . import fonts
+
+    fonts.load_user_fonts()
+    print("built in:")
+    print(f"  {'pixel':<22} spektr's own letters, sized to fit")
+    for key, (name, _file) in fonts.FONTS.items():
+        print(f"  {key:<22} {name}")
+    print(f"  {'plain':<22} plain text")
+    folder = fonts.user_dir()
+    print()
+    print(f"yours, from {folder}:")
+    for key, (name, path) in fonts.USER.items():
+        print(f"  {key:<22} {name}  ({path.name})")
+    if not fonts.USER:
+        print("  none yet: drop .flf, .tlf or .tdf files into that folder, then press r in spektr")
+    for name, why in fonts.REJECTED:
+        print(f"  skipped {name}: {why}")
 
 
 def _fail(message: str) -> None:
@@ -437,6 +458,10 @@ def main() -> None:
         print(f"  {AUTO:<18} follow the terminal theme")
         for name, th in all_themes().items():
             print(f"  {name:<18} {th.low} → {th.high}")
+        return
+
+    if "--list-fonts" in argv:
+        _list_fonts()
         return
 
     settings = config.load()

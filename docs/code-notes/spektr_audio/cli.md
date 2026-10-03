@@ -159,3 +159,9 @@ some platforms, and a preference that only commits on a well-behaved quit
 resets on every exit path people actually use. atexit fires on normal
 shutdown and on KeyboardInterrupt; it is registered here, not in the
 class, so a test constructing a Spektr never writes the real config.
+
+## `--list-fonts` (2026-10-03)
+
+Every Lyric Line font: pixel, the built-in ones by key and name, plain; then the user's folder
+(`fonts.user_dir()`), the fonts found in it and every file skipped with its reason. Calls
+`fonts.load_user_fonts()` itself. See `fonts/__init__.md`, "Your own fonts".

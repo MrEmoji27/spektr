@@ -126,7 +126,8 @@ class Settings:
             self.lyrics_script = LYRICS_SCRIPT_DEFAULT
         if self.lyric_line_backdrop not in NOW_LINE_BACKDROPS:
             self.lyric_line_backdrop = NOW_LINE_BACKDROP_DEFAULT
-        if self.lyric_line_font not in LYRIC_LINE_FONTS:
+        font = self.lyric_line_font
+        if not (font in LYRIC_LINE_FONTS or (isinstance(font, str) and font.startswith("user:") and len(font) > 5)):
             self.lyric_line_font = LYRIC_LINE_FONT_DEFAULT
         raw = self.loadout
         if isinstance(raw, str):
