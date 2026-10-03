@@ -167,7 +167,7 @@ def _dots(ctx: Ctx, codes, cidx, row: int, fill: float, gain: float) -> None:
         _put(codes, cidx, row, start + 2 * j, _DOT, ctx.ramp(np.array([min(1.0, lit * gain)])))
 
 
-def _backdrop(ctx: Ctx, codes, cidx, bidx=None) -> None:
+def _backdrop(ctx: Ctx, codes, cidx) -> None:
     """Faint bars that move with the music, in the cells the words left empty."""
     w, h = ctx.w, ctx.h
     step = 3 if w >= 90 else 2
@@ -179,8 +179,6 @@ def _backdrop(ctx: Ctx, codes, cidx, bidx=None) -> None:
     solid = (x % step) < step - 1
     rows = np.arange(h)[:, None]
     lit = (rows >= (h - tall[bar])[None, :]) & solid[None, :] & (codes == SPACE)
-    if bidx is not None:
-        lit &= bidx == 0
     depth = (h - np.arange(h)) / max(1, h)
     pos = np.clip(_BACKDROP_LOW + _BACKDROP_RANGE * depth * (0.7 + 0.5 * float(ctx.pulse)),
                   0.0, _BACKDROP_TOP).astype(np.float32)
@@ -266,7 +264,7 @@ def _art_fit(key: str, text: str, w: int, h: int) -> tuple | None:
     return arts if height <= h - 2 else None
 
 
-def _art(ctx, codes, cidx, bidx, rows, progress, synced, age, gain) -> None:
+def _art(ctx, codes, cidx, rows, progress, synced, age, gain) -> None:
     """The line in an art font, centred, each letter rising in and lit as it is sung."""
     w, h = ctx.w, ctx.h
     y0 = max(0, (h - sum(a.height for _, a in rows) - len(rows) + 1) // 2)
@@ -290,10 +288,6 @@ def _art(ctx, codes, cidx, bidx, rows, progress, synced, age, gain) -> None:
             if ink.any():
                 codes[ys[ink], xs[ink]] = art.chars[y][ink]
                 cidx[ys[ink], xs[ink]] = ctx.ramp((art.ink[y] * lit)[ink])
-            if bidx is not None and art.paper is not None:
-                paper = ok & (art.paper[y] > 0)
-                if paper.any():
-                    bidx[ys[paper], xs[paper]] = ctx.ramp((art.paper[y] * lit)[paper])
         y0 += art.height + 1
         done += len(text)
 
@@ -332,7 +326,6 @@ def lyric_line(ctx: Ctx):
 
     gain = _gain(ctx) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)
-    bidx = None
     text = safe_text(lines[index], _latin(ctx)) if 0 <= index < len(lines) else ""
 
     if not text:
@@ -347,9 +340,7 @@ def lyric_line(ctx: Ctx):
         font = str(getattr(ctx, "lyric_line_font", "pixel"))
         art = _art_fit(font, text, w, h) if font in fonts.FONTS else None
         if art:
-            if any(a.paper is not None for _, a in art):
-                bidx = np.zeros_like(cidx)
-            _art(ctx, codes, cidx, bidx, art, progress, synced, age, gain)
+            _art(ctx, codes, cidx, art, progress, synced, age, gain)
         else:
             big = bigify(text) if font != "plain" else None
             fit = _fit(big, w, h) if big else None
@@ -359,10 +350,10 @@ def lyric_line(ctx: Ctx):
                 _plain(ctx, codes, cidx, text, progress, synced, age, gain)
 
     if ctx.backdrop == "spectrum":
-        _backdrop(ctx, codes, cidx, bidx)
+        _backdrop(ctx, codes, cidx)
     if playing is False and h >= 8:
         tag = "II paused"
         _put(codes, cidx, h - 1, max(0, (w - len(tag)) // 2), tag,
              ctx.ramp(np.full(len(tag), 0.5, dtype=np.float32)))
-    return (codes, cidx) if bidx is None else (codes, cidx, bidx)
+    return codes, cidx
 
