@@ -39,8 +39,8 @@ ECO_VERSION = 1
 ECO_FPS = 30
 ECO_BANDS = 12
 
-LYRICS_SCRIPTS = ("native", "latin")
-LYRICS_SCRIPT_DEFAULT = "native"
+LYRICS_SCRIPTS = ("original", "english")
+LYRICS_SCRIPT_DEFAULT = "original"
 
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"

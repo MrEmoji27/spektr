@@ -1290,11 +1290,11 @@ class Spektr(App):
                 "lyrics_script",
                 "lyrics script",
                 config.LYRICS_SCRIPTS,
-                lambda v: "native script" if v == "native" else "latin letters",
+                lambda v: "Show original" if v == "original" else "Convert to English",
                 self._set_lyrics_script,
-                "How the lyric modes write other languages. Native script draws each "
+                "How the lyric modes write other languages. Show original draws each "
                 "one in its own letters where spektr can: Latin, Cyrillic, Greek, "
-                "Chinese, Japanese and Korean. Latin letters writes Russian, Greek, "
+                "Chinese, Japanese and Korean. Convert to English writes Russian, Greek, "
                 "Korean and Japanese kana in English letters too (romanised, not "
                 "translated). The Indian scripts, Hindi, Punjabi, Tamil and the rest, "
                 "always come out in Latin letters, because they cannot be drawn yet.",

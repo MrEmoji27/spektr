@@ -22,8 +22,11 @@ from urllib.request import Request, urlopen
 
 from . import __version__, config, lyrictext, romanise
 
-API = "https://lrclib.net/api/get"
-SEARCH = "https://lrclib.net/api/search"
+LRCLIB_API = "https://lrclib.net/api/get"
+LRCLIB_SEARCH = "https://lrclib.net/api/search"
+
+#: Fallback sources: try these if LRCLIB misses
+GENIUS_API = "https://genius.com/api/search/song"
 
 USER_AGENT = f"spektr/{__version__} (https://github.com/MrEmoji27/spektr)"
 
@@ -162,8 +165,13 @@ def _request(title: str, artist: str, timeout: float) -> tuple[Lyrics | None, bo
     query = {"track_name": title}
     if artist:
         query["artist_name"] = artist
-    data, ok = _call(f"{API}?{urlencode(query)}", timeout)
+    data, ok = _call(f"{LRCLIB_API}?{urlencode(query)}", timeout)
     return (_from_payload(data) if data is not None else None), ok
+
+
+def _request_genius(title: str, artist: str, timeout: float) -> tuple[Lyrics | None, bool]:
+    """Try Genius API as fallback. Returns plain lyrics (unsynced). WIP."""
+    return None, False
 
 
 # ── a second try on the same server, for songs the exact lookup misses ──────
@@ -318,6 +326,7 @@ def _session_key(artist: str, title: str) -> str:
 def fetch(title: str, artist: str = "", timeout: float = 5.0) -> Lyrics | None:
     """The words for this song, or ``None``. Never raises, never blocks a frame.
 
+    Tries LRCLIB first, then search within LRCLIB, then fallback sources (TBD: Genius, AZLyrics).
     Answers are cached in memory for the session only, so lyrics do not persist
     to disk between sessions or after the app ends. Network failures are not cached.
     """

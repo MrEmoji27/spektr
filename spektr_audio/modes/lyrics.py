@@ -49,7 +49,7 @@ def safe_text(text: str, latin: bool = False) -> str:
 
 def _latin(ctx: Ctx) -> bool:
     """Whether the setting asks for Latin letters."""
-    return getattr(ctx, "lyric_script", "native") == "latin"
+    return getattr(ctx, "lyric_script", "original") == "english"
 
 
 def wrap(text: str, width: int, rows: int = _ROWS) -> list[str]:
