@@ -1,9 +1,8 @@
-"""Banners: spektr's own notices, in the theme's colours, with a strip that plays the mode."""
+"""Banners: spektr's own notices, in the theme's colours, as postcards of the mode."""
 from __future__ import annotations
 
 import textwrap
 import time
-import zlib
 from functools import lru_cache
 
 import numpy as np
@@ -17,8 +16,8 @@ from textual.containers import Container
 from textual.message import Message
 from textual.widget import Widget
 
-from ..analysis import resample_bands
 from ..render.palette import _luminance, contrast_ratio, hex_to_rgb, mix, rgb_to_hex
+from . import namecard
 
 BODY = 50
 TAG_MAX = 10
@@ -112,17 +111,6 @@ BEAT_STEPS = 4
 ICON = {"information": "●", "warning": "▲", "error": "■"}
 _ALARM = {"warning": "#f0b400", "error": "#ff3b30"}
 
-FAMILY = {
-    "spectrum": "bars", "stereo": "bars", "jp": "bars", "terrain": "bars",
-    "scope": "wave", "particles": "spark", "cosmos": "spark", "fields": "field",
-    "lofi": "field", "scenes": "road", "wild": "bolt", "lyrics": "notes",
-}
-
-_EIGHTHS = " ▁▂▃▄▅▆▇█"
-_BRAILLE = "⣀⠤⠒⠉"
-_SHADES = " ░▒▓█"
-
-
 def life_for(severity: str, timeout: float | None, text: str) -> float:
     """Seconds a notice stays: its kind's time, or the caller's, never under QUICK_S."""
     base = LIFE.get(severity, LIFE["information"])
@@ -175,11 +163,6 @@ def app_colours(app, severity: str) -> dict[str, str] | None:
         return None
 
 
-@lru_cache(maxsize=512)
-def _ink(colour: str) -> Style:
-    return Style(color=colour)
-
-
 @lru_cache(maxsize=256)
 def _card(paper: str, fg: str, accent: str, warning: str, error: str, severity: str) -> dict[str, str]:
     paper, fg = _hex(paper), _hex(fg)
@@ -199,58 +182,6 @@ def _card(paper: str, fg: str, accent: str, warning: str, error: str, severity: 
 
 def _hex(colour: str) -> str:
     return "#" + colour.lstrip("#")[:6]
-
-
-def strip(group: str, width: int, bands, wave, energy: float, pulse: float,
-          t: float, seed: int = 0) -> list[tuple[str, float]]:
-    """One row that plays the mode's family: (character, brightness 0..1) per cell."""
-    if width <= 0:
-        return []
-    cells = _strip(group, width, bands, wave, energy, pulse, t + (seed % 997) * 0.731, seed)
-    return cells[::-1] if seed & 1 else cells
-
-
-def _strip(group: str, width: int, bands, wave, energy: float, pulse: float,
-           t: float, seed: int) -> list[tuple[str, float]]:
-    kind = FAMILY.get(group, "line")
-    x = np.arange(width)
-    e = float(np.clip(energy * 2.0, 0.0, 1.0))
-    if bands is not None and len(bands):
-        levels = np.clip(resample_bands(np.asarray(bands, dtype=np.float64), width), 0.0, 1.0)
-    else:
-        levels = np.zeros(width)
-    if kind == "bars":
-        return [(_EIGHTHS[int(round(v * 8))], 0.35 + 0.65 * float(v)) for v in levels]
-    if kind == "wave":
-        w = np.asarray(wave if wave is not None and len(wave) else np.zeros(2), dtype=np.float64)
-        w = np.interp(np.linspace(0, len(w) - 1, width), np.arange(len(w)), w)
-        peak = float(np.abs(w).max())
-        if peak > 1e-6:
-            w = w / peak
-        return [(_BRAILLE[int(np.clip((v + 1) / 2 * 4, 0, 3))], 0.4 + 0.6 * abs(float(v))) for v in w]
-    if kind == "spark":
-        rng = np.random.default_rng(int(t * 6) * 7919 + seed)
-        roll, glow = rng.random(width), rng.random(width)
-        density = 0.05 + 0.45 * e
-        return [("•" if r < density * 0.35 else "·" if r < density else " ", 0.4 + 0.6 * float(g))
-                for r, g in zip(roll, glow)]
-    if kind == "field":
-        v = 0.5 + 0.5 * np.sin(x * 0.35 + t * 2.4) * np.cos(x * 0.11 - t * 1.7)
-        v = np.clip(v * (0.45 + 0.55 * e + 0.3 * pulse), 0.0, 1.0)
-        return [(_SHADES[int(round(float(c) * 4))], float(c)) for c in v]
-    if kind == "road":
-        phase = (x + t * (6.0 + 30.0 * e)) % 8
-        return [("━" if p < 5 else " ", 0.35 + 0.65 * float(v)) for p, v in zip(phase, levels)]
-    if kind == "bolt":
-        flick = 0.3 + 0.7 * max(pulse, e) * (0.6 + 0.4 * np.sin(x * 0.9 + t * 13.0))
-        step = int(t * 10)
-        return [("╱" if (int(i) + step) % 2 else "╲", float(f)) for i, f in zip(x, flick)]
-    if kind == "notes":
-        step = int(t * 3)
-        return [("♪♫"[(int(i) // 9 + seed) % 2] if (int(i) * 7 + step + seed) % 9 == 0 else " ",
-                 0.4 + 0.6 * pulse)
-                for i in x]
-    return [("─", 0.3)] * width
 
 
 class Notice(Message):
@@ -287,7 +218,6 @@ class Banner(Widget):
     def __init__(self, message: str, title: str, severity: str, life: float, markup: bool, key: str):
         super().__init__(classes=f"-{severity}")
         self.kind, self.severity = key, severity
-        self.seed = zlib.crc32(f"{title}|{message}".encode("utf-8")) & 0xFFFF
         self._take(message, title, life, markup)
         self.held = False
         self.leaving = False
@@ -327,6 +257,9 @@ class Banner(Widget):
     def _bare(self) -> bool:
         settings = getattr(self.app, "settings", None)
         return bool(getattr(settings, "barebones", False))
+
+    def _style(self) -> str:
+        return getattr(getattr(self.app, "settings", None), "banner_style", "postcard")
 
     def on_mount(self) -> None:
         self.arrived = time.monotonic()
@@ -412,7 +345,7 @@ class Banner(Widget):
                 self.refresh()
             return
         feed = self._feed()
-        self._dress(feed[4] if feed else 0.0)
+        self._dress(feed[4] if feed and self._style() != "minimal" else 0.0)
         self.refresh()
 
     def dismiss(self) -> None:
@@ -444,8 +377,10 @@ class Banner(Widget):
         c = self._colours()
         lines = []
         viz = getattr(self.app, "viz", None)
-        bare = self._bare()
-        mini = viz.mini_frame(width, self._picture_rows()) if feed and not bare and hasattr(viz, "mini_frame") else None
+        style = self._style()
+        bare = self._bare() or style == "minimal"
+        live = feed and not bare and style == "postcard" and hasattr(viz, "mini_frame")
+        mini = viz.mini_frame(width, self._picture_rows()) if live else None
         if mini:
             boost = max(0.0, self.flash_until - now) / FLASH_S
             screen_bg = feed[5].theme.bg or "#000000"
@@ -457,14 +392,11 @@ class Banner(Widget):
                         style = style + Style(bold=True)
                     row.append(seg.text, style)
                 lines.append(row)
-        elif feed and not bare:
+        elif feed and not bare and feed[0] != "off" and viz is not None:
             group, bands, wave, energy, pulse, palette = feed
-            boost = 0.6 * max(0.0, self.flash_until - now) / FLASH_S
-            row = Text(no_wrap=True, overflow="crop")
-            for ch, level in strip(group, width, bands, wave, energy, pulse, now, self.seed):
-                pick = palette.index(float(np.clip(level + boost, 0.0, 1.0)))
-                row.append(ch, _ink(palette.hexes[pick]))
-            lines.append(row)
+            boost = 0.4 * max(0.0, self.flash_until - now) / FLASH_S
+            lines.extend(namecard.frame(viz.mode_name, group, width, self._picture_rows(), now - self.born,
+                                        bands, wave, energy, pulse, palette, c["paper"], boost))
         lines.append(reveal(_body(self.text, self.markup, c["ink"]), now - self.born))
         full = int(round(width * max(0.0, self.remaining) / max(1e-6, self.life)))
         bar = Text("━" * full, style=Style(color=c["edge"]))

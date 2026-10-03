@@ -1374,6 +1374,17 @@ class Spektr(App):
                 "from eco, which only eases the frame rate and the bars.",
             ),
             Setting(
+                "banner_style",
+                "banner style",
+                config.BANNER_STYLES,
+                lambda v: v,
+                self._set_banner_style,
+                "How a banner looks. postcard: the mode playing live and small above the "
+                "words, or its name, animated, when it cannot draw that small. name: always "
+                "the animated name, never the live mode. minimal: no picture at all, just "
+                "the framed words and the countdown. Barebones goes plainer still.",
+            ),
+            Setting(
                 "memory",
                 "mode memory",
                 [],
@@ -1427,6 +1438,7 @@ class Spektr(App):
             "lyrics_script": s.lyrics_script,
             "eco": s.eco,
             "barebones": s.barebones,
+            "banner_style": s.banner_style,
             "cells": s.cells,
             "sensitivity": s.sensitivity,
             "gate": s.gate,
@@ -1489,6 +1501,11 @@ class Spektr(App):
     def _set_barebones(self, on: bool) -> None:
         self.settings.barebones = on is True
         self._save_settings()
+
+    def _set_banner_style(self, choice: str) -> None:
+        if choice in config.BANNER_STYLES:
+            self.settings.banner_style = choice
+            self._save_settings()
 
     def _set_startup_check(self, on: bool) -> None:
         self.settings.startup_check = on
