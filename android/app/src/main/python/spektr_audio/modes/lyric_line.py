@@ -328,7 +328,7 @@ def lyric_line(ctx: Ctx):
         st["age"] = _SETTLED_S if "index" not in st else 0.0
         st["index"] = index
     st["age"] = float(st.get("age", 0.0)) + max(0.0, float(ctx.dt))
-    age = _SETTLED_S if getattr(ctx, "eco", False) else st["age"]
+    age = _SETTLED_S if getattr(ctx, "bare", False) else st["age"]
 
     gain = _gain(ctx) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)
