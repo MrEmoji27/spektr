@@ -594,7 +594,7 @@ def test_a_hindi_song_is_drawn_in_hinglish_in_both_modes():
     assert not any(0x900 <= ord(c) <= 0x97F for c in picture)
     line_pic = text_of(lyric_line.lyric_line(ctx_for(view=v)))
     assert "cannot draw" not in line_pic and not any(0x900 <= ord(c) <= 0x97F for c in line_pic)
-    assert any(c in line_pic for c in "▀▄█"), "Now Line should draw it in block letters"
+    assert any(c in line_pic for c in "▀▄█"), "Lyric Line should draw it in block letters"
 
 
 def test_a_song_in_a_script_it_cannot_draw_says_so_in_both_modes():
@@ -1031,7 +1031,7 @@ def test_native_draws_russian_and_korean_as_they_are_and_latin_romanises_them():
                         ("こんにちは", "konnichiwa"), ("Γειά σου", "Geia sou")):
         v = _song(line, "next")
         native = drawn(ctx_for(view=v)).replace(LT.ZWSP, "")
-        latin = drawn(ctx_for(view=v, lyric_script="latin")).replace(LT.ZWSP, "")
+        latin = drawn(ctx_for(view=v, lyric_script="english")).replace(LT.ZWSP, "")
         assert line in native and roman not in native, line
         assert roman in latin and line not in latin, line
 
@@ -1045,7 +1045,7 @@ def test_hindi_is_in_latin_letters_whichever_is_chosen():
 def test_the_song_title_follows_the_choice_too():
     v = lyrics.LyricsView(state="ready", track="Привет - Мир", lines=("a", "b"), times=(1.0, 3.0), index=0,
                           synced=True, exact=True, position=1.5)
-    assert "Привет" in drawn(ctx_for(view=v)) and "Privet" in drawn(ctx_for(view=v, lyric_script="latin"))
+    assert "Привет" in drawn(ctx_for(view=v)) and "Privet" in drawn(ctx_for(view=v, lyric_script="english"))
 
 
 def test_switching_the_setting_redraws_at_once_not_from_a_stale_cache():
@@ -1056,5 +1056,5 @@ def test_switching_the_setting_redraws_at_once_not_from_a_stale_cache():
         ctx.state = state                      # the same scratch every frame, as in the app
         return drawn(ctx)
 
-    a, b, c = draw(), draw(lyric_script="latin"), draw()
+    a, b, c = draw(), draw(lyric_script="english"), draw()
     assert "Привет" in a and "Privet" in b and "Привет" in c

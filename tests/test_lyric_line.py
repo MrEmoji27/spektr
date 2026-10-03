@@ -1,4 +1,4 @@
-"""Now Line: one lyric line at a time, as big as the screen lets it be."""
+"""Lyric Line: one lyric line at a time, as big as the screen lets it be."""
 
 from __future__ import annotations
 
@@ -60,9 +60,9 @@ def test_registered_next_to_lyrics_and_desktop_only():
     from spektr_audio import modes
 
     names = [m.name for m in modes.MODES]
-    assert names.index("Now Line") == names.index("Lyrics") + 1
-    assert "Now Line" in modes.DESKTOP_ONLY
-    assert get_mode("Now Line").group == "scenes"
+    assert names.index("Lyric Line") == names.index("Lyrics") + 1
+    assert "Lyric Line" in modes.DESKTOP_ONLY
+    assert get_mode("Lyric Line").group == "lyrics"
 
 
 def test_a_short_line_is_drawn_in_big_blocks():
@@ -197,10 +197,10 @@ def test_shuffle_skips_now_line_until_the_lookup_is_on(tmp_path):
     async def run() -> None:
         app = Spektr(settings=config.Settings(shuffle_scope="modes"), config_dir=tmp_path)
         async with app.run_test(size=(80, 24)):
-            assert "Now Line" in app.viz.mode_names
-            assert "Now Line" not in app._shuffle_candidates()
+            assert "Lyric Line" in app.viz.mode_names
+            assert "Lyric Line" not in app._shuffle_candidates()
             app.settings.lyrics_lookup = True
-            assert "Now Line" in app._shuffle_candidates()
+            assert "Lyric Line" in app._shuffle_candidates()
 
     asyncio.run(run())
 
@@ -209,7 +209,7 @@ def test_the_app_looks_words_up_while_now_line_is_on_screen(tmp_path):
     async def run() -> None:
         app = Spektr(settings=config.Settings(lyrics_lookup=True), config_dir=tmp_path)
         async with app.run_test(size=(80, 24)):
-            app.viz.set_mode("Now Line")
+            app.viz.set_mode("Lyric Line")
             assert app._lyrics_wanted()
             app.viz.set_mode("Lyrics")
             assert app._lyrics_wanted()
@@ -285,7 +285,7 @@ def test_the_backdrop_stays_on_the_screen_at_every_size():
 
 def test_the_widget_hands_the_setting_to_the_mode(tmp_path):
     seen: list[str] = []
-    real = get_mode("Now Line")
+    real = get_mode("Lyric Line")
     original = real.fn
 
     def spy(ctx):
@@ -295,7 +295,7 @@ def test_the_widget_hands_the_setting_to_the_mode(tmp_path):
     async def run() -> None:
         app = Spektr(settings=config.Settings(lyric_line_backdrop="spectrum", fps=15), config_dir=tmp_path)
         async with app.run_test(size=(80, 24)) as pilot:
-            app.viz.set_mode("Now Line")
+            app.viz.set_mode("Lyric Line")
             await pilot.pause(0.5)
             app._set_lyric_line_backdrop("black")
             await pilot.pause(0.5)

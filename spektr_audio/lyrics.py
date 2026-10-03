@@ -241,7 +241,7 @@ def _is_indic(found: Lyrics) -> bool:
 def _search(title: str, artist: str, timeout: float) -> tuple[list, bool]:
     """lrclib.net's fuzzy search, with the title cleaned and the first artist. ``(results, remember)``."""
     query = " ".join(x for x in (clean_title(title), first_artist(artist)) if x)
-    data, ok = _call(f"{SEARCH}?{urlencode({'q': query})}", timeout)
+    data, ok = _call(f"{LRCLIB_SEARCH}?{urlencode({'q': query})}", timeout)
     return (data if isinstance(data, list) else []), ok
 
 
