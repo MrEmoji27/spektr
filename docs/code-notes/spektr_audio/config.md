@@ -346,3 +346,29 @@ What the banner's picture is: see `ui/banner.md`, "Name cards and the banner sty
 On by default ("startup screen" in `c`). Anything but `False` in the file means on: a
 missing or broken value should not take away the screen that says the app is starting.
 See `ui/splash.md`.
+
+## The file is never rewritten behind your back (2026-10-03)
+
+The user: "make sure the config file does not get overwritten or changed after an update".
+It could be, three ways: a file that failed to parse loaded as defaults and the save on quit
+wrote those defaults over it (a BOM from Notepad was enough: the file was read as plain
+UTF-8); every save wrote every field, so a value this version clamps or does not offer was
+reset in the file; and the write was not atomic.
+
+- `read_json(path)`: the object, `MISSING`, or `UNREADABLE`. Read as `utf-8-sig`, so a BOM
+  is fine.
+- `keep_unreadable(path)`: copies a file spektr cannot read to `<name>.unreadable`, once,
+  before anything writes over it. `load` sets `settings._problem`; the app shows it as a
+  warning banner pointing at `docs/debugging.md#settings-file`.
+- `load` records `settings._baseline`: the settings as read (after the eco migration and the
+  clamp), in the form `save` writes (`_as_saved`: the bar count eco cut is put back).
+- `save` writes only the keys whose value differs from `_baseline`, merged onto the file as
+  it is on disk now (so a second spektr's changes survive too), and nothing at all when
+  nothing changed. Writing `eco` also writes `eco_version`, so a choice of "off" is not
+  migrated to "auto" again. A missing file gets every field; settings with no baseline
+  (built in code) get every field merged onto the disk file.
+- `write_json`: to `<name>.tmp`, then `os.replace`. All or nothing.
+
+So the eco migration (old default "off" read as "auto") happens in memory on every start and
+the file keeps "off" until the user picks something. Values clamped on load stay as written
+in the file. Tests: `tests/test_config_safety.py`.

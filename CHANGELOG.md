@@ -241,6 +241,12 @@ speed-up ramp climbed back to your frame rate within seconds; leaving idle or se
 a frame rate by hand could step over eco's ceiling; and quitting while eco had cut the
 bars saved 12 for good, losing the bar count you chose.
 
+**Your settings survive updates.** spektr writes only the settings you change, onto the
+file as it is, and leaves everything else in it alone; changing nothing leaves the file
+untouched. A settings file it cannot read (a typo from editing by hand) used to be replaced
+with defaults on quit; it is now kept as `config.json.unreadable` and spektr says so. A file
+saved with a byte-order mark loads. Writes are all or nothing. The same for `loadouts.json`.
+
 **Fixed after a screenshot.** With the header showing, the picture was drawn one row too low
 and jumped up a row whenever a banner appeared; it now sits in the same place either way.
 

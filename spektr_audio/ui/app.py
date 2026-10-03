@@ -315,6 +315,14 @@ class Spektr(App):
         self.set_interval(LYRICS_POLL_SECONDS, self._poll_lyrics)
         if self._startup_notes:
             self.set_timer(2.0, self._show_startup_notes)
+        if getattr(self.settings, "_problem", None):
+            self.set_timer(2.5, self._show_config_problem)
+
+    def _show_config_problem(self) -> None:
+        banner.show(
+            self, "settings file", [("settings", self.settings._problem)],
+            hint="docs/debugging.md#settings-file", severity="warning", timeout=15,
+        )
 
     def _show_startup_notes(self) -> None:
         banner.show(

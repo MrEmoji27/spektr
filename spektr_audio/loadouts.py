@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from . import palette
+from . import config, palette
 
 
 def _path(config_dir: Path | None = None) -> Path:
@@ -16,7 +15,7 @@ def _path(config_dir: Path | None = None) -> Path:
 def load(config_dir: Path | None = None) -> dict[str, list[str]]:
     """Read the loadouts file, dropping anything malformed rather than failing."""
     try:
-        raw = json.loads(_path(config_dir).read_text(encoding="utf-8"))
+        raw = config.read_json(_path(config_dir))
         if not isinstance(raw, dict):
             return {}
         out: dict[str, list[str]] = {}
@@ -40,7 +39,8 @@ def load(config_dir: Path | None = None) -> dict[str, list[str]]:
 def save(loadouts: dict[str, list[str]], config_dir: Path | None = None) -> None:
     try:
         path = _path(config_dir)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(loadouts, indent=2), encoding="utf-8")
+        if config.read_json(path) == config.UNREADABLE:
+            config.keep_unreadable(path)
+        config.write_json(path, loadouts)
     except Exception:
         pass

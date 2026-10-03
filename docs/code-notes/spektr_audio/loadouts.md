@@ -41,3 +41,9 @@ default from :func:`palette.config_dir`.
 *Line 74, on `pass`:*
 
 a read-only home should never take the visualiser down
+
+## Safe writes (2026-10-03)
+
+`load` reads through `config.read_json` (BOM-tolerant). `save` keeps an unreadable file aside
+(`config.keep_unreadable`) before writing, and writes through `config.write_json`, all or
+nothing. See `config.md`, "The file is never rewritten behind your back".

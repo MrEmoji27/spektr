@@ -45,6 +45,7 @@ Start here if you do not want to read the whole thing.
 | No song titles, shuffle by song does nothing | no now-playing service | [Now playing](#now-playing) |
 | Lyrics never show anything, or say one thing when another is wrong | the lookup setting, the song title, or no match | [Lyrics](#lyrics) |
 | spektr will not install, or will not start at all | the PC, the network, or the Python | [Installing](#installing) |
+| "settings file could not be read", your settings are back to defaults | the file has a typo in it | [Settings file](#settings-file) |
 
 ## Terminal
 
@@ -316,6 +317,26 @@ The setting is off until you turn it on. The answers are kept in memory while
 spektr runs, so a song is not sent twice in one session, and they are gone when it
 quits. Nothing about your songs is written to disk. To ask again for a song that
 had no lyrics, restart spektr.
+
+## Settings file
+
+**Where it is.** `%APPDATA%\spektr\config.json` on Windows, `~/.config/spektr/config.json`
+elsewhere. Your loadouts sit next to it in `loadouts.json`, your themes in `themes/`.
+
+**What spektr promises about it.** An update never rewrites it. spektr writes only the
+settings you change while it runs, onto the file as it is on disk at that moment, and leaves
+every other line alone: a value this version does not know, a value it would not have
+chosen, a key from a newer version. If you change nothing, the file is not touched at all.
+A write goes to a temporary file first and replaces the old one in one step, so a crash
+halfway leaves the old file whole. The installers and uninstallers never touch this folder.
+
+**What you see when it goes wrong.** A warning, "settings file: ... could not be read, so
+spektr started with its defaults". The file has something JSON cannot read, usually a typo
+from editing it by hand: a missing comma or quote, or a comment.
+
+**Fix.** spektr has already kept your file as `config.json.unreadable`, next to it, before
+writing anything. Open that one, fix the typo, and copy it back over `config.json` while
+spektr is closed. A file saved by Notepad with a byte-order mark is fine; spektr reads it.
 
 ## The frame rate changes by itself
 

@@ -289,6 +289,11 @@ looks wrong, the debugging guide says what to send.
 
 ### Fixes
 
+- **Your settings survive updates.** spektr only ever writes the settings you change, onto
+  the file as it is, and leaves the rest alone; if you change nothing, the file is not
+  touched. A settings file with a typo used to be replaced with the defaults when you quit;
+  now it is kept as `config.json.unreadable`, and spektr tells you. The same goes for your
+  loadouts.
 - **The picture sat one row too low** whenever the header was showing, and jumped up a row
   when a banner appeared. It is in the right place now, banner or not.
 - **A song title could send commands to your terminal.** Titles come from other
