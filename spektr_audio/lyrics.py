@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 import base64
 import difflib
+import html
 import json
 import re
 import time
@@ -20,10 +22,14 @@ LRCLIB_SEARCH = "https://lrclib.net/api/search"
 
 KUGOU_SEARCH = "https://krcs.kugou.com/search"
 KUGOU_DOWNLOAD = "https://lyrics.kugou.com/download"
+KUWO_SEARCH = "https://search.kuwo.cn/r.s"
+KUWO_LYRIC = "https://www.kuwo.cn/openapi/v1/www/lyric/getlyric"
 
 FETCH_BUDGET_S = 12.0
 
 KUGOU_TRIES = 2
+KUWO_TRIES = 2
+CHINESE_SONG = 0.7
 
 USER_AGENT = f"spektr/{__version__} (https://github.com/MrEmoji27/spektr)"
 
@@ -122,8 +128,8 @@ def _length(data: dict) -> float:
     return value if value == value and value > 0.0 else 0.0
 
 
-def _call(url: str, timeout: float):
-    """GET ``url`` as JSON. Returns ``(answer, whether it is worth remembering)``."""
+def _get(url: str, timeout: float) -> tuple[str | None, bool]:
+    """GET ``url`` as text. Returns ``(body, whether it is worth remembering)``."""
     request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     try:
         with urlopen(request, timeout=timeout) as response:
@@ -134,8 +140,16 @@ def _call(url: str, timeout: float):
         return None, exc.code == 404
     except Exception:  # noqa: BLE001 — the network, whatever it is doing
         return None, False
+    return body.decode("utf-8", "replace"), True
+
+
+def _call(url: str, timeout: float):
+    """GET ``url`` as JSON. Returns ``(answer, whether it is worth remembering)``."""
+    body, ok = _get(url, timeout)
+    if body is None:
+        return None, ok
     try:
-        return json.loads(body.decode("utf-8", "replace")), True
+        return json.loads(body), True
     except Exception:  # noqa: BLE001 — a proxy's HTML, an empty reply
         return None, False
 
@@ -177,7 +191,8 @@ def first_artist(artist: str) -> str:
 def _key(text: str) -> str:
     """A title or a name as plain Latin words, whatever script it came in, so Hindi can meet Hinglish."""
     latin = romanise.to_latin(unicodedata.normalize("NFKC", text or ""), native=False)
-    return " ".join(re.findall(r"[a-z0-9]+", latin.casefold()))
+    key = " ".join(re.findall(r"[a-z0-9]+", latin.casefold()))
+    return key or " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", text or "").casefold()))
 
 
 def _same_song(rec, title: str, artist: str) -> bool:
@@ -256,16 +271,13 @@ _ROLE = re.compile(r"^[^：]{1,24}：")
 
 
 def _strip_credits(lines: list[tuple[float, str]], title: str, artist: str) -> list[tuple[float, str]]:
-    """Kugou's words without the credit lines it puts first, or the 'Title - Artist' line."""
-    head = {_key(f"{clean_title(title)} {first_artist(artist)}"), _key(f"{first_artist(artist)} {clean_title(title)}")}
+    """Kugou's and Kuwo's words without the credit lines they put first, or the 'Title - Artist' line."""
+    name = clean_title(title).casefold()
     out = []
     for when, text in lines:
         if _CREDIT.search(text) or _ROLE.match(text):
             continue
-        if when < 1.0 and " - " in text and _key(text.replace(" - ", " ")) in head:
-            continue
-        if when < 1.0 and _key(text) and _key(clean_title(title)) and _key(text).startswith(_key(clean_title(title))) \
-                and " - " in text:
+        if when < 1.0 and " - " in text and name and name in text.casefold():
             continue
         out.append((when, text))
     return out
@@ -310,6 +322,75 @@ def _kugou(title: str, artist: str, duration: float, timeout: float) -> tuple[Ly
     return None, ok
 
 
+def _han_only(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    return bool(letters) and all("CJK UNIFIED" in unicodedata.name(c, "") for c in letters)
+
+
+def _drop_translations(lines: list[tuple[float, str]]) -> list[tuple[float, str]]:
+    """Kuwo's words without the Chinese translation it puts after each line of a song that is not Chinese."""
+    words = [t for _w, t in lines if t]
+    if words and sum(_han_only(t) for t in words) < CHINESE_SONG * len(words):
+        lines = [(w, t) for w, t in lines if not _han_only(t)]
+    sung = {w for w, t in lines if t}
+    return [(w, t) for w, t in lines if t or w not in sung]
+
+
+def _kuwo_search(title: str, artist: str, timeout: float) -> tuple[list, bool]:
+    """Kuwo's search, whose answer is a Python-style literal rather than JSON."""
+    query = " ".join(x for x in (clean_title(title), first_artist(artist)) if x)
+    body, ok = _get(f"{KUWO_SEARCH}?" + urlencode({"all": query, "ft": "music", "rformat": "json",
+                                                  "encoding": "utf8", "rn": 10, "pn": 0, "vipver": 1}), timeout)
+    if body is None:
+        return [], ok
+    try:
+        data = ast.literal_eval(body.strip())
+    except Exception:  # noqa: BLE001 — not the literal we expect, or too deep to read
+        return [], False
+    found = data.get("abslist") if isinstance(data, dict) else None
+    return (found if isinstance(found, list) else []), True
+
+
+def _kuwo(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyrics | None, bool]:
+    """Timed words from Kuwo, for the same song and about the same length. ``(answer, worth remembering)``."""
+    candidates, ok = _kuwo_search(title, artist, timeout)
+    tries = 0
+    for cand in candidates[:MAX_CANDIDATES]:
+        if not isinstance(cand, dict):
+            continue
+        name = html.unescape(str(cand.get("NAME") or cand.get("SONGNAME") or ""))
+        singer = html.unescape(str(cand.get("ARTIST") or ""))
+        if not _same_song({"trackName": name, "artistName": singer}, title, artist):
+            continue
+        try:
+            length = float(cand.get("DURATION") or 0.0)
+        except (TypeError, ValueError):
+            length = 0.0
+        if duration > 0 and length > 0 and abs(length - duration) > SAME_LENGTH_S:
+            continue
+        rid = str(cand.get("MUSICRID") or "").rpartition("_")[2]
+        if not rid.isdigit():
+            continue
+        if tries >= KUWO_TRIES:
+            break
+        tries += 1
+        got, got_ok = _call(f"{KUWO_LYRIC}?" + urlencode({"musicId": rid}), timeout)
+        ok = ok and got_ok
+        rows = (got.get("data") or {}).get("lrclist") if isinstance(got, dict) else None
+        if not isinstance(rows, list):
+            continue
+        lines = []
+        for row in rows:
+            try:
+                lines.append((float(row.get("time")), str(row.get("lineLyric") or "").strip()))
+            except (AttributeError, TypeError, ValueError):
+                continue
+        lines = _strip_credits(_drop_translations(sorted(lines, key=lambda r: r[0])), title, artist)
+        if any(words for _when, words in lines):
+            return Lyrics(lines, True, length), True
+    return None, ok
+
+
 def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 0.0) -> Lyrics | None:
     """The words for this song, or ``None``. Never raises, never blocks a frame."""
     title = (title or "").strip()
@@ -331,8 +412,10 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
         if better is not None:
             found = better
         worth_keeping = worth_keeping and answered
-    if (found is None or not found.synced) and left() >= 1.0:
-        timed, answered = _kugou(title, artist, float(duration or 0.0), left())
+    for source in (_kugou, _kuwo):
+        if (found is not None and found.synced) or left() < 1.0:
+            break
+        timed, answered = source(title, artist, float(duration or 0.0), left())
         if timed is not None:
             found = timed
         else:

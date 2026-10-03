@@ -348,8 +348,9 @@ loadout are all remembered between runs.
 > screen with the **lyrics lookup** setting in `c` turned on. That setting is off
 > until you turn it on. If the first answer is missing, one more request goes to the
 > same server with the title cleaned of its extras. If lrclib.net has no timed words
-> for the song, the same two strings go to [Kugou](https://www.kugou.com), a large
-> music service with timed lyrics for many Indian, Korean and Chinese songs. Still only
+> for the song, the same two strings go to [Kugou](https://www.kugou.com), then
+> [Kuwo](https://www.kuwo.cn), two large music services with timed lyrics for many
+> Indian, Korean, Japanese and Chinese songs. Still only
 > those two strings, plus the song's length when your player reports it, so the right
 > recording is picked. Answers are kept in memory while spektr runs and are gone when it quits; nothing
 > about your songs is written to disk. If nothing appears, the reasons and

@@ -71,6 +71,32 @@ not switched off for a lyrics site.
 A whole lookup has `FETCH_BUDGET_S` (12 s); a later service is skipped when less than a
 second is left. Worst case is five requests: lrclib twice, one Kugou search, two downloads.
 
+## Kuwo, the third source (2026-10-03)
+
+Asked only when lrclib.net and Kugou found no timed words. `_kuwo_search` asks
+`search.kuwo.cn/r.s` for `clean title first artist`; the answer is a Python-style literal
+with single quotes, not JSON, so it is read with `ast.literal_eval` (which only reads
+literals and never runs anything; anything else is a miss). Names come HTML-escaped
+(`&nbsp;`, `&apos;`) and are unescaped before `_same_song`. Each result has `DURATION` in
+seconds and `MUSICRID` (`MUSIC_<id>`); the same length rule as Kugou applies, and at most
+`KUWO_TRIES` (2) are fetched from `www.kuwo.cn/openapi/v1/www/lyric/getlyric?musicId=<id>`,
+which answers JSON with `data.lrclist`, a list of `{"lineLyric", "time"}`.
+
+Kuwo puts a machine translation into Chinese after every line of a song that is not
+Chinese, stamped with the next line's time, and opens with a line saying so.
+`_drop_translations` leaves out every line written only in Chinese characters (`_han_only`)
+unless at least `CHINESE_SONG` (70%) of the song's lines are, so a Chinese song keeps its
+words, a Japanese line with kana is kept, and Korean (Hangul) and Hindi are untouched. A
+blank line that shares a timestamp with a sung one is dropped too. Credits and the title
+line go through `_strip_credits`, like Kugou's.
+
+`_key` reduces a title to Latin words for matching. A title written only in Chinese
+characters reduced to nothing, so it could never match, on any source; when there are no
+Latin words it now compares the text in its own script instead.
+
+Worst case is now eight requests: lrclib twice, Kugou's search and two downloads, Kuwo's
+search and two lyrics.
+
 ## The cache
 
 Memory only, for the session (`_SESSION_CACHE`, keyed on artist and title, lower case).
@@ -143,6 +169,8 @@ and reads it with `getattr` defaults, so a frame drawn with no app behind it sti
 | `KUGOU_SEARCH`, `KUGOU_DOWNLOAD` | Kugou's lyric search and download, asked only when lrclib.net has no timed words |
 | `FETCH_BUDGET_S` | 12 s: the whole lookup, every service together, gives up after this |
 | `KUGOU_TRIES` | 2: Kugou candidates whose words are downloaded at most, per song |
+| `KUWO_SEARCH`, `KUWO_LYRIC`, `KUWO_TRIES` | Kuwo's search and lyrics, and how many of its candidates are fetched |
+| `CHINESE_SONG` | at least this share of Chinese-only lines makes a song Chinese, so its lines are kept |
 | `MAX_BODY` | the most bytes of an answer it reads; a real lyric is a few kilobytes |
 | `UNSYNCED_STEP_S` | with no known length, plain lyrics step one line this often |
 | `LAST_LINE_S` | how long the last line of a synced lyric is assumed to run on |

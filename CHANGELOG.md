@@ -59,8 +59,8 @@ position it says "timing estimated", and `[` and `]` move the words half a
 second at a time there (they are the sensitivity keys everywhere else). Words
 with no times scroll along the song's length and say they are plain. It has
 nothing to show until you ask: press `c`, turn on **lyrics lookup**, and the mode
-sends the song title and the artist name to lrclib.net (and to Kugou when lrclib.net
-has no timed words), and nothing else, and only
+sends the song title and the artist name to lrclib.net (and to Kugou and Kuwo when
+lrclib.net has no timed words), and nothing else, and only
 while that mode is on the screen. Off until you turn it on. It needs the system
 to say what is playing, which is Windows and Linux. Answers are kept in memory for
 the session only, so a song is not looked up twice while spektr runs, and nothing
@@ -115,12 +115,16 @@ Chinese characters, Japanese kanji, Arabic, Hebrew and Thai have no rules to rea
 they stay as they are, and a song in Arabic, Hebrew or Thai says "These lyrics are in a script
 spektr cannot draw yet." Tested by hand in Windows Terminal; Linux and macOS terminals are untested.
 
-**A second source.** When lrclib.net has no timed words for a song, spektr asks Kugou,
+**More sources.** When lrclib.net has no timed words for a song, spektr asks Kugou,
 a big music service, for the same title and artist (and the length, when the player gives
 it, so the right recording comes back). Its words are taken only if the singer, the title
 and the length match, with Kugou's credit lines ("Drums：…", "作词：…") taken out. A whole
-lookup gives up after 12 seconds. lyrics.ovh was tried and left out: its certificate has
-expired. NetEase was tried and left out: it does not answer from every network.
+lookup gives up after 12 seconds. If Kugou has nothing either, spektr asks Kuwo, another
+big music service, the same way; Kuwo adds a Chinese machine translation after every line
+of a song that is not Chinese, and those lines are left out. A title written only in
+Chinese characters can now be matched at all, by any source. lyrics.ovh was tried and left
+out: its certificate has expired. NetEase was tried and left out: it does not answer from
+every network.
 
 **Finding more lyrics.** In a test of 16 Hindi songs, LRCLIB's exact lookup missed 4 and its
 search found 3 of those. When the exact lookup finds nothing, spektr now asks LRCLIB's search once, with the title

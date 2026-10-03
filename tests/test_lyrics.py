@@ -214,8 +214,9 @@ def test_a_cached_answer_is_not_asked_for_twice(wire, _isolated_config_dir):
 def test_a_song_with_no_lyrics_is_remembered_for_the_session(wire):
     calls = wire(HTTPError("https://lrclib.net", 404, "Not Found", None, None))
     assert lyrics.fetch("Nothing", "Nobody") is None
-    assert len(calls) == 3                                  # lrclib twice, then Kugou
+    assert len(calls) == 4                                  # lrclib twice, then Kugou, then Kuwo
     assert "api/get" in calls[0] and "api/search" in calls[1] and "kugou.com" in calls[2]
+    assert "kuwo.cn" in calls[3]
     again = wire(SYNCED)
     assert lyrics.fetch("Nothing", "Nobody") is None
     assert again == [], "a cached miss must not be asked about again in this session"
@@ -831,7 +832,8 @@ def test_the_settings_panel_has_a_row_for_it(app_for):
     assert row.choices == (False, True)
     assert values["lyrics_lookup"] is True
     assert "lrclib.net" in row.about() and "artist" in row.about()
-    assert "Kugou" in row.about() and "nothing is written to disk" in row.about()   # says every place it asks
+    assert "Kugou" in row.about() and "Kuwo" in row.about()                        # says every place it asks
+    assert "nothing is written to disk" in row.about()
     row.apply(True)
     assert app.settings.lyrics_lookup is True
 
@@ -997,24 +999,27 @@ def test_a_found_song_carries_its_length():
     assert lyrics._from_payload({"plainLyrics": "a\nb", "duration": "junk"}).duration == 0.0
 
 
-def test_a_miss_asks_each_service_once_and_never_more_than_five_requests(route, _isolated_config_dir):
+def test_a_miss_asks_each_service_once_and_never_more_than_eight_requests(route, _isolated_config_dir):
     calls = route([])
     lyrics.fetch("Nothing", "Nobody")
-    assert len(calls) == 3
+    assert len(calls) == 4
     many = {"candidates": [{"id": str(i), "accesskey": "a", "singer": "Nobody", "song": "Nothing",
                             "duration": 0} for i in range(9)]}
     lyrics._SESSION_CACHE.clear()
-    calls = route([("krcs.kugou.com", many), ("lyrics.kugou.com", {"content": ""})])
+    kuwo = {"abslist": [{"NAME": "Nothing", "ARTIST": "Nobody", "DURATION": "0", "MUSICRID": f"MUSIC_{i}"}
+                        for i in range(9)]}
+    calls = route([("krcs.kugou.com", many), ("lyrics.kugou.com", {"content": ""}),
+                   ("search.kuwo.cn", kuwo), ("kuwo.cn/openapi", {"data": {"lrclist": []}})])
     lyrics.fetch("Nothing", "Nobody")
-    assert len(calls) == 2 + 1 + lyrics.KUGOU_TRIES == 5
+    assert len(calls) == 2 + 1 + lyrics.KUGOU_TRIES + 1 + lyrics.KUWO_TRIES == 8
 
 
 def test_only_the_title_and_the_artist_ever_leave(route, _isolated_config_dir):
     calls = route([])
     lyrics.fetch("Some Song (Live)", "Some Artist", duration=200.0)
-    assert len(calls) == 3
+    assert len(calls) == 4
     hosts = ("https://lrclib.net/api/get?", "https://lrclib.net/api/search?",
-             "https://krcs.kugou.com/search?")
+             "https://krcs.kugou.com/search?", "https://search.kuwo.cn/r.s?")
     for url in calls:
         assert url.startswith(hosts), url
         assert "Some" in url
@@ -1088,6 +1093,57 @@ def test_a_slow_lookup_gives_up_on_the_later_services(route, monkeypatch):
     calls = route([])
     assert lyrics.fetch("Song 2", "Blur") is None
     assert not any("kugou" in u for u in calls)
+
+
+def _kuwo_rows(*rows):
+    return {"code": 200, "data": {"lrclist": [{"lineLyric": t, "time": str(w)} for w, t in rows]}}
+
+
+KUWO_HIT = {"abslist": [{"NAME": "Song 2", "ARTIST": "Blur", "DURATION": "122", "MUSICRID": "MUSIC_42"}]}
+KUWO_WORDS = _kuwo_rows((0.0, "Song 2 - Blur (Live)"), (0.5, "Lyrics by：Damon"), (2.0, ""), (2.0, "woo hoo"),
+                        (5.0, "呜呼"), (5.0, "when I feel heavy metal"), (8.0, "当我感到重金属"))
+
+
+def test_kuwo_is_the_third_place_to_look_and_its_translations_are_left_out(route):
+    calls = route([("search.kuwo.cn", KUWO_HIT), ("kuwo.cn/openapi", KUWO_WORDS)])
+    got = lyrics.fetch("Song 2", "Blur", duration=122.0)
+    assert got is not None and got.synced and got.duration == 122.0
+    assert got.lines == [(2.0, "woo hoo"), (5.0, "when I feel heavy metal")]
+    assert any("musicId=42" in u for u in calls)
+    assert calls.index(next(u for u in calls if "kugou" in u)) < calls.index(next(u for u in calls if "kuwo" in u))
+
+
+def test_kuwo_answers_in_single_quotes_and_that_is_read(monkeypatch):
+    lyrics._SESSION_CACHE.clear()
+    body = "{'abslist':[{'NAME':'Song&nbsp;2','ARTIST':'Blur','DURATION':'122','MUSICRID':'MUSIC_7'}]}"
+    monkeypatch.setattr(lyrics, "_get", lambda url, timeout: (body, True))
+    found, ok = lyrics._kuwo_search("Song 2", "Blur", 5.0)
+    assert ok and found[0]["MUSICRID"] == "MUSIC_7"
+    monkeypatch.setattr(lyrics, "_get", lambda url, timeout: ("__import__('os').system('x')", True))
+    assert lyrics._kuwo_search("Song 2", "Blur", 5.0) == ([], False)        # never run, only read
+
+
+def test_a_chinese_song_keeps_its_chinese_lines():
+    rows = [(1.0, "故事的小黄花"), (4.0, "从出生那年就飘着"), (7.0, "童年的荡秋千")]
+    assert lyrics._drop_translations(rows) == rows
+
+
+def test_a_japanese_song_keeps_its_lines_and_loses_the_chinese_ones():
+    rows = [(1.0, "夢ならばどれほどよかったでしょう"), (3.0, "如果这一切都是梦境该有多好"), (3.0, "未だにあなたのことを夢にみる")]
+    assert lyrics._drop_translations(rows) == [rows[0], rows[2]]
+
+
+def test_a_title_in_chinese_characters_can_be_matched():
+    assert lyrics._key("晴天") == "晴天"
+    assert lyrics._same_song({"trackName": "晴天", "artistName": "周杰伦"}, "晴天", "周杰伦")
+    assert not lyrics._same_song({"trackName": "七里香", "artistName": "周杰伦"}, "晴天", "周杰伦")
+
+
+def test_a_kuwo_failure_is_not_remembered_as_a_miss(route):
+    route([("search.kuwo.cn", TimeoutError("slow"))])
+    assert lyrics.fetch("Song 2", "Blur") is None
+    calls = route([("search.kuwo.cn", KUWO_HIT), ("kuwo.cn/openapi", KUWO_WORDS)])
+    assert lyrics.fetch("Song 2", "Blur") is not None and calls
 
 
 def test_a_kugou_failure_is_not_remembered_as_a_miss(route):

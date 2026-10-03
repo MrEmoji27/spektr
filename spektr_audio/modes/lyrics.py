@@ -28,7 +28,7 @@ _UNSYNCED_S = 4.0
 _MESSAGES = {
     "off": (
         "Lyrics lookup is off. Turn it on in settings (it sends the song title "
-        "and artist to lrclib.net, and to Kugou when lrclib has no timed words)."
+        "and artist to lrclib.net, and to Kugou and Kuwo when lrclib has no timed words)."
     ),
     "waiting": (
         "Waiting for the song title. Lyrics need now-playing, which works on "

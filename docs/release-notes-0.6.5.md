@@ -66,8 +66,8 @@ words half a second at a time.
 It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
 the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
 and nothing else, and only while the mode is on the screen. If lrclib.net has no timed
-words for the song, the same two strings go to Kugou, a big music service with timed
-lyrics for many Indian, Korean and Chinese songs. It is off until you turn it on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
+words for the song, the same two strings go to Kugou, then Kuwo, two big music services
+with timed lyrics for many Indian, Korean, Japanese and Chinese songs. It is off until you turn it on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
 the system to say what is playing, so it works on Windows and Linux.
 
 **Lyric Line** uses the same lookup and the same setting. It draws only the line being
@@ -99,11 +99,18 @@ of the ones people sing in. A new setting, **lyrics script** (press `c`), choose
 that finds nothing, spektr asks the same server's search once, with the title cleaned of
 `(From "Film")` and `- Remastered` and only the first artist, and takes a result only if it is
 the same song. If the lyrics found are in an Indian script, it prefers a Latin version of the
-same recording when there is one. And when lrclib.net has no timed words at all, spektr
-asks Kugou, a big music service with timed lyrics for many Indian, Korean and Chinese
-songs, for the same title and artist, and takes its words only if the singer, the title
-and the length match. Still only the title and artist (and the length, to pick the right
-recording), never more than five requests a song.
+same recording when there is one.
+
+**Three places to look.** lrclib.net first. If it has no timed words for the song, spektr
+asks **Kugou**, then **Kuwo**, two big music services with timed lyrics for many Indian,
+Korean, Japanese and Chinese songs. A source's words are taken only if the singer, the
+title and the length match, so you get the recording you are playing, not an acoustic cut
+or a remix. Their credit lines ("Lyrics by…", "作词…") are taken out, and so is the Chinese
+machine translation Kuwo adds after every line of a song that is not in Chinese. A title
+written only in Chinese characters can be matched now. In testing, Kuwo found "Kesariya",
+which the other two missed. Still only the title and the artist (and the length, to pick
+the right recording), all over HTTPS, never more than eight requests a song, and the whole
+lookup gives up after 12 seconds.
 - **Tested:** in Windows Terminal, by hand and in the test suite. **Linux and macOS
   terminals are untested.** If your terminal draws a Japanese line a little too wide or
   too narrow, it may treat the invisible second cell differently, and I want to hear
@@ -122,14 +129,14 @@ so it never flaps. A desktop on mains power with room to spare stays at full qua
 and spektr does nothing at all. It only changes the frame rate, never the bars, so
 nothing on the screen resets, and a short message says when it eases off and why.
 
+The choice is **auto** (the default), **on** (always 30 fps and fewer bars) or
+**off**, in settings or with `--eco`. If your saved setting was the old default
+"off", it becomes "auto" once. A choice you made on purpose is kept.
+
 For a plain app there is a separate setting, **barebones**: a mode change cuts
 instead of morphing, banners are plain cards with no mini view and no animation, and
 the lyric modes put a new line in place instead of easing it in. Eco's auto mode never
 turns it on; it is yours to choose.
-
-The choice is **auto** (the default), **on** (always 30 fps and fewer bars) or
-**off**, in settings or with `--eco`. If your saved setting was the old default
-"off", it becomes "auto" once. A choice you made on purpose is kept.
 
 ### Banners that belong to the screen
 
