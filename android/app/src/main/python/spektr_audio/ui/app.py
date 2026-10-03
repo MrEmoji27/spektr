@@ -1300,7 +1300,7 @@ class Spektr(App):
                 "For the lyric modes: it sends the song title and the artist name "
                 "to lrclib.net, and nothing else, and only while a lyric mode is on "
                 "screen. If lrclib has no timed words, the same two strings go to "
-                "Kugou (kugou.com). Answers stay in memory until spektr quits; "
+                "Kugou (kugou.com), then Kuwo (kuwo.cn). Answers stay in memory until spektr quits; "
                 "nothing is written to disk. Off until you say so.",
             ),
             Setting(
