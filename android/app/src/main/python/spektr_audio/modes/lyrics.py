@@ -28,7 +28,7 @@ _UNSYNCED_S = 4.0
 _MESSAGES = {
     "off": (
         "Lyrics lookup is off. Turn it on in settings (it sends the song title "
-        "and artist to lrclib.net)."
+        "and artist to lrclib.net, and to Kugou when lrclib has no timed words)."
     ),
     "waiting": (
         "Waiting for the song title. Lyrics need now-playing, which works on "
@@ -214,6 +214,8 @@ def lyrics(ctx: Ctx):
         disp = target
     else:
         disp += (target - disp) * (1.0 - float(np.exp(-max(ctx.dt, 0.0) / _SCROLL_TAU)))
+        if getattr(ctx, "eco", False):
+            disp = target
     st["disp"] = disp
 
     k = int(np.floor(max(disp, 0.0)))
