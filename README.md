@@ -300,8 +300,9 @@ up in settings (`c`) under **lyric line font**, named after the file and marked 
 
 Where to get them: [patorjk.com's generator](https://patorjk.com/software/taag/) (every font it
 shows is a `.flf` file in its source), the [FIGlet font database](http://www.figlet.org/fontdb.cgi),
-and the TheDraw archives the BBS scene left behind. Two rules: the font needs letters (a font of
-only symbols is skipped), and a file over 4 MB is not read. `spektr --list-fonts` shows every font,
+and the TheDraw archives the BBS scene left behind. Zip-compressed FIGlet files work as they
+are. Two rules: the font needs letters (a font of only symbols is skipped), and a file over
+4 MB is not read. `spektr --list-fonts` shows every font,
 the folder spektr reads, and any file it skipped with the reason.
 
 ## Plugins

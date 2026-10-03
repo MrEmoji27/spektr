@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import io
 import re
 import struct
 import unicodedata
+import zipfile
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -96,9 +98,9 @@ class Figlet:
 
     def __init__(self, raw: bytes):
         try:
-            text = raw.decode("utf-8")
+            text = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
-            text = raw.decode("latin-1")
+            text = raw.removeprefix(b"\xef\xbb\xbf").decode("latin-1")
         lines = text.splitlines()
         head = lines[0].split()
         if not head or not head[0].startswith(("flf2a", "tlf2a")):
@@ -350,6 +352,7 @@ USER_PREFIX = "user:"
 USER_SUFFIXES = (".flf", ".tlf", ".tdf")
 USER_MAX_BYTES = 4 * 1024 * 1024
 USER: dict[str, tuple[str, Path]] = {}
+_PARSED: dict[str, Figlet | TheDraw] = {}
 REJECTED: list[tuple[str, str]] = []
 
 
@@ -362,10 +365,21 @@ def user_dir(config_dir: Path | None = None) -> Path:
     return Path(config_dir) / "fonts"
 
 
+def _unzip(raw: bytes) -> bytes:
+    """FIGlet fonts may ship zip-compressed: the first file inside, if it is not too big."""
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        inside = [i for i in z.infolist() if not i.is_dir()]
+        if not inside or inside[0].file_size > USER_MAX_BYTES:
+            raise ValueError("empty or too big")
+        return z.read(inside[0])
+
+
 def _parse(path: Path) -> Figlet | TheDraw:
     if path.stat().st_size > USER_MAX_BYTES:
         raise ValueError("too big")
     raw = path.read_bytes()
+    if raw[:4] == b"PK\x03\x04":
+        raw = _unzip(raw)
     return TheDraw(raw) if path.suffix.lower() == ".tdf" else Figlet(raw)
 
 
@@ -375,33 +389,40 @@ def _label(stem: str) -> str:
 
 def load_user_fonts(config_dir: Path | None = None) -> int:
     """Read every font file in the user's folder; the ones that cannot draw letters go to ``REJECTED``."""
-    USER.clear()
-    REJECTED.clear()
-    load.cache_clear()
-    render.cache_clear()
+    found: dict[str, tuple[str, Path]] = {}
+    parsed: dict = {}
+    skipped: list[tuple[str, str]] = []
     folder = user_dir(config_dir)
     try:
         files = sorted((p for p in folder.iterdir() if p.is_file()), key=lambda p: p.name.lower())
     except OSError:
-        return 0
+        files = []
     for path in files:
         if path.suffix.lower() not in USER_SUFFIXES:
             continue
         key = USER_PREFIX + path.stem.lower()
-        if key in USER:
-            REJECTED.append((path.name, f"{USER[key][1].name} has the same name"))
+        if key in found:
+            skipped.append((path.name, f"{found[key][1].name} has the same name"))
             continue
         try:
             font = _parse(path)
             line = prepare("Lyrics", font)
             ok = line is not None and font.render(line) is not None
-        except (OSError, ValueError, IndexError, struct.error, UnicodeError):
-            REJECTED.append((path.name, "not a FIGlet or TheDraw font spektr can read"))
+        except (OSError, ValueError, IndexError, struct.error, UnicodeError, zipfile.BadZipFile):
+            skipped.append((path.name, "not a FIGlet or TheDraw font spektr can read"))
             continue
         if not ok:
-            REJECTED.append((path.name, "it has no letters spektr can draw"))
+            skipped.append((path.name, "it has no letters spektr can draw"))
             continue
-        USER[key] = (_label(path.stem), path)
+        found[key] = (_label(path.stem), path)
+        parsed[key] = font
+    USER.clear()
+    USER.update(found)
+    _PARSED.clear()
+    _PARSED.update(parsed)
+    REJECTED[:] = skipped
+    load.cache_clear()
+    render.cache_clear()
     return len(USER)
 
 
@@ -423,10 +444,12 @@ def load(key: str) -> Figlet | TheDraw | None:
     path = HERE / entry[1] if entry is not None else USER[key][1] if key in USER else None
     if path is None:
         return None
+    if key in _PARSED:
+        return _PARSED[key]
     try:
         return _parse(path) if key in USER else (
             TheDraw(path.read_bytes()) if path.suffix == ".tdf" else Figlet(path.read_bytes()))
-    except (OSError, ValueError, IndexError, struct.error, UnicodeError):
+    except (OSError, ValueError, IndexError, struct.error, UnicodeError, zipfile.BadZipFile):
         return None
 
 

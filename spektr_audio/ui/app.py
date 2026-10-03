@@ -303,7 +303,8 @@ class Spektr(App):
         return rack is not None and rack.showing
 
     def on_mount(self) -> None:
-        fonts.load_user_fonts(self._config_dir)
+        self.run_worker(lambda: fonts.load_user_fonts(self._config_dir), thread=True,
+                        group="fonts", exclusive=True)
         self._banners = banner.BannerRack(id="banners")
         self.screen.mount(self._banners)
         for notice in self._early_notices:

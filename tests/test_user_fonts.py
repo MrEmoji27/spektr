@@ -103,3 +103,53 @@ def test_the_settings_row_lists_your_fonts_and_r_finds_new_ones(tmp_path):
     assert seen["after"][-1] == "plain" and "user:second" in seen["after"]
     assert seen["chosen"] == "user:second"
     assert str(tmp_path / "fonts") in seen["note"]
+
+
+def test_a_font_saved_with_a_bom_or_zipped_loads(tmp_path):
+    import io
+    import zipfile
+
+    folder = tmp_path / "fonts"
+    folder.mkdir()
+    raw = (BUILT_IN / "pagga.flf").read_bytes()
+    (folder / "bom.flf").write_bytes(b"\xef\xbb\xbf" + raw)
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("inside.flf", raw)
+    (folder / "zipped.flf").write_bytes(packed.getvalue())
+    assert fonts.load_user_fonts(tmp_path) == 2 and not fonts.REJECTED
+
+
+def test_pick_it_with_the_keys_see_it_drawn_and_it_is_still_there_after_a_restart(tmp_path):
+    from spektr_audio.app import Spektr
+    from spektr_audio.ui.settings import SettingsPanel
+
+    _drop(tmp_path, "calvin-s.flf", "boxy.flf")
+    seen = {}
+
+    async def run(first: bool) -> None:
+        app = Spektr(settings=config.load(tmp_path), config_dir=tmp_path)
+        app.action_show_status = lambda: None
+        async with app.run_test(size=(120, 36)) as pilot:
+            await pilot.pause(0.3)
+            if first:
+                await pilot.press("c")
+                await pilot.pause(0.2)
+                panel = app.query_one(SettingsPanel)
+                row = next(i for i, s in enumerate(panel._settings) if s.key == "lyric_line_font")
+                while panel._on != row:
+                    await pilot.press("down" if (panel._on or 0) < row else "up")
+                for _ in range(40):
+                    if app.settings.lyric_line_font == "user:boxy":
+                        break
+                    await pilot.press("right")
+                seen["label"] = panel._row_text(row)
+                await pilot.press("escape")
+            seen["first" if first else "second"] = app.settings.lyric_line_font
+            seen["drawn"] = text_of(drawn_in(app.settings.lyric_line_font))
+
+    asyncio.run(run(True))
+    asyncio.run(run(False))
+    assert seen["first"] == seen["second"] == "user:boxy"
+    assert "Boxy (yours)" in seen["label"]
+    assert any(ch in seen["drawn"] for ch in BOXES)

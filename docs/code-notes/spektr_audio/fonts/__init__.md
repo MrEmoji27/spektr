@@ -185,3 +185,25 @@ into `user_dir()` (`fonts` beside config.json) is enough.
   The row's note names the folder.
 
 Tests: `tests/test_user_fonts.py`.
+
+## Checked against real files (2026-10-03, the same day)
+
+The user: "check the newly added font feature". Run against a folder of awkward files:
+
+- **A BOM** (Notepad, some editors) made the FIGlet header read as `﻿flf2a`, so the font was
+  called "not a font". `Figlet` decodes `utf-8-sig` now, and strips the BOM before the latin-1
+  fallback too.
+- **Zip-compressed fonts.** The FIGlet format allows a font file to be a zip archive, and font
+  packs ship them that way; they were rejected. `_parse` opens a file that starts `PK`
+  and reads the first file inside, if that is under `USER_MAX_BYTES` (no zip bombs).
+- **Parsed twice.** The scan parsed every file to check it, then `load` parsed it again on use,
+  about 7 ms each. The scan keeps what it parsed (`_PARSED`) and `load` returns it. The scan builds
+  its lists aside and swaps them in at the end, so a reader never sees them half full, and the
+  app runs it in a worker thread at start (`Spektr.on_mount`): three hundred fonts no longer hold
+  up the first frame. `r` still runs it in place, so its report is exact.
+- Fine already: CRLF files, `.FLF` and `.TDF` in capitals, Japanese and accented file names,
+  TOIlet fonts, a font too wide for the window (drawn in pixel letters until the line fits),
+  a changed file (read again on `r`), a deleted one (gone on `r`; until then the parsed font is
+  still in memory and keeps working). Subfolders and other files are ignored.
+- A font that lacks a character the line needs (Elite has no digits) draws that line in pixel
+  letters, exactly as a built-in font does.
