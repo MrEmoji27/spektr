@@ -47,6 +47,9 @@ SELF_ANIMATING = {
     # (and Tetris Wide: with no tempo its four boards play on their own
     # timer, staggered, so one of them drops a piece inside the test)
     "JP Panel", "JP Tracker", "JP Stack", "Locket Beat", "Tetris Wide",
+    # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
+    # time since the last hit, so the grid moves while the level holds still)
+    "JP LED Wall",
     # the wild family: currents that keep running, storms that keep
     # spinning, lightning that keeps jumping
     "Riptide", "Twin Storms", "Arc Storm",

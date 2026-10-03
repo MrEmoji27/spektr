@@ -99,3 +99,4 @@ where the note sat when it was moved.
 | [`spektr_audio/romanise.py`](spektr_audio/romanise.md) | new |
 | [`spektr_audio/modes/lyric_line.py`](spektr_audio/modes/lyric_line.md) | new |
 | [`spektr_audio/fonts/__init__.py`](spektr_audio/fonts/__init__.md) | new |
+| [`spektr_audio/modes/led_wall.py`](spektr_audio/modes/led_wall.md) | new |

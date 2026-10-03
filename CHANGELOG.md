@@ -66,6 +66,18 @@ to say what is playing, which is Windows and Linux. Answers are kept in memory f
 the session only, so a song is not looked up twice while spektr runs, and nothing
 about the songs you played is left on disk when it quits. Desktop only for now.
 
+**JP LED Wall.** A DJ controller's pad grid, after a Launchpad: eight rows of square
+pads with dark gaps between them, as many columns as fit (up to sixteen), unlit pads
+showing faintly the way real pads do. Every pad is lit from the beat clock, so the whole
+grid moves together, in step, sixteenth by sixteenth, and always in a clean shape: a
+square ring opening out, a frame closing in, a diamond, a cross, an X, a wipe, a riser,
+a checker. Each bar plays the next shape; a snare stamps a cross, hats tick the border,
+and the first beat of a bar in a peak strobes the whole grid for a sixteenth. Under it
+all, a level meter per column in the theme's cool colours, so the shapes, in its hot
+colours, always stand out. The wall follows the song: calm, build (a riser climbs and the
+shapes double their speed), groove, peak and break (only the frame, breathing). Two
+earlier walls were built and withheld; this one replaces them. Desktop only.
+
 **Lyric Line.** A second lyrics mode, and nothing like the first. It shows only the line
 being sung, and draws it as big as the screen allows. The line rises into place when it
 changes, lights up as it is sung, swells on the beat and dims when the music pauses. Same

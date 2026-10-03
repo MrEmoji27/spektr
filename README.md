@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-74-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-75-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-55-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Seventy-four render modes. Fifty-five themes. 60 fps, or your display's.**
+**Seventy-five render modes. Fifty-five themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. See [spektr on Android](#spektr-on-android).
@@ -118,43 +118,44 @@ column and then the right.
 
 | | | | |
 |---|---|---|---|
-| **Bars** | the classic, bars with peak markers | **Matrix** | digital rain, falling faster when it's loud |
-| **Bricks** | chunky, no partial cells | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
-| **Columns** | gapless, interpolated across the full width | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
-| **Ladder** | segmented LED stack | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
-| **Mirror** | grows out from the centre line | **Spectro** | scrolling waterfall, frequency up, time across |
-| **Readout** | scrolling numeric ticker, band levels as plain digits | **Plasma** | solid colour field, warped by the spectrum |
-| **Stereo** | per-band L/R meters, mirrored from centre | **Chladni** | vibrating-plate figure that snaps between real resonances |
-| **Wave** | smoothed waveform | **Chladni Flow** | the same plate, melting continuously from one figure to the next |
-| **Scope** | trigger-synced oscilloscope, the trace holds still | **Chladni Extreme** | the plate driven past its modes, morphs and escalates |
-| **ECG** | scrolling trace, like a heart monitor | **VFD** | vacuum-fluorescent bargraph with phosphor afterglow |
-| **Strings** | plucked strings, bowed by their own band | **Needle** | analogue VU, one sweeping needle, one red zone |
-| **Helix** | two strands rotating, split by true L/R phase | **VU** | big L/R LED meters with peak hold |
-| **Gonio** | stereo phase scope with a phosphor trail | **Kaleidoscope** | radial mirror symmetry, the wedge count follows the spectrum |
-| **Scatter** | density sparkle, thicker where it's loud | **Dither** | the spectrum printed as a newspaper halftone |
-| **Flame** | fire, licking upward from each band | **Dither Storm** | the same crosshatch, but moving, each band drives its own wave, and beats throw rings through it |
-| **Pulse** | radial pulse with shockwaves | **Dither Storm Extreme** | Dither Storm with nothing holding it back, hits pile up and a dense passage blows the field to white |
-| **Arcs** | hollow rings, one per band, pushed out by level | **Valentine** | a heart that beats with the track, trailing smaller ones upward |
-| **Bubbles** | bubbles from the low end, popping at the top | **Locket** | an outlined heart, pulsing rings of hearts outward on the beat |
-| **Radial** | the spectrum wrapped into a circle | **Locket Beat** | the locket heart, sending out a steady stream of rings, bright on every beat |
-| **Sonar** | one sweep, not the whole spectrum, returns fade like a scope | **Maelstrom** | a real fluid sim, stirred by the music |
-| **Orbit** | bodies on real elliptical orbits; loud bands swing out | **Vinyl** | a record whose grooves light up as a radial spectrum |
-| **Fireworks** | beat-triggered launches, bursts, and fall | **Rain** | rain on the glass, falling harder when it's loud |
-| **Dune** | sand piles up by band, avalanching past a threshold | **Snow** | snowfall in three planes, gusting and lying in drifts |
-| **Murmuration** | a flock wheeling and scattering with the beat | **Ember** | a coal bed burning by band, sparks off the hot spots |
-| **Retro** | sunset grid, with the spectrum as the horizon | **Swell** | an open sea, bass drives the swell, hits land ripples |
-| **Auroras** | a light ribbon whose lower rim rides the spectrum | **Shooting Star** | a night sky, with meteors thrown from a drifting radiant on the beat |
-| **Keys** | a lit keyboard; struck bands scroll away as notes | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
-| **Tunnel** | flying down a pipe, ribbed by the beat | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
-| **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
-| **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
-| **Riptide** | two currents of wave lines sweeping across each other, sparking where they cross, bent by every hit | **JP Drift** | the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts |
-| **Twin Storms** | two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
-| **Arc Storm** | lightning across the screen, an arc per slice of the spectrum, forking on every hit | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
-| **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
+| **Bars** | the classic, bars with peak markers | **Boot** | an old PC waking up, BIOS POST, a boot log, a blinking cursor |
+| **Bricks** | chunky, no partial cells | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
+| **Columns** | gapless, interpolated across the full width | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
+| **Ladder** | segmented LED stack | **Spectro** | scrolling waterfall, frequency up, time across |
+| **Mirror** | grows out from the centre line | **Plasma** | solid colour field, warped by the spectrum |
+| **Readout** | scrolling numeric ticker, band levels as plain digits | **Chladni** | vibrating-plate figure that snaps between real resonances |
+| **Stereo** | per-band L/R meters, mirrored from centre | **Chladni Flow** | the same plate, melting continuously from one figure to the next |
+| **Wave** | smoothed waveform | **Chladni Extreme** | the plate driven past its modes, morphs and escalates |
+| **Scope** | trigger-synced oscilloscope, the trace holds still | **VFD** | vacuum-fluorescent bargraph with phosphor afterglow |
+| **ECG** | scrolling trace, like a heart monitor | **Needle** | analogue VU, one sweeping needle, one red zone |
+| **Strings** | plucked strings, bowed by their own band | **VU** | big L/R LED meters with peak hold |
+| **Helix** | two strands rotating, split by true L/R phase | **Kaleidoscope** | radial mirror symmetry, the wedge count follows the spectrum |
+| **Gonio** | stereo phase scope with a phosphor trail | **Dither** | the spectrum printed as a newspaper halftone |
+| **Scatter** | density sparkle, thicker where it's loud | **Dither Storm** | the same crosshatch, but moving, each band drives its own wave, and beats throw rings through it |
+| **Flame** | fire, licking upward from each band | **Dither Storm Extreme** | Dither Storm with nothing holding it back, hits pile up and a dense passage blows the field to white |
+| **Pulse** | radial pulse with shockwaves | **Valentine** | a heart that beats with the track, trailing smaller ones upward |
+| **Arcs** | hollow rings, one per band, pushed out by level | **Locket** | an outlined heart, pulsing rings of hearts outward on the beat |
+| **Bubbles** | bubbles from the low end, popping at the top | **Locket Beat** | the locket heart, sending out a steady stream of rings, bright on every beat |
+| **Radial** | the spectrum wrapped into a circle | **Maelstrom** | a real fluid sim, stirred by the music |
+| **Sonar** | one sweep, not the whole spectrum, returns fade like a scope | **Vinyl** | a record whose grooves light up as a radial spectrum |
+| **Orbit** | bodies on real elliptical orbits; loud bands swing out | **Rain** | rain on the glass, falling harder when it's loud |
+| **Fireworks** | beat-triggered launches, bursts, and fall | **Snow** | snowfall in three planes, gusting and lying in drifts |
+| **Dune** | sand piles up by band, avalanching past a threshold | **Ember** | a coal bed burning by band, sparks off the hot spots |
+| **Murmuration** | a flock wheeling and scattering with the beat | **Swell** | an open sea, bass drives the swell, hits land ripples |
+| **Retro** | sunset grid, with the spectrum as the horizon | **Shooting Star** | a night sky, with meteors thrown from a drifting radiant on the beat |
+| **Auroras** | a light ribbon whose lower rim rides the spectrum | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
+| **Keys** | a lit keyboard; struck bands scroll away as notes | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
+| **Tunnel** | flying down a pipe, ribbed by the beat | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
+| **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
+| **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **JP Drift** | the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts |
+| **Riptide** | two currents of wave lines sweeping across each other, sparking where they cross, bent by every hit | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
+| **Twin Storms** | two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
+| **Arc Storm** | lightning across the screen, an arc per slice of the spectrum, forking on every hit | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
+| **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
 | **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
 | **Tetris Wide** | four Tetris boards side by side, each its own game, landing on different parts of the beat | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
+| **Matrix** | digital rain, falling faster when it's loud |  |  |
 
 The eight **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,
@@ -164,9 +165,12 @@ in from the top to build each bar. They
 light in three colour zones, low, middle and top, the way car stereo meters are
 printed.
 
-The other four are music machines the song plays. **JP Sequencer** is a pad grid
+The other five are music machines the song plays. **JP Sequencer** is a pad grid
 where each drum draws its own light show: a kick rings out from the centre, a
-snare throws a cross, a hat blinks a few pads. **JP Chords** names the chord it
+snare throws a cross, a hat blinks a few pads. **JP LED Wall** is a DJ controller's
+pad grid, like a Launchpad: eight rows of square pads that light together, in step,
+in whole-grid shapes (rings out, frames in, a cross, an X, wipes, a checker), over a
+level meter, and the shapes change with the part of the song. **JP Chords** names the chord it
 hears on a synth's display. **JP Panel** lights a drum machine's pads where each
 drum lands, and **JP Tracker** scrolls the notes and drums past like a tracker.
 They read the drums, the bar and the harmony the analyser now hears, and when

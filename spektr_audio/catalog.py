@@ -85,6 +85,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('JP Stack', 'jp', 'the meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris', False, 'jp'),
     ('JP Pulse', 'jp', 'the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat', False, 'jp'),
     ('JP Sequencer', 'jp', 'a grid of light-up pads: every drum plays its own light show across it', False, 'jp_music'),
+    ('JP LED Wall', 'jp', 'a DJ pad grid: every pad lit in step with the beat, in whole-grid shapes that change with the song', False, 'led_wall'),
     ('JP Chords', 'jp', "a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it", False, 'jp_music'),
     ('JP Panel', 'jp', "a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on", False, 'jp_music'),
     ('JP Tracker', 'jp', 'the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked', False, 'jp_music'),

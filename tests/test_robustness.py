@@ -211,10 +211,8 @@ MODES = ["Tetris", "Tetris Wide", "JP Stack", "JP LED Wall", "JP Sequencer", "Ly
 
 
 def _fn(name):
-    """A registered mode's function; the withheld LED Wall is called directly."""
-    from spektr_audio.modes import jp_music
-
-    return jp_music.jp_led_wall if name == "JP LED Wall" else M.get(name).fn
+    """A registered mode's function."""
+    return M.get(name).fn
 
 
 def _view(rng):

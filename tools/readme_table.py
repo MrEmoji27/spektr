@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 NEW = {
     "Lyrics": "the song's words as they are sung, looked up by title and artist",
     "Lyric Line": "only the line being sung, as big as fits, in a font you pick, lit as it is sung",
+    "JP LED Wall": "a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes",
 }
 
 HEAD = "| | | | |\n|---|---|---|---|\n"
