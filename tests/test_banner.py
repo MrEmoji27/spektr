@@ -232,7 +232,7 @@ def test_every_notify_becomes_a_banner_and_a_newer_one_of_the_same_kind_replaces
 
     asyncio.run(run())
     assert seen["count"] == 1 and seen["text"] == "mode — Scope"
-    assert seen["direct"] is False                           # the direct writer waits while a banner is up
+    assert seen["direct"] is True                            # a settled banner: the direct writer goes round it
 
 
 def test_a_banner_slides_in_counts_down_and_slides_out(tmp_path):

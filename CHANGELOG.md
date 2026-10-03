@@ -215,6 +215,12 @@ instead. `docs/debugging.md` has a new **Installing** section: every way we know
 the install can fail (locked PCs, blocked networks, old Python, pip refusing,
 the Linux binary, PATH), each with the words you see and what to do.
 
+**Banners cost a third of what they did.** With a banner up, spektr used to hand the whole
+screen to Textual every frame, which tripled its CPU (12% of a core to about 40%). Now it keeps
+drawing the picture itself and leaves only the banner's own cells to Textual: about 14% with a
+banner up. Plain cards (warnings, errors, the minimal style) redraw only when something on them
+changes.
+
 **Faster.** Busy, colourful frames are written about 2.5 times faster, through
 an optional C extension; without it spektr uses its Python writer, as before.
 

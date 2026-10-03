@@ -45,6 +45,26 @@ def _pack(codes, cidx, bidx, palette, clear):
     return (cidx * base + bidx).astype(np.int32, copy=False), base, True, codes
 
 
+def _runs_around(k, ins, w: int):
+    """Runs of one colour inside ``ins`` only, so a run never crosses cells it must leave alone.
+
+    Returns row index, start, end and whether the cursor has to move to the run.
+    """
+    bound = np.zeros(k.shape, dtype=bool)
+    bound[:, 0] = True
+    bound[:, 1:] = (k[:, 1:] != k[:, :-1]) | (ins[:, 1:] != ins[:, :-1])
+    ri, ci = np.nonzero(bound)
+    ends = np.full(ci.shape, w, dtype=ci.dtype)
+    if ci.size > 1:
+        same = ri[1:] == ri[:-1]
+        ends[:-1] = np.where(same, ci[1:], w)
+    keep = ins[ri, ci]
+    ri, ci, ends = ri[keep], ci[keep], ends[keep]
+    opens = np.ones(ri.size, dtype=bool)
+    opens[1:] = (ri[1:] != ri[:-1]) | (ci[1:] != ends[:-1])
+    return ri, ci, ends, opens
+
+
 class Screen:
     """One widget's worth of cells, diffed frame to frame."""
 
@@ -64,14 +84,27 @@ class Screen:
             self.forget()
         self.cols, self.rows, self.x, self.y = cols, rows, x, y
 
+    def forget_spans(self, spans) -> None:
+        """Textual painted these ``(y, x1, x2)`` screen spans: draw just those cells again next frame."""
+        keys = self._keys
+        if keys is None:
+            return
+        rows, cols = keys.shape
+        for y, x1, x2 in spans:
+            ly = y - self.y
+            if 0 <= ly < rows:
+                lo, hi = max(0, x1 - self.x), min(cols, x2 + 1 - self.x)
+                if hi > lo:
+                    keys[ly, lo:hi] = -2
+
     def forget(self) -> None:
         """Draw everything next frame."""
         self._keys = None
         self._sgr.clear()
         self._bg = UNSET
 
-    def frame(self, codes, cidx, bidx, palette, clear=None) -> str:
-        """The escapes for this frame: only what changed, positioned."""
+    def frame(self, codes, cidx, bidx, palette, clear=None, skip=None) -> str:
+        """The escapes for this frame: only what changed, positioned, never into ``skip`` cells."""
         codes = np.asarray(codes)
         h, w = codes.shape
         if h == 0 or w == 0:
@@ -89,13 +122,21 @@ class Screen:
             self.forget()
             return ""
         cells = key.astype(np.int64) * GLYPH + glyphs
-        prev, self._keys = self._keys, cells
+        if skip is not None and (skip.shape != cells.shape or not skip.any()):
+            skip = None
+        prev, self._keys = self._keys, cells if skip is None else np.where(skip, -1, cells)
         if prev is None or prev.shape != cells.shape:
-            ys = np.arange(h)
-            first = np.zeros(h, dtype=np.intp)
-            last = np.full(h, w, dtype=np.intp)
+            if skip is None:
+                ys = np.arange(h)
+                first = np.zeros(h, dtype=np.intp)
+                last = np.full(h, w, dtype=np.intp)
+            else:
+                changed = ~skip
         else:
             changed = cells != prev
+            if skip is not None:
+                changed &= ~skip
+        if skip is not None or (prev is not None and prev.shape == cells.shape):
             ys = np.flatnonzero(changed.any(axis=1))
             if ys.size == 0:
                 return ""
@@ -106,19 +147,21 @@ class Screen:
         k = key[ys]
         cols = np.arange(w)
         inside = (cols[None, :] >= first[:, None]) & (cols[None, :] < last[:, None])
-        starts = np.zeros(k.shape, dtype=bool)
-        starts[:, 1:] = k[:, 1:] != k[:, :-1]
-        starts[np.arange(ys.size), first] = True
-        ri, ci = np.nonzero(starts & inside)
-        ends = np.empty_like(ci)
-        ends[:-1] = ci[1:]
-        row_end = np.ones(ri.size, dtype=bool)
-        row_end[:-1] = ri[1:] != ri[:-1]
-        ends[row_end] = last[ri[row_end]]
+        if skip is None:
+            starts = np.zeros(k.shape, dtype=bool)
+            starts[:, 1:] = k[:, 1:] != k[:, :-1]
+            starts[np.arange(ys.size), first] = True
+            ri, ci = np.nonzero(starts & inside)
+            ends = np.empty_like(ci)
+            ends[:-1] = ci[1:]
+            row_end = np.ones(ri.size, dtype=bool)
+            row_end[:-1] = ri[1:] != ri[:-1]
+            ends[row_end] = last[ri[row_end]]
+            opens = np.ones(ri.size, dtype=bool)
+            opens[1:] = ri[1:] != ri[:-1]
+        else:
+            ri, ci, ends, opens = _runs_around(k, inside & ~skip[ys], w)
         vals = k[ri, ci]
-
-        opens = np.ones(ri.size, dtype=bool)
-        opens[1:] = ri[1:] != ri[:-1]
         oy, ox = self.y + 1, self.x + 1
         if _assemble is not None:
             uniq, inv = np.unique(vals, return_inverse=True)

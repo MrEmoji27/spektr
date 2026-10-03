@@ -214,3 +214,9 @@ kinda messy". Three things were wrong in it.
   title and the shake carry the style.
 - **Two rules.** `compose` put a dim `───` line above the hint, right over the countdown bar.
   The hint is now set apart by a blank line; the countdown is the only rule.
+
+## Fewer redraws for plain cards (2026-10-03)
+
+A card with no picture (a warning, an error, the minimal style, barebones) changes only while
+its text types in and when its countdown line loses a cell. `_tick` now refreshes it only then,
+instead of 20 times a second. Postcards still redraw every tick: their picture moves.

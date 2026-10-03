@@ -237,6 +237,10 @@ first. Turn it off in settings (**check on start**) or skip it once with
 
 ### Faster and lighter
 
+A banner on screen used to triple spektr's CPU, because the whole screen was redrawn the
+slow way while it was up. Now only the banner is; the picture around it is drawn as fast as
+ever. With a banner showing, Bars at 160x45 costs about 14% of a processor core instead of 38%.
+
 Busy, colourful frames are written about 2.5 times faster, through an optional
 C extension. Without it, spektr uses its Python writer, as before.
 

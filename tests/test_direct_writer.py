@@ -277,3 +277,69 @@ def test_the_direct_writer_puts_every_row_where_textual_would(tmp_path):
     codes, top = seen["codes"], seen["top"]
     assert top >= 1 and codes.shape[0] == seen["rows"]          # the header row is left out
     assert codes[0, 0] == 0x41 + top                             # and frame row ``top`` goes there
+
+
+def _written(text: str, cols: int, rows: int) -> set:
+    """Every cell the escapes put a character into."""
+    grid = _cells_of_ansi(text, cols, rows)
+    return {(y, x) for y in range(rows) for x in range(cols) if grid[y][x] is not None}
+
+
+@pytest.mark.parametrize("accel", [True, False])
+def test_the_writer_never_touches_the_cells_a_banner_covers(accel, monkeypatch):
+    if not accel:
+        monkeypatch.setattr(direct, "_assemble", None)
+    w, h = 60, 20
+    palette = Palette(BUILTIN["gruvbox"])
+    codes, cidx = _frame("Plasma", w, h)[:2]
+    skip = np.zeros((h, w), dtype=bool)
+    skip[10:18, 30:56] = True                                   # a banner, bottom right
+    screen = direct.Screen(w, h)
+    first = _written(screen.frame(codes, cidx, None, palette, None, skip), w, h)
+    assert not any(skip[y, x] for y, x in first)
+    assert first == {(y, x) for y in range(h) for x in range(w) if not skip[y, x]}
+    grid = _cells_of_ansi(screen.frame(codes, cidx, None, palette, None, None), w, h)
+    back = {(y, x) for y in range(h) for x in range(w) if grid[y][x] is not None}
+    assert back == {(y, x) for y in range(h) for x in range(w) if skip[y, x]}   # the banner left: drawn
+
+
+def test_after_textual_paints_a_few_cells_only_those_are_drawn_again():
+    w, h = 40, 10
+    palette = Palette(BUILTIN["gruvbox"])
+    codes, cidx = _frame("Bars", w, h)[:2]
+    screen = direct.Screen(w, h, x=0, y=1)
+    screen.frame(codes, cidx, None, palette)
+    screen.forget_spans([(3, 5, 9)])                            # screen row 3 is our row 2
+    again = _written(screen.frame(codes, cidx, None, palette), w, h)
+    assert again == {(3, x) for x in range(5, 10)}            # screen row 3, nothing else
+
+
+def test_a_settled_banner_keeps_the_direct_writer_on_and_a_moving_one_does_not(tmp_path):
+    import asyncio
+
+    from spektr_audio import config
+    from spektr_audio.app import Spektr
+    from spektr_audio.ui import banner
+
+    seen = {}
+
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(fps=30, splash=False), config_dir=tmp_path)
+        app.action_show_status = lambda: None
+        async with app.run_test(size=(120, 36)) as pilot:
+            await pilot.pause(0.3)
+            app.notify("[b]source[/b]  x", title="listening", timeout=30)
+            await pilot.pause(0.05)
+            seen["moving"] = app.banners_moving
+            await pilot.pause(1.0)
+            seen["settled"] = app.banners_moving
+            card = next(iter(app.query(banner.Banner)))
+            viz = app.viz
+            region = viz._direct_region()
+            skip = viz._skip(region)
+            seen["skip"] = int(skip.sum()) if skip is not None else 0
+            seen["area"] = card.region.width * card.region.height
+
+    asyncio.run(run())
+    assert seen["moving"] and not seen["settled"]
+    assert seen["skip"] == seen["area"]

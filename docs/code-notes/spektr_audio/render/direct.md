@@ -105,3 +105,23 @@ The palette hands its foreground styles the theme's own background, so
 that a cell which names no colour still lands on the theme rather than
 on whatever the terminal is set to. With a transparent theme it names
 none, and then so does this.
+
+## Going round a banner (2026-10-03)
+
+Measured: a banner on screen tripled the app's CPU (Bars at 160x45, 12% of a core to 38%;
+Plasma 11% to 42%), and the banner's own picture was not the reason: the minimal style, with
+no picture, cost 37%. While any banner was up the direct writer stood down and Textual's
+compositor redrew every line of the screen every frame (`_render_chops`, about 7 ms a frame).
+
+Now the writer keeps going and leaves the banners' cells alone.
+
+- `frame(..., skip=mask)`: cells under `skip` are never written. Their keys are stored as -1,
+  which matches no real cell, so the frame after the banner leaves draws them again. With a
+  mask the runs come from `_runs_around`, which cuts a run at every edge of the free cells and
+  moves the cursor across a gap; without one, the old run builder runs unchanged, byte for byte.
+- `forget_spans(spans)`: Textual's partial updates (`ChopsUpdate`) say which `(y, x1, x2)`
+  spans they painted. Only those cells are drawn again next frame, not the whole screen. A full
+  update (`LayoutUpdate`, or anything without spans) still forgets everything.
+
+After: Bars with a banner 14%, Plasma with a postcard 24% (its live mini view is the rest),
+Plasma with a minimal banner 18%. Tests: `test_direct_writer.py`, the three at the end.

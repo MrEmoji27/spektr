@@ -837,3 +837,12 @@ row `i` on row `i`, and the picture jumped up a row: the Tetris floor "lifted of
 Now the frame is cut to the free rows (`rows = slice(top, top + region.height)`), the same
 for `cidx`, `bidx` and `clear`, so both painters agree. Test:
 `test_direct_writer.py::test_the_direct_writer_puts_every_row_where_textual_would`.
+
+## The direct writer goes round banners (2026-10-03)
+
+`_painting_directly` no longer stands down for `app.banners_up`, only for `app.banners_moving`:
+a banner sliding in or out, shaking, or not fully opaque, when Textual has to blend it over the
+picture. A settled banner is just a rectangle: `_skip(region)` turns `app.banner_regions()` into
+a mask of the direct region and `_paint` passes it to `Screen.frame`. `note_textual_paint(update)`
+forgets only the spans a partial Textual update painted (see `render/direct.md`, "Going round a
+banner").

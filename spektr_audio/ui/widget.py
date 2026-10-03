@@ -1101,7 +1101,7 @@ class AudioVisualizer(Widget):
             and not getattr(driver, "is_inline", False)
             and getattr(app, "_overlay", None) is None
             and not getattr(app, "_notifications", None)
-            and not getattr(app, "banners_up", False)
+            and not getattr(app, "banners_moving", False)
             and not getattr(app, "splash_up", False)
             and not self.palette.transparent
         )
@@ -1127,7 +1127,7 @@ class AudioVisualizer(Widget):
         codes, cidx = codes[rows], cidx[rows]
         bidx = None if bidx is None else bidx[rows]
         clear = None if clear is None else clear[rows]
-        frame = self._screen.frame(codes, cidx, bidx, self.palette, clear)
+        frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, self._skip(region))
         self._note_build(started)
         self._painted_nothing = not frame
         if not frame:
@@ -1144,9 +1144,27 @@ class AudioVisualizer(Widget):
                 end()
         app._driver.flush()
 
-    def note_textual_paint(self) -> None:
-        """Textual has painted over the whole screen; forget ours."""
-        self._screen.forget()
+    def _skip(self, region):
+        """The cells banners cover, which the direct writer leaves to Textual."""
+        regions = getattr(self.app, "banner_regions", None)
+        boxes = regions() if regions is not None else []
+        if not boxes:
+            return None
+        skip = np.zeros((region.height, region.width), dtype=bool)
+        for box in boxes:
+            y0, y1 = max(box.y, region.y), min(box.y + box.height, region.y + region.height)
+            x0, x1 = max(box.x, region.x), min(box.x + box.width, region.x + region.width)
+            if y1 > y0 and x1 > x0:
+                skip[y0 - region.y:y1 - region.y, x0 - region.x:x1 - region.x] = True
+        return skip
+
+    def note_textual_paint(self, update=None) -> None:
+        """Textual has painted: forget the cells it painted, or all of ours when it painted the lot."""
+        spans = getattr(update, "spans", None)
+        if spans is not None and getattr(update, "chops", None) is not None:
+            self._screen.forget_spans(spans)
+        else:
+            self._screen.forget()
 
     def _invalidate(self) -> None:
         """Both painters' caches: the strips Textual holds, and our cells."""
