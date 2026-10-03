@@ -187,25 +187,6 @@ class Spektr(App):
     Picker #hint, SettingsPanel #hint, NamePrompt #hint, HelpPanel #hint {
         color: $text-muted;
     }
-    /* Banners are Textual toasts. Same surface, same left bar, same bold title
-       and muted body as the panels; the bar keeps its severity colour. A little
-       wider and roomier than a panel row, since a banner is read at a glance, and it
-       gives way on a narrow terminal. Animated slide-in entrance. */
-    Toast {
-        width: 54;
-        max-width: 90%;
-        margin-top: 1;
-        padding: 1 2;
-        background: $surface;
-        color: $text-muted;
-        transition: opacity 400ms in_out_cubic;
-    }
-    Toast.-information { border-left: tall $accent; }
-    Toast.-warning { border-left: tall $warning; }
-    Toast.-error { border-left: tall $error; }
-    Toast.-information .toast--title { color: $accent; text-style: bold; }
-    Toast.-warning .toast--title { color: $text-warning; text-style: bold; }
-    Toast.-error .toast--title { color: $text-error; text-style: bold; }
     """
 
     TITLE = "spektr"
@@ -245,6 +226,8 @@ class Spektr(App):
         startup_notes: list[str] | None = None,
     ):
         super().__init__()
+        self._banners: banner.BannerRack | None = None
+        self._early_notices: list[banner.Notice] = []
         self._startup_notes = startup_notes or []
         self._device = device
         self._allow_mic = allow_mic
@@ -283,7 +266,29 @@ class Spektr(App):
     def viz(self) -> AudioVisualizer:
         return self.query_one(AudioVisualizer)
 
+    def notify(self, message: str, *, title: str = "", severity: str = "information",
+               timeout: float | None = None, markup: bool = True) -> None:
+        """Every notice goes to spektr's own banners, not Textual's toasts."""
+        self.post_message(banner.Notice(str(message), title, severity, timeout, markup))
+
+    def on_notice(self, notice: banner.Notice) -> None:
+        rack = getattr(self, "_banners", None)
+        if rack is None:
+            self._early_notices.append(notice)
+        else:
+            rack.raise_notice(notice)
+
+    @property
+    def banners_up(self) -> bool:
+        rack = getattr(self, "_banners", None)
+        return rack is not None and rack.showing
+
     def on_mount(self) -> None:
+        self._banners = banner.BannerRack(id="banners")
+        self.screen.mount(self._banners)
+        for notice in self._early_notices:
+            self._banners.raise_notice(notice)
+        self._early_notices.clear()
         self._ask_for_synchronized_output()
         if not self.settings.chrome:
             self._set_chrome(False)
