@@ -41,7 +41,7 @@ def test_square_brackets_in_text_cannot_become_markup():
 def test_a_hint_is_dim_and_set_apart():
     out = banner.compose([("a", "b")], hint="spektr --doctor", width=40)
     assert out.endswith("[dim]spektr --doctor[/dim]")
-    assert "─" in out  # divider line separates hint from main content
+    assert "\n\n[dim]spektr --doctor" in out and "─" not in out   # a blank line sets it apart, no rule
 
 
 def test_startup_notes_split_at_the_first_colon_only():
@@ -696,3 +696,43 @@ def test_the_banner_style_setting_picks_the_picture(tmp_path, style):
 
 def test_a_junk_banner_style_falls_back_to_postcard():
     assert config.Settings(banner_style="huge").clamp().banner_style == "postcard"
+
+
+def test_a_warning_or_an_error_is_a_letter_not_a_postcard(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _bare_app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.set_mode("Plasma")
+            banner.show(app, "song titles", [("system", "Windows is not answering")],
+                        hint="spektr --doctor", severity="warning", timeout=30)
+            await pilot.pause(0.6)
+            card = next(b for b in _banners(app) if b.heading == "song titles")
+            seen["lines"] = [r.plain for r in card.render().renderables]
+
+    asyncio.run(run())
+    body, bar = seen["lines"]
+    assert "Windows is not answering" in body and "spektr --doctor" in body
+    assert set(bar) <= set("━─")
+
+
+def test_a_mode_that_draws_nothing_small_gets_its_name_instead(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _bare_app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.set_mode("Tetris Wide")
+            await pilot.pause(0.1)
+            seen["mini"] = app.viz.mini_frame(50, 5)
+            app.notify("[b]source[/b]  x", title="listening", timeout=30)
+            await pilot.pause(0.6)
+            card = next(b for b in _banners(app) if b.heading == "listening")
+            lines = [r.plain for r in card.render().renderables]
+            seen["picture"] = "".join(lines[:-2]).strip()
+
+    asyncio.run(run())
+    assert seen["mini"] is None and seen["picture"]

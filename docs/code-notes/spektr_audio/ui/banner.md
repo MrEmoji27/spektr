@@ -196,3 +196,21 @@ blank mode (`off` group) gets no picture at all.
 
 `Banner._style()` reads it on every frame, so a change shows on the cards already up.
 Barebones still wins: plainer than `minimal`, with no motion either.
+
+## Letters, not postcards (2026-10-03, after a screenshot)
+
+The user sent a screenshot of the "song titles" warning over Tetris Wide: "the error banner is
+kinda messy". Three things were wrong in it.
+
+- **An empty picture.** Tetris Wide cannot draw at 50 x 5 and returns a blank frame, not an
+  error, so `mini_frame` handed back four rows of spaces and the card had a hole. `mini_frame`
+  now returns None for a frame that is only blanks (`_BLANKS`: space and the empty braille
+  cell), and the card shows the name card instead. A mode that is blank in silence (Bars with
+  nothing playing) gets its name until it draws something.
+- **Too much stacked up.** Picture, words, a rule, the hint, the countdown bar, the mode tag:
+  six layers for one message. A warning or an error is there to be read, so only
+  `information` notes are postcards now (`Banner._pictured`). Warnings and errors have no
+  picture, no beat pulse on the border and no `mode · theme` tag; the frame colour, the
+  title and the shake carry the style.
+- **Two rules.** `compose` put a dim `───` line above the hint, right over the countdown bar.
+  The hint is now set apart by a blank line; the countdown is the only rule.

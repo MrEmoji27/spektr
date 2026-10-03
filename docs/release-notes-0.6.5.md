@@ -179,7 +179,8 @@ Wall lights pads around it.
 
 Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
 name), **name** (always the animated name) or **minimal** (no picture at all, just the
-framed words and the countdown).
+framed words and the countdown). Warnings and errors never carry a picture: they are there
+to be read, so they come as plain framed letters in the warning or error colour.
 
 For a plain app, turn on **barebones** in settings: banners become still cards with no
 mini view, a mode change cuts instead of morphing, and the lyric modes put a new line in

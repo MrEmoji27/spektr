@@ -52,7 +52,7 @@ def compose(pairs: list[tuple[str, str]], hint: str = "", width: int = BODY) -> 
         lines = [w for part in hint.split("\n")
                  for w in textwrap.wrap(part, width, break_long_words=True)]
         hint_text = "\n".join(f"[dim]{_safe(line)}[/dim]" for line in lines)
-        text += f"\n[dim]{'─' * min(width, 50)}[/dim]\n{hint_text}"
+        text += f"\n\n{hint_text}"
     return text
 
 
@@ -261,6 +261,10 @@ class Banner(Widget):
     def _style(self) -> str:
         return getattr(getattr(self.app, "settings", None), "banner_style", "postcard")
 
+    def _pictured(self) -> bool:
+        """Only plain notes are postcards; a warning or an error is there to be read."""
+        return self.severity == "information" and self._style() != "minimal" and not self._bare()
+
     def on_mount(self) -> None:
         self.arrived = time.monotonic()
         self._dress()
@@ -314,7 +318,7 @@ class Banner(Widget):
             self.styles.border = ("round", mix(self._edge, self._ink, 0.45 * beat / BEAT_STEPS))
         viz = getattr(self.app, "viz", None)
         feed_theme = getattr(getattr(viz, "palette", None), "name", "")
-        tag = f"{getattr(viz, 'mode_name', '')} · {feed_theme}" if viz is not None else ""
+        tag = f"{getattr(viz, 'mode_name', '')} · {feed_theme}" if viz is not None and self._pictured() else ""
         if self.border_subtitle != tag:
             self.border_subtitle = tag
 
@@ -345,7 +349,7 @@ class Banner(Widget):
                 self.refresh()
             return
         feed = self._feed()
-        self._dress(feed[4] if feed and self._style() != "minimal" else 0.0)
+        self._dress(feed[4] if feed and self._pictured() else 0.0)
         self.refresh()
 
     def dismiss(self) -> None:
@@ -378,7 +382,7 @@ class Banner(Widget):
         lines = []
         viz = getattr(self.app, "viz", None)
         style = self._style()
-        bare = self._bare() or style == "minimal"
+        bare = not self._pictured()
         live = feed and not bare and style == "postcard" and hasattr(viz, "mini_frame")
         mini = viz.mini_frame(width, self._picture_rows()) if live else None
         if mini:

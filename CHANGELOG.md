@@ -177,7 +177,8 @@ follows your terminal app's theme.
 small), **name** (the mode's name, animated, never the live mode) or **minimal** (no picture,
 just the framed words and the countdown). When a mode cannot draw small, a postcard shows its
 name instead, in a block font, and every one of the 88 modes moves its own way: Maelstrom
-whirls, Snow snows, Tetris drops its letters in, ECG gets a heartbeat line.
+whirls, Snow snows, Tetris drops its letters in, ECG gets a heartbeat line. Warnings and
+errors are plain framed letters with no picture, so they read cleanly.
 
 **A startup screen.** spektr's name in a big block font, built in and then filled by the
 music, with the audio device under it, for about a second while the audio opens. It goes as
