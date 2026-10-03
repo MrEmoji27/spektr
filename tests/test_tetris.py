@@ -127,7 +127,7 @@ def test_a_four_line_clear_sweeps_then_collapses_and_throws_sparks():
     st = _fresh()
     st["board"][16:, :9] = 1
     st["piece"] = {"kind": "I", "turn": 1, "col": 9, "row": 16, "u": 1.0, "d": 1.0, "u_end": 0.5}
-    T._lock(st, GEO, 0.5)
+    T._lock(st, st, GEO, 0.5)
     assert st["clear"] is not None and len(st["clear"]["full"]) == 4
     assert not st["board"].any()
     assert (st["sy"] >= 0).sum() > 20
@@ -157,7 +157,7 @@ def test_a_full_board_drains_then_waits_then_plays_again():
     st["board"][2, 3] = 1
     st["board"][10:, :] = 2
     c = ctx({}, level=0.5, tempo_bpm=120.0, beat_phase=0.1)
-    T._spawn(c, st)
+    T._spawn(c, st, st)
     assert st["over"] is not None and not st["board"].any() and st["piece"] is None
     codes, _ = M.get("Tetris").fn(ctx({("tetris", W, H): st}, level=0.5, tempo_bpm=120.0, beat_phase=0.2))
     assert (codes != T.SPACE).any()

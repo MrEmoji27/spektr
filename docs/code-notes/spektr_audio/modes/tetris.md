@@ -86,12 +86,13 @@ Planning is 1 ms, once a beat.
 
 ## Shared with Tetris Wide
 
-[Tetris Wide](tetris_wide.md) is four of these boards in a row, so this file holds the pieces
-both use. `draw` is the classic mode: it calls `_board_body` (the stack, the ghost and the
-falling piece as text), `_place` (put it on the screen, nudged on a landing), `_meter` (a wall)
-and `_sparks_on`. `draw_bank` calls the same four for each board. `_state(rows, seed, clock)`
-takes a seed and a starting clock so each board is its own game. The classic mode draws exactly
-what it drew before the split: the goldens did not move.
+[Tetris Wide](tetris_wide.md) is one well four boards wide with four players, so this file
+holds the pieces both use, written for any board width (`geo["cols"]`, `board.shape[1]`).
+A player (clock, generator, bag, piece) is kept apart from the board (stack, flashes, sweep,
+sparks): `_timing` moves a player's clock, `_decay` the board's, `_act` locks and spawns. The
+classic mode passes the same dict as both, so it draws exactly what it drew before: the
+goldens did not move. `_score` is now incremental and gives the same numbers as the old one
+(`_score_slow`); see `tetris_wide.md`, "Cost".
 
 ## Not done
 

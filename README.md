@@ -153,7 +153,7 @@ column and then the right.
 | **Arc Storm** | lightning across the screen, an arc per slice of the spectrum, forking on every hit | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
 | **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
 | **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
-| **Tetris Wide** | four Tetris boards side by side, each its own game, landing on different parts of the beat | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
+| **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
 | **Matrix** | digital rain, falling faster when it's loud |  |  |
 
