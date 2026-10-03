@@ -151,8 +151,12 @@ error lands with a shake), the text types itself in, two banners over the same m
 draw their strips differently, the edge pulses on the beat, and a banner shows the time
 it has left as a shrinking line before it slides out and fades. It stays
 4 seconds, 6 for a warning, 10 for an error, never under 3, longer for long text.
-Hover to hold it; click to send it away. Under eco a banner is a plain card: no mini
-view, no motion, no typing, no pulse. Pressing `m` ten times gives one banner that
+Hover to hold it; click to send it away.
+
+**Barebones.** A new setting in `c`, off by default: the plain app. A mode change cuts
+instead of morphing, banners are plain cards (no mini view, no motion, no typing, no
+pulse), and the lyric modes put a new line in place instead of easing it in. It is its
+own switch, apart from eco, so eco's auto easing on battery never takes the extras away. Pressing `m` ten times gives one banner that
 changes, not ten. The structured ones (the startup check, the audio status, a mode
 that stopped) keep the panel layout: a bold title, a tag column with the text hanging
 under it, and a dim line at the end for where to read more.

@@ -349,8 +349,8 @@ class AudioVisualizer(Widget):
         )
 
     def _start_morph(self, source: str, *, quick: bool) -> None:
-        """Begin morphing out of ``source``'s picture into the current mode; eco cuts straight over."""
-        if self.eco_active():
+        """Begin morphing out of ``source``'s picture into the current mode; barebones cuts straight over."""
+        if self.settings.barebones:
             self._dissolve_from = None
             return
         self._dissolve_from = source
@@ -867,7 +867,7 @@ class AudioVisualizer(Widget):
             backdrop=self.settings.lyric_line_backdrop,
             lyric_script=self.settings.lyrics_script,
             lyric_line_font=self.settings.lyric_line_font,
-            eco=self.eco_active(),
+            bare=self.settings.barebones,
         )
 
         self._warmer.claim(name)
@@ -1003,7 +1003,7 @@ class AudioVisualizer(Widget):
         """The current mode drawn small in the current theme, for a banner: strips, or None."""
         name = self.mode_name
         m = mode_registry.get(name)
-        if m is None or m.group == "off" or w < 4 or h < 1 or name in self._mini_skip or self.eco_active():
+        if m is None or m.group == "off" or w < 4 or h < 1 or name in self._mini_skip or self.settings.barebones:
             return None
         key = (self._frame, w, h, name, self.palette.name)
         if self._mini_cache[0] == key:

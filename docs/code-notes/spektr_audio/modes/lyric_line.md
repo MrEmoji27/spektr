@@ -111,6 +111,6 @@ little brighter on the beat and nearer the floor, so they never fight the words.
 | `_BACKDROP_GLYPH`, `_BACKDROP_LOW`, `_BACKDROP_RANGE`, `_BACKDROP_TOP` | the spectrum backdrop: a light shade in the dimmest part of the ramp, so it never fights the words |
 | `_TWINS` | typographic marks that have a plain twin in the pixel font |
 
-## Under eco
+## Barebones
 
-With `ctx.eco`, `age` is taken as `_SETTLED_S`: a new line is simply there, no rise, no fade.
+With `ctx.bare`, `age` is taken as `_SETTLED_S`: a new line is simply there, no rise, no fade.

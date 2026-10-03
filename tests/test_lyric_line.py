@@ -420,10 +420,10 @@ def test_the_widget_hands_the_font_to_the_mode(tmp_path):
     assert "graffiti" in seen and "adome" in seen
 
 
-def test_eco_draws_a_new_line_in_place_with_no_rise():
+def test_barebones_draws_a_new_line_in_place_with_no_rise():
     state: dict = {}
     lines = ["ONE", "TWO"]
-    lyric_line.lyric_line(ctx_for(view(lines, 0), state=state, eco=True))
-    changed = lyric_line.lyric_line(ctx_for(view(lines, 1), state=state, eco=True))
+    lyric_line.lyric_line(ctx_for(view(lines, 0), state=state, bare=True))
+    changed = lyric_line.lyric_line(ctx_for(view(lines, 1), state=state, bare=True))
     settled = settle(view(lines, 1))
     assert np.array_equal(changed[0], settled[0]) and np.array_equal(changed[1], settled[1])

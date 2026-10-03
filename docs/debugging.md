@@ -334,10 +334,10 @@ right now and why.
 - It comes back the same way, one step at a time, after twenty calm seconds. Plugging
   in does not bring it back at once, on purpose.
 
-While eco is in force spektr is also bare: a mode change cuts straight over instead of
-morphing, banners are plain cards (no mini view of the mode, no sliding, shaking or typing
-in, no pulse), and the lyric modes draw a new line in place instead of rising or gliding
-to it. The fonts and the backdrop you chose stay; they cost nothing per frame.
+Eco only changes the frame rate and the bars. To also take away the extras (morphs between
+modes, banner animations and their mini view of the mode, the lyric modes easing a line in),
+turn on **barebones** in settings. It is a separate switch, so eco's auto mode never does it
+for you.
 
 **Fix.** Nothing is broken. To stop it, set eco to **off** in settings, or start with
 `spektr --eco off`. **on** keeps 30 fps and fewer bars all the time. A frame rate you set

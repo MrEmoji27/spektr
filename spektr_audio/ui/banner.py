@@ -258,21 +258,21 @@ class Banner(Widget):
     def renew(self, message: str, title: str, life: float, markup: bool) -> None:
         """Take a newer notice of the same kind in place: flash, type it again, start the clock again."""
         self._take(message, title, life, markup)
-        if self._eco():
+        if self._bare():
             self.born -= REVEAL_S
         else:
             self.flash_until = self.born + FLASH_S
         self.refresh(layout=True)
 
-    def _eco(self) -> bool:
-        viz = getattr(self.app, "viz", None)
-        return bool(viz is not None and hasattr(viz, "eco_active") and viz.eco_active())
+    def _bare(self) -> bool:
+        settings = getattr(self.app, "settings", None)
+        return bool(getattr(settings, "barebones", False))
 
     def on_mount(self) -> None:
         self.arrived = time.monotonic()
         self._dress()
         self.set_interval(1 / FPS, self._tick)
-        if self._eco():
+        if self._bare():
             self.born -= REVEAL_S
             return
         self.styles.offset = (START_CELLS, 0)
@@ -322,7 +322,7 @@ class Banner(Widget):
         self._last = now
         if self.remaining <= 0:
             self.dismiss()
-        if self._eco():
+        if self._bare():
             self._dress()
             bar = int(round(BODY * max(0.0, self.remaining) / max(1e-6, self.life)))
             if bar != self._bar:
@@ -339,7 +339,7 @@ class Banner(Widget):
             return
         self.leaving = True
         self.left_at = time.monotonic()
-        if self._eco():
+        if self._bare():
             self.remove()
             return
         if self._motion is None and self.is_mounted:
@@ -365,8 +365,8 @@ class Banner(Widget):
             c = {"edge": "#ffffff", "dim": "#808080", "ink": "#e0e0e0"}
         lines = []
         viz = getattr(self.app, "viz", None)
-        eco = self._eco()
-        mini = viz.mini_frame(width, MINI_ROWS) if feed and not eco and hasattr(viz, "mini_frame") else None
+        bare = self._bare()
+        mini = viz.mini_frame(width, MINI_ROWS) if feed and not bare and hasattr(viz, "mini_frame") else None
         if mini:
             boost = max(0.0, self.flash_until - now) / FLASH_S
             for s in mini:
@@ -377,7 +377,7 @@ class Banner(Widget):
                         style = style + Style(bold=True)
                     row.append(seg.text, style)
                 lines.append(row)
-        elif feed and not eco:
+        elif feed and not bare:
             group, bands, wave, energy, pulse, palette = feed
             boost = 0.6 * max(0.0, self.flash_until - now) / FLASH_S
             row = Text(no_wrap=True, overflow="crop")

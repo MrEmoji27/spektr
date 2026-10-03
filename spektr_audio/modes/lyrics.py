@@ -214,7 +214,7 @@ def lyrics(ctx: Ctx):
         disp = target
     else:
         disp += (target - disp) * (1.0 - float(np.exp(-max(ctx.dt, 0.0) / _SCROLL_TAU)))
-        if getattr(ctx, "eco", False):
+        if getattr(ctx, "bare", False):
             disp = target
     st["disp"] = disp
 

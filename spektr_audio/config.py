@@ -81,6 +81,7 @@ class Settings:
     fine_modes: bool = False
     startup_check: bool = True
     lyrics_lookup: bool = False
+    barebones: bool = False
     lyric_line_backdrop: str = NOW_LINE_BACKDROP_DEFAULT
     lyric_line_font: str = LYRIC_LINE_FONT_DEFAULT
     lyrics_script: str = LYRICS_SCRIPT_DEFAULT
@@ -113,6 +114,7 @@ class Settings:
         # The only setting that leaves the machine, so junk must not turn it
         # on: a string, a number or null in a hand-edited file means off.
         self.lyrics_lookup = self.lyrics_lookup is True
+        self.barebones = self.barebones is True
         if self.lyrics_script not in LYRICS_SCRIPTS:
             self.lyrics_script = LYRICS_SCRIPT_DEFAULT
         if self.lyric_line_backdrop not in NOW_LINE_BACKDROPS:

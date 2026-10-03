@@ -108,7 +108,7 @@ SPEKTR_API = 1
 | `ctx.frame` | monotonic counter |
 | `ctx.energy` | mean band level |
 | `ctx.silent` | True when the noise gate is shut |
-| `ctx.eco` | True while eco is in force: skip flourishes (rise-ins, glides, extra effects) and draw the plain picture |
+| `ctx.bare` | True when the user turned on **barebones**: skip flourishes (rise-ins, glides, extra effects) and draw the plain picture |
 | `ctx.palette` | active palette, for `.index(0..1)` |
 
 Helpers:

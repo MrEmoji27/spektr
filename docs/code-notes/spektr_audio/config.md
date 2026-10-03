@@ -330,3 +330,8 @@ means `pixel`.
 `original` (the default) or `english` (`LYRICS_SCRIPTS`), shown as "Original letters" and
 "English letters". English letters is romanisation, the same words in Latin letters, not a
 translation. Anything else means `original`.
+
+## `Settings.barebones` (2026-10-03)
+
+Off by default. On, the app is plain: no morphs, plain banners, no lyric motion (see
+`ui/widget.md`, "Barebones strips the extras"). Anything but `True` in the file means off.

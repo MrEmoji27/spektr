@@ -1363,6 +1363,17 @@ class Spektr(App):
                 live=lambda: viz.eco_label(),
             ),
             Setting(
+                "barebones",
+                "barebones",
+                (False, True),
+                lambda v: "on" if v else "off",
+                self._set_barebones,
+                "The plain app. On: a mode change cuts instead of morphing, banners are "
+                "plain cards (no mini view of the mode, no sliding, typing or pulse), and "
+                "the lyric modes put a new line in place instead of easing it in. Separate "
+                "from eco, which only eases the frame rate and the bars.",
+            ),
+            Setting(
                 "memory",
                 "mode memory",
                 [],
@@ -1415,6 +1426,7 @@ class Spektr(App):
             "lyric_line_font": s.lyric_line_font,
             "lyrics_script": s.lyrics_script,
             "eco": s.eco,
+            "barebones": s.barebones,
             "cells": s.cells,
             "sensitivity": s.sensitivity,
             "gate": s.gate,
@@ -1473,6 +1485,10 @@ class Spektr(App):
 
     def action_toggle_chrome(self) -> None:
         self._set_chrome(not self.settings.chrome)
+
+    def _set_barebones(self, on: bool) -> None:
+        self.settings.barebones = on is True
+        self._save_settings()
 
     def _set_startup_check(self, on: bool) -> None:
         self.settings.startup_check = on

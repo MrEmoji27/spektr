@@ -523,24 +523,23 @@ def test_the_mini_view_never_moves_the_lyrics_clock(tmp_path):
     assert seen["ticks"] and all(t == 0.0 for t in seen["ticks"])
 
 
-# ── eco: bare ───────────────────────────────────────────────────────────────
+# ── barebones ───────────────────────────────────────────────────────────────
 
-def _eco_app(tmp_path):
+def _bare_app(tmp_path, **settings):
     from spektr_audio.app import Spektr
 
-    app = Spektr(settings=config.Settings(fps=15, eco="on"), config_dir=tmp_path)
+    app = Spektr(settings=config.Settings(fps=15, **settings), config_dir=tmp_path)
     app.action_show_status = lambda: None
     return app
 
 
-def test_eco_banners_are_plain_cards_that_just_appear_and_go(tmp_path):
+def test_barebones_banners_are_plain_cards_that_just_appear_and_go(tmp_path):
     seen = {}
 
     async def run() -> None:
-        app = _eco_app(tmp_path)
+        app = _bare_app(tmp_path, barebones=True, eco="off")
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause(0.2)
-            assert app.viz.eco_active()
             app.notify("[b]source[/b]  x", title="listening", severity="error", timeout=30)
             await pilot.pause(0.1)
             card = next(b for b in _banners(app) if b.heading == "listening")
@@ -561,18 +560,53 @@ def test_eco_banners_are_plain_cards_that_just_appear_and_go(tmp_path):
     assert seen["gone"]                                               # no slide out
 
 
-def test_eco_cuts_between_modes_instead_of_morphing(tmp_path):
+def test_barebones_cuts_between_modes_instead_of_morphing(tmp_path):
     seen = {}
 
     async def run() -> None:
-        app = _eco_app(tmp_path)
+        app = _bare_app(tmp_path, barebones=True)
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause(0.2)
             app.viz.set_mode("Plasma", dissolve=True)
-            seen["eco"] = app.viz._dissolve_from
-            app.settings.eco = "off"
+            seen["bare"] = app.viz._dissolve_from
+            app._set_barebones(False)
             app.viz.set_mode("Bars", dissolve=True)
             seen["full"] = app.viz._dissolve_from
 
     asyncio.run(run())
-    assert seen["eco"] is None and seen["full"] == "Plasma"
+    assert seen["bare"] is None and seen["full"] == "Plasma"
+
+
+def test_eco_alone_strips_nothing(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _bare_app(tmp_path, eco="on")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            assert app.viz.eco_active() and not app.settings.barebones
+            app.viz.set_mode("Plasma", dissolve=True)
+            seen["morph"] = app.viz._dissolve_from
+            app.notify("still — moving", timeout=30)
+            await pilot.pause(0.03)
+            card = next(b for b in _banners(app) if b.kind == "still")
+            seen["motion"] = card._motion is not None
+            seen["mini"] = app.viz.mini_frame(40, banner.MINI_ROWS) is not None
+
+    asyncio.run(run())
+    assert seen["morph"] is not None and seen["motion"] and seen["mini"]
+
+
+def test_the_barebones_row_is_in_the_panel_and_saved(tmp_path):
+    from spektr_audio.app import Spektr
+    from spektr_audio.ui.widget import AudioVisualizer
+
+    app = Spektr(settings=config.Settings(), config_dir=tmp_path)
+    viz = AudioVisualizer(settings=app.settings)
+    rows, values = app._settings_rows(viz, app.settings)
+    row = next(r for r in rows if r.key == "barebones")
+    assert tuple(row.choices) == (False, True) and values["barebones"] is False
+    assert "eco" in row.about() and "morph" in row.about()
+    app._set_barebones(True)
+    assert config.load(tmp_path).barebones is True
+    assert config.Settings(barebones="yes").clamp().barebones is False

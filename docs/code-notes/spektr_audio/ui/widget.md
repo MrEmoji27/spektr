@@ -810,10 +810,11 @@ Found by reading and by failing tests, not by a user report:
   number, so quitting under eco no longer saves 12 for good. `set_bands` by hand (not
   `eco=True`) drops the memory, so a bar count you pick under eco is the one that is kept.
 
-## Eco strips the extras (2026-10-03)
+## Barebones strips the extras (2026-10-03)
 
-The user's rule: eco keeps the app bare. While `eco_active()` is true, besides the frame
-rate and bar cut it always did: `_start_morph` does nothing, so a mode change is an
-instant cut; `mini_frame` returns None, so banners get no mini view; and every mode gets
-`ctx.eco=True`, which the lyric modes read to skip their motion. It is checked each time,
-so auto easing in or out changes this on the next switch or frame.
+The user's rule: one switch makes the app plain, and it is not eco. When
+`settings.barebones` is on: `_start_morph` does nothing, so a mode change is an instant cut;
+`mini_frame` returns None, so banners get no mini view; and every mode gets `ctx.bare=True`,
+which the lyric modes read to skip their motion. It was first wired to `eco_active()`; the
+user moved it to its own setting the same day, so eco's auto easing on battery never takes
+the extras away. Eco itself still only changes the frame rate, the bars and shuffle's pool.

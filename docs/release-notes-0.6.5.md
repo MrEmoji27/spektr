@@ -120,9 +120,10 @@ so it never flaps. A desktop on mains power with room to spare stays at full qua
 and spektr does nothing at all. It only changes the frame rate, never the bars, so
 nothing on the screen resets, and a short message says when it eases off and why.
 
-While eco is in force, whether you chose it or auto did, the extras go too: a mode
-change cuts instead of morphing, banners are plain cards with no mini view and no
-animation, and the lyric modes put a new line in place instead of easing it in.
+For a plain app there is a separate setting, **barebones**: a mode change cuts
+instead of morphing, banners are plain cards with no mini view and no animation, and
+the lyric modes put a new line in place instead of easing it in. Eco's auto mode never
+turns it on; it is yours to choose.
 
 The choice is **auto** (the default), **on** (always 30 fps and fewer bars) or
 **off**, in settings or with `--eco`. If your saved setting was the old default

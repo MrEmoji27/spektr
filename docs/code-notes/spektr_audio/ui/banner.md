@@ -124,9 +124,9 @@ gives one banner, not ten. At most four (`MAX_SHOWN`); the oldest goes first.
 | `FPS`, `MOTION_FPS` | redraws a second while up; motion steps a second while moving |
 | `START_CELLS` | how far right of home a banner starts |
 
-## Under eco
+## Barebones
 
-`Banner._eco()` asks the visualiser. Under eco a banner sits at home from the start (no
+`Banner._bare()` reads `settings.barebones`. With it on, a banner sits at home from the start (no
 motion timer, no shake), its text is shown whole (`born` is set back by `REVEAL_S`), it
 has no mini view and no strip, its edge does not pulse, a replaced notice does not flash,
 and `dismiss` removes it at once. The 20-a-second tick still runs to count down, but it

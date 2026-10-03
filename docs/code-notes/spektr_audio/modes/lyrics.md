@@ -58,6 +58,6 @@ read by `_latin(ctx)` and passed to `safe_text` for every line, the song title a
 `_wrapped` keys its cache on it too, so flipping the setting redraws at once. Both lyric modes
 share this. See [`lyrictext`](../lyrictext.md), [`indic`](../indic.md) and [`romanise`](../romanise.md).
 
-## Under eco
+## Barebones
 
-With `ctx.eco`, the display jumps to the new line instead of gliding (`_SCROLL_TAU`).
+With `ctx.bare`, the display jumps to the new line instead of gliding (`_SCROLL_TAU`).

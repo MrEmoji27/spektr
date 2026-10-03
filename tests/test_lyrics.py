@@ -1141,9 +1141,9 @@ def test_switching_the_setting_redraws_at_once_not_from_a_stale_cache():
     assert "Привет" in a and "Privet" in b and "Привет" in c
 
 
-def test_eco_jumps_to_the_new_line_instead_of_gliding():
+def test_barebones_jumps_to_the_new_line_instead_of_gliding():
     state: dict = {}
-    run(view_at(0), 60, state, eco=True)
-    first = row_with(run(view_at(1), 1, state, eco=True), "second")
-    final = row_with(run(view_at(1), 90, state, eco=True), "second")
+    run(view_at(0), 60, state, bare=True)
+    first = row_with(run(view_at(1), 1, state, bare=True), "second")
+    final = row_with(run(view_at(1), 90, state, bare=True), "second")
     assert first == final
