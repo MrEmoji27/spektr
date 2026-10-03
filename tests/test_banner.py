@@ -1,7 +1,14 @@
-"""Banners read like the panels: a tag column, wrapped text, a dim hint."""
+"""Banners: laid out like the panels, painted in the theme, with a strip that plays the mode."""
 import asyncio
 import re
+import threading
 
+import numpy as np
+import pytest
+
+from spektr_audio import config
+from spektr_audio.palette import BUILTIN
+from spektr_audio.render.palette import contrast_ratio
 from spektr_audio.ui import banner
 
 
@@ -66,27 +73,432 @@ def test_width_follows_a_narrow_terminal():
     assert banner.width_for(A) == banner.BODY
 
 
-def test_a_toast_is_drawn_in_the_panel_style(tmp_path):
-    from spektr_audio import config
+def _app(tmp_path):
     from spektr_audio.app import Spektr
 
+    return Spektr(settings=config.Settings(fps=15), config_dir=tmp_path)
+
+
+def _banners(app):
+    return list(app.screen.query(banner.Banner))
+
+
+def test_a_banner_is_drawn_in_the_panel_style(tmp_path):
     seen = {}
 
     async def run() -> None:
-        app = Spektr(settings=config.Settings(fps=15), config_dir=tmp_path)
-        async with app.run_test(size=(100, 30), notifications=True) as pilot:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            for b in _banners(app):
+                b.remove()
             banner.show(app, "this terminal", [("terminal", "use Windows Terminal"),
                                                ("font", "pick Cascadia Mono")],
                         hint="spektr --doctor", severity="warning", timeout=30)
-            await pilot.pause(0.3)
+            await pilot.pause(0.6)
+            card = next(b for b in _banners(app) if b.heading == "this terminal")
+            seen["width"] = card.content_size.width
+            seen["border"] = card.styles.border_left[0]
+            seen["text"] = "\n".join(line.plain for line in card.render().renderables)
             from textual.widgets._toast import Toast
 
-            toast = app.screen.query(Toast).first()
-            seen["width"] = toast.size.width
-            seen["border"] = toast.styles.border_left[0]
-            seen["text"] = toast.render().plain
+            seen["toasts"] = len(app.screen.query(Toast))
 
     asyncio.run(run())
-    assert seen["width"] == 49 and seen["width"] < banner.BODY  # 54 less the bar and padding
+    assert seen["width"] == banner.BODY                     # 54 less the bar and the padding
     assert seen["border"] == "tall"
-    assert "terminal" in seen["text"] and "Cascadia" in seen["text"]
+    assert "terminal" in seen["text"] and "Cascadia" in seen["text"] and "spektr --doctor" in seen["text"]
+    assert seen["toasts"] == 0                               # Textual's own toasts are not used
+
+
+# ── how long, and which one ────────────────────────────────────────────────
+
+def test_each_kind_stays_its_own_time_and_never_under_three_seconds():
+    assert banner.life_for("information", None, "x") == 4.0
+    assert banner.life_for("warning", None, "x") == 6.0
+    assert banner.life_for("error", None, "x") == 10.0
+    assert banner.life_for("information", 1, "mode — Bars") == banner.QUICK_S == 3.0
+    assert banner.life_for("warning", 2, "x") == 6.0         # a warning is never rushed
+    assert banner.life_for("warning", 14, "x") == 14.0       # but may ask for longer
+
+
+def test_long_text_gets_more_time_to_read():
+    assert banner.life_for("information", None, "x" * 400) == 4.0 + (400 - 160) / banner.READ_CHARS
+
+
+def test_a_notice_is_known_by_what_it_is_about():
+    assert banner.key_of("", "mode — Bars") == banner.key_of("", "mode — Scope") == "mode"
+    assert banner.key_of("", "sensitivity ×1.20") == "sensitivity"
+    assert banner.key_of("song titles", "anything") == "song"
+
+
+# ── the theme ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("name", sorted(BUILTIN))
+def test_the_card_takes_its_colours_from_the_theme_and_stays_readable(name):
+    theme = BUILTIN[name]
+    for severity in ("information", "warning", "error"):
+        c = banner.colours(theme, severity)
+        assert contrast_ratio(c["ink"], c["paper"]) >= 4.5, (name, severity)
+        assert contrast_ratio(c["edge"], c["paper"]) >= 2.4, (name, severity)
+
+
+def test_different_themes_give_different_cards_and_kinds_differ():
+    a, b = banner.colours(BUILTIN["gruvbox"], "information"), banner.colours(BUILTIN["nord"], "information")
+    assert a["paper"] != b["paper"] and a["edge"] != b["edge"]
+    info, err = banner.colours(BUILTIN["classic"], "information"), banner.colours(BUILTIN["classic"], "error")
+    assert info["edge"] != err["edge"]
+
+
+# ── the mode ───────────────────────────────────────────────────────────────
+
+BANDS = np.linspace(0.0, 1.0, 32)
+WAVE = np.sin(np.linspace(0, 12, 256))
+
+
+@pytest.mark.parametrize("group", sorted(set(banner.FAMILY) | {"off", "nonsense"}))
+def test_every_family_fills_the_strip_with_readable_cells(group):
+    cells = banner.strip(group, 40, BANDS, WAVE, 0.5, 0.5, 1.0)
+    assert len(cells) == 40
+    assert all(len(ch) == 1 for ch, _ in cells)
+    assert all(0.0 <= level <= 1.0 for _, level in cells)
+
+
+def test_each_family_looks_like_its_modes():
+    def chars(group):
+        return {ch for ch, _ in banner.strip(group, 60, BANDS, WAVE, 0.5, 0.8, 2.0)} - {" "}
+
+    assert chars("spectrum") <= set(banner._EIGHTHS)
+    assert chars("scope") <= set(banner._BRAILLE)
+    assert chars("fields") <= set(banner._SHADES)
+    assert chars("wild") <= set("╱╲")
+    assert chars("lyrics") <= set("♪♫")
+    assert chars("scenes") == {"━"}
+    assert chars("particles") <= set("·•")
+    assert chars("off") == {"─"}
+    kinds = {frozenset(chars(g)) for g in ("spectrum", "scope", "fields", "wild", "lyrics", "scenes")}
+    assert len(kinds) == 6
+
+
+def test_the_strip_moves_with_the_music():
+    quiet = banner.strip("spectrum", 32, np.zeros(32), WAVE, 0.0, 0.0, 1.0)
+    loud = banner.strip("spectrum", 32, np.ones(32), WAVE, 1.0, 1.0, 1.0)
+    assert {ch for ch, _ in quiet} == {" "} and {ch for ch, _ in loud} == {"█"}
+    sparse = sum(ch != " " for ch, _ in banner.strip("particles", 400, BANDS, WAVE, 0.0, 0.0, 1.0))
+    dense = sum(ch != " " for ch, _ in banner.strip("particles", 400, BANDS, WAVE, 1.0, 0.0, 1.0))
+    assert dense > sparse
+    early = banner.strip("scenes", 40, BANDS, WAVE, 0.5, 0.0, 1.0)
+    later = banner.strip("scenes", 40, BANDS, WAVE, 0.5, 0.0, 1.3)
+    assert early != later                                    # and with time
+
+
+def test_a_strip_survives_no_music_at_all():
+    for group in banner.FAMILY:
+        assert len(banner.strip(group, 10, None, None, 0.0, 0.0, 0.0)) == 10
+    assert banner.strip("spectrum", 0, BANDS, WAVE, 0.5, 0.5, 1.0) == []
+
+
+# ── living on screen ───────────────────────────────────────────────────────
+
+def test_every_notify_becomes_a_banner_and_a_newer_one_of_the_same_kind_replaces_it(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            for b in _banners(app):
+                b.remove()
+            await pilot.pause(0.1)
+            app.notify("mode — Bars", timeout=1)
+            app.notify("mode — Scope", timeout=1)
+            await pilot.pause(0.5)
+            modes = [b for b in _banners(app) if b.kind == "mode"]
+            seen["count"], seen["text"] = len(modes), modes[0].text
+            seen["direct"] = app.viz._painting_directly()
+
+    asyncio.run(run())
+    assert seen["count"] == 1 and seen["text"] == "mode — Scope"
+    assert seen["direct"] is False                           # the direct writer waits while a banner is up
+
+
+def test_a_banner_slides_in_counts_down_and_slides_out(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            for b in _banners(app):
+                b.remove()
+            await pilot.pause(0.1)
+            app.notify("hello there", timeout=1)
+            await pilot.pause(0.06)
+            card = next(b for b in _banners(app) if b.text == "hello there")
+            seen["arriving"] = card.region.x
+            await pilot.pause(0.6)
+            seen["arrived"] = card.region.x
+            seen["left"] = card.remaining
+            await pilot.pause(3.2)
+            seen["gone"] = card not in _banners(app)
+            seen["up"] = app.banners_up
+
+    asyncio.run(run())
+    assert seen["arriving"] > seen["arrived"]                # it came in from the right
+    assert 0 < seen["left"] < banner.QUICK_S
+    assert seen["gone"]
+
+
+def test_hovering_holds_a_banner_and_a_click_sends_it_away(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            for b in _banners(app):
+                b.remove()
+            await pilot.pause(0.1)
+            app.notify("read me slowly", timeout=1)
+            await pilot.pause(0.05)
+            await pilot.pause(0.5)
+            card = next(b for b in _banners(app) if b.text == "read me slowly")
+            card.held = True
+            before = card.remaining
+            await pilot.pause(0.5)
+            seen["held"] = card.remaining == before
+            card.held = False
+            await pilot.click(card)
+            await pilot.pause(0.5)
+            seen["gone"] = card not in _banners(app)
+
+    asyncio.run(run())
+    assert seen["held"] and seen["gone"]
+
+
+def test_no_more_than_a_handful_stack_up(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 40)) as pilot:
+            await pilot.pause(0.2)
+            for i in range(9):
+                app.notify(f"note{i} — x", timeout=30)
+            await pilot.pause(0.8)
+            seen["live"] = len([b for b in _banners(app) if not b.leaving])
+
+    asyncio.run(run())
+    assert seen["live"] <= banner.MAX_SHOWN
+
+
+def test_notify_is_safe_from_another_thread(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            t = threading.Thread(target=lambda: app.notify("from a worker — hi", timeout=5))
+            t.start()
+            t.join()
+            await pilot.pause(0.4)
+            seen["kinds"] = [b.kind for b in _banners(app)]
+
+    asyncio.run(run())
+    assert "from" in seen["kinds"]
+
+
+def test_the_banner_follows_the_live_theme_and_mode(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.apply_theme("gruvbox")
+            app.notify("look — here", timeout=30)
+            await pilot.pause(0.4)
+            card = next(b for b in _banners(app) if b.kind == "look")
+            seen["gruvbox"] = str(card.styles.background)
+            app.viz.apply_theme("nord")
+            await pilot.pause(0.3)
+            seen["nord"] = str(card.styles.background)
+            seen["group"] = card._feed()[0]
+            app.viz.set_mode("Scope")
+            await pilot.pause(0.2)
+            seen["scope"] = card._feed()[0]
+
+    asyncio.run(run())
+    assert seen["gruvbox"] != seen["nord"]
+    assert seen["scope"] == "scope" and seen["group"] != "scope"
+
+
+# ── each one its own ───────────────────────────────────────────────────────
+
+def test_each_kind_arrives_its_own_way():
+    assert len({banner.ENTRANCE[k] for k in ("information", "warning", "error")}) == 3
+    assert banner.ENTRANCE["warning"][1] == "out_back"            # overshoots, then settles
+
+
+def test_an_error_shakes_once_it_has_landed_and_then_holds_still():
+    land = banner.ENTRANCE["error"][0]
+    assert banner.shake_at(0.0) == 0
+    assert any(banner.shake_at(land + i / 100) != 0 for i in range(1, 30))
+    assert banner.shake_at(land + banner.SHAKE_S + 0.01) == 0
+    assert all(abs(banner.shake_at(land + i / 100)) <= banner.SHAKE_CELLS for i in range(60))
+
+
+def test_the_text_types_itself_in_without_changing_height():
+    from rich.text import Text
+
+    body = Text.from_markup("[b]source[/b]  loopback\nsecond line")
+    start = banner.reveal(body, 0.0)
+    middle = banner.reveal(body, banner.REVEAL_S / 2)
+    done = banner.reveal(body, banner.REVEAL_S)
+    assert len(start.plain) == len(middle.plain) == len(body.plain)
+    assert start.plain.strip() == "" and start.plain.count("\n") == 1
+    assert 0 < len(middle.plain.replace(" ", "").replace("\n", "")) < len(body.plain.replace(" ", "").replace("\n", ""))
+    assert done.plain == body.plain and done.spans == body.spans
+
+
+def test_two_banners_over_the_same_mode_never_draw_the_same_strip():
+    seeds = [banner.Banner("a", "", "information", 4, True, "a").seed,
+             banner.Banner("b", "", "information", 4, True, "b").seed]
+    assert seeds[0] != seeds[1]
+    for group in ("spectrum", "particles", "fields", "scenes", "wild", "lyrics"):
+        one = banner.strip(group, 48, BANDS, WAVE, 0.5, 0.5, 2.0, seed=2)
+        two = banner.strip(group, 48, BANDS, WAVE, 0.5, 0.5, 2.0, seed=3)
+        assert one != two, group
+
+
+def test_entrances_move_differently_on_screen(tmp_path):
+    seen = {"warning": [], "error": []}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 40)) as pilot:
+            await pilot.pause(0.2)
+            for b in _banners(app):
+                b.remove()
+            await pilot.pause(0.1)
+            app.notify("careful — now", severity="warning", timeout=30)
+            app.notify("broken — badly", severity="error", timeout=30)
+            await pilot.pause(0.02)
+            cards = {b.severity: b for b in _banners(app)}
+            for _ in range(40):
+                await pilot.pause(0.02)
+                for kind in seen:
+                    seen[kind].append(cards[kind].region.x)
+
+    asyncio.run(run())
+    settled = {k: v[-1] for k, v in seen.items()}
+    assert min(seen["warning"]) < settled["warning"]               # the warning overshot to the left
+    after_landing = seen["error"][10:30]
+    assert len(set(after_landing)) > 1                             # the error shook
+    assert seen["error"][-1] == settled["error"]
+
+
+def test_a_replaced_notice_flashes_and_types_again_and_a_leaving_one_fades(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            for b in _banners(app):
+                b.remove()
+            await pilot.pause(0.1)
+            app.notify("mode — Bars", timeout=30)
+            await pilot.pause(0.6)
+            card = next(b for b in _banners(app) if b.kind == "mode")
+            born = card.born
+            app.notify("mode — Scope", timeout=30)
+            await pilot.pause(0.05)
+            seen["flash"] = card.flash_until > card.born and card.born > born
+            card.dismiss()
+            await pilot.pause(0.1)
+            seen["opacity"] = float(card.styles.opacity)
+
+    asyncio.run(run())
+    assert seen["flash"]
+    assert seen["opacity"] < 1.0
+
+
+# ── a mini view of the mode ────────────────────────────────────────────────
+
+def test_a_banner_shows_the_real_mode_small_in_the_theme(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.set_mode("Plasma")
+            app.viz.apply_theme("hot-pink")
+            await pilot.pause(0.1)
+            mini = app.viz.mini_frame(40, banner.MINI_ROWS)
+            seen["rows"] = len(mini) if mini else 0
+            seen["cached"] = app.viz.mini_frame(40, banner.MINI_ROWS) is mini
+            app.notify("[b]source[/b]  x", title="listening", timeout=30)
+            await pilot.pause(0.6)
+            card = next(b for b in _banners(app) if b.heading == "listening")
+            lines = [r.plain for r in card.render().renderables]
+            seen["head"] = lines[banner.MINI_ROWS]
+
+    asyncio.run(run())
+    assert seen["rows"] == banner.MINI_ROWS and seen["cached"]
+    assert "listening" in seen["head"] and "Plasma · hot-pink" in seen["head"]
+
+
+def test_no_mini_for_the_blank_mode_and_a_mode_that_breaks_small_falls_back(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.viz.set_mode("None")
+            seen["none"] = app.viz.mini_frame(40, banner.MINI_ROWS)
+            from spektr_audio.modes import get
+
+            real = get("Bars")
+            original = real.fn
+
+            def broken(ctx):
+                if ctx.h < 6:
+                    raise RuntimeError("too small")
+                return original(ctx)
+
+            object.__setattr__(real, "fn", broken)
+            try:
+                app.viz.set_mode("Bars")
+                await pilot.pause(0.2)
+                seen["broken"] = app.viz.mini_frame(40, banner.MINI_ROWS)
+                seen["quarantined"] = "Bars" in getattr(app.viz.quarantine, "disabled", set())
+                seen["still_drawn"] = app.viz.mode_name == "Bars"
+            finally:
+                object.__setattr__(real, "fn", original)
+
+    asyncio.run(run())
+    assert seen["none"] is None and seen["broken"] is None
+    assert not seen["quarantined"] and seen["still_drawn"]       # the big picture is not punished
+
+
+def test_the_mini_view_never_moves_the_lyrics_clock(tmp_path):
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            ticks = []
+            real = app.lyrics_view
+            app.lyrics_view = lambda tick=0.0, silent=False: (ticks.append(tick), real(tick=tick, silent=silent))[1]
+            app.viz.set_mode("Lyrics")
+            app.viz._mini_cache = (None, None)
+            app.viz.mini_frame(40, banner.MINI_ROWS)
+            seen["ticks"] = ticks
+
+    asyncio.run(run())
+    assert seen["ticks"] and all(t == 0.0 for t in seen["ticks"])

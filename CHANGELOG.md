@@ -131,11 +131,22 @@ to Windows Terminal that way. It now asks the console which window class draws
 it (`--doctor` prints it as **console host**), and no longer warns about the
 font in that case.
 
-**Banners.** The pop-up notes (the startup check, the audio status, a mode that
-stopped) now look like the panels: the same surface and left bar, a bold title,
-a tag column with the text hanging under it, and a dim line at the end for
-where to read more. They are a little bigger than a panel row: 62 columns wide, with a row of
-space above and below the words. Short ones (`mode — Bars`) are one line.
+**Banners.** spektr draws its own pop-up notes now, and they belong to what is on
+screen. Each one wears the current theme: its paper, text and edge colours come from
+the theme, and switching theme repaints a banner already showing. Along the top runs
+a mini view of the mode you are watching: the real mode, three rows tall, in your theme,
+moving with the music, with its name and the theme's beside the title. A mode that cannot
+draw that small gets a strip in its family's style instead (bars, a trace, sparks, a
+shifting shade, running dashes, lightning, notes). No two banners are the same:
+each kind arrives its own way (a note glides in, a warning overshoots and settles, an
+error lands with a shake), the text types itself in, two banners over the same mode
+draw their strips differently, the edge pulses on the beat, and a banner shows the time
+it has left as a shrinking line before it slides out and fades. It stays
+4 seconds, 6 for a warning, 10 for an error, never under 3, longer for long text.
+Hover to hold it; click to send it away. Pressing `m` ten times gives one banner that
+changes, not ten. The structured ones (the startup check, the audio status, a mode
+that stopped) keep the panel layout: a bold title, a tag column with the text hanging
+under it, and a dim line at the end for where to read more.
 
 **Installing.** The 0.6.0 Windows installer stopped on every PC with
 `IPersistFile::Save failed; code 0x8007007B`: a Start Menu shortcut had a `?`

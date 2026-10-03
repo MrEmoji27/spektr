@@ -721,8 +721,30 @@ and below it
 Whether the picture can go straight to the terminal this frame.
 
 Only while the picture is the only thing on screen: a picker or a
-settings panel is docked over it and a notification floats above it, so
-anything Textual has put there is Textual's to keep. Transparent
+settings panel is docked over it and a banner floats above it, so
+anything Textual has put there is Textual's to keep. Banners are spektr's own
+widgets now, not Textual notifications, so the check is `app.banners_up` as well as
+Textual's `_notifications` (see [`banner`](banner.md)).
+
+## `AudioVisualizer.mini_frame` (2026-10-03)
+
+The current mode drawn small (a banner's width by `banner.MINI_ROWS`) in the current
+theme, as Textual strips, for a banner's mini view. It builds its own `Ctx` from the same
+live audio as the big picture, but keeps apart from it: its own scratch state (a mode's
+`ctx.scratch` throws away entries for other sizes, so sharing would thrash both), the
+lyrics view asked with `tick=0.0` so the lyrics clock is not moved twice a frame, no
+quarantine, no timing stats, no warmer. One render per visualiser frame per size
+(`_mini_cache`), however many banners ask. A mode that raises at that size, or averages
+over `MINI_BUDGET_MS` (3 ms), is skipped for the session (`_mini_skip`) and the banner
+falls back to its strip. Measured at 0.35 to 0.6 ms for Bars, Scope, Plasma, Radial,
+Fireworks, Tunnel, Matrix and Kaleidoscope at 49 by 3.
+
+## `AudioVisualizer.banner_feed` (2026-10-03)
+
+What a banner needs to play the mode: the mode's group, the smoothed bands, the
+wave (the trace if there is one, else the analyser's), their mean, a beat pulse
+(`(1 - beat_phase)²`, 0 with no tempo) and the palette. Read 20 times a second by
+each banner on screen; it copies nothing. Transparent
 backgrounds are left out too — there a cell that names no colour is
 meant to show the terminal's own through, and that is a rule Textual's
 renderer owns.
@@ -764,7 +786,7 @@ spektr's own CPU share (process CPU seconds over wall seconds), the machine's bu
 the power state, and whether the last frame build was over half its budget, and asks the
 governor. When the level changes, `_apply_governor` sets `_target_fps` (the ceiling the
 existing +6 ramp in `_tick` climbs to, so speeding up is gradual and slowing down is
-immediate) and toasts once when crossing into or out of eco. `eco_active()` is true for
+immediate) and shows a banner once when crossing into or out of eco. `eco_active()` is true for
 `on`, or for `auto` at eco level or lower, so shuffle keeps away from the heavy modes when
 the machine asked for that. Turning eco off or on resets the governor and puts the ceiling
 back to what the user asked for. `eco_label()` and `eco_status()` feed the settings row.

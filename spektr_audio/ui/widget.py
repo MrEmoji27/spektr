@@ -51,6 +51,10 @@ RAINBOW_SECONDS_PER_CYCLE = 10.7
 
 TEMPO_REFERENCE = 120.0
 
+
+#: A banner's mini view of the mode is dropped for any mode slower than this to draw small.
+MINI_BUDGET_MS = 3.0
+
 
 class AudioVisualizer(Widget):
     DEFAULT_CSS = """
@@ -114,6 +118,11 @@ class AudioVisualizer(Widget):
         self._screen = direct.Screen()
         self._direct = False
         self._frame = 0
+        self._mini_states: dict = {}
+        self._mini_cache: tuple = (None, None)
+        self._mini_skip: set[str] = set()
+        self._mini_ms: dict[str, float] = {}
+        self._mini_onset = 0
         self._last_onset_seq = 0
         self._t0 = time.monotonic()
         self._last = self._t0
@@ -974,6 +983,80 @@ class AudioVisualizer(Widget):
         height = max(0, region.height - top - bottom)
         return region.__class__(region.x, region.y + top, region.width, height)
 
+    def banner_feed(self) -> tuple:
+        """What a banner needs to play the mode: (group, bands, wave, energy, pulse, palette)."""
+        m = mode_registry.get(self.mode_name)
+        frame = getattr(getattr(self, "analyser", None), "frame", None)
+        tempo = float(getattr(frame, "tempo_bpm", 0.0) or 0.0)
+        phase = float(getattr(frame, "beat_phase", 0.0) or 0.0)
+        pulse = (1.0 - phase) ** 2 if tempo > 0.0 else 0.0
+        wave = self._trace.value if self._trace.value is not None else getattr(frame, "wave", None)
+        bands = self._spring.x
+        return (m.group if m else "off", bands, wave, float(np.mean(bands)), pulse, self.palette)
+
+    def mini_frame(self, w: int, h: int) -> list | None:
+        """The current mode drawn small in the current theme, for a banner: strips, or None."""
+        name = self.mode_name
+        m = mode_registry.get(name)
+        if m is None or m.group == "off" or w < 4 or h < 1 or name in self._mini_skip:
+            return None
+        key = (self._frame, w, h, name, self.palette.name)
+        if self._mini_cache[0] == key:
+            return self._mini_cache[1]
+        frame = getattr(self, "_frame_data", None)
+        if frame is None:
+            from ..analysis import Frame
+
+            frame = Frame()
+        if self._mini_states.get("name") != name:
+            self._mini_states = {"name": name, "state": {}}
+        lyric = None
+        if name in mode_registry.LYRIC_MODES:
+            view = getattr(getattr(self, "app", None), "lyrics_view", None)
+            try:
+                lyric = view(tick=0.0, silent=bool(frame.silent)) if view else None
+            except Exception:  # noqa: BLE001 — a banner never takes anything down
+                lyric = None
+        onsets = 1 if frame.accent_seq != self._mini_onset else 0
+        self._mini_onset = frame.accent_seq
+        ctx = Ctx(
+            w=w, h=h, bands=self._spring.x, peaks=self._peaks.value,
+            bands_l=self._stereo_l.x, bands_r=self._stereo_r.x,
+            wave=self._trace.value if self._trace.value is not None else frame.wave,
+            stereo=frame.stereo, frame=self._frame, t=time.monotonic() - self._t0,
+            dt=getattr(self, "_dt", 1.0 / self._fps), energy=float(self._spring.x.mean()),
+            silent=frame.silent, palette=self.palette, state=self._mini_states["state"],
+            bars=self.settings.bands, onset_seq=frame.accent_seq, onsets=onsets,
+            onset_strength=frame.accent_strength, flux=frame.flux, tempo_bpm=frame.tempo_bpm,
+            beat_phase=frame.beat_phase, drums=frame.drums, chroma=frame.chroma,
+            bar_phase=frame.bar_phase, beat_in_bar=frame.beat_in_bar,
+            bar_confidence=frame.bar_confidence, key=frame.key,
+            key_confidence=frame.key_confidence, key_uncertain=frame.key_uncertain,
+            lyric=lyric, backdrop=self.settings.lyric_line_backdrop,
+            lyric_script=self.settings.lyrics_script,
+            lyric_line_font=self.settings.lyric_line_font,
+        )
+        t0 = time.perf_counter()
+        try:
+            out = m.fn(ctx)
+            if m.is_plugin:
+                out = validate(out, w, h)
+            codes, cidx = out[0], out[1]
+            bidx = out[2] if len(out) == 3 else None
+            if getattr(self.palette.theme, "animated", False):
+                cidx, bidx = self._animate_ramp(codes, cidx, bidx, w)
+            strips = make_strips(codes, cidx, self.palette, bidx, None)
+        except (Exception, BadModeOutput):  # noqa: BLE001 — a mode too small to draw gets the strip
+            self._mini_skip.add(name)
+            return None
+        ms = (time.perf_counter() - t0) * 1000.0
+        avg = self._mini_ms.get(name, ms) * 0.8 + ms * 0.2
+        self._mini_ms[name] = avg
+        if avg > MINI_BUDGET_MS:
+            self._mini_skip.add(name)
+        self._mini_cache = (key, strips)
+        return strips
+
     def _painting_directly(self) -> bool:
         """Whether the picture can go straight to the terminal this frame."""
         app = self.app
@@ -984,6 +1067,7 @@ class AudioVisualizer(Widget):
             and not getattr(driver, "is_inline", False)
             and getattr(app, "_overlay", None) is None
             and not getattr(app, "_notifications", None)
+            and not getattr(app, "banners_up", False)
             and not self.palette.transparent
         )
 

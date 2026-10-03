@@ -1,41 +1,109 @@
 # `spektr_audio/ui/banner.py`
 
 Notes for the pop-up banners (see [the index](../../README.md)). Added 2026-10-02.
+Rebuilt 2026-10-03: spektr draws its own banners now, in the theme, playing the mode.
 
 ## Why
 
-The panels (settings, themes, modes, help) were redone in one shape: a surface,
-a left bar in the accent colour, a bold title, rows with a tag column, a dim
-hint. The banners, which are Textual toasts from `self.notify(...)`, kept
-Textual's own look and read as prose. The startup check was one long paragraph
-with a URL in the middle of it.
+Banners were Textual toasts. They wore Textual's colours, not the theme's, sat
+still, and looked the same over Bars as over Plasma. The user asked twice for
+banners that move and match what is on screen. A toast cannot do that: its look
+is CSS variables from Textual's theme, and spektr's themes are its own palettes.
+So spektr draws them itself.
 
-## How
+## The way in
 
-Two parts.
+`Spektr.notify` (`ui/app.py`) overrides Textual's. Every notice in the app, the
+one-line flashes (`mode — Bars`, `sensitivity ×1.20`) and the structured ones from
+`show()`, goes through it. It posts a `Notice` message, which is safe from any
+thread, as Textual's own `notify` is. `on_notice` hands it to the `BannerRack`,
+mounted on the screen in `on_mount`; a notice that comes before the rack exists
+waits in `_early_notices`. Tests that replace `app.notify` with a stub still work:
+nothing else calls the rack.
 
-- **Look.** CSS in `Spektr.CSS` (`ui/app.py`), next to the panel rules: `Toast`
-  gets the panel surface, a `tall` left bar (colour by severity: accent,
-  warning, error), a bold title, a muted body, width 62, padding 1 2 (a row above and below, two columns at the sides) and `max-width: 90%`.
-  Short banners such as `mode — Bars` are still one plain line.
-- **Layout.** `banner.rows()` writes a tag column and wraps the text so a long
-  line hangs under its own column (`textwrap`, then the tag is padded; `[` is
-  escaped after wrapping, because escaping adds a character). `compose()` adds a
-  blank line and a dim hint. `show()` calls `app.notify` with the result and a
-  width from `width_for(app)`, which gives way on a narrow terminal (a toast is
-  90% of the screen at most).
+## The card (`Banner`)
 
-Callers: `_show_startup_notes` (notes are `"tag: text"`, split by
-`note_rows`), `action_show_status` (`status_banner` and `viz.level_rows`, which
-is `level` as rows) and `_mode_disabled`. `viz.level` itself is unchanged.
+From the top down:
+
+1. **The mini view.** `MINI_ROWS` (3) rows of the real mode, drawn at the banner's
+   width in the current theme, from the live audio: a tiny copy of what is behind it.
+   It comes from `AudioVisualizer.mini_frame(w, h)` as Textual strips, which the card
+   turns into Rich text. A mode that cannot draw that small, or the blank mode, gets
+   **the strip** instead: one row that plays the mode's family, seeded per banner (see
+   Motion). `strip(group, width, bands, wave, energy, pulse, t)` picks by the mode's group (`FAMILY`): bars of eighth blocks
+   for the spectrum family, a braille trace of the wave for scopes, sparks whose
+   number follows the loudness for particles and cosmos, a moving shade field for
+   fields and lofi, dashes running at the music's speed for scenes, a flickering
+   zigzag for wild, notes on the beat for the lyric modes, a plain line for the
+   rest. Each cell has a brightness, which goes through the theme's ramp
+   (`palette.hexes[palette.index(level)]`). The data comes from
+   `AudioVisualizer.banner_feed()`: the mode's group, the smoothed bands, the wave,
+   the mean level, a beat pulse (`(1 - beat_phase)²` when there is a tempo), and
+   the palette.
+2. **The title**, if there is one, with a mark for the kind (`● ▲ ■`), bold, in
+   the edge colour, and the mode and theme names (`Bars · gruvbox`) dim at the right. A notice with no title puts the mark in front of its text.
+3. **The text**, in Rich markup (`[b]`, `[dim]`; `_body` falls back to plain text
+   if the markup is broken). `rows()` and `compose()` lay out the structured ones
+   as before: a tag column with the text hanging under it, then a dim rule and a hint.
+4. **The clock.** A bar, `━` for the time left and `─` for the time gone.
+
+## Colours (`colours`)
+
+All from the theme, worked out again whenever the theme changes, so a theme
+switch repaints a banner already on screen. Paper is the theme's background
+lifted 9% toward its text colour. Ink is the theme's text colour, pushed toward
+black or white until it reads at 4.5:1 on the paper (four light themes need it).
+The edge is the theme's accent; a warning leans 60% toward amber, an error 60%
+from the theme's hot colour toward red; then it is pushed toward the text colour
+until it reads at 3:1. A test checks every built-in theme.
+
+## Time
+
+`life_for`: 4 s for information, 6 s for a warning, 10 s for an error. A caller may
+ask for longer (the startup check asks 12, the now-playing warning 14) but not
+shorter: nothing goes in under 3 s (`QUICK_S`), and a warning or error never under
+its kind's time. Long text gets a second more for every 40 characters past 160.
+Hovering holds the clock. A click sends the banner away.
+
+## Motion, and why no two look alike
+
+Each kind arrives its own way (`ENTRANCE`, `arrive_at`): information glides in from
+the right (0.28 s, `out_cubic`), a warning overshoots past its place and settles back
+(0.45 s, `out_back`), an error snaps in (0.18 s, `out_expo`) and then shakes two cells
+side to side for 0.45 s (`shake_at`). It fades up as it comes. It leaves sliding right
+and fading out over 0.22 s (`leave_at`). The text types itself in over 0.35 s
+(`reveal`): untyped characters are blanks, newlines kept, so the banner's height never
+jumps while it types. The edge brightens with the beat in four steps.
+
+Every banner gets a `seed` from a CRC of its title and text (stable, unlike `hash`).
+The strip uses it for its phase and its sparks, and a banner with an odd seed is
+mirrored, so two banners over the same mode never draw the same row. A notice that
+replaces another of its kind flashes the strip (`FLASH_S`) and types again.
+
+The motion is driven by hand: a 60 fps timer (`_move`) that runs only while a banner
+is arriving, shaking or leaving, and stops when it holds still. Textual's own
+`styles.animate` cannot do it: its scalar animation ends the moment the eased factor
+reaches 1, so an overshooting easing snaps straight to the end, and it wants a
+`ScalarOffset` at both ends. The card itself redraws 20 times a second (`FPS`) while it
+is up, so the strip moves with the music.
+
+## The rack (`BannerRack`)
+
+Docked at the bottom, aligned right, one row above the footer, on Textual's
+`_toastrack` layer, so it sits over the panels too. It is `visibility: hidden` and
+each banner `visible`, the way Textual's own rack does it, so the empty part does
+not catch the mouse. `raise_notice` keys a notice on what it is about (`key_of`: the
+title's first word, or the first word before ` — `): a newer one of the same key and
+kind takes the old one's place and restarts its clock, so pressing `m` ten times
+gives one banner, not ten. At most four (`MAX_SHOWN`); the oldest goes first.
 
 ## Gotchas
 
-- `run_test()` turns notifications off. A test that wants a toast passes
-  `notifications=True`.
-- A toast's `size.width` is the content, 57 for a 62-wide toast (the bar and the
-  padding take 5). The text width is 56 (`BODY`), and `width_for` takes 6 off 90% of a narrow window.
-- Textual re-wraps anything wider than the toast, which would break the hanging
-  indent. Keep `width` at or under the content width.
-
-Made bigger on 2026-10-03 at the user's request: 48 wide with no vertical padding before.
+- The direct writer (`widget._painting_directly`) paints the visualiser past
+  Textual. It already waited for Textual's toasts (`app._notifications`); it now
+  also waits while `app.banners_up`, or it would paint over the banners.
+- The attribute names (`kind`, `text`, `heading`, `remaining`, `held`) are chosen
+  so they cannot shadow anything on Textual's `Widget`; `_set`, `title` and
+  `message` could.
+- `BODY` is 49: a 54-wide banner less the left bar and two columns of padding a side.
+  `width_for` takes 6 off 90% of a narrow window.

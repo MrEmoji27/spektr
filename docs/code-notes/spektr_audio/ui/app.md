@@ -653,3 +653,12 @@ Each setter (`_set_lyric_line_backdrop`, `_set_lyric_line_font`, `_set_lyrics_sc
 stores a valid choice and saves it, and ignores anything else. The widget hands them to
 every mode as `ctx.backdrop`, `ctx.lyric_line_font` and `ctx.lyric_script`; only the lyric
 modes read them (see `modes/lyric_line.md`).
+
+## `Spektr.notify` and the banners (2026-10-03)
+
+`notify` overrides Textual's: every notice becomes one of spektr's own banners
+(`ui/banner.py`, see [`banner`](banner.md)), not a Textual toast. It posts a
+`banner.Notice`, which is thread-safe; `on_notice` gives it to the `BannerRack`
+that `on_mount` puts on the screen, or keeps it in `_early_notices` until then.
+`banners_up` tells the visualiser's direct writer to wait while one is showing.
+Tests that stub `app.notify` bypass all of it.
