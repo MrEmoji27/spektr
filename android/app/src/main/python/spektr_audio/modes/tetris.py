@@ -49,6 +49,7 @@ _LIT, _SHADE = 0.10, -0.14
 _SPARKS = 96
 _BANK = 4
 _OFFSETS = (0.0, 0.5, 0.25, 0.75)
+_REACH = 3
 _SPARK_G = 34.0
 _SEED = 7
 
@@ -87,7 +88,7 @@ def _landing(top: np.ndarray, cells: np.ndarray, c: int) -> int | None:
     return r if r >= 0 else None
 
 
-def _score(board: np.ndarray, cells: np.ndarray, r: int, c: int) -> float:
+def _score_slow(board: np.ndarray, cells: np.ndarray, r: int, c: int, well: bool = True) -> float:
     """How good the board is after a piece lands: no holes, a smooth top, the last column a well."""
     rows = board.shape[0]
     b = board.copy()
@@ -95,27 +96,74 @@ def _score(board: np.ndarray, cells: np.ndarray, r: int, c: int) -> float:
     full = b.all(axis=1)
     lines = int(full.sum())
     if lines:
-        b = np.vstack([np.zeros((lines, _COLS), dtype=b.dtype), b[~full]])
+        b = np.vstack([np.zeros((lines, b.shape[1]), dtype=b.dtype), b[~full]])
     filled = b > 0
     heights = rows - _tops(b)
     holes = int(((~filled) & (np.cumsum(filled, axis=0) > 0)).sum())
-    bump = int(np.abs(np.diff(heights[:-1])).sum())
+    return _total(heights, holes, lines, well)
+
+
+def _total(heights: np.ndarray, holes: int, lines: int, well: bool) -> float:
+    bump = int(np.abs(np.diff(heights[:-1] if well else heights)).sum())
     over = max(0, int(heights.max()) - _TARGET)
-    well = 0 if heights.max() >= _DANGER else int(heights[-1])
-    return (_W_HOLE * holes + _W_BUMP * bump + _W_OVER * over + _W_WELL * well
+    hole = 0 if not well or heights.max() >= _DANGER else int(heights[-1])
+    return (_W_HOLE * holes + _W_BUMP * bump + _W_OVER * over + _W_WELL * hole
             + _CLEAR[min(lines, 4)])
 
 
-def _plan(board: np.ndarray, kind: str) -> tuple[int, int, int] | None:
-    """The best ``(turn, column, row)`` to put a piece, or None if there is nowhere."""
+def _base(board: np.ndarray, well: bool = True) -> tuple:
+    """What every candidate shares, as plain ints: heights, filled cells per column and row, bumps."""
+    filled = board > 0
+    heights = (board.shape[0] - _tops(board)).tolist()
+    holes = int(((~filled) & (np.cumsum(filled, axis=0) > 0)).sum())
+    span = len(heights) - 1 if well else len(heights)
+    bump = sum(abs(heights[i + 1] - heights[i]) for i in range(span - 1))
+    return heights, filled.sum(axis=0).tolist(), filled.sum(axis=1).tolist(), holes, bump, span
+
+
+def _score(board: np.ndarray, cells: np.ndarray, r: int, c: int, base: tuple | None = None,
+           well: bool = True) -> float:
+    """The same number as ``_score_slow``, working out only the columns the piece touches."""
+    rows, cols = board.shape
+    heights, col_fill, row_fill, holes, bump, span = base if base is not None else _base(board, well)
+    spots = [(int(dr) + r, int(dc) + c) for dr, dc in cells]
+    per_row: dict = {}
+    per_col: dict = {}
+    for y, x in spots:
+        per_row[y] = per_row.get(y, 0) + 1
+        per_col.setdefault(x, []).append(y)
+    for y, k in per_row.items():
+        if row_fill[y] + k == cols:
+            return _score_slow(board, cells, r, c, well)
+    new = {}
+    for x, ys in per_col.items():
+        top = min(min(ys), rows - heights[x])
+        new[x] = rows - top
+        holes += (rows - top) - len(ys) - heights[x]
+    touched = {i for x in new for i in (x - 1, x) if 0 <= i < span - 1}
+    for i in touched:
+        a, b = new.get(i, heights[i]), new.get(i + 1, heights[i + 1])
+        bump += abs(b - a) - abs(heights[i + 1] - heights[i])
+    top_h = max(max(heights), max(new.values()))
+    over = max(0, top_h - _TARGET)
+    last = new.get(cols - 1, heights[cols - 1])
+    hole = 0 if not well or top_h >= _DANGER else last
+    return (_W_HOLE * holes + _W_BUMP * bump + _W_OVER * over + _W_WELL * hole
+            + _CLEAR[0])
+
+
+def _plan(board: np.ndarray, kind: str, lo: int = 0, hi: int = _COLS, well: bool = True,
+          blocked: np.ndarray | None = None) -> tuple[int, int, int] | None:
+    """The best ``(turn, column, row)`` inside columns ``lo``..``hi``, off ``blocked`` cells, or None."""
     best, pick = -1e9, None
     top = _tops(board)
+    base = _base(board, well)
     for i, cells in enumerate(_ROTS[kind]):
-        for c in range(_COLS - int(cells[:, 1].max())):
+        for c in range(lo, hi - int(cells[:, 1].max())):
             r = _landing(top, cells, c)
-            if r is None:
+            if r is None or (blocked is not None and blocked[cells[:, 0] + r, cells[:, 1] + c].any()):
                 continue
-            s = _score(board, cells, r, c)
+            s = _score(board, cells, r, c, base, well)
             if s > best:
                 best, pick = s, (i, c, r)
     return pick
@@ -128,49 +176,58 @@ def _geometry(w: int, h: int) -> dict | None:
     rows = min(_ROWS_MAX, (h - 1) // ch)
     if rows < 12 or w < _COLS * cw + 4:
         return None
-    return {"ch": ch, "cw": cw, "rows": rows, "h": h,
+    return {"ch": ch, "cw": cw, "rows": rows, "h": h, "cols": _COLS,
             "top": (h - (rows * ch + 1)) // 2, "left": (w - _COLS * cw) // 2}
 
 
-def _bank_geometry(w: int, h: int) -> dict | None:
-    """Where up to four boards sit side by side, each about the size the classic board would be.
-
-    A cell may be up to half again as wide as it is square, to use the width. Fewer boards
-    when the window is narrow. None when not even one fits.
-    """
-    n = min(_BANK, (w - 1) // (2 * _COLS + 1))
+def _well_geometry(w: int, h: int) -> dict | None:
+    """One well as wide as four classic boards, its cells the classic size; fewer lanes if narrow."""
+    n = min(_BANK, (w - 2) // (2 * _COLS))
     if n < 1:
         return None
-    ch = max(1, min(h // _ROWS_MAX, (w - n - 1) // (2 * _COLS * n)))
-    cw, rows = min(max(2 * ch, (w - n - 1) // (_COLS * n)), 3 * ch), min(_ROWS_MAX, (h - 1) // ch)
+    cols = n * _COLS
+    ch = max(1, min(h // _ROWS_MAX, (w - 2) // (2 * cols)))
+    cw, rows = 2 * ch, min(_ROWS_MAX, (h - 1) // ch)
     if rows < 12:
         return None
-    wb = _COLS * cw
-    x0, top = (w - (n * wb + n + 1)) // 2, (h - (rows * ch + 1)) // 2
-    return {"n": n, "ch": ch, "cw": cw, "rows": rows, "top": top, "wb": wb, "x0": x0,
-            "boards": [{"ch": ch, "cw": cw, "rows": rows, "h": h, "top": top,
-                        "left": x0 + 1 + i * (wb + 1)} for i in range(n)]}
+    return {"n": n, "ch": ch, "cw": cw, "rows": rows, "h": h, "cols": cols,
+            "top": (h - (rows * ch + 1)) // 2, "left": (w - cols * cw) // 2,
+            "lanes": [(k * _COLS, (k + 1) * _COLS) for k in range(n)]}
 
 
-def _state(rows: int, seed: int = _SEED, clock: float = 0.0) -> dict:
-    return {"board": np.zeros((rows, _COLS), dtype=np.int8), "hit": np.zeros((rows, _COLS), np.float32),
+def _state(rows: int, seed: int = _SEED, clock: float = 0.0, cols: int = _COLS) -> dict:
+    return {"board": np.zeros((rows, cols), dtype=np.int8), "hit": np.zeros((rows, cols), np.float32),
             "rng": np.random.default_rng(seed), "bag": [], "piece": None, "clock": clock,
             "prev": 0.0, "u": 0.0, "clear": None, "over": None, "impact": 0.0, "rows": rows,
             "sy": np.full(_SPARKS, -1.0), "sx": np.zeros(_SPARKS), "svy": np.zeros(_SPARKS),
             "svx": np.zeros(_SPARKS), "sl": np.zeros(_SPARKS), "sl0": np.ones(_SPARKS)}
 
 
-def _pick(ctx: Ctx, st: dict) -> str:
+def _pick(ctx: Ctx, pl: dict) -> str:
     """The next piece: a drum choosing its own family, else the bag."""
     drum = named(ctx.drums or {}) if ctx.onsets else []
     if drum and drum[0] in _BY_DRUM:
-        return str(st["rng"].choice(list(_BY_DRUM[drum[0]])))
-    if not st["bag"]:
-        st["bag"] = list(st["rng"].permutation(list(_KINDS)))
-    return str(st["bag"].pop())
+        return str(pl["rng"].choice(list(_BY_DRUM[drum[0]])))
+    if not pl["bag"]:
+        pl["bag"] = list(pl["rng"].permutation(list(_KINDS)))
+    return str(pl["bag"].pop())
 
 
-def _spawn(ctx: Ctx, st: dict) -> None:
+def _aim(board: np.ndarray, p: dict, blocked: np.ndarray | None = None) -> dict | None:
+    """Plan where a piece goes and how it falls there, or None if it fits nowhere in its lane."""
+    plan = _plan(board, p["kind"], p["lo"], p["hi"], p.get("well", True), blocked)
+    if plan is None:
+        return None
+    turn, col, row = plan
+    final = _ROTS[p["kind"]][turn]
+    d = row + (int(final[:, 0].max()) + 1) / 2.0 - _Y0
+    reach = min(1.0, (_FREE_BAND - _Y0) / d)
+    p.update({"turn": turn, "col": col, "row": row, "d": d,
+              "u_end": float(np.clip(reach ** (1.0 / _FALL_POW), 0.25, 0.6))})
+    return p
+
+
+def _spawn(ctx: Ctx, st: dict, pl: dict, blocked: np.ndarray | None = None) -> None:
     board = st["board"]
     if board[:_TOP_FREE].any():
         st["over"] = {"board": board.copy(), "t": 0.0}
@@ -178,19 +235,13 @@ def _spawn(ctx: Ctx, st: dict) -> None:
         st["impact"] = 1.6
         board[:] = 0
         st["hit"][:] = 0.0
-        st["piece"] = None
+        pl["piece"] = None
         return
-    kind = _pick(ctx, st)
-    plan = _plan(board, kind)
-    if plan is None:
-        st["piece"] = None
-        return
-    turn, col, row = plan
-    final = _ROTS[kind][turn]
-    d = row + (int(final[:, 0].max()) + 1) / 2.0 - _Y0
-    reach = min(1.0, (_FREE_BAND - _Y0) / d)
-    st["piece"] = {"kind": kind, "turn": turn, "col": col, "row": row, "u": 0.0, "d": d,
-                   "u_end": float(np.clip(reach ** (1.0 / _FALL_POW), 0.25, 0.6))}
+    lo, hi = pl.get("lane", (0, board.shape[1]))
+    piece = {"kind": _pick(ctx, pl), "u": 0.0, "lo": lo, "hi": hi}
+    if "mid" in pl:
+        piece.update(mid=pl["mid"], well=False)
+    pl["piece"] = _aim(board, piece, blocked)
 
 
 def _sparks(st: dict, geo: dict, full: np.ndarray) -> None:
@@ -202,24 +253,25 @@ def _sparks(st: dict, geo: dict, full: np.ndarray) -> None:
         if not k:
             return
         st["sy"][free] = geo["top"] + int(r) * ch + ch / 2.0
-        st["sx"][free] = geo["left"] + rng.random(k) * _COLS * cw
+        st["sx"][free] = geo["left"] + rng.random(k) * geo["cols"] * cw
         st["svy"][free] = -(3.0 + rng.random(k) * 11.0)
         st["svx"][free] = (rng.random(k) - 0.5) * 26.0
         st["sl"][free] = st["sl0"][free] = 0.35 + 0.45 * rng.random(k)
 
 
-def _lock(st: dict, geo: dict, period: float) -> None:
-    p = st["piece"]
+def _lock(st: dict, pl: dict, geo: dict, period: float) -> bool:
+    """Set the player's piece into the board; True when that cleared lines."""
+    p = pl["piece"]
     board = st["board"]
     cells = _ROTS[p["kind"]][p["turn"]]
     rr, cc = cells[:, 0] + p["row"], cells[:, 1] + p["col"]
     board[rr, cc] = _KINDS.index(p["kind"]) + 1
     st["hit"][rr, cc] = 1.0
     st["impact"] = 1.0
-    st["piece"] = None
+    pl["piece"] = None
     done = board.all(axis=1)
     if not done.any():
-        return
+        return False
     rows = board.shape[0]
     full, keep = np.flatnonzero(done), np.flatnonzero(~done)
     old = board.copy()
@@ -236,25 +288,33 @@ def _lock(st: dict, geo: dict, period: float) -> None:
                    "sweep": _SWEEP * period, "collapse": _COLLAPSE * period}
     st["impact"] = 1.0 + 0.5 * (full.size - 1)
     _sparks(st, geo, full)
+    return True
 
 
-def _step(ctx: Ctx, st: dict, geo: dict) -> None:
-    dt = 0.0 if ctx.silent else max(ctx.dt, 0.0)
-    tempo = ctx.tempo_bpm > 0.0
-    period = min(_PERIOD[1], max(_PERIOD[0], 60.0 / ctx.tempo_bpm)) if tempo else _PERIOD_FREE_S
+def _period(ctx: Ctx) -> float:
+    return min(_PERIOD[1], max(_PERIOD[0], 60.0 / ctx.tempo_bpm)) if ctx.tempo_bpm > 0.0 else _PERIOD_FREE_S
+
+
+def _timing(ctx: Ctx, pl: dict, period: float, dt: float) -> bool:
+    """Move a player's clock on; True on its beat."""
     beat = False
-    if tempo:
-        beat = ctx.beat_phase < st["prev"] - 0.5
-        st["prev"] = ctx.beat_phase
+    if ctx.tempo_bpm > 0.0:
+        beat = ctx.beat_phase < pl["prev"] - 0.5
+        pl["prev"] = ctx.beat_phase
         if not ctx.silent:
-            st["u"] = float(np.clip(ctx.beat_phase, 0.0, 1.0))
+            pl["u"] = float(np.clip(ctx.beat_phase, 0.0, 1.0))
     else:
-        st["clock"] += dt
-        if st["clock"] >= period:
-            st["clock"] = 0.0
+        pl["clock"] += dt
+        if pl["clock"] >= period:
+            pl["clock"] = 0.0
             beat = True
         if not ctx.silent:
-            st["u"] = st["clock"] / period
+            pl["u"] = pl["clock"] / period
+    return beat
+
+
+def _decay(st: dict, geo: dict, dt: float) -> None:
+    """The board's own clocks: flashes fading, a sweep or a drain running, sparks flying."""
     st["impact"] *= float(np.exp(-dt / _IMPACT_S))
     st["hit"] = np.maximum(st["hit"] - dt / _HIT_S, 0.0)
     if st["clear"] is not None:
@@ -274,18 +334,32 @@ def _step(ctx: Ctx, st: dict, geo: dict) -> None:
         st["sl"][alive] -= dt
         st["sy"][alive & ((st["sl"] <= 0.0) | (st["sy"] >= geo["h"]))] = -1.0
 
-    p = st["piece"]
+
+def _act(ctx: Ctx, st: dict, pl: dict, geo: dict, period: float, beat: bool,
+         blocked=None) -> bool:
+    """The player's move: the piece falls with its clock, locks on its beat, the next one spawns."""
+    p = pl["piece"]
     if p is not None:
-        p["u"] = max(p["u"], st["u"])
+        p["u"] = max(p["u"], pl["u"])
+    cleared = False
     if beat and not ctx.silent:
-        if st["piece"] is not None:
-            st["piece"]["u"] = 1.0
-            _lock(st, geo, period)
+        if pl["piece"] is not None:
+            pl["piece"]["u"] = 1.0
+            cleared = _lock(st, pl, geo, period)
         if st["over"] is None:
-            _spawn(ctx, st)
+            _spawn(ctx, st, pl, blocked(pl) if callable(blocked) else blocked)
+    return cleared
 
 
-def _pose(p: dict, cols_mid: float = _COLS / 2.0) -> tuple[np.ndarray, float, int]:
+def _step(ctx: Ctx, st: dict, geo: dict) -> None:
+    dt = 0.0 if ctx.silent else max(ctx.dt, 0.0)
+    period = _period(ctx)
+    beat = _timing(ctx, st, period, dt)
+    _decay(st, geo, dt)
+    _act(ctx, st, st, geo, period, beat)
+
+
+def _pose(p: dict) -> tuple[np.ndarray, float, int]:
     """Where the falling piece is now: its cells, its top edge in rows (fractional) and its left column."""
     u = min(1.0, p["u"])
     turns = _ROTS[p["kind"]]
@@ -295,9 +369,10 @@ def _pose(p: dict, cols_mid: float = _COLS / 2.0) -> tuple[np.ndarray, float, in
     w_s, h_s = int(cells[:, 1].max()) + 1, int(cells[:, 0].max()) + 1
     glide = min(1.0, u / p["u_end"])
     ease = glide * glide * (3.0 - 2.0 * glide)
+    cols_mid = p.get("mid", (p["lo"] + p["hi"]) / 2.0)
     centre_end = p["col"] + (int(final[:, 1].max()) + 1) / 2.0
     left = int(round(cols_mid + (centre_end - cols_mid) * ease - w_s / 2.0))
-    left = int(np.clip(left, 0, _COLS - w_s))
+    left = int(np.clip(left, p["lo"], p["hi"] - w_s))
     y_centre = _Y0 + p["d"] * u ** _FALL_POW
     return cells, y_centre - h_s / 2.0, left
 
@@ -319,7 +394,7 @@ def _piece_layer(p: dict, geo: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray
     """The falling piece at half-row steps: a glyph, a brightness and a mask per text cell."""
     ch, cw, rows = geo["ch"], geo["cw"], geo["rows"]
     hr = 2 * ch
-    mask = np.zeros((2 * rows * ch, _COLS * cw), bool)
+    mask = np.zeros((2 * rows * ch, geo["cols"] * cw), bool)
     shade = np.zeros(mask.shape, np.float32)
     vb, hb = np.zeros(hr, np.float32), _bevel(1, cw)[0]
     if ch >= 2:
@@ -344,19 +419,19 @@ def _piece_layer(p: dict, geo: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray
 def _view(st: dict, hit_light: np.ndarray) -> tuple[np.ndarray, np.ndarray, bool]:
     """The board's cells and their light this frame: sweeping, draining or at rest."""
     over, clear = st["over"], st["clear"]
-    rows = st["rows"]
+    rows, cols = st["rows"], st["board"].shape[1]
     if over is not None:
         kind = np.where(over["board"] > 0, 1, 0)
         front = over["t"] / _OVER_S * (rows + 2) - 1.0
         r = np.arange(rows)[:, None]
         kind = np.where(r < front - 1.0, 0, kind)
         light = np.where((r >= front - 1.0) & (r < front), 1.5, 0.1)
-        return kind, light * np.ones((1, _COLS)), True
+        return kind, light * np.ones((1, cols)), True
     if clear is not None and clear["t"] < clear["sweep"]:
         kind = clear["old"].astype(np.int32)
         light = np.full(kind.shape, 0.62 + 0.25 * st["impact"])
-        front = clear["t"] / clear["sweep"] * (_COLS + 4) - 2.0
-        d = np.arange(_COLS) - front
+        front = clear["t"] / clear["sweep"] * (cols + 4) - 2.0
+        d = np.arange(cols) - front
         for r in clear["full"]:
             kind[r, d < -1.5] = 0
             hot = np.abs(d) <= 1.5
@@ -379,14 +454,15 @@ def _collapse(c: np.ndarray, x: np.ndarray, st: dict, ch: int, recede: int) -> N
         c[dest:dest + ch], x[dest:dest + ch] = src_c[i * ch:(i + 1) * ch], src_x[i * ch:(i + 1) * ch]
 
 
-def _board_body(ctx: Ctx, st: dict, geo: dict, recede: int) -> tuple[np.ndarray, np.ndarray]:
-    """One board as text: its stack, the ghost and the falling piece, a glyph and a colour a cell."""
-    rows, ch, cw = geo["rows"], geo["ch"], geo["cw"]
+def _board_body(ctx: Ctx, st: dict, geo: dict, recede: int,
+                pieces: list | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """One board as text: its stack, the ghosts and the falling pieces, a glyph and a colour a cell."""
+    rows, ch, cw, cols = geo["rows"], geo["ch"], geo["cw"], geo["cols"]
     light = 0.62 + 0.38 * st["hit"] + 0.25 * st["impact"]
     kind, light, cold = _view(st, light)
     tint = np.where(kind > 0, _TINT[np.maximum(kind - 1, 0)], 0.0)
     base = tint * 0.7 + 0.3 * np.minimum(light, 1.4)
-    bevel = np.tile(_bevel(ch, cw), (rows, _COLS))
+    bevel = np.tile(_bevel(ch, cw), (rows, cols))
     pos = np.clip(_text(base, ch, cw) + bevel, 0.0, 1.0).astype(np.float32)
     filled = _text(kind > 0, ch, cw)
     body_c = np.where(filled, _BLOCK, SPACE).astype(np.int32)
@@ -395,10 +471,11 @@ def _board_body(ctx: Ctx, st: dict, geo: dict, recede: int) -> tuple[np.ndarray,
     if clear is not None and clear["t"] >= clear["sweep"] and not cold:
         _collapse(body_c, body_x, st, ch, recede)
 
-    p = st["piece"]
-    if p is not None:
+    for p in (pieces if pieces is not None else [st["piece"]]):
+        if p is None:
+            continue
         final = _ROTS[p["kind"]][p["turn"]]
-        land = np.zeros((rows, _COLS), bool)
+        land = np.zeros((rows, cols), bool)
         land[final[:, 0] + p["row"], final[:, 1] + p["col"]] = True
         k = _KINDS.index(p["kind"]) + 1
         shadow = _text(land, ch, cw) & (body_c == SPACE)
@@ -415,7 +492,7 @@ def _board_body(ctx: Ctx, st: dict, geo: dict, recede: int) -> tuple[np.ndarray,
 def _place(codes: np.ndarray, cidx: np.ndarray, body: tuple[np.ndarray, np.ndarray], st: dict,
            geo: dict) -> None:
     """Put a board's body on the screen, nudged down a row when a piece has just landed."""
-    hb, wb, top, left = geo["rows"] * geo["ch"], _COLS * geo["cw"], geo["top"], geo["left"]
+    hb, wb, top, left = geo["rows"] * geo["ch"], geo["cols"] * geo["cw"], geo["top"], geo["left"]
     nudge = 1 if st["impact"] > 0.55 else 0
     codes[top + nudge:top + hb, left:left + wb] = body[0][:hb - nudge]
     cidx[top + nudge:top + hb, left:left + wb] = body[1][:hb - nudge]
@@ -471,38 +548,69 @@ def draw(ctx: Ctx, key: str):
     return codes, cidx
 
 
-def draw_bank(ctx: Ctx, key: str):
-    """Up to four boards side by side, each its own game, locking on different parts of the beat."""
+def _taken(st: dict, players: list, but: dict) -> np.ndarray:
+    """Where the other players' pieces are going to land, so nobody else aims there."""
+    mask = np.zeros(st["board"].shape, bool)
+    for q in players:
+        p = q["piece"]
+        if q is not but and p is not None:
+            cells = _ROTS[p["kind"]][p["turn"]]
+            mask[cells[:, 0] + p["row"], cells[:, 1] + p["col"]] = True
+    return mask
+
+
+def _replan(st: dict, players: list, but: dict) -> None:
+    """Lines went: every other falling piece aims again, at the board as it is now."""
+    for q in players:
+        if q is not but and q["piece"] is not None:
+            q["piece"] = _aim(st["board"], q["piece"], _taken(st, players, q))
+
+
+def draw_well(ctx: Ctx, key: str):
+    """Four games merged into one well: four pieces in the air, each in its own lane, full lines across all."""
     w, h = ctx.w, ctx.h
-    geo = _bank_geometry(w, h)
+    geo = _well_geometry(w, h)
     if geo is None:
         return empty(w, h)
-    rows, n, wb, x0 = geo["rows"], geo["n"], geo["wb"], geo["x0"]
+    rows, ch, cw, cols = geo["rows"], geo["ch"], geo["cw"], geo["cols"]
+
+    def fresh() -> dict:
+        st = _state(rows, cols=cols)
+        st["players"] = [{"rng": np.random.default_rng(_SEED + 11 * i), "bag": [], "piece": None,
+                          "clock": _OFFSETS[i] * _PERIOD_FREE_S, "prev": 0.0, "u": 0.0,
+                          "lane": (max(0, lo - _REACH), min(cols, hi + _REACH)),
+                          "mid": (lo + hi) / 2.0} for i, (lo, hi) in enumerate(geo["lanes"])]
+        return st
+
+    st = ctx.scratch(key, fresh)
+    if st["rows"] != rows or st["board"].shape[1] != cols:
+        st.clear()
+        st.update(fresh())
+    dt = 0.0 if ctx.silent else max(ctx.dt, 0.0)
+    period = _period(ctx)
+    players = st["players"]
+    beats = [_timing(replace(ctx, beat_phase=(ctx.beat_phase + _OFFSETS[i]) % 1.0), pl, period, dt)
+             for i, pl in enumerate(players)]
+    _decay(st, geo, dt)
+    for i, pl in enumerate(players):
+        if _act(ctx, st, pl, geo, period, beats[i], lambda me: _taken(st, players, me)):
+            _replan(st, players, pl)
+        if st["over"] is not None:
+            for q in players:
+                q["piece"] = None
     recede = recede_index(ctx.palette)
     codes = np.full((h, w), SPACE, dtype=np.int32)
     cidx = np.full((h, w), recede, dtype=np.int32)
-    states = []
-    for i, g in enumerate(geo["boards"]):
-        seed, clock = _SEED + 11 * i, _OFFSETS[i] * _PERIOD_FREE_S
-        st = ctx.scratch(f"{key}{i}", lambda seed=seed, clock=clock: _state(rows, seed, clock))
-        if st["rows"] != rows:
-            st.update(_state(rows, seed, clock))
-        _step(replace(ctx, beat_phase=(ctx.beat_phase + _OFFSETS[i]) % 1.0), st, g)
-        _place(codes, cidx, _board_body(ctx, st, g, recede), st, g)
-        states.append(st)
+    _place(codes, cidx, _board_body(ctx, st, geo, recede, [pl["piece"] for pl in players]), st, geo)
 
-    edges = (np.arange(n + 2) / (n + 1)) ** 1.7
-    walls = [x0 + j * (wb + 1) for j in range(n + 1)]
-    for j, x in enumerate(walls):
-        level = ctx.range(float(edges[j]), float(edges[j + 1]))
-        _meter(codes, cidx, ctx, x, level, geo["boards"][0], recede)
-    floor = geo["top"] + rows * geo["ch"]
-    codes[floor, walls[0]:walls[-1] + 1] = _FLOOR
-    codes[floor, walls[1:-1]] = _FOOT
-    codes[floor, walls[0]], codes[floor, walls[-1]] = _CORNER_L, _CORNER_R
-    cidx[floor, walls[0]:walls[-1] + 1] = np.asarray(ctx.ramp(np.float32(0.35)))
-    for st in states:
-        _sparks_on(codes, cidx, ctx, st)
+    top, left, hb = geo["top"], geo["left"], rows * ch
+    _meter(codes, cidx, ctx, left - 1, ctx.range(0.0, 0.15), geo, recede)
+    _meter(codes, cidx, ctx, left + cols * cw, ctx.range(0.5, 1.0), geo, recede)
+    floor = top + hb
+    codes[floor, left - 1:left + cols * cw + 1] = _FLOOR
+    codes[floor, left - 1], codes[floor, left + cols * cw] = _CORNER_L, _CORNER_R
+    cidx[floor, left - 1:left + cols * cw + 1] = np.asarray(ctx.ramp(np.float32(0.35)))
+    _sparks_on(codes, cidx, ctx, st)
     return codes, cidx
 
 

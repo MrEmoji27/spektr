@@ -41,7 +41,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Arc Storm', 'wild', 'lightning across the screen, an arc per slice of the spectrum, forking on every hit', False, 'wild'),
     ('Shatter', 'wild', 'a pane of glass in shards that fill with the music and blow apart where a hit lands', False, 'wild'),
     ('Tetris', 'wild', 'a Tetris board that plays itself: a piece lands on every beat, kicks and snares choosing the shape', False, 'tetris'),
-    ('Tetris Wide', 'wild', 'four Tetris boards side by side, each its own game, landing on different parts of the beat', False, 'tetris_wide'),
+    ('Tetris Wide', 'wild', 'four Tetris games merged into one wide well: four pieces in the air, landing on different parts of the beat', False, 'tetris_wide'),
     ('Warp', 'scenes', 'starfield, accelerating with the music', False, 'scenes'),
     ('Matrix', 'scenes', "digital rain, falling faster when it's loud", False, 'scenes'),
     ('Boot', 'scenes', 'a PC booting to the music: BIOS, boot loader, service log, then a live process monitor', False, 'boot'),
