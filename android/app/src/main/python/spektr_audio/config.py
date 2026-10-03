@@ -187,33 +187,99 @@ def _path(config_dir: Path | None = None):
     return config_dir / "config.json"
 
 
-def load(config_dir: Path | None = None) -> Settings:
-    """Read the settings file, falling back to defaults on anything unusable."""
+MISSING, UNREADABLE = "missing", "unreadable"
+KEPT_SUFFIX = ".unreadable"
+
+
+def read_json(path: Path):
+    """A JSON object from ``path``, ``MISSING`` if there is no file, ``UNREADABLE`` if it is not one."""
     try:
-        raw = json.loads(_path(config_dir).read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            return Settings()
-        known = {f.name for f in fields(Settings)}
-        values = {k: v for k, v in raw.items() if k in known}
-        if "chrome_mode" not in values and "chrome" in values:
-            values["chrome_mode"] = CHROME_DEFAULT if values["chrome"] else "hidden"
-        if raw.get("eco_version", 0) < ECO_VERSION and values.get("eco") == "off":
-            values["eco"] = ECO_DEFAULT
-        settings = Settings(**values).clamp()
-        settings._extra = {k: v for k, v in raw.items() if k not in known}
-        return settings
+        text = path.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        return MISSING
     except Exception:
-        return Settings()
+        return UNREADABLE
+    try:
+        data = json.loads(text)
+    except Exception:
+        return UNREADABLE
+    return data if isinstance(data, dict) else UNREADABLE
+
+
+def keep_unreadable(path: Path) -> Path | None:
+    """Copy a file spektr cannot read aside, once, before anything is written over it."""
+    kept = path.with_name(path.name + KEPT_SUFFIX)
+    try:
+        if not kept.exists():
+            kept.write_bytes(path.read_bytes())
+        return kept
+    except Exception:
+        return None
+
+
+def write_json(path: Path, data) -> None:
+    """Write the whole file or nothing: a crash halfway leaves the old file as it was."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _as_saved(settings: Settings) -> dict:
+    data = asdict(settings)
+    kept = getattr(settings, "_bands_kept", None)
+    if kept is not None:
+        data["bands"] = kept
+    return data
+
+
+def load(config_dir: Path | None = None) -> Settings:
+    """Read the settings file, falling back to defaults on anything unusable, and never losing it."""
+    path = _path(config_dir)
+    raw = read_json(path)
+    settings = None
+    if isinstance(raw, dict):
+        try:
+            known = {f.name for f in fields(Settings)}
+            values = {k: v for k, v in raw.items() if k in known}
+            if "chrome_mode" not in values and "chrome" in values:
+                values["chrome_mode"] = CHROME_DEFAULT if values["chrome"] else "hidden"
+            if raw.get("eco_version", 0) < ECO_VERSION and values.get("eco") == "off":
+                values["eco"] = ECO_DEFAULT
+            settings = Settings(**values).clamp()
+            settings._extra = {k: v for k, v in raw.items() if k not in known}
+        except Exception:
+            raw, settings = UNREADABLE, None
+    if settings is None:
+        settings = Settings()
+        if raw == UNREADABLE:
+            kept = keep_unreadable(path)
+            settings._problem = (f"{path} could not be read, so spektr started with its defaults. "
+                                 f"Your file is kept as {kept.name if kept else path.name}.")
+    settings._baseline = _as_saved(settings)
+    return settings
 
 
 def save(settings: Settings, config_dir: Path | None = None) -> None:
+    """Write only what changed since the file was read, onto the file as it is now."""
     try:
         path = _path(config_dir)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        data = {**getattr(settings, "_extra", {}), **asdict(settings)}
-        kept = getattr(settings, "_bands_kept", None)
-        if kept is not None:
-            data["bands"] = kept        # eco cut the bars for now; the file keeps what the user chose
-        path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        now = _as_saved(settings)
+        baseline = getattr(settings, "_baseline", None)
+        on_disk = read_json(path)
+        if on_disk == UNREADABLE:
+            keep_unreadable(path)
+        if not isinstance(on_disk, dict) or baseline is None:
+            data = {**(on_disk if isinstance(on_disk, dict) else {}),
+                    **getattr(settings, "_extra", {}), **now}
+        else:
+            changed = {k: v for k, v in now.items() if baseline.get(k) != v and k != "eco_version"}
+            if not changed:
+                return
+            if "eco" in changed:
+                changed["eco_version"] = ECO_VERSION
+            data = {**on_disk, **changed}
+        write_json(path, data)
+        settings._baseline = now
     except Exception:
         pass
