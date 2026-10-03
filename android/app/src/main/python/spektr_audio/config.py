@@ -45,7 +45,7 @@ LYRICS_SCRIPT_DEFAULT = "original"
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"
 
-LYRIC_LINE_FONTS = ("standard", "bold", "slant", "small", "plain")
+LYRIC_LINE_FONTS = ("standard", "bold", "slant", "small", "double", "outline", "thin", "plain")
 LYRIC_LINE_FONT_DEFAULT = "standard"
 
 SHUFFLE_TIMINGS = ("timer", "bar", "track")
