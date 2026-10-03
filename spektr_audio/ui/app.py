@@ -189,6 +189,8 @@ class Spektr(App):
         padding: 1 2;
         background: $surface;
         color: $text-muted;
+        /* Fade in on appearance */
+        transition: opacity 400ms in_out_cubic;
     }
     Toast.-information { border-left: tall $accent; }
     Toast.-warning { border-left: tall $warning; }
