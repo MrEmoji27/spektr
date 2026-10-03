@@ -58,6 +58,13 @@ counts down on the beat; a service log printing what spektr hears; then an htop 
 CPU meters are the bands and the processes are the kick, the snare, the bands and the
 twelve notes, re-sorting as the music moves. A big drop reboots it.
 
+### A startup screen
+
+spektr opens on its name now: big, in your theme, the letters filling with the music as it
+comes in, and the audio device named under it. It lasts about a second, the time the audio
+takes to open anyway, and any key skips it (the key still does its job). Turn it off in
+settings under **startup screen**; barebones never shows it.
+
 ### Twelve light themes
 
 solarized-light, rose-pine-dawn, github-light, one-light, everforest-light, ayu-light,

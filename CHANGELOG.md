@@ -179,6 +179,11 @@ just the framed words and the countdown). When a mode cannot draw small, a postc
 name instead, in a block font, and every one of the 88 modes moves its own way: Maelstrom
 whirls, Snow snows, Tetris drops its letters in, ECG gets a heartbeat line.
 
+**A startup screen.** spektr's name in a big block font, built in and then filled by the
+music, with the audio device under it, for about a second while the audio opens. It goes as
+soon as sound flows, or on any key, and that key still does its job. Off in settings
+(**startup screen**) and never shown with barebones on.
+
 **Twelve light themes.** `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`. Sixty-seven themes, sixteen of them light.
 
 **Boot, rebuilt.** It boots a PC to the music now: a BIOS whose memory count runs with the

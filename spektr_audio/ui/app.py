@@ -28,6 +28,7 @@ from .pickers import (
     key_label,
 )
 from .settings import Setting, SettingsPanel
+from .splash import Splash
 from .widget import AudioVisualizer
 
 SHUFFLE_MODE_SECONDS = 15.0
@@ -261,6 +262,19 @@ class Spektr(App):
             id="viz",
         )
         yield Footer()
+        if self._wants_splash():
+            self._splash = Splash()
+            yield self._splash
+
+    def _wants_splash(self) -> bool:
+        if not self.settings.splash or self.settings.barebones:
+            return False
+        return getattr(self, "splash_headless", False) or not self.is_headless
+
+    @property
+    def splash_up(self) -> bool:
+        splash = getattr(self, "_splash", None)
+        return splash is not None and not splash.gone
 
     @property
     def viz(self) -> AudioVisualizer:
@@ -1282,6 +1296,16 @@ class Spektr(App):
                 "hides them at any time.",
             ),
             Setting(
+                "splash",
+                "startup screen",
+                (True, False),
+                lambda v: "on" if v else "off",
+                self._set_splash,
+                "spektr's name, filled by the music, for about a second while the audio "
+                "opens. It goes as soon as sound flows, or at once on any key, and that "
+                "key still does its job. Never shown with barebones on.",
+            ),
+            Setting(
                 "startup_check",
                 "check on start",
                 (True, False),
@@ -1432,6 +1456,7 @@ class Spektr(App):
             "morph": s.morph,
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,
+            "splash": s.splash,
             "lyrics_lookup": s.lyrics_lookup,
             "lyric_line_backdrop": s.lyric_line_backdrop,
             "lyric_line_font": s.lyric_line_font,
@@ -1487,6 +1512,8 @@ class Spektr(App):
         """Wake the chrome on any key, before bindings get a say."""
         if isinstance(event, events.Key):
             self._wake_chrome()
+            if self.splash_up:
+                self._splash.leave()
         await super().on_event(event)
 
     def _set_chrome(self, visible: bool) -> None:
@@ -1506,6 +1533,10 @@ class Spektr(App):
         if choice in config.BANNER_STYLES:
             self.settings.banner_style = choice
             self._save_settings()
+
+    def _set_splash(self, on: bool) -> None:
+        self.settings.splash = on is not False
+        self._save_settings()
 
     def _set_startup_check(self, on: bool) -> None:
         self.settings.startup_check = on

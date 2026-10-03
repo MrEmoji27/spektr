@@ -340,3 +340,9 @@ Off by default. On, the app is plain: no morphs, plain banners, no lyric motion 
 
 `postcard` (default), `name` or `minimal` (`BANNER_STYLES`); anything else means `postcard`.
 What the banner's picture is: see `ui/banner.md`, "Name cards and the banner style".
+
+## `Settings.splash` (2026-10-03)
+
+On by default ("startup screen" in `c`). Anything but `False` in the file means on: a
+missing or broken value should not take away the screen that says the app is starting.
+See `ui/splash.md`.
