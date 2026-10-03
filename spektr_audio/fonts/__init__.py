@@ -61,11 +61,10 @@ _CP437 = bytes(range(256)).decode("cp437")
 
 @dataclass(frozen=True)
 class Art:
-    """A row of words drawn in a font: characters, ink and cell shades, and which letter owns each column."""
+    """A row of words drawn in a font: characters, how bright each is, and which letter owns each column."""
 
     chars: np.ndarray
     ink: np.ndarray
-    paper: np.ndarray | None
     owner: np.ndarray
 
     @property
@@ -77,16 +76,14 @@ class Art:
         return int(self.chars.shape[1])
 
 
-def _trim(chars: np.ndarray, ink: np.ndarray, paper: np.ndarray | None, owner: np.ndarray) -> Art | None:
+def _trim(chars: np.ndarray, ink: np.ndarray, owner: np.ndarray) -> Art | None:
     """The art with blank rows and columns cut from every edge, or None if nothing is left."""
     used = chars != SPACE
-    if paper is not None:
-        used |= paper > 0
     rows, cols = np.flatnonzero(used.any(axis=1)), np.flatnonzero(used.any(axis=0))
     if not len(rows):
         return None
     ys, xs = slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1)
-    return Art(chars[ys, xs], ink[ys, xs], None if paper is None else paper[ys, xs], owner[xs])
+    return Art(chars[ys, xs], ink[ys, xs], owner[xs])
 
 
 def _drawable(cells) -> bool:
@@ -227,7 +224,7 @@ class Figlet:
             return None
         chars = np.array([[ord(c) for c in r] for r in rows], dtype=np.int32)
         ink = (chars != SPACE).astype(np.float32)
-        return _trim(chars, ink, None, np.array(owner, dtype=np.int32))
+        return _trim(chars, ink, np.array(owner, dtype=np.int32))
 
 
 def _code(tag: str) -> int | None:
@@ -245,7 +242,7 @@ def _code(tag: str) -> int | None:
 
 
 class TheDraw:
-    """The first font in a TheDraw file: block or colour glyphs, drawn as cells with ink and paper."""
+    """The first font in a TheDraw file: block or colour glyphs, each cell flattened to one character and one shade."""
 
     def __init__(self, raw: bytes):
         at = 20
@@ -277,21 +274,20 @@ class TheDraw:
                 cells[chr(33 + i)] = rows
         self.height = max((len(r) for r in cells.values()), default=0)
         shade = _shades(cells.values())
-        self.glyphs: dict[str, tuple[np.ndarray, np.ndarray, np.ndarray]] = {}
+        self.glyphs: dict[str, tuple[np.ndarray, np.ndarray]] = {}
         for ch, rows in cells.items():
             width = max(len(r) for r in rows)
             chars = np.full((self.height, width), SPACE, dtype=np.int32)
             ink = np.zeros((self.height, width), dtype=np.float32)
-            paper = np.zeros((self.height, width), dtype=np.float32)
             for y, row in enumerate(rows):
                 for x, (c, attr) in enumerate(row):
                     glyph = _CP437[c] if c >= 32 and c not in (127, 255) else " "
-                    paper[y, x] = shade[(attr >> 4) & 7]
+                    fore = shade[attr & 15] if glyph != " " else 0.0
+                    glyph, level = _flatten(glyph, fore, shade[(attr >> 4) & 7])
                     if glyph != " ":
-                        chars[y, x] = ord(glyph)
-                        ink[y, x] = shade[attr & 15]
-            if (chars != SPACE).any() or (paper > 0).any():
-                self.glyphs[ch] = (chars, ink, paper)
+                        chars[y, x], ink[y, x] = ord(glyph), level
+            if (chars != SPACE).any():
+                self.glyphs[ch] = (chars, ink)
         widths = [g[0].shape[1] for g in self.glyphs.values()]
         self.space = max(2, int(round(np.mean(widths) / 3))) if widths else 2
 
@@ -303,18 +299,33 @@ class TheDraw:
         for k, ch in enumerate(text):
             if ch == " ":
                 blank = np.full((self.height, self.space), SPACE, dtype=np.int32)
-                parts.append((blank, np.zeros(blank.shape, np.float32), np.zeros(blank.shape, np.float32)))
+                parts.append((blank, np.zeros(blank.shape, np.float32)))
             else:
                 parts.append(self.glyphs[ch])
             owner += [k] * parts[-1][0].shape[1]
             if k < len(text) - 1 and self.spacing:
                 gap = np.full((self.height, self.spacing), SPACE, dtype=np.int32)
-                parts.append((gap, np.zeros(gap.shape, np.float32), np.zeros(gap.shape, np.float32)))
+                parts.append((gap, np.zeros(gap.shape, np.float32)))
                 owner += [k] * self.spacing
         if not parts:
             return None
-        chars, ink, paper = (np.concatenate([p[i] for p in parts], axis=1) for i in range(3))
-        return _trim(chars, ink, paper, np.array(owner, dtype=np.int32))
+        chars, ink = (np.concatenate([p[i] for p in parts], axis=1) for i in range(2))
+        return _trim(chars, ink, np.array(owner, dtype=np.int32))
+
+
+_INVERSE = {"▀": "▄", "▄": "▀", "▌": "▐", "▐": "▌", "█": " ", "░": "▓", "▒": "▒", "▓": "░"}
+
+
+def _flatten(glyph: str, ink: float, paper: float) -> tuple[str, float]:
+    """One character and one shade for a cell that had a colour in front and one behind."""
+    if glyph == " ":
+        return ("█", paper) if paper > 0 else (" ", 0.0)
+    if ink <= 0:
+        flip = _INVERSE.get(glyph, " ")
+        return (flip, paper) if paper > 0 and flip != " " else (" ", 0.0)
+    if paper > 0 and glyph == "░":
+        return "▓", paper
+    return glyph, ink
 
 
 def _shades(glyphs) -> dict[int, float]:

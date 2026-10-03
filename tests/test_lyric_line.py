@@ -354,18 +354,10 @@ def test_a_line_the_font_cannot_spell_drops_to_pixel():
     assert any(ch in picture for ch in BLOCKS)
 
 
-def test_a_colour_font_paints_the_cells_behind_its_letters():
+def test_a_colour_font_never_paints_a_background():
     out = drawn_in("adome", w=120, h=30)
-    assert len(out) == 3 and (out[2] > 0).any()
-    assert len(drawn_in("calvin-s")) == 2                           # a FIGlet font has no paper
-
-
-def test_the_backdrop_leaves_a_colour_fonts_cells_alone():
-    black = drawn_in("adome", w=120, h=30, backdrop="black")
-    spec = drawn_in("adome", w=120, h=30, backdrop="spectrum")
-    paper = black[2] > 0
-    assert paper.any()
-    assert (spec[0][paper] == black[0][paper]).all() and (spec[2][paper] == black[2][paper]).all()
+    assert len(out) == 2                          # a background array would paint every cell the ramp's low colour
+    assert (out[0] != SPACE).any()
 
 
 def test_the_sweep_lights_the_sung_letters_in_an_art_font():

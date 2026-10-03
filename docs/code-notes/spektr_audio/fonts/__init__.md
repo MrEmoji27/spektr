@@ -23,8 +23,8 @@ a bad or missing file means Lyric Line falls back to its pixel font, not a crash
 Every font draws into the same thing.
 
 - `chars`: the characters, an (h, w) array of code points, `SPACE` where empty.
-- `ink`: how bright each character is, 0 to 1. Always 1 for a FIGlet font.
-- `paper`: how bright the cell behind is, 0 to 1, or None. Only TheDraw fonts have it.
+- `ink`: the shade of each character, 0 to 1, which goes through the theme's ramp. Always 1
+  for a FIGlet font.
 - `owner`: for each column, which character of the text it belongs to. The sweep and the
   rise in Lyric Line read it.
 
@@ -89,8 +89,17 @@ fonts are refused: their bytes are a drawing language, not cells.
 The colours are the sixteen CGA colours, and they would fight every theme. So
 `_shades` ranks the colours a font uses by brightness and spreads them from 0.45 to
 1.0, black staying 0. A font made of dark blue, magenta and light blue becomes three
-steps of the theme's ramp, dark to light, in the same places. The darkest step is 0.45,
-not 0, so no layer disappears.
+steps of the theme's ramp, in the same places. The darkest step is 0.45, not 0, so no
+layer disappears.
+
+A cell can have one colour in front and another behind. spektr cannot paint "the theme's
+background" from a mode outside transparent themes (a background of 0 is the ramp's low
+colour), so `_flatten` makes every cell one character and one shade when the font loads:
+a blank with a colour behind becomes `█` in that colour; black ink over a colour turns the
+block over (`▀` becomes `▄` in the colour behind, `░` becomes `▓`); `░` over a colour is
+mostly that colour, so it becomes `▓` in it; anything else keeps its character and its ink.
+The two-tone detail inside a half block is lost; the letter shapes and the light and dark
+layers stay.
 
 A space in a TheDraw font has no glyph. It is a third of the average letter width,
 at least two columns. Letters are `spacing` columns apart.

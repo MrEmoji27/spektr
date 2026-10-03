@@ -46,13 +46,14 @@ through [`lyrictext`](../lyrictext.md); plain type wraps and centres by cells
 
 ## Colour fonts
 
-TheDraw fonts (Acidtronics, Adome) paint the cell behind a letter as well as the letter.
-`fonts` turns each of the font's own colours into a shade from 0 to 1, ranked by
-brightness. The mode multiplies that shade by the letter's level and puts it through the
-theme's ramp, for the ink (`cidx`) and for the cell behind (`bidx`). So the font keeps
-its light and dark layers and still wears the theme. Only then does the mode return
-three arrays instead of two; every other frame is the usual two. `_backdrop` skips cells
-with a background, so the spectrum bars never cover a painted cell.
+TheDraw fonts (Acidtronics, Adome) come out of [`fonts`](../fonts/__init__.md) already
+flattened to one character and one shade a cell, so the mode draws them like any other art
+font and always returns two arrays. It once returned a third, a background per cell, for
+the colour behind each letter. That was wrong: spektr's renderer has no "no background"
+value outside transparent themes, so a background of 0 painted every other cell in the
+ramp's low colour (gruvbox green, say) and not the theme's background. Caught on
+2026-10-03 by rendering through `make_strips`; an earlier check had drawn 0 as the
+background by hand and hid it.
 
 ## Motion
 

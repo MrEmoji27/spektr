@@ -196,10 +196,12 @@ def test_thedraw_colours_become_shades_ranked_by_brightness():
     assert ink[0] >= 0.45                                        # the darkest colour is still visible
 
 
-def test_a_thedraw_cell_can_paint_its_background():
-    art = TheDraw(tdf({"A": [[(0x20, 0x40), (FULL, 0x0F)]]})).render("A")
-    assert art.chars[0, 0] == ord(" ") and art.paper[0, 0] > 0
-    assert art.paper[0, 1] == 0                                  # black behind stays black
+def test_a_thedraw_cell_with_a_colour_behind_becomes_one_character():
+    font = TheDraw(tdf({"A": [[(0x20, 0x40), (TOP, 0x40), (0xB0, 0x4F), (FULL, 0x0F)]]}))
+    art = font.render("A")
+    assert text(art) == ["█▄▓█"]                  # a painted blank is a block, black ink is turned over
+    assert art.ink[0, 0] == art.ink[0, 1] > 0     # both in the colour that was behind
+    assert art.ink[0, 3] == 1.0
 
 
 def test_thedraw_letters_are_spaced_and_a_space_has_a_width():
@@ -276,5 +278,5 @@ def test_each_figlet_font_keeps_its_credits():
 
 def test_shades_are_floats_in_range():
     art = fonts.render("adome", fonts.prepare("Hello", fonts.load("adome")))
-    assert art.paper is not None
-    assert np.all((art.ink >= 0) & (art.ink <= 1)) and np.all((art.paper >= 0) & (art.paper <= 1))
+    assert np.all((art.ink >= 0) & (art.ink <= 1))
+    assert not hasattr(art, "paper")              # nothing paints the cell behind
