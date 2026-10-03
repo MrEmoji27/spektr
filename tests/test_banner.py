@@ -87,6 +87,6 @@ def test_a_toast_is_drawn_in_the_panel_style(tmp_path):
             seen["text"] = toast.render().plain
 
     asyncio.run(run())
-    assert seen["width"] == 57 and seen["width"] > banner.BODY  # 62 less the bar and the padding
+    assert seen["width"] == 49 and seen["width"] < banner.BODY  # 54 less the bar and padding
     assert seen["border"] == "tall"
     assert "terminal" in seen["text"] and "Cascadia" in seen["text"]

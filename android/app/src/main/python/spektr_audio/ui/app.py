@@ -181,7 +181,7 @@ class Spektr(App):
     /* Banners are Textual toasts. Same surface, same left bar, same bold title
        and muted body as the panels; the bar keeps its severity colour. A little
        wider and roomier than a panel row, since a banner is read at a glance, and it
-       gives way on a narrow terminal. */
+       gives way on a narrow terminal. Animated slide-in entrance. */
     Toast {
         width: 54;
         max-width: 90%;
@@ -318,7 +318,7 @@ class Spektr(App):
     def _mode_disabled(self, name: str, message: str) -> None:
         """A mode failed repeatedly and was quarantined."""
         banner.show(self, "mode stopped", [(name, message)], hint="spektr plugins doctor",
-                    severity="error", timeout=8)
+                    severity="error")
 
     def on_unmount(self) -> None:
         self._write_settings()
@@ -855,7 +855,7 @@ class Spektr(App):
             severity = "warning"
 
         title, pairs = banner.status_banner(status)
-        banner.show(self, title, pairs + viz.level_rows, severity=severity, timeout=7)
+        banner.show(self, title, pairs + viz.level_rows, severity=severity)
 
     async def _poll_now_playing(self) -> None:
         track = await nowplaying.current()

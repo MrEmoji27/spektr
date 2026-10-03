@@ -40,7 +40,16 @@ def compose(pairs: list[tuple[str, str]], hint: str = "", width: int = BODY) -> 
 
 
 def show(app, title: str, pairs: list[tuple[str, str]], hint: str = "",
-         severity: str = "information", timeout: float = 7) -> None:
+         severity: str = "information", timeout: float | None = None) -> None:
+    """Show a notification banner.
+
+    Timeout auto-selects by severity if not provided:
+    - information: 3.5 seconds (quick notification)
+    - warning: 6 seconds (needs attention)
+    - error: 10 seconds (critical, longer to read)
+    """
+    if timeout is None:
+        timeout = {"information": 3.5, "warning": 6, "error": 10}.get(severity, 7)
     app.notify(compose(pairs, hint, width_for(app)), title=title, severity=severity,
                timeout=timeout)
 
