@@ -1101,6 +1101,7 @@ class AudioVisualizer(Widget):
             and getattr(app, "_overlay", None) is None
             and not getattr(app, "_notifications", None)
             and not getattr(app, "banners_up", False)
+            and not getattr(app, "splash_up", False)
             and not self.palette.transparent
         )
 
