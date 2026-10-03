@@ -71,3 +71,12 @@ terminal.
   goes through Textual's strips instead of the direct writer (`widget._painting_directly`).
   Rich counts a wide character as two columns and U+200B as none (checked), so a pair is two
   cells there too. Not yet looked at in a terminal.
+
+## Speed (2026-10-03)
+
+The Lyrics mode spent most of its frame here, in Python loops over every character of every
+line, every frame. Now: `is_wide`, `width` and `layout` are cached (`lru_cache`), an all-ASCII
+string skips the per-character width check in `width`, `layout` and `clip` (no ASCII
+character is wide), and `put` runs its per-cell pair check only when the line holds a wide
+character. `layout` hands back a read-only array, because the cache shares it. Same cells,
+same colours: the goldens did not move. Lyrics went from about 1.2 to 0.6 ms a frame at 140x40.

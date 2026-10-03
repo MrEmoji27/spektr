@@ -131,3 +131,11 @@ motion timer, no shake), its text is shown whole (`born` is set back by `REVEAL_
 has no mini view and no strip, its edge does not pulse, a replaced notice does not flash,
 and `dismiss` removes it at once. The 20-a-second tick still runs to count down, but it
 redraws only when the clock bar loses a cell.
+
+## Speed (2026-10-03)
+
+`colours` is a thin wrapper over `_colours`, cached on the theme's colours and the kind, so the
+colour-space mixing and contrast checks run once per theme, not 20 times a second; the dict it
+returns is shared, so nothing writes into it. The strip's per-cell `Style` objects come from
+`_ink`, cached per colour. A redraw went from about 0.52 to 0.37 ms with the mini view, and 0.65
+to 0.44 ms with the strip.

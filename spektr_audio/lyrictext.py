@@ -46,6 +46,7 @@ def script_of(ch: str) -> Script:
     return Script.OTHER
 
 
+@lru_cache(maxsize=8192)
 def is_wide(ch: str) -> bool:
     return unicodedata.east_asian_width(ch) in "WF"
 
@@ -108,23 +109,34 @@ def _normalise(text: str, latin: bool) -> str:
     return " ".join("".join(_tidy(ch) for ch in text).split())
 
 
+@lru_cache(maxsize=8192)
 def width(text: str) -> int:
     """How many cells ``text`` takes: one for most characters, two for a wide one."""
+    if text.isascii():
+        return len(text)
     return sum(2 if is_wide(ch) else 1 for ch in text)
 
 
+@lru_cache(maxsize=2048)
 def layout(text: str) -> np.ndarray:
     """The cells of ``text``: a code each, with a wide character followed by a zero-width space."""
-    out: list[int] = []
-    for ch in text:
-        out.append(ord(ch))
-        if is_wide(ch):
-            out.append(ord(ZWSP))
-    return np.array(out, dtype=np.int32)
+    if text.isascii():
+        out = np.frombuffer(text.encode("ascii"), dtype=np.uint8).astype(np.int32)
+    else:
+        codes: list[int] = []
+        for ch in text:
+            codes.append(ord(ch))
+            if is_wide(ch):
+                codes.append(ord(ZWSP))
+        out = np.array(codes, dtype=np.int32)
+    out.flags.writeable = False
+    return out
 
 
 def clip(text: str, cells: int) -> str:
     """The start of ``text`` that fits in ``cells`` cells, never half of a wide character."""
+    if text.isascii():
+        return text[:max(0, cells)]
     used = 0
     for i, ch in enumerate(text):
         used += 2 if is_wide(ch) else 1
@@ -176,11 +188,15 @@ def put(codes: np.ndarray, cidx: np.ndarray, row: int, col: int, text: str, colo
     shade = np.asarray(colours, dtype=np.int32)[: len(cells)]
     if len(shade) < len(cells):
         shade = np.concatenate([shade, np.zeros(len(cells) - len(shade), dtype=np.int32)])
-    lead = cells != ord(ZWSP)
-    owner = np.maximum.accumulate(np.where(lead, np.arange(len(cells)), 0))
-    shade = shade[owner]
     x = np.arange(col, col + len(cells))
     keep = (x >= 0) & (x < w)
+    lead = cells != ord(ZWSP)
+    if lead.all():
+        codes[row, x[keep]] = cells[keep]
+        cidx[row, x[keep]] = shade[keep]
+        return
+    owner = np.maximum.accumulate(np.where(lead, np.arange(len(cells)), 0))
+    shade = shade[owner]
     for i in np.flatnonzero(keep):
         pair_lo = owner[i]
         pair_hi = pair_lo + (2 if (pair_lo + 1 < len(cells) and cells[pair_lo + 1] == ord(ZWSP)) else 1)
