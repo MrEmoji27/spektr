@@ -65,8 +65,9 @@ words half a second at a time.
 
 It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
 the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
-and nothing else, and only while the mode is on the screen. It is off until you turn
-it on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
+and nothing else, and only while the mode is on the screen. If lrclib.net has no timed
+words for the song, the same two strings go to Kugou, a big music service with timed
+lyrics for many Indian, Korean and Chinese songs. It is off until you turn it on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
 the system to say what is playing, so it works on Windows and Linux.
 
 **Lyric Line** uses the same lookup and the same setting. It draws only the line being
@@ -130,6 +131,24 @@ The choice is **auto** (the default), **on** (always 30 fps and fewer bars) or
 **off**, in settings or with `--eco`. If your saved setting was the old default
 "off", it becomes "auto" once. A choice you made on purpose is kept.
 
+### Banners that belong to the screen
+
+The pop-up notes are spektr's own now, and they match what you are watching. Each one
+wears your theme's colours, and switching theme recolours one already showing. Along its
+top runs a mini view of the mode on screen: the real mode, three rows tall, moving with
+the music, with its name and the theme's beside the title. A note slides in from the
+right, a warning overshoots and settles, an error lands with a shake; the text types
+itself in, the edge pulses on the beat, and a shrinking line shows how long it has left.
+A note stays 4 seconds, a warning 6, an error 10, never under 3, longer when there is a
+lot to read. Hover to hold one; click to send it away. Pressing a key ten times (say `m`
+through the modes) gives one note that changes, not ten. The structured ones (the startup
+check, the audio status, a mode that stopped) keep the panel layout: a bold title, a tag
+column, and a dim line saying where to read more.
+
+For a plain app, turn on **barebones** in settings: banners become still cards with no
+mini view, a mode change cuts instead of morphing, and the lyric modes put a new line in
+place instead of easing it in.
+
 ### When something looks wrong
 
 `spektr --doctor` says what this machine is, what works on it, and what to do
@@ -142,9 +161,6 @@ spektr runs the quick half of that check before it starts and warns you
 first. Turn it off in settings (**check on start**) or skip it once with
 `--no-check`.
 
-The pop-up notes (that check, the audio status, a mode that stopped) look like the
-panels now: same surface and bar, a tag column, and a dim line saying where to read
-more.
 
 ### Installing stops failing
 
@@ -218,6 +234,14 @@ one page per source file. spektr was built in debugging sessions with AI,
 where long comments served as in-depth, compact descriptions of what each
 part does and why. The code now keeps one line per function, and the words
 moved with it.
+
+### What has not been checked
+
+Tested by hand in Windows Terminal and by the test suite (about 2,800 tests) on Windows.
+Not yet checked: Linux and macOS terminals, the Android app on a real phone, and the new
+visuals (JP LED Wall, the Lyric Line fonts, the banners' mini view) with real music in a
+real terminal on anything but the author's machine. If something looks wrong, the
+debugging guide says what to send.
 
 ### Fixes
 

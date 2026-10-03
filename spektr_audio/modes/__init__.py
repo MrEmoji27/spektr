@@ -204,6 +204,7 @@ _RENAMED = {
     "Kaleidoscope Ultra": "Kaleidoscope Ultra (o)",
     "Valentine Fine": "Valentine (o)",
     "Maelstrom Fine": "Maelstrom (o)",
+    "Now Line": "Lyric Line",
 }
 
 CELL_SUFFIX = {"octant": "(o)", "quadrant": "(q)"}

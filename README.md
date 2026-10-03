@@ -579,6 +579,13 @@ Without them they move risk quietly into your codebase, which is the worst place
 **zemo**, author and maintainer.
 **Roshan (RRDOJ)**, the logo: a terminal prompt built out of spectrum bars.
 
+The Lyric Line fonts are FIGlet and TheDraw fonts as served by
+[patorjk.com's Text to ASCII Art Generator](https://patorjk.com/software/taag/), each by
+its own author: Glenn Chappell, Sam Hocevar, Leigh Purdie and Tim Maggio, Valerie Mates,
+Hanspeter Niederstrasser, Nick Bryant, Loic Cressot and others. Every font file keeps its
+credits; the full list is in
+[the font notes](docs/code-notes/spektr_audio/fonts/__init__.md#the-fonts-and-who-made-them).
+
 Assisted work, on the terms above:
 
 - **Opus 5**, most of it, up to 0.5.5.

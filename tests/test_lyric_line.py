@@ -65,6 +65,10 @@ def test_registered_next_to_lyrics_and_desktop_only():
     assert get_mode("Lyric Line").group == "lyrics"
 
 
+def test_the_old_name_still_finds_it():
+    assert get_mode("Now Line").name == "Lyric Line"           # a settings file from before the rename
+
+
 def test_a_short_line_is_drawn_in_big_blocks():
     out = settle(view(["HELLO"]))
     picture = text_of(out)
