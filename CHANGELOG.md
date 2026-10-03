@@ -23,10 +23,8 @@ songs; see `docs/code-notes/spektr_audio/audio/tempo.md`.
 
 **The pads.** JP Sequencer now plays a show on every beat the tracker finds, reacts
 to soft hits, and breathes with the spectrum between hits. It used to sit still for
-up to four frames in ten. A **JP LED Wall** was built on the same idea, a wall of small
-LEDs with a director that changes what it does through a song, and then held back from
-this release: the code is kept, but it is not registered, so it is in no picker, no
-list and no count, until it has been redesigned.
+up to four frames in ten. The **JP LED Wall** grew out of the same work; it was held back
+once, redesigned as a DJ pad grid, and is in this release (see below).
 
 **JP Stack.** A new JP meter that stands on the floor, but whose bars are
 built by bulbs dropping in from the top like Tetris pieces and stacking up.
@@ -144,6 +142,9 @@ the app says so once in a banner.
 
 **Locket Beat** sends its rings out about a quarter slower.
 
+**Changing mode.** The wild family has its own morph: two jagged fronts clash in from the
+sides. The lyric modes draw themselves in instead of diving like the scenes.
+
 **When something looks wrong.** `spektr --doctor` says what this machine is,
 what works on it, and what to do about what does not, and every problem links
 to its section of the new `docs/debugging.md`. spektr runs the quick half of
@@ -168,6 +169,9 @@ draw their strips differently, the edge pulses on the beat, and a banner shows t
 it has left as a shrinking line before it slides out and fades. It stays
 4 seconds, 6 for a warning, 10 for an error, never under 3, longer for long text.
 Hover to hold it; click to send it away.
+
+**Every panel reads like settings.** The mode, theme, loadout and help panels lay out one
+line a row, with the highlighted item explained underneath.
 
 **One theme for the whole app.** The header, the footer, the settings panel and every picker
 now wear the theme you picked, not a fixed dark grey and orange. The **auto** theme still

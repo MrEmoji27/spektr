@@ -17,7 +17,10 @@ did not work. Now it tracks the beat the way beat trackers do, and counts the
 bars on the same clock. On 40 songs it had never heard, it now misses the
 beat on 7 of them. Before, it missed it on 38.
 
-**Beat found on 33 of 40 unheard songs (was 2) · six new visuals · live lyrics · eco that watches your machine**
+Everything else in this release stands on that: pads, Tetris and lyrics that land
+on the beat, and an app that looks like one thing from the first frame to the last.
+
+**Beat found on 33 of 40 unheard songs (was 2) · six new visuals and a rebuilt Boot · live lyrics in many languages · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
 
 ### It holds the beat
 
@@ -58,20 +61,11 @@ counts down on the beat; a service log printing what spektr hears; then an htop 
 CPU meters are the bands and the processes are the kick, the snare, the bands and the
 twelve notes, re-sorting as the music moves. A big drop reboots it.
 
-### A startup screen
+**Changing mode.** The wild family (Riptide, Shatter, Tetris and the rest) has its own
+morph now: two jagged fronts clash in from the sides. The lyric modes draw themselves in
+instead of diving like the scenes.
 
-spektr opens on its name now: big, in your theme, the letters filling with the music as it
-comes in, and the audio device named under it. It lasts about a second, the time the audio
-takes to open anyway, and any key skips it (the key still does its job). Turn it off in
-settings under **startup screen**; barebones never shows it.
-
-### Twelve light themes
-
-solarized-light, rose-pine-dawn, github-light, one-light, everforest-light, ayu-light,
-kanagawa-lotus, dayfox, modus-operandi, papercolor-light, light-owl and alabaster, each
-from its published colours. That makes 67 themes, 16 of them light.
-
-**Locket Beat** also sends its rings out about a quarter slower.
+**Locket Beat** sends its rings out about a quarter slower.
 
 ### Live lyrics
 
@@ -84,9 +78,8 @@ words half a second at a time.
 
 It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
 the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
-and nothing else, and only while the mode is on the screen. If lrclib.net has no timed
-words for the song, the same two strings go to Kugou, then Kuwo, two big music services
-with timed lyrics for many Indian, Korean, Japanese and Chinese songs. It is off until you turn it on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
+and nothing else, and only while the mode is on the screen. It is off until you turn it
+on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
 the system to say what is playing, so it works on Windows and Linux.
 
 **Lyric Line** uses the same lookup and the same setting. It draws only the line being
@@ -113,6 +106,12 @@ of the ones people sing in. A new setting, **lyrics script** (press `c`), choose
   dictionary, so it is good and not perfect: "Kesariya" comes out "Kesriya".
 - **Says so:** Arabic, Hebrew and Thai. A song in one of those shows "These lyrics are in a
   script spektr cannot draw yet." They leave their vowels out, so no rules can read them.
+- **Tested** in Windows Terminal, by hand and in the test suite. **Linux and macOS
+  terminals are untested.** If your terminal draws a Japanese line a little too wide or
+  too narrow, it may treat the invisible second cell differently, and I want to hear
+  about it.
+- **Fonts:** a terminal can only draw what its font has. If a character shows as a box,
+  the font lacks it.
 
 **More songs found.** The first lookup asks for the song exactly as your player names it. If
 that finds nothing, spektr asks the same server's search once, with the title cleaned of
@@ -130,12 +129,49 @@ written only in Chinese characters can be matched now. In testing, Kuwo found "K
 which the other two missed. Still only the title and the artist (and the length, to pick
 the right recording), all over HTTPS, never more than eight requests a song, and the whole
 lookup gives up after 12 seconds.
-- **Tested:** in Windows Terminal, by hand and in the test suite. **Linux and macOS
-  terminals are untested.** If your terminal draws a Japanese line a little too wide or
-  too narrow, it may treat the invisible second cell differently, and I want to hear
-  about it.
-- **Fonts:** a terminal can only draw what its font has. If a character shows as a box,
-  the font lacks it.
+
+### One look, start to finish
+
+**The whole app wears your theme.** The header, the footer, the settings panel and every
+picker take their colours from the theme you picked, not a fixed dark grey and orange. The
+**auto** theme still follows your terminal app's theme.
+
+**Twelve light themes.** solarized-light, rose-pine-dawn, github-light, one-light,
+everforest-light, ayu-light, kanagawa-lotus, dayfox, modus-operandi, papercolor-light,
+light-owl and alabaster, each from its published colours. That makes 67 themes, 16 of them
+light.
+
+**A startup screen.** spektr opens on its name: big, in your theme, the letters filling
+with the music as it comes in, and the audio device named under it. It lasts about a
+second, the time the audio takes to open anyway, and any key skips it (the key still does
+its job). Turn it off in settings under **startup screen**.
+
+**Every panel reads like settings.** The mode, theme, loadout and help panels lay out one
+line a row, with the highlighted item explained underneath.
+
+### Banners that are postcards
+
+The pop-up notes are spektr's own now: small animated postcards of what you are watching.
+Each is framed in your theme's accent, with its title in the frame and the mode and theme
+named along the bottom edge, and the picture is the real mode, drawn small, moving with the
+music. A note slides in from the right, a warning overshoots and settles, an error lands
+with a shake; the text types itself in, a note's edge pulses on the beat, and a shrinking
+line shows how long it has left. A note stays 4 seconds, a warning 6, an error 10, never
+under 3, longer when there is a lot to read. Hover to hold one; click to send it away.
+Pressing a key ten times (say `m` through the modes) gives one note that changes, not ten.
+
+If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in a
+block font, moving the mode's own way. Every mode has its own: Maelstrom whirls, Snow snows
+on it, Tetris drops the letters in one by one, ECG draws a heartbeat under it, JP LED Wall
+lights pads around it.
+
+Warnings and errors never carry a picture: they are there to be read, so they come as plain
+framed letters in the warning or error colour, with a tag column and a dim line saying
+where to read more.
+
+Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
+name), **name** (always the animated name) or **minimal** (no picture at all, just the
+framed words and the countdown).
 
 ### Eco is automatic now
 
@@ -152,39 +188,20 @@ The choice is **auto** (the default), **on** (always 30 fps and fewer bars) or
 **off**, in settings or with `--eco`. If your saved setting was the old default
 "off", it becomes "auto" once. A choice you made on purpose is kept.
 
-For a plain app there is a separate setting, **barebones**: a mode change cuts
-instead of morphing, banners are plain cards with no mini view and no animation, and
-the lyric modes put a new line in place instead of easing it in. Eco's auto mode never
+**Barebones** is a separate setting for a plain app: a mode change cuts instead of
+morphing, banners are still cards with no picture and no motion, the lyric modes put a
+new line in place instead of easing it in, and there is no startup screen. Eco never
 turns it on; it is yours to choose.
 
-### Banners that belong to the screen
+### Using it
 
-The pop-up notes are spektr's own now: small animated postcards of what you are watching.
-Each is framed in your theme's accent, with its title in the frame and the mode and theme
-named along the bottom edge, and the picture is the real mode, drawn small, moving with the
-music. And the whole app wears your theme now: the header, the footer, the settings panel
-and the pickers match it too, so a note blends with everything around it. A note slides in from the
-right, a warning overshoots and settles, an error lands with a shake; the text types
-itself in, the edge pulses on the beat, and a shrinking line shows how long it has left.
-A note stays 4 seconds, a warning 6, an error 10, never under 3, longer when there is a
-lot to read. Hover to hold one; click to send it away. Pressing a key ten times (say `m`
-through the modes) gives one note that changes, not ten. The structured ones (the startup
-check, the audio status, a mode that stopped) keep the panel layout: a bold title, a tag
-column, and a dim line saying where to read more.
+New key: **Ctrl+S** shuffles right now. One press, one step: the next mode, and the theme
+too if your shuffle scope says so. It works whether shuffle is on or off, and it does not
+change that setting or what you saved. Some terminals keep Ctrl+S for themselves; if yours
+does, `s` turns shuffle on instead.
 
-If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in a
-block font, moving the mode's own way. All 88 modes have their own: Maelstrom whirls, Snow
-snows on it, Tetris drops the letters in one by one, ECG draws a heartbeat under it, JP LED
-Wall lights pads around it.
-
-Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
-name), **name** (always the animated name) or **minimal** (no picture at all, just the
-framed words and the countdown). Warnings and errors never carry a picture: they are there
-to be read, so they come as plain framed letters in the warning or error colour.
-
-For a plain app, turn on **barebones** in settings: banners become still cards with no
-mini view, a mode change cuts instead of morphing, and the lyric modes put a new line in
-place instead of easing it in.
+A new shuffle timing called **on the bar**: a switch waits for the next bar to start.
+Shuffle also no longer overwrites the mode and theme you saved.
 
 ### When something looks wrong
 
@@ -197,7 +214,6 @@ That guide is new.
 spektr runs the quick half of that check before it starts and warns you
 first. Turn it off in settings (**check on start**) or skip it once with
 `--no-check`.
-
 
 ### Installing stops failing
 
@@ -239,16 +255,6 @@ report is very welcome.
 
 The README now shows the install with `pipx`, `uv` and `pip`.
 
-### Shuffle
-
-A new timing called **on the bar**: a switch waits for the next bar to start.
-Shuffle also no longer overwrites the mode and theme you saved.
-
-New key: **Ctrl+S** shuffles right now. One press, one step: the next mode, and the theme
-too if your shuffle scope says so. It works whether shuffle is on or off, and it does not
-change that setting or what you saved. Some terminals keep Ctrl+S for themselves; if yours
-does, `s` turns shuffle on instead.
-
 ### The package is `spektr_audio` now
 
 PyPI has an unrelated `spektr` package, and installing both into one
@@ -274,11 +280,12 @@ moved with it.
 
 ### What has not been checked
 
-Tested by hand in Windows Terminal and by the test suite (about 2,800 tests) on Windows.
-Not yet checked: Linux and macOS terminals, the Android app on a real phone, and the new
-visuals (JP LED Wall, the Lyric Line fonts, the banners' mini view) with real music in a
-real terminal on anything but the author's machine. If something looks wrong, the
-debugging guide says what to send.
+Tested by hand in Windows Terminal and by the test suite (about 2,870 tests) on Windows.
+Not yet checked: Linux and macOS terminals, the Android app on a real phone, and these new
+things with real music in a real terminal on anything but the author's machine: Tetris
+Wide's merged well, the rebuilt Boot, JP LED Wall, the Lyric Line fonts, the startup
+screen, the banners' name cards and styles, and the twelve light themes. If something
+looks wrong, the debugging guide says what to send.
 
 ### Fixes
 
