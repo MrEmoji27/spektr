@@ -302,6 +302,17 @@ class Spektr(App):
         rack = getattr(self, "_banners", None)
         return rack is not None and rack.showing
 
+    @property
+    def banners_moving(self) -> bool:
+        """A banner sliding, shaking or fading: then Textual paints everything, so it blends."""
+        rack = getattr(self, "_banners", None)
+        return rack is not None and any(
+            b._motion is not None or b.leaving or b._place[1] < 1.0 for b in rack.query(banner.Banner))
+
+    def banner_regions(self) -> list:
+        rack = getattr(self, "_banners", None)
+        return [] if rack is None else [b.region for b in rack.query(banner.Banner)]
+
     def on_mount(self) -> None:
         self.run_worker(lambda: fonts.load_user_fonts(self._config_dir), thread=True,
                         group="fonts", exclusive=True)
@@ -342,7 +353,7 @@ class Spektr(App):
         """Textual's own paint pass, with one addition: tell the visualiser."""
         super()._display(screen, renderable)
         try:
-            self.viz.note_textual_paint()
+            self.viz.note_textual_paint(renderable)
         except Exception:  # noqa: BLE001 — not mounted yet, or on the way out
             pass
 

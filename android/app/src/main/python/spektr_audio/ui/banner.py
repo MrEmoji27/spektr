@@ -341,10 +341,11 @@ class Banner(Widget):
         self._last = now
         if self.remaining <= 0:
             self.dismiss()
-        if self._bare():
+        if not self._pictured():
             self._dress()
-            bar = int(round(BODY * max(0.0, self.remaining) / max(1e-6, self.life)))
-            if bar != self._bar:
+            width = max(1, self.content_size.width or BODY)
+            bar = int(round(width * max(0.0, self.remaining) / max(1e-6, self.life)))
+            if bar != self._bar or now - self.born < REVEAL_S + 0.1:
                 self._bar = bar
                 self.refresh()
             return
