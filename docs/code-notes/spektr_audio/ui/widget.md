@@ -825,3 +825,15 @@ Called from `_paint_background`, so on every theme apply and preview. Unless the
 **auto**, it registers `banner.chrome_theme(palette.theme)` as Textual's `spektr` theme and
 switches the app to it (or refreshes the CSS if it is already on), remembering the Textual
 theme the app had (`_chrome_was`). Under auto it puts that theme back. See `ui/banner.md`.
+
+## The direct writer drew one row low (2026-10-03)
+
+The user: "when the error banner comes it lifts off the footer by a lil". It was not the
+banner. `_paint` placed the direct writer at `_direct_region()` (the rows the header and
+footer leave free, starting at screen row 1 with the header up) but handed it the whole frame,
+whose row 0 belongs under the header. So with no banner up every row sat one row too low and
+the last frame row went past the footer. A banner switches painting to Textual, which puts
+row `i` on row `i`, and the picture jumped up a row: the Tetris floor "lifted off the footer".
+Now the frame is cut to the free rows (`rows = slice(top, top + region.height)`), the same
+for `cidx`, `bidx` and `clear`, so both painters agree. Test:
+`test_direct_writer.py::test_the_direct_writer_puts_every_row_where_textual_would`.

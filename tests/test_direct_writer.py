@@ -233,3 +233,47 @@ def test_direct_writing_stays_clear_of_the_header_and_footer():
 
     top, bottom = asyncio.run(measure(False))
     assert (top, bottom) == (0, 20), "with the chrome hidden it should take the screen"
+
+
+def test_the_direct_writer_puts_every_row_where_textual_would(tmp_path):
+    """Frame row ``i`` belongs on widget row ``i``: the rows under the chrome are cut, not shifted."""
+    import asyncio
+
+    from spektr_audio import config
+    from spektr_audio.app import Spektr
+
+    seen = {}
+
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(fps=15), config_dir=tmp_path)
+        app.action_show_status = lambda: None
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            h, w = viz.size.height, viz.size.width
+            marks = np.array([[0x41 + (y % 26)] * w for y in range(h)], dtype=np.int32)
+            viz._picture = lambda: (marks, np.zeros((h, w), np.int32), None, None)
+            viz._painting_directly = lambda: True
+            got = []
+            real = viz._screen
+
+            class Recorder:
+                def place(self, *a):
+                    real.place(*a)
+
+                def frame(self, codes, *a, **k):
+                    got.append(np.asarray(codes))
+                    return ""
+
+                def forget(self):
+                    real.forget()
+
+            viz._screen = Recorder()
+            viz._paint()
+            region = viz._direct_region()
+            seen.update(codes=got[-1], top=region.y - viz.content_region.y, rows=region.height)
+
+    asyncio.run(run())
+    codes, top = seen["codes"], seen["top"]
+    assert top >= 1 and codes.shape[0] == seen["rows"]          # the header row is left out
+    assert codes[0, 0] == 0x41 + top                             # and frame row ``top`` goes there

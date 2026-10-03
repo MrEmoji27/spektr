@@ -282,6 +282,8 @@ debugging guide says what to send.
 
 ### Fixes
 
+- **The picture sat one row too low** whenever the header was showing, and jumped up a row
+  when a banner appeared. It is in the right place now, banner or not.
 - **A song title could send commands to your terminal.** Titles come from other
   programs, including any web page playing media, and the escape characters in one
   went straight to the screen. They are stripped now, along with the characters that

@@ -52,7 +52,7 @@ RAINBOW_SECONDS_PER_CYCLE = 10.7
 
 TEMPO_REFERENCE = 120.0
 
-
+
 MINI_BUDGET_MS = 3.0
 MINI_WARMUP = 5
 _BLANKS = (SPACE, 0x2800)
@@ -1123,6 +1123,10 @@ class AudioVisualizer(Widget):
             return
         started = time.perf_counter()
         codes, cidx, bidx, clear = self._picture()
+        rows = slice(region.y - self.content_region.y, region.y - self.content_region.y + region.height)
+        codes, cidx = codes[rows], cidx[rows]
+        bidx = None if bidx is None else bidx[rows]
+        clear = None if clear is None else clear[rows]
         frame = self._screen.frame(codes, cidx, bidx, self.palette, clear)
         self._note_build(started)
         self._painted_nothing = not frame

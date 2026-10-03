@@ -237,6 +237,9 @@ speed-up ramp climbed back to your frame rate within seconds; leaving idle or se
 a frame rate by hand could step over eco's ceiling; and quitting while eco had cut the
 bars saved 12 for good, losing the bar count you chose.
 
+**Fixed after a screenshot.** With the header showing, the picture was drawn one row too low
+and jumped up a row whenever a banner appeared; it now sits in the same place either way.
+
 **Fixed in the final review.** A song title from another program could carry terminal
 escape codes to your screen (a web page playing media can set one); titles are cleaned
 now, control characters and text-reordering characters become spaces and the length is
