@@ -305,20 +305,29 @@ def _write_cache(path: Path, found: Lyrics | None) -> None:
         pass
 
 
+#: Session-only memory cache for lyrics. Cleared when the app ends, so no lyrics
+#: persist to disk between sessions.
+_SESSION_CACHE: dict[str, Lyrics | None] = {}
+
+
+def _session_key(artist: str, title: str) -> str:
+    """A cache key for this song: unique, simple, reproducible."""
+    return f"{artist}\n{title}".lower()
+
+
 def fetch(title: str, artist: str = "", timeout: float = 5.0) -> Lyrics | None:
     """The words for this song, or ``None``. Never raises, never blocks a frame.
 
-    Answers are cached under the config folder by song: a song that has lyrics
-    keeps them, and a song that has none is not asked about again for a week.
+    Answers are cached in memory for the session only, so lyrics do not persist
+    to disk between sessions or after the app ends. Network failures are not cached.
     """
     title = (title or "").strip()
     artist = (artist or "").strip()
     if not title:
         return None
-    path = _cache_path(artist, title)
-    hit, stored = _read_cache(path)
-    if hit:
-        return stored
+    key = _session_key(artist, title)
+    if key in _SESSION_CACHE:
+        return _SESSION_CACHE[key]
     started = time.monotonic()
     found, worth_keeping = _request(title, artist, timeout)
     if found is None or _is_indic(found):
@@ -329,13 +338,16 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0) -> Lyrics | None:
             found = better
         worth_keeping = worth_keeping and answered
     if worth_keeping:
-        _write_cache(path, found)
+        _SESSION_CACHE[key] = found
     return found
 
 
 #: A new position within this of where the clock already is is the player's
 #: rounding, not a seek: keep the running clock, so the words never jitter.
 JITTER_S = 0.4
+
+#: A jump larger than this is a skip, not rounding. Used to detect seeking.
+SKIP_S = 2.0
 
 
 class LyricsClock:
@@ -356,20 +368,35 @@ class LyricsClock:
         self._anchor = 0.0
         self._at = 0.0
         self._running = True
+        self._last_paused = False
+        self._skipped = False
 
     def start(self, offset: float = 0.0) -> None:
         """Begin again from ``offset`` seconds, which may be negative."""
         self._position = float(offset)
         self._offset = 0.0
         self._synced = False
+        self._skipped = False
 
     def sync(self, position: float, playing: bool | None = True, when: float | None = None) -> None:
-        """Anchor to the player's own position, keeping the clock if it agrees."""
+        """Anchor to the player's own position, keeping the clock if it agrees.
+
+        Detects skips (position jumps) and pause state changes, which modes can
+        check with :meth:`skipped` and :meth:`paused` to reset display state.
+        """
         now = self._now() if when is None else when
         running = playing is not False
+        was_paused = self._last_paused
+        self._last_paused = not running
+        self._skipped = False
+
         if self._synced and self._running and running:
-            if abs(self._anchor + (now - self._at) - position) < JITTER_S:
+            delta = abs(self._anchor + (now - self._at) - position)
+            if delta < JITTER_S:
                 return
+            if delta >= SKIP_S:
+                self._skipped = True
+
         self._synced, self._running = True, running
         self._anchor, self._at = float(position), now
 
@@ -382,6 +409,10 @@ class LyricsClock:
         """Move the words against the music, by hand."""
         self._offset += float(seconds)
 
+    def skipped(self) -> bool:
+        """Whether a skip (seek) just happened. True only once per skip; resets on next sync()."""
+        return self._skipped
+
     @property
     def synced(self) -> bool:
         """Whether the position comes from the player, not from counting frames."""
@@ -389,6 +420,7 @@ class LyricsClock:
 
     @property
     def paused(self) -> bool:
+        """Whether playback is paused right now."""
         return self._synced and not self._running
 
     @property

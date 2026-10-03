@@ -122,6 +122,7 @@ class _Response:
 @pytest.fixture
 def wire(monkeypatch):
     """A urlopen that answers from a queue and counts the calls."""
+    lyrics._SESSION_CACHE.clear()
 
     def install(answer):
         calls: list = []
@@ -210,24 +211,13 @@ def test_a_cached_answer_is_not_asked_for_twice(wire, _isolated_config_dir):
     assert [row for _w, row in two.lines] == [row for _w, row in one.lines]
 
 
-def test_a_song_with_no_lyrics_is_remembered_for_a_week(wire, _isolated_config_dir):
+def test_a_song_with_no_lyrics_is_remembered_for_the_session(wire):
     calls = wire(HTTPError("https://lrclib.net", 404, "Not Found", None, None))
     assert lyrics.fetch("Nothing", "Nobody") is None
     assert len(calls) == 2 and "api/get" in calls[0] and "api/search" in calls[1]
     again = wire(SYNCED)
     assert lyrics.fetch("Nothing", "Nobody") is None
-    assert again == [], "a cached miss must not be asked about again"
-
-    stored = list((_isolated_config_dir / "lyrics-cache").glob("*.json"))
-    assert len(stored) == 1
-    payload = json.loads(stored[0].read_text(encoding="utf-8"))
-    assert payload["lyrics"] is None and payload["t"] > 0
-
-    payload["t"] -= lyrics.MISS_TTL_S + 60
-    stored[0].write_text(json.dumps(payload), encoding="utf-8")
-    third = wire(SYNCED)
-    assert lyrics.fetch("Nothing", "Nobody") is not None
-    assert len(third) == 1, "an expired miss is asked about again"
+    assert again == [], "a cached miss must not be asked about again in this session"
 
 
 def test_a_network_failure_is_not_remembered_as_a_miss(wire, _isolated_config_dir):
@@ -892,6 +882,7 @@ def test_the_widget_hands_the_snapshot_to_the_mode():
 @pytest.fixture
 def route(monkeypatch):
     """A urlopen that answers by what the address contains, and 404s for the rest."""
+    lyrics._SESSION_CACHE.clear()
 
     def install(table):
         calls: list = []
@@ -984,20 +975,25 @@ def test_a_latin_version_of_a_different_length_is_not_swapped_in(route, _isolate
     assert got is not None and got.lines[0][1] == DEVA[0]               # kept, its timing is the one that fits
 
 
-def test_devanagari_with_no_twin_is_cached_only_when_the_search_answered(route, _isolated_config_dir):
+def test_devanagari_with_no_twin_is_cached_only_when_the_search_answered(route):
     route([("api/get", _rec(lines=DEVA)), ("api/search", TimeoutError("timed out"))])
     got = lyrics.fetch("Tere Vaaste", "Varun Jain")
     assert got is not None and got.lines[0][1] == DEVA[0]
-    assert not list((_isolated_config_dir / "lyrics-cache").glob("*.json")), "try again next time"
+    cache_miss = lyrics._SESSION_CACHE.get(lyrics._session_key("Varun Jain", "Tere Vaaste"))
+    assert cache_miss is None, "try again next time since search timed out"
+
     route([("api/get", _rec(lines=DEVA)), ("api/search", [])])
-    assert lyrics.fetch("Tere Vaaste", "Varun Jain") is not None
-    assert len(list((_isolated_config_dir / "lyrics-cache").glob("*.json"))) == 1
+    lyrics._SESSION_CACHE.clear()
+    result = lyrics.fetch("Tere Vaaste", "Varun Jain")
+    assert result is not None
+    assert result in lyrics._SESSION_CACHE.values(), "now cached since search answered"
 
 
-def test_a_failed_search_does_not_make_a_miss_stick(route, _isolated_config_dir):
+def test_a_failed_search_does_not_make_a_miss_stick(route):
     route([("api/get", NOT_FOUND), ("api/search", OSError("refused"))])
     assert lyrics.fetch("Nothing", "Nobody") is None
-    assert not list((_isolated_config_dir / "lyrics-cache").glob("*.json"))
+    key = lyrics._session_key("Nobody", "Nothing")
+    assert key not in lyrics._SESSION_CACHE, "failure is not cached"
 
 
 def test_a_found_song_carries_its_length():

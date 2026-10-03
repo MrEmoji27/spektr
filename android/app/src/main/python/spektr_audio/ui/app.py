@@ -1300,14 +1300,23 @@ class Spektr(App):
                 "always come out in Latin letters, because they cannot be drawn yet.",
             ),
             Setting(
-                "now_line_backdrop",
-                "now line backdrop",
+                "lyric_line_backdrop",
+                "lyric line backdrop",
                 config.NOW_LINE_BACKDROPS,
                 lambda v: v,
-                self._set_now_line_backdrop,
-                "Behind the line in the Now Line mode. Black is plain black, so the "
+                self._set_lyric_line_backdrop,
+                "Behind the line in the Lyric Line mode. Black is plain black, so the "
                 "words are all there is. Spectrum draws faint bars that move with the "
                 "music behind them.",
+            ),
+            Setting(
+                "lyric_line_font",
+                "lyric line font",
+                config.LYRIC_LINE_FONTS,
+                lambda v: v,
+                self._set_lyric_line_font,
+                "The font in the Lyric Line mode. Auto picks the biggest that fits. "
+                "Block, medium and small are scaled pixel fonts; plain is regular text.",
             ),
             Setting(
                 "fine_modes",
@@ -1383,7 +1392,8 @@ class Spektr(App):
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,
             "lyrics_lookup": s.lyrics_lookup,
-            "now_line_backdrop": s.now_line_backdrop,
+            "lyric_line_backdrop": s.lyric_line_backdrop,
+            "lyric_line_font": s.lyric_line_font,
             "lyrics_script": s.lyrics_script,
             "eco": s.eco,
             "cells": s.cells,
@@ -1461,10 +1471,16 @@ class Spektr(App):
             self.settings.lyrics_script = choice
             self._save_settings()
 
-    def _set_now_line_backdrop(self, choice: str) -> None:
-        """Black or faint spectrum bars behind the Now Line words."""
+    def _set_lyric_line_backdrop(self, choice: str) -> None:
+        """Black or faint spectrum bars behind the Lyric Line words."""
         if choice in config.NOW_LINE_BACKDROPS:
-            self.settings.now_line_backdrop = choice
+            self.settings.lyric_line_backdrop = choice
+            self._save_settings()
+
+    def _set_lyric_line_font(self, choice: str) -> None:
+        """Auto, block, medium, small, or plain ASCII font for Lyric Line."""
+        if choice in config.LYRIC_LINE_FONTS:
+            self.settings.lyric_line_font = choice
             self._save_settings()
 
     def _set_fine_modes(self, on: bool) -> None:

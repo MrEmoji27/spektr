@@ -1,4 +1,4 @@
-"""Now Line: the one line being sung, as big as the screen lets it be."""
+"""Lyric Line: the one line being sung, as big as the screen lets it be."""
 
 from __future__ import annotations
 
@@ -295,8 +295,20 @@ def lyric_line(ctx: Ctx):
             fill = pos / lead if lead > 0 else 1.0
         _dots(ctx, codes, cidx, h // 2, fill, gain)
     else:
+        font = str(getattr(ctx, "lyric_line_font", "auto"))
         big = bigify(text)
-        fit = _fit(big, w, h) if big else None
+        fit = None
+        if font != "plain" and big:
+            if font == "auto":
+                fit = _fit(big, w, h)
+            else:
+                scale_map = {"block": 3, "medium": 2, "small": 1}
+                target_scale = scale_map.get(font)
+                if target_scale:
+                    rows = wrap(text, (w - 2 + target_scale) // (4 * target_scale), _BIG_ROWS[target_scale])
+                    height = len(rows) * _rows_needed(target_scale) + (len(rows) - 1)
+                    if height <= h - 2 and all(len(r) <= (w - 2 + target_scale) // (4 * target_scale) for r in rows):
+                        fit = (target_scale, rows)
         if fit:
             _big(ctx, codes, cidx, fit[0], fit[1], progress, synced, age, gain)
         else:

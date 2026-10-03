@@ -45,6 +45,9 @@ LYRICS_SCRIPT_DEFAULT = "native"
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"
 
+LYRIC_LINE_FONTS = ("auto", "block", "medium", "small", "plain")
+LYRIC_LINE_FONT_DEFAULT = "auto"
+
 SHUFFLE_TIMINGS = ("timer", "bar", "track")
 SHUFFLE_TIMING_DEFAULT = "timer"
 
@@ -73,7 +76,8 @@ class Settings:
     fine_modes: bool = False
     startup_check: bool = True
     lyrics_lookup: bool = False
-    now_line_backdrop: str = NOW_LINE_BACKDROP_DEFAULT
+    lyric_line_backdrop: str = NOW_LINE_BACKDROP_DEFAULT
+    lyric_line_font: str = LYRIC_LINE_FONT_DEFAULT
     lyrics_script: str = LYRICS_SCRIPT_DEFAULT
     loadout: list[str] = field(default_factory=list)
 
@@ -106,8 +110,10 @@ class Settings:
         self.lyrics_lookup = self.lyrics_lookup is True
         if self.lyrics_script not in LYRICS_SCRIPTS:
             self.lyrics_script = LYRICS_SCRIPT_DEFAULT
-        if self.now_line_backdrop not in NOW_LINE_BACKDROPS:
-            self.now_line_backdrop = NOW_LINE_BACKDROP_DEFAULT
+        if self.lyric_line_backdrop not in NOW_LINE_BACKDROPS:
+            self.lyric_line_backdrop = NOW_LINE_BACKDROP_DEFAULT
+        if self.lyric_line_font not in LYRIC_LINE_FONTS:
+            self.lyric_line_font = LYRIC_LINE_FONT_DEFAULT
         raw = self.loadout
         if isinstance(raw, str):
             raw = [raw]

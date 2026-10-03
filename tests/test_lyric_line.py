@@ -233,7 +233,7 @@ SHADE = ord("░")
 
 
 def test_black_is_the_default_and_draws_no_bars():
-    assert config.Settings().now_line_backdrop == "black"
+    assert config.Settings().lyric_line_backdrop == "black"
     codes, _ = _draw("black")
     assert not (codes == SHADE).any()
     out = lyric_line.lyric_line(ctx_for(view(["HI"])))             # no backdrop given at all
@@ -293,11 +293,11 @@ def test_the_widget_hands_the_setting_to_the_mode(tmp_path):
         return original(ctx)
 
     async def run() -> None:
-        app = Spektr(settings=config.Settings(now_line_backdrop="spectrum", fps=15), config_dir=tmp_path)
+        app = Spektr(settings=config.Settings(lyric_line_backdrop="spectrum", fps=15), config_dir=tmp_path)
         async with app.run_test(size=(80, 24)) as pilot:
             app.viz.set_mode("Now Line")
             await pilot.pause(0.5)
-            app._set_now_line_backdrop("black")
+            app._set_lyric_line_backdrop("black")
             await pilot.pause(0.5)
 
     object.__setattr__(real, "fn", spy)          # the registered mode is frozen
