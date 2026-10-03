@@ -89,7 +89,7 @@ def _font_label(key: str) -> str:
 
 class Spektr(App):
     CSS = """
-    Screen { layers: base overlay; background: #000000; overflow: hidden hidden; }
+    Screen { layers: base overlay banners; background: #000000; overflow: hidden hidden; }
     /* The visualiser fills whatever it is given and never scrolls: a
        scrollbar down its right edge covers a column of the picture, and
        there is nothing above or below the frame to scroll to. */

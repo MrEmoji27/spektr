@@ -40,6 +40,7 @@ from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
 from ..render import SPACE, direct, make_strips
 from . import governor as eco_governor
+from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
 
 SLOW_MODE_MS = 11.0
@@ -54,8 +55,6 @@ TEMPO_REFERENCE = 120.0
 
 MINI_BUDGET_MS = 3.0
 MINI_WARMUP = 5
-
-
 class AudioVisualizer(Widget):
     DEFAULT_CSS = """
     AudioVisualizer {
@@ -119,6 +118,7 @@ class AudioVisualizer(Widget):
         self._direct = False
         self._frame = 0
         self._mini_states: dict = {}
+        self._chrome_was: str | None = None
         self._mini_cache: tuple = (None, None)
         self._mini_skip: set[str] = set()
         self._mini_ms: dict[str, float] = {}
@@ -436,18 +436,43 @@ class AudioVisualizer(Widget):
             self._preview = None
             self.settings.theme = self._theme_name
         self._paint_background()
+        if self._preview is None:
+            self._dress_chrome()
         self._invalidate()
         self.refresh()
         return self.palette.note
 
     def _paint_background(self) -> None:
-        """Fill the terminal with the theme's own background colour."""
+        """Fill the terminal with the theme's own background colour, and dress the chrome to match."""
         colour = self.palette.theme.bg or "#000000"
         self.styles.background = colour
         try:
             self.screen.styles.background = colour
             self.app.screen.styles.background = colour
         except Exception:
+            pass
+
+    def _dress_chrome(self) -> None:
+        """Put the header, footer, panels and banners in this theme, by giving Textual one made from it."""
+        try:
+            app = self.app
+        except Exception:  # noqa: BLE001 — not mounted: Textual raises NoActiveAppError, not AttributeError
+            return
+        if not hasattr(app, "register_theme"):
+            return
+        if self._theme_name == AUTO:
+            if self._chrome_was is not None and app.theme == CHROME_THEME:
+                app.theme = self._chrome_was
+            return
+        try:
+            if self._chrome_was is None and app.theme != CHROME_THEME:
+                self._chrome_was = app.theme
+            app.register_theme(chrome_theme(self.palette.theme))
+            if app.theme == CHROME_THEME:
+                app.refresh_css()
+            else:
+                app.theme = CHROME_THEME
+        except Exception:  # noqa: BLE001 — no app yet, or a theme Textual refuses: the chrome keeps its own
             pass
 
     def preview_theme_object(self, theme) -> None:
@@ -467,6 +492,7 @@ class AudioVisualizer(Widget):
     def commit_theme(self) -> None:
         self._preview = None
         self.settings.theme = self._theme_name
+        self._dress_chrome()
 
     def cancel_theme_preview(self) -> None:
         if self._preview is not None:
