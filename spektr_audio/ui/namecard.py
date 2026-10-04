@@ -71,29 +71,22 @@ ALL_FONTS = FONT_ORDER + FONT_SPARE + ("cyberlarge", "def-leppard", "delta-corps
 SPECTRUM_MODES = {"Bars", "Bricks", "Columns", "Ladder", "Mirror", "Readout"}
 
 MODE_FONTS = {
-    "Arc Storm": "electronic", "Arcs": "colossal", "Auroras": "shaded-blocky", "Band": "def-leppard",
-    "Bars": "rubifont", "Bricks": "pagga", "Bubbles": "cyberlarge", "Chladni": "ansi-shadow",
-    "Chladni (o)": "ansi-shadow", "Chladni Extreme": "delta-corps-priest-1", "Chladni Extreme (o)": "delta-corps-priest-1",
-    "Chladni Flow": "dos-rebel", "Chladni Flow (o)": "dos-rebel", "Columns": "future-smooth",
-    "Constellations": "kban", "Crosscurrent": "terrace", "Dither": "slant-relief", "Dither Storm": "ansi-compact",
-    "Dither Storm Extreme": "electronic", "Dune": "colossal", "ECG": "acidtronics", "ECG (o)": "acidtronics",
-    "Ember": "sub-zero", "Fireworks": "cyberlarge", "Flame": "def-leppard", "Gonio": "delta-corps-priest-1",
-    "Helix": "dos-rebel", "JP Bars": "future-smooth", "JP Chords": "kban", "JP Drift": "terrace",
-    "JP LED Wall": "slant-relief", "JP Panel": "ansi-shadow", "JP Pulse": "electronic", "JP Sequencer": "colossal",
-    "JP Stack": "acidtronics", "JP Tracker": "sub-zero", "Kaleidoscope": "rubifont", "Kaleidoscope (o)": "rubifont",
-    "Kaleidoscope Ultra (o)": "pagga", "Keys": "cyberlarge", "Ladder": "ansi-compact", "Locket": "def-leppard",
-    "Locket Beat": "delta-corps-priest-1", "Lyrics": "dos-rebel", "Lyric Line": "future-smooth",
-    "Maelstrom": "kban", "Maelstrom (o)": "terrace", "Matrix": "slant-relief", "Mirror": "ansi-shadow",
-    "Murmuration": "electronic", "Needle": "colossal", "None": "acidtronics", "Orbit": "sub-zero",
-    "Plasma": "rubifont", "Plasma (o)": "pagga", "Pulse": "cyberlarge", "Radial": "ansi-compact",
-    "Radial (o)": "def-leppard", "Rain": "delta-corps-priest-1", "Readout": "dos-rebel", "Retro": "future-smooth",
-    "Riptide": "kban", "Scatter": "terrace", "Scope": "slant-relief", "Scope (o)": "ansi-shadow",
-    "Shatter": "electronic", "Shooting Star": "colossal", "Snow": "acidtronics", "Sonar": "sub-zero",
-    "Sonar (o)": "rubifont", "Spectro": "pagga", "Star Trails": "cyberlarge", "Stereo": "ansi-compact",
-    "Strings": "def-leppard", "Supernova": "delta-corps-priest-1", "Swell": "dos-rebel", "Tetris": "future-smooth",
-    "Tetris Wide": "kban", "Tunnel": "terrace", "Tunnel In": "slant-relief", "Twin Storms": "ansi-shadow",
-    "VFD": "electronic", "VU": "colossal", "Valentine": "acidtronics", "Valentine (o)": "sub-zero",
-    "Vinyl": "rubifont", "Warp": "pagga", "Wave": "cyberlarge", "Boot": "ansi-compact",
+    "JP": "banner", "Chladni": "banner3", "Dither": "big", "Kaleidoscope": "block", "Maelstrom": "bubble",
+    "Plasma": "bulbhead", "Radial": "chunky", "Scope-like": "computer", "Sonar": "contoured",
+    "Tunnel": "contrast", "Valentine": "cybermedium",
+    "Arc Storm": "cyberpunk", "Arcs": "decimal", "Auroras": "diamond", "Band": "digital",
+    "Bars": "doh", "Boot": "doom", "Bricks": "dotmatrix", "Bubbles": "double",
+    "Columns": "doublewidth", "Constellations": "drpepper", "Crosscurrent": "dwhistled", "Dune": "eftifont",
+    "ECG": "eftitall", "Ember": "elite", "Fireworks": "epic", "Flame": "fender",
+    "Gonio": "figlet", "Helix": "fire", "Keys": "flipped", "Ladder": "flower",
+    "Locket": "foam", "Locket Beat": "fraktur", "Lyrics": "french", "Lyric Line": "frosty",
+    "Matrix": "fullwidth", "Mirror": "galaxy", "Murmuration": "galactic", "Needle": "ghost",
+    "None": "ghoulish", "Orbit": "giant", "Readout": "goofy", "Retro": "gothic",
+    "Riptide": "graceful", "Scatter": "greek", "Shatter": "groovy", "Shooting Star": "gscript",
+    "Snow": "gsoul", "Spectro": "gutenberg", "Star Trails": "gypsy", "Stereo": "handstroke",
+    "Strings": "hard", "Supernova": "harlow", "Swell": "harper", "Tetris": "harsh",
+    "Tetris Wide": "heftie", "Twin Storms": "helios", "VFD": "herculesi", "VU": "hercules",
+    "Vinyl": "hermes", "Warp": "hero", "Wave": "high", "Rain": "hill",
 }
 ROOMY = frozenset({"bob", "snow", "drop", "fire", "scope", "beat"})
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
@@ -129,7 +122,12 @@ def look_of(name: str, group: str = "") -> tuple[str, int]:
 
 @lru_cache(maxsize=128)
 def _art(text: str, max_h: int, max_w: int, start: int, mode_name: str = ""):
-    to_try = [ALL_FONTS] if mode_name not in MODE_FONTS else [MODE_FONTS[mode_name]] + list(ALL_FONTS)
+    to_try = []
+    if mode_name in MODE_FONTS:
+        banner_font = MODE_FONTS[mode_name]
+        if banner_font in fonts.BANNER_FONTS:
+            to_try.append(banner_font)
+    to_try.extend(fonts.FONTS.keys())
     for key in to_try:
         font = fonts.load(key)
         if font is None:
