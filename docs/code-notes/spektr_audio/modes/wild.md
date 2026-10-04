@@ -298,3 +298,17 @@ The storms stay where they are. The level only tints them, so loud and quiet dif
 
 The first try threw every particle 2 to 4.5 on every beat: twice a second at 120 bpm they never fell
 back and both storms stayed blown apart. Smaller throws and the spin burst keep the two whirlpools.
+
+## Every beat lands (2026-10-04, later)
+
+"Wild modes are supposed to react wildly on the beat." Measured with steady music on a 120 bpm clock
+and no other hits, change in the frames just after a beat against mid-beat: Riptide 1.53, Shatter
+3.39 (it breathes on every beat already), Arc Storm 0.99, Twin Storms 0.92.
+
+- **Arc Storm** treats every beat as a kick (0.9) as well as any kick it hears: the two low arcs
+  strike and fork. Its arcs reshape on 8ths in a loud passage and on quarters in a quiet one (they
+  were on 16ths and 8ths), so the strike is not lost in constant reshaping. 1.44.
+- **Twin Storms** rests at a slower spin (0.7 of the tempo) and whips to six times that on the beat,
+  at once rather than eased in, and back over a fifth of a beat. Its trails change colour on every
+  frame, which saturates the measure, so it was judged on frames across one beat: a flash on the beat,
+  long whipped spirals just after, sparse and calm by the end.

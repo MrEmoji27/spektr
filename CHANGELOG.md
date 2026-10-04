@@ -149,6 +149,10 @@ first beat of a bar sets off the big moments, and they build with the song and b
 drop. Twin Storms is kept simple: on every beat both storms are flung out and whipped round, and
 streams cross the middle; the first beat of a bar does it harder.
 
+**Wild on the beat.** Chladni Extreme snaps to a new figure on every beat, with a whip of
+spin; the music bends the figure between beats. Arc Storm strikes its low arcs on every beat, and
+Twin Storms whips round on every beat and settles in between.
+
 **The scenes play the drums too.** Retro, Auroras, Keys, Tunnel, Tunnel In, Warp, Matrix and
 Crosscurrent read the same drums, beat and song as the wild family. Retro's grid runs on the
 beat and surges on the kick, and stars twinkle on the hats; its sun does not react, its stripes

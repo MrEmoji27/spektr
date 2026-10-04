@@ -54,7 +54,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Chladni (o)', 'fields', 'the same plate at eight samples a cell, nodal lines antialiased — needs Unicode 16 octants', True, 'field_chladni'),
     ('Chladni Flow', 'fields', 'a plate figure melting continuously from one resonance into the next', False, 'field_chladni'),
     ('Chladni Flow (o)', 'fields', 'the melting plate at eight samples a cell — needs Unicode 16 octants', True, 'field_chladni'),
-    ('Chladni Extreme', 'fields', 'a plate driven past its modes - morphs, escalates, and snaps on the beat', False, 'field_chladni'),
+    ('Chladni Extreme', 'fields', 'a plate driven past its modes: every beat snaps it to a new figure, the music bends it between', False, 'field_chladni'),
     ('Chladni Extreme (o)', 'fields', 'the overdriven plate at eight samples a cell — needs Unicode 16 octants', True, 'field_chladni'),
     ('VFD', 'fields', 'vacuum-fluorescent bargraph with phosphor afterglow', False, 'field_meters'),
     ('Needle', 'stereo', 'analogue VU — one sweeping needle, one red zone', False, 'field_meters'),

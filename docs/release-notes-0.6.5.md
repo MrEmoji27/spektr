@@ -69,6 +69,9 @@ the screen on every bar. In Shatter the kick blows the glass apart, the snare cr
 pile up through a build, and the drop smashes it. Before, they answered every hit the same way,
 and two of them went quieter in the drop.
 
+**Chladni Extreme snaps on the beat.** Every beat throws the plate into a new figure with a whip
+of spin, harder on the first beat of a bar; between beats the music bends it.
+
 **The scenes play the drums too.** Retro's grid rolls on the beat and surges on the kick, stars
 twinkle on the hats, and the sun's stripes slide slowly down it. The tunnels' ribs rush past in
 time with the beat, flare on the bar, and travel all the way into the middle before they vanish.

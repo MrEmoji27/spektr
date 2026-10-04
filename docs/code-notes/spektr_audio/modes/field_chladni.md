@@ -433,3 +433,17 @@ Shaded rather than masked — see Chladni (o).
 The field is one sample per subcell *row* here, so each cell's two
 subcell columns take the same value — one repeat rather than twice
 the trig, sines included.
+
+## Chladni Extreme snaps on the beat (2026-10-04)
+
+The user: "Chladni Extreme also needs to react wildly on the beat, and the audio info will be the
+second driving factor." It punched on any onset and drifted its figure with the spectrum, and its
+plate kept spinning between beats, so a beat barely showed (change just after a beat against
+mid-beat, steady music at 120 bpm: 1.02).
+
+Now it reads the beat from `conductor.conduct`. On every beat the plate snaps to the next figure in
+`_X_FIGURES` (ten (m, n) pairs; the first beat of a bar jumps three), with a punch of 1.1 (1.4 on the
+bar) and a whip of spin (0.5 rad, 0.9 on the bar). Between beats the spectrum is the second driver:
+the centroid and the highs bend the figure by up to 1.6 either way, the slow charge adds a little,
+and other hits add a small punch (a third of what a hit used to give). The steady spin between beats
+is cut to `0.04 + 0.12 charge`, so the beat stands out: 1.37.

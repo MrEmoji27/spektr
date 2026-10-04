@@ -50,7 +50,7 @@
   Chladni (o)             the same plate at eight samples a cell, nodal lines antialiased — needs Unicode 16 octants  (opt-in: settings, or --mode)
   Chladni Flow            a plate figure melting continuously from one resonance into the next
   Chladni Flow (o)        the melting plate at eight samples a cell — needs Unicode 16 octants  (opt-in: settings, or --mode)
-  Chladni Extreme         a plate driven past its modes - morphs, escalates, and snaps on the beat
+  Chladni Extreme         a plate driven past its modes: every beat snaps it to a new figure, the music bends it between
   Chladni Extreme (o)     the overdriven plate at eight samples a cell — needs Unicode 16 octants  (opt-in: settings, or --mode)
   VFD                     vacuum-fluorescent bargraph with phosphor afterglow
   Needle                  analogue VU — one sweeping needle, one red zone

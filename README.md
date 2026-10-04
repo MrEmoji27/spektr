@@ -125,7 +125,7 @@ column and then the right.
 | **Mirror** | grows out from the centre line | **Plasma** | solid colour field, warped by the spectrum |
 | **Readout** | scrolling numeric ticker, band levels as plain digits | **Chladni** | vibrating-plate figure that snaps between real resonances |
 | **Stereo** | per-band L/R meters, mirrored from centre | **Chladni Flow** | the same plate, melting continuously from one figure to the next |
-| **Wave** | smoothed waveform | **Chladni Extreme** | the plate driven past its modes, morphs and escalates |
+| **Wave** | smoothed waveform | **Chladni Extreme** | the plate driven past its modes: every beat snaps it to a new figure |
 | **Scope** | trigger-synced oscilloscope, the trace holds still | **VFD** | vacuum-fluorescent bargraph with phosphor afterglow |
 | **ECG** | scrolling trace, like a heart monitor | **Needle** | analogue VU, one sweeping needle, one red zone |
 | **Strings** | plucked strings, bowed by their own band | **VU** | big L/R LED meters with peak hold |

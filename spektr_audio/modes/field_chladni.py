@@ -11,6 +11,7 @@ from ..render import (
     subcell_rows,
 )
 from . import Ctx, empty, mode
+from .conductor import conduct
 
 _UPPER_HALF = ord("▀")
 
@@ -162,6 +163,10 @@ def _rot_sines(k: float, cs: float, sn: float, ax: np.ndarray, by: np.ndarray):
     )
 
 
+_X_FIGURES = ((2.0, 3.0), (3.0, 5.0), (4.0, 2.0), (5.0, 3.0), (3.0, 4.0), (6.0, 5.0),
+              (2.0, 5.0), (5.0, 6.0), (4.0, 7.0), (7.0, 3.0))
+
+
 def _chladni_extreme(ctx: Ctx, cells: str):
     """``Chladni``, driven far past what a real plate would survive."""
     w, h = ctx.w, ctx.h
@@ -189,17 +194,23 @@ def _chladni_extreme(ctx: Ctx, cells: str):
         lambda: {
             "c": centroid, "e": highs, "charge": 0.0, "spin": 0.0,
             "punch": 0.0, "hit_t": -99.0,
-            "level": ctx.energy,
+            "level": ctx.energy, "figure": 0,
         },
     )
+    beat = conduct(ctx, st)
     st["c"] += (centroid - st["c"]) * min(1.0, ctx.dt / 0.12)
     st["e"] += (highs - st["e"]) * min(1.0, ctx.dt / 0.12)
 
     groove = float(np.clip((ctx.flatness - 0.35) / 0.45, 0.0, 1.0))
-    if ctx.onsets and (ctx.t - st["hit_t"]) > 0.09:
+    if beat.beat and not ctx.silent:
+        st["figure"] = (st["figure"] + (3 if beat.down else 1)) % len(_X_FIGURES)
+        st["punch"] = 1.4 if beat.down else 1.1
+        st["spin"] += 0.9 if beat.down else 0.5
+        st["hit_t"] = ctx.t
+    elif ctx.onsets and (ctx.t - st["hit_t"]) > 0.09:
         st["hit_t"] = ctx.t
         st["punch"] = min(
-            1.4, st["punch"] + (0.45 + ctx.onset_strength * 1.6) * (0.35 + groove)
+            1.4, st["punch"] + (0.2 + ctx.onset_strength * 0.6) * (0.35 + groove)
         )
     st["punch"] *= math.exp(-max(ctx.dt, 0.0) / 0.16)
     punch = st["punch"]
@@ -211,11 +222,12 @@ def _chladni_extreme(ctx: Ctx, cells: str):
 
     lim_m = max(2.0, w / 9.0)
     lim_n = max(2.0, rows2 / 9.0)
-    m = min(1.8 + st["c"] * 5.2 + charge * 0.8, lim_m)
-    n = min(2.6 + st["e"] * 5.2 + charge * 1.0, lim_n)
+    fm, fn = _X_FIGURES[st["figure"]]
+    m = min(fm + st["c"] * 1.6 + charge * 0.6, lim_m)
+    n = min(fn + st["e"] * 1.6 + charge * 0.8, lim_n)
 
     st["spin"] = (
-        st["spin"] + (0.06 + charge * 0.55 + punch * 1.9) * max(ctx.dt, 0.0)
+        st["spin"] + (0.04 + charge * 0.12 + punch * 2.6) * max(ctx.dt, 0.0)
     ) % (2 * math.pi)
     cs, sn = math.cos(st["spin"]), math.sin(st["spin"])
 
@@ -254,7 +266,7 @@ def _chladni_extreme(ctx: Ctx, cells: str):
 @mode(
     "Chladni Extreme",
     group="fields",
-    blurb="a plate driven past its modes - morphs, escalates, and snaps on the beat",
+    blurb="a plate driven past its modes: every beat snaps it to a new figure, the music bends it between",
 )
 def chladni_extreme(ctx: Ctx):
     return _chladni_extreme(ctx, "half")
