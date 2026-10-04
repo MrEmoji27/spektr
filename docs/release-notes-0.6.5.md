@@ -52,7 +52,7 @@ and breathes with the music in between. It used to sit still for four frames in 
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 | **Lyric Line** | only the line being sung, as big as fits, in one of 27 fonts, rising into place and lit as it is sung |
 | **JP LED Wall** | a DJ pad grid like a Launchpad: square pads lit together on the beat, in rings, frames, crosses, X's and wipes over a level meter, changing with the part of the song |
-| **Band** | a little band on stage playing what the onset detector hears: the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat, the keys light with the notes, the bass amp pumps, and three lanes along the bottom show every hit |
+| **Band** | a little band on stage playing what the onset detector hears: a full kit where the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat and the crash flares on the bar; a keyboard lit by the notes being played, a bass amp whose cone pumps, and three lanes along the bottom marking every kick, snare and hat as it lands |
 
 These seven are for the desktop app. The Android app does not show them.
 

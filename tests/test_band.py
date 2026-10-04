@@ -46,7 +46,8 @@ def test_each_drum_lands_in_its_own_lane_and_lights_the_kit(drum):
     hit = fn(_ctx(st, 31, drum=drum))
     lanes = {"kick": "KICK", "snare": "SNARE", "hat": "HAT"}
     row = next(i for i, line in enumerate(_text(hit[0]).splitlines()) if line.startswith(lanes[drum]))
-    assert "●" in "".join(map(chr, hit[0][row]))
+    marks = {"kick": "●", "snare": "◆", "hat": "▲"}
+    assert marks[drum] in "".join(map(chr, hit[0][row]))
     assert (hit[0] != quiet[0]).sum() + (hit[1] != quiet[1]).sum() > 10
     state = st[("band", 110, 30)]
     assert state[drum] >= 0.89

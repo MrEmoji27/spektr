@@ -49,9 +49,10 @@ two, or one. Desktop only for now.
 
 **Band.** A new scene: a little band on stage playing what the onset detector hears. Every kick
 swells the kick drum and throws a ring, every snare lights the snare and throws stick sparks, every
-hat snaps the hi-hat shut, and the crash flares on the bar. Twelve keys light with the notes being
-played, a bass amp pumps with the low end, and three lanes along the bottom show each kick, snare
-and hat the detector named over the last two bars. Desktop only for now.
+hat snaps the hi-hat shut, and the crash flares on the bar; the drums are drawn with depth, with
+two toms and a floor. A keyboard lights with the notes being played, a bass amp's cone pumps with
+the low end, and three lanes along the bottom mark each kick, snare and hat the detector named over
+the last two bars, up to a playhead. Desktop only for now.
 
 **Lyrics.** A new mode that shows the words of the song the way the streaming
 apps do: a list that scrolls, the line being sung bright and lit as far as the
