@@ -20,7 +20,7 @@ beat on 7 of them. Before, it missed it on 38.
 Everything else in this release stands on that: pads, Tetris and lyrics that land
 on the beat, and an app that looks like one thing from the first frame to the last.
 
-**Beat found on 33 of 40 unheard songs (was 2) · six new visuals and a rebuilt Boot · live lyrics in many languages · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
+**Beat found on 33 of 40 unheard songs (was 2) · six new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
 
 ### It holds the beat
 
@@ -55,26 +55,25 @@ and breathes with the music in between. It used to sit still for four frames in 
 
 These six are for the desktop app. The Android app does not show them.
 
+### The modes play the beat
+
 **Boot** is rebuilt. It boots a PC to the music: a BIOS screen counting memory as fast as
 the song is loud, listing the live tempo, key and drums as its devices; a boot menu that
 counts down on the beat; a service log printing what spektr hears; then an htop where the
 CPU meters are the bands and the processes are the kick, the snare, the bands and the
-twelve notes, re-sorting as the music moves. A big drop reboots it.
+twelve notes, re-sorting as the music moves. The empty corner of that htop is a control room
+out of Evangelion and Akira: MELCHIOR, BALTHASAR and CASPER voting on the beat, a sync ratio
+over a harmonics graph, a psy level that climbs to CRITICAL, and a hazard stripe flashing
+EMERGENCY. A big drop reboots it.
 
-**The wild family plays the drums.** In Riptide the kick drives one current of lines, the hats
-the other, and the snare bends them all. Twin Storms keeps it simple: on every beat both storms
-are flung out and whipped round, and streams fly across the middle. In Arc
-Storm the kick strikes the low arcs, the snare the middle, the hats the top, and a bolt splits
-the screen on every bar. In Shatter the kick blows the glass apart, the snare cracks it, cracks
-pile up through a build, and the drop smashes it. Before, they answered every hit the same way,
-and two of them went quieter in the drop.
-
-In the htop screen the empty corner is a control room out of Evangelion and Akira: MELCHIOR,
-BALTHASAR and CASPER voting on the beat, a sync ratio over a harmonics graph, a psy level that climbs
-to CRITICAL, and a hazard stripe flashing EMERGENCY.
-
-**Chladni Extreme snaps on the beat.** Every beat throws the plate into a new figure with a whip
-of spin, harder on the first beat of a bar; between beats the music bends it.
+**The wild modes go wild on the beat.** Arc Storm strikes its low arcs on every beat, the snare
+lights the middle ones, the hats the top, and a bolt splits the screen on every bar. Shatter
+breathes on every beat, the kick blows the glass apart, the snare cracks it, cracks pile up
+through a build, and the drop smashes it. Riptide's currents surge on the kick and the hats, and
+the snare bends them all. Twin Storms keeps it simple: every beat whips both storms round and
+sends streams across the middle. Chladni Extreme snaps to a new figure on every beat, harder on
+the first beat of a bar, and the music bends it in between. Before, they answered every hit the
+same way, and two of them went quieter in the drop.
 
 **The scenes play the drums too.** Retro's grid rolls on the beat and surges on the kick, stars
 twinkle on the hats, and the sun's stripes slide slowly down it. The tunnels' ribs rush past in
@@ -116,8 +115,9 @@ default), or faint bars that move with the music.
 **Your own fonts.** Drop any FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) font file into the
 `fonts` folder next to your settings (`%APPDATA%\spektr\fonts` on Windows,
 `~/.config/spektr/fonts` elsewhere) and press `r`. It shows up under **lyric line font**,
-named after the file. `spektr --list-fonts` lists every font, says where the folder is, and
-tells you why a file was skipped.
+named after the file. Zip-compressed FIGlet files and files saved with a byte-order mark work as
+they are. `spektr --list-fonts` lists every font, says where the folder is, and tells you why a
+file was skipped.
 
 **Other languages.** Lookup works for any language, and now so does drawing for most
 of the ones people sing in. A new setting, **lyrics script** (press `c`), chooses how:
@@ -312,12 +312,13 @@ moved with it.
 
 ### What has not been checked
 
-Tested by hand in Windows Terminal and by the test suite (about 2,870 tests) on Windows.
+Tested by hand in Windows Terminal and by the test suite (about 2,890 tests) on Windows.
 Not yet checked: Linux and macOS terminals, the Android app on a real phone, and these new
 things with real music in a real terminal on anything but the author's machine: Tetris
-Wide's merged well, the rebuilt Boot, JP LED Wall, the Lyric Line fonts, the startup
-screen, the banners' name cards and styles, and the twelve light themes. If something
-looks wrong, the debugging guide says what to send.
+Wide's merged well, the rebuilt Boot and its control room, JP LED Wall, the reworked wild and
+scene modes, the Lyric Line fonts and your own fonts, the startup screen, the banners' name
+cards and styles, and the twelve light themes. If something looks wrong, the debugging guide
+says what to send.
 
 ### Fixes
 

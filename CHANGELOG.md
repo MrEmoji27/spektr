@@ -142,27 +142,25 @@ the app says so once in a banner.
 
 **Locket Beat** sends its rings out about a quarter slower.
 
-**The wild family plays the drums.** Riptide, Twin Storms, Arc Storm and Shatter used to
+**The wild modes go wild on the beat.** Riptide, Twin Storms, Arc Storm and Shatter used to
 answer every hit the same way and follow only how loud the music was; two of them went quieter
-in the drop. Now Riptide, Arc Storm and Shatter give a kick, a snare and a hat each their own move, the
-first beat of a bar sets off the big moments, and they build with the song and break open at the
-drop. Twin Storms is kept simple: on every beat both storms are flung out and whipped round, and
-streams cross the middle; the first beat of a bar does it harder.
+in the drop. Now Arc Storm strikes its low arcs on every beat and Shatter breathes on every beat;
+Riptide, Arc Storm and Shatter give a kick, a snare and a hat each their own move, the first beat
+of a bar sets off the big moments, and they build with the song and break open at the drop. Twin
+Storms is kept simple: every beat whips both storms round and sends streams across the middle,
+harder on the first beat of a bar. Chladni Extreme snaps to a new figure on every beat, with a whip
+of spin, and the music bends it between beats.
 
-**Boot's htop has a NERV corner.** The empty space under its summary now holds a MAGI vote (three
+**Boot's htop has a control room.** The empty space under its summary now holds a MAGI vote (three
 panels watching the low, middle and high bands, voting on every beat), a sync ratio over a harmonics
 graph, a psy level that climbs to CRITICAL, and a hazard stripe that steps on the beat.
 
-**Wild on the beat.** Chladni Extreme snaps to a new figure on every beat, with a whip of
-spin; the music bends the figure between beats. Arc Storm strikes its low arcs on every beat, and
-Twin Storms whips round on every beat and settles in between.
-
-**The scenes play the drums too.** Retro, Auroras, Keys, Tunnel, Tunnel In, Warp, Matrix and
-Crosscurrent read the same drums, beat and song as the wild family. Retro's grid runs on the
-beat and surges on the kick, and stars twinkle on the hats; its sun does not react, its stripes
-slide down it all the time. The tunnels' ribs pass in time and travel all the way into the middle
-before they vanish. Warp jumps to hyperspace at the drop. Keys strikes its low, middle and top keys
-on the kick, snare and hats. Matrix was tried and put back as it was.
+**The scenes play the drums too.** Retro, Auroras, Keys, Tunnel, Tunnel In, Warp and Crosscurrent
+read the same drums, beat and song as the wild family. Retro's grid runs on the beat and surges on
+the kick, and stars twinkle on the hats; its sun does not react, its stripes slide down it all the
+time. The tunnels' ribs pass in time and travel all the way into the middle before they vanish.
+Warp jumps to hyperspace at the drop. Keys strikes its low, middle and top keys on the kick, snare
+and hats. Matrix was tried and put back as it was.
 
 **Changing mode.** The wild family has its own morph: two jagged fronts clash in from the
 sides. The lyric modes draw themselves in instead of diving like the scenes.
@@ -271,8 +269,8 @@ bars saved 12 for good, losing the bar count you chose.
 
 **Your own Lyric Line fonts.** Drop a FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) file into
 the `fonts` folder beside your settings and press `r`: it is listed under **lyric line font**,
-named after the file. `spektr --list-fonts` shows every font, the folder, and any file it
-skipped and why.
+named after the file; zip-compressed files and files with a byte-order mark work too.
+`spektr --list-fonts` shows every font, the folder, and any file it skipped and why.
 
 **Your settings survive updates.** spektr writes only the settings you change, onto the
 file as it is, and leaves everything else in it alone; changing nothing leaves the file
