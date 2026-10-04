@@ -147,6 +147,13 @@ answer every hit the same way and follow only how loud the music was; two of the
 in the drop. Now a kick, a snare and a hat each do their own thing in each mode, the first beat
 of a bar sets off the big moments, and all four build with the song and break open at the drop.
 
+**The scenes play the drums too.** Retro, Auroras, Keys, Tunnel, Tunnel In, Warp, Matrix and
+Crosscurrent read the same drums, beat and song as the wild family. Retro's grid runs on the
+beat and surges on the kick, its sun flares on the bar and its stripes jump on the snare; the
+tunnels' ribs pass in time; Warp jumps to hyperspace at the drop; Matrix rains heavier as the
+song builds and glitches on the snare; Keys strikes its low, middle and top keys on the kick,
+snare and hats. All of them are calmer in a calm and wilder at the drop.
+
 **Changing mode.** The wild family has its own morph: two jagged fronts clash in from the
 sides. The lyric modes draw themselves in instead of diving like the scenes.
 

@@ -32,6 +32,11 @@ from . import (
 from . import (
     polar_grid as _polar,
 )
+from .conductor import conduct
+
+
+def _decay(value: float, dt: float, tau: float) -> float:
+    return value * math.exp(-dt / tau)
 
 _FULL = ord("█")
 
@@ -52,7 +57,15 @@ def retro(ctx: Ctx):
 
     grid = np.zeros((dr, dc), dtype=np.int8)
 
-    sun_r = horizon * 0.85
+    sc = ctx.scratch("retro_scroll", lambda: {"v": 0.0, "surge": 0.0, "flare": 0.0, "stripe": 0.0,
+                                              "stars": None, "twinkle": None})
+    m = conduct(ctx, sc)
+    dt = max(ctx.dt, 0.0)
+    sc["surge"] = _decay(sc["surge"], dt, 0.2) + 1.6 * m.kick
+    sc["flare"] = max(_decay(sc["flare"], dt, 0.35), 1.0 if (m.down or m.drop) else 0.0)
+    if m.snare:
+        sc["stripe"] += 0.5
+    sun_r = horizon * (0.85 + 0.05 * m.pulse * m.intensity)
     rd = (horizon - rows).astype(np.float64)
     above = (rows < horizon) & (rd <= sun_r)
     hw = np.sqrt(np.maximum(sun_r * sun_r - rd * rd, 0.0))
@@ -61,7 +74,8 @@ def retro(ctx: Ctx):
     period = max(3.0, sun_r * 0.17)
     sink = np.clip(1.0 - rd / max(band_zone, 1e-6), 0.0, 1.0)
     slit = np.clip(period * (0.22 + sink * 0.28), 0.8, 3.0)
-    into_period = rd - np.floor(rd / period) * period
+    shifted = rd + sc["stripe"] * period
+    into_period = shifted - np.floor(shifted / period) * period
     banded = (rd < band_zone) & (into_period < slit)
 
     sun = above & (np.abs(cols - cx) <= hw) & ~banded
@@ -78,8 +92,8 @@ def retro(ctx: Ctx):
         yy = np.repeat(below[:, None], 19, axis=1)
         grid[yy[ok], ix[ok]] = 1
 
-    sc = ctx.scratch("retro_scroll", lambda: {"v": 0.0})
-    sc["v"] = (sc["v"] + (0.30 + ctx.energy * 1.5) * max(ctx.dt, 0.0)) % 1.0
+    lines_per_beat = 0.0 if ctx.silent else 0.4 + 1.2 * m.intensity
+    sc["v"] = (sc["v"] + (lines_per_beat / m.beat_s + sc["surge"]) * dt) % 1.0
     scroll = sc["v"]
     z = frac((np.arange(10) + scroll) / 10.0)
     ys = horizon + 1 + (z * z * max(1, floor_r - 2)).astype(np.int32)
@@ -96,12 +110,27 @@ def retro(ctx: Ctx):
     hi = np.maximum(wy, prev)[None, :]
     grid[(rows >= lo) & (rows <= hi)] = 2
 
+    if sc["stars"] is None or sc["stars"][0].max(initial=0) >= horizon:
+        rng = np.random.default_rng(41)
+        n = max(8, dc // 6)
+        sc["stars"] = (rng.integers(0, max(1, horizon - 2), n), rng.integers(0, dc, n), rng)
+        sc["twinkle"] = np.zeros(n)
+    sy, sx, srng = sc["stars"]
+    sc["twinkle"] *= math.exp(-dt / 0.25)
+    if m.hat:
+        sc["twinkle"][srng.integers(0, sy.size, 3)] = 1.0
+    shine = sc["twinkle"] > 0.15
+    free = shine & (grid[sy, sx] == 0)
+    grid[sy[free], sx[free]] = 4
+
     dots = grid != 0
     codes = pack_braille(dots)
 
     heat = np.zeros((dr, dc), dtype=np.float64)
-    heat[grid == 1] = 0.12
-    sun_heat = 0.34 + 0.38 * np.clip(1.0 - rd / max(sun_r, 1e-6), 0.0, 1.0)
+    heat[grid == 1] = 0.08 + 0.14 * m.intensity + 0.1 * min(1.0, sc["surge"])
+    heat[sy[free], sx[free]] = 0.5 + 0.4 * sc["twinkle"][free]
+    sun_heat = (0.3 + 0.38 * np.clip(1.0 - rd / max(sun_r, 1e-6), 0.0, 1.0)
+                + 0.12 * m.intensity + 0.2 * sc["flare"])
     heat = np.where(grid == 3, np.broadcast_to(sun_heat, heat.shape), heat)
     heat[grid == 2] = 1.0
     cidx = ctx.ramp(cell_max(heat))
@@ -118,6 +147,13 @@ def auroras(ctx: Ctx):
     n = int(np.clip(dc // 26, 6, 14))
     lows = ctx.range(0.00, 0.20)
     treble = ctx.range(0.60, 1.00)
+    sk = ctx.scratch("aurora_beat", lambda: {"kick": 0.0, "ripple": 0.0, "hat": 0.0, "flare": 0.0})
+    m = conduct(ctx, sk)
+    dt = max(ctx.dt, 0.0)
+    sk["kick"] = max(_decay(sk["kick"], dt, 0.25), m.kick)
+    sk["ripple"] = max(_decay(sk["ripple"], dt, 0.45), m.snare)
+    sk["hat"] = max(_decay(sk["hat"], dt, 0.15), m.hat)
+    sk["flare"] = max(_decay(sk["flare"], dt, 0.4), 1.0 if (m.down or m.drop) else 0.0)
 
     cols = np.arange(dc, dtype=np.float32)
     lv = ctx.display_bands(n).astype(np.float32)
@@ -143,13 +179,14 @@ def auroras(ctx: Ctx):
     inv_h = 1.0 / np.maximum(hsum * inv_w, 1e-3)
 
     bright *= 0.66 + 0.34 * np.sin(cols * (0.8 * (160.0 / dc)) + ctx.t * 0.5).astype(np.float32)
+    bright *= np.float32((0.6 + 0.55 * m.intensity) * (1.0 + 0.25 * sk["flare"]))
 
     bright3 = np.tile(bright, 3)
     boh3 = np.tile(bottom * inv_h, 3)
     inv_h3 = np.tile(inv_h, 3)
 
     y = np.arange(dr, dtype=np.float32) / max(1, dr - 1)
-    sway = min((0.03 + 0.10 * treble) * dc, dc * 0.9)
+    sway = min((0.03 + 0.10 * treble + 0.12 * sk["ripple"]) * dc, dc * 0.9)
     shift = (
         np.sin(y * 3.1 + ctx.t * 0.9) * sway
         + np.sin(y * 7.7 - ctx.t * 0.55) * sway * 0.4
@@ -162,7 +199,7 @@ def auroras(ctx: Ctx):
     u = boh_sheared - y[:, None] * inv_h_sheared
     rim = np.clip(1.0 - u * np.float32(5.0), 0.0, 1.0)
 
-    gain = np.float32(0.55 + 0.75 * lows)
+    gain = np.float32(0.55 + 0.75 * lows + 0.4 * sk["kick"])
     rim *= np.float32(0.90)
     rim += np.float32(0.16) + np.float32(0.34) * (1.0 - u)
     rim *= gain
@@ -175,6 +212,9 @@ def auroras(ctx: Ctx):
         lambda: np.random.default_rng(31).random((dr, dc)).astype(np.float32),
     )
     lit = grain < heat * np.float32(1.9)
+    if sk["hat"] > 0.1:
+        rim_zone = (u >= 0.0) & (u <= 0.12)
+        lit |= rim_zone & (grain > np.float32(1.0 - 0.06 * sk["hat"]))
 
     codes = pack_braille(lit)
     shade = np.clip(heat, 0.0, 1.0)
@@ -207,7 +247,8 @@ def keys(ctx: Ctx):
     st["held"] = lv > 0.16
 
     acc = ctx.scratch("keys_acc", lambda: {"v": 0.0})
-    acc["v"] += (roll_h / 2.6) * ctx.dt
+    m = conduct(ctx, acc)
+    acc["v"] += roll_h / (8.0 * m.beat_s) * ctx.dt
     shift = min(int(acc["v"]), roll_h)
     if shift:
         acc["v"] -= shift
@@ -216,6 +257,14 @@ def keys(ctx: Ctx):
 
     roll *= 0.995
     strike = np.where(lv > 0.16, np.maximum(lv, np.where(struck, 1.0, 0.0)), 0.0)
+    third = max(1, n // 3)
+    for drum, keys_hit in (("kick", slice(0, third)), ("snare", slice(third, n - third)),
+                           ("hat", slice(n - third, n))):
+        s = getattr(m, drum)
+        if s:
+            strike[keys_hit] = np.maximum(strike[keys_hit], 0.55 + 0.45 * s)
+    if m.down and not ctx.silent:
+        strike = np.maximum(strike, 0.1)
     roll[-1] = np.maximum(roll[-1], strike)
 
     roll_wide = np.where(active[None, :], roll[:, col_band], 0.0)
@@ -300,9 +349,16 @@ def _tunnel(ctx, inward: bool):
     n = min(16, ctx.n_display)
     nrg = _angular_bands(ctx, turn, n, ctx.t * 0.024).astype(np.float32, copy=False)
 
-    speed = 0.6 + ctx.energy * 2.4
-    phase = ctx.scratch("tunnel{}_phase".format("_in" if inward else ""), lambda: {"v": 0.0})
-    phase["v"] += speed * max(ctx.dt, 0.0)
+    phase = ctx.scratch("tunnel{}_phase".format("_in" if inward else ""),
+                        lambda: {"v": 0.0, "surge": 0.0, "kick": 0.0, "snare": 0.0, "ring": 0.0})
+    m = conduct(ctx, phase)
+    dt = max(ctx.dt, 0.0)
+    phase["surge"] = _decay(phase["surge"], dt, 0.25) + 2.0 * m.kick + (3.0 if m.drop else 0.0)
+    phase["kick"] = max(_decay(phase["kick"], dt, 0.18), m.kick)
+    phase["snare"] = max(_decay(phase["snare"], dt, 0.15), m.snare, 0.2 * m.hat)
+    phase["ring"] = max(_decay(phase["ring"], dt, 0.3), 1.0 if (m.down or m.drop) else 0.0)
+    ribs_per_beat = 0.0 if ctx.silent else 0.5 + 1.0 * m.intensity
+    phase["v"] += (ribs_per_beat / m.beat_s + phase["surge"]) * dt
     direction = -1 if inward else 1
 
     shift = np.float32(direction * (phase["v"] % 1.0))
@@ -310,7 +366,7 @@ def _tunnel(ctx, inward: bool):
     centre = np.rint(f)
     np.subtract(f, centre, out=f)
     np.abs(f, out=f)
-    reach = geo["ring_loud"] * nrg
+    reach = geo["ring_loud"] * (nrg + np.float32(0.6 * phase["kick"]))
     reach += geo["ring_base"]
     np.minimum(reach, np.float32(0.14), out=reach)
     ribs = f <= reach
@@ -321,10 +377,10 @@ def _tunnel(ctx, inward: bool):
     codes = pack_braille(lit)
 
     shade = nrg * np.float32(0.55)
-    shade += np.float32(0.45)
+    shade += np.float32(0.3 + 0.15 * m.intensity + 0.35 * phase["ring"])
     shade *= geo["ring_value"]
     shade *= ribs
-    np.maximum(shade, geo["spoke_value"], out=shade)
+    np.maximum(shade, geo["spoke_value"] * np.float32(1.0 + 0.8 * phase["snare"]), out=shade)
     lo = _faint_walk_point(ctx.palette, _TUNNEL_FADE_FLOOR, 3.0)
     shade *= np.float32(1.0 - lo)
     shade += np.float32(lo)
@@ -374,9 +430,18 @@ def warp(ctx: Ctx):
 
     st = ctx.scratch("warp", spawn)
     rng = st["rng"]
+    m = conduct(ctx, st)
+    dt = max(ctx.dt, 0.0)
+    st["surge"] = _decay(st.get("surge", 0.0), dt, 0.3) + 1.5 * m.kick + (4.0 if m.drop else 0.0)
+    st["streak"] = max(_decay(st.get("streak", 0.0), dt, 0.25), 1.0 if (m.down or m.drop) else 0.0)
+    if m.snare:
+        burst = rng.random(count) < 0.08
+        st["rad"][burst] = rng.uniform(0.02, 0.08, int(burst.sum()))
+        st["spd"][burst] = rng.uniform(1.4, 2.2, int(burst.sum()))
 
     max_r = min(dr, dc) / 2.0
-    st["rad"] += st["spd"] * ctx.dt * (0.22 + ctx.energy * 1.9 + ctx.drive * 1.2)
+    pace = 0.0 if ctx.silent else 0.15 + 1.6 * m.intensity + ctx.drive * 0.6
+    st["rad"] += st["spd"] * dt * (pace + st["surge"])
 
     gone = st["rad"] >= 1.0
     if gone.any():
@@ -390,12 +455,18 @@ def warp(ctx: Ctx):
     x = np.clip(np.rint(cx + np.cos(st["ang"]) * r * 2.0).astype(np.int32), 0, dc - 1)
     y = np.clip(np.rint(cy + np.sin(st["ang"]) * r).astype(np.int32), 0, dr - 1)
 
+    shown = int(count * (0.35 + 0.65 * min(1.0, m.intensity + 0.2)))
+    x, y, rads = x[:shown], y[:shown], st["rad"][:shown]
     field = np.zeros((dr, dc), dtype=np.float64)
-    np.add.at(field, (y, x), st["rad"])
-    fast = st["rad"] > 0.55
+    np.add.at(field, (y, x), rads)
+    if m.hat:
+        lit = rng.integers(0, shown, max(1, shown // 25))
+        field[y[lit], x[lit]] += 0.5 * m.hat
+    fast = rads > 0.55 - 0.3 * st["streak"]
     if fast.any():
-        x2 = np.clip(x[fast] + np.sign(np.cos(st["ang"][fast])).astype(np.int32), 0, dc - 1)
-        np.add.at(field, (y[fast], x2), st["rad"][fast] * 0.7)
+        ang = st["ang"][:shown][fast]
+        x2 = np.clip(x[fast] + np.sign(np.cos(ang)).astype(np.int32), 0, dc - 1)
+        np.add.at(field, (y[fast], x2), rads[fast] * 0.7)
 
     np.clip(field, 0.0, 1.0, out=field)
     dots = field > 0.05
@@ -410,7 +481,7 @@ _MATRIX_GLYPHS = np.array(
 )
 
 
-@mode("Matrix", group="scenes", blurb="digital rain, falling faster when it's loud")
+@mode("Matrix", group="scenes", blurb="digital rain: heavier as the song builds, jumping on the kick, glitching on the snare")
 def matrix(ctx: Ctx):
     w, h = ctx.w, ctx.h
     if h < 3 or w < 4:
@@ -428,9 +499,19 @@ def matrix(ctx: Ctx):
 
     st = ctx.scratch("matrix", spawn)
     rng = st["rng"]
+    m = conduct(ctx, st)
+    dt = max(ctx.dt, 0.0)
+    if "rank" not in st:
+        st["rank"] = np.argsort(rng.random(w))
+        st["glitch"] = (-1, -9.0)
 
     drive = spread(ctx.display_bands(), w)
-    st["head"] += st["spd"] * ctx.dt * (0.35 + drive * 2.2 + ctx.drive * 1.1)
+    pace = 0.0 if ctx.silent else 0.25 + 0.9 * m.intensity
+    st["head"] += st["spd"] * dt * (pace + drive * 1.6 + ctx.drive * 0.8)
+    if m.kick:
+        st["head"] += 1.0 + 1.5 * m.kick
+    if m.snare:
+        st["glitch"] = (int(rng.integers(0, h)), ctx.t)
 
     done = st["head"] - st["len"] > h
     if done.any():
@@ -439,16 +520,24 @@ def matrix(ctx: Ctx):
         st["spd"][done] = rng.uniform(6.0, 22.0, k)
         st["len"][done] = rng.integers(max(3, h // 5), max(5, h), k)
 
-    churn = max(1, (h * w) // 90)
+    churn = max(1, (h * w) // 90) * (4 if m.hat else 1)
     ys = rng.integers(0, h, churn)
     xs = rng.integers(0, w, churn)
     st["glyph"][ys, xs] = _MATRIX_GLYPHS[rng.integers(0, len(_MATRIX_GLYPHS), churn)]
 
+    if m.down or m.drop:
+        idle = st["head"] - st["len"] > h * 0.5
+        st["head"][idle] = 0.0
     y = np.arange(h)[:, None]
     behind = st["head"][None, :] - y
-    lit = (behind >= 0) & (behind < st["len"][None, :])
+    active = st["rank"] < int(w * (0.3 + 0.7 * min(1.0, m.intensity + 0.15)))
+    lit = (behind >= 0) & (behind < st["len"][None, :]) & active[None, :]
     bright = (1.0 - behind / np.maximum(st["len"][None, :], 1.0)) * lit
 
+    row, born = st["glitch"]
+    if ctx.t - born < 0.1 and 0 <= row < h:
+        lit[row] |= active
+        bright[row] = np.where(active, 1.0, bright[row])
     codes = np.where(lit, st["glyph"], SPACE).astype(np.int32)
     cidx = ctx.ramp(bright ** 1.6)
     headrow = np.rint(st["head"]).astype(np.int32)
@@ -662,11 +751,17 @@ def crosscurrent(ctx: Ctx):
 
     st["surge"] *= math.exp(-dt / 0.45)
     st["kick"] *= math.exp(-dt / 0.2)
-    hit = float(min(1.0, ctx.onset_strength)) if ctx.onsets else 0.0
-    if hit >= _XC_HIT:
-        st["surge"] = max(st["surge"], hit)
-        st["kick"] = max(st["kick"], hit)
-    if hit >= _XC_HIT and ctx.t - st.get("rippled", -9.0) >= _XC_RIPPLE_GAP:
+    m = conduct(ctx, st)
+    hit = max(m.kick, m.snare)
+    if m.kick or m.drop:
+        st["surge"] = max(st["surge"], 1.0 if m.drop else m.kick)
+        st["kick"] = max(st["kick"], 1.0 if m.drop else m.kick)
+    if m.hat:
+        origin = int(np.argmax(sector_rise)) if sector_rise.max() > 0 else int(np.argmax(levels[sector]))
+        gap = np.abs(k16 - origin)
+        gap = np.minimum(gap, 16 - gap)
+        np.maximum(flash, np.where(gap <= 1, (0.35 + 0.35 * m.hat) * (1.0 - 0.35 * gap), 0.0), out=flash)
+    if (m.snare or hit >= _XC_HIT) and ctx.t - st.get("rippled", -9.0) >= _XC_RIPPLE_GAP:
         origin = int(np.argmax(sector_rise)) if sector_rise.max() > 0 else 0
         gap = np.abs(k16 - origin)
         gap = np.minimum(gap, 16 - gap)
@@ -683,8 +778,9 @@ def crosscurrent(ctx: Ctx):
         np.maximum(flash, np.where(ready, st["amp"], 0.0), out=flash)
         st["due"][ready] = -1.0
 
-    st["out"] += (0.12 + 0.9 * drive_lo + 1.1 * st["surge"]) * dt
-    st["in"] += (0.12 + 0.9 * drive_hi + 0.8 * st["surge"]) * dt
+    lift = 0.5 + 0.8 * m.intensity
+    st["out"] += (0.08 + (0.9 * drive_lo + 1.1 * st["surge"]) * lift) * dt
+    st["in"] += (0.08 + (0.9 * drive_hi + 0.8 * st["surge"]) * lift) * dt
 
     activity = min(1.5, ctx.drive + 0.6 * max(0.0, drive_lo + drive_hi - 1.0) + 0.5 * st["surge"])
     pace = ctx.tempo_bpm / 60.0 / 16.0 if ctx.tempo_bpm > 0 else 0.1
@@ -696,7 +792,7 @@ def crosscurrent(ctx: Ctx):
 
     strobe_hz = min(16.0, 4.0 * ctx.tempo_bpm / 60.0) if ctx.tempo_bpm > 0 else _XC_STROBE_HZ
     st["strobe"] += strobe_hz * dt
-    strobe_dark = (st["strobe"] % 1.0) >= 0.5
+    strobe_dark = (st["strobe"] % 1.0) >= 0.5 and m.intensity > 0.4
     dash_shift = (math.floor(st["strobe"]) * 0.37) % 1.0
 
     n = min(16, ctx.n_display)

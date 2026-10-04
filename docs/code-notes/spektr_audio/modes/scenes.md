@@ -802,3 +802,30 @@ a dot on both streams is listed twice; both writes are the same value
 *Line 1465, above `drawn_all = np.concatenate([rings_idx, outer, inner])`:*
 
 Gathered before it is written back, so a dot listed twice is lifted once.
+
+## Playing the drums (2026-10-04)
+
+The user, after the wild family: "now do the same for the scenes family". Boot was rebuilt the
+day before and is left alone. Measured on the same scripted song as the wild modes (calm, build,
+drop, break), with a better yardstick this time: a cell counts as changed when its glyph or its
+colour does, so a brightness flash counts.
+
+Before: Retro, the two Tunnels and Warp drew the same picture in the calm and the drop (Retro lit
+.49 in all four sections); Matrix moved .11 in the calm and .25 in the drop on loudness alone;
+nothing told a kick from a snare from a hat except where the bands moved.
+
+Now every scene reads `conductor.conduct` (see `conductor.md`):
+
+| | kick | snare | hat | downbeat | the song |
+|---|---|---|---|---|---|
+| Retro | the grid surges forward | the sun's stripes jump half a period | a star twinkles in the sky | the sun flares | the grid runs 0.4 to 1.6 lines a beat by intensity; grid and sun brighten with it; the sun swells on the beat |
+| Auroras | the curtain brightens | a ripple of sway | sparkles along the rim | a shimmer | the ribbon's brightness scales with intensity |
+| Keys | the low third of the keys strikes | the middle third | the top third | a faint bar line rolls up | the roll scrolls two bars a screen, so notes sit on the beat grid |
+| Tunnel, Tunnel In | a rib swells and the ribs surge | the spokes flash (a hat, a fifth as much) | | every ring flares | ribs pass 0.5 to 1.5 a beat by intensity; the drop throws a burst |
+| Warp | a surge of speed | 8% of the stars burst from the centre | stars twinkle | streaks stretch | 35% to 100% of the stars and their speed by intensity; the drop is a jump |
+| Matrix | every column jumps a row or two | a glitch row flashes across | glyphs churn four times as fast | idle columns start a new drop | 30% to 100% of the columns rain, by intensity |
+| Crosscurrent | a strong one sweeps and surges | sweeps without the surge | flashes one spoke | | the streams flow at 0.5 to 1.3 times by intensity; the strobe waits for intensity over .4 |
+
+After, same song, motion in calm/build/drop/break: Retro .11 .13 .24 .10 (was .02 .04 .07 .03),
+Matrix .13 .19 .29 .11, Tunnel .13 .20 .20 .09, Crosscurrent .20 .31 .32 .17, Warp .11 .12 .16 .08.
+Frame cost the same within noise, Auroras 0.3 ms more for its rim sparkle.

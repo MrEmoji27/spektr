@@ -155,7 +155,7 @@ column and then the right.
 | **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
 | **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
-| **Matrix** | digital rain, falling faster when it's loud |  |  |
+| **Matrix** | digital rain: heavier as the song builds, jumping on the kick, glitching on the snare |  |  |
 
 The eight **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,

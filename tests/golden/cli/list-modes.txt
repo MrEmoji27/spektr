@@ -39,7 +39,7 @@
   Tetris                  a Tetris board that plays itself: a piece lands on every beat, kicks and snares choosing the shape
   Tetris Wide             four Tetris games merged into one wide well: four pieces in the air, landing on different parts of the beat
   Warp                    starfield, accelerating with the music
-  Matrix                  digital rain, falling faster when it's loud
+  Matrix                  digital rain: heavier as the song builds, jumping on the kick, glitching on the snare
   Boot                    a PC booting to the music: BIOS, boot loader, service log, then a live process monitor
   Lyrics                  the words of the song scrolling as they are sung, looked up by title and artist
   Lyric Line              only the line being sung, as big as fits, swept as it is sung

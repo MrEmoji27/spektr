@@ -69,6 +69,13 @@ the screen on every bar. In Shatter the kick blows the glass apart, the snare cr
 pile up through a build, and the drop smashes it. Before, they answered every hit the same way,
 and two of them went quieter in the drop.
 
+**The scenes play the drums too.** Retro's grid rolls on the beat and surges on the kick, the
+sun flares on every bar and its stripes jump on the snare, and stars twinkle on the hats. The
+tunnels' ribs rush past in time with the beat and flare on the bar. Warp jumps to hyperspace at
+the drop. Matrix rains harder as the song builds and glitches on the snare. Keys strikes its low,
+middle and top keys on the kick, snare and hats, and Auroras ripples on the snare. Every one of
+them is calmer in a quiet part and wilder at the drop.
+
 **Changing mode.** The wild family (Riptide, Shatter, Tetris and the rest) has its own
 morph now: two jagged fronts clash in from the sides. The lyric modes draw themselves in
 instead of diving like the scenes.
