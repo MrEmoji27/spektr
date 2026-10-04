@@ -68,6 +68,8 @@ FONT_ORDER = ("rubifont", "pagga", "colossal", "ansi-compact")
 FONT_SPARE = ("future-smooth", "kban", "ansi-shadow")
 ALL_FONTS = FONT_ORDER + FONT_SPARE + ("cyberlarge", "def-leppard", "delta-corps-priest-1", "dos-rebel", "electronic", "shaded-blocky", "slant-relief", "terrace", "acidtronics", "sub-zero")
 
+SPECTRUM_MODES = {"Bars", "Bricks", "Columns", "Ladder", "Mirror", "Readout"}
+
 MODE_FONTS = {
     "Arc Storm": "electronic", "Arcs": "colossal", "Auroras": "shaded-blocky", "Band": "def-leppard",
     "Bars": "rubifont", "Bricks": "pagga", "Bubbles": "cyberlarge", "Chladni": "ansi-shadow",
@@ -195,6 +197,11 @@ def frame(name: str, group: str, w: int, h: int, t: float, bands, wave, energy: 
         seed=(sum(name.encode("utf-8")) * 2654435761) & 0xFFFFFFFF,
     )
     out_g, L, K = EFFECT_FN[effect](g)
+    if name in SPECTRUM_MODES:
+        rng = np.random.default_rng((int(g.t * 20) * 1103 + g.seed) & 0xFFFFFFFF)
+        sparkle = (out_g != BLANK) & (rng.random((g.h, g.w)) < 0.08 + 0.04 * g.e)
+        L = np.where(sparkle, np.minimum(L + 0.3, 1.0), L)
+        out_g = np.where(sparkle, ord("✦"), out_g)
     return _to_text(out_g, np.clip(L + boost, 0.0, 1.0), K, palette, paper)
 
 
