@@ -242,3 +242,46 @@ the edges, always there, brighter where a hit just landed
 *Line 485, above `live = []`:*
 
 the cracks: jagged lines running out from where the hit landed
+
+## Played by the drums (2026-10-04)
+
+The user: "we gotta revisit the wild mode family and update or rework their reactivity". The
+four read two things: the loudness of the low and high halves of the spectrum, and "a hit
+happened" (`_hit`, any onset). They ignored the beat clock, the bar, which drum it was, and
+where the song was. Measured on a scripted 16-bar song (calm, build, drop, break; kick, snare
+and hats on a 120 bpm grid; `wild_diag.py` in the session scratchpad):
+
+- a kick, a snare and a hat drew the same answer in every mode (Riptide .24/.30/.26 churn);
+- motion did not follow the beat (on-beat against off-beat churn 0.2 to 0.8);
+- two of them went quieter in the drop: Twin Storms lit .35 in the calm and .29 in the drop,
+  Shatter moved .16 in the calm and .07 in the drop.
+
+**The conductor.** `_conduct(ctx, st)` gives every mode the same reading of the music, built on
+the JP LED Wall's own beat clock and section director (`led_wall.clock`, `led_wall.section_of`):
+`kick`, `snare`, `hat` (this frame's hit, by the analyser's drum guess, an unnamed hit counted as
+a kick, as the wall does), `beat`, `down` (the first beat of a bar), `phase`, `pulse`, `sixteenth`
+(the beat grid, or eight steps a second with no tempo), `section`, `drop` (the frame a build turns
+into a groove or a peak), and `intensity`: calm .2, build rising .4 to .85 over `BUILD_S`, groove
+.65, peak 1, break .12, blended 70/30 with the level and eased over `_INTENSITY_S`. Its levels and
+intensity start where the music is, so a mode change never shows a fake build.
+
+**Each mode plays it its own way.**
+
+| | kick | snare | hat | downbeat | the song |
+|---|---|---|---|---|---|
+| Riptide | the first current surges a line forward | a shockwave from the left, then the right | the second current ticks | the crossings flash and the lines stutter | flow is a quarter line a beat, scaled by intensity; waves and widths grow with it |
+| Twin Storms | the left storm throws its particles out | the right storm throws | 8 particles trade across the middle | 40 trade at once, the middle flares | spin follows the tempo; the storms close in as intensity rises and collide at the drop |
+| Arc Storm | the two low arcs strike, forks down | the three middle arcs, forks either way | the two top arcs | a bolt top to bottom, stepping across by the golden ratio each bar | arcs reshape on 16ths (8ths when calm); a quiet slice's floor rises when calm |
+| Shatter | a blast from below the middle | a crack and a small blast, left then right | three shards glint, a tiny tap | in a peak the whole pane jolts outward | cracks hold four times as long in a build; the drop blows it apart from the centre; a break mends it slowly |
+
+Shatter also breathes on every beat without a kick, a small push from the bottom, so a calm
+passage still moves in time.
+
+**Twin Storms needed a limit.** A snare roll throws the right storm sixteen times a bar, and
+each throw used to add to the last: the storm left the screen. A throw is now capped
+(`_TS_FLING_MAX`), shrinks for particles already far out, and a storm's spin is held within
+`_TS_SPIN_MAX` of what the tempo asks.
+
+After, same song: kick/snare/hat .13/.15/.07 (Riptide), .11/.15/.05 (Shatter); lit in calm,
+build, drop, break: Riptide .46 .49 .52 .44, Twin Storms .37 .47 .53 .31, Arc Storm .26 .42 .48
+.27, Shatter .32 .63 .54 .36. Frame cost at 160x45 the same or lower (Riptide 1.9 to 1.6 ms).

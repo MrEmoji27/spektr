@@ -61,6 +61,14 @@ counts down on the beat; a service log printing what spektr hears; then an htop 
 CPU meters are the bands and the processes are the kick, the snare, the bands and the
 twelve notes, re-sorting as the music moves. A big drop reboots it.
 
+**The wild family plays the drums.** In Riptide the kick drives one current of lines, the hats
+the other, and the snare bends them all. In Twin Storms the kick throws the left storm and the
+snare the right, and the two close in as the song builds until they collide at the drop. In Arc
+Storm the kick strikes the low arcs, the snare the middle, the hats the top, and a bolt splits
+the screen on every bar. In Shatter the kick blows the glass apart, the snare cracks it, cracks
+pile up through a build, and the drop smashes it. Before, they answered every hit the same way,
+and two of them went quieter in the drop.
+
 **Changing mode.** The wild family (Riptide, Shatter, Tetris and the rest) has its own
 morph now: two jagged fronts clash in from the sides. The lyric modes draw themselves in
 instead of diving like the scenes.

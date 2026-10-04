@@ -148,10 +148,10 @@ column and then the right.
 | **Tunnel** | flying down a pipe, ribbed by the beat | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **JP Drift** | the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts |
-| **Riptide** | two currents of wave lines sweeping across each other, sparking where they cross, bent by every hit | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
-| **Twin Storms** | two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
-| **Arc Storm** | lightning across the screen, an arc per slice of the spectrum, forking on every hit | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
-| **Shatter** | a pane of glass in shards that fill with the music and blow apart where a hit lands | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
+| **Riptide** | two currents of wave lines: the kick drives one, the hats the other, the snare bends them all | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
+| **Twin Storms** | two whirlpools: the kick throws one, the snare the other, and they collide at the drop | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
+| **Arc Storm** | lightning: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt every bar | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
+| **Shatter** | glass: the kick blows it apart, the snare cracks it, a build fills it with cracks, the drop breaks it | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
 | **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
 | **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
@@ -192,7 +192,9 @@ a shell that expands for five seconds and a core that glows on after it.
 **Riptide**, **Twin Storms**, **Arc Storm** and **Shatter** are the *wild* group:
 as wild as **Crosscurrent**, without the tunnel. Each one runs two things against
 each other and lets the music collide them: two currents of lines, two storms,
-lightning across the whole screen, glass that breaks where a hit lands.
+lightning across the whole screen, glass that breaks where a hit lands. They play the drums:
+a kick, a snare and a hat each do their own thing, the bar sets the big moments, and they build
+with the song and break wide open at the drop.
 
 Vinyl, Rain, Snow and Ember are the lofi group, a
 shared *look* (warm objects, soft edges, nothing strobing) rather than a

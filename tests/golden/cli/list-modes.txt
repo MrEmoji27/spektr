@@ -32,10 +32,10 @@
   Tunnel                  flying down a pipe, ribbed by the beat
   Tunnel In               rings thrown out of the centre on the beat, rushing past you
   Crosscurrent            a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat
-  Riptide                 two currents of wave lines sweeping across each other, sparking where they cross, bent by every hit
-  Twin Storms             two whirlpools of particles spinning opposite ways, trading streams and colliding in the middle
-  Arc Storm               lightning across the screen, an arc per slice of the spectrum, forking on every hit
-  Shatter                 a pane of glass in shards that fill with the music and blow apart where a hit lands
+  Riptide                 two currents of wave lines sweeping across each other: the kick drives one, the hats the other, the snare bends them all
+  Twin Storms             two whirlpools spinning opposite ways: the kick throws one, the snare the other, the hats send sparks between them
+  Arc Storm               lightning across the screen: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt on every bar
+  Shatter                 a pane of glass in shards: the kick blows it apart, the snare cracks it, the hats glint, and the drop breaks it
   Tetris                  a Tetris board that plays itself: a piece lands on every beat, kicks and snares choosing the shape
   Tetris Wide             four Tetris games merged into one wide well: four pieces in the air, landing on different parts of the beat
   Warp                    starfield, accelerating with the music

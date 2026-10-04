@@ -142,6 +142,11 @@ the app says so once in a banner.
 
 **Locket Beat** sends its rings out about a quarter slower.
 
+**The wild family plays the drums.** Riptide, Twin Storms, Arc Storm and Shatter used to
+answer every hit the same way and follow only how loud the music was; two of them went quieter
+in the drop. Now a kick, a snare and a hat each do their own thing in each mode, the first beat
+of a bar sets off the big moments, and all four build with the song and break open at the drop.
+
 **Changing mode.** The wild family has its own morph: two jagged fronts clash in from the
 sides. The lyric modes draw themselves in instead of diving like the scenes.
 
