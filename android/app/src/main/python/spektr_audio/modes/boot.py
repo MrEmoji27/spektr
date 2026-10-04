@@ -236,7 +236,7 @@ def _log(ctx: Ctx, st: dict, codes, lv, beats: int, onset: bool) -> None:
         st["logged"] = 0
 
 
-def _top(ctx: Ctx, st: dict, codes, lv) -> None:
+def _top(ctx: Ctx, st: dict, codes, lv, beats: int = 0) -> None:
     w, h = ctx.w, ctx.h
     dt = max(0.0, ctx.dt)
     raw = np.array([float(np.clip(f(ctx), 0.0, 1.0)) for _, _, f in PROCS])
@@ -280,10 +280,93 @@ def _top(ctx: Ctx, st: dict, codes, lv) -> None:
         level = HOT if r == 0 else 0.35 + 0.6 * st["cpu"][k]
         _segments(codes, lv, row, 0, ((f"{pid:5d} root       20   0 ", TEXT), (f"{cpu:5.1f}", level),
                                       (f"  {time_s:>8} ", DIM), (name, BRIGHT if r == 0 else TEXT)))
+    if two:
+        _panel(ctx, st, codes, lv, w // 2 + 1, rows + len(info) + 1, w - (w // 2 + 1) - 1,
+               h - 1 - (rows + len(info) + 1), beats)
     col = 0
     for key, label in FKEYS:
         col = _put(codes, lv, h - 1, col, key, HOT)
         col = _put(codes, lv, h - 1, col, label.ljust(6), DIM)
+
+
+def _boxed(codes, lv, y: int, x: int, w: int, title: str, level: float, top: bool) -> None:
+    left, right = ("┌", "┐") if top else ("├", "┤")
+    head = f"{left}─ {title} " if title else left
+    _put(codes, lv, y, x, (head + "─" * max(0, w - len(head) - 1) + right)[:w], level)
+
+
+def _panel(ctx: Ctx, st: dict, codes, lv, x: int, y: int, w: int, h: int, beats: int) -> None:
+    """The space under htop's summary: a MAGI vote, a sync ratio, a psy level and a hazard stripe."""
+    if w < 36 or h < 9:
+        return
+    p = st.setdefault("panel", {"votes": [True, False, True], "avg": np.full(3, 0.2), "steps": 0,
+                                "flash": 0.0, "sync": 0.0, "psy": 0.0})
+    dt = max(0.0, ctx.dt)
+    parts = (ctx.range(0.0, 0.2), ctx.range(0.2, 0.6), ctx.range(0.6, 1.0))
+    p["avg"] += (np.array(parts) - p["avg"]) * min(1.0, dt / 2.0)
+    p["flash"] *= float(np.exp(-dt / 0.25))
+    if beats and not ctx.silent:
+        p["steps"] += beats
+        p["votes"] = [bool(parts[i] >= p["avg"][i]) for i in range(3)]
+        if ctx.beat_in_bar in (0, None):
+            p["flash"] = 1.0
+    p["sync"] += (min(1.0, ctx.energy * 1.8) - p["sync"]) * min(1.0, dt / 0.3)
+    p["psy"] += (min(1.0, ctx.energy * 1.6) - p["psy"]) * min(1.0, dt / 6.0)
+    inner = w - 2
+    flash = p["flash"]
+
+    _boxed(codes, lv, y, x, w, "MAGI SYSTEM", BRIGHT, True)
+    cell = inner // 3
+    names = ("MELCHIOR-1", "BALTHASAR-2", "CASPER-3")
+    for i, (name, vote) in enumerate(zip(names, p["votes"])):
+        cx = x + 1 + i * cell
+        _put(codes, lv, y + 1, cx, name.center(cell)[:cell], TEXT)
+        tag = "[APPROVE]" if vote else "[ DENY  ]"
+        _put(codes, lv, y + 2, cx, tag.center(cell)[:cell], HOT if vote else DIM)
+    yes = sum(p["votes"])
+    verdict = f"CONSENSUS  {'APPROVED' if yes >= 2 else 'REJECTED'}  ({yes}:{3 - yes})"
+    _put(codes, lv, y + 3, x + 1, verdict.center(inner)[:inner], min(1.0, BRIGHT + 0.2 * flash))
+    for row in (y + 1, y + 2, y + 3):
+        _put(codes, lv, row, x, "│", DIM)
+        _put(codes, lv, row, x + w - 1, "│", DIM)
+
+    _boxed(codes, lv, y + 4, x, w, f"SYNC RATIO {100 * p['sync']:05.1f}%", BRIGHT, False)
+    graph = h - 9
+    for g in range(graph):
+        _put(codes, lv, y + 5 + g, x, "│", DIM)
+        _put(codes, lv, y + 5 + g, x + w - 1, "│", DIM)
+    if graph > 0:
+        mid, half = (graph - 1) / 2.0, max(0.5, (graph - 1) / 2.0)
+        cols = np.arange(inner)
+        for k, (level, glyph) in enumerate(((TEXT, "·"), (BRIGHT, "•"), (HOT, "∙"))):
+            amp = min(1.0, parts[k] * 2.2)
+            wave = np.sin(cols * (0.12 + 0.07 * k) + ctx.t * (1.5 + k) + k * 2.1)
+            ys = np.rint(mid - wave * amp * half).astype(int)
+            for cxx, yy in zip(cols, ys):
+                if 0 <= yy < graph:
+                    _put(codes, lv, y + 5 + int(yy), x + 1 + int(cxx), glyph, level)
+
+    row = y + 5 + graph
+    _boxed(codes, lv, row, x, w, "PSY LEVEL", BRIGHT, False)
+    bar = max(4, inner - 16)
+    full = int(round(p["psy"] * bar))
+    critical = p["psy"] > 0.85
+    tag = " CRITICAL" if critical and int(ctx.t * 4) % 2 == 0 else f" {100 * p['psy']:3.0f}%    "
+    _put(codes, lv, row + 1, x, "│", DIM)
+    _put(codes, lv, row + 1, x + 2, "█" * full, 0.4 + 0.6 * p["psy"])
+    _put(codes, lv, row + 1, x + 2 + full, "░" * (bar - full), DIM)
+    _put(codes, lv, row + 1, x + 2 + bar, tag[: inner - bar - 1], HOT if critical else TEXT)
+    _put(codes, lv, row + 1, x + w - 1, "│", DIM)
+
+    loud = ctx.energy > 0.35 and not ctx.silent
+    word = " EMERGENCY " if loud else " NOMINAL "
+    stripe = "".join("/" if (i + p["steps"]) % 4 < 2 else " " for i in range(inner))
+    at = (inner - len(word)) // 2
+    stripe = stripe[:at] + word + stripe[at + len(word):]
+    _put(codes, lv, row + 2, x, "│", DIM)
+    _put(codes, lv, row + 2, x + 1, stripe[:inner], HOT if flash > 0.3 else (BRIGHT if loud else DIM))
+    _put(codes, lv, row + 2, x + w - 1, "│", DIM)
+    _put(codes, lv, row + 3, x, ("└" + "─" * (w - 2) + "┘")[:w], BRIGHT)
 
 
 def _halt(ctx: Ctx, st: dict, codes, lv) -> None:
@@ -331,7 +414,7 @@ def boot(ctx: Ctx):
     elif phase == "log":
         _log(ctx, st, codes, lv, beats, onset)
     elif phase == "top":
-        _top(ctx, st, codes, lv)
+        _top(ctx, st, codes, lv, beats)
         on_for = ctx.t - st["since"]
         st["quiet"] = st["quiet"] + ctx.dt if ctx.energy < 0.08 else 0.0
         drop = onset and ctx.onset_strength > 0.7 and st["quiet"] == 0.0 and ctx.drive > 0.5
