@@ -50,3 +50,23 @@ the scanline look the old Boot had. New log lines glow for 0.6 s.
 0.6 to 1.2 ms a frame at 80 x 24 to 160 x 40. Against the median mode in `tests/bench.py` it
 sits where the old Boot did (0.21x beside Bars at 0.28x, against a recorded 0.13x and 0.17x),
 so the baseline was left alone.
+
+## The panel under htop's summary (2026-10-04)
+
+The user, with a screenshot of the htop screen: "we need to fill in the bottom right space in the boot
+mode, take Evangelion and Akira as your reference." With two meter columns, the right half under the
+Tasks/Load/Uptime/Tempo lines was empty down to the F-keys. `_panel` fills it (only when it is at least
+36 wide and 9 tall), in box-drawing characters, all in the theme ramp:
+
+- **MAGI SYSTEM** (Evangelion's three computers): MELCHIOR-1, BALTHASAR-2 and CASPER-3 watch the low,
+  middle and high bands. On every beat each votes APPROVE if its band is above its own two-second
+  average, DENY if not, and a consensus line counts the votes.
+- **SYNC RATIO**: the level as a three-digit percentage, over a harmonics graph of three traces, one
+  per band group, each swinging as far as its band is loud. The graph takes whatever rows are left.
+- **PSY LEVEL** (Akira): a bar that climbs on a six-second clock with the level and flashes CRITICAL
+  above 85%.
+- A **hazard stripe** that steps along on every beat, EMERGENCY in the middle when it is loud and
+  NOMINAL when not, flashing on the first beat of a bar.
+
+`_top` takes the frame's beat count to drive it. Cost: up to 2.4 ms a frame at 160x40, most of it the
+graph's per-dot writes.

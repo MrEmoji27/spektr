@@ -69,6 +69,10 @@ the screen on every bar. In Shatter the kick blows the glass apart, the snare cr
 pile up through a build, and the drop smashes it. Before, they answered every hit the same way,
 and two of them went quieter in the drop.
 
+In the htop screen the empty corner is a control room out of Evangelion and Akira: MELCHIOR,
+BALTHASAR and CASPER voting on the beat, a sync ratio over a harmonics graph, a psy level that climbs
+to CRITICAL, and a hazard stripe flashing EMERGENCY.
+
 **Chladni Extreme snaps on the beat.** Every beat throws the plate into a new figure with a whip
 of spin, harder on the first beat of a bar; between beats the music bends it.
 

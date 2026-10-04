@@ -149,6 +149,10 @@ first beat of a bar sets off the big moments, and they build with the song and b
 drop. Twin Storms is kept simple: on every beat both storms are flung out and whipped round, and
 streams cross the middle; the first beat of a bar does it harder.
 
+**Boot's htop has a NERV corner.** The empty space under its summary now holds a MAGI vote (three
+panels watching the low, middle and high bands, voting on every beat), a sync ratio over a harmonics
+graph, a psy level that climbs to CRITICAL, and a hazard stripe that steps on the beat.
+
 **Wild on the beat.** Chladni Extreme snaps to a new figure on every beat, with a whip of
 spin; the music bends the figure between beats. Arc Storm strikes its low arcs on every beat, and
 Twin Storms whips round on every beat and settles in between.
