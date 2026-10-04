@@ -14,25 +14,76 @@ WINDOW_BEATS = 8
 FLASH_S = 0.16
 HAT_OPEN = 0.9
 KEYS = 12
-BLACK = (1, 3, 6, 8, 10)
-DIM = 0.22
+WHITE = (0, 2, 4, 5, 7, 9, 11)
+BLACK = {1: 0, 3: 1, 6: 3, 8: 4, 10: 5}
+SHELL, LINE = 0.18, 0.3
 
 
-def _ring(yy, xx, cy, cx, ry, rx, width):
-    d = np.sqrt(((yy - cy) / max(ry, 1e-6)) ** 2 + ((xx - cx) / max(rx, 1e-6)) ** 2)
-    return np.abs(d - 1.0) * min(ry, rx) < width
+class _Stage:
+    """A dot canvas with the few strokes a drum kit needs, each worked out only in its own box."""
 
+    def __init__(self, heat: np.ndarray, grid: tuple):
+        self.heat = heat
+        self.yy, self.xx = grid
+        self.dr, self.dc = heat.shape
 
-def _disc(yy, xx, cy, cx, ry, rx):
-    return ((yy - cy) / max(ry, 1e-6)) ** 2 + ((xx - cx) / max(rx, 1e-6)) ** 2 <= 1.0
+    def _box(self, cy, cx, ry, rx, pad=2.0):
+        y0, y1 = max(0, int(cy - ry - pad)), min(self.dr, int(cy + ry + pad) + 1)
+        x0, x1 = max(0, int(cx - rx - pad)), min(self.dc, int(cx + rx + pad) + 1)
+        return (slice(y0, y1), slice(x0, x1)) if y1 > y0 and x1 > x0 else None
 
+    def _put(self, box, mask, value):
+        np.maximum(self.heat[box], np.where(mask, np.float32(value), np.float32(0.0)), out=self.heat[box])
 
-def _line(heat, y0, x0, y1, x1, value):
-    n = int(max(abs(y1 - y0), abs(x1 - x0))) + 1
-    ys = np.rint(np.linspace(y0, y1, n)).astype(int)
-    xs = np.rint(np.linspace(x0, x1, n)).astype(int)
-    ok = (ys >= 0) & (ys < heat.shape[0]) & (xs >= 0) & (xs < heat.shape[1])
-    np.maximum.at(heat, (ys[ok], xs[ok]), value)
+    def ring(self, cy, cx, ry, rx, value, width=0.9, below=None):
+        box = self._box(cy, cx, ry, rx)
+        if box is None:
+            return
+        yy, xx = self.yy[box], self.xx[box]
+        d = np.sqrt(((yy - cy) / max(ry, 1e-6)) ** 2 + ((xx - cx) / max(rx, 1e-6)) ** 2)
+        mask = np.abs(d - 1.0) * min(ry, rx) < width
+        if below is not None:
+            mask &= yy > below
+        self._put(box, mask, value)
+
+    def disc(self, cy, cx, ry, rx, value):
+        box = self._box(cy, cx, ry, rx, 1.0)
+        if box is None:
+            return
+        yy, xx = self.yy[box], self.xx[box]
+        self._put(box, ((yy - cy) / max(ry, 1e-6)) ** 2 + ((xx - cx) / max(rx, 1e-6)) ** 2 <= 1.0, value)
+
+    def stipple_disc(self, cy, cx, ry, rx, value, hole=0.0, every=3, top=None, bottom=None):
+        box = self._box(cy, cx, ry, rx, 1.0)
+        if box is None:
+            return
+        yy, xx = self.yy[box], self.xx[box]
+        d = ((yy - cy) / max(ry, 1e-6)) ** 2 + ((xx - cx) / max(rx, 1e-6)) ** 2
+        mask = (d <= 1.0) & (d > hole * hole) & (((yy + xx) % every) == 0)
+        if top is not None:
+            mask &= (yy > top) & (yy < bottom)
+        self._put(box, mask, value)
+
+    def line(self, y0, x0, y1, x1, value):
+        n = int(max(abs(y1 - y0), abs(x1 - x0))) + 1
+        ys = np.rint(np.linspace(y0, y1, n)).astype(int)
+        xs = np.rint(np.linspace(x0, x1, n)).astype(int)
+        ok = (ys >= 0) & (ys < self.dr) & (xs >= 0) & (xs < self.dc)
+        np.maximum.at(self.heat, (ys[ok], xs[ok]), np.float32(value))
+
+    def drum(self, cy, cx, ry, rx, depth, hit, head=True):
+        """A drum seen from a little above: its head, its shell and the bottom rim."""
+        self.ring(cy + depth, cx, ry, rx, SHELL + 0.25 * hit, below=cy + depth)
+        self.line(cy, cx - rx, cy + depth, cx - rx, SHELL + 0.3 * hit)
+        self.line(cy, cx + rx, cy + depth, cx + rx, SHELL + 0.3 * hit)
+        self.ring(cy, cx, ry, rx, LINE + 0.65 * hit)
+        if head and hit > 0.05:
+            self.ring(cy, cx, ry * 0.55, rx * 0.55, 0.3 + 0.7 * hit, 0.6)
+
+    def cymbal(self, cy, cx, ry, rx, hit, tilt=0.0):
+        self.line(cy - tilt * ry * 3, cx - rx, cy + tilt * ry * 3, cx + rx, LINE + 0.65 * hit)
+        self.line(cy - tilt * ry * 3 + 1, cx - rx * 0.8, cy + tilt * ry * 3 + 1, cx + rx * 0.8, SHELL + 0.4 * hit)
+        self.disc(cy, cx, ry * 0.9, rx * 0.15, LINE + 0.7 * hit)
 
 
 def _state() -> dict:
@@ -40,113 +91,129 @@ def _state() -> dict:
             "hits": [], "beats": [], "sparks": [], "rng": np.random.default_rng(29)}
 
 
-def _kit(heat, st, cy, cx, r):
-    """The drum kit around a kick drum of radius ``r`` centred at (cy, cx), in dot coordinates."""
-    dr, dc = heat.shape
-    yy, xx = np.mgrid[0:dr, 0:dc]
-    kick = st["kick"]
-    swell = r * (1.0 + 0.08 * kick)
-    heat[_ring(yy, xx, cy, cx, swell, swell, 1.2)] = DIM + 0.75 * kick
-    heat[_disc(yy, xx, cy, cx, swell * 0.25, swell * 0.25)] = np.maximum(
-        heat[_disc(yy, xx, cy, cx, swell * 0.25, swell * 0.25)], 0.15 + 0.85 * kick)
-    if kick > 0.3:
-        wave = swell * (1.0 + 0.6 * (1.0 - kick))
-        heat[_ring(yy, xx, cy, cx, wave, wave, 0.8)] = np.maximum(
-            heat[_ring(yy, xx, cy, cx, wave, wave, 0.8)], 0.5 * kick)
+def _kit(s: _Stage, st, floor, cx, r):
+    """The drum kit standing on the floor, built around a kick drum of radius ``r``."""
+    kick, snare, hat, crash = st["kick"], st["snare"], st["hat"], st["crash"]
+    cy = floor - r - 1
+    swell = r * (1.0 + 0.07 * kick)
+    s.ring(cy, cx, swell, swell, LINE + 0.6 * kick, 1.3)
+    s.ring(cy, cx, swell * 0.86, swell * 0.86, SHELL + 0.3 * kick, 0.7)
+    if kick > 0.05:
+        s.ring(cy, cx, swell * 0.6, swell * 0.6, 0.3 + 0.7 * kick, 0.7)
+    for k in range(10):
+        a = k * 2 * math.pi / 10
+        s.disc(cy + math.sin(a) * swell * 0.93, cx + math.cos(a) * swell * 0.93, 1.2, 1.2, 0.45 + 0.4 * kick)
+    s.disc(cy, cx, swell * 0.22, swell * 0.22, 0.2 + 0.8 * kick)
+    if kick > 0.35:
+        wave = swell * (1.05 + 0.6 * (1.0 - kick))
+        s.ring(cy, cx, wave, wave, 0.45 * kick, 0.7)
 
-    sy, sx = cy - r * 0.55, cx - r * 1.55
-    srx, sry = r * 0.55, r * 0.17
-    snare = st["snare"]
-    heat[_ring(yy, xx, sy, sx, sry, srx, 0.9)] = np.maximum(
-        heat[_ring(yy, xx, sy, sx, sry, srx, 0.9)], DIM + 0.75 * snare)
-    _line(heat, sy + sry, sx, cy + r, sx - r * 0.25, DIM)
-    _line(heat, sy + sry, sx, cy + r, sx + r * 0.25, DIM)
+    for side in (-1, 1):
+        tx = cx + side * r * 0.65
+        s.drum(cy - r * 1.55, tx, r * 0.1, r * 0.28, r * 0.22, 0.6 * kick if side < 0 else 0.6 * snare)
+        s.line(cy - r * 1.33, tx, cy - r * 1.02, cx + side * r * 0.2, SHELL)
+
+    sy, sx = cy - r * 0.45, cx - r * 1.6
+    s.drum(sy, sx, r * 0.13, r * 0.45, r * 0.28, snare)
+    for leg in (-0.3, 0.3):
+        s.line(sy + r * 0.3, sx, floor, sx + leg * r, SHELL)
     for (y0, x0, y1, x1, born) in st["sparks"]:
-        _line(heat, y0, x0, y1, x1, 0.6 + 0.4 * snare)
+        s.line(y0, x0, y1, x1, 0.6 + 0.4 * snare)
 
-    hy, hx = cy - r * 1.05, cx - r * 2.45
-    hrx, hry = r * 0.5, r * 0.08
-    gap = st["hat_gap"] * r * 0.35
-    hat = st["hat"]
+    hy, hx = cy - r * 1.3, cx - r * 2.75
+    gap = st["hat_gap"] * r * 0.32
     for dy in (-gap / 2.0, gap / 2.0):
-        heat[_ring(yy, xx, hy + dy, hx, hry, hrx, 0.8)] = np.maximum(
-            heat[_ring(yy, xx, hy + dy, hx, hry, hrx, 0.8)], DIM + 0.75 * hat)
-    _line(heat, hy, hx, cy + r, hx, DIM)
+        s.ring(hy + dy, hx, r * 0.07, r * 0.45, LINE + 0.65 * hat, 0.8)
+    s.disc(hy - gap / 2.0, hx, r * 0.06, r * 0.1, LINE + 0.6 * hat)
+    s.line(hy, hx, floor, hx, SHELL)
+    for leg in (-0.35, 0.35):
+        s.line(floor - r * 0.4, hx, floor, hx + leg * r, SHELL)
 
-    ty, tx = cy - r * 1.35, cx + r * 1.35
-    crash = st["crash"]
-    _line(heat, ty - r * 0.25, tx - r * 0.7, ty + r * 0.25, tx + r * 0.7, DIM + 0.75 * crash)
-    _line(heat, ty, tx, cy + r, tx + r * 0.3, DIM)
-
-    ry, rx = cy - r * 1.15, cx - r * 0.45
-    heat[_ring(yy, xx, ry, rx, r * 0.2, r * 0.38, 0.8)] = np.maximum(
-        heat[_ring(yy, xx, ry, rx, r * 0.2, r * 0.38, 0.8)], DIM + 0.3 * kick)
+    s.cymbal(cy - r * 1.55, cx + r * 1.5, r * 0.09, r * 0.7, crash, tilt=0.35)
+    s.line(cy - r * 1.55, cx + r * 1.5, floor, cx + r * 1.75, SHELL)
+    s.line(floor, 0, floor, s.dc - 1, LINE)
 
 
-def _keys(heat, ctx, y0, x0, h, w):
-    """Twelve keys, one a pitch class, lit as far as that note is sounding."""
+def _keys(s: _Stage, ctx, top, left, height, width, floor):
+    """A keyboard on a stand: seven white keys, five black ones, lit by the notes being played."""
     chroma = np.asarray(ctx.chroma, dtype=np.float64) if len(ctx.chroma) == KEYS else np.zeros(KEYS)
-    top = chroma.max()
-    lit = chroma / top if top > 1e-6 else chroma
-    kw = w / KEYS
-    for k in range(KEYS):
-        a, b = int(x0 + k * kw), int(x0 + (k + 1) * kw) - 1
-        if b <= a:
-            continue
-        tall = h * (0.6 if k in BLACK else 1.0)
-        level = DIM + 0.75 * float(lit[k]) if not ctx.silent else DIM
-        heat[int(y0 + h - tall):int(y0 + h), a:b] = np.maximum(heat[int(y0 + h - tall):int(y0 + h), a:b], level * (0.85 if k in BLACK else 1.0))
+    peak = chroma.max()
+    lit = chroma / peak if peak > 1e-6 and not ctx.silent else np.zeros(KEYS)
+    kw = width / len(WHITE)
+    for i, note in enumerate(WHITE):
+        a, b = int(left + i * kw) + 1, int(left + (i + 1) * kw) - 1
+        if b > a:
+            s.heat[int(top):int(top + height), a:b] = np.maximum(
+                s.heat[int(top):int(top + height), a:b], np.float32(0.3 + 0.7 * lit[note]))
+    for note, after in BLACK.items():
+        mid = left + (after + 1) * kw
+        a, b = int(mid - kw * 0.3), int(mid + kw * 0.3)
+        s.heat[int(top):int(top + height * 0.6), a:b] = np.float32(0.05 + 0.55 * lit[note])
+    s.line(top - 1, left, top - 1, left + width, LINE)
+    s.line(top + height + 1, left, top + height + 1, left + width, LINE)
+    for x in (left + width * 0.15, left + width * 0.85):
+        s.line(top + height + 1, x, floor, x - width * 0.08, SHELL)
+        s.line(top + height + 1, x, floor, x + width * 0.08, SHELL)
 
 
-def _amp(heat, ctx, y0, x0, h, w):
-    """A bass amp: a cabinet and a speaker that pumps with the low end."""
-    dr, dc = heat.shape
-    _line(heat, y0, x0, y0, x0 + w, DIM)
-    _line(heat, y0 + h, x0, y0 + h, x0 + w, DIM)
-    _line(heat, y0, x0, y0 + h, x0, DIM)
-    _line(heat, y0, x0 + w, y0 + h, x0 + w, DIM)
+def _amp(s: _Stage, ctx, top, left, height, width, floor):
+    """A bass cabinet on the floor: a grille, a speaker cone that pumps with the low end, a level line."""
     bass = 0.0 if ctx.silent else min(1.0, ctx.range(0.0, 0.12) * 1.6)
-    yy, xx = np.mgrid[0:dr, 0:dc]
-    cy, cx = y0 + h * 0.58, x0 + w / 2.0
-    r = min(h, w) * 0.32 * (1.0 + 0.15 * bass)
-    heat[_ring(yy, xx, cy, cx, r, r, 1.0)] = np.maximum(heat[_ring(yy, xx, cy, cx, r, r, 1.0)], DIM + 0.75 * bass)
-    heat[_disc(yy, xx, cy, cx, r * 0.3, r * 0.3)] = np.maximum(
-        heat[_disc(yy, xx, cy, cx, r * 0.3, r * 0.3)], DIM + 0.6 * bass)
-    meter = int(round(bass * (w - 4)))
+    bottom = min(floor, top + height)
+    for y in (top, bottom):
+        s.line(y, left, y, left + width, LINE)
+    for x in (left, left + width):
+        s.line(top, x, bottom, x, LINE)
+    cy, cx = top + (bottom - top) * 0.58, left + width / 2.0
+    r = min(bottom - top, width) * 0.33 * (1.0 + 0.12 * bass)
+    for k, frac in enumerate((1.0, 0.7, 0.4)):
+        s.ring(cy, cx, r * frac, r * frac, (LINE if k == 0 else SHELL) + 0.6 * bass, 0.8)
+    s.disc(cy, cx, r * 0.2, r * 0.2, 0.3 + 0.7 * bass)
+    s.stipple_disc(cy, cx, r * 1.25, r * 1.25, SHELL, hole=1.05 / 1.25, every=3, top=top, bottom=bottom)
+    meter = int(round(bass * (width - 4)))
+    s.line(top + 3, left + 2, top + 3, left + width - 2, SHELL)
     if meter > 0:
-        _line(heat, y0 + 3, x0 + 2, y0 + 3, x0 + 2 + meter, 0.5 + 0.5 * bass)
+        s.line(top + 3, left + 2, top + 3, left + 2 + meter, 0.55 + 0.45 * bass)
 
 
 def _lanes(codes, cidx, ctx, st, top_row, rows, ramp):
-    """What the detector heard: a lane a drum, a dot a hit, scrolling left over the last two bars."""
+    """What the detector heard: a lane a drum, a mark a hit, scrolling left to a playhead over two bars."""
     h, w = codes.shape
     label_w = 7
-    span = max(4, w - label_w - 1)
+    span = max(4, w - label_w - 2)
     beat_s = 60.0 / ctx.tempo_bpm if ctx.tempo_bpm > 0 else 0.5
     window = beat_s * WINDOW_BEATS
     lane_h = max(1, rows // len(LANES))
+    head = label_w + span
+    marks = {"kick": "●", "snare": "◆", "hat": "▲"}
     for i, (label, drum) in enumerate(LANES):
         row = top_row + i * lane_h + lane_h // 2
         if row >= h:
             break
-        text = label.ljust(label_w)
-        codes[row, :label_w] = [ord(c) for c in text]
-        cidx[row, :label_w] = ramp(0.55)
-        codes[row, label_w:label_w + span] = ord("·")
-        cidx[row, label_w:label_w + span] = ramp(0.12)
-        for bt in st["beats"]:
-            x = label_w + span - 1 - int((ctx.t - bt) / window * span)
-            if label_w <= x < label_w + span:
-                codes[row, x] = ord("┊")
-                cidx[row, x] = ramp(0.2)
-        for t, which, s in st["hits"]:
+        fresh = st[drum]
+        codes[row, :label_w] = [ord(c) for c in label.ljust(label_w)]
+        cidx[row, :label_w] = ramp(0.45 + 0.5 * fresh)
+        codes[row, label_w:head] = ord("─")
+        cidx[row, label_w:head] = ramp(0.1)
+        for n, bt in enumerate(st["beats"]):
+            x = head - 1 - int((ctx.t - bt) / window * span)
+            if label_w <= x < head:
+                codes[row, x] = ord("┼") if i == 0 or i == len(LANES) - 1 else ord("┊")
+                cidx[row, x] = ramp(0.22)
+        for t, which, strength in st["hits"]:
             if which != drum:
                 continue
-            x = label_w + span - 1 - int((ctx.t - t) / window * span)
-            if label_w <= x < label_w + span:
-                fresh = max(0.0, 1.0 - (ctx.t - t) / 0.3)
-                codes[row, x] = ord("●")
-                cidx[row, x] = ramp(min(1.0, 0.45 + 0.35 * s + 0.2 * fresh))
+            age = ctx.t - t
+            x = head - 1 - int(age / window * span)
+            if label_w <= x < head:
+                glow = max(0.0, 1.0 - age / 0.35)
+                codes[row, x] = ord(marks[drum])
+                cidx[row, x] = ramp(min(1.0, 0.45 + 0.3 * strength + 0.25 * glow))
+                if glow > 0.3 and x + 1 < head:
+                    codes[row, x + 1] = ord("━")
+                    cidx[row, x + 1] = ramp(0.3 + 0.4 * glow)
+        codes[row, head] = ord("▐")
+        cidx[row, head] = ramp(0.35 + 0.65 * fresh)
 
 
 @mode("Band", group="scenes", after="Keys",
@@ -179,27 +246,28 @@ def band(ctx: Ctx):
 
     stage_rows = max(6, int(h * 0.66))
     dr, dc = stage_rows * 4, w * 2
-    heat = np.zeros((dr, dc), np.float32)
-    r = min(dr * 0.24, dc * 0.075)
-    cy, cx = dr - r - 2, dc * 0.5
+    grid = ctx.scratch("band_grid", lambda: np.mgrid[0:dr, 0:dc].astype(np.float32))
+    stage = _Stage(np.zeros((dr, dc), np.float32), (grid[0], grid[1]))
+    floor = dr - 3
+    r = min(dr * 0.22, dc * 0.07)
+    cx = dc * 0.5
     if m.snare:
         rng = st["rng"]
-        sy, sx = cy - r * 0.55, cx - r * 1.55
+        sy, sx = floor - r - 1 - r * 0.45, cx - r * 1.6
         st["sparks"] = [(sy, sx + float(rng.uniform(-r * 0.4, r * 0.4)),
-                         sy - r * float(rng.uniform(0.4, 0.9)), sx + float(rng.uniform(-r, r)), ctx.t)
-                        for _ in range(4)]
+                         sy - r * float(rng.uniform(0.5, 1.0)), sx + float(rng.uniform(-r, r)), ctx.t)
+                        for _ in range(5)]
     st["sparks"] = [sp for sp in st["sparks"] if ctx.t - sp[4] < 0.12]
-    _kit(heat, st, cy, cx, r)
-    _keys(heat, ctx, dr * 0.45, dc * 0.03, dr * 0.45, dc * 0.2)
-    _amp(heat, ctx, dr * 0.35, dc * 0.78, dr * 0.6, dc * 0.17)
+    _kit(stage, st, floor, cx, r)
+    _keys(stage, ctx, dr * 0.5, dc * 0.03, dr * 0.22, dc * 0.2, floor)
+    _amp(stage, ctx, dr * 0.32, dc * 0.79, dr * 0.66, dc * 0.16, floor)
 
     codes = np.full((h, w), SPACE, dtype=np.int32)
     cidx = np.zeros((h, w), dtype=np.int32)
-    lit = heat > 0.05
-    codes[:stage_rows] = pack_braille(lit)
+    heat = stage.heat
+    braille = pack_braille(heat > 0.05)
+    codes[:stage_rows] = np.where(braille == 0x2800, SPACE, braille)
     cidx[:stage_rows] = ctx.ramp(cell_max(heat))
-    blank = codes[:stage_rows] == 0x2800
-    codes[:stage_rows][blank] = SPACE
 
     def ramp(v):
         return int(ctx.ramp(np.float32(v)))
