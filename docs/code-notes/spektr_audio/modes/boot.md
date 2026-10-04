@@ -56,11 +56,18 @@ so the baseline was left alone.
 The user, with a screenshot of the htop screen: "we need to fill in the bottom right space in the boot
 mode, take Evangelion and Akira as your reference." With two meter columns, the right half under the
 Tasks/Load/Uptime/Tempo lines was empty down to the F-keys. `_panel` fills it (only when it is at least
-36 wide and 9 tall), in box-drawing characters, all in the theme ramp:
+36 wide and 11 tall), in box-drawing characters, all in the theme ramp:
 
-- **MAGI SYSTEM** (Evangelion's three computers): MELCHIOR-1, BALTHASAR-2 and CASPER-3 watch the low,
-  middle and high bands. On every beat each votes APPROVE if its band is above its own two-second
-  average, DENY if not, and a consensus line counts the votes.
+- **spektr's own source**, the easter egg (the user, later the same day: "instead of the MAGI system
+  why don't we create a div there and stream spektr's source code"). `_stream` types it out line by
+  line in a box titled with the file's path, starting with `boot.py` itself and going on through the
+  package. It types 40 to 360 characters a second by loudness, with a 14-character burst on every
+  beat; finished lines scroll up, the line being typed has a blinking cursor. `_code_level` lights
+  `def`/`class`/decorators hot, imports and returns bright, comments and docstrings dim. `_source`
+  lists the files once (`rglob`); `_read` reads one only when the stream reaches it (cached, eight at
+  a time), so entering htop costs no more than one file. A frozen build has no `.py` files: then it
+  streams the loaded modules' docstrings. The window takes 60% of the corner's free rows, the graph
+  the rest (none if fewer than two are left).
 - **SYNC RATIO**: the level as a three-digit percentage, over a harmonics graph of three traces, one
   per band group, each swinging as far as its band is loud. The graph takes whatever rows are left.
 - **PSY LEVEL** (Akira): a bar that climbs on a six-second clock with the level and flashes CRITICAL
@@ -68,5 +75,5 @@ Tasks/Load/Uptime/Tempo lines was empty down to the F-keys. `_panel` fills it (o
 - A **hazard stripe** that steps along on every beat, EMERGENCY in the middle when it is loud and
   NOMINAL when not, flashing on the first beat of a bar.
 
-`_top` takes the frame's beat count to drive it. Cost: up to 2.4 ms a frame at 160x40, most of it the
-graph's per-dot writes.
+`_top` takes the frame's beat count to drive it. Cost: about 2.5 ms a frame at 160x40, most of it the
+graph's per-dot writes; the first htop frame, which lists the source files, up to 8 ms.

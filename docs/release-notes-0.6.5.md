@@ -62,9 +62,9 @@ the song is loud, listing the live tempo, key and drums as its devices; a boot m
 counts down on the beat; a service log printing what spektr hears; then an htop where the
 CPU meters are the bands and the processes are the kick, the snare, the bands and the
 twelve notes, re-sorting as the music moves. The empty corner of that htop is a control room
-out of Evangelion and Akira: MELCHIOR, BALTHASAR and CASPER voting on the beat, a sync ratio
-over a harmonics graph, a psy level that climbs to CRITICAL, and a hazard stripe flashing
-EMERGENCY. A big drop reboots it.
+out of Evangelion and Akira: spektr's own source code typing itself out, faster when the music
+is loud, over a sync ratio with a harmonics graph, a psy level that climbs to CRITICAL, and a
+hazard stripe flashing EMERGENCY. A big drop reboots it.
 
 **The wild modes go wild on the beat.** Arc Storm strikes its low arcs on every beat, the snare
 lights the middle ones, the hats the top, and a bolt splits the screen on every bar. Shatter

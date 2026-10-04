@@ -1,6 +1,10 @@
 """Boot: a PC starting up to the music — POST, boot loader, service log, then a live process monitor."""
 from __future__ import annotations
 
+import sys
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 
 from . import Ctx, mode
@@ -295,19 +299,105 @@ def _boxed(codes, lv, y: int, x: int, w: int, title: str, level: float, top: boo
     _put(codes, lv, y, x, (head + "─" * max(0, w - len(head) - 1) + right)[:w], level)
 
 
+_SOURCE: list | None = None
+
+
+def _source() -> list:
+    """spektr's own source files, starting with this one, as (name, path or lines); docstrings with no source."""
+    global _SOURCE
+    if _SOURCE is None:
+        root = Path(__file__).resolve().parent.parent
+        here = Path(__file__).resolve()
+        files = sorted(root.rglob("*.py"), key=lambda f: (f != here, f.as_posix()))
+        out = [(f.relative_to(root.parent).as_posix(), f) for f in files]
+        if not out:
+            out = [(name, mod.__doc__.splitlines()) for name, mod in sorted(sys.modules.items())
+                   if name.startswith("spektr_audio") and getattr(mod, "__doc__", None)]
+        _SOURCE = out or [("spektr", ["# spektr"])]
+    return _SOURCE
+
+
+@lru_cache(maxsize=8)
+def _read(path: Path) -> tuple:
+    try:
+        lines = tuple(line.replace("\t", "    ").rstrip() for line in path.read_text(encoding="utf-8").splitlines())
+    except (OSError, UnicodeDecodeError):
+        return ("",)
+    return lines or ("",)
+
+
+def _lines(entry) -> tuple:
+    body = entry[1]
+    return _read(body) if isinstance(body, Path) else tuple(body) or ("",)
+
+
+def _code_level(line: str) -> float:
+    bare = line.strip()
+    if bare.startswith(("def ", "class ", "async def ", "@")):
+        return HOT
+    if bare.startswith(("#", '"""', "'''")):
+        return DIM
+    if bare.startswith(("import ", "from ", "return ", "yield ")):
+        return BRIGHT
+    return TEXT
+
+
+def _stream(ctx: Ctx, p: dict, codes, lv, x: int, y: int, w: int, rows: int, beats: int) -> None:
+    """A window that types out spektr's own source, faster when loud, a burst on every beat."""
+    files = _source()
+    dt = max(0.0, ctx.dt)
+    p["acc"] += dt * (0.0 if ctx.silent else 40.0 + 320.0 * min(1.0, ctx.energy * 1.5))
+    if beats and not ctx.silent:
+        p["acc"] += 14.0 * beats
+    inner = w - 2
+    for _ in range(400):
+        lines = _lines(files[p["file"] % len(files)])
+        line = lines[p["line"] % len(lines)][:inner]
+        if p["typed"] < len(line):
+            take = min(len(line) - p["typed"], int(p["acc"]))
+            if take <= 0:
+                break
+            p["typed"] += take
+            p["acc"] -= take
+            continue
+        p["shown"].append(line)
+        del p["shown"][:-rows]
+        p["typed"] = 0
+        p["line"] += 1
+        p["acc"] -= 1.0
+        if p["line"] >= len(lines):
+            p["file"], p["line"] = (p["file"] + 1) % len(files), 0
+            p["shown"].append("")
+        if p["acc"] < 1.0:
+            break
+    name = files[p["file"] % len(files)][0]
+    lines = _lines(files[p["file"] % len(files)])
+    current = lines[p["line"] % len(lines)][:inner]
+    _boxed(codes, lv, y, x, w, name, BRIGHT, True)
+    view = p["shown"][-(rows - 1):] if rows > 1 else []
+    for r in range(rows):
+        _put(codes, lv, y + 1 + r, x, "\u2502", DIM)
+        _put(codes, lv, y + 1 + r, x + w - 1, "\u2502", DIM)
+    for r, text in enumerate(view):
+        _put(codes, lv, y + 1 + r, x + 1, text, _code_level(text))
+    row = y + 1 + len(view)
+    typed = current[:p["typed"]]
+    end = _put(codes, lv, row, x + 1, typed, min(1.0, _code_level(current) + 0.15))
+    if end < x + w - 1 and int(ctx.t * 3) % 2 == 0:
+        _put(codes, lv, row, end, "\u2588", HOT)
+
+
 def _panel(ctx: Ctx, st: dict, codes, lv, x: int, y: int, w: int, h: int, beats: int) -> None:
-    """The space under htop's summary: a MAGI vote, a sync ratio, a psy level and a hazard stripe."""
-    if w < 36 or h < 9:
+    """The space under htop's summary: spektr's source streaming past, a sync ratio, a psy level and a hazard stripe."""
+    if w < 36 or h < 11:
         return
-    p = st.setdefault("panel", {"votes": [True, False, True], "avg": np.full(3, 0.2), "steps": 0,
-                                "flash": 0.0, "sync": 0.0, "psy": 0.0})
+    p = st.setdefault("panel", {"steps": 0, "flash": 0.0, "sync": 0.0, "psy": 0.0,
+                                "file": 0, "line": 0, "typed": 0, "acc": 0.0, "shown": []})
     dt = max(0.0, ctx.dt)
     parts = (ctx.range(0.0, 0.2), ctx.range(0.2, 0.6), ctx.range(0.6, 1.0))
-    p["avg"] += (np.array(parts) - p["avg"]) * min(1.0, dt / 2.0)
     p["flash"] *= float(np.exp(-dt / 0.25))
     if beats and not ctx.silent:
         p["steps"] += beats
-        p["votes"] = [bool(parts[i] >= p["avg"][i]) for i in range(3)]
         if ctx.beat_in_bar in (0, None):
             p["flash"] = 1.0
     p["sync"] += (min(1.0, ctx.energy * 1.8) - p["sync"]) * min(1.0, dt / 0.3)
@@ -315,38 +405,30 @@ def _panel(ctx: Ctx, st: dict, codes, lv, x: int, y: int, w: int, h: int, beats:
     inner = w - 2
     flash = p["flash"]
 
-    _boxed(codes, lv, y, x, w, "MAGI SYSTEM", BRIGHT, True)
-    cell = inner // 3
-    names = ("MELCHIOR-1", "BALTHASAR-2", "CASPER-3")
-    for i, (name, vote) in enumerate(zip(names, p["votes"])):
-        cx = x + 1 + i * cell
-        _put(codes, lv, y + 1, cx, name.center(cell)[:cell], TEXT)
-        tag = "[APPROVE]" if vote else "[ DENY  ]"
-        _put(codes, lv, y + 2, cx, tag.center(cell)[:cell], HOT if vote else DIM)
-    yes = sum(p["votes"])
-    verdict = f"CONSENSUS  {'APPROVED' if yes >= 2 else 'REJECTED'}  ({yes}:{3 - yes})"
-    _put(codes, lv, y + 3, x + 1, verdict.center(inner)[:inner], min(1.0, BRIGHT + 0.2 * flash))
-    for row in (y + 1, y + 2, y + 3):
-        _put(codes, lv, row, x, "│", DIM)
-        _put(codes, lv, row, x + w - 1, "│", DIM)
+    room = h - 6
+    code = max(3, int(room * 0.6))
+    graph = room - code
+    if graph < 2:
+        code, graph = room, 0
+    _stream(ctx, p, codes, lv, x, y, w, code, beats)
 
-    _boxed(codes, lv, y + 4, x, w, f"SYNC RATIO {100 * p['sync']:05.1f}%", BRIGHT, False)
-    graph = h - 9
+    top = y + 1 + code
+    _boxed(codes, lv, top, x, w, f"SYNC RATIO {100 * p['sync']:05.1f}%", BRIGHT, False)
     for g in range(graph):
-        _put(codes, lv, y + 5 + g, x, "│", DIM)
-        _put(codes, lv, y + 5 + g, x + w - 1, "│", DIM)
+        _put(codes, lv, top + 1 + g, x, "\u2502", DIM)
+        _put(codes, lv, top + 1 + g, x + w - 1, "\u2502", DIM)
     if graph > 0:
         mid, half = (graph - 1) / 2.0, max(0.5, (graph - 1) / 2.0)
         cols = np.arange(inner)
-        for k, (level, glyph) in enumerate(((TEXT, "·"), (BRIGHT, "•"), (HOT, "∙"))):
+        for k, (level, glyph) in enumerate(((TEXT, "\u00b7"), (BRIGHT, "\u2022"), (HOT, "\u2219"))):
             amp = min(1.0, parts[k] * 2.2)
             wave = np.sin(cols * (0.12 + 0.07 * k) + ctx.t * (1.5 + k) + k * 2.1)
             ys = np.rint(mid - wave * amp * half).astype(int)
             for cxx, yy in zip(cols, ys):
                 if 0 <= yy < graph:
-                    _put(codes, lv, y + 5 + int(yy), x + 1 + int(cxx), glyph, level)
+                    _put(codes, lv, top + 1 + int(yy), x + 1 + int(cxx), glyph, level)
 
-    row = y + 5 + graph
+    row = top + 1 + graph
     _boxed(codes, lv, row, x, w, "PSY LEVEL", BRIGHT, False)
     bar = max(4, inner - 16)
     full = int(round(p["psy"] * bar))

@@ -151,9 +151,10 @@ Storms is kept simple: every beat whips both storms round and sends streams acro
 harder on the first beat of a bar. Chladni Extreme snaps to a new figure on every beat, with a whip
 of spin, and the music bends it between beats.
 
-**Boot's htop has a control room.** The empty space under its summary now holds a MAGI vote (three
-panels watching the low, middle and high bands, voting on every beat), a sync ratio over a harmonics
-graph, a psy level that climbs to CRITICAL, and a hazard stripe that steps on the beat.
+**Boot's htop has a control room.** The empty space under its summary now streams spektr's own
+source code, typed out line by line, faster when the music is loud and in bursts on the beat (an
+easter egg), over a sync ratio with a harmonics graph, a psy level that climbs to CRITICAL, and a
+hazard stripe that steps on the beat.
 
 **The scenes play the drums too.** Retro, Auroras, Keys, Tunnel, Tunnel In, Warp and Crosscurrent
 read the same drums, beat and song as the wild family. Retro's grid runs on the beat and surges on

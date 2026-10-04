@@ -1,4 +1,4 @@
-"""Boot's htop screen fills its empty corner with a MAGI vote, a sync ratio, a psy level and a hazard stripe."""
+"""Boot's htop screen fills its empty corner with spektr's own source streaming past, a sync ratio, a psy level and a hazard stripe."""
 from __future__ import annotations
 
 import numpy as np
@@ -30,11 +30,11 @@ def _run(w, h, seconds=30.0):
 def test_the_panel_fills_the_corner_on_a_wide_screen():
     st, text = _run(160, 40)
     assert st["phase"] == "top"
-    for word in ("MAGI SYSTEM", "MELCHIOR-1", "BALTHASAR-2", "CASPER-3", "CONSENSUS", "SYNC RATIO",
-                 "PSY LEVEL", "EMERGENCY"):
+    for word in ("spektr_audio/modes/boot.py", "SYNC RATIO", "PSY LEVEL", "EMERGENCY"):
         assert word in text, word
+    assert "_SOURCE" in text or "def " in text or "import" in text      # the source itself, typed out
 
 
 def test_no_panel_where_there_is_no_room():
     st, text = _run(60, 20)
-    assert st["phase"] == "top" and "MAGI" not in text
+    assert st["phase"] == "top" and "SYNC RATIO" not in text
