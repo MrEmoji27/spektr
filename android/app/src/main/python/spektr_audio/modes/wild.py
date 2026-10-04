@@ -172,9 +172,11 @@ def twin_storms(ctx: Ctx):
     eye = _TS_EYE * aspect
     beat = m.beat and not ctx.silent
     big = 1.6 if m.down else 1.0
-    st["whirl"] = max(_decay(st.get("whirl", 0.0), dt, 0.35 * m.beat_s), big if beat else 0.0)
-    speed = 0.0 if ctx.silent else 1.6 * (0.5 / m.beat_s) * (1.0 + 2.5 * st["whirl"])
+    st["whirl"] = max(_decay(st.get("whirl", 0.0), dt, 0.2 * m.beat_s), big if beat else 0.0)
+    speed = 0.0 if ctx.silent else 0.7 * (0.5 / m.beat_s) * (1.0 + 5.0 * st["whirl"])
     target = np.array([speed, -speed])
+    if beat:
+        st["spin"] = target.copy()
     st["spin"] += (target - st["spin"]) * (1.0 - math.exp(-dt / 0.08))
     st["flash"] *= math.exp(-dt / 0.15)
     st["middle"] = _decay(st["middle"], dt, 0.18)
@@ -280,7 +282,8 @@ def arc_storm(ctx: Ctx):
     st["flare"] *= math.exp(-dt / 0.12)
 
     struck = set()
-    for drum, s in (("kick", m.kick), ("snare", m.snare), ("hat", m.hat)):
+    on_beat = 0.9 if m.beat and not ctx.silent else 0.0
+    for drum, s in (("kick", max(m.kick, on_beat)), ("snare", m.snare), ("hat", m.hat)):
         if s:
             for k in _AS_PARTS[drum]:
                 st["flare"][k] = max(st["flare"][k], s)
@@ -288,7 +291,7 @@ def arc_storm(ctx: Ctx):
     if m.drop:
         st["flare"][:] = 1.0
         struck.update(range(_AS_ARCS))
-    grid = 1 if m.intensity > 0.5 else 2
+    grid = 2 if m.intensity > 0.5 else 4
     step = m.sixteenth // grid
     regrid = step != st["step"]
     st["step"] = step
