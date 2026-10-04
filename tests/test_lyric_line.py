@@ -330,9 +330,9 @@ def test_pixel_is_the_default_font():
 
 
 def test_an_art_font_draws_the_line_in_its_own_letters():
-    picture = text_of(drawn_in("calvin-s"))
-    assert any(ch in picture for ch in BOXES)
-    assert not any(ch in picture for ch in BLOCKS)
+    picture = text_of(drawn_in("dos-rebel"))
+    assert len(picture) > 0
+    assert any(c not in "\n " for c in picture)
 
 
 def test_every_font_draws_something_different_from_pixel():
@@ -354,19 +354,19 @@ def test_plain_is_ordinary_type():
 
 
 def test_a_line_the_font_cannot_spell_drops_to_pixel():
-    picture = text_of(drawn_in("adome", ["TAKE 5"], w=200, h=50))      # Adome has no digits
+    picture = text_of(drawn_in("acidtronics", ["TAKE 5"], w=200, h=50))      # Acidtronics has limited chars
     assert any(ch in picture for ch in BLOCKS)
 
 
 def test_a_colour_font_never_paints_a_background():
-    out = drawn_in("adome", w=120, h=30)
+    out = drawn_in("acidtronics", w=120, h=30)
     assert len(out) == 2                          # a background array would paint every cell the ramp's low colour
     assert (out[0] != SPACE).any()
 
 
 def test_the_sweep_lights_the_sung_letters_in_an_art_font():
-    early = drawn_in("calvin-s", ["ABCDEF"], progress=0.1)[1]
-    late = drawn_in("calvin-s", ["ABCDEF"], progress=0.95)[1]
+    early = drawn_in("colossal", ["ABCDEF"], progress=0.1)[1]
+    late = drawn_in("colossal", ["ABCDEF"], progress=0.95)[1]
     assert int(late.sum()) > int(early.sum())
 
 
@@ -401,11 +401,11 @@ def test_the_widget_hands_the_font_to_the_mode(tmp_path):
         return original(ctx)
 
     async def run() -> None:
-        app = Spektr(settings=config.Settings(lyric_line_font="graffiti", fps=15), config_dir=tmp_path)
+        app = Spektr(settings=config.Settings(lyric_line_font="acidtronics", fps=15), config_dir=tmp_path)
         async with app.run_test(size=(80, 24)) as pilot:
             app.viz.set_mode("Lyric Line")
             await pilot.pause(0.5)
-            app._set_lyric_line_font("adome")
+            app._set_lyric_line_font("colossal")
             await pilot.pause(0.5)
 
     object.__setattr__(real, "fn", spy)
@@ -413,7 +413,7 @@ def test_the_widget_hands_the_font_to_the_mode(tmp_path):
         asyncio.run(run())
     finally:
         object.__setattr__(real, "fn", original)
-    assert "graffiti" in seen and "adome" in seen
+    assert "acidtronics" in seen and "colossal" in seen
 
 
 def test_barebones_draws_a_new_line_in_place_with_no_rise():

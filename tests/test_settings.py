@@ -442,7 +442,7 @@ def test_the_font_row_names_every_font_and_explains_the_fallback():
     labels = [row.render(c) for c in row.choices]
     assert len(set(labels)) == len(labels) and all(labels)
     assert labels[0].startswith("Pixel") and labels[-1] == "Plain text"
-    assert "Slant Relief" in labels and "Def Leppard" in labels and "Adome" in labels
+    assert "Slant Relief" in labels and "Def Leppard" in labels and "Acidtronics" in labels
     about = row.about()
     assert "patorjk" in about and "pixel" in about and "plain" in about
 
@@ -458,7 +458,7 @@ def test_the_font_is_saved_and_an_unknown_choice_is_ignored(tmp_path):
 @pytest.mark.parametrize("junk", [None, 7, "", "Colossal", ["lean"], True, "auto", "bold", "standard"])
 def test_a_bad_font_in_the_file_means_pixel(junk):
     assert Settings(lyric_line_font=junk).clamp().lyric_line_font == "pixel"
-    assert Settings(lyric_line_font="adome").clamp().lyric_line_font == "adome"
+    assert Settings(lyric_line_font="acidtronics").clamp().lyric_line_font == "acidtronics"
 
 
 # ── lyrics script: original or English letters ──────────────────────────────

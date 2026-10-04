@@ -237,7 +237,7 @@ ART = [k for k in config.LYRIC_LINE_FONTS if k not in ("pixel", "plain")]
 def test_the_setting_offers_pixel_every_bundled_font_and_plain():
     assert config.LYRIC_LINE_FONTS[0] == "pixel" and config.LYRIC_LINE_FONTS[-1] == "plain"
     assert ART == list(fonts.FONTS)
-    assert len(config.LYRIC_LINE_FONTS) - 1 == 27                # pixel and 26 art fonts, then plain
+    assert len(config.LYRIC_LINE_FONTS) - 1 == 18                # pixel and 17 art fonts, then plain
 
 
 def test_every_font_file_is_registered_and_every_registered_font_is_a_file():
@@ -277,6 +277,6 @@ def test_each_figlet_font_keeps_its_credits():
 
 
 def test_shades_are_floats_in_range():
-    art = fonts.render("adome", fonts.prepare("Hello", fonts.load("adome")))
+    art = fonts.render("acidtronics", fonts.prepare("Hello", fonts.load("acidtronics")))
     assert np.all((art.ink >= 0) & (art.ink <= 1))
     assert not hasattr(art, "paper")              # nothing paints the cell behind

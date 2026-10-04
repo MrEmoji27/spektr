@@ -48,10 +48,9 @@ BANNER_STYLES = ("postcard", "name", "minimal")
 BANNER_STYLE_DEFAULT = "postcard"
 
 LYRIC_LINE_FONTS = (
-    "pixel", "slant-relief", "terrace", "tmplr", "ansi-compact", "future-smooth", "colossal",
-    "cyberlarge", "def-leppard", "kban", "lean", "acidtronics", "adome", "ansi-shadow",
-    "delta-corps-priest-1", "dos-rebel", "bloody", "electronic", "the-edge", "shaded-blocky",
-    "rubifont", "elite", "calvin-s", "pagga", "graffiti", "sub-zero", "poison", "plain",
+    "pixel", "colossal", "cyberlarge", "def-leppard", "delta-corps-priest-1", "dos-rebel",
+    "electronic", "shaded-blocky", "ansi-shadow", "ansi-compact", "slant-relief", "terrace",
+    "future-smooth", "acidtronics", "kban", "rubifont", "pagga", "sub-zero", "plain",
 )
 LYRIC_LINE_FONT_DEFAULT = "pixel"
 
