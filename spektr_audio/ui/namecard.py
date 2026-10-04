@@ -45,10 +45,27 @@ PICK = {
     "Bars": "meter", "Supernova": "ripple", "Warp": "stars", "Tunnel": "ripple",
     "Sonar": "ripple", "Dither": "dissolve", "Lyrics": "type", "Lyric Line": "marquee",
     "Wave": "scope", "Swell": "bob",
+    "Arc Storm": "shine", "Arcs": "assemble", "Auroras": "stars", "Band": "shine",
+    "Bricks": "pads", "Bubbles": "sparkle", "Chladni": "scan", "Chladni (o)": "scan",
+    "Chladni Extreme": "glitch", "Chladni Extreme (o)": "glitch", "Chladni Flow": "ripple",
+    "Chladni Flow (o)": "ripple", "Columns": "drop", "Constellations": "stars",
+    "Crosscurrent": "whirl", "Dither Storm": "strobe", "Dither Storm Extreme": "strobe",
+    "Dune": "dissolve", "Gonio": "scope", "Helix": "bob", "JP Bars": "meter",
+    "JP Chords": "pads", "JP Drift": "type", "JP Panel": "meter", "JP Pulse": "beat",
+    "JP Sequencer": "marquee", "JP Stack": "drop", "JP Tracker": "scan",
+    "Keys": "shine", "Ladder": "scan", "Locket": "ripple", "Locket Beat": "beat",
+    "Murmuration": "assemble", "Needle": "scope", "None": "bob", "Orbit": "whirl",
+    "Plasma": "fire", "Plasma (o)": "fire", "Pulse": "beat", "Radial": "whirl",
+    "Radial (o)": "whirl", "Readout": "scan", "Riptide": "ripple", "Scatter": "sparkle",
+    "Scope (o)": "scope", "Shooting Star": "stars", "Spectro": "meter", "Star Trails": "stars",
+    "Stereo": "scope", "Strings": "scope", "Tetris": "drop", "Tunnel": "ripple",
+    "Tunnel In": "ripple", "Twin Storms": "glitch", "VFD": "strobe", "VU": "meter",
+    "Valentine": "sparkle", "Valentine (o)": "sparkle", "Vinyl": "scan", "Kaleidoscope (o)": "whirl",
+    "Kaleidoscope Ultra (o)": "whirl",
 }
 
-FONT_ORDER = ("colossal", "cyberlarge", "def-leppard", "delta-corps-priest-1")
-FONT_SPARE = ("dos-rebel", "electronic", "shaded-blocky", "ansi-shadow")
+FONT_ORDER = ("rubifont", "pagga", "terrace", "shaded-blocky")
+FONT_SPARE = ("ansi-shadow", "electronic", "slant-relief", "ansi-compact")
 ROOMY = frozenset({"bob", "snow", "drop", "fire", "scope", "beat"})
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
 
