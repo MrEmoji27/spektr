@@ -40,6 +40,8 @@ def _decay(value: float, dt: float, tau: float) -> float:
 
 _FULL = ord("█")
 
+_RETRO_STRIPE_HZ = 0.35
+
 
 @mode("Retro", group="scenes", blurb="sunset grid, with the spectrum as the horizon")
 def retro(ctx: Ctx):
@@ -57,15 +59,13 @@ def retro(ctx: Ctx):
 
     grid = np.zeros((dr, dc), dtype=np.int8)
 
-    sc = ctx.scratch("retro_scroll", lambda: {"v": 0.0, "surge": 0.0, "flare": 0.0, "stripe": 0.0,
+    sc = ctx.scratch("retro_scroll", lambda: {"v": 0.0, "surge": 0.0, "stripe": 0.0,
                                               "stars": None, "twinkle": None})
     m = conduct(ctx, sc)
     dt = max(ctx.dt, 0.0)
     sc["surge"] = _decay(sc["surge"], dt, 0.2) + 1.6 * m.kick
-    sc["flare"] = max(_decay(sc["flare"], dt, 0.35), 1.0 if (m.down or m.drop) else 0.0)
-    if m.snare:
-        sc["stripe"] += 0.5
-    sun_r = horizon * (0.85 + 0.05 * m.pulse * m.intensity)
+    sc["stripe"] = (sc["stripe"] + dt * _RETRO_STRIPE_HZ) % 1.0
+    sun_r = horizon * 0.85
     rd = (horizon - rows).astype(np.float64)
     above = (rows < horizon) & (rd <= sun_r)
     hw = np.sqrt(np.maximum(sun_r * sun_r - rd * rd, 0.0))
@@ -129,8 +129,7 @@ def retro(ctx: Ctx):
     heat = np.zeros((dr, dc), dtype=np.float64)
     heat[grid == 1] = 0.08 + 0.14 * m.intensity + 0.1 * min(1.0, sc["surge"])
     heat[sy[free], sx[free]] = 0.5 + 0.4 * sc["twinkle"][free]
-    sun_heat = (0.3 + 0.38 * np.clip(1.0 - rd / max(sun_r, 1e-6), 0.0, 1.0)
-                + 0.12 * m.intensity + 0.2 * sc["flare"])
+    sun_heat = 0.34 + 0.38 * np.clip(1.0 - rd / max(sun_r, 1e-6), 0.0, 1.0)
     heat = np.where(grid == 3, np.broadcast_to(sun_heat, heat.shape), heat)
     heat[grid == 2] = 1.0
     cidx = ctx.ramp(cell_max(heat))
@@ -288,7 +287,7 @@ def keys(ctx: Ctx):
     return codes, cidx
 
 
-def _tunnel_geometry(dr: int, dc: int, dist, turn, max_r) -> dict:
+def _tunnel_geometry(dr: int, dc: int, dist, turn, max_r, ring_gap: float = 3.5) -> dict:
     """Everything about a wireframe corridor of this size that does not move."""
     cy, cx = dr / 2.0, dc / 2.0
     s = np.float32(cy / max(cx, 1.0))
@@ -299,8 +298,9 @@ def _tunnel_geometry(dr: int, dc: int, dist, turn, max_r) -> dict:
 
     grad = np.sqrt((s * s) * (xx * s) ** 2 + yy * yy) / safe
     per_dot = np.float32(0.55 * max_r) * grad / (safe * safe)
-    cut = np.float32(math.sqrt(3.5 * 0.55 * max_r))
-    ring_fade = np.clip((dist - cut) / cut, 0.0, 1.0)
+    cut = np.float32(math.sqrt(ring_gap * 0.55 * max_r))
+    tail = cut if ring_gap >= 3.5 else np.float32(0.6) * cut
+    ring_fade = np.clip((dist - cut) / tail, 0.0, 1.0)
 
     spoke = np.rint(turn * np.float32(16.0)).astype(np.int32) % 16
     k = spoke.astype(np.float32) * np.float32(2.0 * math.pi / 16.0)
@@ -328,11 +328,14 @@ def _tunnel_geometry(dr: int, dc: int, dist, turn, max_r) -> dict:
         "ring_base": (per_dot * (np.float32(0.55) + np.float32(0.30) * near)).astype(np.float32),
         "ring_loud": (per_dot * np.float32(1.10)).astype(np.float32),
         "ring_depth_cut": float(0.55 * max_r / cut),
-        "ring_value": (ring_fade * (np.float32(0.25) + np.float32(0.75) * near)).astype(np.float32),
+        "ring_value": (ring_fade * (np.float32(0.25 if ring_gap >= 3.5 else 0.5)
+                                    + np.float32(0.75 if ring_gap >= 3.5 else 0.5) * near)).astype(np.float32),
         "walls": walls,
         "spoke_value": spoke_value,
         "spoke_fade": spoke_fade,
         "per_dot": per_dot.astype(np.float32),
+        "ring_floor": np.where(dist < np.float32(3.0) * cut, per_dot * np.float32(_TUNNEL_RING_FLOOR), np.float32(0.0)).astype(np.float32)
+        if ring_gap < 3.5 else None,
     }
 
 
@@ -344,7 +347,7 @@ def _tunnel(ctx, inward: bool):
 
     dist, turn, max_r = _polar(ctx)
 
-    geo = ctx.scratch("tunnel_geo", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r))
+    geo = ctx.scratch("tunnel_rings", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r, _TUNNEL_RING_GAP))
 
     n = min(16, ctx.n_display)
     nrg = _angular_bands(ctx, turn, n, ctx.t * 0.024).astype(np.float32, copy=False)
@@ -369,6 +372,8 @@ def _tunnel(ctx, inward: bool):
     reach = geo["ring_loud"] * (nrg + np.float32(0.6 * phase["kick"]))
     reach += geo["ring_base"]
     np.minimum(reach, np.float32(0.14), out=reach)
+    if geo.get("ring_floor") is not None:
+        np.maximum(reach, geo["ring_floor"], out=reach)
     ribs = f <= reach
     centre += shift
     np.bitwise_and(ribs, centre <= np.float32(geo["ring_depth_cut"]), out=ribs)
@@ -391,6 +396,9 @@ def _tunnel(ctx, inward: bool):
 
 
 _TUNNEL_FADE_FLOOR = 1.3
+
+_TUNNEL_RING_FLOOR = 0.8
+_TUNNEL_RING_GAP = 1.8
 
 
 def _faint_walk_point(palette, faint: float, target: float) -> float:
@@ -481,7 +489,7 @@ _MATRIX_GLYPHS = np.array(
 )
 
 
-@mode("Matrix", group="scenes", blurb="digital rain: heavier as the song builds, jumping on the kick, glitching on the snare")
+@mode("Matrix", group="scenes", blurb="digital rain, falling faster when it's loud")
 def matrix(ctx: Ctx):
     w, h = ctx.w, ctx.h
     if h < 3 or w < 4:
@@ -499,19 +507,9 @@ def matrix(ctx: Ctx):
 
     st = ctx.scratch("matrix", spawn)
     rng = st["rng"]
-    m = conduct(ctx, st)
-    dt = max(ctx.dt, 0.0)
-    if "rank" not in st:
-        st["rank"] = np.argsort(rng.random(w))
-        st["glitch"] = (-1, -9.0)
 
     drive = spread(ctx.display_bands(), w)
-    pace = 0.0 if ctx.silent else 0.25 + 0.9 * m.intensity
-    st["head"] += st["spd"] * dt * (pace + drive * 1.6 + ctx.drive * 0.8)
-    if m.kick:
-        st["head"] += 1.0 + 1.5 * m.kick
-    if m.snare:
-        st["glitch"] = (int(rng.integers(0, h)), ctx.t)
+    st["head"] += st["spd"] * ctx.dt * (0.35 + drive * 2.2 + ctx.drive * 1.1)
 
     done = st["head"] - st["len"] > h
     if done.any():
@@ -520,24 +518,16 @@ def matrix(ctx: Ctx):
         st["spd"][done] = rng.uniform(6.0, 22.0, k)
         st["len"][done] = rng.integers(max(3, h // 5), max(5, h), k)
 
-    churn = max(1, (h * w) // 90) * (4 if m.hat else 1)
+    churn = max(1, (h * w) // 90)
     ys = rng.integers(0, h, churn)
     xs = rng.integers(0, w, churn)
     st["glyph"][ys, xs] = _MATRIX_GLYPHS[rng.integers(0, len(_MATRIX_GLYPHS), churn)]
 
-    if m.down or m.drop:
-        idle = st["head"] - st["len"] > h * 0.5
-        st["head"][idle] = 0.0
     y = np.arange(h)[:, None]
     behind = st["head"][None, :] - y
-    active = st["rank"] < int(w * (0.3 + 0.7 * min(1.0, m.intensity + 0.15)))
-    lit = (behind >= 0) & (behind < st["len"][None, :]) & active[None, :]
+    lit = (behind >= 0) & (behind < st["len"][None, :])
     bright = (1.0 - behind / np.maximum(st["len"][None, :], 1.0)) * lit
 
-    row, born = st["glitch"]
-    if ctx.t - born < 0.1 and 0 <= row < h:
-        lit[row] |= active
-        bright[row] = np.where(active, 1.0, bright[row])
     codes = np.where(lit, st["glyph"], SPACE).astype(np.int32)
     cidx = ctx.ramp(bright ** 1.6)
     headrow = np.rint(st["head"]).astype(np.int32)

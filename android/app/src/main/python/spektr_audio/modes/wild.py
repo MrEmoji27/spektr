@@ -131,21 +131,19 @@ def riptide(ctx: Ctx):
 _TS_N = 520
 
 _TS_EYE = 0.55
-_TS_CLOSE = 0.42
 
 _TS_TRAIL = 0.09
 
-_TS_HAT_TRADE = 8
-_TS_DOWN_TRADE = 40
+_TS_BEAT_TRADE = 12
+_TS_DOWN_TRADE = 36
 
 _TS_FLING_MAX = 3.5
-_TS_SPIN_MAX = 1.8
 
 
 @mode("Twin Storms", group="wild", after="Riptide",
-      blurb="two whirlpools spinning opposite ways: the kick throws one, the snare the other, the hats send sparks between them")
+      blurb="two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle")
 def twin_storms(ctx: Ctx):
-    """Two whirlpools spinning against each other, drawing closer as the song builds."""
+    """Two whirlpools spinning against each other, thrown wide and whipped round on every beat."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 8 or dc < 8:
         return empty(ctx.w, ctx.h)
@@ -162,7 +160,7 @@ def twin_storms(ctx: Ctx):
             "rv": np.zeros(_TS_N, np.float32),
             "side": (np.arange(_TS_N) % 2).astype(np.int8),
             "spin": np.array([1.0, -1.0]), "trail": np.zeros((dr, dc), np.float32),
-            "flash": np.zeros(2), "middle": 0.0, "eye": _TS_EYE,
+            "flash": np.zeros(2), "middle": 0.0, "whirl": 0.0,
         }
 
     st = ctx.scratch("twin_storms", seed)
@@ -171,36 +169,30 @@ def twin_storms(ctx: Ctx):
     rng = st["rng"]
     side, rad = st["side"], st["rad"]
 
-    tempo = 0.5 / m.beat_s
-    speed = 0.0 if ctx.silent else (1.0 + 7.0 * m.intensity) * tempo
+    eye = _TS_EYE * aspect
+    beat = m.beat and not ctx.silent
+    big = 1.6 if m.down else 1.0
+    st["whirl"] = max(_decay(st.get("whirl", 0.0), dt, 0.35 * m.beat_s), big if beat else 0.0)
+    speed = 0.0 if ctx.silent else 1.6 * (0.5 / m.beat_s) * (1.0 + 2.5 * st["whirl"])
     target = np.array([speed, -speed])
-    st["spin"] += (target - st["spin"]) * (1.0 - math.exp(-dt / 0.3))
-    st["flash"] *= math.exp(-dt / 0.12)
-    st["middle"] = _decay(st["middle"], dt, 0.15)
-    want_eye = _TS_EYE - (_TS_EYE - _TS_CLOSE) * m.intensity
-    st["eye"] += (want_eye - st["eye"]) * (1.0 - math.exp(-dt / 1.5))
-    eye = st["eye"] * aspect
+    st["spin"] += (target - st["spin"]) * (1.0 - math.exp(-dt / 0.08))
+    st["flash"] *= math.exp(-dt / 0.15)
+    st["middle"] = _decay(st["middle"], dt, 0.18)
 
-    for which, s in ((0, m.kick + (1.0 if m.drop else 0.0)), (1, m.snare + (1.0 if m.drop else 0.0))):
-        if s:
-            mine = side == which
-            room = np.maximum(0.0, _TS_FLING_MAX - st["rv"][mine])
-            out = np.clip((rad[mine] - st["rest"][mine]) / (0.6 * eye), 0.0, 1.0)
-            push = min(1.5, s) * rng.uniform(2.0, 4.5, int(mine.sum())) * (1.0 - out)
-            st["rv"][mine] += np.minimum(room, push).astype(np.float32)
-            st["spin"][which] = float(np.clip(st["spin"][which] * (1.0 + 0.4 * min(1.0, s)),
-                                              -_TS_SPIN_MAX * (abs(speed) + 1.0), _TS_SPIN_MAX * (abs(speed) + 1.0)))
-            st["flash"][which] = 1.0
-
-    facing = np.cos(st["th"]) * np.where(side == 0, 1.0, -1.0) > 0.85
-    swaps = (_TS_HAT_TRADE if m.hat else 0) + (_TS_DOWN_TRADE if m.down or m.drop else 0)
-    if swaps:
-        pool = np.flatnonzero(facing & (rad > eye * 0.5))
+    if beat:
+        room = np.maximum(0.0, _TS_FLING_MAX - st["rv"])
+        out = np.clip((rad - st["rest"]) / (0.6 * eye), 0.0, 1.0)
+        push = big * rng.uniform(0.5, 1.3, _TS_N) * (1.0 - out)
+        st["rv"] += np.minimum(room, push).astype(np.float32)
+        st["flash"][:] = 1.0
+        facing = np.cos(st["th"]) * np.where(side == 0, 1.0, -1.0) > 0.8
+        pool = np.flatnonzero(facing & (rad > eye * 0.4))
+        swaps = _TS_DOWN_TRADE if m.down else _TS_BEAT_TRADE
         if pool.size:
             pick = rng.choice(pool, min(swaps, pool.size), replace=False)
             side[pick] = 1 - side[pick]
             st["th"][pick] += np.float32(np.pi)
-            st["middle"] = max(st["middle"], 1.0 if swaps >= _TS_DOWN_TRADE else 0.6)
+        st["middle"] = big
 
     spin = st["spin"][side].astype(np.float32)
     st["th"] += np.float32(dt) * spin * np.float32(0.35) / (rad + np.float32(0.12))
@@ -218,10 +210,11 @@ def twin_storms(ctx: Ctx):
     row = np.round(py * (dr / 2) + dr / 2 - 0.5).astype(np.int32)
     ok = (row >= 0) & (row < dr) & (col >= 0) & (col < dc)
     flash = st["flash"][side].astype(np.float32)
-    heat = np.where(side == 0, 0.28 + 0.3 * m.intensity, 0.5 + 0.25 * m.intensity).astype(np.float32)
+    loud = 0.0 if ctx.silent else min(1.0, float(ctx.energy) * 1.5)
+    heat = np.where(side == 0, 0.22 + 0.2 * loud, 0.45 + 0.2 * loud).astype(np.float32)
     heat += np.float32(0.4) * flash
     middle = np.abs(px) < 0.12 * aspect
-    heat = np.where(middle, np.float32(0.7 + 0.3 * st["middle"]), heat)
+    heat = np.where(middle, np.float32(0.7 + 0.3 * min(1.0, st["middle"])), heat)
     heat += np.float32(0.15) * np.minimum(np.abs(st["rv"]), 1.0)
     np.maximum.at(st["trail"], (row[ok], col[ok]), np.minimum(heat[ok], 1.0))
 
