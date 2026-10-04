@@ -64,8 +64,8 @@ PICK = {
     "Kaleidoscope Ultra (o)": "whirl",
 }
 
-FONT_ORDER = ("colossal", "cyberlarge", "def-leppard", "delta-corps-priest-1")
-FONT_SPARE = ("dos-rebel", "electronic", "shaded-blocky", "ansi-shadow")
+FONT_ORDER = ("rubifont", "pagga", "colossal", "ansi-compact")
+FONT_SPARE = ("future-smooth", "kban", "ansi-shadow")
 ROOMY = frozenset({"bob", "snow", "drop", "fire", "scope", "beat"})
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
 
