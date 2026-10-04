@@ -829,3 +829,20 @@ Now every scene reads `conductor.conduct` (see `conductor.md`):
 After, same song, motion in calm/build/drop/break: Retro .11 .13 .24 .10 (was .02 .04 .07 .03),
 Matrix .13 .19 .29 .11, Tunnel .13 .20 .20 .09, Crosscurrent .20 .31 .32 .17, Warp .11 .12 .16 .08.
 Frame cost the same within noise, Auroras 0.3 ms more for its rim sparkle.
+
+## After the user looked (2026-10-04, later)
+
+- **Retro's sun does not react.** "We don't need to make the sun react, but we can animate it like
+  the strip going top to bottom." The swell on the beat, the flare on the bar and the snare's stripe
+  jump are gone; the sun is drawn as before, and its stripes slide down it at `_RETRO_STRIPE_HZ`
+  (0.35 periods a second). The grid and the stars still play.
+- **Tunnel rings reach the middle.** "The rings don't travel too far; I want them to go to the centre
+  and dismiss." `_tunnel_geometry` takes `ring_gap`: rings were cut where the gap between two of them
+  fell under 3.5 dots, which on a big screen stopped them at about 40% of the radius. The tunnels use
+  `_TUNNEL_RING_GAP` 1.8, with the fade over the last 60% of the cut instead of a whole cut, and near the
+  vanishing point a ring is drawn whole (`ring_floor`, `_TUNNEL_RING_FLOOR` 0.8 of a dot, applied after
+  the 0.14 cap) so it does not break into specks. They now run in to about 10% of the radius. 1.8 is the
+  closest that keeps `test_tunnel.py` clean (no speck under six dots, no solid block). Crosscurrent keeps
+  the old 3.5 under its own scratch key.
+- **Matrix is back as it was.** "Matrix is buggy now, I think we are over complicating the modes." Its
+  function is the one from before this rework, byte for byte; the golden fingerprints match.

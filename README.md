@@ -149,13 +149,13 @@ column and then the right.
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **JP Drift** | the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts |
 | **Riptide** | two currents of wave lines: the kick drives one, the hats the other, the snare bends them all | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
-| **Twin Storms** | two whirlpools: the kick throws one, the snare the other, and they collide at the drop | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
+| **Twin Storms** | two whirlpools, flung wide and whipped round on every beat, trading streams across the middle | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
 | **Arc Storm** | lightning: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt every bar | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
 | **Shatter** | glass: the kick blows it apart, the snare cracks it, a build fills it with cracks, the drop breaks it | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
 | **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
 | **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Warp** | starfield, accelerating with the music | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
-| **Matrix** | digital rain: heavier as the song builds, jumping on the kick, glitching on the snare |  |  |
+| **Matrix** | digital rain, falling faster when it's loud |  |  |
 
 The eight **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,

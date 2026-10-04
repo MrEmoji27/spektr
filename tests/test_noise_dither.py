@@ -89,7 +89,7 @@ def test_tunnel_geometry_is_cached_not_rebuilt():
             silent=False, palette=pal, state=state, bars=len(bands),
         )
 
-    key = ("tunnel_geo", 60, 20)   # scratch keys carry the size they were built at
+    key = ("tunnel_rings", 60, 20)   # scratch keys carry the size they were built at
     reg["Tunnel"].fn(ctx(0))
     first = state[key]
     reg["Tunnel"].fn(ctx(1))

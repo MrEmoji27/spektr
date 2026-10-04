@@ -62,19 +62,19 @@ CPU meters are the bands and the processes are the kick, the snare, the bands an
 twelve notes, re-sorting as the music moves. A big drop reboots it.
 
 **The wild family plays the drums.** In Riptide the kick drives one current of lines, the hats
-the other, and the snare bends them all. In Twin Storms the kick throws the left storm and the
-snare the right, and the two close in as the song builds until they collide at the drop. In Arc
+the other, and the snare bends them all. Twin Storms keeps it simple: on every beat both storms
+are flung out and whipped round, and streams fly across the middle. In Arc
 Storm the kick strikes the low arcs, the snare the middle, the hats the top, and a bolt splits
 the screen on every bar. In Shatter the kick blows the glass apart, the snare cracks it, cracks
 pile up through a build, and the drop smashes it. Before, they answered every hit the same way,
 and two of them went quieter in the drop.
 
-**The scenes play the drums too.** Retro's grid rolls on the beat and surges on the kick, the
-sun flares on every bar and its stripes jump on the snare, and stars twinkle on the hats. The
-tunnels' ribs rush past in time with the beat and flare on the bar. Warp jumps to hyperspace at
-the drop. Matrix rains harder as the song builds and glitches on the snare. Keys strikes its low,
-middle and top keys on the kick, snare and hats, and Auroras ripples on the snare. Every one of
-them is calmer in a quiet part and wilder at the drop.
+**The scenes play the drums too.** Retro's grid rolls on the beat and surges on the kick, stars
+twinkle on the hats, and the sun's stripes slide slowly down it. The tunnels' ribs rush past in
+time with the beat, flare on the bar, and travel all the way into the middle before they vanish.
+Warp jumps to hyperspace at the drop. Keys strikes its low, middle and top keys on the kick, snare
+and hats, and Auroras ripples on the snare. Every one of them is calmer in a quiet part and wilder
+at the drop.
 
 **Changing mode.** The wild family (Riptide, Shatter, Tetris and the rest) has its own
 morph now: two jagged fronts clash in from the sides. The lyric modes draw themselves in

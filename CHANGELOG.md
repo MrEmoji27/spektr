@@ -144,15 +144,17 @@ the app says so once in a banner.
 
 **The wild family plays the drums.** Riptide, Twin Storms, Arc Storm and Shatter used to
 answer every hit the same way and follow only how loud the music was; two of them went quieter
-in the drop. Now a kick, a snare and a hat each do their own thing in each mode, the first beat
-of a bar sets off the big moments, and all four build with the song and break open at the drop.
+in the drop. Now Riptide, Arc Storm and Shatter give a kick, a snare and a hat each their own move, the
+first beat of a bar sets off the big moments, and they build with the song and break open at the
+drop. Twin Storms is kept simple: on every beat both storms are flung out and whipped round, and
+streams cross the middle; the first beat of a bar does it harder.
 
 **The scenes play the drums too.** Retro, Auroras, Keys, Tunnel, Tunnel In, Warp, Matrix and
 Crosscurrent read the same drums, beat and song as the wild family. Retro's grid runs on the
-beat and surges on the kick, its sun flares on the bar and its stripes jump on the snare; the
-tunnels' ribs pass in time; Warp jumps to hyperspace at the drop; Matrix rains heavier as the
-song builds and glitches on the snare; Keys strikes its low, middle and top keys on the kick,
-snare and hats. All of them are calmer in a calm and wilder at the drop.
+beat and surges on the kick, and stars twinkle on the hats; its sun does not react, its stripes
+slide down it all the time. The tunnels' ribs pass in time and travel all the way into the middle
+before they vanish. Warp jumps to hyperspace at the drop. Keys strikes its low, middle and top keys
+on the kick, snare and hats. Matrix was tried and put back as it was.
 
 **Changing mode.** The wild family has its own morph: two jagged fronts clash in from the
 sides. The lyric modes draw themselves in instead of diving like the scenes.

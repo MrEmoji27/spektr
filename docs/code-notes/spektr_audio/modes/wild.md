@@ -285,3 +285,16 @@ each throw used to add to the last: the storm left the screen. A throw is now ca
 After, same song: kick/snare/hat .13/.15/.07 (Riptide), .11/.15/.05 (Shatter); lit in calm,
 build, drop, break: Riptide .46 .49 .52 .44, Twin Storms .37 .47 .53 .31, Arc Storm .26 .42 .48
 .27, Shatter .32 .63 .54 .36. Frame cost at 160x45 the same or lower (Riptide 1.9 to 1.6 ms).
+
+## Twin Storms on beats only (2026-10-04, later)
+
+The user: "Twin Storms needs rework, it's reacting worse now, so let's not give it in-depth audio
+info; just beats is enough, and wild modes are supposed to react wildly on the beat." It no longer
+reads the drums or the sections. On every beat (`m.beat`): every particle gets a throw (0.5 to 1.3,
+shrinking for those already out, capped at `_TS_FLING_MAX`), the spin whips up (`whirl`, back down
+over 0.35 of a beat), both storms flash, and `_TS_BEAT_TRADE` (12) particles facing the other storm
+cross into it. The first beat of a bar does it 1.6 times as hard and trades `_TS_DOWN_TRADE` (36).
+The storms stay where they are. The level only tints them, so loud and quiet differ.
+
+The first try threw every particle 2 to 4.5 on every beat: twice a second at 120 bpm they never fell
+back and both storms stayed blown apart. Smaller throws and the spin burst keep the two whirlpools.

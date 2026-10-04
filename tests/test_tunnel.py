@@ -75,7 +75,7 @@ def _play(name, w, h, frames=30, energy=0.0):
 
 
 def _geo(state):
-    return next(v for k, v in state.items() if k[0] == "tunnel_geo")
+    return next(v for k, v in state.items() if k[0] == "tunnel_rings")
 
 
 def _components(d: np.ndarray) -> np.ndarray:
@@ -163,7 +163,9 @@ def test_rings_are_even_all_the_way_round_and_none_is_too_small(name, size):
         pytest.skip("no ring on screen this frame")
     dist = np.hypot((xs - cx) * s, ys - cy)
     max_r = max(1.0, cy - 1.0)
-    cut = math.sqrt(3.5 * 0.55 * max_r)
+    from spektr_audio.modes import scenes
+
+    cut = math.sqrt(scenes._TUNNEL_RING_GAP * 0.55 * max_r)
     assert dist.min() >= cut - 1.0, "a ring was drawn inside the radius where rings cannot be resolved"
     # stroke thickness of the ring, measured along vertical and horizontal cuts
     thick = []

@@ -33,13 +33,13 @@
   Tunnel In               rings thrown out of the centre on the beat, rushing past you
   Crosscurrent            a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat
   Riptide                 two currents of wave lines sweeping across each other: the kick drives one, the hats the other, the snare bends them all
-  Twin Storms             two whirlpools spinning opposite ways: the kick throws one, the snare the other, the hats send sparks between them
+  Twin Storms             two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle
   Arc Storm               lightning across the screen: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt on every bar
   Shatter                 a pane of glass in shards: the kick blows it apart, the snare cracks it, the hats glint, and the drop breaks it
   Tetris                  a Tetris board that plays itself: a piece lands on every beat, kicks and snares choosing the shape
   Tetris Wide             four Tetris games merged into one wide well: four pieces in the air, landing on different parts of the beat
   Warp                    starfield, accelerating with the music
-  Matrix                  digital rain: heavier as the song builds, jumping on the kick, glitching on the snare
+  Matrix                  digital rain, falling faster when it's loud
   Boot                    a PC booting to the music: BIOS, boot loader, service log, then a live process monitor
   Lyrics                  the words of the song scrolling as they are sung, looked up by title and artist
   Lyric Line              only the line being sung, as big as fits, swept as it is sung
