@@ -29,6 +29,7 @@
   Retro                   sunset grid, with the spectrum as the horizon
   Auroras                 a light ribbon whose lower rim rides the spectrum
   Keys                    a lit keyboard; struck bands scroll away as falling notes
+  Band                    a little band on stage playing what the onset detector hears: every kick, snare and hat lands on the kit
   Tunnel                  flying down a pipe, ribbed by the beat
   Tunnel In               rings thrown out of the centre on the beat, rushing past you
   Crosscurrent            a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat

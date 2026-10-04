@@ -13,6 +13,7 @@ NEW = {
     "Lyrics": "the song's words as they are sung, looked up by title and artist",
     "Lyric Line": "only the line being sung, as big as fits, in a font you pick, lit as it is sung",
     "JP LED Wall": "a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes",
+    "Band": "a little band playing what the onset detector hears: every kick, snare and hat lands on the kit",
 }
 
 HEAD = "| | | | |\n|---|---|---|---|\n"

@@ -20,7 +20,7 @@ beat on 7 of them. Before, it missed it on 38.
 Everything else in this release stands on that: pads, Tetris and lyrics that land
 on the beat, and an app that looks like one thing from the first frame to the last.
 
-**Beat found on 33 of 40 unheard songs (was 2) · six new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
+**Beat found on 33 of 40 unheard songs (was 2) · seven new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
 
 ### It holds the beat
 
@@ -42,7 +42,7 @@ is in
 **JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
 and breathes with the music in between. It used to sit still for four frames in ten.
 
-### Six new visuals
+### Seven new visuals
 
 | Visual | What you see |
 |---|---|
@@ -52,8 +52,9 @@ and breathes with the music in between. It used to sit still for four frames in 
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 | **Lyric Line** | only the line being sung, as big as fits, in one of 27 fonts, rising into place and lit as it is sung |
 | **JP LED Wall** | a DJ pad grid like a Launchpad: square pads lit together on the beat, in rings, frames, crosses, X's and wipes over a level meter, changing with the part of the song |
+| **Band** | a little band on stage playing what the onset detector hears: the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat, the keys light with the notes, the bass amp pumps, and three lanes along the bottom show every hit |
 
-These six are for the desktop app. The Android app does not show them.
+These seven are for the desktop app. The Android app does not show them.
 
 ### The modes play the beat
 
