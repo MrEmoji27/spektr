@@ -242,7 +242,8 @@ def test_the_setting_offers_pixel_every_bundled_font_and_plain():
 
 def test_every_font_file_is_registered_and_every_registered_font_is_a_file():
     files = {p.name for p in fonts.HERE.iterdir() if p.suffix in (".flf", ".tlf", ".tdf")}
-    assert files == {f for _, f in fonts.FONTS.values()}
+    registered = {f for _, f in fonts.FONTS.values()} | {f for _, f in fonts.BANNER_FONTS.values()}
+    assert files == registered
 
 
 @pytest.mark.parametrize("key", ART)
