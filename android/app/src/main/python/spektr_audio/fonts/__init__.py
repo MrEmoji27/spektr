@@ -518,7 +518,7 @@ def label(key: str) -> str:
 @lru_cache(maxsize=None)
 def load(key: str) -> Figlet | TheDraw | None:
     """The font for a setting key, read once; None if the key or the file is unknown."""
-    entry = FONTS.get(key)
+    entry = FONTS.get(key) or BANNER_FONTS.get(key)
     path = HERE / entry[1] if entry is not None else USER[key][1] if key in USER else None
     if path is None:
         return None
