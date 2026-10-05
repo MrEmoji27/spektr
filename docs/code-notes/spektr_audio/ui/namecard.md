@@ -6,8 +6,9 @@ moving in a way that belongs to that mode alone. Called from `Banner.render` (se
 
 ## The plan
 
-`plan()` gives every registered mode an `(effect, variant)`. No two modes share both, so no
-two cards move alike. Built once per mode list (`_plan`, cached on the list).
+`plan()` gives every registered mode an `(effect, variant, font)`. No two modes share the
+same (effect, variant) pair, and font assignment uses semantic grouping. Built once per mode
+list (`_plan`, cached on the list).
 
 - `PICK` names the effect for modes with an obvious one: Maelstrom whirls, Snow snows,
   Tetris drops its letters in, ECG gets a heartbeat line, JP LED Wall lights pads, Boot types.
@@ -16,16 +17,22 @@ two cards move alike. Built once per mode list (`_plan`, cached on the list).
 - The variant counts how many modes took that effect before. It turns the direction
   (`dir`), the speed (`speed`), the spatial frequency (`k`), the colour axis (across,
   down, diagonal) and the font rotation, so two whirls never look the same.
+- **Font assignment (2026-10-05):** `MODE_FONTS` (86 modes mapped to 61 unique fonts) groups
+  modes by visual behaviour (spiral, scope, particle, chaotic, geometric, liquid, tech, JP,
+  energy, organic, abstract, bars, column, misc) and assigns fonts from contextually
+  appropriate ranges within the 353 available BANNER_FONTS. Modes with the same semantic
+  group may share a font if semantically appropriate (e.g., JP modes get fonts from the JP
+  range); modes with different behaviour never do. Lookup: `fonts.load(MODE_FONTS[mode])`.
 - A plugin added later is not in the cached plan; `look_of` hashes its name instead.
 
 ## The letters
 
-`_art(text, max_h, max_w, start)` tries the readable block fonts (`FONT_ORDER`: RubiFont,
-Pagga, Elite, ANSI Compact), rotated by the variant, then the thin ones (`FONT_SPARE`), and
-takes the first that fits. Nothing fits: the name spaced out in capitals on one row. Effects
-that need room to move (`ROOMY`: bob, snow, drop, fire, scope, beat) ask for two spare rows
-when the picture has five or more. The thin box-line fonts were first in the list and read
-badly on a real screen; block fonts first fixed it (checked on rendered PNGs).
+`_art(text, max_h, max_w, start)` looks up the font from MODE_FONTS and renders the text in it.
+If the font cannot draw a character (e.g., a digit), or if the result doesn't fit, fallback
+is pixel letters. Effects that need room to move (`ROOMY`: bob, snow, drop, fire, scope, beat)
+ask for two spare rows when the picture has five or more. The text is first checked against
+what the chosen font can spell (`fonts.prepare`); if it cannot spell the full name, pixel is
+used as a fallback.
 
 ` (o)` is dropped from the name; the bottom border still says which variant it is.
 

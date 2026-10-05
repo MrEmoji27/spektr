@@ -212,6 +212,17 @@ name instead, in a block font, and every one of the 88 modes moves its own way: 
 whirls, Snow snows, Tetris drops its letters in, ECG gets a heartbeat line. Warnings and
 errors are plain framed letters with no picture, so they read cleanly.
 
+**Mode name cards redesigned with 353 unique fonts.** The banner fonts were separated from
+lyric fonts and expanded from 17 to 353 patorjk fonts. Mode names are assigned using semantic
+grouping: modes are sorted by visual behaviour (spiral, scope, particle, chaotic, geometric,
+liquid, tech, JP, energy, organic, abstract, bars, column, misc), and each group gets fonts
+from contextually appropriate ranges within the 353 collection. The result: 86 modes mapped to
+61 unique fonts, with no two visually different modes sharing a font (except modes with the
+same name prefix, e.g. JP modes may share). A critical fix in this release: `fonts.load()`
+now checks both the lyric-font dict and the banner-font dict; before this fix, all banner font
+lookups failed silently and fell back to lyric fonts, which is why users saw the same few fonts
+repeated in every mode name card.
+
 **A startup screen.** spektr's name in a big block font, built in and then filled by the
 music, with the audio device under it, for about a second while the audio opens. It goes as
 soon as sound flows, or on any key, and that key still does its job. Off in settings

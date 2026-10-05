@@ -12,11 +12,13 @@ the whole job fits on two screens. The files sit beside the code and ship in the
 (`[tool.setuptools.package-data]` in `pyproject.toml`), the exe (`collect_data_files` in
 `packaging/spektr.spec`) and the APK (the sync script copies the whole package).
 
-`FONTS` maps a setting key to a label and a file. Its order is the order of the setting
+`FONTS` (17 lyric fonts) maps a setting key to a label and a file. Its order is the order of the setting
 (`config.LYRIC_LINE_FONTS`, which also has `pixel` first and `plain` last; a test keeps
-the two lists in step). `load(key)` reads a font once and keeps it. `render(key, text)`
-draws one row of words and keeps the last thousand. Both return None rather than raise:
-a bad or missing file means Lyric Line falls back to its pixel font, not a crash.
+the two lists in step). `BANNER_FONTS` (353 patorjk fonts) is a separate dict used only by
+banner name cards; modes pick from it via `ui/namecard.py`'s MODE_FONTS. `load(key)` reads
+a font once and keeps it, checking both dicts. `render(key, text)` draws one row of words
+and keeps the last thousand. Both return None rather than raise: a bad or missing file means
+Lyric Line falls back to its pixel font, not a crash.
 
 ## The result: `Art`
 
@@ -157,10 +159,22 @@ line in it, so a font that cannot do lower case or breaks the reader shows up at
 
 | Name | What it is |
 |---|---|
-| `FONTS` | key to (label, file); its order is the order of the setting |
+| `FONTS` | key to (label, file); 17 lyric fonts; its order is the order of the setting |
+| `BANNER_FONTS` | key to (label, file); 353 banner fonts from patorjk; used by MODE_FONTS in namecard.py |
 | `_CGA` | the sixteen CGA colours as (r, g, b), for ranking a TheDraw font's colours by brightness |
 | `_TWINS` | typographic marks folded to their plain twins before spelling |
 | `_REQUIRED` | the characters every FIGlet font has, in file order: ASCII 32 to 126, then Ä Ö Ü ä ö ü ß |
+
+## Banner fonts (2026-10-05)
+
+BANNER_FONTS grew from the 17 lyric fonts to 353 patorjk fonts (downloaded 2026-10-04). They
+are separate from FONTS so modes can pick unique fonts for name cards without affecting lyric
+rendering. The test `test_every_font_file_is_registered_and_every_registered_font_is_a_file`
+checks the union of both dicts.
+
+KEY FIX: `fonts.load()` previously checked only FONTS; it now checks `FONTS.get(key) or
+BANNER_FONTS.get(key)`. Without this fix, all 353 banner font lookups failed silently and
+fell back to lyric fonts.
 
 ## Your own fonts (2026-10-03)
 
