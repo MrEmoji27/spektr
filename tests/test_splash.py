@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from spektr_audio import config
+from spektr_audio import __version__, config
 from spektr_audio.ui import splash
 
 
@@ -35,7 +35,7 @@ def test_the_splash_covers_the_start_then_goes_when_the_audio_flows(tmp_path):
 
     asyncio.run(run())
     assert seen["up"] and not seen["direct"]                      # nothing paints over it
-    assert "system audio" in seen["text"] and "v0.6.5" in seen["text"]
+    assert "system audio" in seen["text"] and f"v{__version__}" in seen["text"]
     assert seen["gone"] and not seen["mounted"]
 
 

@@ -1,6 +1,6 @@
 [project]
 name = "spektr-audio"
-version = "0.6.5"
+version = "0.7.0"
 description = "A terminal music visualiser for system audio: over seventy render modes and fifty-five themes, live lyrics, and a beat tracker, drawn with braille."
 readme = "README.md"
 requires-python = ">=3.10"
