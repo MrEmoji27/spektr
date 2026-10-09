@@ -447,3 +447,38 @@ bar) and a whip of spin (0.5 rad, 0.9 on the bar). Between beats the spectrum is
 the centroid and the highs bend the figure by up to 1.6 either way, the slow charge adds a little,
 and other hits add a small punch (a third of what a hit used to give). The steady spin between beats
 is cut to `0.04 + 0.12 charge`, so the beat stands out: 1.37.
+
+## Hold the figure, move on the beat (2026-10-09)
+
+The user: in 0.6 "the patterns hold out more and stay in pattern longer"; in 0.7 they wander,
+and Chladni Flow feels "so awful". Checked first, so nobody chases it again: the code of Chladni
+and Chladni Flow, the analyser's bands, the springs and the live widget's calls are all identical
+to 0.6.0 (bit-identical bands on an RWC song at 16 and 32 bands; a headless widget on a replayed
+song gave both versions 60 calls a second, one state, the same `c` motion). What changed is how
+fast the picture reaches the screen: 0.7's direct writer paints every frame of the figure's
+drift, where 0.6 through Textual painted fewer. The figure was always wandering; now you see it.
+
+So the figures hold and the beat moves them:
+
+- **Hold.** `_chladni` keeps its `(m, n)` in state and changes it only when `_may_change` says so:
+  on the downbeat (`conduct(...).down`); with no tempo, on a hit after `_HOLD_S` (1.5 s); never in
+  silence. On the downbeat it always moves: if the music still asks for the same figure, `n` steps
+  to the next one. `_chladni_flow` keeps a target `(tm, tn)` the same way and glides to it
+  (`_GLIDE_S`, 0.12 s time constant), so it melts into the new figure in about a third of a second
+  and then sits still.
+- **Breathe.** `_flash`: every beat lights the nodal lines, full on the downbeat (`_FLASH_DOWN`),
+  `_FLASH_BEAT` on the others, gone in `_FLASH_S` (0.12 s). Lit means thicker (sharpness times
+  `1 - 0.45 flash`) and brighter (`1 + 0.5 flash`).
+- **Spin.** Chladni Flow's angle is its own now (`st["ang"]`), a slow `_DRIFT` plus a kick on each
+  beat (`_SPIN_KICK`, `_SPIN_KICK_DOWN`) that dies in `_SPIN_S` (0.07 s): a sharp turn on the beat,
+  still between.
+- **Chladni Extreme** got its 0.6.0 punch between beats back: a hit adds
+  `(0.45 + 1.6 strength) x (0.35 + groove)` (0.7 had cut it to `0.2 + 0.6 strength`), and the
+  energy spin is `charge x 0.55` again (it was `0.12`). The beat snaps from 2026-10-04 stay.
+
+Measured with `tests/reactivity.py` on `four_on_floor` (beat ratio, then churn, before -> after):
+Chladni 4.24 / 0.017 -> 3.97 / 0.067; Chladni Flow 2.10 / 0.065 -> 2.11 / 0.113. The spin and flash
+times were swept to keep the beat ratio where it was while the motion went up. On "Into The Void"
+(156 bpm EDM, `~/spektr-songs/edm-into-the-void`) both hold each figure for a bar: median 1.52 s.
+
+Tests: `tests/test_chladni_react.py`.

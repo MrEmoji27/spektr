@@ -254,8 +254,8 @@ back are timed, so the mode can show the line being sung and sweep through it.
 |---|---|
 | Lyrics lookup is off | nobody has asked for it yet. Press `c`, find **lyrics lookup**, turn it on |
 | Waiting for the song title | the system has not told us what is playing. See [Now playing](#now-playing) |
-| Looking for the lyrics... | we asked lrclib.net (and Kugou and Kuwo, if needed) and they have not answered yet |
-| No lyrics found for this song | none of lrclib.net, Kugou and Kuwo has that title and artist |
+| Looking for the lyrics... | we asked lrclib.net (and Kugou, Kuwo, NetEase, QQ Music and JioSaavn, if needed) and they have not answered yet |
+| No lyrics found for this song | none of lrclib.net, Kugou, Kuwo, NetEase, QQ Music and JioSaavn has that title and artist |
 
 **Fix.** Almost always one of three things. The setting is off, so nothing is
 sent at all. The system does not say what is playing, so there is no title to
@@ -290,6 +290,41 @@ a line with a number drops to pixel), or the line is in an alphabet the fonts do
 have (Cyrillic, Greek, Chinese, Japanese, Korean), which is always drawn in plain type.
 Punctuation a font lacks is simply left out.
 
+**"No lyrics" for a song that has them.** First try it again: a network miss is not
+remembered, the next lookup asks fresh. lrclib.net's busy answers (503) are asked again twice
+by themselves now. A title the player shortens ("Oo Antava") is found inside the catalogue's
+longer one only when the artist also matches, so a wrong or empty artist makes it miss. An
+artist in another script (米津玄師) is matched by title and length, so a player that reports no
+length cannot match it.
+
+**The lyric sweep crawls, or a word stamp shows up as text.** A line before a long break
+is swept in the time it takes to sing (0.15 s a cell, at least 6 s), then waits. If the
+words run early or late by the same amount all song, the file may carry `[offset:]`, which
+is obeyed; `[` and `]` nudge on top of it. Text like `<00:12.50>` on screen means an old
+build: enhanced-LRC word stamps are cut out now.
+
+**Trying another font in Bootleg or TTY.** Set `SPEKTR_BOOTLEG_FONT` or `SPEKTR_TTY_FONT` to a
+font's key before starting spektr (PowerShell: `$env:SPEKTR_TTY_FONT = "smslant"`). Any built-in or
+banner font works; an unknown name is ignored and the mode keeps its own (Alphabet, Jazmine). This is
+for testing; it is not a setting and nothing is saved.
+
+**TTY shows the line in plain type, not big letters.** The big line is the Jazmine figlet font,
+nine rows tall, so it needs a window about 12 rows high. It falls back to plain type when a word is too wide for the window,
+the window is too short, or the line has a letter Jazmine cannot spell (Chinese, Japanese, Korean, Indian scripts drawn as they are). The lines
+already sung are always plain type, like a terminal's output, and scroll off the top when the
+screen is full. The first line has none above it.
+
+**Bootleg's letters are hard to read, or the log is thin.** The letters sit on a dark band
+across the window, with the log above and below. The letters are Alphabet, one fixed font, five rows tall, each letter drawn out of copies of itself. The
+word being said is the brightest colour of the theme and underlined, the other words one step
+cooler, the log cooler still. Lyrics with no word timing (plain lyrics, not synced ones) light
+the whole line, since there is no word to pick. A theme whose colours are close
+together at the low and high end blurs that. Try another theme. A word too wide for the font
+(about sixteen letters in a 70-column window) drops to pixel letters, then plain type. Bootleg ignores the lyric line font and
+backdrop settings (even a saved `plain`); the font is always Alphabet (`SPEKTR_BOOTLEG_FONT` overrides it for testing). Grey `░` boxes around
+the words mean an old build with Pagga, whose paper is left out since 2026-10-09. The side panel needs a window 76 columns wide and 12 rows tall; below that
+the terminal fills the window. The jack-in plays on every new song, and again after a resize.
+
 **Which languages.** Latin with accents, Cyrillic, Greek, Chinese, Japanese and Korean draw
 as they are written. Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and
 Malayalam come out in Latin letters (Hindi as Hinglish), because they cannot be drawn in their
@@ -311,8 +346,10 @@ lrclib.net, and nothing else, and only while a lyric mode is on the screen. If t
 answer is missing, or is in an Indian script, one more request goes to the same server with the
 title cleaned of its extras and the first artist: still only those two strings. If lrclib.net
 has no timed words, the same two strings go to Kugou (krcs.kugou.com and lyrics.kugou.com),
-then to Kuwo (search.kuwo.cn and www.kuwo.cn), with the song's length if your player reports
-it. All of it over HTTPS. A whole lookup gives up after 12 seconds.
+then to Kuwo (search.kuwo.cn and www.kuwo.cn), NetEase (music.163.com) and QQ Music (c.y.qq.com),
+with the song's length if your player reports it. If none of them has any words, the last ask is
+JioSaavn (www.jiosaavn.com), for plain words. All of it over HTTPS. NetEase and QQ Music refuse
+connections from India; there they fail at once and cost nothing. A whole lookup gives up after 12 seconds.
 The setting is off until you turn it on. The answers are kept in memory while
 spektr runs, so a song is not sent twice in one session, and they are gone when it
 quits. Nothing about your songs is written to disk. To ask again for a song that

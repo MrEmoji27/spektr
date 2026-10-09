@@ -9,7 +9,15 @@ line because it moves at its own pace, and ships inside a spektr release: the
 APK carries the release's version number, and the heading below says which
 port version that is.
 
-## spektr 0.6.5
+## spektr 0.7.0
+
+**Why 0.7.0 and not 0.6.5.** This release was planned as 0.6.5, a half step after 0.6.0, and was
+built and tested under that name. It stopped being a half step. The beat tracker was rebuilt (the
+beat found on 33 of 40 unheard songs, was 2). There are nine new visuals and a rebuilt Boot.
+Lyrics arrived, in many languages and your own fonts. Banners, a startup screen, twelve light
+themes and eco mode all landed, and almost every mode was touched. A ".5" says "a few things
+changed". This is a different spektr from 0.6.0, so it takes the next minor number. 0.6.5 was
+never released, so nothing is skipped.
 
 **The beat.** spektr used to find the beat by the gaps between hits it heard.
 On real songs that fell apart: on 40 songs it had never heard, the tempo
@@ -64,8 +72,9 @@ position it says "timing estimated", and `[` and `]` move the words half a
 second at a time there (they are the sensitivity keys everywhere else). Words
 with no times scroll along the song's length and say they are plain. It has
 nothing to show until you ask: press `c`, turn on **lyrics lookup**, and the mode
-sends the song title and the artist name to lrclib.net (and to Kugou and Kuwo when
-lrclib.net has no timed words), and nothing else, and only
+sends the song title and the artist name to lrclib.net (and to Kugou, Kuwo, NetEase and
+QQ Music when lrclib.net has no timed words, and to JioSaavn when nobody has any), and nothing
+else, and only
 while that mode is on the screen. Off until you turn it on. It needs the system
 to say what is playing, which is Windows and Linux. Answers are kept in memory for
 the session only, so a song is not looked up twice while spektr runs, and nothing
@@ -139,6 +148,24 @@ version of the same recording (about the same length, so the timing still fits) 
 because lyrics a person spelled beat ones a rule spelled. The same server, the same two strings
 (cleaned), at most two requests.
 
+**Finding even more lyrics.** On 20 Indian hits and some Japanese and Korean ones, spektr found
+timed words for 17 of 20. Every miss was a song the catalogues had and spektr turned away. Now:
+a busy lrclib.net (it says "503, try again in a second" to about a third of searches) is asked
+again, up to twice, instead of counting as no lyrics. A short title inside the catalogue's long one
+("Oo Antava" in "Oo Antava Oo Oo Antava") is the song when the artist matches too. An artist
+written in another script (米津玄師 for Kenshi Yonezu) is the same when the title and the length
+agree. Kuwo's `-《Unnatural》日剧主题曲` decoration is cut from titles. Same 10 songs checked after:
+10 of 10 timed.
+
+**Three more places to look.** After Kuwo, spektr asks **NetEase Cloud Music**, then **QQ
+Music**, two of the biggest catalogues of timed Chinese, Japanese and Korean lyrics. If nobody
+has any words at all, it asks **JioSaavn** last: plain words, not timed, in Latin letters, for
+Indian songs. Same two strings, same matching (title, singer, length). NetEase and QQ Music
+refuse connections from India, so there they fail at once and cost nothing; elsewhere they were
+built to their known answers and not yet tried live. A miss now costs at most 17 requests
+(plus a busy server asked again), still inside the 12-second budget. Musixmatch was tried and
+left out: it hands an unofficial client the same made-up lyric for every song.
+
 **Song titles on a PC where Windows does not answer.** On one laptop the Windows call that says what
 is playing never returned, and never gave up when cancelled either. spektr asked again every
 5 seconds (every second with Lyrics open), so each ask left a stuck task behind, and nothing
@@ -157,6 +184,73 @@ of a bar sets off the big moments, and they build with the song and break open a
 Storms is kept simple: every beat whips both storms round and sends streams across the middle,
 harder on the first beat of a bar. Chladni Extreme snaps to a new figure on every beat, with a whip
 of spin, and the music bends it between beats.
+
+**Bootleg.** A third lyrics mode, made from Lyric Line and Boot, and not like either. It looks
+like a netrunner's terminal, in the spirit of Cyberpunk 2077's Breach Protocol and Akira's
+control rooms. Pick it and it jacks in first: a start-up screen of its own, not Boot's. The
+song is the target, the lyric lookup is the ICE, a Breach Protocol code matrix fills on the
+beat, then ACCESS GRANTED. A new song jacks in again. Then the terminal: a double-framed
+window with a title bar, a live log scrolling one line per beat, and a prompt
+(`zemo@netwatch:~#`) that echoes the word being said. The line being sung is cut out of the
+log in one fixed font of its own, Alphabet (five rows, each letter drawn out of copies of itself), so the lettering keeps its size whatever
+the window and the log stays in view. The line is swept as it is sung, karaoke style: the sung part burns in the brightest
+colour of your theme, the rest waits dim, and the word being said is underlined. A line with no word timing
+(plain lyrics) burns whole. Only the letters are drawn: a font's shaded `░` paper between
+them is left out, so a word is not a grey box. The
+spectrum is a side panel of meters with a breach timer (the song's time left), tempo, key and
+a hazard stripe. The frame flares on the beat like an alarm. A line the blocks cannot draw is
+plain type on the same dark band. No lyrics, or lookup off: you get the log and the reason.
+Same lookup, same setting and same privacy line as the other two. Shuffle skips it until the
+lookup is on. Desktop only.
+
+**Lyric timing, stronger.** Three fixes to how the words are read and timed, for all three
+lyric modes. An LRC file's own `[offset:]` is obeyed now. Enhanced-LRC word stamps (`<00:12.50>`)
+are cut out instead of drawn as words, and a line stamped word by word in square brackets
+keeps all its words, not only the last. A short line before a long instrumental break is
+swept in the time it takes to sing, then waits whole. It used to crawl across the whole
+break, and Bootleg's burning word sat on the first word for most of it.
+
+**TTY.** A fourth lyrics mode: the song played in a bare terminal. No frame, no netrunner, no
+jack-in. It opens with `zemo@spektr:~$ play tum_hi_ho.lrc`, prints each line as it is sung (the last four stay,
+each typing itself in as it finishes, the oldest fading out). The line being sung is big, in Jazmine, a
+`figlet` font with a dotted floor under its letters, swept karaoke style: the sung part burns, the rest waits dim. The cursor
+blinks after it. At the foot, the song's time and the spectrum as a one-row sparkline. The beat
+swells the glow and rolls a scanline down the screen. No lyrics is a shell error, `play: ...`. On top, a terminal window's title bar:
+`zemo@spektr: ~ — play — 100×28`, and on its right a new item every bar, true things about spektr
+(fps, bpm, key, palette, onsets, the line you are on) between short rambles ("no gpu was harmed").
+Desktop only.
+
+**Bootleg is karaoke again.** A rework had it light only the word being said. That was not asked
+for. The line is swept as it is sung once more, the sung part burning and the rest dim; the word
+being said keeps its underline and the prompt still echoes it.
+
+**Lyrics that keep time.** When a lyric file times every word (enhanced LRC), the karaoke sweep and
+Bootleg's burning word now follow those times exactly. When it does not, the sweep shares a line's
+time by syllables, not letters: a short word no longer flashes past and a long one no longer drags.
+When lrclib.net has no timed words, Kugou, Kuwo, NetEase and QQ Music are asked together instead of
+one after another: a song nobody has now costs about 3.5 seconds, not 7, and Kugou's answer still wins
+when several come back. And Lyric Line, Bootleg and TTY draw the next line's big letters a moment
+early, so a new line arrives without a hitch (the worst frame at a line change went from about 4 ms
+to about 2).
+
+**The lyric family.** Lyrics, Lyric Line, Bootleg and TTY are one family now, `lyric`, in the mode
+picker and the loadouts, with one name-card font between them and the family morph when you move
+from one to another. All four were gone over: a player that reports its position as "not a number"
+used to crash Lyrics, Bootleg and TTY; now every time they read goes through one guard. The app
+rebuilt the song's words every frame, which defeated every cache the lyric modes keep; it builds
+them once a song now. Bootleg's side panel and frame are drawn a column at a time instead of a cell
+at a time. Measured at 190x50: Lyrics 0.80 -> 0.57 ms a frame, Lyric Line 1.13 -> 0.82, Bootleg
+1.76 -> 0.95, TTY 0.70 -> 0.62. Boot is faster too: it shares Bootleg's meters.
+
+**The Chladni plates hold their figure.** Chladni and Chladni Flow used to drift a little every
+frame, and now that frames reach the screen faster that drift showed: the figure never settled.
+Now each holds its figure for the bar and changes on the downbeat, Chladni with a snap and Flow
+melting into the next in a third of a second. Every beat flashes the nodal lines, and Flow turns
+sharply on the beat and sits still between. Chladni Extreme hits hard between beats again, as it
+did in 0.6.
+
+**Boot knows its admin.** The process list runs as `zemo`, the kernel and X as `root`. BIOS lists
+an Administrator, the log starts a session for `zemo`, and the reboot stops it.
 
 **Boot's htop has a control room.** The empty space under its summary now streams spektr's own
 source code, typed out line by line, faster when the music is loud and in bursts on the beat (an
@@ -208,7 +302,7 @@ follows your terminal app's theme.
 **Banner styles.** A new setting in `c`: **postcard** (the default, the mode playing live and
 small), **name** (the mode's name, animated, never the live mode) or **minimal** (no picture,
 just the framed words and the countdown). When a mode cannot draw small, a postcard shows its
-name instead, in a block font, and every one of the 88 modes moves its own way: Maelstrom
+name instead, in a block font, and every one of the 89 modes moves its own way: Maelstrom
 whirls, Snow snows, Tetris drops its letters in, ECG gets a heartbeat line. Warnings and
 errors are plain framed letters with no picture, so they read cleanly.
 
@@ -457,7 +551,7 @@ and the light modes stopped dropping frames altogether.
 
 There is also an **eco** setting: 30 frames a second, fewer bars, and shuffle
 staying away from the visuals your machine has been measured struggling with.
-(0.6.5 made it automatic: see below.)
+(0.7.0 made it automatic: see below.)
 
 ### Modes change by morphing
 
@@ -1024,16 +1118,18 @@ The frame budget is 16.7 ms at 60 fps and the whole app has to fit in it.
 * Tagging a release now builds and attaches the Windows exe, the Windows
   installer, the Linux binary and the Android APK from one tag.
 
-## Android v0.5.0 — ships in spektr 0.6.5
+## Android v0.5.0 — ships in spektr 0.7.0
 
 ### The engine, two releases on
 
 The port runs spektr's engine unmodified, so it carries everything since the
 0.4.0 build: the music analysis (drums, bars, the chords and the key), the
 rewritten beat tracker, the wild family's own morph, and the package rename to
-`spektr_audio`. Modes that only make sense on a desktop terminal are hidden from
-the picker: **JP Stack**, **Tetris**, **Lyrics** and **Lyric Line**, which need
-the system's media session that Android does not give us.
+`spektr_audio`. Synced again on 2026-10-09, so it also has the Chladni plates that
+hold their figure, Boot's faster meters and the banner fonts. Modes that only make sense
+on a desktop terminal are hidden from the picker: **JP Stack**, **Tetris**, and the whole
+lyric family (**Lyrics**, **Lyric Line**, **Bootleg**, **TTY**), which need the system's
+media session that Android does not give us.
 
 The version moves because the APK's contents did, and this is the fix for a slip:
 spektr 0.6.0 shipped a new engine under the 0.4.0 number, so a phone that had the

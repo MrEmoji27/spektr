@@ -115,3 +115,10 @@ little brighter on the beat and nearer the floor, so they never fight the words.
 ## Barebones
 
 With `ctx.bare`, `age` is taken as `_SETTLED_S`: a new line is simply there, no rise, no fade.
+
+## Drawing the next line early (2026-10-09)
+
+`warm_next(st, ctx, key, w, h, latin)`: once the current line has been up `_WARM_AFTER_S` (0.25 s),
+ask `_art_fit` for the next line with exactly the arguments the mode will use when it arrives. The
+cache then hits on the change frame. Lyric Line, Bootleg and TTY call it with their own font and
+size. Measured: the worst frame at a line change went from about 4 ms to about 2.

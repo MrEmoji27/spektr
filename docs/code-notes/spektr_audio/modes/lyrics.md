@@ -61,3 +61,20 @@ share this. See [`lyrictext`](../lyrictext.md), [`indic`](../indic.md) and [`rom
 ## Barebones
 
 With `ctx.bare`, the display jumps to the new line instead of gliding (`_SCROLL_TAU`).
+
+## The lyric family, and its guards (2026-10-09)
+
+The four lyric modes (Lyrics, Lyric Line, Bootleg, TTY) are one group, `lyric` (it was `lyrics`):
+the picker label, the loadout label, `dissolve.ENTRANCES`, the name-card kinds and one name-card
+font (`alligator2`) all key on it. `LYRIC_MODES` still says which modes need the lookup;
+`tests/test_lyric_family.py` checks the two agree.
+
+- `_finite(value, default)`: every progress, position and duration a lyric mode reads goes through
+  it. A player can report NaN; `int(nan)` crashed Lyrics' clock, Bootleg's breach timer and TTY's
+  buffering dots, and a NaN progress reached the colour ramp. Found by fuzzing all four with
+  hostile views (NaN, infinities, out-of-range indexes, emoji, combining marks, control characters,
+  300-letter words, resizes): 480 runs, 0 problems after.
+- `_words_key(lines)`: the caches (`_undrawable`, `_wrapped`) key on the words, `(len, hash)`, not
+  on `id(lines)`. The app built a new tuple every frame, so those caches never hit and the whole
+  song was rescanned 60 times a second. The app side is fixed too: `Spektr._lyric_rows` builds the
+  words, times and pairs once per song and length.

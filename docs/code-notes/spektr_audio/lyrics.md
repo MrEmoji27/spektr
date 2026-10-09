@@ -23,6 +23,12 @@ uploaded, so the reader is deliberately forgiving:
   three are thousandths.
 * Several tags in front of one line mean the line is sung at each of them, so
   a repeated chorus is one line repeated rather than one.
+* `[offset:+500]` moves every line, in milliseconds. Plus means sooner, as the LRC
+  spec says. No line goes before zero. A broken offset is ignored.
+* Only the tags at the front of a line are its times. A tag after a word times that
+  one word (enhanced LRC: `<00:12.50>word`, or the same in square brackets). The word
+  stamp is cut out and the spaces closed up. Before, the stamps were drawn as words,
+  and a square-bracket stamp threw away every word before it.
 * Metadata (`[ar:...]`, `[ti:...]`, `[length:03:58]`) is not a time and does
   not match: the tag pattern needs digits, a colon, then digits, and `[length`
   starts with a letter.
@@ -94,8 +100,35 @@ line go through `_strip_credits`, like Kugou's.
 characters reduced to nothing, so it could never match, on any source; when there are no
 Latin words it now compares the text in its own script instead.
 
-Worst case is now eight requests: lrclib twice, Kugou's search and two downloads, Kuwo's
-search and two lyrics.
+Worst case was eight requests: lrclib twice, Kugou's search and two downloads, Kuwo's
+search and two lyrics. Since 2026-10-09 it is 17, see below, plus busy retries.
+
+## NetEase, QQ Music and JioSaavn (2026-10-09)
+
+The user asked for more sources for Hindi, Telugu, Tamil and other Asian songs.
+
+- `_netease`: `music.163.com/api/search/get?s=<title artist>&type=1`, then
+  `api/song/lyric?id=<id>&lv=1&kv=1&tv=-1` (`tv=-1`: no translation). The LRC is in
+  `lrc.lyric`. Durations are milliseconds. Sent with `Referer: https://music.163.com/`.
+- `_qq`: `c.y.qq.com/soso/fcgi-bin/client_search_cp?w=..&format=json`, then
+  `lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid=..&nobase64=1`. The lyric comes back with
+  every bracket, colon and newline as an HTML entity (`&#91;00&#58;01...`), so it is
+  unescaped before `parse_lrc`. `interval` is seconds. `Referer: https://y.qq.com/`.
+- Both run after Kuwo, in the same loop, only while nothing timed is found. Same rules:
+  `_same_song` with the length, `SAME_LENGTH_S`, at most two lyric downloads each
+  (`NETEASE_TRIES`, `QQ_TRIES`), credits out (`_timed`).
+- `_jiosaavn`: asked only when nobody found any words at all, because its words are never
+  timed. `www.jiosaavn.com/api.php?__call=search.getResults`, candidates with
+  `more_info.has_lyrics == "true"`, then `__call=lyrics.getLyrics&lyrics_id=<id>`. The words
+  are one string with `<br>` between lines, in Latin letters (it spells Hindi and Telugu
+  the way people type them). Titles are HTML-escaped (`&quot;`).
+- The referer names the service's own site. It says nothing about this machine; the
+  "only the title and the artist leave" test still holds.
+- **Not tried live.** From India (where this was built) NetEase and QQ Music refuse the TLS
+  handshake, so both were written to their known answers and tested with fakes. There they
+  fail in under a tenth of a second and cost nothing. JioSaavn was tried live.
+- Worst case: lrclib 2, Kugou 3, Kuwo 3, NetEase 3, QQ 3, JioSaavn 3 = 17 requests, plus up
+  to two busy retries each, all inside `FETCH_BUDGET_S`. A full miss took 6.9 s live.
 
 ## The cache
 
@@ -137,6 +170,14 @@ through it we are, or `(-1, 0.0)` before the first line. The end of a line is
 the start of the next one; the last line is assumed to run for
 `LAST_LINE_S` (6 s), because there is no next timestamp to stop at.
 
+The sweep is also capped by how long the line takes to sing: `SUNG_PER_CELL_S` (0.15 s)
+per cell of the line, never under `SUNG_MIN_S` (6 s). The cap matters only before a long
+gap. Take a three-second line, then twenty seconds of guitar with no blank line in the
+file. The sweep used to crawl across all twenty, and Bootleg's burning word sat on the
+first word for most of it. Now the line is done in its sung time and waits, whole, for
+the next. A gap under six seconds changes nothing. Cells, not characters, so a Chinese
+line (two cells a character) gets about 0.3 s a syllable.
+
 Two lines at the same second is a real thing in LRC files. The later of the
 two wins, since it is the one that has just started, and the progress is
 measured against the following line so nothing divides by zero.
@@ -153,6 +194,30 @@ and reads it with `getattr` defaults, so a frame drawn with no app behind it sti
   must not hang on through it.
 - `_call`: only a 404 or a real answer is worth remembering; a timeout or a refused
   connection is this machine's day, not the song's.
+- `_get` asks a busy server again. lrclib.net answers its search with `503`,
+  `Retry-After: 1`, about one time in three (measured 2026-10-09: 4 of 8 in a row). Each
+  of those used to be a miss for the whole song, and a miss by the network is not cached,
+  so the next song might work and this one never did. Now a `429`, `502`, `503` or `504`
+  is asked again after its `Retry-After` (or `BUSY_WAIT_S` with none), at most
+  `BUSY_TRIES` (2) times, and never if the wait asked for is over `BUSY_MAX_WAIT_S`. A 404
+  is never asked again: it is an answer.
+- `_same_song` decides whether a catalogue's answer is this song. Measured on 20 Hindi,
+  Telugu, Tamil and Malayalam hits and some Japanese and Korean ones (2026-10-09), every miss
+  was a match thrown away, not a song the catalogues lacked:
+  - **A title inside another.** The player says "Oo Antava", lrclib says "Oo Antava Oo Oo
+    Antava": a ratio of 0.58, under `SAME_TITLE`. Now a title made of the other's whole
+    words (`_inside`, at least `INSIDE_MIN` letters) is the song, but only with an artist to
+    check as well. "Kesariya" is not inside "Kesariyaan".
+  - **An artist in another script.** Kuwo has Lemon by 米津玄師, 256 s, timed. The player
+    says Kenshi Yonezu. No letter of one meets the other, and the kanji do not romanise. When
+    one name has Latin letters and the other has none, a close title and the same length
+    (within `SAME_LENGTH_S`) decide it. Same script, other name: still no.
+  - **Chinese catalogue decoration.** `Lemon-《Unnatural》日剧主题曲` is Lemon. `_DECOR` cuts
+    from `-《` or `【` to the end in `clean_title`.
+  - Kuwo sends `&` in artist names as the six characters `\u0026`; `_AMP` reads it back.
+- Musixmatch was tried and left out (2026-10-09): its desktop API answers every song with
+  the same made-up lyric to a client it does not trust. NetEase, QQ Music and JioSaavn were
+  added at the user's word; see below.
 - `_choose`: timed beats untimed, and lyrics already in Latin letters beat the Indian
   scripts (a person spelled them, not a rule). When replacing lyrics that were found, only
   a Latin version of the same recording will do: about the same length, so its timestamps
@@ -169,12 +234,21 @@ and reads it with `getattr` defaults, so a frame drawn with no app behind it sti
 | `KUGOU_SEARCH`, `KUGOU_DOWNLOAD` | Kugou's lyric search and download, asked only when lrclib.net has no timed words |
 | `FETCH_BUDGET_S` | 12 s: the whole lookup, every service together, gives up after this |
 | `KUGOU_TRIES` | 2: Kugou candidates whose words are downloaded at most, per song |
+| `NETEASE_SEARCH`, `NETEASE_LYRIC`, `NETEASE_TRIES` | NetEase Cloud Music's search and lyric, and how many candidates are fetched |
+| `QQ_SEARCH`, `QQ_LYRIC`, `QQ_TRIES` | QQ Music's search and lyric (entity-escaped LRC) |
+| `SAAVN_API`, `SAAVN_TRIES` | JioSaavn: plain words, asked last and only when nobody had any |
 | `KUWO_SEARCH`, `KUWO_LYRIC`, `KUWO_TRIES` | Kuwo's search and lyrics, and how many of its candidates are fetched |
 | `CHINESE_SONG` | at least this share of Chinese-only lines makes a song Chinese, so its lines are kept |
 | `MAX_BODY` | the most bytes of an answer it reads; a real lyric is a few kilobytes |
 | `UNSYNCED_STEP_S` | with no known length, plain lyrics step one line this often |
 | `LAST_LINE_S` | how long the last line of a synced lyric is assumed to run on |
+| `SUNG_MIN_S`, `SUNG_PER_CELL_S` | the longest a line's sweep may run: 6 s, or 0.15 s a cell if that is longer |
 | `_TAG` | `[mm:ss]`, `[mm:ss.xx]`, `[mm:ss.xxx]` and `[mm:ss:xx]` |
+| `_STAMP` | an enhanced-LRC word stamp, `<mm:ss.xx>`, cut out of the words |
+| `_OFFSET` | `[offset:+ms]`, the file's own shift for every line |
+| `INSIDE_MIN` | the shorter title must be this many letters before "one inside the other" counts |
+| `BUSY_CODES`, `BUSY_TRIES`, `BUSY_WAIT_S`, `BUSY_MAX_WAIT_S` | a busy server (429, 502-504) is asked again twice, after its Retry-After if that is 2 s or less |
+| `_DECOR`, `_AMP` | Chinese catalogue decoration cut from titles; Kuwo's `\u0026` read as `&` |
 | `SAME_TITLE` | a search answer is the song only if its title is this close to the one asked for |
 | `SAME_LENGTH_S` | timestamps from another recording only fit if it is about this long |
 | `_SESSION_CACHE` | the answers, in memory for the session; nothing goes to disk |
@@ -189,3 +263,25 @@ An earlier commit that day (2b48b12) added `SKIP_S`, `LyricsClock._skipped` and
 seek is the re-anchor in `sync` (any jump past `JITTER_S` moves the clock) and, in the
 Lyrics mode, the snap instead of a scroll when the line index jumps. A pause comes from the
 player's own `playing` flag, read once a second (`LYRICS_POLL_SECONDS` in `ui/app.py`).
+
+## Words that keep time, and the catalogues asked together (2026-10-09)
+
+- `parse_lrc_marked(text)` returns `(time, line, marks)`: `marks` is each word's time from enhanced
+  LRC stamps (`<mm:ss.xx>` or a `[mm:ss.xx]` after a word), the words before the first stamp taking
+  the line's time; `None` without stamps, and for a line with several lead tags (whose stamps belong
+  to one of them only). `[offset:]` moves them too. `parse_lrc` is that without the marks.
+- `Lyrics.marks` maps `(time, line)` to those times. Keyed by time and text, not index, because
+  `_strip_credits` drops lines and the sort moves them. Filled from lrclib.net and the catalogues
+  that go through `_timed` (NetEase, QQ Music); Kuwo and plain lyrics have none.
+- `paced(text, progress, marks, start, span)`: how far through a line's *cells* the singing is, from
+  how far through its *time*. With marks: the word sung at that time, and how far into it. Without:
+  time shared out by syllables (`_syllables`: vowel groups in Latin letters, one a letter elsewhere,
+  so CJK counts a syllable a character). `sweep_span` is the span `line_at` sweeps over, pulled out
+  so `line_progress` can use the same one. `Spektr._lyrics_words` calls
+  `line_progress(found, pairs, index, progress)` right after `line_at`; the modes still sweep by
+  `progress` as they always did, so none of them changed.
+- `_ask_catalogues` asks Kugou, Kuwo, NetEase and QQ Music on four threads. The first in that order
+  with timed words wins, as soon as every catalogue ahead of it has answered; nothing waits past the
+  lookup's own deadline (`FETCH_BUDGET_S` from the start of `fetch`). A catalogue still out at the
+  deadline counts as a network miss, so the miss is not remembered. The pool is shut down without
+  waiting; a slow request finishes on its own thread. Live, a song nobody has: 6.9 s -> 3.5 s.

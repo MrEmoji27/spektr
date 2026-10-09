@@ -4,6 +4,13 @@
 loop of fake log lines and barely listened. This one boots a PC in four acts, each driven by
 the music, then reboots on a drop.
 
+## The admin
+
+`ADMIN = "zemo"` (the user's name, asked for 2026-10-08). POST lists an Administrator device,
+the log starts `Session 1 of user zemo` (last of `SERVICES`), htop's USER column is `zemo` for
+every process except the kernel worker and Xorg (`ROOT_PIDS`), and the reboot stops the
+session. Bootleg reuses `ADMIN`.
+
 ## The acts
 
 1. **POST.** A BIOS screen. The memory count climbs at a rate set by energy and drive, up to
@@ -77,3 +84,11 @@ Tasks/Load/Uptime/Tempo lines was empty down to the F-keys. `_panel` fills it (o
 
 `_top` takes the frame's beat count to drive it. Cost: about 2.5 ms a frame at 160x40, most of it the
 graph's per-dot writes; the first htop frame, which lists the source files, up to 8 ms.
+
+## Faster text and meters (2026-10-09)
+
+Profiling Bootleg at 300x80 found two thirds of the frame in `boot._meter` and `boot._put`, writing
+one cell at a time in Python, about 380 `_put` calls a frame. `_put` now writes a row slice from
+`str.encode("utf-32-le")`; `_meter` writes its bars and tail as slices; `_column` draws a frame's
+side in one assignment (Bootleg's window and side panel used two `_put`s a row). The golden
+fingerprints did not move: the pictures are the same cells. Bootleg at 190x50: 1.76 -> 0.95 ms.

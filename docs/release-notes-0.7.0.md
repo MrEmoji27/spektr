@@ -1,14 +1,14 @@
 <!--
-Body of the GitHub release for v0.6.5. Publishing:
+Body of the GitHub release for v0.7.0. Publishing:
 
-    gh release create v0.6.5 --draft --title "spektr 0.6.5" \
-      --notes-file docs/release-notes-0.6.5.md
-    git tag -a v0.6.5 -m "spektr 0.6.5" && git push origin v0.6.5
+    gh release create v0.7.0 --draft --title "spektr 0.7.0" \
+      --notes-file docs/release-notes-0.7.0.md
+    git tag -a v0.7.0 -m "spektr 0.7.0" && git push origin v0.7.0
     # the tag also runs publish-pypi.yml: trusted publishing on PyPI is
     # already set up (owner MrEmoji27, repository spektr, workflow
     # publish-pypi.yml)
     # once the exe, installer, Linux binary and APK are attached:
-    gh release edit v0.6.5 --draft=false
+    gh release edit v0.7.0 --draft=false
 -->
 
 spektr could not hold the beat. It worked the beat out from the gaps between
@@ -20,7 +20,14 @@ beat on 7 of them. Before, it missed it on 38.
 Everything else in this release stands on that: pads, Tetris and lyrics that land
 on the beat, and an app that looks like one thing from the first frame to the last.
 
-**Beat found on 33 of 40 unheard songs (was 2) · seven new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
+**Beat found on 33 of 40 unheard songs (was 2) · nine new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
+
+**Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
+being one. The beat tracker was rebuilt. There are nine new visuals and a rebuilt Boot.
+Lyrics came in, in many languages and fonts. Banners, a startup screen, twelve light themes and
+eco mode all landed. Almost every mode was touched. A ".5" tells you "a few things changed".
+This is a different spektr from 0.6.0, so it gets the next minor number. Nothing about how you
+install or run it changed. 0.6.5 was never released, so there is no 0.6.5 to skip to or from.
 
 ### It holds the beat
 
@@ -42,7 +49,7 @@ is in
 **JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
 and breathes with the music in between. It used to sit still for four frames in ten.
 
-### Seven new visuals
+### Nine new visuals
 
 | Visual | What you see |
 |---|---|
@@ -51,14 +58,16 @@ and breathes with the music in between. It used to sit still for four frames in 
 | **Tetris Wide** | four Tetris games merged into one well forty columns wide: four pieces in the air at once, landing on different parts of the beat, lines clearing all the way across |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 | **Lyric Line** | only the line being sung, as big as fits, in one of 27 fonts, rising into place and lit as it is sung |
+| **Bootleg** | a netrunner's terminal: the line cut out of a live log, the word being said on fire, the spectrum on the side, its own jack-in boot |
+| **TTY** | the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style |
 | **JP LED Wall** | a DJ pad grid like a Launchpad: square pads lit together on the beat, in rings, frames, crosses, X's and wipes over a level meter, changing with the part of the song |
 | **Band** | a little band on stage playing what the onset detector hears: a full kit where the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat and the crash flares on the bar; a keyboard lit by the notes being played, a bass amp whose cone pumps, and three lanes along the bottom marking every kick, snare and hat as it lands |
 
-These seven are for the desktop app. The Android app does not show them.
+These eight are for the desktop app. The Android app does not show them.
 
 ### The modes play the beat
 
-**Boot** is rebuilt. It boots a PC to the music: a BIOS screen counting memory as fast as
+**Boot** is rebuilt, and it knows who runs the machine: `zemo` is the admin. It boots a PC to the music: a BIOS screen counting memory as fast as
 the song is loud, listing the live tempo, key and drums as its devices; a boot menu that
 counts down on the beat; a service log printing what spektr hears; then an htop where the
 CPU meters are the bands and the processes are the kick, the snare, the bands and the
@@ -96,7 +105,11 @@ follow a seek, a pause or a new song by themselves. The line being sung is brigh
 and lit as far as the song has got, the lines around it fade away, and three dots
 fill through a break with no singing. A thin bar and the time sit at the bottom. If
 your player does not report where it is, spektr says so, and `[` and `]` move the
-words half a second at a time.
+words half a second at a time. A lyric file's own `[offset:]` is obeyed. Word-by-word
+stamps in a file are read past, never drawn. A short line before a long solo is lit in
+the time it takes to sing, then waits for the next line. A busy lyrics server is asked
+again instead of counted as "no lyrics", and a song is found under a longer catalogue
+title or an artist name in another script (米津玄師 for Kenshi Yonezu).
 
 It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
 the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
@@ -112,6 +125,19 @@ Graffiti, the TheDraw colour fonts Acidtronics and Adome, and more), or plain te
 fonts need a big window; a line that does not fit drops to the pixel letters. A second
 setting, **lyric line backdrop**, chooses what is behind the words: plain black (the
 default), or faint bars that move with the music.
+
+**Bootleg** uses the same lookup and the same setting. It looks like a netrunner's terminal,
+in the spirit of Cyberpunk 2077 and Akira. It jacks in when you pick it, with a start-up screen
+of its own: the song is the target, the lyric lookup is the ICE, a code matrix fills on the
+beat, then ACCESS GRANTED. A new song jacks in again. Then it is a terminal window with a live
+log scrolling to the beat and a prompt that echoes the word being said. The line is cut out of
+the log in one fixed font of its own, Alphabet (five rows, each letter drawn out of copies of itself), so the lettering keeps its size and the
+log stays in view. The line is swept as it is sung, karaoke style: the sung part burns in the
+brightest colour of your theme, the rest waits dim, and the word being said is underlined. Only the letters are drawn, no shaded
+boxes behind them. Lyrics with no word timing light the whole line. The spectrum is a
+panel on the side, with the song's time left as a breach timer. A word too wide for that
+font drops to pixel letters, then to plain type. The lyric line font and backdrop settings
+belong to Lyric Line and do not change Bootleg.
 
 **Your own fonts.** Drop any FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) font file into the
 `fonts` folder next to your settings (`%APPDATA%\spektr\fonts` on Windows,
@@ -148,16 +174,17 @@ that finds nothing, spektr asks the same server's search once, with the title cl
 the same song. If the lyrics found are in an Indian script, it prefers a Latin version of the
 same recording when there is one.
 
-**Three places to look.** lrclib.net first. If it has no timed words for the song, spektr
-asks **Kugou**, then **Kuwo**, two big music services with timed lyrics for many Indian,
-Korean, Japanese and Chinese songs. A source's words are taken only if the singer, the
+**Six places to look.** lrclib.net first. If it has no timed words for the song, spektr
+asks **Kugou**, **Kuwo**, **NetEase Cloud Music** and **QQ Music**, big music services with
+timed lyrics for many Indian, Korean, Japanese and Chinese songs. If none has any words at all,
+**JioSaavn** is asked last, for plain Indian lyrics in Latin letters. A source's words are taken only if the singer, the
 title and the length match, so you get the recording you are playing, not an acoustic cut
 or a remix. Their credit lines ("Lyrics by…", "作词…") are taken out, and so is the Chinese
 machine translation Kuwo adds after every line of a song that is not in Chinese. A title
 written only in Chinese characters can be matched now. In testing, Kuwo found "Kesariya",
 which the other two missed. Still only the title and the artist (and the length, to pick
-the right recording), all over HTTPS, never more than eight requests a song, and the whole
-lookup gives up after 12 seconds.
+the right recording), all over HTTPS, never more than 17 requests a song (a busy server is
+asked again), and the whole lookup gives up after 12 seconds.
 
 ### One look, start to finish
 
@@ -365,7 +392,7 @@ says what to send.
 |---|---|
 | Windows | paste into PowerShell: `irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 \| iex` |
 | Windows, no install | download `spektr.exe` and double-click it |
-| Windows, classic installer | `spektr-0.6.5.0-setup.exe` |
+| Windows, classic installer | `spektr-0.7.0.0-setup.exe` |
 | Linux or macOS | paste into a terminal: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh \| sh` |
 | Linux, no install | download `spektr`, then `chmod +x spektr` and run it. Needs Ubuntu 18.10, Debian 10, Fedora 29 or newer |
 | Python | `pip install spektr-audio`, or `pipx install spektr-audio` to give it an environment of its own. Then run `spektr` |

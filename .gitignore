@@ -42,3 +42,11 @@ key.properties
 # compiled C extension (built in place by pip install -e .)
 *.pyd
 *.so
+
+# Test songs live in ~/spektr-songs (outside the repo). Never commit audio.
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.opus

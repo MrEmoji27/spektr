@@ -1,0 +1,72 @@
+# `spektr_audio/modes/tty.py`
+
+Written for this project (see [the index](../../README.md)). Added 2026-10-09. The user asked for a
+Bootleg rework that focuses on "the terminal and the lyric". A first try, Bootleg Shell (shell
+history inside Bootleg's frame and font), was "too similar to bootleg" and was deleted. The user
+then picked a bare green tty, and Small, the classic `figlet` font, for the line being sung. It is
+a trial: desktop only, not synced to Android.
+
+It reads the same `LyricsView` (`Ctx.lyric`) as the other lyric modes. No lookup, no clock. It only
+draws.
+
+## What it is
+
+A real terminal, nothing dressed up. No frame, no boxes, no jack-in.
+
+- **The title bar.** Rows one and two, from 10 rows tall up (`_TITLE_MIN_H`): a terminal
+  emulator's title row and a `─` window edge that flares on the beat. Left, three window dots;
+  centre, `zemo@spektr: ~ — play — 100×28`, the real cell count; right, one item of `_facts`,
+  moving on every `_BEATS_PER_ITEM` beats (a bar). The user asked for it "niche and technical
+  and about spektr itself or just ramble", so `_facts` alternates true live numbers (version,
+  fps from `dt`, bpm, key and confidence, palette, onset count, lyric line, cells, modes
+  registered) with rambles ("no gpu was harmed", "c++ rewrite: mid 2027"). Fixed order, so the
+  same music draws the same picture. Too narrow: the ramble goes first, then the dots.
+- **The command.** Row one: `zemo@spektr:~$ play tum_hi_ho.lrc`. The file name is the track's
+  title (the part before ` - `), lower case, every run of other characters one `_` (`_slug`).
+- **The output.** The last `_HISTORY_MAX` (4) lines sung, one row each (cut with `…`), oldest at
+  the top; the user asked for four at most. Blank lyric lines (instrumental gaps) print nothing.
+  Brightness by rank, `_RANKS`, newest brightest, the fourth nearly black, so it fades before
+  it falls off.
+- **The animation.** When a line finishes it types itself into the output over `_TYPE_S`,
+  its last letter bright like a cursor (`_TYPING_HEAD`). The older lines step down a rank over
+  `_SHIFT_S`. `st["entered"]` keeps when each line went in, `st["last"]` the latest; a line
+  never seen entering (a seek, the mode just picked) is shown whole at once.
+- **The line being sung.** Big, in Jazmine (`_FONT`; Small until the user picked Jazmine on the font page, 2026-10-09), wrapped by words by Lyric Line's
+  `_art_fit`. It types in letter by letter when it arrives (`_STAGGER_S`), then is swept karaoke
+  style with Bootleg's `_sung` and `_sweep`: the sung part burns, the rest waits at `_UNSUNG`.
+  Unsynced lyrics burn whole. A letter Jazmine cannot spell, a word too wide, or a window too short for its nine rows: plain type,
+  same sweep. It may use every row but two; the output scrolls to make room.
+- **Centred.** The lyrics, sung lines and the big line, sit in the middle of the width
+  (`_centre`); the user asked. The shell's own text stays at the left margin like a terminal's:
+  the `play` command, errors, `buffering`, the status row.
+- **Scrolling.** Everything is a list of items, top to bottom. If they do not fit above the
+  status row, items fall off the top, the `play` command first. That is what a terminal does.
+- **The cursor.** A blinking `█` after the last letter drawn. Hidden while paused.
+- **The foot.** `[ 00:47 / 04:22 ]` (position and length), then the spectrum as a one-row
+  sparkline (`▁` to `█`, `_SPARK_BANDS` bands), then `II paused` when paused.
+- **Before the first line.** `buffering` and up to `_DOTS` dots, filling until the first line.
+- **No lyrics, lookup off.** A shell error, `play: no lyrics found for this song` (the message
+  from `lyrics._MESSAGES`, first letter lower case), then an idle prompt and the cursor.
+- **The beat.** The whole picture swells by `_GLOW` with `pulse`, and a scanline (`_SCAN` brighter)
+  rolls from top to bottom once a beat, on `beat_phase`; with no tempo, twice a second.
+
+## What it borrows
+
+`bootleg._note` (what to say, the line index bookkeeping), `bootleg._sung` and `bootleg._sweep`
+(the karaoke sweep), `lyric_line._art_fit` (the font, wrapped). Nothing of Bootleg's look.
+
+## Invariants
+
+- Nothing from the future: output holds only lines before `LyricsView.index`.
+- Same music, same picture: no randomness.
+- Below 20x6 it draws nothing, as the other lyric modes do.
+- Loud and quiet differ: the sparkline and the sweep's gain read the music.
+
+Tests: `tests/test_tty.py`.
+
+## Trying fonts (2026-10-09)
+
+`_font()` reads `SPEKTR_TTY_FONT` each frame. If it names a font `fonts.load` knows (built-in or banner), the
+line is drawn in it; otherwise Jazmine. The user asked to test a few fonts; this lets them do it
+without a code change or a setting. Shortlist given: Bootleg `ansi-compact`, `future-smooth`,
+`rubifont`, `cybermedium`, `elite`; TTY `smslant`, `standard`, `mini`, `smshadow`, `rectangles`.
