@@ -44,6 +44,8 @@
   Boot                    a PC booting to the music: BIOS, boot loader, service log, then a live process monitor
   Lyrics                  the words of the song scrolling as they are sung, looked up by title and artist
   Lyric Line              only the line being sung, as big as fits, swept as it is sung
+  Bootleg                 a netrunner's terminal: the line cut out of a live log, the word being said on fire, the spectrum on the side
+  TTY                     the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style
   Spectro                 scrolling waterfall — frequency up, time across
   Plasma                  solid colour field, warped by the spectrum
   Plasma (o)              the same field at eight samples a cell instead of two — needs Unicode 16 octants  (opt-in: settings, or --mode)

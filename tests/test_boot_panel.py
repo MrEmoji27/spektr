@@ -38,3 +38,12 @@ def test_the_panel_fills_the_corner_on_a_wide_screen():
 def test_no_panel_where_there_is_no_room():
     st, text = _run(60, 20)
     assert st["phase"] == "top" and "SYNC RATIO" not in text
+
+
+def test_zemo_is_the_admin():
+    _, text = _run(160, 40)
+    assert " zemo " in text, "the process table runs as the admin"
+    assert "root" in text, "the kernel and X still run as root"
+    from spektr_audio.modes import boot
+    assert any("user zemo" in name for name in boot.SERVICES)
+    assert any(label.startswith("Administrator") for label, _ in boot.DEVICES)

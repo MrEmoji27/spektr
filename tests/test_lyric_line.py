@@ -62,7 +62,7 @@ def test_registered_next_to_lyrics_and_desktop_only():
     names = [m.name for m in modes.MODES]
     assert names.index("Lyric Line") == names.index("Lyrics") + 1
     assert "Lyric Line" in modes.DESKTOP_ONLY
-    assert get_mode("Lyric Line").group == "lyrics"
+    assert get_mode("Lyric Line").group == "lyric"
 
 
 def test_the_old_name_still_finds_it():

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from .. import lyrictext as LT
@@ -131,9 +133,21 @@ _ANCHOR = 0.40
 _DOT = "●"
 
 
+def _finite(value, default: float = 0.0) -> float:
+    """``value`` as a float, or ``default`` when it is missing, not a number, or infinite.
+
+    A player can report a position of NaN. Every lyric mode reads its times through this, so a
+    bad number from outside never reaches an ``int()`` or the colour ramp."""
+    try:
+        x = float(value)
+    except (TypeError, ValueError):
+        return default
+    return x if math.isfinite(x) else default
+
+
 def _fmt(seconds: float) -> str:
     """``m:ss`` for a time in seconds."""
-    s = max(0, int(seconds))
+    s = max(0, int(_finite(seconds)))
     return f"{s // 60}:{s % 60:02d}"
 
 
@@ -142,9 +156,20 @@ def _put(codes, cidx, row: int, col: int, text: str, colours) -> None:
     LT.put(codes, cidx, row, col, text, colours)
 
 
+def _words_key(lines):
+    """A key for a song's words that holds while the words do, whatever tuple carries them.
+
+    A tuple of strings hashes fast: each string keeps its own hash. Keyed on ``id`` alone, a cache
+    missed every frame the app handed over a new tuple of the same words."""
+    try:
+        return (len(lines), hash(lines))
+    except TypeError:
+        return (len(lines), hash(tuple(lines)))
+
+
 def _undrawable(st: dict, lines) -> str | None:
     """The message for a song in a script spektr cannot draw, worked out once per song."""
-    key = (id(lines), len(lines))
+    key = _words_key(lines)
     if st.get("undrawable_key") != key:
         st["undrawable_key"] = key
         st["undrawable"] = LT.undrawable(lines)
@@ -153,7 +178,7 @@ def _undrawable(st: dict, lines) -> str | None:
 
 def _wrapped(st: dict, lines, width: int, latin: bool = False) -> list[list[str]]:
     """Every line wrapped to the column, remembered while the words, width and script hold."""
-    key = (id(lines), len(lines), width, latin)
+    key = (_words_key(lines), width, latin)
     if st.get("key") != key:
         st["key"] = key
         st["rows"] = [wrap(safe_text(t, latin), width) for t in lines]
@@ -171,7 +196,7 @@ def _lit(distance: float, past: bool) -> float:
     return max(0.20, 1.0 - 0.6 * distance) * (0.85 if past else 1.0)
 
 
-@mode("Lyrics", group="lyrics", after="Boot",
+@mode("Lyrics", group="lyric", after="Boot",
       blurb="the words of the song scrolling as they are sung, looked up by title and artist")
 def lyrics(ctx: Ctx):
     """A scrolling lyric list: the line being sung bright and swept, the rest fading away."""
@@ -194,8 +219,8 @@ def lyrics(ctx: Ctx):
         return _say(ctx, refusal, track)
     times = tuple(getattr(view, "times", ()) or ())
     index = int(getattr(view, "index", -1))
-    progress = float(getattr(view, "progress", 0.0))
-    position = float(getattr(view, "position", 0.0))
+    progress = _finite(getattr(view, "progress", 0.0))
+    position = _finite(getattr(view, "position", 0.0))
     synced = bool(getattr(view, "synced", False))
     exact = bool(getattr(view, "exact", False))
     playing = getattr(view, "playing", None)

@@ -12,6 +12,8 @@ sys.path.insert(0, str(ROOT))
 NEW = {
     "Lyrics": "the song's words as they are sung, looked up by title and artist",
     "Lyric Line": "only the line being sung, as big as fits, in a font you pick, lit as it is sung",
+    "Bootleg": "a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot",
+    "TTY": "the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style",
     "JP LED Wall": "a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes",
     "Band": "a little band playing what the onset detector hears: every kick, snare and hat lands on the kit",
 }

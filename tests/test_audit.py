@@ -85,6 +85,9 @@ SELF_ANIMATING = {
     "Readout", "Helix", "Chladni Flow", "Chladni Extreme", "Orbit", "Keys",
     "Maelstrom", "Maelstrom (o)", "Dune", "Fireworks", "Boot", "Murmuration",
     "Vinyl", "Rain", "Snow", "Ember",
+    # a terminal's cursor blinks whatever is playing, and with no tempo TTY's
+    # scanline rolls on its own clock (TTY)
+    "TTY",
     # the sky turns whether or not anything is playing: the stars twinkle on
     # their own timers, the radiant drifts, and a meteor already thrown goes
     # on crossing after the beat that threw it (Shooting Star)
