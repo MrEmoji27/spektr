@@ -91,6 +91,10 @@ def main() -> None:
     t_start = time.monotonic()
 
     class Recorder(App):
+        # Textual focuses the first focusable widget on mount: the hidden label box. A focused Input
+        # swallows printable keys, so space (beat taps), b, s, n and q never reached the bindings;
+        # only Ctrl+Q got through. The box takes focus only when it is asked for.
+        AUTO_FOCUS = None
         BINDINGS = [("space", "tap('beat')", "beat"), ("b", "tap('bar')", "bar"),
                     ("s", "ask('section')", "section"), ("n", "ask('note')", "note"),
                     ("q", "stop", "stop")]
