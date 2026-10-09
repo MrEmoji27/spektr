@@ -17,6 +17,7 @@ from .lyrics import (
     _MESSAGES,
     _MIN_H,
     _MIN_W,
+    _finite,
     _gain,
     _latin,
     _put,
@@ -264,6 +265,25 @@ def _art_fit(key: str, text: str, w: int, h: int) -> tuple | None:
     return arts if height <= h - 2 else None
 
 
+_WARM_AFTER_S = 0.25
+
+
+def warm_next(st: dict, ctx: Ctx, key: str, w: int, h: int, latin: bool) -> None:
+    """Draw the next line's letters early, once the current line has settled, so the change costs nothing.
+
+    ``_art_fit`` is cached; this asks for exactly what the mode will ask for when the next line arrives
+    (same font, same text after ``safe_text``, same size). Cheap when already warm: one tuple compare."""
+    view = ctx.lyric
+    lines = tuple(getattr(view, "lines", ()) or ())
+    nxt = int(getattr(view, "index", -1)) + 1
+    if not 0 <= nxt < len(lines) or st.get("warmed") == (nxt, key, w, h, latin):
+        return
+    st["warmed"] = (nxt, key, w, h, latin)
+    text = safe_text(lines[nxt], latin)
+    if text and fonts.load(key) is not None:
+        _art_fit(key, text, w, h)
+
+
 def _art(ctx, codes, cidx, rows, progress, synced, age, gain) -> None:
     """The line in an art font, centred, each letter rising in and lit as it is sung."""
     w, h = ctx.w, ctx.h
@@ -292,7 +312,7 @@ def _art(ctx, codes, cidx, rows, progress, synced, age, gain) -> None:
         done += len(text)
 
 
-@mode("Lyric Line", group="lyrics", after="Lyrics",
+@mode("Lyric Line", group="lyric", after="Lyrics",
       blurb="only the line being sung, as big as fits, swept as it is sung")
 def lyric_line(ctx: Ctx):
     """One lyric line at a time: block letters if they fit, ordinary type if not."""
@@ -313,7 +333,7 @@ def lyric_line(ctx: Ctx):
     if refusal:
         return _say(ctx, refusal, track)
     index = int(getattr(view, "index", -1))
-    progress = float(getattr(view, "progress", 0.0))
+    progress = _finite(getattr(view, "progress", 0.0))
     synced = bool(getattr(view, "synced", False))
     playing = getattr(view, "playing", None)
 
@@ -333,12 +353,14 @@ def lyric_line(ctx: Ctx):
         if index < 0:
             times = tuple(getattr(view, "times", ()) or ())
             lead = times[0] if times else 0.0
-            pos = float(getattr(view, "position", 0.0))
+            pos = _finite(getattr(view, "position", 0.0))
             fill = pos / lead if lead > 0 else 1.0
         _dots(ctx, codes, cidx, h // 2, fill, gain)
     else:
         font = str(getattr(ctx, "lyric_line_font", "pixel"))
         art = _art_fit(font, text, w, h) if fonts.known(font) else None
+        if fonts.known(font) and st["age"] >= _WARM_AFTER_S:
+            warm_next(st, ctx, font, w, h, _latin(ctx))
         if art:
             _art(ctx, codes, cidx, art, progress, synced, age, gain)
         else:

@@ -1,0 +1,315 @@
+"""TTY: the song played in a bare terminal. Lines print as they are sung; the one being sung is big."""
+
+from __future__ import annotations
+
+import os
+import re
+
+import numpy as np
+
+from .. import __version__, fonts
+from .. import lyrictext as LT
+from ..render import SPACE
+from . import Ctx, empty, mode
+from . import boot as B
+from . import bootleg as BL
+from . import lyric_line as L
+from .lyrics import _MIN_H, _MIN_W, _finite, _gain, _latin, safe_text, wrap
+
+_FONT = "jazmine"
+_FONT_ENV = "SPEKTR_TTY_FONT"
+
+_USER = f"{B.ADMIN}@spektr:~$ "
+
+_X = 1
+
+_PROMPT, _CMD = 0.40, 0.70
+_RANKS = (0.58, 0.44, 0.30, 0.14)
+_HISTORY_MAX = len(_RANKS)
+_TYPE_S = 0.35
+_SHIFT_S = 0.4
+_TYPING_HEAD = 0.9
+
+_STATUS = 0.35
+
+_GLOW = 0.2
+_SCAN = 0.15
+
+_DOTS = 10
+
+_SPARK = "▁▂▃▄▅▆▇█"
+_SPARK_BANDS = 12
+
+
+_TITLE_MIN_H = 10
+_DOTS_BAR = "●  ●  ●"
+_TITLE, _RAMBLE, _CHROME = 0.80, 0.55, 0.30
+_EDGE, _EDGE_FLARE = 0.22, 0.30
+_BEATS_PER_ITEM = 4
+
+
+def _facts(ctx: Ctx, view) -> list[str]:
+    """What the title bar says on its right, bar by bar: true things about spektr, then a ramble."""
+    from . import names
+
+    lines = tuple(getattr(view, "lines", ()) or ())
+    index = int(getattr(view, "index", -1))
+    dt = float(ctx.dt or 0.0)
+    return [
+        f"spektr {__version__}",
+        "every frame drawn from scratch",
+        f"{round(1.0 / dt)} fps" if dt > 0 else "fps: counting",
+        "no gpu was harmed",
+        f"{ctx.tempo_bpm:.1f} bpm" if ctx.tempo_bpm > 0 else "tempo: listening",
+        "the beat tracker found you",
+        f"key {ctx.key} {ctx.key_confidence:.2f}" if ctx.key else "key: unsure",
+        "numpy does the heavy lifting",
+        f"palette {ctx.palette.name}",
+        f"{B.ADMIN} is admin here",
+        f"onset #{ctx.onset_seq}",
+        "c++ rewrite: mid 2027",
+        (f"line {index + 1}/{len(lines)} · {'synced' if getattr(view, 'synced', False) else 'plain'}"
+         if lines and index >= 0 else "lyrics: waiting"),
+        f"{ctx.w * ctx.h} cells, each one by hand",
+        f"{len(names())} modes registered",
+        "a terminal pretending to be a terminal",
+    ]
+
+
+def _title(ctx: Ctx, st: dict, view, late: list) -> None:
+    """A terminal emulator's title row: window dots, who and where, and a rotating ramble on the right."""
+    w = ctx.w
+    centre = f"{B.ADMIN}@spektr: ~ — play — {w}×{ctx.h}"
+    facts = _facts(ctx, view)
+    ramble = facts[(st["beats"] // _BEATS_PER_ITEM) % len(facts)]
+    cx = _centre(w, LT.width(centre))
+    if cx + LT.width(centre) > w - _X:
+        centre = LT.clip(centre, w - 2 * _X)
+        cx = _X
+    late.append((0, cx, centre, np.full(LT.width(centre), _TITLE)))
+    if _X + len(_DOTS_BAR) + 2 <= cx:
+        late.append((0, _X, _DOTS_BAR, np.full(len(_DOTS_BAR), _CHROME)))
+    rx = w - _X - LT.width(ramble)
+    if rx >= cx + LT.width(centre) + 2:
+        late.append((0, rx, ramble, np.full(LT.width(ramble), _RAMBLE)))
+    edge = "─" * w
+    late.append((1, 0, edge, np.full(w, _EDGE + _EDGE_FLARE * float(ctx.pulse))))
+
+
+def _font() -> str:
+    """TTY's font: Jazmine, unless ``SPEKTR_TTY_FONT`` names another one to try out."""
+    want = os.environ.get(_FONT_ENV, "").strip().lower()
+    return want if want and fonts.load(want) is not None else _FONT
+
+
+def _slug(track) -> str:
+    """The song as a file name: ``Tum Hi Ho - Arijit Singh`` is ``tum_hi_ho.lrc``."""
+    title = str(track or "").split(" - ")[0]
+    stem = re.sub(r"[^0-9a-z]+", "_", title.casefold()).strip("_")
+    return (stem or "track") + ".lrc"
+
+
+def _clock(seconds) -> str:
+    s = _finite(seconds, -1.0)
+    if s < 0:
+        return "--:--"
+    s = int(s)
+    return f"{s // 60:02d}:{s % 60:02d}"
+
+
+def _text(y: int, text: str, level) -> tuple:
+    """A row of plain type: where, what, and a level per cell."""
+    n = LT.width(text)
+    return ("text", y, text, np.full(n, level) if np.isscalar(level) else np.asarray(level, dtype=np.float64))
+
+
+def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn: float, calm: float,
+           room: int) -> list:
+    """The line being sung: in the Small font if it fits, else plain type, swept as it is sung."""
+    w = ctx.w
+    key = _font()
+    arts = L._art_fit(key, text, w - _X, room) if fonts.load(key) is not None else None
+    if arts:
+        rows = [t for t, _ in arts]
+        sung = BL._sung(rows, progress, synced)
+        out = []
+        for r, (_t, art) in enumerate(arts):
+            level = BL._sweep(sung[r], burn, calm)[art.owner]
+            shown = age >= art.owner * L._STAGGER_S
+            out.append(("art", art, level, shown))
+        return out
+    rows = wrap(text, max(4, w - 2 * _X), 4)
+    sung = BL._sung(rows, progress, synced)
+    out = []
+    for r, row in enumerate(rows):
+        level = np.repeat(BL._sweep(sung[r], burn, calm), [LT.width(c) for c in row])
+        out.append(("lyric", row, level))
+    return out
+
+
+def _centre(w: int, width: int) -> int:
+    """Where a lyric row starts so it sits in the middle; never left of the margin."""
+    return max(_X, (w - width) // 2)
+
+
+def _height(item) -> int:
+    return item[1].height + 1 if item[0] == "art" else 1
+
+
+def _one_row(text: str, cells: int) -> str:
+    """``text`` cut to one row of ``cells``, ending in ``…`` when something was cut."""
+    if LT.width(text) <= cells:
+        return text
+    return LT.clip(text, max(0, cells - 1)) + "…"
+
+
+def _history(ctx: Ctx, st: dict, view, index: int) -> list[tuple]:
+    """The last ``_HISTORY_MAX`` lines sung, oldest first, one row each, as ``(shown, level, width)``.
+
+    A line just finished types itself in over ``_TYPE_S``. The others step down a rank in
+    brightness over ``_SHIFT_S`` as it arrives, so the oldest fades before it falls off."""
+    latin = _latin(ctx)
+    lines = tuple(getattr(view, "lines", ()) or ())
+    done = [i for i in range(min(max(index, 0), len(lines))) if str(lines[i]).strip()][-_HISTORY_MAX:]
+    moved = float(np.clip((ctx.t - st["last"]) / _SHIFT_S, 0.0, 1.0))
+    out = []
+    for k, i in enumerate(done):
+        rank = len(done) - 1 - k
+        row = _one_row(safe_text(str(lines[i]), latin), max(4, ctx.w - 2 * _X))
+        n = LT.width(row)
+        level = _RANKS[rank] if rank == 0 else _RANKS[rank - 1] + (_RANKS[rank] - _RANKS[rank - 1]) * moved
+        typed = float(np.clip((ctx.t - st["entered"].get(i, -9.0)) / _TYPE_S, 0.0, 1.0))
+        shown = row if typed >= 1.0 else LT.clip(row, int(typed * n))
+        levels = np.full(LT.width(shown), level)
+        if typed < 1.0 and len(levels):
+            levels[-1] = _TYPING_HEAD
+        out.append((shown, levels, n))
+    return out
+
+
+def _status(ctx: Ctx, view) -> str:
+    """The foot of the screen: the song's time, and the spectrum as a one-row sparkline."""
+    position = getattr(view, "position", None)
+    duration = getattr(view, "duration", None)
+    spark = "" if ctx.silent else "".join(
+        _SPARK[min(len(_SPARK) - 1, int(float(v) * len(_SPARK)))] for v in ctx.display_bands(_SPARK_BANDS))
+    return f"[ {_clock(position)} / {_clock(duration)} ]  {spark}".rstrip()
+
+
+@mode("TTY", group="lyric", after="Bootleg",
+      blurb="the song played in a bare terminal: each line printed as it is sung, the one being sung "
+            "big in classic figlet letters, swept karaoke style")
+def tty(ctx: Ctx):
+    """A plain shell session: ``play song.lrc``, the lines so far as output, the line being sung big."""
+    w, h = ctx.w, ctx.h
+    if w < _MIN_W or h < _MIN_H:
+        return empty(w, h)
+    st = ctx.scratch("tty", lambda: {"index": None, "age": 0.0, "flash": -9.0, "track": None, "beats": 0,
+                                     "seq": ctx.onset_seq, "beat_prev": float(ctx.beat_phase), "clock": 0.0,
+                                     "entered": {}, "last": -9.0})
+    st["age"] += max(0.0, float(ctx.dt))
+    beats, _onset = B._ticks(ctx, st)
+    st["beats"] += beats
+    top = 2 if h >= _TITLE_MIN_H else 0
+    view = ctx.lyric
+    bare = bool(getattr(ctx, "bare", False))
+    track = getattr(view, "track", None)
+    if track != st["track"]:
+        st["track"] = track
+        st["index"] = None
+        st["entered"] = {}
+        st["last"] = -9.0
+    before = st["index"]
+
+    note, text, progress, synced, fill, playing = BL._note(ctx, st)
+    if before is not None and before >= 0 and st["index"] != before and not bare:
+        st["entered"][before] = ctx.t
+        st["last"] = ctx.t
+    age = L._SETTLED_S if bare else st["age"]
+    calm = 0.55 if playing is False else 1.0
+    burn = _gain(ctx) * calm
+    blink = int(ctx.t * 2.2) % 2 == 0
+
+    head = _USER + "play " + _slug(track)
+    items: list = [("prompt", head)]
+    cursor = False
+    if note is not None:
+        items.append(("plain", "play: " + note[:1].lower() + note[1:], np.full(LT.width(note) + 6, 0.7)))
+        items.append(("prompt", _USER))
+        cursor = True
+    else:
+        index = int(getattr(view, "index", -1))
+        for shown, levels, full in _history(ctx, st, view, index):
+            items.append(("lyric", shown, levels, full))
+        room = max(3, h - 1 - top)
+        if st["age"] >= L._WARM_AFTER_S:
+            L.warm_next(st, ctx, _font(), w - _X, room, _latin(ctx))
+        if text:
+            items += _block(ctx, text, progress, synced, age, burn, calm, room)
+            cursor = True
+        elif index < 0:
+            dots = "." * int(round(float(np.clip(fill, 0.0, 1.0)) * _DOTS))
+            items.append(("plain", "buffering" + dots, np.full(9 + len(dots), 0.5)))
+            cursor = True
+        else:
+            items.append(("plain", "", np.zeros(0)))
+            cursor = True
+
+    avail = h - 1
+    heights = [_height(i) for i in items]
+    while sum(heights) > avail - top and len(items) > 1:
+        items.pop(0)
+        heights.pop(0)
+
+    codes = np.full((h, w), SPACE, dtype=np.int32)
+    lv = np.zeros((h, w))
+    late: list = []
+    if top:
+        _title(ctx, st, view, late)
+    y = top
+    end = (top, _X)
+    for item in items:
+        kind = item[0]
+        if kind == "prompt":
+            row = item[1]
+            level = np.full(LT.width(row), _CMD)
+            level[: LT.width(_USER)] = _PROMPT
+            late.append((y, _X, LT.clip(row, w - _X), level))
+            end = (y, _X + LT.width(row))
+            y += 1
+        elif kind in ("plain", "lyric"):
+            row = LT.clip(item[1], w - _X)
+            x0 = _centre(w, item[3] if len(item) > 3 else LT.width(row)) if kind == "lyric" else _X
+            late.append((y, x0, row, item[2][: LT.width(row)]))
+            end = (y, x0 + LT.width(row))
+            y += 1
+        else:
+            _, art, level, shown = item
+            x0 = _centre(w, art.width)
+            xs = x0 + np.arange(art.width)
+            fit = xs < w
+            for r in range(art.height):
+                if y + r >= avail:
+                    break
+                ink = fit & (art.chars[r] != SPACE) & shown
+                codes[y + r, xs[ink]] = art.chars[r][ink]
+                lv[y + r, xs[ink]] = level[ink]
+            last = int(np.flatnonzero(shown)[-1]) + 1 if shown.any() else 0
+            end = (min(avail - 1, y + art.height - 1), x0 + last)
+            y += art.height + 1
+    if cursor and blink and end[1] < w and playing is not False:
+        late.append((end[0], end[1] + (1 if end[1] > _X else 0), "█", np.array([B.HOT])))
+    foot = LT.clip(_status(ctx, view) + ("  II paused" if playing is False else ""), w - _X)
+    late.append((h - 1, _X, foot, np.full(LT.width(foot), _STATUS)))
+
+    phase = float(ctx.beat_phase) if ctx.tempo_bpm > 0 else (ctx.t * 2.0) % 1.0
+    scan = top + int(phase * (avail - top))
+    lift = 1.0 + _GLOW * float(ctx.pulse)
+    lv = lv * lift
+    lv[scan] += _SCAN * (codes[scan] != SPACE)
+    cidx = np.asarray(ctx.ramp(np.clip(lv, 0.0, 1.0)), dtype=np.int32)
+    for yy, x, row, level in late:
+        level = np.asarray(level, dtype=np.float64) * lift + (_SCAN if yy == scan else 0.0)
+        LT.put(codes, cidx, yy, x, row, ctx.ramp(np.clip(level, 0.0, 1.0).astype(np.float32)))
+    return codes, cidx
+

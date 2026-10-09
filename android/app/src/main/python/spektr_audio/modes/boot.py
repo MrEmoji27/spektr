@@ -17,6 +17,8 @@ REBOOT_AFTER_S = 40.0
 REBOOT_MAX_S = 150.0
 HALT_S = 1.6
 
+ADMIN = "zemo"
+
 DEVICES = (
     ("Primary Master ", lambda c, s: "SPEKTR LOOPBACK 0.6.5"),
     ("Primary Slave  ", lambda c, s: "None"),
@@ -25,12 +27,16 @@ DEVICES = (
     ("Key Signature  ", lambda c, s: c.key or "listening..."),
     ("Drum Sense     ", lambda c, s: "KICK {kick:.2f}  SNARE {snare:.2f}  HAT {hat:.2f}".format(**_drums(c))),
     ("Display        ", lambda c, s: f"{c.w}x{c.h} cells, theme {c.palette.name}"),
+    ("Administrator  ", lambda c, s: ADMIN),
 )
 
 SERVICES = (
     "Loopback Capture", "Band Splitter", "Spectrum Analyser", "Onset Detector", "Beat Tracker",
     "Key Finder", "Drum Sense", "Palette Service", "Frame Pacer", "Visualiser",
+    f"Session 1 of user {ADMIN}",
 )
+
+ROOT_PIDS = frozenset({23, 640})
 
 PROCS = (
     (1, "spektr --mode Boot", lambda c: c.energy),
@@ -70,9 +76,19 @@ def _put(codes, lv, row: int, col: int, text: str, level: float) -> int:
     start = max(0, col)
     piece = text[start - col: w - col]
     if piece:
-        codes[row, start:start + len(piece)] = [ord(c) for c in piece]
+        codes[row, start:start + len(piece)] = np.frombuffer(piece.encode("utf-32-le"), dtype="<u4")
         lv[row, start:start + len(piece)] = level
     return col + len(text)
+
+
+def _column(codes, lv, col: int, top: int, bottom: int, ch: str, level: float) -> None:
+    """One character down a column, rows ``top`` to ``bottom - 1``, clipped to the screen: a frame's side."""
+    h, w = codes.shape
+    if 0 <= col < w:
+        a, b = max(0, top), min(h, bottom)
+        if a < b:
+            codes[a:b, col] = ord(ch)
+            lv[a:b, col] = level
 
 
 def _segments(codes, lv, row: int, col: int, parts) -> int:
@@ -81,22 +97,28 @@ def _segments(codes, lv, row: int, col: int, parts) -> int:
     return col
 
 
+_BAR = ord("|")
+
+
 def _meter(codes, lv, row: int, col: int, width: int, label: str, value: float, tail: str) -> None:
     """An htop meter: label[|||||      tail], the bars shaded from low to high."""
     inner = max(1, width - len(label) - 2)
     _put(codes, lv, row, col, label + "[", BRIGHT)
-    n = int(round(np.clip(value, 0.0, 1.0) * inner))
+    n = int(round(min(1.0, max(0.0, float(value))) * inner))
     tail = tail[-inner:]
-    for i in range(inner):
-        x = col + len(label) + 1 + i
-        if x >= codes.shape[1] or row >= codes.shape[0]:
-            break
-        if i >= inner - len(tail):
-            codes[row, x] = ord(tail[i - (inner - len(tail))])
-            lv[row, x] = TEXT
-        elif i < n:
-            codes[row, x] = ord("|")
-            lv[row, x] = 0.25 + 0.75 * (i + 1) / inner
+    h, w = codes.shape
+    x0 = col + len(label) + 1
+    if row < h:
+        start = inner - len(tail)
+        bars = min(n, start, w - x0)
+        if bars > 0:
+            codes[row, x0:x0 + bars] = _BAR
+            lv[row, x0:x0 + bars] = 0.25 + 0.75 * np.arange(1, bars + 1) / inner
+        tx = x0 + start
+        cut = max(0, min(len(tail), w - tx))
+        if cut:
+            codes[row, tx:tx + cut] = np.frombuffer(tail[:cut].encode("utf-32-le"), dtype="<u4")
+            lv[row, tx:tx + cut] = TEXT
     _put(codes, lv, row, col + len(label) + 1 + inner, "]", BRIGHT)
 
 
@@ -282,7 +304,8 @@ def _top(ctx: Ctx, st: dict, codes, lv, beats: int = 0) -> None:
         time_s = f"{int(secs // 60)}:{secs % 60:05.2f}"
         row = table + 1 + r
         level = HOT if r == 0 else 0.35 + 0.6 * st["cpu"][k]
-        _segments(codes, lv, row, 0, ((f"{pid:5d} root       20   0 ", TEXT), (f"{cpu:5.1f}", level),
+        user = "root" if pid in ROOT_PIDS else ADMIN
+        _segments(codes, lv, row, 0, ((f"{pid:5d} {user:<10} 20   0 ", TEXT), (f"{cpu:5.1f}", level),
                                       (f"  {time_s:>8} ", DIM), (name, BRIGHT if r == 0 else TEXT)))
     if two:
         _panel(ctx, st, codes, lv, w // 2 + 1, rows + len(info) + 1, w - (w // 2 + 1) - 1,
@@ -455,7 +478,8 @@ def _halt(ctx: Ctx, st: dict, codes, lv) -> None:
     age = ctx.t - st["since"]
     lines = (
         "[  OK  ] Stopped Visualiser.", "[  OK  ] Stopped Beat Tracker.",
-        "[  OK  ] Stopped Loopback Capture.", "[  OK  ] Reached target Reboot.",
+        "[  OK  ] Stopped Loopback Capture.", f"[  OK  ] Stopped Session 1 of user {ADMIN}.",
+        "[  OK  ] Reached target Reboot.",
         "reboot: Restarting system",
     )
     for i, line in enumerate(lines[: int(age / HALT_S * len(lines)) + 1]):
