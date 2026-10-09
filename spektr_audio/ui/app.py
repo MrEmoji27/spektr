@@ -1012,6 +1012,24 @@ class Spektr(App):
         self._lyrics = got
         self._lyrics_state = "ready" if got is not None else "none"
 
+    def _lyric_rows(self, found, span: float):
+        """The song's words, their times, and both as pairs, built once per song (and length), not once a frame.
+
+        A new tuple every frame also defeated every cache in the lyric modes keyed on it."""
+        key = (id(found), span)
+        cached = getattr(self, "_lyric_rows_cache", None)
+        if cached is not None and cached[0] == key and cached[1] is found:
+            return cached[2]
+        words = tuple(line for _when, line in found.lines)
+        if found.synced:
+            times = tuple(when for when, _line in found.lines)
+        else:
+            step = span / len(words) if span else lyrics.UNSYNCED_STEP_S
+            times = tuple(i * step for i in range(len(words)))
+        rows = (words, times, list(zip(times, words)))
+        self._lyric_rows_cache = (key, found, rows)
+        return rows
+
     def _lyrics_words(self) -> lyrics.LyricsView:
         """What the mode should draw right now, in one frozen object."""
         song = self._lyrics_song
@@ -1026,14 +1044,10 @@ class Spektr(App):
             return lyrics.LyricsView(state, track)
         clock = self._lyrics_clock
         position = clock.position
-        words = tuple(line for _when, line in found.lines)
-        if found.synced:
-            times = tuple(when for when, _line in found.lines)
-        else:
-            span = song.duration if song is not None and song.duration else 0.0
-            step = span / len(words) if span else lyrics.UNSYNCED_STEP_S
-            times = tuple(i * step for i in range(len(words)))
-        index, progress = lyrics.line_at(list(zip(times, words)), position)
+        span = song.duration if song is not None and song.duration else 0.0
+        words, times, pairs = self._lyric_rows(found, span)
+        index, progress = lyrics.line_at(pairs, position)
+        progress = lyrics.line_progress(found, pairs, index, progress)
         return lyrics.LyricsView(
             "ready", track,
             words[index - 1] if index > 0 else "",
@@ -1354,7 +1368,8 @@ class Spektr(App):
                 "For the lyric modes: it sends the song title and the artist name "
                 "to lrclib.net, and nothing else, and only while a lyric mode is on "
                 "screen. If lrclib has no timed words, the same two strings go to "
-                "Kugou (kugou.com), then Kuwo (kuwo.cn). Answers stay in memory until spektr quits; "
+                "Kugou, Kuwo, NetEase (music.163.com) and QQ Music (y.qq.com), and last JioSaavn "
+                "for plain words. Answers stay in memory until spektr quits; "
                 "nothing is written to disk. Off until you say so.",
             ),
             Setting(

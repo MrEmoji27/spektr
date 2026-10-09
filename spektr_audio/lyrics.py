@@ -24,22 +24,43 @@ KUGOU_SEARCH = "https://krcs.kugou.com/search"
 KUGOU_DOWNLOAD = "https://lyrics.kugou.com/download"
 KUWO_SEARCH = "https://search.kuwo.cn/r.s"
 KUWO_LYRIC = "https://www.kuwo.cn/openapi/v1/www/lyric/getlyric"
+NETEASE_SEARCH = "https://music.163.com/api/search/get"
+NETEASE_LYRIC = "https://music.163.com/api/song/lyric"
+QQ_SEARCH = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp"
+QQ_LYRIC = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg"
+SAAVN_API = "https://www.jiosaavn.com/api.php"
 
 FETCH_BUDGET_S = 12.0
 
 KUGOU_TRIES = 2
 KUWO_TRIES = 2
+NETEASE_TRIES = 2
+QQ_TRIES = 2
+SAAVN_TRIES = 2
 CHINESE_SONG = 0.7
 
 USER_AGENT = f"spektr/{__version__} (https://github.com/MrEmoji27/spektr)"
 
 MAX_BODY = 2_000_000
 
+BUSY_CODES = (429, 502, 503, 504)
+BUSY_TRIES = 2
+BUSY_WAIT_S = 0.5
+BUSY_MAX_WAIT_S = 2.0
+
 UNSYNCED_STEP_S = 4.0
 
 LAST_LINE_S = 6.0
 
+SUNG_MIN_S = LAST_LINE_S
+
+SUNG_PER_CELL_S = 0.15
+
 _TAG = re.compile(r"\[(\d{1,3}):([0-5]?\d)(?:[.:](\d{1,3}))?\]")
+
+_STAMP = re.compile(r"<\d{1,3}:[0-5]?\d(?:[.:]\d{1,3})?>")
+
+_OFFSET = re.compile(r"^\s*\[offset:\s*([+-]?\d{1,7})\s*\]", re.I | re.M)
 
 
 @dataclass(frozen=True)
@@ -49,6 +70,7 @@ class Lyrics:
     lines: list[tuple[float, str]] = field(default_factory=list)
     synced: bool = False
     duration: float = 0.0
+    marks: dict = field(default_factory=dict)
 
     def __bool__(self) -> bool:
         return bool(self.lines)
@@ -84,17 +106,60 @@ def _seconds(tag: re.Match) -> float:
 
 
 def parse_lrc(text: str) -> list[tuple[float, str]]:
-    """Every timed line in an LRC lyric, in time order."""
-    out: list[tuple[float, str]] = []
-    for raw in (text or "").splitlines():
+    """Every timed line in an LRC lyric, in time order. See :func:`parse_lrc_marked` for the word times."""
+    return [(when, line) for when, line, _marks in parse_lrc_marked(text)]
+
+
+def parse_lrc_marked(text: str) -> list[tuple[float, str, tuple[float, ...] | None]]:
+    """Every timed line in an LRC lyric, in time order, with each word's time when the file gives one.
+
+    The tags at the front of a line are its times. Any later tag, ``<mm:ss.xx>`` or ``[mm:ss.xx]``, times
+    the words after it (enhanced LRC); it is cut from the words and kept as that word's time. Words
+    before the first such stamp start with the line. A line with no stamps has ``None``.
+    ``[offset:+ms]`` moves every time: plus is sooner."""
+    text = text or ""
+    found = _OFFSET.search(text)
+    shift = int(found.group(1)) / 1000.0 if found else 0.0
+    out: list[tuple[float, str, tuple[float, ...] | None]] = []
+    for raw in text.splitlines():
         tags = list(_TAG.finditer(raw))
         if not tags:
             continue
-        line = raw[tags[-1].end():].strip()
-        for tag in tags:
-            out.append((_seconds(tag), line))
+        lead = [tags[0]]
+        for tag in tags[1:]:
+            if raw[lead[-1].end() : tag.start()].strip():
+                break
+            lead.append(tag)
+        body = raw[lead[-1].end() :]
+        words: list[str] = []
+        times: list[float | None] = []
+        now: float | None = None
+        at = 0
+        stamped = False
+        for stamp in sorted(list(_STAMP.finditer(body)) + list(_TAG.finditer(body)), key=lambda m: m.start()):
+            for word in body[at : stamp.start()].split():
+                words.append(word)
+                times.append(now)
+            now = _stamp_seconds(stamp.group(0))
+            stamped = True
+            at = stamp.end()
+        for word in body[at:].split():
+            words.append(word)
+            times.append(now)
+        line = " ".join(words)
+        for tag in lead:
+            when = max(0.0, _seconds(tag) - shift)
+            marks = None
+            if stamped and words and len(lead) == 1:
+                marks = tuple(when if t is None else max(0.0, t - shift) for t in times)
+            out.append((when, line, marks))
     out.sort(key=lambda row: row[0])
     return out
+
+
+def _stamp_seconds(stamp: str) -> float:
+    """``<mm:ss.xx>`` or ``[mm:ss.xx]`` as seconds."""
+    return _seconds(_TAG.match("[" + stamp[1:-1] + "]"))
 
 
 def _plain(text: str) -> list[tuple[float, str]]:
@@ -108,9 +173,10 @@ def _from_payload(data) -> Lyrics | None:
         return None
     synced = data.get("syncedLyrics")
     if isinstance(synced, str) and synced.strip():
-        lines = parse_lrc(synced)
+        rows = parse_lrc_marked(synced)
+        lines = [(when, line) for when, line, _m in rows]
         if any(text for _when, text in lines):
-            return Lyrics(lines, True, _length(data))
+            return Lyrics(lines, True, _length(data), _marks_of(rows))
     plain = data.get("plainLyrics")
     if isinstance(plain, str) and plain.strip():
         lines = _plain(plain)
@@ -128,24 +194,46 @@ def _length(data: dict) -> float:
     return value if value == value and value > 0.0 else 0.0
 
 
-def _get(url: str, timeout: float) -> tuple[str | None, bool]:
-    """GET ``url`` as text. Returns ``(body, whether it is worth remembering)``."""
-    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
-    try:
-        with urlopen(request, timeout=timeout) as response:
-            body = response.read(MAX_BODY + 1)
-        if len(body) > MAX_BODY:
+def _get(url: str, timeout: float, referer: str | None = None) -> tuple[str | None, bool]:
+    """GET ``url`` as text. Returns ``(body, whether it is worth remembering)``.
+
+    ``referer`` is for the music services that only answer a request that seems to come from their
+    own web player. It names their own site and nothing about this machine."""
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
+    if referer:
+        headers["Referer"] = referer
+    request = Request(url, headers=headers)
+    for attempt in range(BUSY_TRIES + 1):
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                body = response.read(MAX_BODY + 1)
+            if len(body) > MAX_BODY:
+                return None, False
+            return body.decode("utf-8", "replace"), True
+        except HTTPError as exc:
+            wait = _busy_wait(exc)
+            if wait is None or attempt == BUSY_TRIES:
+                return None, exc.code == 404
+            time.sleep(wait)
+        except Exception:  # noqa: BLE001 — the network, whatever it is doing
             return None, False
-    except HTTPError as exc:
-        return None, exc.code == 404
-    except Exception:  # noqa: BLE001 — the network, whatever it is doing
-        return None, False
-    return body.decode("utf-8", "replace"), True
+    return None, False
 
 
-def _call(url: str, timeout: float):
+def _busy_wait(exc: HTTPError) -> float | None:
+    """How long to wait before asking a busy server again, or None if it is not worth asking again."""
+    if exc.code not in BUSY_CODES:
+        return None
+    try:
+        wait = float((exc.headers or {}).get("Retry-After") or BUSY_WAIT_S)
+    except (TypeError, ValueError):
+        wait = BUSY_WAIT_S
+    return wait if 0.0 <= wait <= BUSY_MAX_WAIT_S else None
+
+
+def _call(url: str, timeout: float, referer: str | None = None):
     """GET ``url`` as JSON. Returns ``(answer, whether it is worth remembering)``."""
-    body, ok = _get(url, timeout)
+    body, ok = _get(url, timeout, referer) if referer else _get(url, timeout)
     if body is None:
         return None, ok
     try:
@@ -167,19 +255,24 @@ _BRACKETS = re.compile(r"\s*[\(\[][^\)\]]*[\)\]]")
 _TRAILER = re.compile(
     r"\s+[-\u2013\u2014]\s+(?:from|remaster|re-?master|version|mono|stereo|single|deluxe|radio|edit|live"
     r"|original|\d{4}).*$", re.I)
+_DECOR = re.compile(r"\s*-?\s*[《【].*$")
+_AMP = re.compile(r"\\+u0026")
 _ARTISTS = re.compile(r"\s*(?:,|&|;|/|\bfeat\.?|\bft\.?|\bx\b|\band\b|\bwith\b)\s*", re.I)
 
 SAME_TITLE = 0.82
 
 SAME_LENGTH_S = 3.0
 
+INSIDE_MIN = 4
+
 MAX_CANDIDATES = 25
 
 
 def clean_title(title: str) -> str:
-    """The title without the decoration players add: ``(From "Film")``, ``- Remastered 2011``."""
+    """The title without the decoration players add: ``(From "Film")``, ``- Remastered 2011``,
+    and the Chinese catalogues' ``-《Unnatural》日剧主题曲``."""
     title = (title or "").strip()
-    return _TRAILER.sub("", _BRACKETS.sub("", title)).strip() or title
+    return _TRAILER.sub("", _BRACKETS.sub("", _DECOR.sub("", title))).strip() or title
 
 
 def first_artist(artist: str) -> str:
@@ -195,21 +288,50 @@ def _key(text: str) -> str:
     return key or " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", text or "").casefold()))
 
 
-def _same_song(rec, title: str, artist: str) -> bool:
+def _inside(have: str, wanted: str) -> bool:
+    """Whether one title is the other's whole words: "oo antava" in "oo antava oo oo antava"."""
+    short, long = sorted((have, wanted), key=len)
+    return len(short) >= INSIDE_MIN and f" {short} " in f" {long} "
+
+
+def _latin(text: str) -> bool:
+    return bool(re.search(r"[a-z]", text))
+
+
+def _same_length(rec: dict, duration: float) -> bool:
+    try:
+        length = float(rec.get("duration") or 0.0)
+    except (TypeError, ValueError):
+        return False
+    return duration > 0 and length > 0 and abs(length - duration) <= SAME_LENGTH_S
+
+
+def _same_song(rec, title: str, artist: str, duration: float = 0.0) -> bool:
+    """Whether a catalogue's answer is this song.
+
+    A close title, or (with an artist to check) one title made of the other's whole words. Then the
+    artist: a shared name, or a close one. An artist written in another script, 米津玄師 for Kenshi
+    Yonezu, cannot be compared by letters; then a close title and the same length must do it."""
     if not isinstance(rec, dict):
         return False
     name, who = rec.get("trackName"), rec.get("artistName")
     if not isinstance(name, str) or not isinstance(who, str):
         return False
-    wanted = _key(clean_title(title))
-    if not wanted or difflib.SequenceMatcher(None, _key(clean_title(name)), wanted).ratio() < SAME_TITLE:
+    wanted, have = _key(clean_title(title)), _key(clean_title(name))
+    if not wanted:
+        return False
+    close = difflib.SequenceMatcher(None, have, wanted).ratio() >= SAME_TITLE
+    if not (close or (artist and _inside(have, wanted))):
         return False
     if not artist:
         return True
-    want, have = set(_key(artist).split()), set(_key(who).split())
-    if any(len(word) >= 3 for word in want & have):
+    asked, named = _key(artist), _key(who)
+    want, got = set(asked.split()), set(named.split())
+    if any(len(word) >= 3 for word in want & got):
         return True
-    return difflib.SequenceMatcher(None, _key(first_artist(artist)), _key(who)).ratio() >= 0.6
+    if difflib.SequenceMatcher(None, _key(first_artist(artist)), named).ratio() >= 0.6:
+        return True
+    return close and _latin(asked) != _latin(named) and _same_length(rec, duration)
 
 
 def _is_indic(found: Lyrics) -> bool:
@@ -231,11 +353,12 @@ def _search(title: str, artist: str, timeout: float) -> tuple[list, bool]:
     return (data if isinstance(data, list) else []), ok
 
 
-def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None) -> Lyrics | None:
+def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None,
+            duration: float = 0.0) -> Lyrics | None:
     """The best result that really is this song, or None."""
     best, best_rank = None, None
     for order, rec in enumerate(cands[:MAX_CANDIDATES]):
-        if not _same_song(rec, title, artist):
+        if not _same_song(rec, title, artist, duration):
             continue
         found = _from_payload(rec)
         if found is None:
@@ -297,12 +420,13 @@ def _kugou(title: str, artist: str, duration: float, timeout: float) -> tuple[Ly
     for cand in candidates[:MAX_CANDIDATES]:
         if not isinstance(cand, dict):
             continue
-        if not _same_song({"trackName": cand.get("song"), "artistName": cand.get("singer")}, title, artist):
-            continue
         try:
             length = float(cand.get("duration") or 0.0) / 1000.0
         except (TypeError, ValueError):
             length = 0.0
+        if not _same_song({"trackName": cand.get("song"), "artistName": cand.get("singer"), "duration": length},
+                          title, artist, duration):
+            continue
         if duration > 0 and length > 0 and abs(length - duration) > SAME_LENGTH_S:
             continue
         if tries >= KUGOU_TRIES:
@@ -351,6 +475,11 @@ def _kuwo_search(title: str, artist: str, timeout: float) -> tuple[list, bool]:
     return (found if isinstance(found, list) else []), True
 
 
+def _kuwo_artist(cand: dict) -> str:
+    """Kuwo's artist, with its ``&`` sent as the six letters ``\\u0026``, read back as ``&``."""
+    return _AMP.sub("&", html.unescape(str(cand.get("ARTIST") or "")))
+
+
 def _kuwo(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyrics | None, bool]:
     """Timed words from Kuwo, for the same song and about the same length. ``(answer, worth remembering)``."""
     candidates, ok = _kuwo_search(title, artist, timeout)
@@ -358,14 +487,14 @@ def _kuwo(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyr
     for cand in candidates[:MAX_CANDIDATES]:
         if not isinstance(cand, dict):
             continue
-        name = html.unescape(str(cand.get("NAME") or cand.get("SONGNAME") or ""))
-        singer = html.unescape(str(cand.get("ARTIST") or ""))
-        if not _same_song({"trackName": name, "artistName": singer}, title, artist):
-            continue
+        name = _AMP.sub("&", html.unescape(str(cand.get("NAME") or cand.get("SONGNAME") or "")))
         try:
             length = float(cand.get("DURATION") or 0.0)
         except (TypeError, ValueError):
             length = 0.0
+        if not _same_song({"trackName": name, "artistName": _kuwo_artist(cand), "duration": length},
+                          title, artist, duration):
+            continue
         if duration > 0 and length > 0 and abs(length - duration) > SAME_LENGTH_S:
             continue
         rid = str(cand.get("MUSICRID") or "").rpartition("_")[2]
@@ -391,6 +520,184 @@ def _kuwo(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyr
     return None, ok
 
 
+def _timed(text: str, title: str, artist: str, length: float) -> Lyrics | None:
+    """An LRC text from a catalogue as timed lyrics, credits out; None if no line has words."""
+    rows = parse_lrc_marked(text)
+    lines = _strip_credits([(when, line) for when, line, _m in rows], title, artist)
+    if not any(words for _when, words in lines):
+        return None
+    return Lyrics(lines, True, length, _marks_of(rows))
+
+
+def _marks_of(rows) -> dict:
+    """The word times of the lines that have them, keyed by ``(time, line)``: that key survives credits
+    being dropped and lines being sorted, where an index would not."""
+    return {(when, line): marks for when, line, marks in rows if marks}
+
+
+def _netease(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyrics | None, bool]:
+    """Timed words from NetEase Cloud Music, for the same song and about the same length."""
+    query = " ".join(x for x in (clean_title(title), first_artist(artist)) if x)
+    referer = "https://music.163.com/"
+    data, ok = _call(f"{NETEASE_SEARCH}?" + urlencode({"s": query, "type": 1, "limit": 10, "offset": 0}),
+                     timeout, referer)
+    songs = (data.get("result") or {}).get("songs") if isinstance(data, dict) else None
+    if not isinstance(songs, list):
+        return None, ok
+    tries = 0
+    for cand in songs[:MAX_CANDIDATES]:
+        if not isinstance(cand, dict):
+            continue
+        singers = ", ".join(str(a.get("name") or "") for a in cand.get("artists") or () if isinstance(a, dict))
+        length = _number(cand.get("duration")) / 1000.0
+        if not _same_song({"trackName": cand.get("name"), "artistName": singers, "duration": length},
+                          title, artist, duration):
+            continue
+        if duration > 0 and length > 0 and abs(length - duration) > SAME_LENGTH_S:
+            continue
+        if tries >= NETEASE_TRIES:
+            break
+        tries += 1
+        got, got_ok = _call(f"{NETEASE_LYRIC}?" + urlencode({"id": cand.get("id", ""), "lv": 1, "kv": 1, "tv": -1}),
+                            timeout, referer)
+        ok = ok and got_ok
+        text = (got.get("lrc") or {}).get("lyric") if isinstance(got, dict) else None
+        found = _timed(text, title, artist, length) if isinstance(text, str) else None
+        if found is not None:
+            return found, True
+    return None, ok
+
+
+def _qq(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyrics | None, bool]:
+    """Timed words from QQ Music, for the same song and about the same length.
+
+    Its lyric comes back with every bracket, colon and newline written as an HTML entity."""
+    query = " ".join(x for x in (clean_title(title), first_artist(artist)) if x)
+    referer = "https://y.qq.com/"
+    data, ok = _call(f"{QQ_SEARCH}?" + urlencode({"w": query, "format": "json", "n": 10, "p": 1, "cr": 1}),
+                     timeout, referer)
+    songs = ((data.get("data") or {}).get("song") or {}).get("list") if isinstance(data, dict) else None
+    if not isinstance(songs, list):
+        return None, ok
+    tries = 0
+    for cand in songs[:MAX_CANDIDATES]:
+        if not isinstance(cand, dict):
+            continue
+        singers = ", ".join(str(a.get("name") or "") for a in cand.get("singer") or () if isinstance(a, dict))
+        name = html.unescape(str(cand.get("songname") or ""))
+        length = _number(cand.get("interval"))
+        if not _same_song({"trackName": name, "artistName": html.unescape(singers), "duration": length},
+                          title, artist, duration):
+            continue
+        if duration > 0 and length > 0 and abs(length - duration) > SAME_LENGTH_S:
+            continue
+        mid = str(cand.get("songmid") or "")
+        if not mid:
+            continue
+        if tries >= QQ_TRIES:
+            break
+        tries += 1
+        got, got_ok = _call(f"{QQ_LYRIC}?" + urlencode({"songmid": mid, "format": "json", "nobase64": 1,
+                                                        "g_tk": 5381}), timeout, referer)
+        ok = ok and got_ok
+        text = got.get("lyric") if isinstance(got, dict) else None
+        found = _timed(html.unescape(text), title, artist, length) if isinstance(text, str) else None
+        if found is not None:
+            return found, True
+    return None, ok
+
+
+def _saavn_call(params: dict, timeout: float):
+    return _call(f"{SAAVN_API}?" + urlencode({**params, "_format": "json", "_marker": 0, "api_version": 4,
+                                             "ctx": "web6dot0"}), timeout)
+
+
+def _jiosaavn(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyrics | None, bool]:
+    """Plain words from JioSaavn, the last place to look: Indian songs, in Latin letters, never timed."""
+    query = " ".join(x for x in (clean_title(title), first_artist(artist)) if x)
+    data, ok = _saavn_call({"__call": "search.getResults", "q": query, "n": 10, "p": 1}, timeout)
+    results = data.get("results") if isinstance(data, dict) else None
+    if not isinstance(results, list):
+        return None, ok
+    tries = 0
+    for cand in results[:MAX_CANDIDATES]:
+        if not isinstance(cand, dict):
+            continue
+        info = cand.get("more_info") if isinstance(cand.get("more_info"), dict) else {}
+        if str(info.get("has_lyrics")).lower() != "true":
+            continue
+        people = ((info.get("artistMap") or {}).get("primary_artists") or ()) if isinstance(
+            info.get("artistMap"), dict) else ()
+        singers = ", ".join(str(a.get("name") or "") for a in people if isinstance(a, dict))
+        length = _number(info.get("duration"))
+        rec = {"trackName": html.unescape(str(cand.get("title") or "")),
+               "artistName": html.unescape(singers or str(cand.get("subtitle") or "")), "duration": length}
+        if not _same_song(rec, title, artist, duration):
+            continue
+        if duration > 0 and length > 0 and abs(length - duration) > SAME_LENGTH_S:
+            continue
+        if tries >= SAAVN_TRIES:
+            break
+        tries += 1
+        got, got_ok = _saavn_call({"__call": "lyrics.getLyrics", "lyrics_id": cand.get("id", "")}, timeout)
+        ok = ok and got_ok
+        text = got.get("lyrics") if isinstance(got, dict) else None
+        if not isinstance(text, str):
+            continue
+        lines = _plain(html.unescape(re.sub(r"<br\s*/?>", "\n", text, flags=re.I)))
+        if lines:
+            return Lyrics(lines, False, length), True
+    return None, ok
+
+
+def _number(value) -> float:
+    try:
+        number = float(value or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return number if number == number and number > 0.0 else 0.0
+
+
+CATALOGUES = ("kugou", "kuwo", "netease", "qq")
+
+
+def _ask_catalogues(title: str, artist: str, duration: float, timeout: float,
+                    deadline: float) -> tuple[Lyrics | None, bool]:
+    """Kugou, Kuwo, NetEase and QQ Music asked at once; the first in that order with timed words wins.
+
+    In a row a miss cost the four waits added up. Together it costs the slowest, and an answer is taken
+    as soon as every catalogue ahead of it has answered. Nothing waits past ``deadline``: a catalogue
+    that has not answered by then counts as a network miss (not remembered). ``(answer, remember)``."""
+    from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+
+    sources = {"kugou": _kugou, "kuwo": _kuwo, "netease": _netease, "qq": _qq}
+    pool = ThreadPoolExecutor(max_workers=len(sources), thread_name_prefix="lyrics")
+    try:
+        futures = {name: pool.submit(sources[name], title, artist, duration, timeout) for name in CATALOGUES}
+        done: dict[str, tuple] = {}
+        pending = set(futures.values())
+        while pending:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                break
+            finished, pending = wait(pending, timeout=left, return_when=FIRST_COMPLETED)
+            for name, fut in futures.items():
+                if fut in finished:
+                    try:
+                        done[name] = fut.result()
+                    except Exception:  # noqa: BLE001 — a catalogue never takes the lookup down
+                        done[name] = (None, False)
+            for name in CATALOGUES:
+                if name not in done:
+                    break
+                if done[name][0] is not None:
+                    return done[name][0], True
+        answered = all(name in done and done[name][1] for name in CATALOGUES)
+        return None, answered
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 0.0) -> Lyrics | None:
     """The words for this song, or ``None``. Never raises, never blocks a frame."""
     title = (title or "").strip()
@@ -408,18 +715,20 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     found, worth_keeping = _request(title, artist, timeout)
     if found is None or _is_indic(found):
         results, answered = _search(title, artist, max(1.0, left()))
-        better = _choose(results, title, artist, found)
+        better = _choose(results, title, artist, found, float(duration or 0.0))
         if better is not None:
             found = better
         worth_keeping = worth_keeping and answered
-    for source in (_kugou, _kuwo):
-        if (found is not None and found.synced) or left() < 1.0:
-            break
-        timed, answered = source(title, artist, float(duration or 0.0), left())
+    if not (found is not None and found.synced) and left() >= 1.0:
+        timed, answered = _ask_catalogues(title, artist, float(duration or 0.0), left(),
+                                          started + FETCH_BUDGET_S)
         if timed is not None:
             found = timed
         else:
             worth_keeping = worth_keeping and answered
+    if found is None and left() >= 1.0:
+        found, answered = _jiosaavn(title, artist, float(duration or 0.0), left())
+        worth_keeping = worth_keeping and (answered or found is not None)
     if worth_keeping:
         _SESSION_CACHE[key] = found
     return found
@@ -485,8 +794,78 @@ class LyricsClock:
         return self._position + self._offset
 
 
+def _sung_s(text: str) -> float:
+    """About how long a line takes to sing, at its slowest: a short line still gets ``SUNG_MIN_S``."""
+    return max(SUNG_MIN_S, SUNG_PER_CELL_S * lyrictext.width(text or ""))
+
+
+_VOWELS = re.compile(r"[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüýÿ]+", re.I)
+
+
+def _syllables(word: str) -> int:
+    """About how many syllables ``word`` has: vowel groups in Latin letters; else one a letter (CJK)."""
+    groups = len(_VOWELS.findall(word))
+    if groups:
+        return groups
+    return max(1, sum(ch.isalpha() for ch in word))
+
+
+def paced(text: str, progress: float, marks=None, start: float = 0.0, span: float = 0.0) -> float:
+    """How far through the letters of ``text`` the singing is, from how far through its time it is.
+
+    With a time for every word (``marks``), the sweep is on each word as it is sung. Without, time is
+    shared by syllables, not letters: "a" is quick and "extraordinary" takes its time. Both return a
+    fraction of the line's cells, the same measure the modes always swept by."""
+    words = text.split()
+    p = min(1.0, max(0.0, float(progress)))
+    if not words:
+        return p
+    cells = [lyrictext.width(w) for w in words]
+    total = sum(cells) + len(words) - 1
+    starts, at = [], 0
+    for c in cells:
+        starts.append(at)
+        at += c + 1
+    if marks and len(marks) == len(words) and span > 0.0:
+        pos = start + p * span
+        if pos < marks[0]:
+            return 0.0
+        k = max(i for i, m in enumerate(marks) if m <= pos)
+        end = marks[k + 1] if k + 1 < len(marks) else start + span
+        frac = min(1.0, max(0.0, (pos - marks[k]) / max(1e-6, end - marks[k])))
+    else:
+        weights = [_syllables(w) for w in words]
+        t = p * sum(weights)
+        k, before = 0, 0.0
+        while k < len(weights) - 1 and before + weights[k] <= t:
+            before += weights[k]
+            k += 1
+        frac = min(1.0, max(0.0, (t - before) / weights[k]))
+    return min(1.0, max(0.0, (starts[k] + frac * cells[k]) / total))
+
+
+def line_progress(found: Lyrics, pairs, index: int, progress: float) -> float:
+    """The sweep's progress through line ``index``: by its word times if it has them, else by syllables.
+    Only for timed lyrics; plain ones burn whole and are left alone."""
+    if index < 0 or not found.synced or index >= len(pairs):
+        return progress
+    when, text = pairs[index][0], pairs[index][1]
+    return paced(str(text), progress, found.marks.get((when, text)), float(when), sweep_span(pairs, index))
+
+
+def sweep_span(lines, index: int) -> float:
+    """How long the sweep across line ``index`` runs: to the next line, never longer than it takes to sing."""
+    start = float(lines[index][0])
+    end = float(lines[index + 1][0]) if index + 1 < len(lines) else start + LAST_LINE_S
+    text = lines[index][1] if len(lines[index]) > 1 else ""
+    return min(end - start, _sung_s(str(text)))
+
+
 def line_at(lines, position: float) -> tuple[int, float]:
-    """Which line is being sung at ``position``, and how far through it."""
+    """Which line is being sung at ``position``, and how far through it.
+
+    The sweep runs to the next line's start, but never longer than the line takes to sing. A short line
+    before a long solo is done in seconds and then waits whole, instead of crawling across the solo."""
     index = -1
     for i, row in enumerate(lines):
         if float(row[0]) > position:
@@ -495,7 +874,6 @@ def line_at(lines, position: float) -> tuple[int, float]:
     if index < 0:
         return -1, 0.0
     start = float(lines[index][0])
-    end = float(lines[index + 1][0]) if index + 1 < len(lines) else start + LAST_LINE_S
-    span = end - start
+    span = sweep_span(lines, index)
     progress = 0.0 if span <= 0.0 else min(1.0, max(0.0, (position - start) / span))
     return index, progress

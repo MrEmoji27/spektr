@@ -97,6 +97,32 @@ def test_a_timed_blank_line_is_a_gap_and_untimed_words_are_dropped():
     ]
 
 
+def test_the_offset_tag_moves_every_line():
+    """``[offset:+500]`` shows the words half a second sooner; minus, later. Never before zero."""
+    assert lyrics.parse_lrc("[offset:+500]\n[00:10.00]a\n[00:00.20]b") == [(0.0, "b"), (9.5, "a")]
+    assert lyrics.parse_lrc("[offset:-250]\n[00:10.00]a") == [(10.25, "a")]
+    assert lyrics.parse_lrc("[offset: 1000 ]\n[00:10.00]a") == [(9.0, "a")]
+
+
+def test_a_broken_offset_tag_is_ignored():
+    assert lyrics.parse_lrc("[offset:soon]\n[00:10.00]a") == [(10.0, "a")]
+
+
+def test_word_stamps_are_not_drawn():
+    """Enhanced LRC times each word, ``<mm:ss.xx>``; those are not words to sing."""
+    text = "[00:12.00]<00:12.00>Hello <00:12.50>dark <00:13.10>world<00:13.90>"
+    assert lyrics.parse_lrc(text) == [(12.0, "Hello dark world")]
+
+
+def test_word_stamps_in_square_brackets_keep_the_whole_line():
+    """Some files stamp words with the line's own brackets; the line is all of them, from the first."""
+    assert lyrics.parse_lrc("[00:12.00]Hello [00:12.50]dark [00:13.10]world") == [(12.0, "Hello dark world")]
+
+
+def test_spaces_left_by_stamps_are_closed_up():
+    assert lyrics.parse_lrc("[00:01.00]<00:01.00> a  <00:01.40>  b ") == [(1.0, "a b")]
+
+
 def test_nothing_at_all_parses_to_nothing():
     assert lyrics.parse_lrc("") == []
     assert lyrics.parse_lrc(None) == []
@@ -214,9 +240,11 @@ def test_a_cached_answer_is_not_asked_for_twice(wire, _isolated_config_dir):
 def test_a_song_with_no_lyrics_is_remembered_for_the_session(wire):
     calls = wire(HTTPError("https://lrclib.net", 404, "Not Found", None, None))
     assert lyrics.fetch("Nothing", "Nobody") is None
-    assert len(calls) == 4                                  # lrclib twice, then Kugou, then Kuwo
-    assert "api/get" in calls[0] and "api/search" in calls[1] and "kugou.com" in calls[2]
-    assert "kuwo.cn" in calls[3]
+    assert len(calls) == 7                  # lrclib twice, Kugou, Kuwo, NetEase, QQ Music, JioSaavn
+    assert "api/get" in calls[0] and "api/search" in calls[1]
+    asked = {h for u in calls[2:6] for h in ("kugou.com", "kuwo.cn", "163.com", "qq.com") if h in u}
+    assert asked == {"kugou.com", "kuwo.cn", "163.com", "qq.com"}, "the four catalogues, asked together"
+    assert "jiosaavn" in calls[6], "JioSaavn last, once they all came back empty"
     again = wire(SYNCED)
     assert lyrics.fetch("Nothing", "Nobody") is None
     assert again == [], "a cached miss must not be asked about again in this session"
@@ -354,6 +382,21 @@ def test_two_lines_at_the_same_second_do_not_divide_by_zero():
     """The later of the two is the one being sung, and it starts there."""
     assert lyrics.line_at(LINES, 5.0)[1] == 0.0
     assert lyrics.line_at(LINES, 7.0) == (2, pytest.approx(0.5))
+
+
+def test_a_line_before_a_long_break_is_not_swept_across_the_whole_break():
+    """A short line, then twenty seconds of guitar: the words are sung in seconds, not twenty."""
+    lines = [(10.0, "short line"), (30.0, "after the solo")]
+    _index, progress = lyrics.line_at(lines, 10.0 + lyrics.SUNG_MIN_S)
+    assert progress == pytest.approx(1.0)
+    assert lyrics.line_at(lines, 29.0) == (0, 1.0), "it stays whole on screen until the next line"
+
+
+def test_a_long_line_gets_longer_to_sing():
+    words = "a very long line with a great many words in it to be sung slowly " * 2
+    lines = [(0.0, words), (60.0, "next")]
+    _index, progress = lyrics.line_at(lines, lyrics.SUNG_MIN_S)
+    assert 0.0 < progress < 1.0
 
 
 def test_the_last_line_runs_to_the_end():
@@ -999,10 +1042,10 @@ def test_a_found_song_carries_its_length():
     assert lyrics._from_payload({"plainLyrics": "a\nb", "duration": "junk"}).duration == 0.0
 
 
-def test_a_miss_asks_each_service_once_and_never_more_than_eight_requests(route, _isolated_config_dir):
+def test_a_miss_asks_each_service_once_and_never_more_than_eleven_requests(route, _isolated_config_dir):
     calls = route([])
     lyrics.fetch("Nothing", "Nobody")
-    assert len(calls) == 4
+    assert len(calls) == 7
     many = {"candidates": [{"id": str(i), "accesskey": "a", "singer": "Nobody", "song": "Nothing",
                             "duration": 0} for i in range(9)]}
     lyrics._SESSION_CACHE.clear()
@@ -1011,15 +1054,17 @@ def test_a_miss_asks_each_service_once_and_never_more_than_eight_requests(route,
     calls = route([("krcs.kugou.com", many), ("lyrics.kugou.com", {"content": ""}),
                    ("search.kuwo.cn", kuwo), ("kuwo.cn/openapi", {"data": {"lrclist": []}})])
     lyrics.fetch("Nothing", "Nobody")
-    assert len(calls) == 2 + 1 + lyrics.KUGOU_TRIES + 1 + lyrics.KUWO_TRIES == 8
+    assert len(calls) == 2 + 1 + lyrics.KUGOU_TRIES + 1 + lyrics.KUWO_TRIES + 3 == 11
 
 
 def test_only_the_title_and_the_artist_ever_leave(route, _isolated_config_dir):
     calls = route([])
     lyrics.fetch("Some Song (Live)", "Some Artist", duration=200.0)
-    assert len(calls) == 4
+    assert len(calls) == 7
     hosts = ("https://lrclib.net/api/get?", "https://lrclib.net/api/search?",
-             "https://krcs.kugou.com/search?", "https://search.kuwo.cn/r.s?")
+             "https://krcs.kugou.com/search?", "https://search.kuwo.cn/r.s?",
+             "https://music.163.com/api/search/get?", "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?",
+             "https://www.jiosaavn.com/api.php?")
     for url in calls:
         assert url.startswith(hosts), url
         assert "Some" in url
@@ -1110,7 +1155,7 @@ def test_kuwo_is_the_third_place_to_look_and_its_translations_are_left_out(route
     assert got is not None and got.synced and got.duration == 122.0
     assert got.lines == [(2.0, "woo hoo"), (5.0, "when I feel heavy metal")]
     assert any("musicId=42" in u for u in calls)
-    assert calls.index(next(u for u in calls if "kugou" in u)) < calls.index(next(u for u in calls if "kuwo" in u))
+    assert any("kugou" in u for u in calls) and any("kuwo" in u for u in calls)
 
 
 def test_kuwo_answers_in_single_quotes_and_that_is_read(monkeypatch):
@@ -1203,3 +1248,325 @@ def test_barebones_jumps_to_the_new_line_instead_of_gliding():
     first = row_with(run(view_at(1), 1, state, bare=True), "second")
     final = row_with(run(view_at(1), 90, state, bare=True), "second")
     assert first == final
+
+
+# ── matching the song, across names and scripts (2026-10-09) ────────────────
+
+def test_a_short_title_inside_the_catalogues_long_one_is_the_song():
+    """Players say "Oo Antava"; lrclib says "Oo Antava Oo Oo Antava". The artist settles it."""
+    rec = {"trackName": "Oo Antava Oo Oo Antava", "artistName": "Indravathi Chauhan"}
+    assert lyrics._same_song(rec, "Oo Antava", "Indravathi Chauhan")
+    rec = {"trackName": "Entammede Jimikki Kammal", "artistName": "Vineeth Sreenivasan, Shaan Rahman"}
+    assert lyrics._same_song(rec, "Jimikki Kammal", "Vineeth Sreenivasan")
+
+
+def test_a_title_inside_another_needs_the_artist_too():
+    rec = {"trackName": "Lemon Tree", "artistName": "Fools Garden"}
+    assert not lyrics._same_song(rec, "Lemon", "Kenshi Yonezu")
+    assert not lyrics._same_song(rec, "Lemon", ""), "no artist: only a close title will do"
+
+
+def test_a_title_inside_another_must_be_whole_words():
+    rec = {"trackName": "Kesariyaan", "artistName": "Arijit Singh"}
+    assert not lyrics._same_song({"trackName": "Kesariyaan Re", "artistName": "Arijit Singh"}, "Kesariya", "Arijit Singh")
+    assert lyrics._same_song({"trackName": "Kesariya Tera", "artistName": "Arijit Singh"}, "Kesariya", "Arijit Singh")
+    assert rec
+
+
+def test_an_artist_in_another_script_is_the_same_when_the_length_agrees():
+    """Kuwo knows Kenshi Yonezu as 米津玄師. The names cannot meet; the recording's length can."""
+    rec = {"trackName": "Lemon", "artistName": "米津玄師", "duration": 256.0}
+    assert lyrics._same_song(rec, "Lemon", "Kenshi Yonezu", 256.0)
+    assert lyrics._same_song(rec, "Lemon", "Kenshi Yonezu", 258.5)
+    assert not lyrics._same_song(rec, "Lemon", "Kenshi Yonezu", 275.0), "another recording"
+    assert not lyrics._same_song(rec, "Lemon", "Kenshi Yonezu"), "no length to check: no"
+    other = {"trackName": "Lemon", "artistName": "Sumire", "duration": 256.0}
+    assert not lyrics._same_song(other, "Lemon", "Kenshi Yonezu", 256.0), "same script, other artist"
+
+
+def test_chinese_catalogue_decoration_is_cut_from_titles():
+    assert lyrics.clean_title("Lemon-《Unnatural》日剧主题曲") == "Lemon"
+    assert lyrics.clean_title("Idol-《【我推的孩子】》TV动画片头曲|第1话片尾曲") == "Idol"
+    assert lyrics.clean_title("晴天【Live】") == "晴天"
+    assert lyrics.clean_title("《Song》") == "《Song》", "nothing left: keep it"
+
+
+def test_kuwo_finds_a_japanese_song_under_its_japanese_artist_name(route):
+    hit = {"abslist": [
+        {"NAME": "Lemon", "ARTIST": "Kenshi Yonezu", "DURATION": "27", "MUSICRID": "MUSIC_1"},
+        {"NAME": "Lemon-《Unnatural》日剧主题曲", "ARTIST": "米津玄師", "DURATION": "256", "MUSICRID": "MUSIC_2"},
+    ]}
+    calls = route([("search.kuwo.cn", hit), ("kuwo.cn/openapi", _kuwo_rows((1.0, "夢ならばどれほどよかったでしょう")))])
+    got = lyrics.fetch("Lemon", "Kenshi Yonezu", duration=256.0)
+    assert got is not None and got.synced
+    assert any("musicId=2" in u for u in calls) and not any("musicId=1" in u for u in calls)
+
+
+def test_kuwo_ampersands_are_read_as_ampersands(monkeypatch):
+    lyrics._SESSION_CACHE.clear()
+    slashes = "\\" * 4                       # what Kuwo sends; read, it is two backslashes and u0026
+    body = "{'abslist':[{'NAME':'Spring Day','ARTIST':'BTS" + slashes + "u0026IU','DURATION':'274','MUSICRID':'MUSIC_7'}]}"
+    monkeypatch.setattr(lyrics, "_get", lambda url, timeout: (body, True))
+    found, _ok = lyrics._kuwo_search("Spring Day", "BTS", 5.0)
+    assert lyrics._kuwo_artist(found[0]) == "BTS&IU"
+
+
+# ── a busy server is asked again (2026-10-09) ───────────────────────────────
+
+def _busy_then(monkeypatch, codes, after=b'[]', retry_after="1"):
+    """A urlopen that answers each code in ``codes`` as an HTTP error, then ``after``."""
+    calls, naps = [], []
+    queue = list(codes)
+
+    def fake(request, timeout=None):
+        calls.append(request.full_url)
+        if queue:
+            headers = {"Retry-After": retry_after} if retry_after is not None else {}
+            raise HTTPError(request.full_url, queue.pop(0), "busy", headers, None)
+        return _Response(after)
+
+    monkeypatch.setattr(lyrics, "urlopen", fake)
+    monkeypatch.setattr(lyrics.time, "sleep", naps.append)
+    return calls, naps
+
+
+def test_a_503_with_retry_after_is_asked_again(monkeypatch):
+    """lrclib.net answers 503, Retry-After: 1, to about a third of searches. One blip is not a miss."""
+    calls, naps = _busy_then(monkeypatch, [503], after=b'{"ok": 1}')
+    assert lyrics._call("https://lrclib.net/api/search?q=x", 5.0) == ({"ok": 1}, True)
+    assert len(calls) == 2 and naps == [1.0]
+
+
+def test_busy_answers_are_asked_again_at_most_twice(monkeypatch):
+    calls, naps = _busy_then(monkeypatch, [503, 429, 503])
+    assert lyrics._call("https://lrclib.net/api/search?q=x", 5.0) == (None, False)
+    assert len(calls) == 3 and len(naps) == 2
+
+
+def test_a_long_retry_after_is_not_waited_for(monkeypatch):
+    calls, naps = _busy_then(monkeypatch, [503], retry_after="120")
+    assert lyrics._call("https://lrclib.net/api/search?q=x", 5.0) == (None, False)
+    assert len(calls) == 1 and naps == []
+
+
+def test_a_404_is_never_asked_again(monkeypatch):
+    calls, naps = _busy_then(monkeypatch, [404])
+    assert lyrics._call("https://lrclib.net/api/get?x=1", 5.0) == (None, True)
+    assert len(calls) == 1 and naps == []
+
+
+def test_a_busy_answer_without_retry_after_waits_a_moment(monkeypatch):
+    calls, naps = _busy_then(monkeypatch, [502], retry_after=None)
+    assert lyrics._call("https://lrclib.net/api/search?q=x", 5.0) == ([], True)
+    assert len(calls) == 2 and naps == [lyrics.BUSY_WAIT_S]
+
+
+
+# ── NetEase, QQ Music and JioSaavn (2026-10-09) ─────────────────────────────
+
+NETEASE_HIT = {"code": 200, "result": {"songs": [
+    {"id": 1, "name": "Lemon", "artists": [{"name": "Sumire"}], "duration": 126000},
+    {"id": 2, "name": "Lemon", "artists": [{"name": "米津玄師"}], "duration": 256000},
+]}}
+NETEASE_WORDS = {"code": 200, "lrc": {"lyric": "[00:00.00] 作词 : 米津玄師\n[00:01.00]夢ならばどれほどよかったでしょう\n"
+                                              "[00:05.00]未だにあなたのことを夢にみる\n"}}
+
+
+def test_netease_is_asked_after_kuwo_and_its_credits_are_left_out(route):
+    calls = route([("music.163.com/api/search", NETEASE_HIT), ("music.163.com/api/song/lyric", NETEASE_WORDS)])
+    got = lyrics.fetch("Lemon", "Kenshi Yonezu", duration=256.0)
+    assert got is not None and got.synced and got.duration == 256.0
+    assert got.lines == [(1.0, "夢ならばどれほどよかったでしょう"), (5.0, "未だにあなたのことを夢にみる")]
+    assert any("song/lyric?id=2" in u for u in calls) and not any("song/lyric?id=1" in u for u in calls)
+    assert all(any(host in u for u in calls) for host in ("kuwo", "163.com"))
+
+
+QQ_HIT = {"code": 0, "data": {"song": {"list": [
+    {"songmid": "003abc", "songname": "Spring Day", "singer": [{"name": "BTS"}], "interval": 274},
+]}}}
+QQ_WORDS = {"retcode": 0, "lyric": "&#91;00&#58;01&#46;00&#93;보고 싶다&#10;&#91;00&#58;04&#46;00&#93;이렇게 말하니까 더 보고 싶다&#10;"}
+
+
+def test_qq_music_is_asked_after_netease_and_its_escaped_words_are_read(route):
+    calls = route([("c.y.qq.com/soso", QQ_HIT), ("c.y.qq.com/lyric", QQ_WORDS)])
+    got = lyrics.fetch("Spring Day", "BTS", duration=274.0)
+    assert got is not None and got.synced
+    assert got.lines == [(1.0, "보고 싶다"), (4.0, "이렇게 말하니까 더 보고 싶다")]
+    assert any("songmid=003abc" in u for u in calls)
+    assert all(any(host in u for u in calls) for host in ("163.com", "qq.com"))
+
+
+def test_qq_music_and_netease_are_sent_their_own_referer(monkeypatch):
+    lyrics._SESSION_CACHE.clear()
+    seen = {}
+
+    def fake(request, timeout=None):
+        seen[request.full_url.split("/")[2]] = request.get_header("Referer")
+        raise HTTPError(request.full_url, 404, "Not Found", None, None)
+
+    monkeypatch.setattr(lyrics, "urlopen", fake)
+    lyrics.fetch("Some Song", "Some Artist", duration=200.0)
+    assert seen["music.163.com"] == "https://music.163.com/"
+    assert seen["c.y.qq.com"] == "https://y.qq.com/"
+    assert seen["lrclib.net"] is None, "lrclib.net is asked plainly, as before"
+
+
+SAAVN_HIT = {"results": [
+    {"id": "aaa", "title": "Tum Hi Ho (From &quot;Aashiqui 2&quot;)", "more_info": {
+        "has_lyrics": "false", "duration": "261", "artistMap": {"primary_artists": [{"name": "Arijit Singh"}]}}},
+    {"id": "bbb", "title": "Tum Hi Ho", "more_info": {
+        "has_lyrics": "true", "duration": "262",
+        "artistMap": {"primary_artists": [{"name": "Mithoon"}, {"name": "Arijit Singh"}]}}},
+]}
+SAAVN_WORDS = {"lyrics": "Lights Go Low Along The Wall<br>Every Window Hums A Tune<br><br>We Count The Beats Tonight"}
+
+
+def test_jiosaavn_is_the_last_place_to_look_and_gives_plain_words(route):
+    calls = route([("__call=search.getResults", SAAVN_HIT), ("__call=lyrics.getLyrics", SAAVN_WORDS)])
+    got = lyrics.fetch("Tum Hi Ho", "Arijit Singh", duration=262.0)
+    assert got is not None and not got.synced and got.duration == 262.0
+    assert [t for _w, t in got.lines] == [
+        "Lights Go Low Along The Wall", "Every Window Hums A Tune", "We Count The Beats Tonight"]
+    assert any("lyrics_id=bbb" in u for u in calls) and not any("lyrics_id=aaa" in u for u in calls)
+    assert "jiosaavn" in calls[-1]
+
+
+def test_jiosaavn_is_not_asked_when_any_words_were_found(route):
+    plain = {"trackName": "Tum Hi Ho", "artistName": "Arijit Singh", "plainLyrics": "a\nb", "duration": 262.0}
+    calls = route([("lrclib.net/api/get", plain), ("__call=search.getResults", SAAVN_HIT),
+                   ("__call=lyrics.getLyrics", SAAVN_WORDS)])
+    got = lyrics.fetch("Tum Hi Ho", "Arijit Singh", duration=262.0)
+    assert got is not None and [t for _w, t in got.lines] == ["a", "b"]
+    assert not any("jiosaavn" in u for u in calls)
+
+
+def test_jiosaavn_words_for_another_recording_are_not_taken(route):
+    calls = route([("__call=search.getResults", SAAVN_HIT), ("__call=lyrics.getLyrics", SAAVN_WORDS)])
+    assert lyrics.fetch("Tum Hi Ho", "Arijit Singh", duration=330.0) is None
+    assert not any("lyrics.getLyrics" in u for u in calls)
+
+
+# ── words that keep time (2026-10-09) ───────────────────────────────────────
+
+def test_word_stamps_are_kept_as_times_for_each_word():
+    rows = lyrics.parse_lrc_marked("[00:12.00]<00:12.00>Lights <00:12.50>go <00:13.10>low")
+    assert rows == [(12.0, "Lights go low", (12.0, 12.5, 13.1))]
+
+
+def test_square_bracket_word_stamps_are_kept_too_and_the_first_words_take_the_line_time():
+    rows = lyrics.parse_lrc_marked("[00:12.00]Lights go [00:12.80]low [00:13.40]tonight")
+    assert rows == [(12.0, "Lights go low tonight", (12.0, 12.0, 12.8, 13.4))]
+
+
+def test_a_line_without_word_stamps_has_no_marks_and_parse_lrc_is_unchanged():
+    assert lyrics.parse_lrc_marked("[00:01.00]plain line") == [(1.0, "plain line", None)]
+    assert lyrics.parse_lrc("[00:12.00]<00:12.00>Lights <00:12.50>go") == [(12.0, "Lights go")]
+
+
+def test_the_offset_moves_the_word_stamps_too():
+    rows = lyrics.parse_lrc_marked("[offset:+500]\n[00:12.00]<00:12.00>a <00:13.00>b")
+    assert rows == [(11.5, "a b", (11.5, 12.5))]
+
+
+def test_lrclib_answers_carry_their_word_marks():
+    found = lyrics._from_payload({"syncedLyrics": "[00:02.00]<00:02.00>one <00:03.00>two\n[00:05.00]three"})
+    assert found.marks == {(2.0, "one two"): (2.0, 3.0)}
+
+
+def test_paced_follows_the_word_stamps():
+    text = "aa bbbbbbbbbbbb cc"                      # the long word sung fast, the short ones slow
+    marks = (10.0, 13.0, 13.5)
+    at = lambda pos: lyrics.paced(text, (pos - 10.0) / 4.0, marks, 10.0, 4.0)  # noqa: E731
+    assert at(10.0) == 0.0
+    assert at(12.9) < 3 / 18, "still on the first word for three seconds"
+    assert at(13.5) >= 15 / 18 - 1e-9, "the long word is through in half a second"
+    assert 3 / 18 < at(13.25) < 15 / 18, "and swept across while it is sung"
+    assert at(14.0) == pytest.approx(1.0)
+
+
+def test_paced_without_stamps_weights_words_by_syllables():
+    text = "a extraordinary"
+    early = lyrics.paced(text, 0.2, None, 0.0, 4.0)
+    assert early > 2 / 15, "a one-syllable word is done in a fraction of the line, not its share of letters"
+    points = [lyrics.paced(text, p / 20, None, 0.0, 4.0) for p in range(21)]
+    assert points[0] == 0.0 and points[-1] == pytest.approx(1.0)
+    assert all(b >= a for a, b in zip(points, points[1:])), "never goes backwards"
+
+
+def test_paced_handles_scripts_without_vowels_and_empty_lines():
+    points = [lyrics.paced("晴れの日 に 会いましょう", p / 10, None, 0.0, 3.0) for p in range(11)]
+    assert points[0] == 0.0 and points[-1] == pytest.approx(1.0)
+    assert all(b >= a for a, b in zip(points, points[1:]))
+    assert lyrics.paced("", 0.4, None, 0.0, 3.0) == 0.4
+    assert lyrics.paced("one two", 0.5, (1.0,), 0.0, 3.0) == lyrics.paced("one two", 0.5, None, 0.0, 3.0), \
+        "marks that do not match the words are ignored"
+
+
+def test_line_progress_uses_the_word_times_for_synced_lyrics_only():
+    pairs = [(10.0, "aa bbbbbbbbbbbb cc"), (14.0, "next")]
+    found = lyrics.Lyrics(pairs, True, 100.0, {(10.0, "aa bbbbbbbbbbbb cc"): (10.0, 13.0, 13.5)})
+    index, raw = lyrics.line_at(pairs, 12.0)
+    assert index == 0 and raw == pytest.approx(0.5)
+    assert lyrics.line_progress(found, pairs, index, raw) < 3 / 18, "the time says: still on the first word"
+    plain = lyrics.Lyrics(pairs, False, 100.0)
+    assert lyrics.line_progress(plain, pairs, index, raw) == raw, "unsynced lyrics are left alone"
+    assert lyrics.line_progress(found, pairs, -1, 0.0) == 0.0
+
+
+
+# ── the catalogues are asked together (2026-10-09) ──────────────────────────
+
+def _slow_route(monkeypatch, table, delay):
+    """A urlopen that answers by address after ``delay`` seconds a call, and 404s for the rest."""
+    import threading
+    import time as _time
+
+    lyrics._SESSION_CACHE.clear()
+    calls, lock = [], threading.Lock()
+
+    def fake(request, timeout=None):
+        with lock:
+            calls.append(request.full_url)
+        for needle, answer, wait in table:
+            if needle in request.full_url:
+                _time.sleep(wait)
+                return _Response(json.dumps(answer).encode())
+        _time.sleep(delay)
+        raise HTTPError(request.full_url, 404, "Not Found", None, None)
+
+    monkeypatch.setattr(lyrics, "urlopen", fake)
+    return calls
+
+
+def test_a_miss_takes_as_long_as_the_slowest_catalogue_not_all_of_them(monkeypatch):
+    import time as _time
+
+    _slow_route(monkeypatch, [], delay=0.3)
+    t0 = _time.monotonic()
+    assert lyrics.fetch("Nothing", "Nobody", duration=200.0) is None
+    spent = _time.monotonic() - t0
+    # lrclib twice and JioSaavn are in line; the four catalogues share one wait. In a row this was 2.1 s.
+    assert spent < 1.75, spent
+
+
+def test_kugou_still_wins_when_netease_answers_first(monkeypatch):
+    kugou_hit = {"candidates": [{"id": "1", "accesskey": "k", "singer": "Blur", "song": "Song 2", "duration": 122000}]}
+    kugou_words = {"content": __import__("base64").b64encode(b"[00:01.00]from kugou\n").decode()}
+    netease = ({"code": 200, "result": {"songs": [{"id": 9, "name": "Song 2", "artists": [{"name": "Blur"}],
+                                                  "duration": 122000}]}},
+               {"code": 200, "lrc": {"lyric": "[00:01.00]from netease\n"}})
+    _slow_route(monkeypatch, [("krcs.kugou.com", kugou_hit, 0.4), ("lyrics.kugou.com", kugou_words, 0.0),
+                              ("music.163.com/api/search", netease[0], 0.0),
+                              ("music.163.com/api/song/lyric", netease[1], 0.0)], delay=0.0)
+    got = lyrics.fetch("Song 2", "Blur", duration=122.0)
+    assert got is not None and got.lines == [(1.0, "from kugou")]
+
+
+def test_a_hung_catalogue_does_not_hold_the_lookup_past_its_budget(monkeypatch):
+    import time as _time
+
+    monkeypatch.setattr(lyrics, "FETCH_BUDGET_S", 1.5)
+    _slow_route(monkeypatch, [("search.kuwo.cn", {"abslist": []}, 5.0)], delay=0.0)
+    t0 = _time.monotonic()
+    lyrics.fetch("Nothing", "Nobody", duration=200.0)
+    assert _time.monotonic() - t0 < 2.5
