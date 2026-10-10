@@ -224,6 +224,9 @@ Desktop only.
 for. The line is swept as it is sung once more, the sung part burning and the rest dim; the word
 being said keeps its underline and the prompt still echoes it.
 
+**The song recorder hears its keys.** `python -m tools.realmusic.record` put its focus on a hidden
+box, so `q`, space and the other keys did nothing; only Ctrl+Q stopped it, and taps were lost. Fixed.
+
 **Lyrics that keep time.** When a lyric file times every word (enhanced LRC), the karaoke sweep and
 Bootleg's burning word now follow those times exactly. When it does not, the sweep shares a line's
 time by syllables, not letters: a short word no longer flashes past and a long one no longer drags.
