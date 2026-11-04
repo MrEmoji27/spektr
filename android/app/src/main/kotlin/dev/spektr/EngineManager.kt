@@ -33,7 +33,6 @@ object EngineManager {
     /** What a fresh install starts on. Kaleidoscope is a half-block mode, so it exercises the background plane on day one. */
     const val DEFAULT_MODE = "Kaleidoscope"
     const val DEFAULT_THEME = "gruvbox"
-    private const val FRAME_MS = 33L
     private const val DEFAULT_BANDS = 16
     private const val DEFAULT_MOTION = "snappy"
 
@@ -42,7 +41,29 @@ object EngineManager {
     private const val KEY_THEME = "theme"
     private const val KEY_OLED = "oled"
     private const val KEY_SENSITIVITY = "sensitivity"
-    private const val KEY_SMOOTH = "smooth"
+    private const val KEY_SMOOTH_MODES = "smooth_modes"
+    private const val KEY_FPS = "fps"
+    private const val KEY_GLOW = "glow"
+
+    /** Frame rates the loop may aim for. The tablet's panel runs at 120 Hz; 30 was the old fixed rate. */
+    val FPS_CHOICES = listOf(30, 60, 90, 120)
+    private const val DEFAULT_FPS = 60
+
+    /** How strong the GPU glow over the picture is. */
+    val GLOW_CHOICES = listOf("off", "soft", "strong")
+    private const val DEFAULT_GLOW = "soft"
+
+    /**
+     * Modes that look right smooth out of the box: the ones that compute a continuous field
+     * (a plate, a plasma, a dither) where more resolution is only a finer picture. Modes that
+     * lay out digits, meters or text for the grid (VFD, Bars, Readout) stay as cells. The
+     * user can flip any mode either way; the choice is kept per mode.
+     */
+    val DEFAULT_SMOOTH = setOf(
+        "Chladni", "Chladni Flow", "Chladni Extreme", "Plasma", "Kaleidoscope",
+        "Dither", "Dither Storm", "Dither Storm Extreme", "Valentine", "Locket",
+        "Locket Beat", "Maelstrom", "Swell",
+    )
     private const val KEY_ROWS = "rows"
     private const val KEY_BANDS = "bands"
     private const val KEY_MOTION = "motion"
@@ -128,8 +149,21 @@ object EngineManager {
      * the mode is run at a higher grid and the field it computed is sent
      * whole, to be blitted and filtered — smooth curves instead of stairs.
      */
-    var smooth by mutableStateOf(false)
+    /** Per mode: which modes draw their field as pixels rather than as glyphs. */
+    var smoothModes: Set<String> by mutableStateOf(DEFAULT_SMOOTH)
         private set
+
+    /** Whether the mode on screen is drawn smooth. Scenes are never cells, so never "smooth". */
+    val smooth: Boolean get() = mode in smoothModes && mode !in scenes
+
+    var fps by mutableStateOf(DEFAULT_FPS)
+        private set
+
+    var glow by mutableStateOf(DEFAULT_GLOW)
+        private set
+
+    /** What Python was last told, so the loop only calls across when it changes. */
+    private var fieldOn = false
 
     /**
      * The scene family: entries the picker offers that are not modes at all.
@@ -187,8 +221,9 @@ object EngineManager {
      * thresholds is hysteresis — without it the scale oscillates every frame
      * around whatever value happens to sit on the boundary.
      */
-    private const val FIELD_MS_HIGH = 14.0
-    private const val FIELD_MS_LOW = 6.0
+    // Shares of one frame at the chosen rate: 14 and 6 ms were these at the old 30 fps.
+    private const val FIELD_SHARE_HIGH = 0.42
+    private const val FIELD_SHARE_LOW = 0.18
     private const val FIELD_SCALE_MAX = 6
     private var fieldScale = 2
     private var renderEma = 0.0
@@ -251,11 +286,12 @@ object EngineManager {
                 bands = e.setBands(store.getInt(KEY_BANDS, DEFAULT_BANDS))
                 motion =
                     e.setMotion(store.getString(KEY_MOTION, null) ?: DEFAULT_MOTION)
-                smooth = store.getBoolean(KEY_SMOOTH, false)
+                smoothModes = store.getStringSet(KEY_SMOOTH_MODES, null)?.toSet() ?: DEFAULT_SMOOTH
+                fps = store.getInt(KEY_FPS, DEFAULT_FPS).takeIf { it in FPS_CHOICES } ?: DEFAULT_FPS
+                glow = store.getString(KEY_GLOW, null)?.takeIf { it in GLOW_CHOICES } ?: DEFAULT_GLOW
                 targetRows = store.getInt(KEY_ROWS, 40).let { r ->
                     if (r in ROW_CHOICES) r else 40
                 }
-                e.setFieldMode(smooth)
                 shuffleScope = store.getString(KEY_SHUFFLE_SCOPE, null)?.takeIf { it in SHUFFLE_SCOPES } ?: "modes"
                 shuffleSeconds = store.getInt(KEY_SHUFFLE_SECONDS, 15).takeIf { it in SHUFFLE_SECONDS } ?: 15
                 shuffle = store.getBoolean(KEY_SHUFFLE, false)
@@ -391,10 +427,11 @@ object EngineManager {
      */
     private fun adaptScale(renderMs: Double, w: Int, h: Int) {
         renderEma = if (renderEma <= 0.0) renderMs else renderEma * 0.9 + renderMs * 0.1
-        if (renderEma > FIELD_MS_HIGH && fieldScale > 1) {
+        val frameMs = 1000.0 / fps
+        if (renderEma > FIELD_SHARE_HIGH * frameMs && fieldScale > 1) {
             fieldScale--
             renderEma = 0.0
-        } else if (renderEma < FIELD_MS_LOW && fieldScale < FIELD_SCALE_MAX) {
+        } else if (renderEma < FIELD_SHARE_LOW * frameMs && fieldScale < FIELD_SCALE_MAX) {
             // Only climb if the next step is actually available on this grid,
             // or a capped scale reads as "still cheap" forever and the counter
             // runs away from what is being drawn.
@@ -415,14 +452,23 @@ object EngineManager {
         prefs?.edit()?.putInt(KEY_ROWS, rows)?.apply()
     }
 
+    /** Smooth on or off for the mode on screen only; kept per mode. */
     fun useSmooth(on: Boolean) {
-        val e = engine ?: return
-        if (on == smooth) return
-        smooth = on
-        scope.launch {
-            e.setFieldMode(on)
-            prefs?.edit()?.putBoolean(KEY_SMOOTH, on)?.apply()
-        }
+        if (mode in scenes) return
+        smoothModes = if (on) smoothModes + mode else smoothModes - mode
+        prefs?.edit()?.putStringSet(KEY_SMOOTH_MODES, smoothModes)?.apply()
+    }
+
+    fun useFps(value: Int) {
+        if (value !in FPS_CHOICES) return
+        fps = value
+        prefs?.edit()?.putInt(KEY_FPS, value)?.apply()
+    }
+
+    fun useGlow(value: String) {
+        if (value !in GLOW_CHOICES) return
+        glow = value
+        prefs?.edit()?.putString(KEY_GLOW, value)?.apply()
     }
 
     fun useSensitivity(value: Float) {
@@ -561,6 +607,13 @@ object EngineManager {
                         // the multiplier to its ceiling and leave it there for
                         // whatever mode is picked next.
                         val isScene = mode in scenes
+                        val want = smooth
+                        if (want != fieldOn) {
+                            e.setFieldMode(want)
+                            fieldOn = want
+                            fieldScale = 2
+                            renderEma = 0.0
+                        }
                         val s = if (smooth && !isScene) capScale(fieldScale, gridW, gridH) else 1
                         val t0 = System.nanoTime()
                         e.render(mode, gridW * s, gridH * s)?.let { lastFrame = it }
@@ -572,7 +625,7 @@ object EngineManager {
                     // never leave the Python side, and on a tablet logcat is
                     // the only way to read them. Once a second, debug builds
                     // only — a release build should not narrate itself.
-                    if (debuggable && ++tick >= 30) {
+                    if (debuggable && ++tick >= fps) {
                         tick = 0
                         runCatching {
                             val s = e.stats()
@@ -594,7 +647,7 @@ object EngineManager {
                 // render + 33 ms — measured on the tablet at 20 ms a render,
                 // that is 53 ms and 19 fps out of a loop asking for 30.
                 val spent = (System.nanoTime() - began) / 1_000_000
-                delay((FRAME_MS - spent).coerceAtLeast(1L))
+                delay((1000L / fps - spent).coerceAtLeast(1L))
             }
         }
     }

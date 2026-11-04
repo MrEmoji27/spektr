@@ -2,6 +2,12 @@ package dev.spektr
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -245,6 +251,11 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                 Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
                 ShuffleChip(palette)
                 Chip("⚙", palette) { sheet = Sheet.Settings }
+                if (EngineManager.mode !in EngineManager.scenes) {
+                    Chip("smooth", palette, emphasis = EngineManager.smooth) {
+                        EngineManager.useSmooth(!EngineManager.smooth)
+                    }
+                }
                 Chip("stop", palette, onClick = onStop)
             }
         }
@@ -665,15 +676,39 @@ private fun SettingsList(palette: Palette) {
         }
 
         SettingRow(
-            "smooth",
-            "Draws the picture instead of the glyphs. A cell is not a pixel — Chladni " +
-                "computes a smooth field and then picks one half-block to stand for each " +
-                "cell. This runs the mode finer and blits what it actually computed. " +
-                "The scenes ignore it — they are not made of cells.",
+            "smooth  ${EngineManager.mode}",
+            "For this mode only, and remembered per mode. Smooth draws the picture the mode " +
+                "computes instead of glyphs: right for Chladni, Plasma and the Dither family, " +
+                "wrong for modes that lay out digits or meters, like VFD. The field modes start " +
+                "smooth, the rest as cells.",
             palette,
         ) {
             Chip(if (EngineManager.smooth) "on" else "off", palette, emphasis = EngineManager.smooth) {
                 EngineManager.useSmooth(!EngineManager.smooth)
+            }
+        }
+
+        SettingRow(
+            "frame rate  ${EngineManager.fps} fps",
+            "How often the picture is drawn. This screen can show 120; higher costs battery.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (f in EngineManager.FPS_CHOICES) {
+                    Chip("$f", palette, emphasis = f == EngineManager.fps) { EngineManager.useFps(f) }
+                }
+            }
+        }
+
+        SettingRow(
+            "glow",
+            "A soft light around everything lit, drawn by the graphics chip, not the engine.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (g in EngineManager.GLOW_CHOICES) {
+                    Chip(g, palette, emphasis = g == EngineManager.glow) { EngineManager.useGlow(g) }
+                }
             }
         }
 
@@ -1024,7 +1059,26 @@ fun GridView(palette: Palette) {
             // recomposition, and re-reading lastFrame there could hand the
             // glyph path a planes == 5 frame whose codes array is empty —
             // which is exactly the crash this once produced.
-            Canvas(Modifier.fillMaxSize()) {
+            val sharp = rememberGraphicsLayer()
+            val halo = rememberGraphicsLayer()
+            val glow = EngineManager.glow
+            val radius = with(density) { (if (glow == "strong") 14.dp else 7.dp).toPx() }
+            val glowOn = glow != "off" && android.os.Build.VERSION.SDK_INT >= 31
+            Canvas(
+                Modifier.fillMaxSize().drawWithContent {
+                    if (!glowOn) {
+                        drawContent()
+                        return@drawWithContent
+                    }
+                    sharp.record { this@drawWithContent.drawContent() }
+                    drawLayer(sharp)
+                    halo.renderEffect = BlurEffect(radius, radius, TileMode.Decal)
+                    halo.blendMode = BlendMode.Screen
+                    halo.alpha = if (glow == "strong") 0.9f else 0.6f
+                    halo.record { drawLayer(sharp) }
+                    drawLayer(halo)
+                }
+            ) {
                 if (frame.isField) {
                     blitter.draw(this, frame, palette)
                     return@Canvas
