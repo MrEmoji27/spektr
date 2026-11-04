@@ -35,6 +35,13 @@ def _swell_state(w: int, fh: int) -> dict:
     return {
         "xs": np.broadcast_to(xs, (fh, w)).copy(),
         "ys": np.broadcast_to(ys, (fh, w)).copy(),
+        "x1": xs[0].astype(np.float64),
+        "y1": ys[:, 0].astype(np.float64),
+        "u": np.empty((fh, 6), dtype=np.float32),
+        "v": np.empty((6, w), dtype=np.float32),
+        "field": np.empty((fh, w), dtype=np.float32),
+        "tmp": np.empty((fh, w), dtype=np.float32),
+        "tmp2": np.empty((fh, w), dtype=np.float32),
         "cx": np.zeros(_SWELL_RIPPLES),
         "cy": np.zeros(_SWELL_RIPPLES),
         "born": np.full(_SWELL_RIPPLES, -1e9),
@@ -59,13 +66,22 @@ def swell(ctx: Ctx):
     bass = ctx.range(0.0, 0.2)
     mid = ctx.range(0.15, 0.7)
 
-    swell_long = (0.16 + bass * 0.28) * np.sin(
-        st["xs"] * 2.1 - st["ys"] * 1.1 + t * 0.9)
-    swell_mid = (0.05 + mid * 0.15) * np.sin(
-        st["xs"] * 4.7 + st["ys"] * 2.9 - t * 1.7 + 1.3)
-    chop = (0.025 + mid * 0.09) * np.sin(
-        st["xs"] * 9.3 - st["ys"] * 5.1 + t * 2.9 + 0.5)
-    field = 0.5 + swell_long + swell_mid + chop
+    # Three travelling waves, sin(a x + b y + c). Each splits into an x part and a y part,
+    # sin(a x) cos(b y + c) + cos(a x) sin(b y + c), so the whole sum is one (fh x 6) by (6 x w)
+    # product: six short rows of sines instead of three full grids of them.
+    x1, y1, u, v = st["x1"], st["y1"], st["u"], st["v"]
+    for i, (amp, a, b, c) in enumerate((
+            (0.16 + bass * 0.28, 2.1, -1.1, t * 0.9),
+            (0.05 + mid * 0.15, 4.7, 2.9, -t * 1.7 + 1.3),
+            (0.025 + mid * 0.09, 9.3, -5.1, t * 2.9 + 0.5))):
+        ax = a * x1
+        by = b * y1 + c
+        v[2 * i] = np.sin(ax)
+        v[2 * i + 1] = np.cos(ax)
+        u[:, 2 * i] = amp * np.cos(by)
+        u[:, 2 * i + 1] = amp * np.sin(by)
+    field = np.matmul(u, v, out=st["field"])
+    field += 0.5
 
     if ctx.onsets:
         hard = float(np.clip(ctx.onset_strength, 0.0, 1.0))
@@ -75,17 +91,27 @@ def swell(ctx: Ctx):
         st["born"][slot] = t
         st["power"][slot] = 0.16 + 0.26 * hard
 
-    alive = (t - st["born"]) < _SWELL_RIPPLE_LIFE
-    if alive.any():
-        age = (t - st["born"])[alive]
-        dx = st["xs"] - st["cx"][alive][:, None, None]
-        dy = st["ys"] - st["cy"][alive][:, None, None]
-        dist = np.sqrt(dx * dx + dy * dy)
-        front = age[:, None, None] * 1.4
-        band = np.exp(-((dist - front) ** 2) / 0.02)
-        ring = np.sin((dist - front) * 14.0)
-        fade = np.exp(-age[:, None, None] * 1.6) * st["power"][alive][:, None, None]
-        field += np.sum(band * ring * fade, axis=0)
+    # Ripples, one at a time into the field, in float32 and in place.
+    a, b = st["tmp"], st["tmp2"]
+    xs, ys = st["xs"], st["ys"]
+    for slot in np.flatnonzero((t - st["born"]) < _SWELL_RIPPLE_LIFE):
+        age = t - float(st["born"][slot])
+        front = np.float32(age * 1.4)
+        np.subtract(xs, np.float32(st["cx"][slot]), out=a)
+        np.multiply(a, a, out=a)
+        np.subtract(ys, np.float32(st["cy"][slot]), out=b)
+        np.multiply(b, b, out=b)
+        a += b
+        np.sqrt(a, out=a)
+        a -= front                                   # distance from the front
+        np.multiply(a, np.float32(14.0), out=b)
+        np.sin(b, out=b)                             # the ring
+        np.multiply(a, a, out=a)
+        a *= np.float32(-1.0 / 0.02)
+        np.exp(a, out=a)                             # the band around the front
+        a *= b
+        a *= np.float32(math.exp(-age * 1.6) * float(st["power"][slot]))
+        field += a
 
     field = _soft(field)
 

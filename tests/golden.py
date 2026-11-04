@@ -260,14 +260,38 @@ def load_golden() -> dict[str, str]:
     return json.loads(GOLDEN.read_text(encoding="utf-8"))
 
 
+def _update_some(names: list[str]) -> int:
+    """Re-record a few modes, twice to prove them deterministic, and keep every other record."""
+    modes = {m.name: m for m in builtin_modes()}
+    missing = [n for n in names if n not in modes]
+    if missing:
+        print("no such mode:", ", ".join(missing))
+        return 1
+    out = load_golden()
+    for name in names:
+        for case in CASES:
+            first, second = measure(modes[name], case), measure(modes[name], case)
+            if first[0] != second[0]:
+                print("not deterministic:", key(name, case))
+                return 1
+            out[key(name, case)] = [first[0], first[1]]
+    GOLDEN.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"re-recorded {len(names)} mode(s): {', '.join(names)}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--update", action="store_true",
                         help="rewrite tests/golden/modes.json from the current code")
+    parser.add_argument("--mode", action="append", default=[],
+                        help="with --update: re-record only this mode (repeatable); the rest stay")
     args = parser.parse_args()
     if not args.update:
         parser.print_help()
         return 0
+    if args.mode:
+        return _update_some(args.mode)
     first, second = run_all(), run_all()
     unstable = sorted(k for k in first if k != PLATFORM_KEY
                       and first[k][0] != second[k][0])
