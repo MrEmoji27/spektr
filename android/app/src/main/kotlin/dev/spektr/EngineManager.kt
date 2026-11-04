@@ -555,6 +555,21 @@ object EngineManager {
         }
     }
 
+    /** The modes that draw the song's words, and so need [NowPlaying]. */
+    val LYRIC_MODES = setOf("Lyrics", "Lyric Line", "Bootleg", "TTY")
+
+    /** What the lyric lookup is doing, polled while a lyric mode is on screen. */
+    var lyricsState by mutableStateOf("waiting")
+        private set
+
+    fun setTrack(title: String, artist: String, duration: Double, position: Double, playing: Boolean, age: Double) {
+        val e = engine ?: return
+        scope.launch {
+            runCatching { e.setTrack(title, artist, duration, position, playing, age) }
+                .onFailure { Log.w("spektr", "set_track failed", it) }
+        }
+    }
+
     /** Step to the next or previous mode in the offered list, wrapping. */
     fun cycleMode(step: Int) {
         val e = engine ?: return
@@ -596,6 +611,7 @@ object EngineManager {
         if (renderJob?.isActive == true) return
         renderJob = scope.launch {
             var tick = 0
+            var lyricTick = 0
             while (isActive) {
                 val began = System.nanoTime()
                 val e = engine
@@ -625,6 +641,9 @@ object EngineManager {
                     // never leave the Python side, and on a tablet logcat is
                     // the only way to read them. Once a second, debug builds
                     // only — a release build should not narrate itself.
+                    if (mode in LYRIC_MODES && ++lyricTick % 30 == 0) {
+                        runCatching { e.lyricsState() }.onSuccess { lyricsState = it }
+                    }
                     if (debuggable && ++tick >= fps) {
                         tick = 0
                         runCatching {

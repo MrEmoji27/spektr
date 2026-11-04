@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         EngineManager.start(applicationContext)
+        NowPlaying.refresh(applicationContext)
         setContent {
             SpektrScreen(
                 onStartCapture = ::onStartCaptureClicked,
@@ -53,7 +54,27 @@ class MainActivity : ComponentActivity() {
     // whenever this window is up — and only then, unless capture is running.
     override fun onResume() {
         super.onResume()
+        NowPlaying.refresh(applicationContext)
+        debugPick(intent)
         EngineManager.setUiVisible(true)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
+    /**
+     * Debug builds only: `adb shell am start -n dev.spektr.debug/dev.spektr.MainActivity --es mode Chladni
+     * --ei fps 120` picks a mode or a rate without touching the screen, so it can be measured from a desk.
+     */
+    private fun debugPick(intent: android.content.Intent?) {
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!debuggable || intent == null) return
+        intent.getStringExtra("mode")?.let { EngineManager.selectMode(it) }
+        intent.getIntExtra("fps", 0).takeIf { it > 0 }?.let { EngineManager.useFps(it) }
+        intent.removeExtra("mode")
+        intent.removeExtra("fps")
     }
 
     override fun onPause() {

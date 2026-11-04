@@ -111,6 +111,14 @@ class PyEngine private constructor(
     fun setOled(on: Boolean): Palette? =
         toPalette(engine.callAttr("set_oled", on).asList(), "oled")
 
+    /** What the tablet is playing, for the lyric modes. `age`: seconds since the position was read. */
+    fun setTrack(title: String, artist: String, duration: Double, position: Double, playing: Boolean, age: Double) {
+        engine.callAttr("set_track", title, artist, duration, position, playing, age)
+    }
+
+    /** `waiting`, `searching`, `ready` or `none`. */
+    fun lyricsState(): String = engine.callAttr("lyrics_state").toString()
+
     /** Draw the field rather than glyphs — see [EngineManager.smooth]. */
     fun setFieldMode(on: Boolean) {
         engine.callAttr("set_field_mode", on)

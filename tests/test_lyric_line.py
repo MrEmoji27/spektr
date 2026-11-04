@@ -61,7 +61,7 @@ def test_registered_next_to_lyrics_and_desktop_only():
 
     names = [m.name for m in modes.MODES]
     assert names.index("Lyric Line") == names.index("Lyrics") + 1
-    assert "Lyric Line" in modes.DESKTOP_ONLY
+    assert "Lyric Line" not in modes.DESKTOP_ONLY
     assert get_mode("Lyric Line").group == "lyric"
 
 

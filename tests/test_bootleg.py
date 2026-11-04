@@ -45,10 +45,10 @@ def art_rows(picture: str) -> list[str]:
     return [r for r in inner if r.strip() and ">>" not in r and "@netwatch" not in r and "━" not in r]
 
 
-def test_registered_after_lyric_line_and_desktop_only():
+def test_registered_after_lyric_line_and_on_android_too():
     names = [m.name for m in M.MODES]
     assert names.index("Bootleg") == names.index("Lyric Line") + 1
-    assert "Bootleg" in M.DESKTOP_ONLY
+    assert "Bootleg" not in M.DESKTOP_ONLY, "the lyric modes run on Android since 2026-11-04"
     assert "Bootleg" in M.LYRIC_MODES
     assert MODE.group == "lyric"
 

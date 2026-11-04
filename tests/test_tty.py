@@ -42,7 +42,7 @@ def bright(out, floor=0.95):
 def test_registered_after_bootleg_and_desktop_only():
     names = [m.name for m in M.MODES]
     assert names.index("TTY") == names.index("Bootleg") + 1
-    assert "TTY" in M.DESKTOP_ONLY and "TTY" in M.LYRIC_MODES
+    assert "TTY" not in M.DESKTOP_ONLY and "TTY" in M.LYRIC_MODES
     assert MODE.group == "lyric"
 
 

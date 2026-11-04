@@ -30,25 +30,38 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 70 of the engine's 91 modes, and the theme
+dialog first. The mode picker offers 74 of the engine's 91 modes, and the theme
 picker contains all 55 themes. The twelve `(o)` mode variants are not offered:
-they use Unicode 16 octants, which no Android font currently provides. They
-remain available by name to the underlying engine, but the picker does not list
-them because they would render as missing glyphs.
+they use Unicode 16 octants, which no Android font currently provides. Tetris,
+Tetris Wide, Band, JP Stack and JP LED Wall stay on the desktop.
 
-The settings sheet contains four display controls. **True black** changes the
-background to `#000000` and fades the bottom of the ramp into it, which lets an
-OLED pixel switch off. **Smooth** draws the mode's field as a picture instead of
-typesetting its glyphs. **Detail** chooses how many rows of cells fit on the
-screen, which is the main control over how coarse a cell-based mode looks.
-**Sensitivity** applies the same analyser trim as the desktop build.
+Modes and themes open in a panel on the right, grouped by family. Picking one
+keeps the panel open, so you judge it live behind the panel. It closes on the
+close chip, the back gesture or a tap on the picture, never on a scroll.
 
-The normal renderer draws a grid of cells using the mode's Unicode codepoints
-and the theme's colour ramp. Smooth mode removes the terminal-cell constraint
-and blits the field as a bitmap, so continuous shapes such as Chladni lines can
-be drawn as curves rather than staircases. Rendering is paced at about 30 fps
-by design: the screen is watched from a distance and every frame crosses the
-Python/Kotlin boundary.
+**The lyric modes** (Lyrics, Lyric Line, Bootleg, TTY) run here too. They need
+to know what is playing, and Android only tells apps with notification access.
+Switch it on once (the app shows a button when a lyric mode is picked, and
+settings has a "song titles" row). spektr reads the title, artist, length and
+position from the player's media session and reads no notifications. The words
+are looked up online, the same sources as the desktop, on a thread of their own.
+
+The settings panel: **shuffle** (modes, themes or both, every 8 to 60 seconds);
+**song titles**; **true black** (background `#000000`, the ramp's floor fades into
+it, an OLED pixel switches off); **smooth**; **frame rate**; **glow**; **detail**
+(how many rows of cells fit on the screen); **bars**, **motion** and
+**sensitivity**, as on the desktop.
+
+**Smooth** draws the field a mode computes as a picture instead of typesetting
+its glyphs. It is right for modes that are maths, like Chladni, Plasma and the
+Dither family, where more resolution only means a finer picture. It is wrong for
+modes that lay out digits or meters for the grid, like VFD. So it is kept per
+mode: the field modes start smooth, the rest as cells, and the smooth chip in
+the top bar flips the mode on screen.
+
+**Frame rate** is 60 by default, up to 120, which is what the tablet's panel
+shows. **Glow** is drawn by the graphics chip: the frame is recorded once, then
+drawn again blurred and screen-blended on top. It costs the engine nothing.
 
 The home screen also has a `what's new` view backed by the repository's
 `CHANGELOG.md`, so the changelog shown in the app is the same one shipped with

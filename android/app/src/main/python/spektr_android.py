@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import math
 import struct
+import threading
 import time
 
 import numpy as np
 
 from spektr_audio.analysis import N_BANDS, Analyser
 from spektr_audio.capture import RingBuffer
-from spektr_audio.modes import MODES, Ctx, android_offered
+from spektr_audio import lyrics as _lyrics
+from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered
+from spektr_audio.platform.nowplaying import Track
 from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
     GLIDE_PUNCH_S,
@@ -64,6 +67,89 @@ def _clamp_bars(n: int) -> int:
     return 0 if n <= 0 else max(8, min(64, n))
 
 
+class _Words:
+    """The song the tablet is playing and its words: the desktop app's lyrics plumbing, without Textual.
+
+    Kotlin reads the media session and calls :meth:`set_track`; the lookup runs on a thread of its
+    own, so a slow server never costs a frame; :meth:`view` is what a lyric mode draws, built
+    exactly as the desktop's ``_lyrics_words``."""
+
+    def __init__(self) -> None:
+        self.clock = _lyrics.LyricsClock()
+        self.song: Track | None = None
+        self.key: tuple[str, str] | None = None
+        self.state = "waiting"
+        self.found = None
+        self._rows = None
+
+    def set_track(self, title: str, artist: str, duration: float, position: float, playing: bool,
+                  age: float) -> None:
+        title, artist = (title or "").strip(), (artist or "").strip()
+        if not title:
+            self.song, self.key, self.found, self.state = None, None, None, "waiting"
+            return
+        at = time.monotonic() - max(0.0, float(age))
+        pos = float(position) if position is not None and position >= 0 else None
+        song = Track(title, artist, pos, float(duration) if duration and duration > 0 else None,
+                     bool(playing), at)
+        self.song = song
+        key = (song.artist, song.title)
+        if key != self.key:
+            self.key, self.found, self.state = key, None, "searching"
+            self.clock.start(0.0)
+            threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
+        if pos is not None:
+            self.clock.sync(pos, bool(playing), when=at)
+
+    def _fetch(self, song: Track) -> None:
+        try:
+            got = _lyrics.fetch(song.title, song.artist, duration=float(song.duration or 0.0))
+        except Exception:  # noqa: BLE001 — fetch never raises, but a thread must not die loudly
+            got = None
+        if (song.artist, song.title) != self.key:
+            return
+        self.found = got
+        self.state = "ready" if got is not None else "none"
+
+    def _lines(self, found, span: float):
+        key = (id(found), span)
+        if self._rows is not None and self._rows[0] == key:
+            return self._rows[1]
+        words = tuple(line for _when, line in found.lines)
+        if found.synced:
+            times = tuple(when for when, _line in found.lines)
+        else:
+            step = span / len(words) if span else _lyrics.UNSYNCED_STEP_S
+            times = tuple(i * step for i in range(len(words)))
+        rows = (words, times, list(zip(times, words)))
+        self._rows = (key, rows)
+        return rows
+
+    def view(self, dt: float, silent: bool):
+        self.clock.tick(dt, silent)
+        song = self.song
+        track = str(song) if song is not None else None
+        found = self.found
+        if self.state != "ready" or found is None:
+            return _lyrics.LyricsView(self.state, track)
+        clock = self.clock
+        position = clock.position
+        span = song.duration if song is not None and song.duration else 0.0
+        words, times, pairs = self._lines(found, span)
+        index, progress = _lyrics.line_at(pairs, position)
+        progress = _lyrics.line_progress(found, pairs, index, progress)
+        return _lyrics.LyricsView(
+            "ready", track,
+            words[index - 1] if index > 0 else "",
+            words[index] if index >= 0 else "",
+            words[index + 1] if 0 <= index + 1 < len(words) else "",
+            progress, found.synced, words, position, index, times,
+            song.duration if song is not None else None,
+            False if clock.paused else (True if clock.synced else None),
+            clock.synced,
+        )
+
+
 class Engine:
     """One per app."""
 
@@ -102,6 +188,7 @@ class Engine:
         self._stats_render_max = 0.0
 
         self._last_push = self._t0
+        self._words = _Words()
 
         self._motion = "snappy"
         params = PROFILES[self._motion]
@@ -232,6 +319,15 @@ class Engine:
         """The modes the picker offers — everything except the hidden ones."""
         return [*SCENES, *(m.name for m in android_offered())]
 
+    def set_track(self, title: str, artist: str, duration: float, position: float, playing: bool,
+                  age: float) -> None:
+        """What the tablet is playing: from the media session, ``age`` seconds after the position was read."""
+        self._words.set_track(title, artist, duration, position, playing, age)
+
+    def lyrics_state(self) -> str:
+        """``waiting``, ``searching``, ``ready`` or ``none``, for the app to say why there are no words."""
+        return self._words.state
+
     def mode_groups(self) -> list[str]:
         """The family of each name in [mode_names], in the same order, for the picker's sections."""
         return [*("scenes" for _ in SCENES), *(m.group for m in android_offered())]
@@ -358,6 +454,7 @@ class Engine:
             drums=f.drums, chroma=f.chroma,
             bar_phase=f.bar_phase, beat_in_bar=f.beat_in_bar, bar_confidence=f.bar_confidence,
             key=f.key, key_confidence=f.key_confidence, key_uncertain=f.key_uncertain,
+            lyric=self._words.view(dt, bool(f.silent)) if name in LYRIC_MODES else None,
         )
 
         out = mode.fn(ctx)

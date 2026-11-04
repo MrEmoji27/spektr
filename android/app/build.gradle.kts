@@ -147,6 +147,13 @@ chaquopy {
         // the probe has always worked.
         System.getenv("SPEKTR_BUILD_PYTHON")?.takeIf { it.isNotBlank() }
             ?.let { buildPython(it) }
+        // Boot types out spektr's own source, read from files beside its modules. By default
+        // Chaquopy ships only bytecode in a zip, so Boot found nothing and fell back to
+        // docstrings. Keep the .py files and unpack the package to real files instead.
+        pyc {
+            src = false
+        }
+        extractPackages("spektr_audio")
         pip {
             install("numpy")
             install("rich")

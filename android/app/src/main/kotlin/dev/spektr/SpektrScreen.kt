@@ -206,6 +206,7 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
                 Chip("⚙", palette) { sheet = Sheet.Settings }
             }
             Chip("start capture", palette, emphasis = true, onClick = onStart)
+            LyricAccessHint(palette)
         }
         Column(
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
@@ -259,6 +260,8 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                 Chip("stop", palette, onClick = onStop)
             }
         }
+        // Always shown, chrome or not: without access a lyric mode can only say "no song".
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { LyricAccessHint(palette) }
     }
     Pickers(engine, palette, sheet) { sheet = it }
 }
@@ -284,6 +287,16 @@ private fun Chip(label: String, palette: Palette, emphasis: Boolean = false, onC
             .border(1.dp, fg.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp),
     )
+}
+
+/** For a lyric mode without notification access: why there is no song, and the button that fixes it. */
+@Composable
+private fun LyricAccessHint(palette: Palette) {
+    if (EngineManager.mode !in EngineManager.LYRIC_MODES || NowPlaying.granted) return
+    val context = LocalContext.current
+    Chip("lyrics need the song title: allow notification access", palette, emphasis = true) {
+        NowPlaying.openSettings(context)
+    }
 }
 
 @Composable
@@ -366,7 +379,7 @@ private val GROUP_TITLES = mapOf(
     "scenes" to "scenes", "spectrum" to "spectrum", "stereo" to "stereo",
     "scope" to "scope & wave", "particles" to "particles", "wild" to "wild",
     "fields" to "fields", "lofi" to "lo-fi", "terrain" to "terrain", "cosmos" to "cosmos",
-    "jp" to "japan", "off" to "off",
+    "jp" to "japan", "lyric" to "lyrics", "off" to "off",
 )
 
 /** Every mode in tiles, one section per family, opened at the family of the mode in use. */
@@ -620,6 +633,22 @@ private fun ChangelogLine(raw: String, fg: Color) {
 private fun SettingsList(palette: Palette) {
     val fg = Color(palette.fg)
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+        val context = LocalContext.current
+        SettingRow(
+            "song titles",
+            "The lyric modes need to know what is playing. Android only tells apps with " +
+                "notification access; spektr uses it to read the song's title, artist and position " +
+                "from the player, and reads no notifications. " +
+                (NowPlaying.label?.let { "Playing: $it." } ?: "Nothing playing right now."),
+            palette,
+        ) {
+            if (NowPlaying.granted) {
+                Chip("allowed", palette, emphasis = true) { NowPlaying.openSettings(context) }
+            } else {
+                Chip("allow", palette) { NowPlaying.openSettings(context) }
+            }
+        }
+
         SettingRow(
             "shuffle",
             "Changes the mode, the theme or both on its own, every few seconds. Picking " +
