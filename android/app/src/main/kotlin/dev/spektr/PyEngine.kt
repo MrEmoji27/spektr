@@ -55,6 +55,8 @@ class PyEngine private constructor(
      * on the Python side and not two that can disagree.
      */
     val scenes: Set<String>,
+    /** The family each mode belongs to, for the picker's sections. */
+    val groups: Map<String, String>,
 ) {
     /** Interleaved float32 little-endian stereo PCM — `AudioRecord`'s ENCODING_PCM_FLOAT. */
     fun push(pcm: ByteArray) {
@@ -164,6 +166,8 @@ class PyEngine private constructor(
             val modes = engine.callAttr("mode_names").asList().map { it.toString() }
             val themes = engine.callAttr("theme_names").asList().map { it.toString() }
             val scenes = engine.callAttr("scene_names").asList().map { it.toString() }.toSet()
+            val families = engine.callAttr("mode_groups").asList().map { it.toString() }
+            val groups = modes.zip(families).toMap()
             require(modes.isNotEmpty()) { "the engine offers no modes" }
             require(themes.isNotEmpty()) { "the engine offers no themes" }
 
@@ -171,7 +175,7 @@ class PyEngine private constructor(
                 TAG,
                 "engine up: ${modes.size} modes (${scenes.size} scenes), ${themes.size} themes",
             )
-            return PyEngine(engine, modes, themes, scenes)
+            return PyEngine(engine, modes, themes, scenes, groups)
         }
 
         fun hexToArgb(hex: String): Int {

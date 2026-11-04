@@ -1,6 +1,15 @@
 package dev.spektr
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,16 +28,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -191,6 +196,7 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
                 Chip(EngineManager.mode, palette) { sheet = Sheet.Mode }
                 Chip("›", palette) { EngineManager.cycleMode(1) }
                 Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
+                ShuffleChip(palette)
                 Chip("⚙", palette) { sheet = Sheet.Settings }
             }
             Chip("start capture", palette, emphasis = true, onClick = onStart)
@@ -237,6 +243,7 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                 Chip(EngineManager.mode, palette) { sheet = Sheet.Mode }
                 Chip("›", palette) { EngineManager.cycleMode(1) }
                 Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
+                ShuffleChip(palette)
                 Chip("⚙", palette) { sheet = Sheet.Settings }
                 Chip("stop", palette, onClick = onStop)
             }
@@ -268,34 +275,201 @@ private fun Chip(label: String, palette: Palette, emphasis: Boolean = false, onC
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShuffleChip(palette: Palette) {
+    val on = EngineManager.shuffle
+    Chip(if (on) "shuffle on" else "shuffle", palette, emphasis = on) { EngineManager.useShuffle(!on) }
+}
+
+/**
+ * A panel on the right, not a bottom sheet.
+ *
+ * A bottom sheet reads a fling on its list as a swipe down, so scrolling the mode list closed it.
+ * This one closes only on purpose: the close chip, the back gesture, or a tap on the picture
+ * beside it. Picking keeps it open, so the mode or theme can be judged live behind it.
+ */
 @Composable
 private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (Sheet) -> Unit) {
     if (sheet == Sheet.None) return
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     LaunchedEffect(sheet) {
         if (sheet == Sheet.Theme) EngineManager.loadSwatches()
     }
+    BackHandler { onSheet(Sheet.None) }
+    val fg = Color(palette.fg)
+    val bg = Color(palette.bg)
+    val quiet = remember { MutableInteractionSource() }
+    val swallow = remember { MutableInteractionSource() }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth > 700.dp
+        val panelWidth = if (wide) (maxWidth * 0.42f).coerceIn(420.dp, 680.dp) else maxWidth
+        Box(
+            Modifier.fillMaxSize()
+                .background(Color.Black.copy(alpha = if (wide) 0.2f else 0.55f))
+                .clickable(interactionSource = quiet, indication = null) { onSheet(Sheet.None) }
+        )
+        Column(
+            Modifier.align(Alignment.CenterEnd)
+                .width(panelWidth)
+                .fillMaxHeight()
+                .background(bg.copy(alpha = 0.97f))
+                .border(1.dp, fg.copy(alpha = 0.2f))
+                // Taps on the panel itself must not fall through to the scrim and close it.
+                .clickable(interactionSource = swallow, indication = null) {}
+                .padding(top = 12.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val title = when (sheet) {
+                    Sheet.Mode -> "modes"
+                    Sheet.Theme -> "themes"
+                    Sheet.Settings -> "settings"
+                    Sheet.Changelog -> "what's new"
+                    Sheet.None -> ""
+                }
+                Text(
+                    title, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                Chip("✕", palette) { onSheet(Sheet.None) }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (sheet) {
+                    Sheet.Mode -> ModeGrid(engine, palette) { EngineManager.selectMode(it) }
+                    Sheet.Theme -> ThemeGrid(engine.themes, EngineManager.swatches, palette) {
+                        EngineManager.selectTheme(it)
+                    }
+                    Sheet.Settings -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                        SettingsList(palette)
+                    }
+                    Sheet.Changelog -> ChangelogList(palette)
+                    Sheet.None -> Unit
+                }
+            }
+        }
+    }
+}
 
-    ModalBottomSheet(
-        onDismissRequest = { onSheet(Sheet.None) },
-        sheetState = state,
-        containerColor = Color(palette.bg),
-        contentColor = Color(palette.fg),
+private val GROUP_TITLES = mapOf(
+    "scenes" to "scenes", "spectrum" to "spectrum", "stereo" to "stereo",
+    "scope" to "scope & wave", "particles" to "particles", "wild" to "wild",
+    "fields" to "fields", "lofi" to "lo-fi", "terrain" to "terrain", "cosmos" to "cosmos",
+    "jp" to "japan", "off" to "off",
+)
+
+/** Every mode in tiles, one section per family, opened at the family of the mode in use. */
+@Composable
+private fun ModeGrid(engine: PyEngine, palette: Palette, onPick: (String) -> Unit) {
+    val current = EngineManager.mode
+    val sections = remember(engine) {
+        engine.modes.groupBy { engine.groups[it] ?: "other" }.toList()
+    }
+    // The flattened index of the current mode's section title: one title per section, then its tiles.
+    val start = remember(engine) {
+        var at = 0
+        for ((_, names) in sections) {
+            if (current in names) break
+            at += 1 + names.size
+        }
+        at
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(160.dp),
+        state = rememberLazyGridState(initialFirstVisibleItemIndex = start),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        when (sheet) {
-            Sheet.Mode -> ModeList(engine.modes, palette) {
-                EngineManager.selectMode(it)
-                onSheet(Sheet.None)
+        for ((group, names) in sections) {
+            item(key = "group:$group", span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle(GROUP_TITLES[group] ?: group, names.size, palette)
             }
-            Sheet.Theme -> ThemeList(engine.themes, EngineManager.swatches, palette) {
-                EngineManager.selectTheme(it)
-                onSheet(Sheet.None)
+            items(names.size, key = { names[it] }) { k ->
+                val name = names[k]
+                Tile(name, name == current, palette) { onPick(name) }
             }
-            Sheet.Settings -> SettingsList(palette)
-            Sheet.Changelog -> ChangelogList(palette)
-            Sheet.None -> Unit
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun ThemeGrid(
+    themes: List<String>,
+    swatches: List<ThemeSwatch>,
+    palette: Palette,
+    onPick: (String) -> Unit,
+) {
+    val current = EngineManager.theme
+    val byName = remember(swatches) { swatches.associateBy { it.name } }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(190.dp),
+        state = rememberLazyGridState(
+            initialFirstVisibleItemIndex = themes.indexOf(current).coerceAtLeast(0),
+        ),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(themes.size, key = { themes[it] }) { k ->
+            val name = themes[k]
+            Tile(name, name == current, palette, swatch = byName[name]) { onPick(name) }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+@Composable
+private fun SectionTitle(title: String, count: Int, palette: Palette) {
+    val fg = Color(palette.fg)
+    Row(
+        Modifier.fillMaxWidth().padding(start = 6.dp, top = 14.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title.uppercase(), color = fg.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("  $count", color = fg.copy(alpha = 0.45f), fontSize = 13.sp)
+    }
+}
+
+/** One choice: a big target, filled when it is the one in use. */
+@Composable
+private fun Tile(
+    label: String,
+    selected: Boolean,
+    palette: Palette,
+    swatch: ThemeSwatch? = null,
+    onClick: () -> Unit,
+) {
+    val fg = Color(palette.fg)
+    val bg = Color(palette.bg)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(if (selected) fg else fg.copy(alpha = 0.07f), RoundedCornerShape(8.dp))
+            .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.22f), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            label,
+            color = if (selected) bg else fg,
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            maxLines = 2,
+        )
+        if (swatch != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color(swatch.bg), RoundedCornerShape(4.dp))
+                    .padding(3.dp)
+            ) {
+                for (c in swatch.colors) {
+                    Box(Modifier.weight(1f).height(18.dp).background(Color(c)))
+                }
+            }
         }
     }
 }
@@ -436,6 +610,33 @@ private fun SettingsList(palette: Palette) {
     val fg = Color(palette.fg)
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         SettingRow(
+            "shuffle",
+            "Changes the mode, the theme or both on its own, every few seconds. Picking " +
+                "something yourself starts the clock again.",
+            palette,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chip(if (EngineManager.shuffle) "on" else "off", palette, emphasis = EngineManager.shuffle) {
+                        EngineManager.useShuffle(!EngineManager.shuffle)
+                    }
+                    for (sc in EngineManager.SHUFFLE_SCOPES) {
+                        Chip(sc, palette, emphasis = sc == EngineManager.shuffleScope) {
+                            EngineManager.useShuffleScope(sc)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (sec in EngineManager.SHUFFLE_SECONDS) {
+                        Chip("${sec}s", palette, emphasis = sec == EngineManager.shuffleSeconds) {
+                            EngineManager.useShuffleSeconds(sec)
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingRow(
             "true black",
             "Paints the background #000000 and fades the ramp's floor into it. " +
                 "An OLED pixel showing black is switched off, so on this panel that is " +
@@ -566,89 +767,6 @@ private fun SettingRow(
     }
 }
 
-/**
- * Opens on the current entry rather than at the top.
- *
- * Fifty-odd rows means the one you are on is usually off screen, and a picker
- * that makes you hunt for where you already are is a picker you stop using.
- */
-@Composable
-private fun rememberListAt(index: Int) =
-    rememberLazyListState(initialFirstVisibleItemIndex = (index - 3).coerceAtLeast(0))
-
-@Composable
-private fun ModeList(modes: List<String>, palette: Palette, onPick: (String) -> Unit) {
-    val current = EngineManager.mode
-    LazyColumn(
-        state = rememberListAt(modes.indexOf(current)),
-        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
-    ) {
-        items(modes, key = { it }) { name ->
-            PickerRow(name, name == current, palette) { onPick(name) }
-        }
-    }
-}
-
-@Composable
-private fun ThemeList(
-    themes: List<String>,
-    swatches: List<ThemeSwatch>,
-    palette: Palette,
-    onPick: (String) -> Unit,
-) {
-    val current = EngineManager.theme
-    val byName = remember(swatches) { swatches.associateBy { it.name } }
-    LazyColumn(
-        state = rememberListAt(themes.indexOf(current)),
-        modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
-    ) {
-        items(themes, key = { it }) { name ->
-            PickerRow(name, name == current, palette, swatch = byName[name]) { onPick(name) }
-        }
-    }
-}
-
-@Composable
-private fun PickerRow(
-    label: String,
-    selected: Boolean,
-    palette: Palette,
-    swatch: ThemeSwatch? = null,
-    onClick: () -> Unit,
-) {
-    val fg = Color(palette.fg)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            // Selection is a background wash, not a checkmark: the row has to
-            // be findable while scrolling past at arm's length.
-            .background(if (selected) fg.copy(alpha = 0.14f) else Color.Transparent)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text(
-            label,
-            color = fg,
-            fontSize = 16.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.weight(1f),
-        )
-        if (swatch != null) {
-            Row(
-                Modifier
-                    .background(Color(swatch.bg), RoundedCornerShape(4.dp))
-                    .border(1.dp, fg.copy(alpha = 0.25f), RoundedCornerShape(4.dp))
-                    .padding(3.dp)
-            ) {
-                for (c in swatch.colors) {
-                    Box(Modifier.size(width = 16.dp, height = 20.dp).background(Color(c)))
-                }
-            }
-        }
-    }
-}
 
 /**
  * Cell geometry: how wide/tall one grid cell is, and how far the glyph has to

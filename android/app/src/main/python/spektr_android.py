@@ -13,6 +13,7 @@ from spektr_audio.capture import RingBuffer
 from spektr_audio.modes import MODES, Ctx, android_offered
 from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
+    GLIDE_PUNCH_S,
     PROFILES,
     Peaks,
     Spring,
@@ -114,6 +115,9 @@ class Engine:
         self._stereo_r_blend = Trace(tau=GLIDE_BLEND_TAU)
         self._last_seq = -1
         self._last_onset_seq = 0
+        self._last_accent_seq = 0
+        self._glide_accent_seq = 0
+        self._punch_until = 0.0
 
     def stats(self) -> list[float]:
         """Counters since the last call, for the debug build's log line."""
@@ -228,6 +232,10 @@ class Engine:
         """The modes the picker offers — everything except the hidden ones."""
         return [*SCENES, *(m.name for m in android_offered())]
 
+    def mode_groups(self) -> list[str]:
+        """The family of each name in [mode_names], in the same order, for the picker's sections."""
+        return [*("scenes" for _ in SCENES), *(m.group for m in android_offered())]
+
     def scene_names(self) -> list[str]:
         """The subset of [mode_names] the GLES view draws, for Kotlin's switch."""
         return list(SCENES)
@@ -278,23 +286,38 @@ class Engine:
             self._stereo_r = Spring(n, **params)
             self._state = {}
 
+        # The same smoothing as the desktop widget's _tick, glide's punch on an accent included.
+        punch = {}
         if self._motion == "glide":
-            bands_t = spread(self._band_blend.step(f.bands, dt))
-            bands_l_t = spread(self._stereo_l_blend.step(f.bands_l, dt))
-            bands_r_t = spread(self._stereo_r_blend.step(f.bands_r, dt))
+            if f.accent_seq != self._glide_accent_seq:
+                self._glide_accent_seq = f.accent_seq
+                self._punch_until = now + GLIDE_PUNCH_S
+            blended = (
+                self._band_blend.step(f.bands, dt),
+                self._stereo_l_blend.step(f.bands_l, dt),
+                self._stereo_r_blend.step(f.bands_r, dt),
+            )
+            if now < self._punch_until:
+                blended = tuple(np.maximum(b, raw) for b, raw in zip(blended, (f.bands, f.bands_l, f.bands_r)))
+                fast = PROFILES["snappy"]
+                punch = {"attack": fast["attack"], "attack_zeta": fast["attack_zeta"]}
+            bands_t, bands_l_t, bands_r_t = (spread(b) for b in blended)
         else:
             bands_t, bands_l_t, bands_r_t = f.bands, f.bands_l, f.bands_r
 
-        self._spring.step(bands_t, dt)
+        self._spring.step(bands_t, dt, **punch)
         self._peaks.step(self._spring.x, dt)
-        self._stereo_l.step(bands_l_t, dt)
-        self._stereo_r.step(bands_r_t, dt)
+        self._stereo_l.step(bands_l_t, dt, **punch)
+        self._stereo_r.step(bands_r_t, dt, **punch)
         if f.seq != self._last_seq:
             self._trace.step(f.wave, dt)
             self._last_seq = f.seq
 
         onsets = max(0, f.onset_seq - self._last_onset_seq)
         self._last_onset_seq = f.onset_seq
+        # Modes hear accents, as on the desktop; the GLES scenes keep the raw onsets.
+        accents = max(0, f.accent_seq - self._last_accent_seq)
+        self._last_accent_seq = f.accent_seq
 
         energy = float(self._spring.x.mean())
         self._stats_frames += 1
@@ -329,9 +352,12 @@ class Engine:
             energy=energy, silent=f.silent,
             palette=self._palette, state=self._state,
             bars=self._bars_wanted,
-            onset_seq=f.onset_seq, onsets=onsets,
-            onset_strength=f.onset_strength,
+            onset_seq=f.accent_seq, onsets=accents,
+            onset_strength=f.accent_strength,
             flux=f.flux, tempo_bpm=f.tempo_bpm, beat_phase=f.beat_phase,
+            drums=f.drums, chroma=f.chroma,
+            bar_phase=f.bar_phase, beat_in_bar=f.beat_in_bar, bar_confidence=f.bar_confidence,
+            key=f.key, key_confidence=f.key_confidence, key_uncertain=f.key_uncertain,
         )
 
         out = mode.fn(ctx)

@@ -46,6 +46,14 @@ object EngineManager {
     private const val KEY_ROWS = "rows"
     private const val KEY_BANDS = "bands"
     private const val KEY_MOTION = "motion"
+    private const val KEY_SHUFFLE = "shuffle"
+    private const val KEY_SHUFFLE_SCOPE = "shuffle_scope"
+    private const val KEY_SHUFFLE_SECONDS = "shuffle_seconds"
+
+    val SHUFFLE_SCOPES = listOf("modes", "themes", "both")
+    val SHUFFLE_SECONDS = listOf(8, 15, 30, 60)
+    /** With "both", the theme changes every third step, as on the desktop. */
+    private const val SHUFFLE_THEME_EVERY = 3
 
     private val pyContext = newSingleThreadContext("spektr-py")
     private val scope = CoroutineScope(pyContext + SupervisorJob())
@@ -248,6 +256,9 @@ object EngineManager {
                     if (r in ROW_CHOICES) r else 40
                 }
                 e.setFieldMode(smooth)
+                shuffleScope = store.getString(KEY_SHUFFLE_SCOPE, null)?.takeIf { it in SHUFFLE_SCOPES } ?: "modes"
+                shuffleSeconds = store.getInt(KEY_SHUFFLE_SECONDS, 15).takeIf { it in SHUFFLE_SECONDS } ?: 15
+                shuffle = store.getBoolean(KEY_SHUFFLE, false)
                 val wanted = store.getString(KEY_THEME, null)?.takeIf { it in e.themes } ?: DEFAULT_THEME
                 val loaded = e.useTheme(wanted, oled)
                 if (loaded != null) {
@@ -258,6 +269,7 @@ object EngineManager {
                     palette = e.useTheme(DEFAULT_THEME, oled)
                         ?: throw IllegalStateException("no theme named '$DEFAULT_THEME'")
                 }
+                ui.launch { restartShuffle() }
                 e
             } catch (t: Throwable) {
                 Log.e("spektr", "engine failed to start", t)
@@ -301,6 +313,11 @@ object EngineManager {
     // compiles to a JVM `setMode(String)`, and a function of the same name is
     // a platform declaration clash rather than an overload.
     fun selectMode(name: String) {
+        switchMode(name, save = true)
+        if (shuffle) restartShuffle()
+    }
+
+    private fun switchMode(name: String, save: Boolean) {
         val e = engine ?: return
         if (name == mode || name !in e.modes) return
         mode = name
@@ -309,7 +326,7 @@ object EngineManager {
         // one costs a visible stall on the very first frame of the switch.
         fieldScale = 2
         renderEma = 0.0
-        prefs?.edit()?.putString(KEY_MODE, name)?.apply()
+        if (save) prefs?.edit()?.putString(KEY_MODE, name)?.apply()
     }
 
     /**
@@ -321,6 +338,11 @@ object EngineManager {
      * rather than showing a theme the grid is not drawn in.
      */
     fun selectTheme(name: String) {
+        switchTheme(name, save = true)
+        if (shuffle) restartShuffle()
+    }
+
+    private fun switchTheme(name: String, save: Boolean) {
         val e = engine ?: return
         if (name == theme || name !in e.themes) return
         val previous = theme
@@ -332,7 +354,7 @@ object EngineManager {
                 theme = previous
             } else {
                 palette = p
-                prefs?.edit()?.putString(KEY_THEME, name)?.apply()
+                if (save) prefs?.edit()?.putString(KEY_THEME, name)?.apply()
             }
         }
     }
@@ -428,6 +450,62 @@ object EngineManager {
         scope.launch {
             motion = e.setMotion(name)
             prefs?.edit()?.putString(KEY_MOTION, motion)?.apply()
+        }
+    }
+
+    var shuffle by mutableStateOf(false)
+        private set
+    var shuffleScope by mutableStateOf("modes")
+        private set
+    var shuffleSeconds by mutableStateOf(15)
+        private set
+    private var shuffleJob: kotlinx.coroutines.Job? = null
+    private var shuffleCount = 0
+    private val ui = CoroutineScope(kotlinx.coroutines.Dispatchers.Main + SupervisorJob())
+
+    fun useShuffle(on: Boolean) {
+        shuffle = on
+        prefs?.edit()?.putBoolean(KEY_SHUFFLE, on)?.apply()
+        restartShuffle()
+    }
+
+    fun useShuffleScope(value: String) {
+        if (value !in SHUFFLE_SCOPES) return
+        shuffleScope = value
+        prefs?.edit()?.putString(KEY_SHUFFLE_SCOPE, value)?.apply()
+        restartShuffle()
+    }
+
+    fun useShuffleSeconds(value: Int) {
+        if (value !in SHUFFLE_SECONDS) return
+        shuffleSeconds = value
+        prefs?.edit()?.putInt(KEY_SHUFFLE_SECONDS, value)?.apply()
+        restartShuffle()
+    }
+
+    /** A picked mode or theme restarts the clock, so shuffle never undoes a choice a second later. */
+    private fun restartShuffle() {
+        shuffleJob?.cancel()
+        shuffleJob = null
+        if (!shuffle) return
+        shuffleJob = ui.launch {
+            while (isActive) {
+                delay(shuffleSeconds * 1000L)
+                shuffleStep()
+            }
+        }
+    }
+
+    private fun shuffleStep() {
+        val e = engine ?: return
+        shuffleCount++
+        if (shuffleScope != "themes") {
+            e.modes.filter { it != mode }.randomOrNull()?.let { switchMode(it, save = false) }
+        }
+        val themeDue = shuffleScope == "themes" ||
+            (shuffleScope == "both" && shuffleCount % SHUFFLE_THEME_EVERY == 0)
+        if (themeDue) {
+            e.themes.filter { it != theme }.randomOrNull()?.let { switchTheme(it, save = false) }
         }
     }
 
