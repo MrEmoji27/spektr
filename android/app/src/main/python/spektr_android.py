@@ -344,6 +344,19 @@ class Engine:
         """The analyser thread's kernel id, for Android's performance hint session."""
         return int(getattr(self._analyser._thread, "native_id", 0) or 0)
 
+    _pinned_at = 0.0
+
+    def _repin(self, now: float) -> None:
+        """Boost and pin the render thread (this one) and the analyser again, once a second.
+
+        Android moves an app between cpusets when it goes to the background and back (the capture
+        consent dialog does it), and a cpuset move overwrites every thread's affinity with the
+        set's cores. Seen live: after the dialog both threads were back on 0-7, and an analysis
+        hop cost 6 ms instead of 1.6."""
+        self._pinned_at = now
+        self._boost(threading.get_native_id())
+        self._boost(getattr(self._analyser._thread, "native_id", None))
+
     def boost_me(self) -> None:
         """Called on the render thread, to raise it too."""
         self._boost(threading.get_native_id())
@@ -585,6 +598,8 @@ class Engine:
         """Run one mode at this grid size and return the packed grid."""
         began = time.monotonic()
         self._feed_silence(began)
+        if began - self._pinned_at > 1.0:
+            self._repin(began)
         scene = SCENE_INDEX.get(name)
         mode = None if scene is not None else self._modes.get(name)
         if mode is None and scene is None:
