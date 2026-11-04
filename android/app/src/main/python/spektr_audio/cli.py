@@ -60,6 +60,8 @@ look it up
   --list-themes        every theme
   --list-fonts         every Lyric Line font, and the folder to drop your own into
   --glyph-test         can this terminal draw the (o) modes?
+  --glow               the glow shaders for Windows Terminal and Ghostty, and the
+                       line that turns each one on
   --doctor             what this system is and what works on it; --save writes a report
   --no-check           skip the terminal check spektr runs before it starts
   --no-plugins         skip loading plugins this run
@@ -81,10 +83,27 @@ _OPTIONS = {
     "--bands": True, "--fps": True, "--eco": True, "--shuffle": True,
     "--cells": True, "--background": True, "--device": True,
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
-    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False,
+    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False, "--glow": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
     "--check-modes": False, "--doctor": False, "--save": False, "--no-check": False,
 }
+
+
+def _glow() -> None:
+    """Where the glow shaders are, and the one line of each terminal's settings that loads them."""
+    import json
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent / "shaders"
+    print("A glow over the picture, drawn by the terminal on the GPU. spektr itself is unchanged.")
+    print()
+    print("Windows Terminal: settings.json, in a profile or in profiles.defaults:")
+    print(f'  "experimental.pixelShaderPath": {json.dumps(str(here / "glow.hlsl"))}')
+    print()
+    print("Ghostty: in its config file:")
+    print(f"  custom-shader = {(here / 'glow.glsl').as_posix()}")
+    print()
+    print("Reach, strength and what glows are #defines at the top of each file. Light themes: leave it off.")
 
 
 def _list_fonts() -> None:
@@ -405,6 +424,9 @@ def main() -> None:
         return
     if "--version" in argv:
         print(f"spektr {__version__}")
+        return
+    if "--glow" in argv:
+        _glow()
         return
     if "--list-modes" in argv and "--check-modes" not in argv:
         _list_modes(argv)

@@ -38,6 +38,11 @@ player's song. And a lookup checks the song's length now: lrclib was asked by ti
 alone, so a composer's two songs of one name could come back as each other's words. Full screen hides the status and gesture
 bars, on by default.
 
+**A glow on the desktop, too.** `spektr --glow` prints the paths of two glow shaders, one for
+Windows Terminal (`glow.hlsl`) and one for Ghostty (`glow.glsl`), and the settings line that loads
+each. The terminal draws the glow on the GPU, the same look as the tablet's: the bright colours
+blurred and screened over the picture.
+
 **Android, fast.** The grid is drawn by the graphics chip now, one draw a frame from a glyph
 atlas, so the UI thread went from about half a core to a quarter. The analyser steps every 512
 samples on the tablet (same beat accuracy on ten hand-tapped songs, half the cost), both Python

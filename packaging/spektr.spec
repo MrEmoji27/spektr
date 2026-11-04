@@ -81,6 +81,7 @@ for package in (
 # never load a mode at all.
 hiddenimports += collect_submodules("spektr_audio.modes")
 datas += collect_data_files("spektr_audio.fonts")
+datas += collect_data_files("spektr_audio.shaders")
 hiddenimports.append("spektr_audio.render._runs")
 
 hiddenimports += [

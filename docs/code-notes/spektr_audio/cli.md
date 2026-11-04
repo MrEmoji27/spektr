@@ -160,6 +160,14 @@ resets on every exit path people actually use. atexit fires on normal
 shutdown and on KeyboardInterrupt; it is registered here, not in the
 class, so a test constructing a Spektr never writes the real config.
 
+## `--glow` (2026-11-05)
+
+`_glow()` prints the two shaders in `spektr_audio/shaders/` and the settings line for each
+terminal: Windows Terminal's `experimental.pixelShaderPath` (the path through `json.dumps`, so the
+backslashes come out doubled and paste straight into settings.json) and Ghostty's `custom-shader`
+(a forward-slash path). Runs before the capture filter and the terminal check: it touches nothing
+but stdout. See `shaders.md`.
+
 ## `--list-fonts` (2026-10-03)
 
 Every Lyric Line font: pixel, the built-in ones by key and name, plain; then the user's folder

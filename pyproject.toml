@@ -74,6 +74,7 @@ include = ["spektr_audio*"]
 
 [tool.setuptools.package-data]
 "spektr_audio.fonts" = ["*.flf", "*.tlf", "*.tdf", "OFL-*.txt"]
+"spektr_audio.shaders" = ["*.hlsl", "*.glsl"]
 
 # ── ruff ──────────────────────────────────────────────────────────────────────
 # Make "empty ruff run" reproducible. Without a repo config, ruff picks up

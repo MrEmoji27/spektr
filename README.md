@@ -308,6 +308,22 @@ are. Two rules: the font needs letters (a font of only symbols is skipped), and 
 4 MB is not read. `spektr --list-fonts` shows every font,
 the folder spektr reads, and any file it skipped with the reason.
 
+### Glow
+
+The Android app lays a glow over the picture. A terminal can too, if it runs a shader: spektr
+ships one for **Windows Terminal** and one for **Ghostty**. `spektr --glow` prints where they are
+and the one settings line that loads each:
+
+```
+"experimental.pixelShaderPath": "C:\\...\\spektr_audio\\shaders\\glow.hlsl"   (Windows Terminal, in a profile)
+custom-shader = /.../spektr_audio/shaders/glow.glsl                                (Ghostty)
+```
+
+The terminal draws it on the GPU, so spektr pays nothing for it. Reach, strength and what glows
+are four `#define`s at the top of each file. It lights every bright colour on screen, so it is
+for dark themes; on a light one, leave it off. The shader applies to the whole profile, so give
+spektr a profile of its own if you do not want your shell glowing too.
+
 ## Plugins
 
 Write your own visualiser and drop it in `~/.config/spektr/plugins/`. It appears in the `v`
@@ -407,6 +423,7 @@ spektr --mic            allow the microphone as an automatic source
 spektr --list-modes     print visualiser names (including the opt-in ones)
 spektr --list-themes    print theme names
 spektr --glyph-test     can this terminal draw the (o) subcell modes?
+spektr --glow           the glow shaders for Windows Terminal and Ghostty, and how to load them
 spektr --cells quadrant draw the subcell modes as (q), block elements only
 spektr --background terminal
                         let the terminal's opacity show through the visualizer

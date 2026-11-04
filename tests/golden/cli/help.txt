@@ -38,6 +38,8 @@ look it up
   --list-themes        every theme
   --list-fonts         every Lyric Line font, and the folder to drop your own into
   --glyph-test         can this terminal draw the (o) modes?
+  --glow               the glow shaders for Windows Terminal and Ghostty, and the
+                       line that turns each one on
   --doctor             what this system is and what works on it; --save writes a report
   --no-check           skip the terminal check spektr runs before it starts
   --no-plugins         skip loading plugins this run
