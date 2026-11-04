@@ -96,6 +96,23 @@ object EngineManager {
         private set
 
     /**
+     * Set by the GPU grid view: takes a frame straight from the render thread, true if it took it.
+     *
+     * Through [lastFrame] every frame was a Compose state write, a recomposition on the UI thread
+     * and only then a requestRender: 37% of a core spent on bookkeeping. On a tablet capping its
+     * power budget that came out of the Python threads' clock. [lastFrame] still changes when the
+     * kind of frame does (grid or scene), which is what picks the view.
+     */
+    @Volatile var frameSink: ((FrameBuf) -> Boolean)? = null
+
+    private fun deliver(f: FrameBuf) {
+        val last = lastFrame
+        val sink = frameSink
+        if (sink != null && last != null && last.isScene == f.isScene && sink(f)) return
+        lastFrame = f
+    }
+
+    /**
      * The selected mode. Read by the render loop every tick and by the chrome,
      * so it is Compose state rather than a plain field.
      *
@@ -316,7 +333,7 @@ object EngineManager {
                     hint = context.getSystemService(PerformanceHintManager::class.java)
                         ?.createHintSession(tids, hintBudget(steady))
                     hintTarget = steady
-                    if (debuggable) Log.i("spektr", "hint session: ${hint != null} for ${tids.toList()}")
+                    if (debuggable) Log.i("spektr", "hint session: ${hint != null} for ${tids.toList()}, uclamp ${e.uclampState()}")
                 }
 
                 // A saved name is not trusted to still exist: modes get
@@ -816,7 +833,7 @@ object EngineManager {
                         }
                         val s = if (smooth && !isScene) capScale(fieldScale, gridW, gridH) else 1
                         val t0 = System.nanoTime()
-                        e.render(mode, gridW * s, gridH * s)?.let { lastFrame = it }
+                        e.render(mode, gridW * s, gridH * s)?.let { deliver(it) }
                         val tookNs = System.nanoTime() - t0
                         val took = tookNs / 1e6
                         reportWork(tookNs)

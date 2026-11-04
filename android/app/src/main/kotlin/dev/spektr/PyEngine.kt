@@ -121,6 +121,8 @@ class PyEngine private constructor(
         engine.callAttr("boost_me")
     }
 
+    fun uclampState(): String = engine.callAttr("uclamp_state").toString()
+
     fun analyserTid(): Int = engine.callAttr("analyser_tid").toInt()
 
     fun profile(hops: Int) {

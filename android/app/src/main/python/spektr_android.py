@@ -75,6 +75,52 @@ def _big_cores() -> set[int]:
     return _BIG
 
 
+#: The clock floor for the Python threads, out of 1024 (a core at its top clock). See _uclamp.
+UCLAMP_MIN = int(os.environ.get("SPEKTR_UCLAMP", "600"))
+UCLAMP_STATE = "not tried"
+
+
+def _uclamp(tid: int, floor: int) -> None:
+    """Ask the kernel to clock this thread's core as if it were at least ``floor``/1024 busy.
+
+    schedutil picks the clock from how busy the core looks, and a paced frame loop never looks
+    busy: a frame that fits its slot leaves the core idle for the rest. So the big cores sat at
+    700 MHz of 2.6 GHz, every frame took four times as long, pacing stepped the rate down, which
+    made the core look idler still. sched_setattr with UTIL_CLAMP_MIN is the floor ADPF hint
+    sessions set on phones that have them; this tablet has none. Linux arm64 only; anything
+    else, or a refusal, leaves the thread as it was."""
+    global UCLAMP_STATE
+    if floor <= 0:
+        UCLAMP_STATE = "off"
+        return
+    try:
+        import ctypes
+        import platform
+
+        nr = {"aarch64": 274, "x86_64": 314}.get(platform.machine())
+        if nr is None:
+            UCLAMP_STATE = "no syscall number for " + platform.machine()
+            return
+
+        class _Attr(ctypes.Structure):
+            _fields_ = [
+                ("size", ctypes.c_uint32), ("policy", ctypes.c_uint32), ("flags", ctypes.c_uint64),
+                ("nice", ctypes.c_int32), ("priority", ctypes.c_uint32),
+                ("runtime", ctypes.c_uint64), ("deadline", ctypes.c_uint64), ("period", ctypes.c_uint64),
+                ("util_min", ctypes.c_uint32), ("util_max", ctypes.c_uint32),
+            ]
+
+        # KEEP_POLICY | KEEP_PARAMS | UTIL_CLAMP_MIN: change the floor and nothing else.
+        attr = _Attr(size=ctypes.sizeof(_Attr), flags=0x08 | 0x10 | 0x20, util_min=min(1024, floor))
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.syscall(nr, int(tid), ctypes.byref(attr), 0) == 0:
+            UCLAMP_STATE = f"floor {floor}/1024"
+        else:
+            UCLAMP_STATE = f"refused, errno {ctypes.get_errno()}"
+    except Exception as exc:  # ctypes missing, odd libc: speed only
+        UCLAMP_STATE = f"failed: {exc}"
+
+
 from spektr_audio.capture import RingBuffer
 from spektr_audio import lyrics as _lyrics
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered
@@ -333,12 +379,17 @@ class Engine:
             os.setpriority(os.PRIO_PROCESS, int(tid), cls.BOOST_NICE)
         except OSError:
             pass
+        if hasattr(sys, "getandroidapilevel"):
+            _uclamp(int(tid), UCLAMP_MIN)
         big = _big_cores()
         if big and hasattr(os, "sched_setaffinity"):
             try:
                 os.sched_setaffinity(int(tid), big)
             except OSError:
                 pass
+
+    def uclamp_state(self) -> str:
+        return UCLAMP_STATE
 
     def analyser_tid(self) -> int:
         """The analyser thread's kernel id, for Android's performance hint session."""

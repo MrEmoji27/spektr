@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -49,6 +50,9 @@ import kotlin.math.sin
 fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
     var t by remember { mutableFloatStateOf(0f) }
     var leaving by remember { mutableStateOf(-1f) }
+    // The loop below starts once and runs for the whole intro; read through this, or it keeps the
+    // `ready` of the first composition (always false: Python takes seconds) and never leaves.
+    val isReady by rememberUpdatedState(ready)
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
     val bold = remember { FontFamily(Font(R.font.dejavu_sans_bold)) }
@@ -64,7 +68,7 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
         while (true) {
             val now = withFrameNanos { it }
             t = (now - t0) / 1e9f
-            if (leaving < 0f && ready && t >= MIN_S) leaving = t
+            if (leaving < 0f && isReady && t >= MIN_S) leaving = t
             if (leaving >= 0f && t - leaving >= FADE_S) {
                 onDone()
                 return@LaunchedEffect

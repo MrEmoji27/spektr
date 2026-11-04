@@ -46,6 +46,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1147,6 +1149,29 @@ fun GridView(palette: Palette, dim: Float = 1f) {
             val glowPx = with(density) { (if (glow == "strong") 14.dp else if (glow == "soft") 7.dp else 0.dp).toPx() }
             val glowAlpha = if (glow == "strong") 0.9f else 0.6f
             val textPx = with(density) { cell.fontSizeSp.sp.toPx() }
+            // Frames go from the render thread to the GL view directly (EngineManager.frameSink);
+            // composition only carries what the frame is drawn with: palette, cell, glow, dim.
+            val sink = remember { GridSink() }
+            val make: (FrameBuf) -> GridRenderer.Input = { f ->
+                GridRenderer.Input(f, palette, cell.w, cell.h, textPx, cell.scaleX, glowPx, glowAlpha, dim)
+            }
+            SideEffect { sink.make = make }
+            DisposableEffect(Unit) {
+                EngineManager.frameSink = { f ->
+                    val m = sink.make
+                    val v = sink.view
+                    if (m == null || v == null || gridRenderer.failed) false
+                    else {
+                        gridRenderer.submit(m(f))
+                        v.requestRender()
+                        true
+                    }
+                }
+                onDispose {
+                    EngineManager.frameSink = null
+                    sink.view = null
+                }
+            }
             AndroidView(
                 factory = { ctx ->
                     GLSurfaceView(ctx).apply {
@@ -1155,12 +1180,12 @@ fun GridView(palette: Palette, dim: Float = 1f) {
                         preserveEGLContextOnPause = true
                         setRenderer(gridRenderer)
                         renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
-                    }
+                    }.also { sink.view = it }
                 },
                 update = { gl ->
-                    gridRenderer.submit(
-                        GridRenderer.Input(frame, palette, cell.w, cell.h, textPx, cell.scaleX, glowPx, glowAlpha, dim)
-                    )
+                    // The first frame, and redraws for a new palette or dim while the engine is
+                    // between frames; after that the sink delivers.
+                    gridRenderer.submit(make(frame))
                     gl.requestRender()
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -1339,4 +1364,10 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGrid(
         }
         i = j
     }
+}
+
+/** What the render thread needs to hand a frame to the GPU grid view without Compose. */
+private class GridSink {
+    @Volatile var make: ((FrameBuf) -> GridRenderer.Input)? = null
+    @Volatile var view: GLSurfaceView? = null
 }
