@@ -77,7 +77,7 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 /** Which sheet, if any, is open. */
-private enum class Sheet { None, Mode, Theme, Settings, Changelog }
+private enum class Sheet { None, Mode, Theme, Font, Settings, Changelog }
 
 /**
  * The changelog, as shipped in the APK's assets.
@@ -203,6 +203,9 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
                 Chip("›", palette) { EngineManager.cycleMode(1) }
                 Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
                 ShuffleChip(palette)
+                if (EngineManager.mode in EngineManager.FONT_MODES) {
+                    Chip("font", palette) { sheet = Sheet.Font }
+                }
                 Chip("⚙", palette) { sheet = Sheet.Settings }
             }
             Chip("start capture", palette, emphasis = true, onClick = onStart)
@@ -251,6 +254,9 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                 Chip("›", palette) { EngineManager.cycleMode(1) }
                 Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
                 ShuffleChip(palette)
+                if (EngineManager.mode in EngineManager.FONT_MODES) {
+                    Chip("font", palette) { sheet = Sheet.Font }
+                }
                 Chip("⚙", palette) { sheet = Sheet.Settings }
                 if (EngineManager.mode !in EngineManager.scenes) {
                     Chip("smooth", palette, emphasis = EngineManager.smooth) {
@@ -348,6 +354,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                 val title = when (sheet) {
                     Sheet.Mode -> "modes"
                     Sheet.Theme -> "themes"
+                    Sheet.Font -> "font  ${EngineManager.mode}"
                     Sheet.Settings -> "settings"
                     Sheet.Changelog -> "what's new"
                     Sheet.None -> ""
@@ -364,6 +371,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                     Sheet.Theme -> ThemeGrid(engine.themes, EngineManager.swatches, palette) {
                         EngineManager.selectTheme(it)
                     }
+                    Sheet.Font -> FontGrid(palette)
                     Sheet.Settings -> Column(Modifier.verticalScroll(rememberScrollState())) {
                         SettingsList(palette)
                     }
@@ -439,6 +447,25 @@ private fun ThemeGrid(
         items(themes.size, key = { themes[it] }) { k ->
             val name = themes[k]
             Tile(name, name == current, palette, swatch = byName[name]) { onPick(name) }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/** The fonts the mode on screen can draw its words in; "default" is the mode's own. */
+@Composable
+private fun FontGrid(palette: Palette) {
+    val current = EngineManager.modeFonts[EngineManager.mode].orEmpty()
+    val choices = listOf("") + EngineManager.lyricFonts
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(170.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(choices.size, key = { "font:" + choices[it] }) { k ->
+            val key = choices[k]
+            Tile(if (key.isEmpty()) "default" else key, key == current, palette) { EngineManager.useFont(key) }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
     }
@@ -718,6 +745,16 @@ private fun SettingsList(palette: Palette) {
         }
 
         SettingRow(
+            "full screen",
+            "Hides the status bar and the gesture bar. Swipe in from an edge to see them for a moment.",
+            palette,
+        ) {
+            Chip(if (EngineManager.fullScreen) "on" else "off", palette, emphasis = EngineManager.fullScreen) {
+                EngineManager.useFullScreen(!EngineManager.fullScreen)
+            }
+        }
+
+        SettingRow(
             "frame rate  ${EngineManager.fps} fps",
             "How often the picture is drawn. This screen can show 120; higher costs battery.",
             palette,
@@ -879,6 +916,9 @@ private class GridPaints(
     private val fallback: android.graphics.Paint,
     private val cellW: Float,
 ) {
+    /** Box-drawing characters are drawn as rectangles with this, not typeset — see [BoxArt]. */
+    val boxPaint = android.graphics.Paint().apply { isAntiAlias = false }
+
     /** Skia draws text from the baseline; the wire format positions cells by their top edge. */
     val baseline: Float = -main.fontMetrics.top
 
@@ -1229,7 +1269,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGrid(
         var j = i + 1
         val rowEnd = (row + 1) * cols
         while (j < rowEnd && frame.codes[j] == code && (frame.cidx!![j].toInt() and 0xFF) == fg) j++
-        if (code != 0) {
+        if (code != 0 && BoxArt.handles(code)) {
+            val paint = paints.boxPaint
+            paint.color = ramp.getOrElse(fg) { 0xFF000000.toInt() }
+            drawIntoCanvas { canvas ->
+                BoxArt.draw(canvas.nativeCanvas, code, j - i, col * cell.w, row * cell.h, cell.w, cell.h, paint)
+            }
+        } else if (code != 0) {
             val glyph = paints.glyphFor(code)
             val paint = glyph.paint
             paint.color = ramp.getOrElse(fg) { 0xFF000000.toInt() }

@@ -15,6 +15,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 
 /**
  * Consent -> capture -> grid.
@@ -45,7 +50,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         EngineManager.start(applicationContext)
         NowPlaying.refresh(applicationContext)
+        // Draw under the status and gesture bars; [applyFullScreen] hides them.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
+            LaunchedEffect(Unit) {
+                snapshotFlow { EngineManager.fullScreen }.collect { applyFullScreen(it) }
+            }
             SpektrScreen(
                 onStartCapture = ::onStartCaptureClicked,
                 onStopCapture = ::stopCapture,
@@ -60,6 +70,26 @@ class MainActivity : ComponentActivity() {
         NowPlaying.refresh(applicationContext)
         debugPick(intent)
         EngineManager.setUiVisible(true)
+    }
+
+    /**
+     * Hides the status bar and the gesture bar, or brings them back. Hidden, a swipe from the
+     * edge shows them for a moment and they go again on their own.
+     */
+    private fun applyFullScreen(on: Boolean) {
+        val c = WindowCompat.getInsetsController(window, window.decorView)
+        if (on) {
+            c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            c.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            c.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    // Some dialogs (the capture consent) bring the bars back; take them away again after.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyFullScreen(EngineManager.fullScreen)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

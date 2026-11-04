@@ -46,7 +46,14 @@ settings has a "song titles" row). spektr reads the title, artist, length and
 position from the player's media session and reads no notifications. The words
 are looked up online, the same sources as the desktop, on a thread of their own.
 
-The settings panel: **shuffle** (modes, themes or both, every 8 to 60 seconds);
+Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
+of them is on screen, and the panel lists 39 that can draw a line, plus the mode's own.
+
+Box-drawing characters are not typeset. The grid centres every glyph in its cell, which
+keeps braille on the grid but left a gap either side of a `─`; they are drawn as lines from
+the cell's centre instead (`BoxArt.kt`), so frames join.
+
+The settings panel: **full screen** (hides the status and gesture bars, on by default); **shuffle** (modes, themes or both, every 8 to 60 seconds);
 **song titles**; **true black** (background `#000000`, the ramp's floor fades into
 it, an OLED pixel switches off); **smooth**; **frame rate**; **glow**; **detail**
 (how many rows of cells fit on the screen); **bars**, **motion** and

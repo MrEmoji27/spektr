@@ -20,7 +20,7 @@ HALT_S = 1.6
 ADMIN = "zemo"
 
 DEVICES = (
-    ("Primary Master ", lambda c, s: "SPEKTR LOOPBACK 0.6.5"),
+    ("Primary Master ", lambda c, s: f"SPEKTR LOOPBACK {_VER}"),
     ("Primary Slave  ", lambda c, s: "None"),
     ("Audio Bands    ", lambda c, s: f"{c.n_bands} bands, {c.n_display} on screen"),
     ("Tempo          ", lambda c, s: f"{c.tempo_bpm:5.1f} BPM" if c.tempo_bpm > 0 else "listening..."),
@@ -157,7 +157,7 @@ def _post(ctx: Ctx, st: dict, codes, lv, beats: int) -> None:
     done = st["mem"] >= POST_MEMORY_K
     if done and beats:
         st["shown"] += beats
-    _put(codes, lv, 0, 1, "SPEKTR Modular BIOS v6.5, An Energy Star Ally", BRIGHT)
+    _put(codes, lv, 0, 1, f"SPEKTR Modular BIOS {_BIOS}, An Energy Star Ally", BRIGHT)
     _put(codes, lv, 1, 1, "Copyright (C) 1985-2026, spektr systems, inc.", TEXT)
     bpm = f"{ctx.tempo_bpm:5.1f} BPM" if ctx.tempo_bpm > 0 else "  --- BPM"
     _segments(codes, lv, 3, 1, (("Main Processor : ", TEXT), (f"spektr DSP {bpm}", BRIGHT)))
@@ -168,7 +168,7 @@ def _post(ctx: Ctx, st: dict, codes, lv, beats: int) -> None:
     if w >= 64 and h >= 10:
         _logo(ctx, codes, lv, w - 14, 0)
     _put(codes, lv, h - 2, 1, "Press DEL to enter SETUP, ESC to skip memory test", DIM)
-    _put(codes, lv, h - 1, 1, "10/03/2026-SPEKTR-065-6A79", DIM)
+    _put(codes, lv, h - 1, 1, f"10/03/2026-SPEKTR-{_TAG}-6A79", DIM)
     if st["shown"] > len(DEVICES) + 1:
         _go(st, "loader", ctx.t)
         st["count"], st["fill"] = 3, 0.0
@@ -191,9 +191,9 @@ def _loader(ctx: Ctx, st: dict, codes, lv, beats: int) -> None:
     bw = min(w - 4, 60)
     x0 = (w - bw) // 2
     y0 = max(1, (h - 12) // 2)
-    _put(codes, lv, y0, x0 + (bw - 23) // 2, "SPEKTR boot loader 0.6.5", BRIGHT)
+    _put(codes, lv, y0, x0 + (bw - 23) // 2, f"SPEKTR boot loader {_VER}", BRIGHT)
     _put(codes, lv, y0 + 1, x0, "┌" + "─" * (bw - 2) + "┐", TEXT)
-    entries = ("spektr 0.6.5 (audio)", "spektr 0.6.5 (recovery mode)", "memtest86+")
+    entries = (f"spektr {_VER} (audio)", f"spektr {_VER} (recovery mode)", "memtest86+")
     for i, entry in enumerate(entries):
         _put(codes, lv, y0 + 2 + i, x0, "│", TEXT)
         if i == 0:
@@ -533,3 +533,11 @@ def boot(ctx: Ctx):
     if flash:
         lv = np.maximum(lv, flash * (codes != ord(" ")))
     return codes, ctx.ramp(np.clip(lv, 0.0, 1.0))
+
+
+from .. import __version__  # noqa: E402 — at the foot, so Boot's own listing keeps its shape
+
+#: The release, as the BIOS and the boot loader print it: 0.7.0 -> "0.7.0", "v7.0", "070".
+_VER = __version__.split("+")[0]
+_BIOS = "v" + ".".join(_VER.split(".")[1:3])
+_TAG = "".join(_VER.split(".")[:3])

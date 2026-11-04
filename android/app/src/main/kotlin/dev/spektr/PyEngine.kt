@@ -116,6 +116,12 @@ class PyEngine private constructor(
         engine.callAttr("set_track", title, artist, duration, position, playing, age)
     }
 
+    /** Fonts a lyric mode may be drawn in. */
+    fun lyricFonts(): List<String> = engine.callAttr("lyric_fonts").asList().map { it.toString() }
+
+    /** Draw [mode]'s words in [key]; "" puts back the mode's own font. Returns what Python took. */
+    fun setModeFont(mode: String, key: String): String = engine.callAttr("set_mode_font", mode, key).toString()
+
     /** `waiting`, `searching`, `ready` or `none`. */
     fun lyricsState(): String = engine.callAttr("lyrics_state").toString()
 

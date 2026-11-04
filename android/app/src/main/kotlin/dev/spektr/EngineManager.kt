@@ -44,6 +44,7 @@ object EngineManager {
     private const val KEY_SMOOTH_MODES = "smooth_modes"
     private const val KEY_FPS = "fps"
     private const val KEY_GLOW = "glow"
+    private const val KEY_FULL_SCREEN = "full_screen"
 
     /** Frame rates the loop may aim for. The tablet's panel runs at 120 Hz; 30 was the old fixed rate. */
     val FPS_CHOICES = listOf(30, 60, 90, 120)
@@ -161,6 +162,15 @@ object EngineManager {
 
     var glow by mutableStateOf(DEFAULT_GLOW)
         private set
+
+    /** Hide the status and gesture bars. On by default: the picture is the point. */
+    var fullScreen by mutableStateOf(true)
+        private set
+
+    fun useFullScreen(on: Boolean) {
+        fullScreen = on
+        prefs?.edit()?.putBoolean(KEY_FULL_SCREEN, on)?.apply()
+    }
 
     /** What Python was last told, so the loop only calls across when it changes. */
     private var fieldOn = false
@@ -289,6 +299,7 @@ object EngineManager {
                 smoothModes = store.getStringSet(KEY_SMOOTH_MODES, null)?.toSet() ?: DEFAULT_SMOOTH
                 fps = store.getInt(KEY_FPS, DEFAULT_FPS).takeIf { it in FPS_CHOICES } ?: DEFAULT_FPS
                 glow = store.getString(KEY_GLOW, null)?.takeIf { it in GLOW_CHOICES } ?: DEFAULT_GLOW
+                fullScreen = store.getBoolean(KEY_FULL_SCREEN, true)
                 targetRows = store.getInt(KEY_ROWS, 40).let { r ->
                     if (r in ROW_CHOICES) r else 40
                 }
@@ -305,6 +316,16 @@ object EngineManager {
                     palette = e.useTheme(DEFAULT_THEME, oled)
                         ?: throw IllegalStateException("no theme named '$DEFAULT_THEME'")
                 }
+                lyricFonts = runCatching { e.lyricFonts() }.getOrDefault(emptyList())
+                val picked = HashMap<String, String>()
+                for (m in FONT_MODES) {
+                    val want = store.getString(KEY_FONT_PREFIX + m, "").orEmpty()
+                    if (want.isNotEmpty()) {
+                        val took = runCatching { e.setModeFont(m, want) }.getOrDefault("")
+                        if (took.isNotEmpty()) picked[m] = took
+                    }
+                }
+                modeFonts = picked
                 ui.launch { restartShuffle() }
                 e
             } catch (t: Throwable) {
@@ -552,6 +573,30 @@ object EngineManager {
             (shuffleScope == "both" && shuffleCount % SHUFFLE_THEME_EVERY == 0)
         if (themeDue) {
             e.themes.filter { it != theme }.randomOrNull()?.let { switchTheme(it, save = false) }
+        }
+    }
+
+    /** The lyric modes whose words can be drawn in a font the user picks. */
+    val FONT_MODES = setOf("Lyric Line", "Bootleg", "TTY")
+    private const val KEY_FONT_PREFIX = "font:"
+
+    /** Fonts the engine offers for them; empty until the engine is up. */
+    var lyricFonts: List<String> by mutableStateOf(emptyList())
+        private set
+
+    /** Per mode: the font picked, or absent for the mode's own. */
+    var modeFonts: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+
+    /** The font for the mode on screen; "" is the mode's own. */
+    fun useFont(key: String) {
+        val e = engine ?: return
+        val m = mode
+        if (m !in FONT_MODES) return
+        scope.launch {
+            val took = runCatching { e.setModeFont(m, key) }.getOrDefault("")
+            modeFonts = if (took.isEmpty()) modeFonts - m else modeFonts + (m to took)
+            prefs?.edit()?.putString(KEY_FONT_PREFIX + m, took)?.apply()
         }
     }
 

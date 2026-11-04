@@ -20,6 +20,10 @@ the graphics chip, not the engine. Smooth is kept per mode: on for the modes tha
 like Chladni and Plasma, off for the ones that lay out digits, like VFD. The four lyric modes
 run here too: give spektr notification access once and it reads the song from the player.
 Boot types out its own source again; the build shipped only bytecode, so it had none to type.
+Frame lines (`─ │ ┌ ═ ║ ╔` and the rest) are drawn as lines now, edge to edge; typeset, each was
+centred in its cell with a gap either side, so every frame came out dashed. Lyric Line, Bootleg
+and TTY each take a font you pick on the tablet, from 39. Full screen hides the status and gesture
+bars, on by default.
 And the modes now hear the same beat, drums and bar as on the desktop; before, the tablet fed
 them raw onsets and left the bar out, so the beat-driven ones were half blind.
 

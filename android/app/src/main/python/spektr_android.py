@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import struct
 import threading
 import time
@@ -65,6 +66,20 @@ def _clamp_bars(n: int) -> int:
     """The desktop widget's rule for a band-count setting: 0 fits, else 8..64."""
     n = int(n)
     return 0 if n <= 0 else max(8, min(64, n))
+
+
+#: Fonts the lyric modes may be drawn in, picked on the tablet per mode. Every one renders a line;
+#: one too tall for the screen falls back to the mode's own smaller type, as on the desktop.
+LYRIC_FONTS = (
+    "alphabet", "standard", "slant", "small", "smslant", "mini", "smshadow", "shadow", "big", "doom",
+    "ogre", "elite", "speed", "pagga", "rectangles", "rubifont", "cybermedium", "cyberlarge",
+    "future-smooth", "ansi-compact", "ansi-shadow", "kban", "sub-zero", "graffiti", "starwars",
+    "jazmine", "colossal", "3d", "larry3d", "banner3", "bloody", "dos-rebel", "terrace",
+    "shaded-blocky", "delta-corps-priest-1", "electronic", "slant-relief", "def-leppard", "acidtronics",
+)
+
+#: Bootleg and TTY read their font from these each frame (the desktop's try-a-font hook).
+_FONT_ENV = {"Bootleg": "SPEKTR_BOOTLEG_FONT", "TTY": "SPEKTR_TTY_FONT"}
 
 
 class _Words:
@@ -189,6 +204,7 @@ class Engine:
 
         self._last_push = self._t0
         self._words = _Words()
+        self._fonts: dict[str, str] = {}
 
         self._motion = "snappy"
         params = PROFILES[self._motion]
@@ -324,6 +340,23 @@ class Engine:
         """What the tablet is playing: from the media session, ``age`` seconds after the position was read."""
         self._words.set_track(title, artist, duration, position, playing, age)
 
+    def lyric_fonts(self) -> list[str]:
+        return list(LYRIC_FONTS)
+
+    def set_mode_font(self, mode: str, key: str) -> str:
+        """The font ``mode`` draws its words in; "" puts back the mode's own. Returns what it took."""
+        key = (key or "").strip().lower()
+        if key and key not in LYRIC_FONTS:
+            key = ""
+        self._fonts[mode] = key
+        env = _FONT_ENV.get(mode)
+        if env is not None:
+            if key:
+                os.environ[env] = key
+            else:
+                os.environ.pop(env, None)
+        return key
+
     def lyrics_state(self) -> str:
         """``waiting``, ``searching``, ``ready`` or ``none``, for the app to say why there are no words."""
         return self._words.state
@@ -455,6 +488,7 @@ class Engine:
             bar_phase=f.bar_phase, beat_in_bar=f.beat_in_bar, bar_confidence=f.bar_confidence,
             key=f.key, key_confidence=f.key_confidence, key_uncertain=f.key_uncertain,
             lyric=self._words.view(dt, bool(f.silent)) if name in LYRIC_MODES else None,
+            lyric_line_font=self._fonts.get("Lyric Line") or "pixel",
         )
 
         out = mode.fn(ctx)
