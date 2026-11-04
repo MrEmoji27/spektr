@@ -45,6 +45,8 @@ object EngineManager {
     private const val KEY_FPS = "fps"
     private const val KEY_GLOW = "glow"
     private const val KEY_FULL_SCREEN = "full_screen"
+    private const val KEY_INTRO_RAMP = "intro_ramp"
+    private const val KEY_INTRO_BG = "intro_bg"
 
     /** Frame rates the loop may aim for. The tablet's panel runs at 120 Hz; 30 was the old fixed rate. */
     val FPS_CHOICES = listOf(30, 60, 90, 120)
@@ -276,10 +278,26 @@ object EngineManager {
     private var debuggable = false
 
     /** Builds the engine once per process. Interpreter + numpy import is ~0.5 s, so the UI shows a loading state meanwhile. */
+    /** The last theme's colours, kept so the start screen can wear them before Python is up. */
+    var introRamp: IntArray by mutableStateOf(IntArray(0))
+        private set
+    var introBg: Int by mutableStateOf(0xFF000000.toInt())
+        private set
+
+    private fun rememberIntro(p: Palette) {
+        prefs?.edit()
+            ?.putString(KEY_INTRO_RAMP, p.ramp.joinToString(","))
+            ?.putInt(KEY_INTRO_BG, p.bg)
+            ?.apply()
+    }
+
     fun start(context: Context) {
         if (engine != null || error != null) return
         val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = store
+        introRamp = store.getString(KEY_INTRO_RAMP, null)?.split(",")
+            ?.mapNotNull { it.toIntOrNull() }?.toIntArray() ?: IntArray(0)
+        introBg = store.getInt(KEY_INTRO_BG, 0xFF000000.toInt())
         debuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         scope.launch {
             engine = try {
@@ -313,6 +331,7 @@ object EngineManager {
                 if (loaded != null) {
                     theme = wanted
                     palette = loaded
+                    rememberIntro(loaded)
                 } else {
                     theme = DEFAULT_THEME
                     palette = e.useTheme(DEFAULT_THEME, oled)
@@ -414,6 +433,7 @@ object EngineManager {
             } else {
                 palette = p
                 if (save) prefs?.edit()?.putString(KEY_THEME, name)?.apply()
+                if (save) rememberIntro(p)
             }
         }
     }

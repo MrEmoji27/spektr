@@ -141,12 +141,22 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
         view.keepScreenOn = capturing
     }
 
+    // Once per process: the app's own start screen, while Python loads and a moment after.
+    var introDone by remember { mutableStateOf(false) }
     Surface(color = Color(palette?.bg ?: 0xFF000000.toInt()), modifier = Modifier.fillMaxSize()) {
         when {
             error != null -> ErrorView(error)
-            engine == null || palette == null -> LoadingView()
+            engine == null || palette == null -> if (introDone) LoadingView() else Unit
             !capturing -> IdleView(engine, palette, onStartCapture)
             else -> CaptureView(engine, palette, onStopCapture)
+        }
+        if (!introDone && error == null) {
+            StartScreen(
+                ramp = EngineManager.introRamp,
+                bg = EngineManager.introBg,
+                ready = engine != null && palette != null,
+                onDone = { introDone = true },
+            )
         }
     }
 }
