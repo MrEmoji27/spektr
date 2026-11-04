@@ -125,3 +125,16 @@ key of `plain` (`PLAIN`, also read by TTY) is not a font: the line goes straight
 terminal's own text, with no `bigify` letters and no warming of the next line. On Android it is the
 picker's "terminal text" tile, offered on every screen since it always fits.
 
+## Three zones (2026-11-05)
+
+From `_ZONES_MIN_H` (18) rows of window, `_layout` cuts the main window into three: the log's
+zone at the top (`log_h`, a fifth of the rows, the newest lines only, raised by `_LOG_ZONE` to be
+readable), a `[ PAYLOAD ]` divider and the words' band (`lay["lyric"]`, a layout dict of its own
+that every word drawer takes), a `[ SIGNAL TRACE ]` divider and the trace (`trace_h`, a fifth): the
+waveform in braille, brighter on the beat. The user: "the bootleg visuals are being overshadowed by
+the song lyrics". Before, the log filled the window and the words were drawn over it.
+
+A line that does not fit the chosen font in its band tries `_FALLBACK` (Geist Pixel) before the
+big letters and plain type. The Android picker tests fit against the band, not the window.
+Under 18 rows nothing changes: one area, the log behind the words.
+

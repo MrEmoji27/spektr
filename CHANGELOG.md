@@ -27,7 +27,9 @@ Geist Pixel Large, Geist, Geist Mono: real typefaces turned into braille-dot fon
 `tools/ttf_to_flf.py`, under the SIL Open Font License; also in the desktop's Lyric Line setting),
 then twelve plain terminal faces (Mono9, Terminus, Digital, Thin and more). "terminal text" is
 there too: the line in the terminal's own font, no art letters. Bootleg draws in Geist Mono now
-(it was Alphabet). TTY offers only the fonts a long line fits: tested on
+(it was Alphabet), and its window is three zones: the log at the top, the words in a band of their
+own, and a signal trace (the waveform in braille dots) at the foot. The words used to be drawn over
+the log and covered it. TTY offers only the fonts a long line fits: tested on
 short lines, the picker offered fonts most real lines could not use, and they looked as if they
 never loaded. Crosscurrent is drawn by a shader: Python ships its state, 56 numbers a frame, and
 the GPU decides every dot (the same dots, 99.9% to the dot). It holds 120 on the tablet; on the

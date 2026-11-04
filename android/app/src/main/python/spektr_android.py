@@ -611,7 +611,7 @@ class Engine:
             return cached
         from spektr_audio.modes import bootleg as _bl, lyric_line as _ll
         if mode == "Bootleg":
-            lay = _bl._layout(int(w), int(h))
+            lay = _bl._layout(int(w), int(h))["lyric"]
             aw, ah = lay["aw"], lay["ah"]
         else:
             aw, ah = int(w) - 1, max(3, int(h) - 4)

@@ -9,7 +9,7 @@ import numpy as np
 
 from .. import __version__, fonts
 from .. import lyrictext as LT
-from ..render import SPACE
+from ..render import SPACE, pack_braille
 from . import Ctx, empty, mode
 from . import boot as B
 from . import lyric_line as L
@@ -51,6 +51,19 @@ _SCALES = (6, 5, 4, 3, 2, 1)
 _BIG_ROWS = 4
 
 _SIDE_MIN_W, _SIDE_MIN_H = 76, 12
+
+#: From this many rows of window, the window is three zones (2026-11-05): the log at the top, the
+#: words in a band of their own, the signal trace at the foot. Before, the log filled the window and
+#: the words were drawn over it, so big words covered every bit of the picture.
+_ZONES_MIN_H = 18
+_ZONE_SHARE = 0.2              # of the window's rows, for the log and for the trace each
+_ZONE_MIN = 3
+#: Tried in turn when the line does not fit the chosen font in its band, before the big letters.
+_FALLBACK = ("geist-pixel",)
+_TRACE, _TRACE_HOT = 0.32, 0.5     # the trace's level, and what the beat adds
+_TRACE_FLOOR = 0.08                # the quietest peak the gain still lifts: below it, hiss stays small
+_DIVIDER = 0.22
+_LOG_ZONE = 0.3
 _REVEAL_PER_BEAT = 2
 _ACCESS_S = 0.45
 _MATRIX = 5
@@ -71,9 +84,23 @@ def _layout(w: int, h: int) -> dict:
     box = mw >= 30 and h >= 8
     prompt = box and h >= 10
     if box:
-        return {"side": side, "mw": mw, "box": True, "prompt": prompt,
-                "ax": 1, "ay": 1, "aw": mw - 2, "ah": h - 2 - (1 if prompt else 0)}
-    return {"side": 0, "mw": w, "box": False, "prompt": False, "ax": 0, "ay": 0, "aw": w, "ah": h}
+        lay = {"side": side, "mw": mw, "box": True, "prompt": prompt,
+               "ax": 1, "ay": 1, "aw": mw - 2, "ah": h - 2 - (1 if prompt else 0)}
+    else:
+        lay = {"side": 0, "mw": w, "box": False, "prompt": False, "ax": 0, "ay": 0, "aw": w, "ah": h}
+    ah = lay["ah"]
+    if box and ah >= _ZONES_MIN_H:
+        top = max(_ZONE_MIN, round(ah * _ZONE_SHARE))
+        foot = max(_ZONE_MIN, round(ah * _ZONE_SHARE))
+        ly = lay["ay"] + top + 1
+        lh = ah - top - foot - 2
+        lay.update(zones=True, log_h=top, trace_y=ly + lh + 1, trace_h=foot,
+                   dividers=(lay["ay"] + top, ly + lh))
+        lay["lyric"] = {**lay, "ay": ly, "ah": lh}
+    else:
+        lay.update(zones=False)
+        lay["lyric"] = lay
+    return lay
 
 
 def _spawn(ctx: Ctx, lay: dict) -> dict:
@@ -142,9 +169,48 @@ def _log(ctx: Ctx, lay: dict, st: dict):
     glow = np.clip(1.0 - (ctx.t - st["born"]) / _GLOW_S, 0.0, 1.0)[:, None]
     level = (_LOG + _GLOW * glow) * (1.0 + 0.3 * float(ctx.pulse))
     grid = st["grid"]
+    if lay.get("zones"):
+        # Only the newest lines, in the log's own zone at the top, and readable there: dim was for a
+        # log behind the words, and nothing is in front of it now.
+        level = level + _LOG_ZONE * (1.0 + 0.3 * float(ctx.pulse))
+        n = lay["log_h"]
+        grid, level = grid[-n:], (level[-n:] if np.ndim(level) else level)
+        ah = n
     codes[ay : ay + ah, ax : ax + aw] = grid
     lv[ay : ay + ah, ax : ax + aw] = np.where(grid == SPACE, 0.0, level)
     return codes, lv
+
+
+def _zones(ctx: Ctx, lay: dict, codes, lv, late) -> None:
+    """The two dividers, each naming the zone under it, and the signal trace: the waveform in braille."""
+    ax, aw = lay["ax"], lay["aw"]
+    edge = _DIVIDER + 0.2 * float(ctx.pulse)
+    for y, label in zip(lay["dividers"], ("[ PAYLOAD ]", "[ SIGNAL TRACE ]")):
+        line = "─" * 2 + label + "─" * max(0, aw - 2 - len(label))
+        late.append((y, ax, line[:aw], np.full(min(aw, len(line)), edge)))
+    ty, th = lay["trace_y"], lay["trace_h"]
+    wave = np.asarray(getattr(ctx, "wave", None) if getattr(ctx, "wave", None) is not None else [], dtype=np.float64)
+    dw, dh = aw * 2, th * 4
+    dots = np.zeros((dh, dw), dtype=bool)
+    if wave.size >= 2 and not ctx.silent:
+        xs = np.linspace(0, wave.size - 1, dw)
+        ys = np.interp(xs, np.arange(wave.size), wave)
+        # A scope set to the signal: the peak reaches nine tenths of the zone. Live music came through
+        # a dot or two either side of the middle of a six-row zone, and read as a flat line.
+        ys = ys * (0.9 / max(float(np.abs(ys).max()), _TRACE_FLOOR))
+        mid = (dh - 1) / 2.0
+        rows = np.clip(np.rint(mid - np.clip(ys, -1.0, 1.0) * mid), 0, dh - 1).astype(int)
+        for x in range(dw):
+            a = rows[x]
+            b = rows[x - 1] if x else a
+            dots[min(a, b): max(a, b) + 1, x] = True
+    else:
+        dots[dh // 2, ::2] = True          # no signal: a flat, broken line
+    cells = pack_braille(dots)
+    level = _TRACE + _TRACE_HOT * float(ctx.pulse)
+    ink = (cells != SPACE) & (cells != 0x2800)
+    codes[ty : ty + th, ax : ax + aw][ink] = cells[ink]
+    lv[ty : ty + th, ax : ax + aw][ink] = level
 
 
 def _hot(rows: list[str], progress: float, synced: bool) -> tuple[list[np.ndarray], str]:
@@ -571,28 +637,35 @@ def bootleg(ctx: Ctx):
             st["flash"] = ctx.t
     else:
         codes, lv = _log(ctx, lay, st)
+        if lay["zones"]:
+            _zones(ctx, lay, codes, lv, late)
+        zone = lay["lyric"]
         if note is not None:
-            _plain(ctx, lay, codes, lv, late, "[ WARN ] " + note, 0.0, False, L._SETTLED_S, 1.0, 1.0,
+            _plain(ctx, zone, codes, lv, late, "[ WARN ] " + note, 0.0, False, L._SETTLED_S, 1.0, 1.0,
                    _NOTE_ROWS, True)
         elif not text:
-            _loading(ctx, lay, codes, lv, late, fill, calm)
+            _loading(ctx, zone, codes, lv, late, fill, calm)
         else:
             font = _font()
-            arts = L._art_fit(font, text, lay["aw"], lay["ah"]) if fonts.load(font) is not None else None
+            arts = None
+            for key in (() if font == PLAIN else (font, *_FALLBACK)):
+                arts = L._art_fit(key, text, zone["aw"], zone["ah"]) if fonts.load(key) is not None else None
+                if arts:
+                    break
             if st["age"] >= L._WARM_AFTER_S and font != PLAIN:
-                L.warm_next(st, ctx, font, lay["aw"], lay["ah"], _latin(ctx))
+                L.warm_next(st, ctx, font, zone["aw"], zone["ah"], _latin(ctx))
             big = L.bigify(text) if font != PLAIN else ""
-            fit = _fit(big, lay["aw"], lay["ah"]) if big and not arts else None
+            fit = _fit(big, zone["aw"], zone["ah"]) if big and not arts else None
             if arts:
                 rows = [t for t, _ in arts]
                 flags, word = _hot(rows, progress, synced)
-                _art(ctx, lay, codes, lv, arts, flags, age, burn, calm, _sung(rows, progress, synced))
+                _art(ctx, zone, codes, lv, arts, flags, age, burn, calm, _sung(rows, progress, synced))
             elif fit:
                 flags, word = _hot(fit[1], progress, synced)
-                _letters(ctx, lay, st, codes, lv, fit[0], fit[1], flags, age, burn, calm,
+                _letters(ctx, zone, st, codes, lv, fit[0], fit[1], flags, age, burn, calm,
                          _sung(fit[1], progress, synced))
             else:
-                word = _plain(ctx, lay, codes, lv, late, text, progress, synced, age, burn, calm)
+                word = _plain(ctx, zone, codes, lv, late, text, progress, synced, age, burn, calm)
         if lay["box"]:
             _window(ctx, lay, codes, lv, track, word, playing is False)
         if lay["side"]:

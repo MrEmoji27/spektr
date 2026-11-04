@@ -40,9 +40,29 @@ def hot_cells(out, w=100, h=28):
 
 
 def art_rows(picture: str) -> list[str]:
-    """The rows of the main window that hold the font's letters, without the frame, the log or the underline."""
+    """The rows of the main window that hold the font's letters, without the frame, the log or the underline.
+
+    With zones (a window 18 rows or more), only the words' band: between the PAYLOAD and SIGNAL TRACE
+    dividers."""
     inner = [r.split("║")[1] for r in picture.split(chr(10)) if r.count("║") >= 2]
+    top = next((i for i, r in enumerate(inner) if "[ PAYLOAD ]" in r), None)
+    foot = next((i for i, r in enumerate(inner) if "[ SIGNAL TRACE ]" in r), None)
+    if top is not None and foot is not None:
+        inner = inner[top + 1: foot]
     return [r for r in inner if r.strip() and ">>" not in r and "@netwatch" not in r and "━" not in r]
+
+
+def art_blocks(picture: str) -> int:
+    """How many rows of letters the line was wrapped into: runs of inked rows in the words' band."""
+    inner = [r.split("║")[1] for r in picture.split(chr(10)) if r.count("║") >= 2]
+    top = next((i for i, r in enumerate(inner) if "[ PAYLOAD ]" in r), -1)
+    foot = next((i for i, r in enumerate(inner) if "[ SIGNAL TRACE ]" in r), len(inner))
+    runs, inside = 0, False
+    for r in inner[top + 1: foot]:
+        ink = bool(r.strip()) and ">>" not in r and "━" not in r
+        runs += ink and not inside
+        inside = ink
+    return runs
 
 
 def test_registered_after_lyric_line_and_on_android_too():
@@ -209,9 +229,8 @@ def test_lookup_off_says_so():
 
 def test_a_long_line_wraps_into_rows_of_the_font():
     line = "this is a long line that wraps around"
-    picture = text_of(run(view([line]), w=64, h=24)[0])
-    rows = art_rows(picture)
-    assert len(rows) >= 6 and len(rows) % 3 == 0, "two or more rows of three"
+    picture = text_of(run(view([line]), w=113, h=34)[0])
+    assert art_blocks(picture) >= 2, "two or more rows of letters"
 
 
 def test_the_wait_before_the_first_line_is_a_loader_bar():
@@ -310,3 +329,22 @@ def test_a_font_can_be_tried_out_and_a_bad_name_falls_back(monkeypatch):
     assert tried != plain and "╭" in tried, "the line is drawn in Future Smooth"
     monkeypatch.setenv("SPEKTR_BOOTLEG_FONT", "no-such-font")
     assert text_of(run(v)[0]) == plain, "an unknown name keeps Pagga"
+
+
+def test_the_window_is_three_zones_and_the_words_keep_to_theirs():
+    """Log at the top, the words' band, the signal trace at the foot (2026-11-05): big words no longer
+    cover the picture."""
+    line = "Nee pakkam light kooda veesu thaeda nella noochu thalla"
+    picture = text_of(run(view([line], progress=0.3), w=113, h=34)[0])
+    inner = [r.split("║")[1] for r in picture.split(chr(10)) if r.count("║") >= 2]
+    top = next(i for i, r in enumerate(inner) if "[ PAYLOAD ]" in r)
+    foot = next(i for i, r in enumerate(inner) if "[ SIGNAL TRACE ]" in r)
+    assert all(">>" in r for r in inner[:top]), "the log has its rows, all of them"
+    assert any(0x2800 < ord(c) <= 0x28FF for r in inner[foot + 1:] for c in r), "the trace draws"
+    assert art_rows(picture), "the words, in their band"
+
+
+def test_a_small_window_keeps_one_area():
+    picture = text_of(run(view(["HELLO WORLD"], progress=0.1), w=80, h=16)[0])
+    assert "[ PAYLOAD ]" not in picture and "[ SIGNAL TRACE ]" not in picture
+
