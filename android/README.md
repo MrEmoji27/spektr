@@ -47,7 +47,7 @@ position from the player's media session and reads no notifications. The words
 are looked up online, the same sources as the desktop, on a thread of their own.
 
 Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
-of them is on screen, and the panel lists 39 that can draw a line, plus the mode's own.
+of them is on screen, and the panel lists those of the 51 that fit this screen (for TTY, a long line too), plus the mode's own.
 
 Box-drawing characters are not typeset. The grid centres every glyph in its cell, which
 keeps braille on the grid but left a gap either side of a `─`; they are drawn as lines from
@@ -127,9 +127,16 @@ the UI thread before the draw was even asked for.
 
 Measured on the Lenovo TB132FU (debug replay, eight-second averages, after an
 hour of testing had warmed it). At 60: Bars, Boot, TTY, Chladni and Locket hold
-60; Crosscurrent can open at 40 while the clock comes up and holds 60 from the
-first probe, five seconds in. At 120: TTY, Chladni, Matrix and Locket hold 119 to
-120, Bars 110, Crosscurrent between 40 and 90.
+60, and so does Crosscurrent. At 120: TTY, Chladni, Matrix, Locket and Crosscurrent
+hold 119 to 120, Bars 110.
+
+**Crosscurrent is drawn by a shader.** On the CPU it spent 6 to 11 ms of Python a
+frame gathering index lists of dots and held 40 to 90 at the 120 setting. Now
+Python runs only its music (`crosscurrent_gpu`, 56 numbers a frame, 1 to 2 ms) and
+GridRenderer's `XC_FS` asks every dot itself whether it is on a spoke or in a ring,
+into a texture one texel a dot; `DOTS_FS` draws that as braille cells, glow and
+all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
+120.
 
 **Start screen.** While Python loads, thirty-two bars rise in the last theme's
 colours, fall into the word, which wipes in under a scanline with glow, and the

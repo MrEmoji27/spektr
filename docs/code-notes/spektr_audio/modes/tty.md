@@ -23,10 +23,15 @@ A real terminal, nothing dressed up. No frame, no boxes, no jack-in.
   same music draws the same picture. Too narrow: the ramble goes first, then the dots.
 - **The command.** Row one: `zemo@spektr:~$ play tum_hi_ho.lrc`. The file name is the track's
   title (the part before ` - `), lower case, every run of other characters one `_` (`_slug`).
-- **The output.** The last `_HISTORY_MAX` (4) lines sung, one row each (cut with `…`), oldest at
-  the top; the user asked for four at most. Blank lyric lines (instrumental gaps) print nothing.
-  Brightness by rank, `_RANKS` (0.34 down to 0.10), newest brightest, all dim so the eye goes to
-  the big line, the fourth nearly black, so it fades before it falls off (user, 2026-11-04).
+- **The output.** The lines sung while TTY was watching, at most `_HISTORY_MAX` (3), one row each
+  (cut with `…`), oldest at the top. Each holds `_HOLD_S` (2.5 s) after it was sung, fades out
+  over `_FADE_S` (1.5 s), and is gone (user, 2026-11-05: "dim out and disappear and not take
+  unwanted space"). A line sung before TTY was on screen has no time in `st["entered"]` and is not
+  shown. Brightness by rank, `_RANKS` (0.34, 0.25, 0.17), times the fade. Blank lyric lines print
+  nothing.
+- **The font.** Mono9 (`_FONT`), a terminal bitmap face in quadrant blocks, since 2026-11-05 (was
+  figlet Standard; Terminus for an hour, the user wanted it smaller: Mono9 is under half its width). A line that does not fit tries `_FALLBACK` (Small, then Mini)
+  before plain type: big fonts failed on long lines, fell to plain type, and looked unloaded.
 - **The animation.** When a line finishes it types itself into the output over `_TYPE_S`,
   its last letter bright like a cursor (`_TYPING_HEAD`). The older lines step down a rank over
   `_SHIFT_S`. `st["entered"]` keeps when each line went in, `st["last"]` the latest; a line

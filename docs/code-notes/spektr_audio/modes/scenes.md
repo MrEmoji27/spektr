@@ -846,3 +846,18 @@ Frame cost the same within noise, Auroras 0.3 ms more for its rim sparkle.
   the old 3.5 under its own scratch key.
 - **Matrix is back as it was.** "Matrix is buggy now, I think we are over complicating the modes." Its
   function is the one from before this rework, byte for byte; the golden fingerprints match.
+
+## Crosscurrent on the GPU (2026-11-05)
+
+`crosscurrent()` is three parts now: `_xc_state` (the scratch dict), `_xc_advance` (the music:
+flashes, ripples, surge, spin, strobe; returns `strobe_dark, dash_shift`) and the dot drawing. The
+desktop output is bit-identical to before (400 frames compared). `crosscurrent_gpu(ctx)` runs the
+same `_xc_advance` and returns `XC_GPU_FLOATS` (56) float32: a 24-float head (grid size, stretch,
+max_r, hole, cut, depth cut, corners, spin quantised to 4096 steps, the band table's offset, the two
+stream shifts, kick, strobe, dash shift, fade floor, the contrast walk's two ramp ends, band count),
+16 spoke flashes, 16 bands. The Android bridge ships it as a `planes == 6` frame and GridRenderer's
+`XC_FS` decides each dot, `DOTS_FS` draws them as braille cells. `tests/test_crosscurrent_gpu.py`
+holds the shader in numpy and checks it lights the mode's dots: worst frame 99.9%. The shader skips
+`_xc_spoke_candidates`' angular window (a speed-up, it never changes the answer by more than a dot)
+and rounds half up where numpy rounds half to even.
+

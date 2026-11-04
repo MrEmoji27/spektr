@@ -696,21 +696,9 @@ def _crosscurrent_spin_tables(xc: dict, spin_idx: int):
     return to_spoke, (along_face / along_radius).astype(np.float32)
 
 
-@mode("Crosscurrent", group="scenes", after="Tunnel In",
-      blurb="a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat")
-def crosscurrent(ctx: Ctx):
-    """A spinning tunnel carrying two opposing streams, and the music where they meet."""
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 8 or dc < 8:
-        return empty(ctx.w, ctx.h)
-
-    dist, turn, max_r = _polar(ctx)
-    geo = ctx.scratch("tunnel_geo", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r))
-    xc = ctx.scratch("crosscurrent_geo",
-                     lambda: _crosscurrent_geometry(dr, dc, dist, turn, max_r, geo))
-    dt = max(ctx.dt, 0.0)
-
-    st = ctx.scratch("crosscurrent", lambda: {
+def _xc_state(ctx: Ctx) -> dict:
+    """Crosscurrent's memory between frames: the streams, the spin, the strobe, the flashes."""
+    return ctx.scratch("crosscurrent", lambda: {
         "out": 0.0, "in": 0.5, "spin": 0.0, "spin_v": 0.01, "strobe": 0.0,
         "slow": np.zeros(9, dtype=np.float64),
         "flash": np.zeros(16, dtype=np.float64),
@@ -718,6 +706,13 @@ def crosscurrent(ctx: Ctx):
         "surge": 0.0, "kick": 0.0,
     })
 
+
+def _xc_advance(ctx: Ctx, st: dict) -> tuple[bool, float]:
+    """One frame of Crosscurrent's music, everything but the dots: ``(strobe_dark, dash_shift)``.
+
+    Shared by the dot picture and by the Android GPU path, which ships the result as numbers and lets
+    a shader find the dots, so both hear the music the same way."""
+    dt = max(ctx.dt, 0.0)
     levels = ctx.display_bands(9).astype(np.float64)
     rise = np.maximum(levels - st["slow"], 0.0)
     st["slow"] += (levels - st["slow"]) * min(1.0, dt / 0.3)
@@ -784,6 +779,71 @@ def crosscurrent(ctx: Ctx):
     st["strobe"] += strobe_hz * dt
     strobe_dark = (st["strobe"] % 1.0) >= 0.5 and m.intensity > 0.4
     dash_shift = (math.floor(st["strobe"]) * 0.37) % 1.0
+    return strobe_dark, dash_shift
+
+
+#: Crosscurrent as numbers for a shader: XC_GPU_HEAD constants and state, then the 16 spoke flashes,
+#: then 16 bands. DotRenderer.kt reads them by index; the two must move together.
+XC_GPU_HEAD = 24
+XC_GPU_FLOATS = XC_GPU_HEAD + 16 + 16
+
+
+def crosscurrent_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Crosscurrent for a GPU: the music advanced exactly as for the dot picture, plus the corridor's
+    constants, as ``XC_GPU_FLOATS`` float32. A shader then decides every dot itself.
+
+    On the Android tablet the dot picture cost 6 to 11 ms of Python a frame, nearly all of it
+    gathering index lists of dots; asked per dot on a GPU, the same tests are free. ``None`` when the
+    grid is too small to draw."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return None
+    st = _xc_state(ctx)
+    strobe_dark, dash_shift = _xc_advance(ctx, st)
+    cy, cx = dr / 2.0, dc / 2.0
+    s = cy / max(cx, 1.0)
+    max_r = max(1.0, cy - 1.0)
+    step = 2.0 * math.pi / 16.0
+    hole = min(0.25 * max_r, max(0.07 * max_r, 3.0 / step))
+    cut = math.sqrt(2.0 * 3.5 * 0.55 * max_r)
+    far = math.sqrt((cx * s) ** 2 + cy ** 2)        # polar_grid's largest distance: the corner dot
+    corner = 0.55 * max_r / (far - 6.0)
+    steps = _XC_TURN_STEPS
+    spin_idx = int(round(st["spin"] * steps)) & (steps - 1)
+    rel0 = ((-spin_idx) & (steps - 1)) / steps
+    sector = 2.0 * math.pi / _XC_SIDES
+    oct0 = math.cos(((rel0 * _XC_SIDES) % 1.0) * sector - sector / 2.0) / math.cos(sector / 2.0)
+    cr = bg_contrast(ctx.palette)
+    n = min(16, ctx.n_display)
+    bands = np.zeros(16)
+    bands[:n] = ctx.display_bands(n)
+    head = [
+        dc, dr, s, max_r, hole, cut, 0.55 * max_r / cut, corner, corner / oct0,
+        spin_idx / steps, float(-st["spin"]) % 1.0, st["out"] % 1.0, st["in"] % 1.0, st["kick"],
+        1.0 if strobe_dark else 0.0, dash_shift,
+        _faint_walk_point(ctx.palette, _TUNNEL_FADE_FLOOR, 3.0),
+        int(np.argmin(np.abs(cr - _TUNNEL_FADE_FLOOR))), int(np.argmax(cr)), n, 0.0, 0.0, 0.0, 0.0,
+    ]
+    assert len(head) == XC_GPU_HEAD
+    return np.concatenate([np.asarray(head, dtype=np.float64), st["flash"], bands]).astype(np.float32)
+
+
+@mode("Crosscurrent", group="scenes", after="Tunnel In",
+      blurb="a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat")
+def crosscurrent(ctx: Ctx):
+    """A spinning tunnel carrying two opposing streams, and the music where they meet."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return empty(ctx.w, ctx.h)
+
+    dist, turn, max_r = _polar(ctx)
+    geo = ctx.scratch("tunnel_geo", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r))
+    xc = ctx.scratch("crosscurrent_geo",
+                     lambda: _crosscurrent_geometry(dr, dc, dist, turn, max_r, geo))
+
+    st = _xc_state(ctx)
+    strobe_dark, dash_shift = _xc_advance(ctx, st)
+    flash = st["flash"]
 
     n = min(16, ctx.n_display)
     lut = _angular_lut(ctx, turn[:1, :1], n, -st["spin"])[0]

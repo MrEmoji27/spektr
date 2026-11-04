@@ -16,16 +16,22 @@ from . import bootleg as BL
 from . import lyric_line as L
 from .lyrics import _MIN_H, _MIN_W, _finite, _gain, _latin, safe_text, wrap
 
-_FONT = "standard"
+_FONT = "mono9"
 _FONT_ENV = "SPEKTR_TTY_FONT"
+#: Tried in turn when a line does not fit the chosen font, before plain type. A long line in a big
+#: font used to drop straight to plain type, so most fonts looked as if they never loaded.
+_FALLBACK = ("small", "mini")
 
 _USER = f"{B.ADMIN}@spektr:~$ "
 
 _X = 1
 
 _PROMPT, _CMD = 0.40, 0.70
-_RANKS = (0.34, 0.25, 0.17, 0.10)
+_RANKS = (0.34, 0.25, 0.17)
 _HISTORY_MAX = len(_RANKS)
+#: A sung line stays this long above the one being sung, then fades out over _FADE_S and is gone.
+_HOLD_S = 2.5
+_FADE_S = 1.5
 _TYPE_S = 0.35
 _SHIFT_S = 0.4
 _TYPING_HEAD = 0.9
@@ -97,7 +103,7 @@ def _title(ctx: Ctx, st: dict, view, late: list) -> None:
 
 
 def _font() -> str:
-    """TTY's font: figlet's own Standard, unless ``SPEKTR_TTY_FONT`` names another one to try out."""
+    """TTY's font: Mono9, a terminal bitmap face, unless ``SPEKTR_TTY_FONT`` names another."""
     want = os.environ.get(_FONT_ENV, "").strip().lower()
     return want if want and fonts.load(want) is not None else _FONT
 
@@ -125,10 +131,13 @@ def _text(y: int, text: str, level) -> tuple:
 
 def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn: float, calm: float,
            room: int) -> list:
-    """The line being sung: in the Small font if it fits, else plain type, swept as it is sung."""
+    """The line being sung: in the font if it fits, else a smaller one, else plain type; swept as sung."""
     w = ctx.w
-    key = _font()
-    arts = L._art_fit(key, text, w - _X, room) if fonts.load(key) is not None else None
+    arts = None
+    for key in (_font(), *_FALLBACK):
+        arts = L._art_fit(key, text, w - _X, room) if fonts.load(key) is not None else None
+        if arts:
+            break
     if arts:
         rows = [t for t, _ in arts]
         sung = BL._sung(rows, progress, synced)
@@ -164,10 +173,12 @@ def _one_row(text: str, cells: int) -> str:
 
 
 def _history(ctx: Ctx, st: dict, view, index: int) -> list[tuple]:
-    """The last ``_HISTORY_MAX`` lines sung, oldest first, one row each, as ``(shown, level, width)``.
+    """The lines sung lately, oldest first, one row each, as ``(shown, level, width)``.
 
     A line just finished types itself in over ``_TYPE_S``. The others step down a rank in
-    brightness over ``_SHIFT_S`` as it arrives, so the oldest fades before it falls off."""
+    brightness over ``_SHIFT_S`` as it arrives. Each one holds ``_HOLD_S`` after it was sung, fades
+    out over ``_FADE_S``, and is gone: old lines do not pile up and take the screen. A line sung
+    before TTY was watching (a seek, a mode switch) has no time and is not shown."""
     latin = _latin(ctx)
     lines = tuple(getattr(view, "lines", ()) or ())
     done = [i for i in range(min(max(index, 0), len(lines))) if str(lines[i]).strip()][-_HISTORY_MAX:]
@@ -178,7 +189,12 @@ def _history(ctx: Ctx, st: dict, view, index: int) -> list[tuple]:
         row = _one_row(safe_text(str(lines[i]), latin), max(4, ctx.w - 2 * _X))
         n = LT.width(row)
         level = _RANKS[rank] if rank == 0 else _RANKS[rank - 1] + (_RANKS[rank] - _RANKS[rank - 1]) * moved
-        typed = float(np.clip((ctx.t - st["entered"].get(i, -9.0)) / _TYPE_S, 0.0, 1.0))
+        since = ctx.t - st["entered"].get(i, -1e9)
+        fade = float(np.clip(1.0 - (since - _HOLD_S) / _FADE_S, 0.0, 1.0))
+        if fade <= 0.0:
+            continue
+        level *= fade
+        typed = float(np.clip(since / _TYPE_S, 0.0, 1.0))
         shown = row if typed >= 1.0 else LT.clip(row, int(typed * n))
         levels = np.full(LT.width(shown), level)
         if typed < 1.0 and len(levels):

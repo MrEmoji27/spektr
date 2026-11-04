@@ -115,6 +115,10 @@ object EngineManager {
      */
     @Volatile var glRunner: ((Runnable) -> Boolean)? = null
 
+    /** Modes the GPU grid view draws from numbers; the bridge's GPU_DOTS. */
+    private val GPU_DOT_MODES = setOf("Crosscurrent")
+    private var gpuDotsOn = false
+
     private fun renderOn(run: ((Runnable) -> Boolean)?, job: () -> FrameBuf?): FrameBuf? {
         if (run == null) return job()
         val done = java.util.concurrent.CountDownLatch(1)
@@ -869,14 +873,22 @@ object EngineManager {
                             fieldScale = 2
                             renderEma = 0.0
                         }
-                        val s = if (smooth && !isScene) capScale(fieldScale, gridW, gridH) else 1
+                        // A GPU dot mode draws from numbers, at the grid's own size: smooth's finer
+                        // grid would only cost Python time for dots the GPU already finds itself.
+                        val runner = if (isScene) null else glRunner
+                        if ((runner != null) != gpuDotsOn) {
+                            gpuDotsOn = runner != null
+                            runCatching { e.setGpuDots(gpuDotsOn) }
+                        }
+                        val gpuDots = gpuDotsOn && mode in GPU_DOT_MODES
+                        val s = if (smooth && !isScene && !gpuDots) capScale(fieldScale, gridW, gridH) else 1
                         val gw = gridW * s
                         val gh = gridH * s
                         val m = mode
                         // Render and hand over inside one job: on the GL thread the draw follows in
                         // the same pass, and only the Python time counts, not a wait behind a swap.
                         var tookNs = 0L
-                        renderOn(if (isScene) null else glRunner) {
+                        renderOn(runner) {
                             val t0 = System.nanoTime()
                             val f = e.render(m, gw, gh)
                             f?.let { deliver(it) }
@@ -885,7 +897,7 @@ object EngineManager {
                         }
                         val took = tookNs / 1e6
                         reportWork(tookNs)
-                        if (smooth && !isScene) adaptScale(took, gridW, gridH)
+                        if (smooth && !isScene && !gpuDots) adaptScale(took, gridW, gridH)
                         pace(took)
                     } catch (t: Throwable) {
                         Log.w("spektr", "render failed", t)

@@ -33,6 +33,16 @@ def tty(index=4, progress=0.5, w=100, h=28, frames=60, views=None, level=0.4, te
     return text_of(out), out
 
 
+def walking(step=30, last=5):
+    """Views where the song moves on a line every ``step`` frames, so TTY sees each line finish."""
+    return lambda k: dataclasses.replace(view(LINES, index=min(last, k // step), progress=0.5), times=TIMES)
+
+
+def art_rows(rows):
+    """The rows of the big line: Mono9 is drawn in block pixels. The status row is left out."""
+    return [y for y, r in enumerate(rows[:-1]) if "▀" in r or "▄" in r]
+
+
 def bright(out, floor=0.95):
     codes, cidx = out
     top = int(PAL.indices(np.array([floor]))[0])
@@ -59,18 +69,42 @@ def test_no_frame_no_jack_in():
     assert "╔" not in picture and "ICEBREAKER" not in picture and "NETRUN" not in picture
 
 
-def test_the_lines_sung_so_far_are_printed_in_order():
-    picture, _ = tty(index=4)
-    for line in LINES[:4]:
+def test_lines_sung_while_watching_stay_above_for_a_moment_in_order():
+    picture, _ = tty(views=walking(), frames=140)
+    for line in LINES[1:4]:
         assert line in picture
-    assert picture.index(LINES[0]) < picture.index(LINES[3])
+    assert picture.index(LINES[1]) < picture.index(LINES[3])
     assert LINES[5] not in picture, "nothing from the future"
 
 
-def test_the_line_being_sung_is_big_in_classic_figlet():
+def test_old_lines_fade_out_and_are_gone():
+    def views(k):
+        return dataclasses.replace(view(LINES, index=3 if k < 30 else 4, progress=0.5), times=TIMES)
+
+    soon, _ = tty(views=views, frames=60)
+    later, _ = tty(views=views, frames=30 + 30 * 5)
+    assert LINES[3] in soon, "just sung: still there"
+    assert LINES[3] not in later, "four seconds on: gone, it takes no room"
+
+
+def test_lines_sung_before_tty_was_watching_are_not_shown():
+    picture, _ = tty(index=4)
+    for line in LINES[:4]:
+        assert line not in picture
+
+
+def test_a_line_too_long_for_the_font_falls_back_to_a_smaller_one_not_plain_type():
+    long = "We count the beats between the trains until the morning comes back again"
+    lines = ["before", long, "after"]
+    picture, _ = tty(views=lambda k: dataclasses.replace(view(lines, index=1, progress=0.5),
+                                                         times=(1.0, 5.0, 9.0)), w=100, h=28)
+    assert long not in picture and "count" not in picture, "still drawn big"
+
+
+def test_the_line_being_sung_is_big_in_mono9():
     picture, _ = tty(index=4)
     assert LINES[4] not in picture, "drawn, not typed"
-    assert "|_" in picture and "\\__" in picture, "figlet's Standard: underscores and bars"
+    assert "▀" in picture and "▄" in picture, "a terminal bitmap font, in block pixels"
 
 
 def test_the_line_is_swept_karaoke_style():
@@ -87,7 +121,7 @@ def test_an_unsynced_line_is_lit_whole():
 
 
 def test_a_short_screen_keeps_the_prompt_and_the_line_being_sung():
-    picture, _ = tty(index=5, w=60, h=6)
+    picture, _ = tty(views=walking(step=50), w=60, h=6, frames=270)
     rows = picture.split("\n")
     assert "~$ play song.lrc" in rows[0], "the command stays at the top"
     assert LINES[4] in picture, "the line just sung, right above the one being sung"
@@ -95,10 +129,10 @@ def test_a_short_screen_keeps_the_prompt_and_the_line_being_sung():
 
 
 def test_the_line_being_sung_sits_in_the_middle_with_the_sung_ones_above():
-    picture, _ = tty(index=4)
+    picture, _ = tty(views=walking(), frames=140)
     rows = picture.split("\n")
-    art = [y for y, r in enumerate(rows) if "|_" in r or "\\__" in r or "___" in r]
-    sung = [next(y for y, r in enumerate(rows) if line in r) for line in LINES[:4]]
+    art = art_rows(rows)
+    sung = [next(y for y, r in enumerate(rows) if line in r) for line in LINES[1:4]]
     assert sung == sorted(sung) and max(sung) < min(art), "history in order, above the big line"
     middle = (min(art) + max(art)) / 2
     assert abs(middle - len(rows) / 2) <= 3, (middle, len(rows))
@@ -162,13 +196,13 @@ def test_the_same_music_draws_the_same_picture():
 
 
 def test_the_lyrics_are_centred_and_the_shell_stays_left():
-    picture, _ = tty(index=4)
+    picture, _ = tty(views=walking(), frames=140)
     rows = picture.split("\n")
-    for line in LINES[:4]:
+    for line in LINES[1:4]:
         row = next(r for r in rows if line in r)
         left, right = len(row) - len(row.lstrip()), len(row) - len(row.rstrip())
         assert abs(left - right) <= 1, (line, left, right)
-    art = [r for r in rows if "|_" in r or "\\__" in r]
+    art = [rows[y] for y in art_rows(rows)]
     left = min(len(r) - len(r.lstrip()) for r in art)
     right = min(len(r) - len(r.rstrip()) for r in art)
     assert abs(left - right) <= 2, (left, right)
@@ -210,14 +244,14 @@ def test_the_title_bar_never_overflows():
         assert "zemo@spektr" in picture.split("\n")[0] or w < 40
 
 
-# ── the lines going up: four at most, animated (2026-10-09) ────────────────
+# ── the lines going up: three at most, fading (2026-11-05) ─────────────────
 
-def test_at_most_four_sung_lines_stay_on_screen():
-    picture, _ = tty(index=5, w=120, h=40)
-    assert LINES[0] not in picture, "the fifth line back has gone"
-    for line in LINES[1:5]:
+def test_at_most_three_sung_lines_stay_on_screen():
+    picture, _ = tty(views=walking(step=10), w=120, h=40, frames=65)
+    assert LINES[0] not in picture and LINES[1] not in picture, "the fourth line back has gone"
+    for line in LINES[2:5]:
         assert line in picture
-    assert picture.index(LINES[1]) < picture.index(LINES[4])
+    assert picture.index(LINES[2]) < picture.index(LINES[4])
 
 
 def test_a_finished_line_types_itself_into_the_history():
@@ -231,10 +265,10 @@ def test_a_finished_line_types_itself_into_the_history():
 
 
 def test_older_lines_are_dimmer_and_the_oldest_fades():
-    _, (codes, cidx) = tty(index=5, w=120, h=40, tempo=0.0)
+    _, (codes, cidx) = tty(views=walking(step=10), w=120, h=40, tempo=0.0, frames=65)
     text = text_of((codes, cidx)).split("\n")
     levels = []
-    for line in LINES[1:5]:
+    for line in LINES[2:5]:
         y = next(i for i, r in enumerate(text) if line in r)
         x = text[y].index(line[0])
         levels.append(int(cidx[y, x]))
@@ -248,4 +282,4 @@ def test_a_font_can_be_tried_out_and_a_bad_name_falls_back(monkeypatch):
     tried, _ = tty(index=4)
     assert tried != plain, "the line is drawn in the other font"
     monkeypatch.setenv("SPEKTR_TTY_FONT", "no-such-font")
-    assert tty(index=4)[0] == plain, "an unknown name keeps Standard"
+    assert tty(index=4)[0] == plain, "an unknown name keeps Mono9"

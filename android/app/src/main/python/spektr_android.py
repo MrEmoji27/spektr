@@ -122,6 +122,11 @@ def _uclamp(tid: int, floor: int) -> None:
 
 
 from spektr_audio.capture import RingBuffer
+from spektr_audio.modes import scenes as _scenes
+
+#: Modes the GPU grid view can draw from numbers (``planes == 6``), and what makes the numbers. Only
+#: while Kotlin says that view is up: the Canvas fallback needs the glyphs.
+GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
 from spektr_audio import lyrics as _lyrics
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered
 from spektr_audio.platform.nowplaying import Track
@@ -181,7 +186,11 @@ def _clamp_bars(n: int) -> int:
 #: Fonts the lyric modes may be drawn in, picked on the tablet per mode. Every one renders a line;
 #: one too tall for the screen falls back to the mode's own smaller type, as on the desktop.
 LYRIC_FONTS = (
-    "alphabet", "standard", "slant", "small", "smslant", "mini", "smshadow", "shadow", "big", "doom",
+    "alphabet", "standard", "slant", "small", "smslant", "mini",
+    # plain terminal faces (2026-11-05): the console's own Terminus first
+    "terminus", "mono9", "digital", "thin", "contessa", "cybersmall", "straight", "basic", "rounded",
+    "bulbhead", "smallcaps", "lean",
+    "smshadow", "shadow", "big", "doom",
     "ogre", "elite", "speed", "pagga", "rectangles", "rubifont", "cybermedium", "cyberlarge",
     "future-smooth", "ansi-compact", "ansi-shadow", "kban", "sub-zero", "graffiti", "starwars",
     "jazmine", "colossal", "3d", "larry3d", "banner3", "bloody", "dos-rebel", "terrace",
@@ -191,6 +200,10 @@ LYRIC_FONTS = (
 #: Made-up lines of the lengths songs have, for testing whether a font fits the screen.
 _FIT_LINES = ("Static on the line tonight", "Every window hums a different tune",
               "We count the beats between the trains", "Hold the signal steady", "Remembering everything")
+#: TTY draws a whole line big, and real lines run long: a font is offered only if this fits too.
+#: Tested on short lines alone, the picker offered fonts most lines could not use, and TTY drew those
+#: lines as plain type, so the font looked as if it never loaded.
+_FIT_LONG = "Every window hums a different tune when the city sleeps"
 
 #: Bootleg and TTY read their font from these each frame (the desktop's try-a-font hook).
 _FONT_ENV = {"Bootleg": "SPEKTR_BOOTLEG_FONT", "TTY": "SPEKTR_TTY_FONT"}
@@ -597,7 +610,8 @@ class Engine:
             aw, ah = lay["aw"], lay["ah"]
         else:
             aw, ah = int(w) - 1, max(3, int(h) - 4)
-        out = [f for f in LYRIC_FONTS if all(_ll._art_fit(f, t, aw, ah) for t in _FIT_LINES)]
+        tests = _FIT_LINES + ((_FIT_LONG,) if mode == "TTY" else ())
+        out = [f for f in LYRIC_FONTS if all(_ll._art_fit(f, t, aw, ah) for t in tests)]
         self._font_fit[key] = out
         return out
 
@@ -751,6 +765,20 @@ class Engine:
             lyric_line_font=self._fonts.get("Lyric Line") or "pixel",
         )
 
+        if self._gpu_dots and name in GPU_DOTS:
+            m0 = time.thread_time()
+            vals = GPU_DOTS[name](ctx)
+            self._stats_mode += time.thread_time() - m0
+            if vals is not None:
+                out_bytes = b"".join((
+                    _HEADER.pack(_MAGIC, WIRE_VERSION, 6, len(vals), 1),
+                    np.ascontiguousarray(vals, dtype="<f4").tobytes(),
+                ))
+                spent = time.monotonic() - began
+                self._stats_render += spent
+                self._stats_render_max = max(self._stats_render_max, spent)
+                return out_bytes
+
         m0 = time.thread_time()
         out = mode.fn(ctx)
         self._stats_mode += time.thread_time() - m0
@@ -804,6 +832,14 @@ class Engine:
             _HEADER.pack(_MAGIC, WIRE_VERSION, 5, SCENE_FLOATS, 1),
             block.tobytes(),
         ))
+
+    _gpu_dots = False
+
+    def set_gpu_dots(self, on: bool) -> None:
+        """Whether [GPU_DOTS] modes may send numbers instead of glyphs: the GPU grid view is up."""
+        if bool(on) != self._gpu_dots:
+            self._gpu_dots = bool(on)
+            self._state = {}
 
     def set_field_mode(self, on: bool) -> None:
         """Draw as a picture rather than as glyphs."""

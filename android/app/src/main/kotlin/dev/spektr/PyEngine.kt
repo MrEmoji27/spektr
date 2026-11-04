@@ -121,6 +121,10 @@ class PyEngine private constructor(
         engine.callAttr("boost_me")
     }
 
+    fun setGpuDots(on: Boolean) {
+        engine.callAttr("set_gpu_dots", on)
+    }
+
     fun uclampState(): String = engine.callAttr("uclamp_state").toString()
 
     fun analyserTid(): Int = engine.callAttr("analyser_tid").toInt()

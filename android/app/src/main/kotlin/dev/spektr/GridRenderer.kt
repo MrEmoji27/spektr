@@ -61,6 +61,14 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
     private var fieldProg = 0
     private var blurProg = 0
     private var copyProg = 0
+    private var xcProg = 0      // Crosscurrent: every dot, into dotTex
+    private var dotsProg = 0    // a dot texture drawn as braille cells
+
+    // A dot mode's own picture, one texel a dot: r lit, g shade.
+    private val dotFbo = IntArray(1)
+    private val dotTex = IntArray(1)
+    private var dotW = 0
+    private var dotH = 0
 
     private var cellsTex = 0
     private var cellsW = 0
@@ -107,6 +115,11 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
             fieldProg = program(FIELD_FS)
             blurProg = program(BLUR_FS)
             copyProg = program(COPY_FS)
+            xcProg = program(XC_FS)
+            dotsProg = program(DOTS_FS)
+            GLES30.glGenFramebuffers(1, dotFbo, 0)
+            GLES30.glGenTextures(1, dotTex, 0)
+            dotW = 0
             cellsTex = texture(GLES30.GL_NEAREST)
             fieldTex = texture(GLES30.GL_NEAREST)
             palTex = texture(GLES30.GL_NEAREST)
@@ -155,7 +168,11 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
         uploadPalette(p)
         val f = i.frame
         val field = f.isField
-        if (field) uploadField(f) else uploadCells(f, i)
+        when {
+            f.isDots -> runDots(f)
+            field -> uploadField(f)
+            else -> uploadCells(f, i)
+        }
 
         val bg = p.bg
         val br = ((bg shr 16) and 0xFF) / 255f
@@ -194,18 +211,26 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
     /** One draw of the grid or the field into whatever is bound, [w] x [h] pixels. */
     private fun picture(i: Input, field: Boolean, w: Float, h: Float, br: Float, bg: Float, bb: Float, dim: Float,
                         scaleX: Float = 1f, scaleY: Float = 1f) {
-        val prog = if (field) fieldProg else gridProg
+        val f = i.frame
+        val prog = if (f.isDots) dotsProg else if (field) fieldProg else gridProg
         GLES30.glUseProgram(prog)
         GLES30.glClearColor(br, bg, bb, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-        val f = i.frame
         GLES30.glUniform2f(loc(prog, "uView"), w, h)
         GLES30.glUniform3f(loc(prog, "uBg"), br, bg, bb)
         GLES30.glUniform1f(loc(prog, "uDim"), dim)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, palTex)
         GLES30.glUniform1i(loc(prog, "uPal"), 1)
-        if (field) {
+        if (f.isDots) {
+            val v = f.fvals!!
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, dotTex[0])
+            GLES30.glUniform1i(loc(prog, "uDots"), 0)
+            GLES30.glUniform2f(loc(prog, "uGrid"), v[0] / 2f, v[1] / 4f)
+            GLES30.glUniform2f(loc(prog, "uCellPx"), i.cellW * scaleX, i.cellH * scaleY)
+            GLES30.glUniform2f(loc(prog, "uRamp"), v[17], v[18])
+        } else if (field) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
             GLES30.glUniform1i(loc(prog, "uField"), 0)
@@ -223,6 +248,31 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
             GLES30.glUniform2f(loc(prog, "uAtlasSize"), atlasW.toFloat(), atlasH.toFloat())
             GLES30.glUniform1f(loc(prog, "uSlotCols"), slotCols.toFloat())
         }
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+    }
+
+    /** A dot mode: the shader decides every dot, into a texture one texel a dot. */
+    private fun runDots(f: FrameBuf) {
+        val v = f.fvals ?: return
+        val w = max(1, v[0].toInt())
+        val h = max(1, v[1].toInt())
+        if (w != dotW || h != dotH) {
+            dotW = w
+            dotH = h
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, dotTex[0])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
+                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, dotFbo[0])
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+                GLES30.GL_TEXTURE_2D, dotTex[0], 0)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, dotFbo[0])
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glUseProgram(xcProg)
+        GLES30.glUniform1fv(loc(xcProg, "uP"), min(v.size, XC_FLOATS), v, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
@@ -519,6 +569,159 @@ void main() {
         a = texture(uAtlas, (at + sub) / uAtlasSize).r;
     }
     o = vec4(mix(bg, fg, a) * uDim, 1.0);
+}"""
+
+        /** Python's scenes.XC_GPU_FLOATS: 24 head, 16 flashes, 16 bands. */
+        const val XC_FLOATS = 56
+
+        /**
+         * Crosscurrent, one fragment a dot. The same tests as scenes.crosscurrent asks of index lists
+         * of dots, asked here of each dot alone: on its spoke, in a ring of either stream, in the hole.
+         * The numbers in uP are spektr_audio.modes.scenes.crosscurrent_gpu's; read by index.
+         */
+        private const val XC_FS = """#version 300 es
+precision highp float;
+uniform float uP[56];
+out vec4 o;
+const float PI = 3.14159265;
+const float TAU = 6.28318531;
+float sq(float x) { return x * x; }
+float flashAt(int k) { return uP[24 + k]; }
+float bandAt(int i) { return uP[40 + i]; }
+float octOf(float rel) {
+    float sector = TAU / 8.0;
+    return cos(fract(rel * 8.0) * sector - sector * 0.5) / cos(sector * 0.5);
+}
+float energy(float turn) {
+    int n = max(1, int(uP[19]));
+    float pos = fract(turn + uP[10]) * float(n);
+    int i = int(floor(pos)) % n;
+    float tm = (1.0 - cos(fract(pos) * PI)) * 0.5;
+    return bandAt(i) * (1.0 - tm) + bandAt((i + 1) % n) * tm;
+}
+float spokeEnd(int k, float s, float cx, float cy, float dc, float dr) {
+    // How far spoke k runs, in dots, before it leaves the grid.
+    float th = (uP[9] + float(k) / 16.0) * TAU;
+    float ux = cos(th) / s, uy = sin(th);
+    float tx = ux > 1e-5 ? (dc - 1.0 - cx) / ux : (ux < -1e-5 ? cx / -ux : 1e9);
+    float ty = uy > 1e-5 ? (dr - 1.0 - cy) / uy : (uy < -1e-5 ? cy / -uy : 1e9);
+    return min(tx, ty) * sqrt(ux * ux + uy * uy);
+}
+void main() {
+    float dc = uP[0], dr = uP[1], s = uP[2], maxR = uP[3], hole = uP[4], cut = uP[5];
+    float depthCut = uP[6], corner = uP[7], cornerI = uP[8], spin = uP[9];
+    float shiftO = uP[11], shiftI = uP[12], kick = uP[13], lo = uP[16];
+    float c = floor(gl_FragCoord.x), r = floor(gl_FragCoord.y);
+    float cy = dr * 0.5, cx = dc * 0.5;
+    float xx = c - cx, yy = r - cy;
+    float X = xx * s;
+    float dist = sqrt(X * X + yy * yy);
+    float turn = atan(yy, X) / TAU;
+    if (turn < 0.0) turn += 1.0;
+    float dots = sqrt(xx * xx + yy * yy);
+    float near = clamp(dist / maxR, 0.0, 1.0);
+    float safe = max(dist, 0.5);
+    float per = 0.55 * maxR * (sqrt(s * s * X * X + yy * yy) / safe) / (safe * safe);
+    float depth055 = maxR / max(dist, 0.9) * 0.55;
+
+    float rel = mod(floor(turn * 4096.0) - spin * 4096.0, 4096.0) / 4096.0;
+    float kf = floor(rel * 16.0 + 0.5);
+    int k = int(kf) % 16;
+    float th = (spin + float(k) / 16.0) * TAU;
+    float norm = sqrt(sq(cos(th) / s) + sq(sin(th)));
+    float toSpoke = abs(sin(TAU * (kf / 16.0 - rel))) / (s * norm);
+    float face = (spin + (floor(rel * 8.0) + 0.5) / 8.0) * TAU;
+    float phi = (spin + rel) * TAU;
+    float octRate = (sqrt(sq(s * cos(face)) + sq(sin(face))) / cos(PI / 8.0))
+                  / sqrt(sq(s * cos(phi)) + sq(sin(phi)));
+    float oc = octOf(rel);
+    float nrg = energy(turn);
+    float halfW = 0.45 + 0.2 * near + 0.4 * nrg + 0.25 * kick;
+    const float cap = 0.11;
+
+    // The outer spokes, cut into dashes by the strobe while their sector flashes.
+    float pulse = flashAt(k);
+    bool outer = dist > hole && dist * toSpoke <= 0.55 + 0.45 * near;
+    if (outer && uP[14] > 0.5 && pulse > 0.2) {
+        float lead = dots - dots * hole / max(dist, 1e-3);
+        float dash = fract(dots / 14.0 + uP[15]);
+        float piece = min(0.64 * 14.0, spokeEnd(k, s, cx, cy, dc, dr) - (dots - dash * 14.0));
+        outer = lead < 14.0 || (dash < 0.64 && piece >= 6.0);
+    }
+    // The inner spokes, thinning into the hole.
+    float step = TAU / 16.0;
+    float reach = (k % 4 == 0) ? 2.5 / (4.0 * step) : ((k % 2 == 0) ? 2.5 / (2.0 * step) : 2.5 / step);
+    bool inner = dist <= hole && dist * toSpoke <= 0.5 && dots >= reach;
+    float edge = dots * hole / max(dist, 1e-3);
+    float fadeIn = pow(clamp((dots - reach) / max(edge - reach, 1e-3), 0.0, 1.0), 1.5);
+
+    // The rings rushing out.
+    float fo = depth055 + shiftO;
+    float co = floor(fo + 0.5);
+    fo = abs(fo - co);
+    co -= shiftO;
+    bool okO = co <= depthCut && co >= corner;
+    bool ringO = okO && fo <= min(per * halfW, cap);
+    // The octagons drawn in, wider beside the outgoing rings; a flare where the two cross.
+    float fi = 0.55 * maxR / max(dist * oc, 0.9) - shiftI;
+    float ci = floor(fi + 0.5);
+    fi = abs(fi - ci);
+    ci += shiftI;
+    bool okI = ci <= depthCut && ci >= cornerI;
+    float beside = clamp(fo / max(per, 1e-6) / 3.0, 0.0, 1.0);
+    float perI = per * octRate / (oc * oc);
+    bool ringI = okI && fi <= cap && fi <= min(perI * (0.5 + (halfW - 0.5) * beside), cap);
+    bool flare = ringO && okI && fi <= perI * (halfW + 1.5);
+
+    float rv = clamp((dist - cut) / cut, 0.0, 1.0) * (0.3 + 0.7 * near);
+    float shade = 0.0;
+    if (ringO || ringI) shade = (0.35 + 0.35 * nrg + 0.2 * kick) * rv;
+    if (flare) shade = max(shade, 0.35 + 0.65 * rv);
+    if (outer) {
+        float rest = (0.25 + 0.35 * clamp((dist - hole) / (0.8 * maxR), 0.0, 1.0)) * 0.55;
+        shade = max(shade, rest + (1.0 - rest) * pulse);
+    }
+    bool lit = ringO || ringI || outer || inner;
+    if (lit) shade = lo + shade * (1.0 - lo);
+    if (inner) shade = max(shade, fadeIn * (lo + (1.0 - lo) * 0.25));
+    o = vec4(lit ? 1.0 : 0.0, lit ? shade : 0.0, 0.0, 1.0);
+}"""
+
+        /**
+         * A dot texture drawn as the braille cells the terminal would show: each dot a disc where
+         * GridRenderer's braille glyphs put theirs, the cell coloured by its brightest dot through
+         * the contrast walk (uRamp: its two ends on the palette).
+         */
+        private const val DOTS_FS = """#version 300 es
+precision highp float;
+uniform sampler2D uDots;
+uniform sampler2D uPal;
+uniform vec2 uView;
+uniform vec2 uGrid;
+uniform vec2 uCellPx;
+uniform vec2 uRamp;
+uniform vec3 uBg;
+uniform float uDim;
+in vec2 vUv;
+out vec4 o;
+void main() {
+    vec2 px = vec2(vUv.x, 1.0 - vUv.y) * uView;
+    vec2 cf = px / uCellPx;
+    vec2 cell = floor(cf);
+    if (cell.x >= uGrid.x || cell.y >= uGrid.y) { o = vec4(uBg * uDim, 1.0); return; }
+    ivec2 base = ivec2(cell) * ivec2(2, 4);
+    float v = 0.0;
+    for (int j = 0; j < 2; j++)
+        for (int i = 0; i < 4; i++) v = max(v, texelFetch(uDots, base + ivec2(j, i), 0).g);
+    vec2 sub = fract(cf);
+    ivec2 d = ivec2(sub.x < 0.5 ? 0 : 1, min(3, int(sub.y * 4.0)));
+    float lit = texelFetch(uDots, base + d, 0).r;
+    vec2 off = (sub - (vec2(d) + 0.5) / vec2(2.0, 4.0)) * uCellPx;
+    float rad = min(uCellPx.x / 2.0, uCellPx.y / 4.0) * 0.36;
+    float a = lit * clamp(rad + 0.5 - length(off), 0.0, 1.0);
+    int idx = int(floor(uRamp.x + (uRamp.y - uRamp.x) * clamp(v, 0.0, 1.0) + 0.5));
+    vec3 fg = texelFetch(uPal, ivec2(idx, 0), 0).rgb;
+    o = vec4(mix(uBg, fg, a) * uDim, 1.0);
 }"""
 
         private const val FIELD_FS = """#version 300 es

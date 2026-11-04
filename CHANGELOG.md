@@ -22,7 +22,12 @@ run here too: give spektr notification access once and it reads the song from th
 Boot types out its own source again; the build shipped only bytecode, so it had none to type.
 Frame lines (`─ │ ┌ ═ ║ ╔` and the rest) are drawn as lines now, edge to edge; typeset, each was
 centred in its cell with a gap either side, so every frame came out dashed. Lyric Line, Bootleg
-and TTY each take a font you pick on the tablet, from 39. Full screen hides the status and gesture
+and TTY each take a font you pick on the tablet, from 51; twelve are plain terminal faces
+(Mono9, Terminus, Digital, Thin and more). TTY offers only the fonts a long line fits: tested on
+short lines, the picker offered fonts most real lines could not use, and they looked as if they
+never loaded. Crosscurrent is drawn by a shader: Python ships its state, 56 numbers a frame, and
+the GPU decides every dot (the same dots, 99.9% to the dot). It holds 120 on the tablet; on the
+CPU it ran 40 to 90. Full screen hides the status and gesture
 bars, on by default.
 
 **Android, fast.** The grid is drawn by the graphics chip now, one draw a frame from a glyph
@@ -245,9 +250,10 @@ swept in the time it takes to sing, then waits whole. It used to crawl across th
 break, and Bootleg's burning word sat on the first word for most of it.
 
 **TTY.** A fourth lyrics mode: the song played in a bare terminal. No frame, no netrunner, no
-jack-in. It opens with `zemo@spektr:~$ play tum_hi_ho.lrc`, prints each line as it is sung (the last four stay,
-each typing itself in as it finishes, the oldest fading out, dim so the eye goes to the middle). The
-line being sung is big, in `figlet`'s own Standard font, in the middle of the screen, swept karaoke style: the sung part burns, the rest waits dim. The cursor
+jack-in. It opens with `zemo@spektr:~$ play tum_hi_ho.lrc`, prints each line as it is sung (each types itself in as it finishes,
+stays dim for a moment, then fades out and is gone, so old lines never pile up and take the screen;
+three at most). The line being sung is big, in Mono9, a terminal bitmap face drawn in block pixels,
+in the middle of the screen; a line too long for the font drops to Small, then Mini, never to plain type, swept karaoke style: the sung part burns, the rest waits dim. The cursor
 blinks after it. At the foot, the song's time and the spectrum as a one-row sparkline. The beat
 swells the glow and rolls a scanline down the screen. No lyrics is a shell error, `play: ...`. On top, a terminal window's title bar:
 `zemo@spektr: ~ — play — 100×28`, and on its right a new item every bar, true things about spektr
