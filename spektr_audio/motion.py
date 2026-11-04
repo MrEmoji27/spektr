@@ -50,17 +50,26 @@ class Spring:
             self.v = np.resize(self.v, target.shape)
 
         remaining = max(0.0, min(dt, 0.25))
+        x, v = self.x, self.v
+        # The same products as (w * w) and (2.0 * z * w), taken once on scalars: identical bits,
+        # and three fewer array passes a sub-step. The rest runs in place.
+        k1a, k1r = wa * wa, self._wr * self._wr
+        k2a, k2r = (2.0 * za) * wa, (2.0 * self._zr) * self._wr
+        acc = np.empty_like(x)
+        damp = np.empty_like(x)
         while remaining > 1e-9:
             h = remaining if remaining < _MAX_STEP else _MAX_STEP
             remaining -= h
 
-            rising = target > self.x
-            w = np.where(rising, wa, self._wr)
-            z = np.where(rising, za, self._zr)
-
-            accel = (w * w) * (target - self.x) - (2.0 * z * w) * self.v
-            self.v += accel * h
-            self.x += self.v * h
+            rising = target > x
+            np.subtract(target, x, out=acc)
+            acc *= np.where(rising, k1a, k1r)
+            np.multiply(np.where(rising, k2a, k2r), v, out=damp)
+            acc -= damp
+            acc *= h
+            v += acc
+            np.multiply(v, h, out=damp)
+            x += damp
 
         np.clip(self.x, 0.0, 1.0, out=self.x)
         self.v[(self.x <= 0.0) & (self.v < 0.0)] = 0.0
