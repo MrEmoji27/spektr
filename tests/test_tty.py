@@ -70,7 +70,7 @@ def test_the_lines_sung_so_far_are_printed_in_order():
 def test_the_line_being_sung_is_big_in_classic_figlet():
     picture, _ = tty(index=4)
     assert LINES[4] not in picture, "drawn, not typed"
-    assert ":::::" in picture, "Jazmine: the dotted floor under its letters"
+    assert "|_" in picture and "\\__" in picture, "figlet's Standard: underscores and bars"
 
 
 def test_the_line_is_swept_karaoke_style():
@@ -86,11 +86,22 @@ def test_an_unsynced_line_is_lit_whole():
     assert len(whole) > 3 * max(1, len(start))
 
 
-def test_the_screen_scrolls_like_a_terminal():
+def test_a_short_screen_keeps_the_prompt_and_the_line_being_sung():
     picture, _ = tty(index=5, w=60, h=6)
-    assert "~$ play song.lrc" not in picture, "the first rows scrolled off the top"
-    assert LINES[4] in picture
-    assert picture.split("\n")[-1].strip().startswith("[ 00:")
+    rows = picture.split("\n")
+    assert "~$ play song.lrc" in rows[0], "the command stays at the top"
+    assert LINES[4] in picture, "the line just sung, right above the one being sung"
+    assert rows[-1].strip().startswith("[ 00:")
+
+
+def test_the_line_being_sung_sits_in_the_middle_with_the_sung_ones_above():
+    picture, _ = tty(index=4)
+    rows = picture.split("\n")
+    art = [y for y, r in enumerate(rows) if "|_" in r or "\\__" in r or "___" in r]
+    sung = [next(y for y, r in enumerate(rows) if line in r) for line in LINES[:4]]
+    assert sung == sorted(sung) and max(sung) < min(art), "history in order, above the big line"
+    middle = (min(art) + max(art)) / 2
+    assert abs(middle - len(rows) / 2) <= 3, (middle, len(rows))
 
 
 def test_the_status_shows_the_time():
@@ -157,7 +168,7 @@ def test_the_lyrics_are_centred_and_the_shell_stays_left():
         row = next(r for r in rows if line in r)
         left, right = len(row) - len(row.lstrip()), len(row) - len(row.rstrip())
         assert abs(left - right) <= 1, (line, left, right)
-    art = [r for r in rows if ":::" in r]
+    art = [r for r in rows if "|_" in r or "\\__" in r]
     left = min(len(r) - len(r.lstrip()) for r in art)
     right = min(len(r) - len(r.rstrip()) for r in art)
     assert abs(left - right) <= 2, (left, right)
@@ -237,4 +248,4 @@ def test_a_font_can_be_tried_out_and_a_bad_name_falls_back(monkeypatch):
     tried, _ = tty(index=4)
     assert tried != plain, "the line is drawn in the other font"
     monkeypatch.setenv("SPEKTR_TTY_FONT", "no-such-font")
-    assert tty(index=4)[0] == plain, "an unknown name keeps Jazmine"
+    assert tty(index=4)[0] == plain, "an unknown name keeps Standard"

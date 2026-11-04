@@ -25,17 +25,22 @@ A real terminal, nothing dressed up. No frame, no boxes, no jack-in.
   title (the part before ` - `), lower case, every run of other characters one `_` (`_slug`).
 - **The output.** The last `_HISTORY_MAX` (4) lines sung, one row each (cut with `…`), oldest at
   the top; the user asked for four at most. Blank lyric lines (instrumental gaps) print nothing.
-  Brightness by rank, `_RANKS`, newest brightest, the fourth nearly black, so it fades before
-  it falls off.
+  Brightness by rank, `_RANKS` (0.34 down to 0.10), newest brightest, all dim so the eye goes to
+  the big line, the fourth nearly black, so it fades before it falls off (user, 2026-11-04).
 - **The animation.** When a line finishes it types itself into the output over `_TYPE_S`,
   its last letter bright like a cursor (`_TYPING_HEAD`). The older lines step down a rank over
   `_SHIFT_S`. `st["entered"]` keeps when each line went in, `st["last"]` the latest; a line
   never seen entering (a seek, the mode just picked) is shown whole at once.
-- **The line being sung.** Big, in Jazmine (`_FONT`; Small until the user picked Jazmine on the font page, 2026-10-09), wrapped by words by Lyric Line's
+- **The line being sung.** Big, in figlet's Standard (`_FONT`; Small, then Jazmine on 2026-10-09, then
+  Standard on 2026-11-04 when the user left the pick to Claude: it is what `figlet` prints in a bare
+  terminal, five rows, and fits most lines in one or two rows at 190 columns), wrapped by words by Lyric Line's
   `_art_fit`. It types in letter by letter when it arrives (`_STAGGER_S`), then is swept karaoke
   style with Bootleg's `_sung` and `_sweep`: the sung part burns, the rest waits at `_UNSUNG`.
-  Unsynced lyrics burn whole. A letter Jazmine cannot spell, a word too wide, or a window too short for its nine rows: plain type,
-  same sweep. It may use every row but two; the output scrolls to make room.
+  Unsynced lyrics burn whole. A letter Standard cannot spell, a word too wide, or a window too short: plain type,
+  same sweep.
+- **In the middle.** The big line is centred in the rows between the prompt and the status line.
+  The lines already sung stack up directly above it, newest nearest, as many as fit under the
+  prompt. The prompt stays on the top row. No lyrics (a `play:` error) stacks from the top as before.
 - **Centred.** The lyrics, sung lines and the big line, sit in the middle of the width
   (`_centre`); the user asked. The shell's own text stays at the left margin like a terminal's:
   the `play` command, errors, `buffering`, the status row.
@@ -67,6 +72,6 @@ Tests: `tests/test_tty.py`.
 ## Trying fonts (2026-10-09)
 
 `_font()` reads `SPEKTR_TTY_FONT` each frame. If it names a font `fonts.load` knows (built-in or banner), the
-line is drawn in it; otherwise Jazmine. The user asked to test a few fonts; this lets them do it
+line is drawn in it; otherwise Standard. The user asked to test a few fonts; this lets them do it
 without a code change or a setting. Shortlist given: Bootleg `ansi-compact`, `future-smooth`,
 `rubifont`, `cybermedium`, `elite`; TTY `smslant`, `standard`, `mini`, `smshadow`, `rectangles`.

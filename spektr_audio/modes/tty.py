@@ -16,7 +16,7 @@ from . import bootleg as BL
 from . import lyric_line as L
 from .lyrics import _MIN_H, _MIN_W, _finite, _gain, _latin, safe_text, wrap
 
-_FONT = "jazmine"
+_FONT = "standard"
 _FONT_ENV = "SPEKTR_TTY_FONT"
 
 _USER = f"{B.ADMIN}@spektr:~$ "
@@ -24,7 +24,7 @@ _USER = f"{B.ADMIN}@spektr:~$ "
 _X = 1
 
 _PROMPT, _CMD = 0.40, 0.70
-_RANKS = (0.58, 0.44, 0.30, 0.14)
+_RANKS = (0.34, 0.25, 0.17, 0.10)
 _HISTORY_MAX = len(_RANKS)
 _TYPE_S = 0.35
 _SHIFT_S = 0.4
@@ -97,7 +97,7 @@ def _title(ctx: Ctx, st: dict, view, late: list) -> None:
 
 
 def _font() -> str:
-    """TTY's font: Jazmine, unless ``SPEKTR_TTY_FONT`` names another one to try out."""
+    """TTY's font: figlet's own Standard, unless ``SPEKTR_TTY_FONT`` names another one to try out."""
     want = os.environ.get(_FONT_ENV, "").strip().lower()
     return want if want and fonts.load(want) is not None else _FONT
 
@@ -232,6 +232,8 @@ def tty(ctx: Ctx):
 
     head = _USER + "play " + _slug(track)
     items: list = [("prompt", head)]
+    history: list = []
+    block: list = []
     cursor = False
     if note is not None:
         items.append(("plain", "play: " + note[:1].lower() + note[1:], np.full(LT.width(note) + 6, 0.7)))
@@ -239,36 +241,55 @@ def tty(ctx: Ctx):
         cursor = True
     else:
         index = int(getattr(view, "index", -1))
-        for shown, levels, full in _history(ctx, st, view, index):
-            items.append(("lyric", shown, levels, full))
-        room = max(3, h - 1 - top)
+        history = [("lyric", shown, levels, full) for shown, levels, full in _history(ctx, st, view, index)]
+        room = max(3, h - 2 - top)
         if st["age"] >= L._WARM_AFTER_S:
             L.warm_next(st, ctx, _font(), w - _X, room, _latin(ctx))
         if text:
-            items += _block(ctx, text, progress, synced, age, burn, calm, room)
-            cursor = True
+            block = _block(ctx, text, progress, synced, age, burn, calm, room)
         elif index < 0:
             dots = "." * int(round(float(np.clip(fill, 0.0, 1.0)) * _DOTS))
-            items.append(("plain", "buffering" + dots, np.full(9 + len(dots), 0.5)))
-            cursor = True
+            block = [("plain", "buffering" + dots, np.full(9 + len(dots), 0.5))]
         else:
-            items.append(("plain", "", np.zeros(0)))
-            cursor = True
+            block = [("plain", "", np.zeros(0))]
+        cursor = True
 
     avail = h - 1
-    heights = [_height(i) for i in items]
-    while sum(heights) > avail - top and len(items) > 1:
-        items.pop(0)
-        heights.pop(0)
+    # The line being sung sits in the middle of the screen; the lines already sung stack up
+    # above it, dim, as many as fit under the prompt.
+    placed: list = []
+    if block:
+        first = top + 1
+        bh = sum(_height(i) for i in block) - (1 if block[-1][0] == "art" else 0)
+        by = max(first, first + (avail - first - bh) // 2)
+        placed = [(top, items[0])]
+        y_up = by - 1
+        for item in reversed(history):
+            if y_up < first:
+                break
+            placed.insert(1, (y_up, item))
+            y_up -= 1
+        y = by
+        for item in block:
+            placed.append((y, item))
+            y += _height(item)
+    else:
+        heights = [_height(i) for i in items]
+        while sum(heights) > avail - top and len(items) > 1:
+            items.pop(0)
+            heights.pop(0)
+        y = top
+        for item in items:
+            placed.append((y, item))
+            y += _height(item)
 
     codes = np.full((h, w), SPACE, dtype=np.int32)
     lv = np.zeros((h, w))
     late: list = []
     if top:
         _title(ctx, st, view, late)
-    y = top
     end = (top, _X)
-    for item in items:
+    for y, item in placed:
         kind = item[0]
         if kind == "prompt":
             row = item[1]
@@ -276,13 +297,11 @@ def tty(ctx: Ctx):
             level[: LT.width(_USER)] = _PROMPT
             late.append((y, _X, LT.clip(row, w - _X), level))
             end = (y, _X + LT.width(row))
-            y += 1
         elif kind in ("plain", "lyric"):
             row = LT.clip(item[1], w - _X)
             x0 = _centre(w, item[3] if len(item) > 3 else LT.width(row)) if kind == "lyric" else _X
             late.append((y, x0, row, item[2][: LT.width(row)]))
             end = (y, x0 + LT.width(row))
-            y += 1
         else:
             _, art, level, shown = item
             x0 = _centre(w, art.width)
@@ -296,7 +315,6 @@ def tty(ctx: Ctx):
                 lv[y + r, xs[ink]] = level[ink]
             last = int(np.flatnonzero(shown)[-1]) + 1 if shown.any() else 0
             end = (min(avail - 1, y + art.height - 1), x0 + last)
-            y += art.height + 1
     if cursor and blink and end[1] < w and playing is not False:
         late.append((end[0], end[1] + (1 if end[1] > _X else 0), "█", np.array([B.HOT])))
     foot = LT.clip(_status(ctx, view) + ("  II paused" if playing is False else ""), w - _X)

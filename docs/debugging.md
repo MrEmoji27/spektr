@@ -305,14 +305,14 @@ build: enhanced-LRC word stamps are cut out now.
 
 **Trying another font in Bootleg or TTY.** Set `SPEKTR_BOOTLEG_FONT` or `SPEKTR_TTY_FONT` to a
 font's key before starting spektr (PowerShell: `$env:SPEKTR_TTY_FONT = "smslant"`). Any built-in or
-banner font works; an unknown name is ignored and the mode keeps its own (Alphabet, Jazmine). This is
+banner font works; an unknown name is ignored and the mode keeps its own (Alphabet, Standard). This is
 for testing; it is not a setting and nothing is saved.
 
-**TTY shows the line in plain type, not big letters.** The big line is the Jazmine figlet font,
-nine rows tall, so it needs a window about 12 rows high. It falls back to plain type when a word is too wide for the window,
-the window is too short, or the line has a letter Jazmine cannot spell (Chinese, Japanese, Korean, Indian scripts drawn as they are). The lines
-already sung are always plain type, like a terminal's output, and scroll off the top when the
-screen is full. The first line has none above it.
+**TTY shows the line in plain type, not big letters.** The big line is figlet's Standard font,
+five rows tall, so it needs a window about 9 rows high. It falls back to plain type when a word is too wide for the window,
+the window is too short, or the line has a letter Standard cannot spell (Chinese, Japanese, Korean, Indian scripts drawn as they are). The lines
+already sung are always plain type, like a terminal's output, stacked dim above the big line in the
+middle; the oldest drop off when there is no room under the prompt. The first line has none above it.
 
 **Bootleg's letters are hard to read, or the log is thin.** The letters sit on a dark band
 across the window, with the log above and below. The letters are Alphabet, one fixed font, five rows tall, each letter drawn out of copies of itself. The

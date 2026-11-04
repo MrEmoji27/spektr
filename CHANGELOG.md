@@ -211,8 +211,8 @@ break, and Bootleg's burning word sat on the first word for most of it.
 
 **TTY.** A fourth lyrics mode: the song played in a bare terminal. No frame, no netrunner, no
 jack-in. It opens with `zemo@spektr:~$ play tum_hi_ho.lrc`, prints each line as it is sung (the last four stay,
-each typing itself in as it finishes, the oldest fading out). The line being sung is big, in Jazmine, a
-`figlet` font with a dotted floor under its letters, swept karaoke style: the sung part burns, the rest waits dim. The cursor
+each typing itself in as it finishes, the oldest fading out, dim so the eye goes to the middle). The
+line being sung is big, in `figlet`'s own Standard font, in the middle of the screen, swept karaoke style: the sung part burns, the rest waits dim. The cursor
 blinks after it. At the foot, the song's time and the spectrum as a one-row sparkline. The beat
 swells the glow and rolls a scanline down the screen. No lyrics is a shell error, `play: ...`. On top, a terminal window's title bar:
 `zemo@spektr: ~ — play — 100×28`, and on its right a new item every bar, true things about spektr
