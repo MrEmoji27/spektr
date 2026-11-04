@@ -127,7 +127,7 @@ column and then the right.
 | **Stereo** | per-band L/R meters, mirrored from centre | **Plasma** | solid colour field, warped by the spectrum |
 | **Wave** | smoothed waveform | **Chladni** | vibrating-plate figure that snaps between real resonances |
 | **Scope** | trigger-synced oscilloscope, the trace holds still | **Chladni Flow** | the same plate, melting continuously from one figure to the next |
-| **ECG** | scrolling trace, like a heart monitor | **Chladni Extreme** | the plate driven past its modes: every beat snaps it to a new figure |
+| **ECG** | scrolling trace, like a heart monitor | **Chladni Extreme** | the plate driven past its modes, morphs and escalates |
 | **Strings** | plucked strings, bowed by their own band | **VFD** | vacuum-fluorescent bargraph with phosphor afterglow |
 | **Helix** | two strands rotating, split by true L/R phase | **Needle** | analogue VU, one sweeping needle, one red zone |
 | **Gonio** | stereo phase scope with a phosphor trail | **VU** | big L/R LED meters with peak hold |

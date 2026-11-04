@@ -112,7 +112,7 @@ without a code change or a setting. Shortlist given: Bootleg `ansi-compact`, `fu
 
 ## Alphabet (2026-10-09)
 
-The user tested fonts on the internal preview page (`docs/internal/fonts/index.html`) and picked
+The user tested fonts on a private preview page drawn by spektr's own engine and picked
 **Alphabet** for Bootleg. `_FONT = "alphabet"`, a banner font, five rows, each letter drawn out of
 copies of itself (an H of H's). It has lower case, so the line keeps its case. `fonts.load` finds it
 in `BANNER_FONTS` (`fonts.known` would not, so the mode checks `load`). Pagga's notes above stay as

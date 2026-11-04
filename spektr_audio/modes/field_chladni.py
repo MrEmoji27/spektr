@@ -11,44 +11,8 @@ from ..render import (
     subcell_rows,
 )
 from . import Ctx, empty, mode
-from .conductor import conduct
 
 _UPPER_HALF = ord("▀")
-
-_HOLD_S = 1.5
-_FLASH_S = 0.12
-_FLASH_DOWN, _FLASH_BEAT = 1.0, 0.6
-_GLIDE_S = 0.12
-_DRIFT = 0.06
-_SPIN_KICK, _SPIN_KICK_DOWN, _SPIN_S = 2.0, 3.2, 0.07
-
-
-def _figure(c: float, e: float) -> tuple[float, float]:
-    """The plate mode the music asks for: the pitch centre picks ``m``, the highs pick ``n``."""
-    m = float(2 + round(c * 4.0))
-    n = float(3 + round(e * 4.0))
-    if n == m:
-        n += 1.0
-    return m, n
-
-
-def _may_change(ctx: Ctx, st: dict, beat) -> bool:
-    """Whether a held figure may change now: on the downbeat; with no tempo, on a hit after ``_HOLD_S``."""
-    st["held"] += max(ctx.dt, 0.0)
-    if ctx.silent:
-        return False
-    if ctx.tempo_bpm > 0.0:
-        return bool(beat.down)
-    return bool(ctx.onsets) and st["held"] >= _HOLD_S
-
-
-def _flash(ctx: Ctx, st: dict, beat) -> float:
-    """How lit the nodal lines are by the beat: full on the downbeat, most of it on a beat, gone in a blink."""
-    if beat.beat and not ctx.silent:
-        st["flash"] = max(st["flash"], _FLASH_DOWN if beat.down else _FLASH_BEAT)
-    else:
-        st["flash"] *= math.exp(-max(ctx.dt, 0.0) / _FLASH_S)
-    return st["flash"]
 
 
 def _chladni(ctx: Ctx, cells: str):
@@ -73,23 +37,14 @@ def _chladni(ctx: Ctx, cells: str):
     centroid = float((bands8 * np.arange(8)).sum() / total / 7.0) if total > 1e-9 else 0.0
     highs = ctx.range(0.6, 1.0)
 
-    st = ctx.scratch("chladni_ease", lambda: {"c": centroid, "e": highs, "m": None, "n": None,
-                                               "held": 0.0, "flash": 0.0})
-    beat = conduct(ctx, st)
+    st = ctx.scratch("chladni_ease", lambda: {"c": centroid, "e": highs})
     st["c"] += (centroid - st["c"]) * min(1.0, ctx.dt / 0.35)
     st["e"] += (highs - st["e"]) * min(1.0, ctx.dt / 0.35)
 
-    if st["m"] is None:
-        st["m"], st["n"] = _figure(st["c"], st["e"])
-    elif _may_change(ctx, st, beat):
-        m, n = _figure(st["c"], st["e"])
-        if (m, n) == (st["m"], st["n"]):
-            n = 3.0 + (n - 2.0) % 5.0
-            if n == m:
-                n = 3.0 + (n - 2.0) % 5.0
-        st["m"], st["n"], st["held"] = m, n, 0.0
-    m, n = st["m"], st["n"]
-    flash = _flash(ctx, st, beat)
+    m = float(2 + round(st["c"] * 4.0))
+    n = float(3 + round(st["e"] * 4.0))
+    if n == m:
+        n += 1.0
 
     sx_m = np.sin(np.float32(m * math.pi) * x)
     sy_n = np.sin(np.float32(n * math.pi) * y)
@@ -97,11 +52,9 @@ def _chladni(ctx: Ctx, cells: str):
     sy_m = np.sin(np.float32(m * math.pi) * y)
     z = sx_m * sy_n - sx_n * sy_m
 
-    sharpness = np.float32((1.4 + ctx.energy * 3.2) * (1.0 - 0.45 * flash))
+    sharpness = np.float32(1.4 + ctx.energy * 3.2)
     nodal = np.clip(np.float32(1.0) - np.abs(z) * sharpness, 0.0, 1.0)
     nodal *= nodal
-    if flash > 0.0:
-        nodal = np.clip(nodal * np.float32(1.0 + 0.5 * flash), 0.0, 1.0)
 
     if octant:
         return shade_cells(nodal)
@@ -148,34 +101,14 @@ def _chladni_flow(ctx: Ctx, cells: str):
     centroid = float((bands8 * np.arange(8)).sum() / total / 7.0) if total > 1e-9 else 0.0
     highs = ctx.range(0.6, 1.0)
 
-    st = ctx.scratch("chladni_flow_ease", lambda: {"c": 0.3, "e": 0.5, "m": None, "n": None, "tm": None,
-                                                    "tn": None, "held": 0.0, "flash": 0.0, "ang": 0.0,
-                                                    "spin": 0.0})
-    beat = conduct(ctx, st)
-    dt = max(ctx.dt, 0.0)
-    st["c"] += (centroid - st["c"]) * min(1.0, dt / 0.35)
-    st["e"] += (highs - st["e"]) * min(1.0, dt / 0.35)
+    st = ctx.scratch("chladni_flow_ease", lambda: {"c": 0.3, "e": 0.5})
+    st["c"] += (centroid - st["c"]) * min(1.0, ctx.dt / 0.35)
+    st["e"] += (highs - st["e"]) * min(1.0, ctx.dt / 0.35)
 
-    want_m, want_n = 2.0 + st["c"] * 4.4, 3.2 + st["e"] * 4.4
-    if st["tm"] is None:
-        st["tm"] = st["m"] = want_m
-        st["tn"] = st["n"] = want_n
-    elif _may_change(ctx, st, beat):
-        if abs(want_m - st["tm"]) < 0.35 and abs(want_n - st["tn"]) < 0.35:
-            want_m = 2.0 + (want_m - 2.0 + 1.1) % 4.4
-        st["tm"], st["tn"], st["held"] = want_m, want_n, 0.0
-    glide = 1.0 - math.exp(-dt / _GLIDE_S)
-    st["m"] += (st["tm"] - st["m"]) * glide
-    st["n"] += (st["tn"] - st["n"]) * glide
-    m, n = st["m"], st["n"]
+    m = 2.0 + st["c"] * 4.4
+    n = 3.2 + st["e"] * 4.4
 
-    if beat.beat and not ctx.silent:
-        st["spin"] += _SPIN_KICK_DOWN if beat.down else _SPIN_KICK
-    st["ang"] += (_DRIFT + st["spin"]) * dt
-    st["spin"] *= math.exp(-dt / _SPIN_S)
-    flash = _flash(ctx, st, beat)
-
-    ang = st["ang"]
+    ang = ctx.t * 0.06
     cs, sn = math.cos(ang), math.sin(ang)
 
     ax = x - np.float32(0.5)
@@ -185,13 +118,10 @@ def _chladni_flow(ctx: Ctx, cells: str):
     z = sx_m * sy_n - sx_n * sy_m
 
     np.abs(z, out=z)
-    z *= np.float32((1.4 + ctx.energy * 3.2) * (1.0 - 0.45 * flash))
+    z *= np.float32(1.4 + ctx.energy * 3.2)
     np.subtract(np.float32(1.0), z, out=z)
     np.clip(z, 0.0, 1.0, out=z)
     z *= z
-    if flash > 0.0:
-        z *= np.float32(1.0 + 0.5 * flash)
-        np.clip(z, 0.0, 1.0, out=z)
     nodal = z
 
     if octant:
@@ -232,10 +162,6 @@ def _rot_sines(k: float, cs: float, sn: float, ax: np.ndarray, by: np.ndarray):
     )
 
 
-_X_FIGURES = ((2.0, 3.0), (3.0, 5.0), (4.0, 2.0), (5.0, 3.0), (3.0, 4.0), (6.0, 5.0),
-              (2.0, 5.0), (5.0, 6.0), (4.0, 7.0), (7.0, 3.0))
-
-
 def _chladni_extreme(ctx: Ctx, cells: str):
     """``Chladni``, driven far past what a real plate would survive."""
     w, h = ctx.w, ctx.h
@@ -263,20 +189,14 @@ def _chladni_extreme(ctx: Ctx, cells: str):
         lambda: {
             "c": centroid, "e": highs, "charge": 0.0, "spin": 0.0,
             "punch": 0.0, "hit_t": -99.0,
-            "level": ctx.energy, "figure": 0,
+            "level": ctx.energy,
         },
     )
-    beat = conduct(ctx, st)
     st["c"] += (centroid - st["c"]) * min(1.0, ctx.dt / 0.12)
     st["e"] += (highs - st["e"]) * min(1.0, ctx.dt / 0.12)
 
     groove = float(np.clip((ctx.flatness - 0.35) / 0.45, 0.0, 1.0))
-    if beat.beat and not ctx.silent:
-        st["figure"] = (st["figure"] + (3 if beat.down else 1)) % len(_X_FIGURES)
-        st["punch"] = 1.4 if beat.down else 1.1
-        st["spin"] += 0.9 if beat.down else 0.5
-        st["hit_t"] = ctx.t
-    elif ctx.onsets and (ctx.t - st["hit_t"]) > 0.09:
+    if ctx.onsets and (ctx.t - st["hit_t"]) > 0.09:
         st["hit_t"] = ctx.t
         st["punch"] = min(
             1.4, st["punch"] + (0.45 + ctx.onset_strength * 1.6) * (0.35 + groove)
@@ -291,12 +211,11 @@ def _chladni_extreme(ctx: Ctx, cells: str):
 
     lim_m = max(2.0, w / 9.0)
     lim_n = max(2.0, rows2 / 9.0)
-    fm, fn = _X_FIGURES[st["figure"]]
-    m = min(fm + st["c"] * 1.6 + charge * 0.6, lim_m)
-    n = min(fn + st["e"] * 1.6 + charge * 0.8, lim_n)
+    m = min(1.8 + st["c"] * 5.2 + charge * 0.8, lim_m)
+    n = min(2.6 + st["e"] * 5.2 + charge * 1.0, lim_n)
 
     st["spin"] = (
-        st["spin"] + (0.06 + charge * 0.55 + punch * 2.6) * max(ctx.dt, 0.0)
+        st["spin"] + (0.06 + charge * 0.55 + punch * 1.9) * max(ctx.dt, 0.0)
     ) % (2 * math.pi)
     cs, sn = math.cos(st["spin"]), math.sin(st["spin"])
 
@@ -335,7 +254,7 @@ def _chladni_extreme(ctx: Ctx, cells: str):
 @mode(
     "Chladni Extreme",
     group="fields",
-    blurb="a plate driven past its modes: every beat snaps it to a new figure, the music bends it between",
+    blurb="a plate driven past its modes - morphs, escalates, and snaps on the beat",
 )
 def chladni_extreme(ctx: Ctx):
     return _chladni_extreme(ctx, "half")

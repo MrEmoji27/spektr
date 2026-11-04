@@ -182,8 +182,7 @@ in the drop. Now Arc Storm strikes its low arcs on every beat and Shatter breath
 Riptide, Arc Storm and Shatter give a kick, a snare and a hat each their own move, the first beat
 of a bar sets off the big moments, and they build with the song and break open at the drop. Twin
 Storms is kept simple: every beat whips both storms round and sends streams across the middle,
-harder on the first beat of a bar. Chladni Extreme snaps to a new figure on every beat, with a whip
-of spin, and the music bends it between beats.
+harder on the first beat of a bar.
 
 **Bootleg.** A third lyrics mode, made from Lyric Line and Boot, and not like either. It looks
 like a netrunner's terminal, in the spirit of Cyberpunk 2077's Breach Protocol and Akira's
@@ -245,12 +244,10 @@ them once a song now. Bootleg's side panel and frame are drawn a column at a tim
 at a time. Measured at 190x50: Lyrics 0.80 -> 0.57 ms a frame, Lyric Line 1.13 -> 0.82, Bootleg
 1.76 -> 0.95, TTY 0.70 -> 0.62. Boot is faster too: it shares Bootleg's meters.
 
-**The Chladni plates hold their figure.** Chladni and Chladni Flow used to drift a little every
-frame, and now that frames reach the screen faster that drift showed: the figure never settled.
-Now each holds its figure for the bar and changes on the downbeat, Chladni with a snap and Flow
-melting into the next in a third of a second. Every beat flashes the nodal lines, and Flow turns
-sharply on the beat and sits still between. Chladni Extreme hits hard between beats again, as it
-did in 0.6.
+**The Chladni plates are 0.6 again.** Chladni, Chladni Flow and Chladni Extreme were reworked
+twice for this release: Extreme to snap on every beat, then Chladni and Flow to hold a figure for
+the bar. Both took the life out of them. The plate figure now follows the music every frame
+again, exactly as in 0.6.0.
 
 **Boot knows its admin.** The process list runs as `zemo`, the kernel and X as `root`. BIOS lists
 an Administrator, the log starts a session for `zemo`, and the reboot stops it.
