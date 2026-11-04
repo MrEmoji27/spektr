@@ -167,6 +167,11 @@ make dozens) started a thread that nothing would ever stop, and
 twenty of them building the same mask at once starved the one on
 screen for ten seconds.
 
+Capture starts after the first refresh (`call_after_refresh(self._start_capture)`, 2026-11-05):
+finding the audio devices costs 0.4 s on this thread, and the picture now comes up first. First
+frame from process start went from 0.84-1.1 s to 0.65-0.72 s headless. `_start_capture` skips the
+start if `capture.stop_asked` (see `audio/capture.md`).
+
 *Line 239, above `self._retime(self.settings.fps, requested=True)`:*
 
 Pass the raw setting, not the resolved rate: ``requested=True``

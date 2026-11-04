@@ -166,11 +166,17 @@ class AudioVisualizer(Widget):
         except Exception:  # noqa: BLE001 — not mounted yet, on_mount will redo it
             pass
 
-        self.capture.start()
+        # Finding the audio devices takes 0.4 s, on this thread (COM, see capture.md). After the
+        # first refresh, so the picture is up first and the sound follows.
+        self.call_after_refresh(self._start_capture)
         self.analyser.start()
         self._retime(self.settings.fps, requested=True)
         if self.settings.eco == "on":
             self._apply_eco()
+
+    def _start_capture(self) -> None:
+        if not self.capture.stop_asked:
+            self.capture.start()
 
     def on_unmount(self) -> None:
         self._warmer.stop()

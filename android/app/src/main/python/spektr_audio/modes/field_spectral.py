@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from ..analysis import resample_bands
@@ -65,21 +67,27 @@ def _plasma(ctx: Ctx, cells: str):
         x = np.arange(cols, dtype=np.float32)[None, :] / np.float32(max(1, cols - 1))
         r = np.sqrt((x - np.float32(0.5)) ** 2 * np.float32(2.2)
                     + (y - np.float32(0.5)) ** 2) * np.float32(7.0)
-        return y, x, r.astype(np.float32)
+        r = r.astype(np.float32)
+        return y, x, np.sin(r), np.cos(r), np.float32(2.0) * x, np.float32(2.0) * y
 
-    y, x, ripple_r = ctx.scratch("plasma", geo)
+    y, x, sin_r, cos_r, x2, y2 = ctx.scratch("plasma", geo)
 
     t = np.float32(ctx.t)
     lows = np.float32(ctx.range(0.00, 0.20))
     mids = np.float32(ctx.range(0.25, 0.62))
     highs = np.float32(ctx.range(0.70, 1.00))
 
-    v = (
-        np.sin((x * np.float32(3.0) + t * np.float32(0.7)) * (np.float32(1.0) + lows * np.float32(1.4)))
-        + np.sin((y * np.float32(2.5) - t * np.float32(0.5)) * (np.float32(1.0) + mids * np.float32(1.2)))
-        + np.sin(((x + y) * np.float32(2.0) + t * np.float32(0.9)))
-        + np.sin(ripple_r - t * np.float32(2.2) * (np.float32(0.4) + highs * np.float32(2.0)))
-    )
+    # Four waves. The first two are a row and a column. The diagonal one splits:
+    # sin(2x + 2y + c) = sin(2x + c) cos(2y) + cos(2x + c) sin(2y). The ripple, sin(r - p), comes
+    # from sin r and cos r kept for the size: sin r cos p - cos r sin p. No full-grid sine at all.
+    c = t * np.float32(0.9)
+    p = float(t * np.float32(2.2) * (np.float32(0.4) + highs * np.float32(2.0)))
+    v = sin_r * np.float32(math.cos(p))
+    v -= cos_r * np.float32(math.sin(p))
+    v += np.sin(x2 + c) * np.cos(y2)
+    v += np.cos(x2 + c) * np.sin(y2)
+    v += np.sin((x * np.float32(3.0) + t * np.float32(0.7)) * (np.float32(1.0) + lows * np.float32(1.4)))
+    v += np.sin((y * np.float32(2.5) - t * np.float32(0.5)) * (np.float32(1.0) + mids * np.float32(1.2)))
     field = (v + np.float32(4.0)) * np.float32(0.125)
     field = np.clip(field * np.float32(0.35 + ctx.energy * 1.5), 0.0, 1.0)
 

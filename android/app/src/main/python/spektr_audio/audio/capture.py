@@ -348,7 +348,12 @@ class Capture:
         self._thread: threading.Thread | None = None
         self._session = 0
 
+    #: Set by stop(): a start that was put off (the app starts capture after its first frame)
+    #: must not undo a stop that came first.
+    stop_asked = False
+
     def start(self) -> None:
+        self.stop_asked = False
         try:
             self._cands = self.candidates()
         except Exception as exc:  # noqa: BLE001
@@ -361,6 +366,7 @@ class Capture:
         self._thread.start()
 
     def stop(self) -> None:
+        self.stop_asked = True
         self._running = False
         self._close()
 

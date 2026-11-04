@@ -512,3 +512,11 @@ latency before a block reaches the ring.
 
 Measured, same harness, before and after: Bars at 120x30 went from 59.0% to
 49.4% of a core, JP Sequencer from 50.1% to 40.6%.
+
+## `Capture.stop_asked` (2026-11-05)
+
+The app starts capture after its first refresh now (`widget._start_capture`), because finding the
+devices costs about 0.4 s on the main thread and the picture should not wait for it. A start that
+is put off must not undo a `stop()` that came first (the tests and `tests/render_cost.py` stop the
+device right after mount and feed the ring by hand), so `stop()` sets `stop_asked` and the
+deferred start checks it. `start()` clears it.
