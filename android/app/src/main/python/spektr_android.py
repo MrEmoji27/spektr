@@ -48,6 +48,33 @@ def _check_fast_fft() -> str:
 
 
 FAST_FFT = _check_fast_fft()
+
+_BIG: set[int] | None = None
+
+
+def _big_cores() -> set[int]:
+    """The cores with the highest top clock, read once from sysfs; empty if the chip is uniform.
+
+    On the tablet (MT8797: four A55 at 2.0 GHz, four A78 at 2.6) nice -8 alone still let the
+    scheduler move Python onto an A55 for seconds at a time, and every cost doubled while it sat
+    there. ``SPEKTR_PIN=0`` turns the pinning off."""
+    global _BIG
+    if _BIG is None:
+        _BIG = set()
+        if os.environ.get("SPEKTR_PIN", "1") != "0":
+            top: dict[int, int] = {}
+            for c in range(os.cpu_count() or 0):
+                try:
+                    with open(f"/sys/devices/system/cpu/cpu{c}/cpufreq/cpuinfo_max_freq") as f:
+                        top[c] = int(f.read())
+                except (OSError, ValueError):
+                    pass
+            if top and len(set(top.values())) > 1:
+                peak = max(top.values())
+                _BIG = {c for c, f in top.items() if f == peak}
+    return _BIG
+
+
 from spektr_audio.capture import RingBuffer
 from spektr_audio import lyrics as _lyrics
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered
@@ -306,6 +333,16 @@ class Engine:
             os.setpriority(os.PRIO_PROCESS, int(tid), cls.BOOST_NICE)
         except OSError:
             pass
+        big = _big_cores()
+        if big and hasattr(os, "sched_setaffinity"):
+            try:
+                os.sched_setaffinity(int(tid), big)
+            except OSError:
+                pass
+
+    def analyser_tid(self) -> int:
+        """The analyser thread's kernel id, for Android's performance hint session."""
+        return int(getattr(self._analyser._thread, "native_id", 0) or 0)
 
     def boost_me(self) -> None:
         """Called on the render thread, to raise it too."""

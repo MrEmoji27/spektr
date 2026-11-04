@@ -29,8 +29,10 @@ bars, on by default.
 atlas, so the UI thread went from about half a core to a quarter. The analyser steps every 512
 samples on the tablet (same beat accuracy on ten hand-tapped songs, half the cost), both Python
 threads run at display priority, and the frame clock keeps a timetable instead of sleeping what
-is left, which had held a 3 ms mode at 58. Light modes hold 60, and 120 at the 120 setting; a
-mode too heavy for the rate runs an even step under it instead of lurching. And there is a start
+is left, which had held a 3 ms mode at 58. Python is pinned to the fast cores, since the scheduler kept
+parking it on the slow ones and doubling every cost. Every mode measured holds 60, the heaviest
+included; most hold 120 at the 120 setting, and a mode too heavy for the rate runs an even step
+under it (Locket 90, Crosscurrent 60) instead of lurching. And there is a start
 screen of its own, in the last theme's colours, while Python loads.
 
 **The analyser does less Python.** On numpy 1.x the FFT goes straight to pocketfft, the call

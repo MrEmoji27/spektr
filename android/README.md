@@ -89,14 +89,20 @@ The engine is Python, and one Python thread draws while another analyses. Here
 the analyser steps every 512 samples (94 a second), not 256: on this tablet one
 step costs about 4 ms of Python, and 256 spent 84% of a core on analysis and
 starved the drawing. On ten hand-tapped songs the beat F-score is the same (0.732
-against 0.734). Both Python threads run at display priority, nice -8, because at
-0 the scheduler left them on the 2.0 GHz cores beside idle 2.6 GHz ones. The GIL
-switch interval is 1 ms, not 5, which took the worst frames from 50 ms to 25.
+against 0.734). Both Python threads run at display priority, nice -8, and are
+pinned to the fastest cores (the ones with the highest top clock in sysfs; the
+tablet has four A55 at 2.0 GHz and four A78 at 2.6). Nice alone still let the
+scheduler park Python on an A55 for seconds, and every cost doubled while it sat
+there. `SPEKTR_PIN=0` turns the pinning off. Where the phone offers one, a
+performance hint session tells the governor the render's budget (half a frame);
+the tablet does not. The GIL switch interval is 1 ms, not 5, which took the
+worst frames from 50 ms to 25. Pacing ignores a mode's first 30 frames, which
+build caches, so a cold start no longer drops the rate for two seconds.
 
 Measured on the Lenovo TB132FU with a song playing (debug replay, eight-second
-averages): light modes (Bars, Boot, TTY, Plasma) hold 60, and 120 at the 120
-setting; Locket and Crosscurrent are Python-bound at about 45 to 47 and step to
-an even 40.
+averages). At 60: Bars, Boot, TTY, Plasma, Chladni, Locket and Crosscurrent all
+hold 60. At 120: Bars, Boot, TTY, Plasma, Chladni, Matrix and VFD hold 120;
+Locket runs an even 90 and Crosscurrent an even 60.
 
 **Start screen.** While Python loads, thirty-two bars rise in the last theme's
 colours, fall into the word, which wipes in under a scanline with glow, and the

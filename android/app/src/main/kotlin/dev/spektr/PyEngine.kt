@@ -121,6 +121,8 @@ class PyEngine private constructor(
         engine.callAttr("boost_me")
     }
 
+    fun analyserTid(): Int = engine.callAttr("analyser_tid").toInt()
+
     fun profile(hops: Int) {
         engine.callAttr("profile", hops)
     }

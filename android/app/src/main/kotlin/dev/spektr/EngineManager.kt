@@ -3,6 +3,9 @@ package dev.spektr
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
+import android.os.Build
+import android.os.PerformanceHintManager
+import android.os.Process
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.newSingleThreadContext
+import kotlin.math.min
 
 /**
  * App-scoped owner of the Python engine and the frame pipeline.
@@ -304,6 +308,16 @@ object EngineManager {
                 val e = PyEngine.create(context)
                 // The render runs on this thread; give it display priority, as the UI thread has.
                 runCatching { e.boostThisThread() }
+                // Nice and pinning choose the core; the hint session sets its clock. Without it
+                // schedutil read two half-busy threads as light load, and the analyser's cost
+                // doubled for seconds at a time on a big core at a third of its top clock.
+                if (Build.VERSION.SDK_INT >= 31) runCatching {
+                    val tids = listOf(Process.myTid(), e.analyserTid()).filter { it > 0 }.toIntArray()
+                    hint = context.getSystemService(PerformanceHintManager::class.java)
+                        ?.createHintSession(tids, hintBudget(steady))
+                    hintTarget = steady
+                    if (debuggable) Log.i("spektr", "hint session: ${hint != null} for ${tids.toList()}")
+                }
 
                 // A saved name is not trusted to still exist: modes get
                 // renamed and themes get dropped, and a build that starts on a
@@ -405,6 +419,7 @@ object EngineManager {
         fieldScale = 2
         renderEma = 0.0
         paceEma = 0.0
+        paceWarm = 0
         steady = fps
         if (save) prefs?.edit()?.putString(KEY_MODE, name)?.apply()
     }
@@ -607,12 +622,42 @@ object EngineManager {
      */
     @Volatile var steady = DEFAULT_FPS
         private set
+
+    /** Android's performance hint session for the render and analyser threads (API 31+). */
+    private var hint: Any? = null
+    private var hintTarget = 0
+
+    /** Half the frame: the render has to leave the analyser room on the same Python, under one lock. */
+    private fun hintBudget(fps: Int): Long = 500_000_000L / fps
+
+    private fun reportWork(ns: Long) {
+        if (Build.VERSION.SDK_INT < 31) return
+        val h = hint as? PerformanceHintManager.Session ?: return
+        runCatching {
+            if (hintTarget != steady) {
+                hintTarget = steady
+                h.updateTargetWorkDuration(hintBudget(steady))
+            }
+            if (ns > 0) h.reportActualWorkDuration(ns)
+        }
+    }
+
     private val STEADY_STEPS = intArrayOf(120, 90, 60, 40, 30, 24, 20)
     private var paceEma = 0.0
     private var paceSince = 0L
+    private var paceWarm = 0
+
+    /** Frames a new mode gets before pacing listens: its first renders build caches and fonts. */
+    private val PACE_WARMUP = 30
 
     private fun pace(renderMs: Double) {
-        paceEma = if (paceEma <= 0.0) renderMs else paceEma * 0.92 + renderMs * 0.08
+        if (paceWarm < PACE_WARMUP) {
+            paceWarm++
+            return
+        }
+        // One slow frame (a collection, a cache miss) moves the average by at most a slot's worth.
+        val sample = min(renderMs, 2000.0 / steady)
+        paceEma = if (paceEma <= 0.0) sample else paceEma * 0.92 + sample * 0.08
         val now = System.nanoTime()
         val allowed = STEADY_STEPS.filter { it <= fps }
         if (steady > fps || steady !in allowed) {
@@ -764,7 +809,9 @@ object EngineManager {
                         val s = if (smooth && !isScene) capScale(fieldScale, gridW, gridH) else 1
                         val t0 = System.nanoTime()
                         e.render(mode, gridW * s, gridH * s)?.let { lastFrame = it }
-                        val took = (System.nanoTime() - t0) / 1e6
+                        val tookNs = System.nanoTime() - t0
+                        val took = tookNs / 1e6
+                        reportWork(tookNs)
                         if (smooth && !isScene) adaptScale(took, gridW, gridH)
                         pace(took)
                     } catch (t: Throwable) {
