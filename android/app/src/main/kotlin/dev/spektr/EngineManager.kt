@@ -642,7 +642,10 @@ object EngineManager {
                     // the only way to read them. Once a second, debug builds
                     // only — a release build should not narrate itself.
                     if (mode in LYRIC_MODES && ++lyricTick % 30 == 0) {
-                        runCatching { e.lyricsState() }.onSuccess { lyricsState = it }
+                        runCatching { e.lyricsState() }.onSuccess {
+                            if (debuggable && it != lyricsState) Log.i("spektr", "lyrics: $it")
+                            lyricsState = it
+                        }
                     }
                     if (debuggable && ++tick >= fps) {
                         tick = 0
