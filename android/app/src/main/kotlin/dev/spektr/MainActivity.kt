@@ -1,5 +1,8 @@
 package dev.spektr
 
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -62,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        debugPick(intent)
     }
 
     /**
@@ -71,8 +75,15 @@ class MainActivity : ComponentActivity() {
     private fun debugPick(intent: android.content.Intent?) {
         val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable || intent == null) return
-        intent.getStringExtra("mode")?.let { EngineManager.selectMode(it) }
-        intent.getIntExtra("fps", 0).takeIf { it > 0 }?.let { EngineManager.useFps(it) }
+        android.util.Log.i("spektr", "debug pick: mode=${intent.getStringExtra("mode")} fps=${intent.getIntExtra("fps", 0)}")
+        val mode = intent.getStringExtra("mode")
+        val fps = intent.getIntExtra("fps", 0)
+        // On a cold start the engine is still loading; the pick waits for it.
+        lifecycleScope.launch {
+            while (EngineManager.engine == null) kotlinx.coroutines.delay(100)
+            mode?.let { EngineManager.selectMode(it) }
+            if (fps > 0) EngineManager.useFps(fps)
+        }
         intent.removeExtra("mode")
         intent.removeExtra("fps")
     }

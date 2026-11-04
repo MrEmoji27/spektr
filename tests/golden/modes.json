@@ -8346,7 +8346,7 @@
   ]
  ],
  "Boot|beat-200x50-gruvbox-octant": [
-  "5b06ad8cf35d42c31ce593d71ea705dc5e75dc1da2451726123f82084fd8ff7d",
+  "0781268878c4e84279a239c297d066d5a0293541332411992ae47c5e0800f1a1",
   [
    1.0,
    0.9951,
@@ -8453,7 +8453,7 @@
   ]
  ],
  "Boot|beat-400x100-gruvbox-octant": [
-  "85e498f7e647d84899fd8c9a22c3c70a073af0c0140aff56af3f73948c4e9cc6",
+  "ebd04cf2caf0554dfddb75efe2e0763427ebff15bb9d21909c6bb00ab476e011",
   [
    1.0,
    0.998775,
@@ -8560,7 +8560,7 @@
   ]
  ],
  "Boot|beat-80x24-flexoki-light-octant": [
-  "3739ff5ab516c5bc4e98d502bb8dd79db1c50f69f590bba681e9c2e675b16674",
+  "63110606bacb1ec4bcae577b1d323988312ae5bba45fe85e7240206bf5d493cb",
   [
    1.0,
    0.974479,
@@ -8667,7 +8667,7 @@
   ]
  ],
  "Boot|beat-80x24-gruvbox-octant": [
-  "397ad2410d3f1806289cb6bf2db7553b9ee1ddaf9887e63764270429a2243698",
+  "f84b3c7fc172f57760720fc77584ad875166c8287e899610c0c556850744563d",
   [
    1.0,
    0.974479,
@@ -8774,7 +8774,7 @@
   ]
  ],
  "Boot|beat-80x24-gruvbox-quadrant": [
-  "397ad2410d3f1806289cb6bf2db7553b9ee1ddaf9887e63764270429a2243698",
+  "f84b3c7fc172f57760720fc77584ad875166c8287e899610c0c556850744563d",
   [
    1.0,
    0.974479,
@@ -8881,7 +8881,7 @@
   ]
  ],
  "Boot|loud-200x50-gruvbox-octant": [
-  "c63827bb60b05ac7d35174c4396a071e83301d168ba8fe4381d79656bc3c252c",
+  "de4f7e25c6aaa04e1f2b0a2a123837e86430b5d223b511934dbc15ef56932ba8",
   [
    1.0,
    0.9954,
@@ -8988,7 +8988,7 @@
   ]
  ],
  "Boot|loud-400x100-gruvbox-octant": [
-  "fd2780f022bf186d3b93fc546ea4a0ebcf986c8a245fc0146ca49af796f591db",
+  "df9c0497791a94bf7466cedf3954131d45137fa8cc768cdfdaec5cd9dde7f15b",
   [
    1.0,
    0.99885,
@@ -9095,7 +9095,7 @@
   ]
  ],
  "Boot|loud-80x24-gruvbox-octant": [
-  "3baf19153e9831ea79de4959d0b8c1691f5e4b6f0b761eff82564323ab1f3e05",
+  "8bc524caac3320463499f75cbba1e827dacda44b80dffa37484eb0471db3c02a",
   [
    1.0,
    0.976042,
@@ -9202,7 +9202,7 @@
   ]
  ],
  "Boot|quiet-200x50-gruvbox-octant": [
-  "3e2beffaf20bdffc14755fd719136644c525363dc553e0c19f47417bf226f04e",
+  "c1916d007062956d667124223cc657535b7a13c8fdf85fc035689246c84beec0",
   [
    1.0,
    0.9962,
@@ -9309,7 +9309,7 @@
   ]
  ],
  "Boot|quiet-400x100-gruvbox-octant": [
-  "613979b7c216d2985f3d5d549cc7cbf1a0d88b8c663cb4c8565aa3ebd45e7010",
+  "1a05eb648e0a690fc2ab59e83b11aa214533aaa2cacc5880a32826d92a55e365",
   [
    1.0,
    0.99905,
@@ -9416,7 +9416,7 @@
   ]
  ],
  "Boot|quiet-80x24-gruvbox-octant": [
-  "147d831c680683c82d07e5d69064274ed85b15aa94bb3d0564eb5098e331e44c",
+  "efc01cc7a28196aad0ada6ce651448ae1422d2a0a6f1fd7c4733c965efbd0731",
   [
    1.0,
    0.980208,
@@ -9523,7 +9523,7 @@
   ]
  ],
  "Boot|silent-200x50-gruvbox-octant": [
-  "793eec858b39892defadf32554381fe1fd1716128f78f3532ae17ce5df1a05d8",
+  "d333e7c81870cfa14c35517f63b0aef28fbf299a1c599d5aecbd421d332940ed",
   [
    1.0,
    0.9974,
@@ -9630,7 +9630,7 @@
   ]
  ],
  "Boot|silent-80x24-gruvbox-octant": [
-  "451f8796da65b81b5b79bfe83195774e6632280f08aa8032744a7375da59926e",
+  "92f58d0400e308dfbd95c5825183ec7f935d99ae4d9199e0493b0742ce6bf0f3",
   [
    1.0,
    0.986458,
