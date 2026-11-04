@@ -1558,3 +1558,16 @@ bit that moves a median can move a beat.
   the middle spectrum's 2049 bins are non-zero, so most of the multiply adds
   nothing. It would reorder the accumulation, and the bits would move. That is
   the one thing this work is not allowed to do.
+
+## Less Python per hop (2026-11-05)
+
+- `_rfft_rows(a)`: on numpy 1.x, `numpy.fft._pocketfft_internal.execute(a, True, True, 1.0)`,
+  which is what `rfft` calls after its argument checks; on numpy 2, plain `rfft`. On the Android
+  tablet (numpy 1.26, ARM) the wrapper cost more than the transform. The bridge checks at
+  startup that the two agree bit for bit and switches the direct path off if they ever do not.
+- Windows go into `_win_bass` / `_win_mid` with `np.multiply(..., out=)`, not a new temporary.
+- `np.clip` became `np.minimum(np.maximum(...))` (identical, NaN included) and the knee a
+  Python `min/max`; the stereo trace is filled into a fresh array instead of `np.stack`; the
+  onset window is `np.array` of the list, not `np.stack`.
+- `tools/analyser_equivalence.py --compare`: IDENTICAL, 38,600 frames. Desktop 0.45 -> 0.42 ms
+  a hop.

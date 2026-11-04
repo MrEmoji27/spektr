@@ -67,8 +67,41 @@ mode: the field modes start smooth, the rest as cells, and the smooth chip in
 the top bar flips the mode on screen.
 
 **Frame rate** is 60 by default, up to 120, which is what the tablet's panel
-shows. **Glow** is drawn by the graphics chip: the frame is recorded once, then
-drawn again blurred and screen-blended on top. It costs the engine nothing.
+shows. A mode too heavy for the rate runs the highest even step under it (120,
+90, 60, 40, 30, 24, 20 frames a second, each a whole number of the panel's
+refreshes) instead of lurching between two: down at once when frames run late,
+back up after two calm seconds.
+
+## How it draws
+
+The grid is drawn by the graphics chip (`GridRenderer.kt`). Every glyph a mode
+uses is drawn once into an atlas texture; braille, the block elements and the
+box-drawing lines are drawn there as shapes, so they fill their cells and join
+their neighbours. Each frame uploads one small texture saying, per cell, which
+glyph and which two colours, and one shader paints the screen. Smooth frames take
+a second shader that looks the palette up per texel and blends between texels.
+**Glow** is a quarter-size copy of the picture, blurred twice and screen-blended
+on top. The old Compose painter typeset every run of glyphs with its own text
+call, about 12 ms of the UI thread a frame on a braille mode; it is kept as the
+fallback if the GPU path fails to start.
+
+The engine is Python, and one Python thread draws while another analyses. Here
+the analyser steps every 512 samples (94 a second), not 256: on this tablet one
+step costs about 4 ms of Python, and 256 spent 84% of a core on analysis and
+starved the drawing. On ten hand-tapped songs the beat F-score is the same (0.732
+against 0.734). Both Python threads run at display priority, nice -8, because at
+0 the scheduler left them on the 2.0 GHz cores beside idle 2.6 GHz ones. The GIL
+switch interval is 1 ms, not 5, which took the worst frames from 50 ms to 25.
+
+Measured on the Lenovo TB132FU with a song playing (debug replay, eight-second
+averages): light modes (Bars, Boot, TTY, Plasma) hold 60, and 120 at the 120
+setting; Locket and Crosscurrent are Python-bound at about 45 to 47 and step to
+an even 40.
+
+**Start screen.** While Python loads, thirty-two bars rise in the last theme's
+colours, fall into the word, which wipes in under a scanline with glow, and the
+tagline comes up. At least two seconds, then it fades into the home screen; a
+tap skips it once the engine is up.
 
 The home screen also has a `what's new` view backed by the repository's
 `CHANGELOG.md`, so the changelog shown in the app is the same one shipped with

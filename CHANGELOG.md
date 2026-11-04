@@ -24,6 +24,18 @@ Frame lines (`─ │ ┌ ═ ║ ╔` and the rest) are drawn as lines now, edg
 centred in its cell with a gap either side, so every frame came out dashed. Lyric Line, Bootleg
 and TTY each take a font you pick on the tablet, from 39. Full screen hides the status and gesture
 bars, on by default.
+
+**Android, fast.** The grid is drawn by the graphics chip now, one draw a frame from a glyph
+atlas, so the UI thread went from about half a core to a quarter. The analyser steps every 512
+samples on the tablet (same beat accuracy on ten hand-tapped songs, half the cost), both Python
+threads run at display priority, and the frame clock keeps a timetable instead of sleeping what
+is left, which had held a 3 ms mode at 58. Light modes hold 60, and 120 at the 120 setting; a
+mode too heavy for the rate runs an even step under it instead of lurching. And there is a start
+screen of its own, in the last theme's colours, while Python loads.
+
+**The analyser does less Python.** On numpy 1.x the FFT goes straight to pocketfft, the call
+`rfft` makes underneath; the windows are applied in place; the onset window and the stereo trace
+are built in C. The output is the same to the bit on 38,600 frames of five songs.
 And the modes now hear the same beat, drums and bar as on the desktop; before, the tablet fed
 them raw onsets and left the bar out, so the beat-driven ones were half blind.
 

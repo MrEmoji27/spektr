@@ -32,3 +32,8 @@ below equals its historical value at this rate.
 *Line 26, above `DEFAULT_RATE = DESIGN_RATE`:*
 
 Fallback when a device does not report a usable rate.
+
+*Android (2026-11-05):* the bridge sets `HOP` to 512 on `rates` and on `analysis` (which binds it
+at import), and `ANALYSES_PER_SEC` to match, when it builds an `Engine`. Beat F on ten tapped RWC
+songs: 0.734 at 256, 0.732 at 512, 0.752 at 768 (but 768 moved onset and accent counts by up to
+60% on some songs, so 512). `tests/conftest.py` puts the desktop values back after every test.
