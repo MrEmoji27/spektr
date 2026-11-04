@@ -89,20 +89,47 @@ The engine is Python, and one Python thread draws while another analyses. Here
 the analyser steps every 512 samples (94 a second), not 256: on this tablet one
 step costs about 4 ms of Python, and 256 spent 84% of a core on analysis and
 starved the drawing. On ten hand-tapped songs the beat F-score is the same (0.732
-against 0.734). Both Python threads run at display priority, nice -8, and are
-pinned to the fastest cores (the ones with the highest top clock in sysfs; the
-tablet has four A55 at 2.0 GHz and four A78 at 2.6). Nice alone still let the
-scheduler park Python on an A55 for seconds, and every cost doubled while it sat
-there. `SPEKTR_PIN=0` turns the pinning off. Where the phone offers one, a
-performance hint session tells the governor the render's budget (half a frame);
-the tablet does not. The GIL switch interval is 1 ms, not 5, which took the
-worst frames from 50 ms to 25. Pacing ignores a mode's first 30 frames, which
-build caches, so a cold start no longer drops the rate for two seconds.
+against 0.734).
 
-Measured on the Lenovo TB132FU with a song playing (debug replay, eight-second
-averages). At 60: Bars, Boot, TTY, Plasma, Chladni, Locket and Crosscurrent all
-hold 60. At 120: Bars, Boot, TTY, Plasma, Chladni, Matrix and VFD hold 120;
-Locket runs an even 90 and Crosscurrent an even 60.
+**Who sets the clock.** On this tablet (MediaTek MT8797) the CPU clock is chosen
+by MediaTek's FPSGO, and FPSGO looks at one thread: the one that hands frames to
+the screen. When Python drew on its own thread and passed the grid over, that
+thread did a quarter of a millisecond a frame, so FPSGO held the fast cores at
+700 MHz of 2.6 GHz and Python ran four times slow. So the grid is rendered on the
+GL thread itself: the render loop keeps the timetable and queues each frame there
+as one job (render, hand over, draw), and the real work sits where FPSGO looks.
+FPSGO also clocks for the rate it sees, so a mode that stepped down to 40 got
+clocked for 40 and never looked fast enough to climb back. Pacing therefore tries
+the next step up every five seconds, gives the clock a second to follow, and steps
+back down only if frames really do not fit. A slow frame counts as one slot at
+most; a stray 27 ms frame costs a frame, not the rate.
+
+**Where Python runs.** Both Python threads run at display priority, nice -8, and
+are pinned to the fastest cores (highest top clock in sysfs; this tablet has four
+A55 at 2.0 GHz and four A78 at 2.6). Android rewrites a thread's cores when the app
+moves between its foreground and background groups (the capture consent dialog
+does it), so the pin is put back once a second. `SPEKTR_PIN=0` turns it off. On a
+phone with ADPF a hint session gives the governor half a frame as the budget, and
+on a kernel with uclamp the threads get a clock floor (`SPEKTR_UCLAMP`, 600/1024);
+this tablet has neither, its kernel still uses schedtune. The GIL switch interval
+is 1 ms, not 5, which took the worst frames from 50 ms to 25.
+
+**Audio in.** Captured audio goes into the ring on the capture thread. It used to
+hop onto the render thread, which spins out the end of each frame's wait without
+yielding, so at a tight rate the hops queued for seconds, the engine took the
+quiet for silence, and the analyser chewed 150 to 370 hops a second of real music
+with made-up silence between. Replay testing never saw it: replay pushes from its
+own thread.
+
+**Frames, not recompositions.** The GPU view takes frames straight from the
+render job. Through Compose every frame was a state write and a recomposition on
+the UI thread before the draw was even asked for.
+
+Measured on the Lenovo TB132FU (debug replay, eight-second averages, after an
+hour of testing had warmed it). At 60: Bars, Boot, TTY, Chladni and Locket hold
+60; Crosscurrent can open at 40 while the clock comes up and holds 60 from the
+first probe, five seconds in. At 120: TTY, Chladni, Matrix and Locket hold 119 to
+120, Bars 110, Crosscurrent between 40 and 90.
 
 **Start screen.** While Python loads, thirty-two bars rise in the last theme's
 colours, fall into the word, which wipes in under a scanline with glow, and the

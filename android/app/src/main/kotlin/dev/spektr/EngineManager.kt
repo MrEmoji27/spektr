@@ -105,6 +105,31 @@ object EngineManager {
      */
     @Volatile var frameSink: ((FrameBuf) -> Boolean)? = null
 
+    /**
+     * Set by the GPU grid view: runs a job on its GL thread, false if it cannot.
+     *
+     * MediaTek's FPSGO sets the CPU clock from the work of the thread that hands frames to the
+     * screen. With Python rendering on its own thread the GL thread did a quarter millisecond a
+     * frame, so FPSGO held the big cores at 700 MHz of 2.6 GHz and Python ran four times slow.
+     * Rendering on the GL thread puts the real work where FPSGO looks.
+     */
+    @Volatile var glRunner: ((Runnable) -> Boolean)? = null
+
+    private fun renderOn(run: ((Runnable) -> Boolean)?, job: () -> FrameBuf?): FrameBuf? {
+        if (run == null) return job()
+        val done = java.util.concurrent.CountDownLatch(1)
+        var out: FrameBuf? = null
+        var err: Throwable? = null
+        val posted = run(Runnable {
+            try { out = job() } catch (t: Throwable) { err = t } finally { done.countDown() }
+        })
+        if (!posted) return job()
+        // A paused GL thread runs no events: skip the frame rather than hang the loop.
+        if (!done.await(500, java.util.concurrent.TimeUnit.MILLISECONDS)) return null
+        err?.let { throw it }
+        return out
+    }
+
     private fun deliver(f: FrameBuf) {
         val last = lastFrame
         val sink = frameSink
@@ -436,7 +461,7 @@ object EngineManager {
         fieldScale = 2
         renderEma = 0.0
         paceEma = 0.0
-        paceWarm = 0
+        paceWarm = PACE_WARMUP - fps   // and a second more, for the governor to clock up to it
         steady = fps
         if (save) prefs?.edit()?.putString(KEY_MODE, name)?.apply()
     }
@@ -662,18 +687,23 @@ object EngineManager {
     private val STEADY_STEPS = intArrayOf(120, 90, 60, 40, 30, 24, 20)
     private var paceEma = 0.0
     private var paceSince = 0L
-    private var paceWarm = 0
+    private var paceWarm = -90   // a cold start: 30 frames plus a second and a half
 
     /** Frames a new mode gets before pacing listens: its first renders build caches and fonts. */
     private val PACE_WARMUP = 30
+
+    /** How long a stepped-down rate holds before it tries the next step up again. */
+    private val PACE_PROBE_NS = 5_000_000_000L
 
     private fun pace(renderMs: Double) {
         if (paceWarm < PACE_WARMUP) {
             paceWarm++
             return
         }
-        // One slow frame (a collection, a cache miss) moves the average by at most a slot's worth.
-        val sample = min(renderMs, 2000.0 / steady)
+        // A slow frame counts as one full slot, no more. Only a run of them can step the rate down:
+        // a stray 27 ms frame (a collection, the analyser holding the lock) costs one frame at 60,
+        // but counted at its size a few of them held a 10 ms mode at an even 40.
+        val sample = min(renderMs, 1000.0 / steady)
         paceEma = if (paceEma <= 0.0) sample else paceEma * 0.92 + sample * 0.08
         val now = System.nanoTime()
         val allowed = STEADY_STEPS.filter { it <= fps }
@@ -690,6 +720,14 @@ object EngineManager {
         } else if (i > 0 && paceEma < 0.55 * 1000.0 / allowed[i - 1] && now - paceSince > 2_000_000_000L) {
             steady = allowed[i - 1]
             paceSince = now
+        } else if (i > 0 && now - paceSince > PACE_PROBE_NS) {
+            // Try the next step up anyway. The governor clocks for the rate it sees, so at 40 the
+            // cores slow to fit 40 and the frames never look fast enough for 60. Asked for 60, they
+            // speed up; if that is still not enough, the rule above steps back down at once.
+            steady = allowed[i - 1]
+            paceSince = now
+            paceEma = 0.0
+            paceWarm = PACE_WARMUP - steady   // a second for the governor to raise the clock
         }
     }
 
@@ -832,9 +870,19 @@ object EngineManager {
                             renderEma = 0.0
                         }
                         val s = if (smooth && !isScene) capScale(fieldScale, gridW, gridH) else 1
-                        val t0 = System.nanoTime()
-                        e.render(mode, gridW * s, gridH * s)?.let { deliver(it) }
-                        val tookNs = System.nanoTime() - t0
+                        val gw = gridW * s
+                        val gh = gridH * s
+                        val m = mode
+                        // Render and hand over inside one job: on the GL thread the draw follows in
+                        // the same pass, and only the Python time counts, not a wait behind a swap.
+                        var tookNs = 0L
+                        renderOn(if (isScene) null else glRunner) {
+                            val t0 = System.nanoTime()
+                            val f = e.render(m, gw, gh)
+                            f?.let { deliver(it) }
+                            tookNs = System.nanoTime() - t0
+                            f
+                        }
                         val took = tookNs / 1e6
                         reportWork(tookNs)
                         if (smooth && !isScene) adaptScale(took, gridW, gridH)

@@ -30,7 +30,12 @@ atlas, so the UI thread went from about half a core to a quarter. The analyser s
 samples on the tablet (same beat accuracy on ten hand-tapped songs, half the cost), both Python
 threads run at display priority, and the frame clock keeps a timetable instead of sleeping what
 is left, which had held a 3 ms mode at 58. Python is pinned to the fast cores, since the scheduler kept
-parking it on the slow ones and doubling every cost. Every mode measured holds 60, the heaviest
+parking it on the slow ones and doubling every cost, and the grid renders on the GL thread,
+because MediaTek's clock governor only looks at the thread that hands frames to the screen and
+held the cores at a quarter clock while Python worked elsewhere. Live capture had a bug the replay
+tests never hit: audio queued behind renders, the engine took the gap for silence and wrote
+zeros into the music. Fixed, along with the start screen never leaving on its own and the TTY's
+underscores falling off the bottom of their cells. Every mode measured holds 60, the heaviest
 included; most hold 120 at the 120 setting, and a mode too heavy for the rate runs an even step
 under it (Locket 90, Crosscurrent 60) instead of lurching. And there is a start
 screen of its own, in the last theme's colours, while Python loads.

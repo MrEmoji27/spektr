@@ -1167,8 +1167,13 @@ fun GridView(palette: Palette, dim: Float = 1f) {
                         true
                     }
                 }
+                EngineManager.glRunner = { r ->
+                    val v = sink.view
+                    if (v == null || gridRenderer.failed) false else { v.queueEvent(r); true }
+                }
                 onDispose {
                     EngineManager.frameSink = null
+                    EngineManager.glRunner = null
                     sink.view = null
                 }
             }
