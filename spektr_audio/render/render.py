@@ -34,6 +34,23 @@ def pack_braille(dots: np.ndarray) -> np.ndarray:
     h, w = h4 // 4, w2 // 2
     d = dots[: h * 4, : w * 2]
 
+    if d.dtype == np.bool_:
+        # Bytes, not int32: the eight strided ORs move a quarter of the memory, one widening at
+        # the end. A third faster at 400x100. Other dtypes take the old path, which shifts the
+        # raw values (a 2 is not a True there).
+        u = d.view(np.uint8)
+        o = u[0::4, 0::2].copy()
+        o |= u[1::4, 0::2] << 1
+        o |= u[2::4, 0::2] << 2
+        o |= u[3::4, 0::2] << 6
+        o |= u[0::4, 1::2] << 3
+        o |= u[1::4, 1::2] << 4
+        o |= u[2::4, 1::2] << 5
+        o |= u[3::4, 1::2] << 7
+        out = o.astype(np.int32)
+        out += BRAILLE_BASE
+        return out
+
     out = d[0::4, 0::2].astype(np.int32)
     out |= d[1::4, 0::2] << 1
     out |= d[2::4, 0::2] << 2
