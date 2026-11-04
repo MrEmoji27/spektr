@@ -16,7 +16,7 @@ from . import bootleg as BL
 from . import lyric_line as L
 from .lyrics import _MIN_H, _MIN_W, _finite, _gain, _latin, safe_text, wrap
 
-_FONT = "mono9"
+_FONT = "future-smooth"
 _FONT_ENV = "SPEKTR_TTY_FONT"
 #: Tried in turn when a line does not fit the chosen font, before plain type. A long line in a big
 #: font used to drop straight to plain type, so most fonts looked as if they never loaded.
@@ -103,7 +103,7 @@ def _title(ctx: Ctx, st: dict, view, late: list) -> None:
 
 
 def _font() -> str:
-    """TTY's font: Mono9, a terminal bitmap face, unless ``SPEKTR_TTY_FONT`` names another."""
+    """TTY's font: Future Smooth, three rows of rounded lines, unless ``SPEKTR_TTY_FONT`` names another."""
     want = os.environ.get(_FONT_ENV, "").strip().lower()
     return want if want and fonts.load(want) is not None else _FONT
 

@@ -29,8 +29,9 @@ A real terminal, nothing dressed up. No frame, no boxes, no jack-in.
   unwanted space"). A line sung before TTY was on screen has no time in `st["entered"]` and is not
   shown. Brightness by rank, `_RANKS` (0.34, 0.25, 0.17), times the fade. Blank lyric lines print
   nothing.
-- **The font.** Mono9 (`_FONT`), a terminal bitmap face in quadrant blocks, since 2026-11-05 (was
-  figlet Standard; Terminus for an hour, the user wanted it smaller: Mono9 is under half its width). A line that does not fit tries `_FALLBACK` (Small, then Mini)
+- **The font.** Future Smooth (`_FONT`), three rows of rounded box-drawing lines, since 2026-11-05
+  (was figlet Standard; then Terminus, then Mono9 the same evening: the user asked for smaller, then
+  "small and compact"). The GPU grid joins box lines edge to edge, so it reads as one thin face. A line that does not fit tries `_FALLBACK` (Small, then Mini)
   before plain type: big fonts failed on long lines, fell to plain type, and looked unloaded.
 - **The animation.** When a line finishes it types itself into the output over `_TYPE_S`,
   its last letter bright like a cursor (`_TYPING_HEAD`). The older lines step down a rank over
