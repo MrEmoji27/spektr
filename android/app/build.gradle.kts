@@ -64,6 +64,12 @@ android {
     }
 
     buildTypes {
+        // A debug build installs next to the release app instead of over it: the release
+        // key's password lives only in CI, so a local build can never update the real app.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = false
             if (System.getenv("SPEKTR_KEYSTORE") != null) {
