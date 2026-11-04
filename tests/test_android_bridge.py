@@ -643,3 +643,23 @@ def test_every_builtin_theme_survives_the_kotlin_path(engine):
         except Exception as exc:                     # noqa: BLE001 — reporting
             bad.append(f"{name}: {type(exc).__name__}: {exc}")
     assert not bad, "themes Kotlin could not colour:\n" + "\n".join(bad)
+
+
+def test_the_doctor_reports_engine_and_audio_rows(engine):
+    rows = engine.doctor(80, 24, "Bars", 60)
+    assert all(len(r) == 5 and all(isinstance(x, str) for x in r) for r in rows)
+    names = {r[1] for r in rows}
+    assert {"Bars (yours)", "music analysis", "fast cores", "hears", "song titles"} <= names
+    hears = next(r for r in rows if r[1] == "hears")
+    assert hears[2] in ("no audio arriving", "capture is off") or hears[2].startswith("no audio for")
+    for area, name, value, status, advice in rows:
+        if status in ("warn", "bad"):
+            assert "Fix:" in advice, name
+
+
+def test_the_doctor_hears_real_sound(engine):
+    t = np.arange(4800, dtype=np.float32) / RATE
+    tone = (0.1 * np.sin(2 * np.pi * 440 * t)).astype(np.float32)
+    engine.push(np.stack((tone, tone), axis=1).astype("<f4").tobytes())
+    hears = next(r for r in engine.doctor(80, 24, "Bars", 60) if r[1] == "hears")
+    assert hears[2] == "sound, peak -20 dB" and hears[3] == "ok"

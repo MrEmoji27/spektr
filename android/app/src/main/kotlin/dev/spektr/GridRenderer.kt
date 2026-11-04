@@ -109,6 +109,8 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         try {
+            glInfo = listOfNotNull(GLES30.glGetString(GLES30.GL_RENDERER), GLES30.glGetString(GLES30.GL_VERSION))
+                .joinToString(", ")
             GLES30.glDisable(GLES30.GL_DEPTH_TEST)
             GLES30.glDisable(GLES30.GL_CULL_FACE)
             gridProg = program(GRID_FS)
@@ -529,6 +531,9 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
     }
 
     companion object {
+        /** The GPU and its GL version, read when the surface is made; the doctor shows it. */
+        @Volatile var glInfo = ""
+
         private const val VS = """#version 300 es
 precision highp float;
 out vec2 vUv;

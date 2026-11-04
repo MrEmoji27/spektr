@@ -11,11 +11,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.newSingleThreadContext
+import kotlinx.coroutines.withContext
 import kotlin.math.min
 
 /**
@@ -669,6 +671,96 @@ object EngineManager {
      */
     @Volatile var steady = DEFAULT_FPS
         private set
+
+    /** One line of the doctor: what was checked, what it found, and what to do about it. */
+    data class DoctorRow(val area: String, val name: String, val value: String, val status: String, val advice: String)
+
+    /** The last doctor run, or null before the first. */
+    var doctorRows: List<DoctorRow>? by mutableStateOf(null)
+        private set
+
+    var doctorBusy by mutableStateOf(false)
+        private set
+
+    /**
+     * The desktop's `spektr --doctor`, here: the device's own rows, then the engine's (speed at
+     * this grid, analysis cost, the cores, the audio). The engine half runs off the main thread
+     * and off the render thread; it times modes, so the picture stutters for about two seconds.
+     */
+    fun runDoctor(context: Context) {
+        val e = engine ?: return
+        if (doctorBusy) return
+        doctorBusy = true
+        val device = deviceRows(context)
+        val w = gridW
+        val h = gridH
+        val m = mode
+        val f = fps
+        scope.launch(Dispatchers.Default) {
+            val rows = try {
+                e.doctor(w, h, m, f).map { DoctorRow(it[0], it[1], it[2], it[3], it[4]) }
+            } catch (t: Throwable) {
+                listOf(DoctorRow("engine", "doctor", "failed: ${t.message}", "bad",
+                    "The engine's checks crashed. Fix: copy this report and send it with the bug."))
+            }
+            withContext(Dispatchers.Main) {
+                doctorRows = device + rows
+                doctorBusy = false
+            }
+        }
+    }
+
+    private fun deviceRows(context: Context): List<DoctorRow> {
+        val out = mutableListOf<DoctorRow>()
+        val soc = if (Build.VERSION.SDK_INT >= 31) " (${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL})" else ""
+        out += DoctorRow("device", "device", "${Build.MANUFACTURER} ${Build.MODEL}$soc", "info", "")
+        out += DoctorRow("device", "android", "Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT}", "info", "")
+        val display = if (Build.VERSION.SDK_INT >= 30) context.display else null
+        if (display != null) {
+            val now = display.refreshRate
+            val top = display.supportedModes.maxOfOrNull { it.refreshRate } ?: now
+            val slow = fps > now + 1f
+            out += DoctorRow("device", "display", "%.0f Hz now, up to %.0f Hz".format(now, top),
+                if (slow) "info" else "ok",
+                if (slow) "The panel shows %.0f frames a second right now, fewer than the %d asked for. ".format(now, fps) +
+                    "Android picks the panel rate; battery saver often holds it at 60." else "")
+        }
+        out += DoctorRow("device", "graphics", GridRenderer.glInfo.ifEmpty { "not started yet" }, "info", "")
+        val holds = steady
+        val behind = holds < fps * 3 / 4
+        out += DoctorRow("picture", "frame rate", "$holds of $fps a second in $mode",
+            if (behind) "warn" else "ok",
+            if (behind) "$mode is too heavy for $fps here, so spektr runs an even $holds instead of a " +
+                "ragged $fps. Fix: pick 60 in settings, or a lighter mode." else "")
+        out += DoctorRow("picture", "glow", glow, "info", "")
+        out += DoctorRow("picture", "clock hint", if (hint != null) "on" else "not offered by this device", "info", "")
+        val capturing = CaptureController.state == CaptureController.State.Capturing
+        out += DoctorRow("audio", "capture", if (capturing) "on" else "off", if (capturing) "ok" else "info",
+            if (capturing) "" else "Start capture to check the sound too.")
+        out += DoctorRow("audio", "notification access", if (NowPlaying.granted) "allowed" else "not allowed",
+            if (NowPlaying.granted) "ok" else "info",
+            if (NowPlaying.granted) "" else "Song titles and the lyric modes need it. Settings, song titles, allow.")
+        return out
+    }
+
+    /** The report as plain text, for the clipboard. */
+    fun doctorText(): String {
+        val rows = doctorRows ?: return ""
+        val mark = mapOf("ok" to "[ok]", "warn" to "[!!]", "bad" to "[xx]", "info" to "[--]")
+        val nl = '\n'
+        val sb = StringBuilder("spektr doctor (Android)").append(nl)
+        var area = ""
+        for (r in rows) {
+            if (r.area != area) {
+                sb.append(nl).append(r.area).append(nl)
+                area = r.area
+            }
+            sb.append("  ").append(mark[r.status] ?: "[--]").append(" ").append(r.name.padEnd(20))
+                .append(" ").append(r.value).append(nl)
+            if (r.advice.isNotEmpty()) sb.append("       ").append(r.advice).append(nl)
+        }
+        return sb.toString()
+    }
 
     /** Android's performance hint session for the render and analyser threads (API 31+). */
     private var hint: Any? = null

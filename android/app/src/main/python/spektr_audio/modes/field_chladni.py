@@ -8,6 +8,7 @@ import numpy as np
 
 from ..render import (
     shade_cells,
+    shade_cells_doubled,
     subcell_rows,
 )
 from . import Ctx, empty, mode
@@ -125,7 +126,7 @@ def _chladni_flow(ctx: Ctx, cells: str):
     nodal = z
 
     if octant:
-        return shade_cells(np.repeat(nodal, 2, axis=1), block=12)
+        return shade_cells_doubled(nodal, block=12)
 
     nodal = np.round(nodal * np.float32(12.0)) * np.float32(1.0 / 12.0)
 
@@ -238,7 +239,7 @@ def _chladni_extreme(ctx: Ctx, cells: str):
     z *= z
     nodal = z
     if octant:
-        return shade_cells(np.repeat(nodal, 2, axis=1), block=8)
+        return shade_cells_doubled(nodal, block=8)
 
     nodal *= np.float32(8.0)
     np.round(nodal, 0, out=nodal)

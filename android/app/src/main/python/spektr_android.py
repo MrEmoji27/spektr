@@ -337,6 +337,7 @@ class Engine:
         self._stats_render_max = 0.0
 
         self._last_push = self._t0
+        self._last_real = 0.0          # the last real audio block; _feed_silence moves _last_push
         self._words = _Words()
         self._stats_ana = 0.0
         self._stats_hops = 0
@@ -484,8 +485,52 @@ class Engine:
             self._stats_sample_peak = max(
                 self._stats_sample_peak, float(np.abs(buf).max())
             )
-        self._last_push = time.monotonic()
+        self._last_push = self._last_real = time.monotonic()
         self._ring.push(buf)
+
+    def doctor(self, w: int, h: int, mode: str, fps: int) -> list[list[str]]:
+        """The doctor's rows, as [area, name, value, status, advice] strings.
+
+        The engine half of ``spektr --doctor`` (``checkup.engine_checks``: speed at this grid,
+        analysis cost, fonts) and what only this side knows: the cores Python runs on, the
+        clock floor, and whether real audio is arriving. The app adds the device's own rows.
+        Takes about two seconds; the picture stutters while the modes are timed."""
+        from spektr_audio import checkup
+        from spektr_audio.doctor import INFO, OK, WARN, Check
+
+        rows = checkup.engine_checks(int(w) or 120, int(h) or 40, mode or "Bars", int(fps) or 60)
+        big = sorted(_big_cores())
+        tid = getattr(self._analyser._thread, "native_id", None)
+        try:
+            now_on = sorted(os.sched_getaffinity(int(tid))) if tid and hasattr(os, "sched_getaffinity") else []
+        except OSError:
+            now_on = []
+        pinned = bool(big) and set(now_on) == set(big)
+        rows.append(Check("engine", "fast cores", f"{big or 'unknown'}, analysis on {now_on or 'unknown'}",
+                          OK if pinned or not big else INFO,
+                          "" if pinned or not big else "Android moved the analysis off the fast cores; "
+                          "spektr moves it back within a second."))
+        rows.append(Check("engine", "clock floor", UCLAMP_STATE, INFO))
+        rows.append(Check("engine", "analysis hop", f"{_rates.HOP} samples, {self._sr} Hz", INFO))
+        if not self._listening:
+            rows.append(Check("audio", "hears", "capture is off", INFO,
+                              "Start capture and play something, then run the check again."))
+        else:
+            ago = time.monotonic() - self._last_real if self._last_real else None
+            recent = self._ring.latest(min(self._sr, self._ring.written)) if self._ring.written else None
+            peak = float(np.abs(recent).max()) if recent is not None and recent.size else 0.0
+            if ago is None or ago > 1.0:
+                rows.append(Check("audio", "hears", "no audio arriving" if ago is None else
+                                  f"no audio for {ago:.0f} s", WARN,
+                                  "Capture is on but nothing arrives. Fix: stop and start capture; some "
+                                  "players (and calls) refuse to be captured."))
+            elif peak <= 1e-6:
+                rows.append(Check("audio", "hears", "digital silence", INFO,
+                                  "Audio arrives, all zeros: nothing is playing, or the player refuses capture."))
+            else:
+                rows.append(Check("audio", "hears", f"sound, peak {20 * math.log10(peak):.0f} dB", OK))
+        rows.append(Check("audio", "song titles", self._words.state, INFO))
+        return [[c.area, c.name, str(c.value), c.status, c.advice] for c in rows]
 
     def set_theme(self, name: str) -> bool:
         spec = BUILTIN.get(name)

@@ -150,6 +150,10 @@ class PyEngine private constructor(
     /** `waiting`, `searching`, `ready` or `none`. */
     fun lyricsState(): String = engine.callAttr("lyrics_state").toString()
 
+    /** The doctor's engine rows: [area, name, value, status, advice]. Takes about two seconds. */
+    fun doctor(w: Int, h: Int, mode: String, fps: Int): List<List<String>> =
+        engine.callAttr("doctor", w, h, mode, fps).asList().map { row -> row.asList().map { it.toString() } }
+
     /** Draw the field rather than glyphs — see [EngineManager.smooth]. */
     fun setFieldMode(on: Boolean) {
         engine.callAttr("set_field_mode", on)

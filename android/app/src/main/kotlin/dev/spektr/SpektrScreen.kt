@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -859,6 +860,53 @@ private fun SettingsList(palette: Palette) {
                     inactiveTrackColor = fg.copy(alpha = 0.25f),
                 ),
             )
+        }
+
+        DoctorSection(palette)
+    }
+}
+
+/** The doctor: what this tablet can do, measured, and what to fix. Same checks as spektr --doctor. */
+@Composable
+private fun DoctorSection(palette: Palette) {
+    val fg = Color(palette.fg)
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    SettingRow(
+        "doctor",
+        "Checks this tablet the way spektr --doctor checks a computer: how long your mode takes a " +
+            "frame here, what the music analysis costs, whether sound is arriving, the screen and the " +
+            "graphics chip. The picture stutters for two seconds while it measures.",
+        palette,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(if (EngineManager.doctorBusy) "checking" else "check", palette,
+                emphasis = EngineManager.doctorBusy) { EngineManager.runDoctor(context) }
+            if (EngineManager.doctorRows != null) {
+                Chip("copy", palette) { clipboard.setText(AnnotatedString(EngineManager.doctorText())) }
+            }
+        }
+    }
+    val rows = EngineManager.doctorRows ?: return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        var area = ""
+        for (r in rows) {
+            if (r.area != area) {
+                area = r.area
+                Text(area, color = fg.copy(alpha = 0.65f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp))
+            }
+            val mark = when (r.status) { "ok" -> "ok"; "warn" -> "!!"; "bad" -> "xx"; else -> "--" }
+            val tint = when (r.status) {
+                "warn", "bad" -> fg
+                "ok" -> fg.copy(alpha = 0.85f)
+                else -> fg.copy(alpha = 0.6f)
+            }
+            Text("[$mark] ${r.name}: ${r.value}", color = tint, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
+                fontWeight = if (r.status == "warn" || r.status == "bad") FontWeight.Bold else FontWeight.Normal)
+            if (r.advice.isNotEmpty()) {
+                Text(r.advice, color = fg.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(start = 34.dp))
+            }
         }
     }
 }

@@ -45,9 +45,11 @@ def _valentine(ctx: Ctx, octant: bool):
         w = gy + np.float32(0.05)
         rad = np.sqrt(gx * gx + w * w)
         ai = ((np.arctan2(w, gx) + math.pi) / (2.0 * math.pi) * na).astype(np.int32) % na
-        return gx, gy, r_h, rad, ai
+        # Each dot's distance in heart radii: fixed for the size, so gathered once, not a frame.
+        rr = (rad / r_h[ai]).astype(np.float32)
+        return gx, gy, rr, rr.min(axis=1), rr.min(axis=0)
 
-    gx, gy, r_h, rad, ai = ctx.scratch("valentine_geo", geo)
+    gx, gy, rr, row_min, col_min = ctx.scratch("valentine_geo", geo)
 
     st = ctx.scratch("valentine", lambda: {
         "beat": 0.0, "dub": -1.0, "acc": 0.0,
@@ -74,9 +76,16 @@ def _valentine(ctx: Ctx, octant: bool):
     scale = 0.44 + 0.07 * bass + 0.15 * beat
 
     inv = np.float32(1.0) / np.float32(scale)
-    t = rad * inv / r_h[ai]
-    depth = np.clip(np.float32(1.0) - t, np.float32(0.0), np.float32(1.0)).astype(np.float32)
-    field = np.where(t <= np.float32(1.0), np.float32(0.45) + np.float32(0.55) * depth, np.float32(0.0))
+    # The big heart, inside its own bounding box: no dot outside it can be within the heart.
+    field = np.zeros((dr, dc), dtype=np.float32)
+    rows = np.flatnonzero(row_min * inv <= np.float32(1.0))
+    cols = np.flatnonzero(col_min * inv <= np.float32(1.0))
+    if rows.size and cols.size:
+        box = (slice(int(rows[0]), int(rows[-1]) + 1), slice(int(cols[0]), int(cols[-1]) + 1))
+        t = rr[box] * inv
+        depth = np.clip(np.float32(1.0) - t, np.float32(0.0), np.float32(1.0))
+        field[box] = np.where(t <= np.float32(1.0), np.float32(0.45) + np.float32(0.55) * depth,
+                              np.float32(0.0))
 
     st["acc"] += (0.25 + ctx.energy * 1.1) * max(ctx.dt, 0.0)
     want = onsets
@@ -173,8 +182,27 @@ def _locket_geo(dr: int, dc: int) -> dict:
                     ).astype(np.int32), 0, nsc - 1).astype(np.int16)
     sc_at = np.linspace(0.0, rmax, nsc, dtype=np.float32)
 
+    # Every dot sorted by (angle bin, scale). The rim is a band of scale in each bin, so the dots
+    # it lights are one run per bin, found by binary search: a frame touches those, not all.
+    flat = scale.ravel()
+    ab = aidx.ravel().astype(np.float64)
+    span = float(rmax) + 1.0
+    by_angle = np.lexsort((flat, ab))
+    key = ab[by_angle] * span + flat[by_angle].astype(np.float64)
     return {"scale": scale, "aidx": aidx, "nt": nt, "rmax": rmax,
-            "sidx": sidx, "sc_at": sc_at, "nsc": nsc}
+            "sidx": sidx, "sc_at": sc_at, "nsc": nsc,
+            "by_angle": by_angle, "akey": key, "span": span, "bins": np.arange(nt, dtype=np.float64),
+            "glow": np.zeros(scale.shape, np.float32)}
+
+
+def _runs(starts: np.ndarray, stops: np.ndarray) -> np.ndarray:
+    """The positions start..stop-1 of every run, end to end."""
+    n = np.maximum(stops - starts, 0)
+    total = int(n.sum())
+    if total == 0:
+        return np.empty(0, dtype=np.int64)
+    first = np.repeat(starts - np.concatenate(([0], np.cumsum(n)[:-1])), n)
+    return first + np.arange(total)
 
 
 
@@ -199,9 +227,17 @@ def _locket_rim(ctx: Ctx, _g: dict, core: float, beat: float) -> np.ndarray:
     rim_w_t = np.float32(0.020 + 0.018 * beat) + np.float32(0.016) * band_t
     val_t = (np.float32(0.45) + np.float32(0.30) * band_t
              + np.float32(0.25) * beat).astype(np.float32)
-    ai = _g["aidx"]
-    rim = np.abs(sfield - rim_r_t[ai]) < rim_w_t[ai]
-    glow = val_t[ai] * rim
+    # |scale - r| < w, bin by bin: the dots strictly between r - w and r + w in that bin's run.
+    span, bins, key = _g["span"], _g["bins"], _g["akey"]
+    lo = np.searchsorted(key, bins * span + (rim_r_t - rim_w_t - 1e-4), side="left")
+    hi = np.searchsorted(key, bins * span + (rim_r_t + rim_w_t + 1e-4), side="right")
+    pos = _runs(lo, hi)
+    glow = _g["glow"]
+    glow.fill(0.0)
+    at = _g["by_angle"][pos]
+    near = np.abs(sfield.ravel()[at] - rim_r_t[_g["aidx"].ravel()[at]]) < rim_w_t[_g["aidx"].ravel()[at]]
+    at = at[near]
+    glow.ravel()[at] = val_t[_g["aidx"].ravel()[at]]
     return glow
 
 
