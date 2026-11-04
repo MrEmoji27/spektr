@@ -116,8 +116,12 @@ class PyEngine private constructor(
         engine.callAttr("set_track", title, artist, duration, position, playing, age)
     }
 
+    /** Debug builds: play a wav into the analyser at real speed. */
+    fun replay(path: String): Boolean = engine.callAttr("replay", path).toBoolean()
+
     /** Fonts a lyric mode may be drawn in. */
-    fun lyricFonts(): List<String> = engine.callAttr("lyric_fonts").asList().map { it.toString() }
+    fun lyricFonts(mode: String = "", w: Int = 0, h: Int = 0): List<String> =
+        engine.callAttr("lyric_fonts", mode, w, h).asList().map { it.toString() }
 
     /** Draw [mode]'s words in [key]; "" puts back the mode's own font. Returns what Python took. */
     fun setModeFont(mode: String, key: String): String = engine.callAttr("set_mode_font", mode, key).toString()

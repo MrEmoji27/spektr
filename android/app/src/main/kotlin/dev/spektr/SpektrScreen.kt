@@ -323,6 +323,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
     if (sheet == Sheet.None) return
     LaunchedEffect(sheet) {
         if (sheet == Sheet.Theme) EngineManager.loadSwatches()
+        if (sheet == Sheet.Font) EngineManager.loadFontsFor()
     }
     BackHandler { onSheet(Sheet.None) }
     val fg = Color(palette.fg)
@@ -456,7 +457,8 @@ private fun ThemeGrid(
 @Composable
 private fun FontGrid(palette: Palette) {
     val current = EngineManager.modeFonts[EngineManager.mode].orEmpty()
-    val choices = listOf("") + EngineManager.lyricFonts
+    val fitting = EngineManager.lyricFonts
+    val choices = listOf("") + fitting + (if (current.isNotEmpty() && current !in fitting) listOf(current) else emptyList())
     LazyVerticalGrid(
         columns = GridCells.Adaptive(170.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),

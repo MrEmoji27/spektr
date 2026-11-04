@@ -537,8 +537,9 @@ def test_stats_report_the_interval_they_cover_and_then_reset(engine):
     for _ in range(5):
         engine.render("Bars", 60, 20)
 
-    fps, dt_ms, energy, onsets, band, sample, render, render_max = engine.stats()
+    fps, dt_ms, energy, onsets, band, sample, render, render_max, analyser, hops, mode_ms = engine.stats()
     assert fps > 0, "frames were rendered but the rate came back zero"
+    assert analyser >= 0.0 and hops >= 0.0 and 0.0 <= mode_ms <= render
     assert dt_ms > 0
     assert 0.0 <= energy <= 1.5
     assert onsets >= 0.0

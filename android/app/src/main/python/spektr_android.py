@@ -78,6 +78,10 @@ LYRIC_FONTS = (
     "shaded-blocky", "delta-corps-priest-1", "electronic", "slant-relief", "def-leppard", "acidtronics",
 )
 
+#: Made-up lines of the lengths songs have, for testing whether a font fits the screen.
+_FIT_LINES = ("Static on the line tonight", "Every window hums a different tune",
+              "We count the beats between the trains", "Hold the signal steady", "Remembering everything")
+
 #: Bootleg and TTY read their font from these each frame (the desktop's try-a-font hook).
 _FONT_ENV = {"Bootleg": "SPEKTR_BOOTLEG_FONT", "TTY": "SPEKTR_TTY_FONT"}
 
@@ -204,7 +208,23 @@ class Engine:
 
         self._last_push = self._t0
         self._words = _Words()
+        self._stats_ana = 0.0
+        self._stats_hops = 0
+        self._stats_mode = 0.0
+        self._replay = None
+        real = self._analyser._analyse_once
+
+        def timed(*a, **k):
+            began = time.perf_counter()
+            try:
+                return real(*a, **k)
+            finally:
+                self._stats_ana += time.perf_counter() - began
+                self._stats_hops += 1
+
+        self._analyser._analyse_once = timed
         self._fonts: dict[str, str] = {}
+        self._font_fit: dict = {}
 
         self._motion = "snappy"
         params = PROFILES[self._motion]
@@ -236,7 +256,13 @@ class Engine:
             self._stats_sample_peak,
             self._stats_render / n * 1000.0,
             self._stats_render_max * 1000.0,
+            self._stats_ana / span * 1000.0,       # analyser ms per second of wall time
+            self._stats_hops / span,
+            self._stats_mode / n * 1000.0,         # the mode's own share of a render
         ]
+        self._stats_ana = 0.0
+        self._stats_hops = 0
+        self._stats_mode = 0.0
         self._stats_t0 = now
         self._stats_frames = 0
         self._stats_dt = 0.0
@@ -340,8 +366,57 @@ class Engine:
         """What the tablet is playing: from the media session, ``age`` seconds after the position was read."""
         self._words.set_track(title, artist, duration, position, playing, age)
 
-    def lyric_fonts(self) -> list[str]:
-        return list(LYRIC_FONTS)
+    def replay(self, path: str) -> bool:
+        """Debug builds: feed a 16-bit wav into the analyser at real speed, looping, as capture would."""
+        import wave
+        try:
+            w = wave.open(path)
+            sr, ch = w.getframerate(), w.getnchannels()
+            x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").reshape(-1, ch).astype(np.float32) / 32768.0
+        except Exception:  # noqa: BLE001
+            return False
+        if ch == 1:
+            x = np.repeat(x, 2, axis=1)
+        self._sr = sr
+        self._replay = True
+
+        def pump() -> None:
+            hop = 480
+            while self._replay:
+                t0 = time.perf_counter()
+                for i in range(0, len(x) - hop, hop):
+                    if not self._replay:
+                        return
+                    block = np.ascontiguousarray(x[i:i + hop])
+                    self._ring.push(block)
+                    self._last_push = time.monotonic()
+                    lag = t0 + (i + hop) / sr - time.perf_counter()
+                    if lag > 0:
+                        time.sleep(lag)
+
+        threading.Thread(target=pump, daemon=True, name="spektr-replay").start()
+        return True
+
+    def lyric_fonts(self, mode: str = "", w: int = 0, h: int = 0) -> list[str]:
+        """The fonts that draw every test line big in ``mode`` at ``w`` x ``h``; all of them with no size.
+
+        A font too wide for a line drops that line to small plain type, mid-song, which reads as the
+        font being broken. So the picker offers only the ones that fit this screen."""
+        if not mode or w <= 0 or h <= 0:
+            return list(LYRIC_FONTS)
+        key = (mode, int(w), int(h))
+        cached = self._font_fit.get(key)
+        if cached is not None:
+            return cached
+        from spektr_audio.modes import bootleg as _bl, lyric_line as _ll
+        if mode == "Bootleg":
+            lay = _bl._layout(int(w), int(h))
+            aw, ah = lay["aw"], lay["ah"]
+        else:
+            aw, ah = int(w) - 1, max(3, int(h) - 4)
+        out = [f for f in LYRIC_FONTS if all(_ll._art_fit(f, t, aw, ah) for t in _FIT_LINES)]
+        self._font_fit[key] = out
+        return out
 
     def set_mode_font(self, mode: str, key: str) -> str:
         """The font ``mode`` draws its words in; "" puts back the mode's own. Returns what it took."""
@@ -491,7 +566,9 @@ class Engine:
             lyric_line_font=self._fonts.get("Lyric Line") or "pixel",
         )
 
+        m0 = time.perf_counter()
         out = mode.fn(ctx)
+        self._stats_mode += time.perf_counter() - m0
         codes, cidx = out[0], out[1]
         bidx = out[2] if len(out) == 3 else None
         if self._field_mode:

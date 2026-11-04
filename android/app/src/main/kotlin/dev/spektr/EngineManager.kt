@@ -576,6 +576,12 @@ object EngineManager {
         }
     }
 
+    /** Debug builds: feed a wav file into the engine instead of capture, for measuring. */
+    fun replay(path: String) {
+        val e = engine ?: return
+        scope.launch { Log.i("spektr", "replay $path: " + runCatching { e.replay(path) }.getOrDefault(false)) }
+    }
+
     /** The lyric modes whose words can be drawn in a font the user picks. */
     val FONT_MODES = setOf("Lyric Line", "Bootleg", "TTY")
     private const val KEY_FONT_PREFIX = "font:"
@@ -587,6 +593,17 @@ object EngineManager {
     /** Per mode: the font picked, or absent for the mode's own. */
     var modeFonts: Map<String, String> by mutableStateOf(emptyMap())
         private set
+
+    /** Asks which fonts fit the mode on screen at this grid; the picker shows only those. */
+    fun loadFontsFor() {
+        val e = engine ?: return
+        val m = mode
+        val w = gridW
+        val h = gridH
+        scope.launch {
+            runCatching { e.lyricFonts(m, w, h) }.onSuccess { lyricFonts = it }
+        }
+    }
 
     /** The font for the mode on screen; "" is the mode's own. */
     fun useFont(key: String) {
@@ -698,12 +715,13 @@ object EngineManager {
                             val s = e.stats()
                             if (s.size >= 8) Log.i(
                                 "spektr",
-                                ("%s%s: %.1f fps  dt %.1f ms  render %.1f/%.1f ms  " +
-                                    "energy %.3f  onsets %.1f/s  band %.2f  sample %.3f")
+                                ("%s%s: %.1f fps  dt %.1f ms  render %.1f/%.1f ms  mode %.1f ms  " +
+                                    "analyser %.0f ms/s (%.0f hops/s)  energy %.3f  onsets %.1f/s")
                                     .format(
                                         mode,
                                         if (smooth) " [smooth x$fieldScale]" else "",
-                                        s[0], s[1], s[6], s[7], s[2], s[3], s[4], s[5],
+                                        s[0], s[1], s[6], s[7], s.getOrElse(10) { 0.0 },
+                                        s.getOrElse(8) { 0.0 }, s.getOrElse(9) { 0.0 }, s[2], s[3],
                                     )
                             )
                         }

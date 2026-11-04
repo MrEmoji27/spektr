@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         android.util.Log.i("spektr", "debug pick: mode=${intent.getStringExtra("mode")} fps=${intent.getIntExtra("fps", 0)}")
         val mode = intent.getStringExtra("mode")
         val fps = intent.getIntExtra("fps", 0)
+        val replay = intent.getStringExtra("replay")
         val title = intent.getStringExtra("title")
         val artist = intent.getStringExtra("artist").orEmpty()
         // On a cold start the engine is still loading; the pick waits for it.
@@ -116,6 +117,7 @@ class MainActivity : ComponentActivity() {
             mode?.let { EngineManager.selectMode(it) }
             if (fps > 0) EngineManager.useFps(fps)
             title?.let { EngineManager.setTrack(it, artist, 200.0, 20.0, true, 0.0) }
+            replay?.let { EngineManager.replay(it) }
         }
         intent.removeExtra("mode")
         intent.removeExtra("fps")
