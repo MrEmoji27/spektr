@@ -182,7 +182,7 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
     // pick instead of describing it by name. Dimmed, because it is a preview
     // behind the controls and not the thing itself.
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().alpha(0.35f)) { GridView(palette) }
+        GridView(palette, dim = 0.35f)
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -964,7 +964,7 @@ private class GridPaints(
  * make_strips uses on desktop, reimplemented against the wire format.
  */
 @Composable
-fun GridView(palette: Palette) {
+fun GridView(palette: Palette, dim: Float = 1f) {
     val fontFamily = FontFamily(Font(R.font.dejavu_sans))
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -1060,6 +1060,12 @@ fun GridView(palette: Palette) {
     // the field's shape changes. Allocating a 470x270 Bitmap per frame at 30
     // fps is 130k ints of garbage a frame, and the collector notices.
     val blitter = remember { FieldBlitter() }
+    val gridRenderer = remember {
+        GridRenderer(
+            ResourcesCompat.getFont(context, R.font.dejavu_sans) ?: android.graphics.Typeface.DEFAULT,
+            android.graphics.Typeface.MONOSPACE,
+        )
+    }
 
     // Held explicitly: GLSurfaceView exposes setRenderer but no getter, so
     // the update path talks to this instance directly.
@@ -1125,6 +1131,30 @@ fun GridView(palette: Palette) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+        } else if (frame != null && !gridRenderer.failed && cell != null) {
+            // The GPU path: one textured draw per frame, see GridRenderer.
+            val glow = EngineManager.glow
+            val glowPx = with(density) { (if (glow == "strong") 14.dp else if (glow == "soft") 7.dp else 0.dp).toPx() }
+            val glowAlpha = if (glow == "strong") 0.9f else 0.6f
+            val textPx = with(density) { cell.fontSizeSp.sp.toPx() }
+            AndroidView(
+                factory = { ctx ->
+                    GLSurfaceView(ctx).apply {
+                        setEGLContextClientVersion(3)
+                        setEGLConfigChooser(8, 8, 8, 0, 0, 0)
+                        preserveEGLContextOnPause = true
+                        setRenderer(gridRenderer)
+                        renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+                    }
+                },
+                update = { gl ->
+                    gridRenderer.submit(
+                        GridRenderer.Input(frame, palette, cell.w, cell.h, textPx, cell.scaleX, glowPx, glowAlpha, dim)
+                    )
+                    gl.requestRender()
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
         } else if (frame != null) {
             // The captured frame, not a fresh read: the draw lambda runs after
             // recomposition, and re-reading lastFrame there could hand the
@@ -1136,7 +1166,7 @@ fun GridView(palette: Palette) {
             val radius = with(density) { (if (glow == "strong") 14.dp else 7.dp).toPx() }
             val glowOn = glow != "off" && android.os.Build.VERSION.SDK_INT >= 31
             Canvas(
-                Modifier.fillMaxSize().drawWithContent {
+                Modifier.fillMaxSize().alpha(dim).drawWithContent {
                     if (!glowOn) {
                         drawContent()
                         return@drawWithContent

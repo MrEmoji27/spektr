@@ -200,7 +200,8 @@ class PyEngine private constructor(
 
             Log.i(
                 TAG,
-                "engine up: ${modes.size} modes (${scenes.size} scenes), ${themes.size} themes",
+                "engine up: ${modes.size} modes (${scenes.size} scenes), ${themes.size} themes; " +
+                    py.getModule("spektr_android").get("FAST_FFT").toString(),
             )
             return PyEngine(engine, modes, themes, scenes, groups)
         }

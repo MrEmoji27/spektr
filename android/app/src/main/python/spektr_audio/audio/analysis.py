@@ -18,6 +18,21 @@ from . import chroma as _chroma  # noqa: E402
 from . import drums as _drums  # noqa: E402
 from . import key as _key  # noqa: E402
 from .rates import HOP, analyses_per_sec, hop_seconds  # noqa: E402
+
+try:  # numpy 1.x: rfft(a) on the last axis is exactly execute(a, True, True, 1.0)
+    from numpy.fft import _pocketfft_internal as _pfi  # type: ignore[attr-defined]
+except ImportError:  # numpy 2 has no such module; its rfft is already lean
+    _pfi = None
+
+
+def _rfft_rows(a: np.ndarray) -> np.ndarray:
+    """``np.fft.rfft(a, axis=-1)`` for a C-contiguous float64 array, without numpy 1.x's Python wrapper.
+
+    The wrapper (argument checks, axis handling, the norm lookup) cost more than the transform on an
+    ARM tablet. The numbers are the same bits either way: it is the same C function."""
+    if _pfi is not None:
+        return _pfi.execute(a, True, True, 1.0)
+    return np.fft.rfft(a, axis=-1)
 from .tempo import BeatTracker  # noqa: E402
 
 ANALYSES_PER_SEC = analyses_per_sec()
@@ -390,7 +405,7 @@ class OnsetDetector:
             np.maximum(thresh, scratch["scaled"], out=thresh)
 
             t_mid, b = self._win[self.PEAK_SPAN]
-            win = np.stack([v for _, v in self._win])
+            win = np.array([v for _, v in self._win])
             left = (win[: self.PEAK_SPAN] < b).all(axis=0)
             right = (win[self.PEAK_SPAN + 1:] <= b).all(axis=0)
             fired = left & right & (b > thresh)
@@ -681,6 +696,8 @@ class Analyser:
         self._raw = np.empty((2, self._bars))
         self._spec_bass = np.empty((2, self._plan.bass_size // 2 + 1))
         self._spec_mid = np.empty((2, self._plan.mid_size // 2 + 1))
+        self._win_bass = np.empty((2, self._plan.bass_size))
+        self._win_mid = np.empty((2, self._plan.mid_size))
         cut = self._plan.bass_bar
         self._sums = (
             self._prepare_sums(self._plan.bass_size // 2 + 1,
@@ -812,13 +829,14 @@ class Analyser:
 
         self._quiet_since = None
 
-        knee = float(np.clip((rms / self._gate_abs - 1.0) / (_KNEE - 1.0), 0.0, 1.0))
+        knee = min(1.0, max(0.0, (rms / self._gate_abs - 1.0) / (_KNEE - 1.0)))
 
         spec_bass = self._spec_bass
-        np.abs(np.fft.rfft(self._stereo * self._bass_win, axis=1), out=spec_bass)
+        np.multiply(self._stereo, self._bass_win, out=self._win_bass)
+        np.abs(_rfft_rows(self._win_bass), out=spec_bass)
         spec_mid = self._spec_mid
-        np.abs(np.fft.rfft(
-            self._stereo[:, -plan.mid_size:] * self._mid_win, axis=1), out=spec_mid)
+        np.multiply(self._stereo[:, -plan.mid_size:], self._mid_win, out=self._win_mid)
+        np.abs(_rfft_rows(self._win_mid), out=spec_mid)
         spec_mid_l, spec_mid_r = spec_mid
 
         cut = plan.bass_bar
@@ -850,8 +868,8 @@ class Analyser:
                 self._sens *= 1.0 + 0.1 * framerate_mod
 
         trim = self.sensitivity * knee
-        bands_l = np.clip(scaled_l * trim, 0.0, 1.0)
-        bands_r = np.clip(scaled_r * trim, 0.0, 1.0)
+        bands_l = np.minimum(np.maximum(scaled_l * trim, 0.0), 1.0)
+        bands_r = np.minimum(np.maximum(scaled_r * trim, 0.0), 1.0)
         bands = (bands_l + bands_r) * 0.5
 
         if rms > self._env:
@@ -863,14 +881,11 @@ class Analyser:
 
         tail = plan.mid_size
         step = max(1, tail // WAVE_POINTS)
-        wave = np.clip(mono[-tail:][::step][:WAVE_POINTS] * gain, -1.5, 1.5) * knee
-        stereo = np.stack(
-            (
-                np.clip(left[-tail:][::step][:WAVE_POINTS] * gain, -1.5, 1.5),
-                np.clip(right[-tail:][::step][:WAVE_POINTS] * gain, -1.5, 1.5),
-            ),
-            axis=1,
-        )
+        wave = np.minimum(np.maximum(mono[-tail:][::step][:WAVE_POINTS] * gain, -1.5), 1.5) * knee
+        lt = left[-tail:][::step][:WAVE_POINTS]
+        stereo = np.empty((lt.size, 2))
+        np.minimum(np.maximum(lt * gain, -1.5), 1.5, out=stereo[:, 0])
+        np.minimum(np.maximum(right[-tail:][::step][:WAVE_POINTS] * gain, -1.5), 1.5, out=stereo[:, 1])
 
         self._publish(
             Frame(

@@ -21,6 +21,16 @@ from spektr_audio import config  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
+def _desktop_analyser_rate():
+    """The Android bridge sets the analyser to its own hop when it builds an Engine; put it back."""
+    from spektr_audio.audio import analysis, rates
+    saved = (rates.HOP, analysis.HOP, analysis.ANALYSES_PER_SEC, sys.getswitchinterval())
+    yield
+    rates.HOP, analysis.HOP, analysis.ANALYSES_PER_SEC = saved[:3]
+    sys.setswitchinterval(saved[3])
+
+
+@pytest.fixture(autouse=True)
 def _isolated_config_dir(tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("spektr-config")
     monkeypatch.setattr(config, "config_dir", lambda: folder)

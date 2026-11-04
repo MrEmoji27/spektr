@@ -21,13 +21,33 @@ import sys  # noqa: E402
 # Two Python threads share one core's worth of GIL: the analyser and the render. With the default
 # 5 ms switch interval the render waited up to 5 ms for every handover, which showed as frame
 # spikes of 50-80 ms under load. 1 ms costs a little switching and takes the spikes out.
-sys.setswitchinterval(float(os.environ.get("SPEKTR_SWITCH_S", "0.001")))
 import spektr_audio.audio.rates as _rates  # noqa: E402
 
-_rates.HOP = _analysis_mod.HOP = 512
-_analysis_mod.ANALYSES_PER_SEC = _rates.analyses_per_sec()
+ANDROID_HOP = 512
+
+
+def _tune_for_android() -> None:
+    """The hop and the GIL interval above. Called when an Engine is built, not at import, so that
+    importing this module (the tests do) leaves the desktop's analyser as it was."""
+    sys.setswitchinterval(float(os.environ.get("SPEKTR_SWITCH_S", "0.001")))
+    _rates.HOP = _analysis_mod.HOP = ANDROID_HOP
+    _analysis_mod.ANALYSES_PER_SEC = _rates.analyses_per_sec()
 
 from spektr_audio.analysis import N_BANDS, Analyser  # noqa: E402
+
+
+def _check_fast_fft() -> str:
+    """The analyser's direct pocketfft call must give rfft's bits exactly, or it is switched off."""
+    if _analysis_mod._pfi is None:
+        return "numpy 2: plain rfft"
+    probe = np.random.default_rng(7).standard_normal((2, 8192))
+    if np.array_equal(_analysis_mod._rfft_rows(probe), np.fft.rfft(probe, axis=-1)):
+        return "direct pocketfft: identical to rfft"
+    _analysis_mod._pfi = None
+    return "direct pocketfft DIFFERS from rfft: switched off"
+
+
+FAST_FFT = _check_fast_fft()
 from spektr_audio.capture import RingBuffer
 from spektr_audio import lyrics as _lyrics
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered
@@ -190,6 +210,7 @@ class Engine:
     """One per app."""
 
     def __init__(self, samplerate: int = 48000, bars: int = 16) -> None:
+        _tune_for_android()
         self._ring = RingBuffer(samplerate * 2)
         self._sr = samplerate
         self._analyser = Analyser(self._ring, lambda: self._sr)
