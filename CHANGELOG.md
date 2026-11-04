@@ -27,7 +27,9 @@ and TTY each take a font you pick on the tablet, from 51; twelve are plain termi
 short lines, the picker offered fonts most real lines could not use, and they looked as if they
 never loaded. Crosscurrent is drawn by a shader: Python ships its state, 56 numbers a frame, and
 the GPU decides every dot (the same dots, 99.9% to the dot). It holds 120 on the tablet; on the
-CPU it ran 40 to 90. Full screen hides the status and gesture
+CPU it ran 40 to 90. With capture off, the lyric modes say so instead of singing along to the
+player's song. And a lookup checks the song's length now: lrclib was asked by title and artist
+alone, so a composer's two songs of one name could come back as each other's words. Full screen hides the status and gesture
 bars, on by default.
 
 **Android, fast.** The grid is drawn by the graphics chip now, one draw a frame from a glyph

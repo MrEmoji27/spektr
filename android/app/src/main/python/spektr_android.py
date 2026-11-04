@@ -267,6 +267,9 @@ class _Words:
         self._rows = (key, rows)
         return rows
 
+    def track_name(self) -> str | None:
+        return str(self.song) if self.song is not None else None
+
     def view(self, dt: float, silent: bool):
         self.clock.tick(dt, silent)
         song = self.song
@@ -761,7 +764,8 @@ class Engine:
             drums=f.drums, chroma=f.chroma,
             bar_phase=f.bar_phase, beat_in_bar=f.beat_in_bar, bar_confidence=f.bar_confidence,
             key=f.key, key_confidence=f.key_confidence, key_uncertain=f.key_uncertain,
-            lyric=self._words.view(dt, bool(f.silent)) if name in LYRIC_MODES else None,
+            lyric=(self._words.view(dt, bool(f.silent)) if self._listening
+                   else _lyrics.LyricsView("idle", self._words.track_name())) if name in LYRIC_MODES else None,
             lyric_line_font=self._fonts.get("Lyric Line") or "pixel",
         )
 
@@ -834,6 +838,13 @@ class Engine:
         ))
 
     _gpu_dots = False
+    _listening = True
+
+    def set_listening(self, on: bool) -> None:
+        """Whether capture is on. Off, the lyric modes say so instead of showing the player's words:
+        with nothing captured, the home screen's preview sang along to a song spektr was not hearing.
+        The words are still looked up, so they are there the moment capture starts."""
+        self._listening = bool(on)
 
     def set_gpu_dots(self, on: bool) -> None:
         """Whether [GPU_DOTS] modes may send numbers instead of glyphs: the GPU grid view is up."""

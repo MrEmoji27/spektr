@@ -118,6 +118,7 @@ object EngineManager {
     /** Modes the GPU grid view draws from numbers; the bridge's GPU_DOTS. */
     private val GPU_DOT_MODES = setOf("Crosscurrent")
     private var gpuDotsOn = false
+    private var listeningOn = true
 
     private fun renderOn(run: ((Runnable) -> Boolean)?, job: () -> FrameBuf?): FrameBuf? {
         if (run == null) return job()
@@ -875,6 +876,11 @@ object EngineManager {
                         }
                         // A GPU dot mode draws from numbers, at the grid's own size: smooth's finer
                         // grid would only cost Python time for dots the GPU already finds itself.
+                        val listening = CaptureController.state == CaptureController.State.Capturing
+                        if (listening != listeningOn) {
+                            listeningOn = listening
+                            runCatching { e.setListening(listening) }
+                        }
                         val runner = if (isScene) null else glRunner
                         if ((runner != null) != gpuDotsOn) {
                             gpuDotsOn = runner != null

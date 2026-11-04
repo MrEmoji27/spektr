@@ -37,6 +37,8 @@ _MESSAGES = {
         "Windows and Linux."
     ),
     "searching": "Looking for the lyrics...",
+    # Android, capture off: the player's song is known, but spektr is not listening to it.
+    "idle": "Start capture and the words follow the song.",
     "none": "No lyrics found for this song.",
 }
 

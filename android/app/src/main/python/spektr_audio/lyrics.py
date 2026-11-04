@@ -242,11 +242,16 @@ def _call(url: str, timeout: float, referer: str | None = None):
         return None, False
 
 
-def _request(title: str, artist: str, timeout: float) -> tuple[Lyrics | None, bool]:
-    """Ask lrclib.net for exactly this song. Returns ``(answer, whether it is worth remembering)``."""
+def _request(title: str, artist: str, timeout: float, duration: float = 0.0) -> tuple[Lyrics | None, bool]:
+    """Ask lrclib.net for exactly this song. Returns ``(answer, whether it is worth remembering)``.
+
+    With the player's length lrclib matches within two seconds of it. Without, it takes any record of
+    that title and artist: a composer's two songs of one name, and the other one's words came back."""
     query = {"track_name": title}
     if artist:
         query["artist_name"] = artist
+    if duration > 0:
+        query["duration"] = str(int(round(duration)))
     data, ok = _call(f"{LRCLIB_API}?{urlencode(query)}", timeout)
     return (_from_payload(data) if data is not None else None), ok
 
@@ -360,6 +365,8 @@ def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None,
     for order, rec in enumerate(cands[:MAX_CANDIDATES]):
         if not _same_song(rec, title, artist, duration):
             continue
+        if _length(rec) > 0 and duration > 0 and not _same_length(rec, duration):
+            continue      # the same name, another song: every catalogue below checks this too
         found = _from_payload(rec)
         if found is None:
             continue
@@ -712,7 +719,9 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     def left() -> float:
         return min(timeout, FETCH_BUDGET_S - (time.monotonic() - started))
 
-    found, worth_keeping = _request(title, artist, timeout)
+    found, worth_keeping = _request(title, artist, timeout, float(duration or 0.0))
+    if found is not None and duration and found.duration and abs(found.duration - float(duration)) > SAME_LENGTH_S:
+        found = None      # lrclib ignored the length (an old record without one): not trusted
     if found is None or _is_indic(found):
         results, answered = _search(title, artist, max(1.0, left()))
         better = _choose(results, title, artist, found, float(duration or 0.0))

@@ -121,6 +121,10 @@ class PyEngine private constructor(
         engine.callAttr("boost_me")
     }
 
+    fun setListening(on: Boolean) {
+        engine.callAttr("set_listening", on)
+    }
+
     fun setGpuDots(on: Boolean) {
         engine.callAttr("set_gpu_dots", on)
     }

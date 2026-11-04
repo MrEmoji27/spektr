@@ -991,6 +991,31 @@ def test_a_search_answer_that_is_another_song_is_not_used(route, _isolated_confi
     assert lyrics.fetch("Tere Vaaste", "Varun Jain") is None
 
 
+def test_the_exact_ask_carries_the_players_length(route, _isolated_config_dir):
+    calls = route([("api/get", _rec())])
+    lyrics.fetch("Tere Vaaste", "Varun Jain", duration=250.4)
+    assert "duration=250" in calls[0]
+
+
+def test_an_exact_answer_of_another_length_is_another_song(route, _isolated_config_dir):
+    # A composer's two songs of one name (2026-11-05, a Dev D song showed another film's words).
+    route([("api/get", _rec(length=163.0, lines=("the other song", "its words"))),
+           ("api/search", [_rec(length=163.0, lines=("the other song", "its words")),
+                           _rec(length=250.0, lines=("this song", "these words"))])])
+    got = lyrics.fetch("Tere Vaaste", "Varun Jain", duration=250.0)
+    assert got is not None and got.lines[0][1] == "this song"
+
+
+def test_a_search_never_takes_a_song_of_another_length(route, _isolated_config_dir):
+    route([("api/search", [_rec(length=163.0, lines=("the other song", "its words"))])])
+    assert lyrics.fetch("Tere Vaaste", "Varun Jain", duration=250.0) is None
+
+
+def test_without_a_length_from_the_player_the_name_is_enough(route, _isolated_config_dir):
+    route([("api/search", [_rec(length=163.0)])])
+    assert lyrics.fetch("Tere Vaaste", "Varun Jain") is not None
+
+
 def test_timed_beats_untimed_and_latin_beats_devanagari_in_a_search(route, _isolated_config_dir):
     route([("api/search", [_rec(synced=False), _rec(lines=DEVA), _rec(lines=("latin one", "latin two"))])])
     got = lyrics.fetch("Tere Vaaste", "Varun Jain")
