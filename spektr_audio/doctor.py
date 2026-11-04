@@ -114,7 +114,9 @@ def colour_support(env: dict, term: str) -> tuple[str, str, str]:
 
 
 def collect(env: dict | None = None, system: str | None = None, console: dict | None = None,
-            audio: bool = True) -> list[Check]:
+            audio: bool = True, deep: bool = False) -> list[Check]:
+    """Every check. ``deep`` adds the measured ones (checkup.py): speed, a second of listening,
+    the files. They take about two seconds, so the start-up check leaves them out."""
     env = dict(os.environ) if env is None else env
     system = system or platform.system()
     checks: list[Check] = []
@@ -128,6 +130,9 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     from .render import direct
     add(Check("spektr", "fast writer", "on (C extension)" if direct._assemble else "off (Python)",
               INFO))
+    if deep:
+        from . import checkup
+        add(checkup.packages())
 
     add(Check("system", "os", f"{platform.system()} {platform.release()} ({platform.version()})"))
     add(Check("system", "machine", platform.machine()))
@@ -172,6 +177,10 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
                   "" if "utf" in loc.lower() else "The locale is not UTF-8, so characters print as junk. Fix: export LANG=en_US.UTF-8."))
     colour, status, advice = colour_support(env, term)
     add(Check("terminal", "colour", colour, status, advice))
+    if deep:
+        glow = _glow(env, system, term)
+        if glow is not None:
+            add(glow)
 
     if system == "Windows":
         console = console or {}
@@ -214,8 +223,46 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
         else:
             add(Check("audio", "listens to", "nothing found", BAD,
                       (notes[0] + ". " if notes else "") + "Fix: run spektr --diagnose to see which source carries sound."))
+        if deep and src is not None:
+            from . import checkup
+            add(checkup.listen())
         add(_now_playing())
+    if deep:
+        from . import checkup
+        settings = None
+        try:
+            from . import config
+            settings = config.load()
+        except Exception:  # noqa: BLE001
+            pass
+        cols, rows = size.columns or 120, size.lines or 30
+        checks.extend(checkup.speed(cols, rows, getattr(settings, "mode", "Bars"),
+                                    int(getattr(settings, "fps", 60) or 60)))
+        add(checkup.analyser())
+        add(checkup.settings_file())
+        add(checkup.fonts())
+        add(checkup.plugins())
     return checks
+
+
+def _glow(env: dict, system: str, term: str) -> Check | None:
+    """Whether Windows Terminal loads spektr's glow shader. Only asked of Windows Terminal."""
+    if system != "Windows" or not term.lower().startswith("windows terminal"):
+        return None
+    local = env.get("LOCALAPPDATA")
+    if not local:
+        return None
+    root = Path(local) / "Packages"
+    files = sorted(root.glob("Microsoft.WindowsTerminal*/LocalState/settings.json")) if root.is_dir() else []
+    if not files:
+        return None
+    try:
+        text = files[0].read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    on = "glow.hlsl" in text and "pixelShaderPath" in text
+    return Check("terminal", "glow shader", "on" if on else "off", OK if on else INFO,
+                 "" if on else "Optional: the Android app's glow, drawn by Windows Terminal. spektr --glow shows the line to add.")
 
 
 def _now_playing() -> Check:
@@ -296,7 +343,7 @@ def colour_bar(width: int = 48) -> str:
 def run(save: bool = False) -> None:
     from .cli import _glyph_test
 
-    text = report(collect())
+    text = report(collect(deep=True))
     print(text)
     print()
     print("colour test: one smooth band from blue to red, no stripes or grey")

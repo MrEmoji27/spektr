@@ -89,3 +89,22 @@ see `platform/windows.md`) and reports `ok` (with the track), `idle` (answers, n
 `hung` (a warning with a Fix: restart, sign out, Windows Update), `error`, or the old "not available"
 for a system without the library. Only `--doctor` does this; the check before every start does not,
 so starting spektr never waits three seconds for it.
+
+## Deep checks: measured, not guessed (2026-11-05)
+
+`collect(deep=True)` adds the rows in `checkup.py`; only `run()` (`spektr --doctor`) asks for them,
+so the check before every start stays instant (a test holds that). They take about two seconds:
+
+- **speed**: the user's mode (from settings) and three reference modes (Bars, Pulse, Crosscurrent)
+  drawn at the terminal's real size on a test beat, 24 frames after 8 warm ones, median. A share of
+  the frame budget at the user's fps. Only the user's own mode can warn (over 80% of a frame).
+- **music analysis**: a second of a pulsed 110 Hz tone through a real `Analyser`, offline. ms a hop
+  and the share of a core at the device rate.
+- **hears**: opens the source spektr would use and listens for a second, after waiting up to three
+  for the first samples. Digital silence is INFO ("play something"), not a failure.
+- **glow shader**: in Windows Terminal only, whether its settings.json names `glow.hlsl`.
+- **settings**, **your fonts**, **plugins**, **libraries**: the files and versions the numbers
+  depend on.
+
+`checkup.engine_checks` is the part that needs neither terminal nor sound card. The Android app
+runs it through its bridge (`spektr_android.doctor`) and adds its own device rows.

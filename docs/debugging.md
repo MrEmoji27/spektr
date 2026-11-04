@@ -375,6 +375,17 @@ from editing it by hand: a missing comma or quote, or a comment.
 writing anything. Open that one, fix the typo, and copy it back over `config.json` while
 spektr is closed. A file saved by Notepad with a byte-order mark is fine; spektr reads it.
 
+## Speed
+
+`spektr --doctor` draws your mode, and three others for comparison, at your window's size and
+times them. "3.1 ms a frame at 200 x 50 (19% of a frame at 60 fps)" means the mode itself takes
+3.1 of the 16.7 ms a frame has. The writer and the terminal take more on top, so anything under
+half is comfortable. Over 80% for your own mode is marked [!!]: lower the frame rate, leave eco on
+auto, or make the window smaller (a smaller font is a bigger grid).
+
+"music analysis" is the part that runs all the time, picture or not. Under 20% of a core is normal.
+"hears: digital silence" means audio arrives but nothing is playing on that device.
+
 ## The frame rate changes by itself
 
 **What it is.** The **eco** setting is on **auto** by default. spektr looks at the

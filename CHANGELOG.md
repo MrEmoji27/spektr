@@ -38,6 +38,16 @@ player's song. And a lookup checks the song's length now: lrclib was asked by ti
 alone, so a composer's two songs of one name could come back as each other's words. Full screen hides the status and gesture
 bars, on by default.
 
+**The doctor measures.** `spektr --doctor` now draws your mode at your window's size and says how
+much of a frame it takes, times the music analysis, listens to a second of the audio (sound or
+digital silence), and reads your settings, fonts, plugins and the glow shader. Two seconds. The
+check before every start is unchanged and instant.
+
+**Faster.** At 400 x 100: Swell 12.3 to 2.2 ms a frame, Locket and Locket Beat 6.5 to 2.5, Valentine
+5.2 to 2.0, the octant Chladni modes 20 to 30% faster. Every braille mode packs its dots faster.
+Same pictures: the goldens match bit for bit, except Swell's, which moved by rounding (10 cells
+of 2.4 million, one colour step).
+
 **A glow on the desktop, too.** `spektr --glow` prints the paths of two glow shaders, one for
 Windows Terminal (`glow.hlsl`) and one for Ghostty (`glow.glsl`), and the settings line that loads
 each. The terminal draws the glow on the GPU, the same look as the tablet's: the bright colours
