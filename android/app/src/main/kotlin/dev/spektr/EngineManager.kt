@@ -284,6 +284,8 @@ object EngineManager {
         scope.launch {
             engine = try {
                 val e = PyEngine.create(context)
+                // The render runs on this thread; give it display priority, as the UI thread has.
+                runCatching { e.boostThisThread() }
 
                 // A saved name is not trusted to still exist: modes get
                 // renamed and themes get dropped, and a build that starts on a
@@ -582,6 +584,16 @@ object EngineManager {
         scope.launch { Log.i("spektr", "replay $path: " + runCatching { e.replay(path) }.getOrDefault(false)) }
     }
 
+    /** Debug builds: profile the analyser for [hops] steps; the table lands in logcat. */
+    fun profile(hops: Int) {
+        val e = engine ?: return
+        scope.launch {
+            // Let the replay settle into the music first.
+            delay(4000)
+            runCatching { e.profile(hops) }
+        }
+    }
+
     /** The lyric modes whose words can be drawn in a font the user picks. */
     val FONT_MODES = setOf("Lyric Line", "Bootleg", "TTY")
     private const val KEY_FONT_PREFIX = "font:"
@@ -674,6 +686,10 @@ object EngineManager {
         renderJob = scope.launch {
             var tick = 0
             var lyricTick = 0
+            // A timetable, not "sleep what is left": frame k is due at start + k periods. Sleeping
+            // the remainder in whole milliseconds rounded 16.67 down to 16 and lost the rest to
+            // wake-up lag, so a 3 ms mode ran at 58. A late frame does not drag the rest with it.
+            var due = System.nanoTime()
             while (isActive) {
                 val began = System.nanoTime()
                 val e = engine
@@ -727,12 +743,19 @@ object EngineManager {
                         }
                     }
                 }
-                // Sleep the remainder of the frame, not a whole frame on top of
-                // it. Waiting FRAME_MS *after* the work makes the period
-                // render + 33 ms — measured on the tablet at 20 ms a render,
-                // that is 53 ms and 19 fps out of a loop asking for 30.
-                val spent = (System.nanoTime() - began) / 1_000_000
-                delay((1000L / fps - spent).coerceAtLeast(1L))
+                val period = 1_000_000_000L / fps
+                due += period
+                val now = System.nanoTime()
+                if (now - due > period) due = now   // more than a frame behind: start the timetable again
+                val wait = due - now
+                if (wait > 0) {
+                    // delay() sleeps whole milliseconds; sleep most of it, then spin the last bit.
+                    val ms = (wait - 1_500_000L) / 1_000_000L
+                    if (ms > 0) delay(ms)
+                    while (System.nanoTime() < due) Thread.yield()
+                } else {
+                    kotlinx.coroutines.yield()
+                }
             }
         }
     }

@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
         val mode = intent.getStringExtra("mode")
         val fps = intent.getIntExtra("fps", 0)
         val replay = intent.getStringExtra("replay")
+        val profile = intent.getIntExtra("profile", 0)
         val title = intent.getStringExtra("title")
         val artist = intent.getStringExtra("artist").orEmpty()
         // On a cold start the engine is still loading; the pick waits for it.
@@ -118,6 +119,7 @@ class MainActivity : ComponentActivity() {
             if (fps > 0) EngineManager.useFps(fps)
             title?.let { EngineManager.setTrack(it, artist, 200.0, 20.0, true, 0.0) }
             replay?.let { EngineManager.replay(it) }
+            if (profile > 0) EngineManager.profile(profile)
         }
         intent.removeExtra("mode")
         intent.removeExtra("fps")

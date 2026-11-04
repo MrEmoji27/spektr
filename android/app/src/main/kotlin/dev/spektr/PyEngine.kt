@@ -116,6 +116,15 @@ class PyEngine private constructor(
         engine.callAttr("set_track", title, artist, duration, position, playing, age)
     }
 
+    /** Raise the calling (render) thread to display priority. */
+    fun boostThisThread() {
+        engine.callAttr("boost_me")
+    }
+
+    fun profile(hops: Int) {
+        engine.callAttr("profile", hops)
+    }
+
     /** Debug builds: play a wav into the analyser at real speed. */
     fun replay(path: String): Boolean = engine.callAttr("replay", path).toBoolean()
 

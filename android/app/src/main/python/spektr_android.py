@@ -10,7 +10,24 @@ import time
 
 import numpy as np
 
-from spektr_audio.analysis import N_BANDS, Analyser
+# The analyser steps every 512 samples here, not 256: 94 times a second instead of 187, still above
+# the frame rate. On this tablet one step costs about 4 ms of Python, so 256 spent 84% of a core on
+# analysis and starved the drawing. Every time constant follows hop_seconds(), and on ten
+# hand-tapped songs the beat F-score is the same (0.732 against 0.734). The analyser module binds
+# HOP and ANALYSES_PER_SEC when it loads, so both are set on it as well as on rates.
+import spektr_audio.audio.analysis as _analysis_mod  # noqa: E402
+import sys  # noqa: E402
+
+# Two Python threads share one core's worth of GIL: the analyser and the render. With the default
+# 5 ms switch interval the render waited up to 5 ms for every handover, which showed as frame
+# spikes of 50-80 ms under load. 1 ms costs a little switching and takes the spikes out.
+sys.setswitchinterval(float(os.environ.get("SPEKTR_SWITCH_S", "0.001")))
+import spektr_audio.audio.rates as _rates  # noqa: E402
+
+_rates.HOP = _analysis_mod.HOP = 512
+_analysis_mod.ANALYSES_PER_SEC = _rates.analyses_per_sec()
+
+from spektr_audio.analysis import N_BANDS, Analyser  # noqa: E402
 from spektr_audio.capture import RingBuffer
 from spektr_audio import lyrics as _lyrics
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered
@@ -179,6 +196,7 @@ class Engine:
         self._bars_wanted = _clamp_bars(bars)
         resolved = self._analyser.set_bands(self._bars_wanted or N_BANDS)
         self._analyser.start()
+        self._boost(getattr(self._analyser._thread, "native_id", None))
 
         self._t0 = time.monotonic()
         self._last_t = self._t0
@@ -214,12 +232,24 @@ class Engine:
         self._replay = None
         real = self._analyser._analyse_once
 
+        self._prof = None
+
         def timed(*a, **k):
-            began = time.perf_counter()
+            # CPU time of this thread, not wall time: wall time also counts the waits for the GIL.
+            began = time.thread_time()
+            prof = self._prof
             try:
+                if prof is not None and prof[1] == 0:
+                    prof[0].enable()   # once: on 3.13 it sees every thread, the render's too
                 return real(*a, **k)
             finally:
-                self._stats_ana += time.perf_counter() - began
+                if prof is not None:
+                    prof[1] += 1
+                    if prof[1] >= prof[2]:
+                        prof[0].disable()
+                        self._prof = None
+                        self._dump(prof[0], "everything")
+                self._stats_ana += time.thread_time() - began
                 self._stats_hops += 1
 
         self._analyser._analyse_once = timed
@@ -241,6 +271,24 @@ class Engine:
         self._last_accent_seq = 0
         self._glide_accent_seq = 0
         self._punch_until = 0.0
+
+    #: Android's display priority (nice -8, as Process.THREAD_PRIORITY_URGENT_DISPLAY). At nice 0
+    #: the scheduler parked the analyser on the 2.0 GHz cores next to idle 2.6 GHz ones.
+    BOOST_NICE = -8
+
+    @classmethod
+    def _boost(cls, tid) -> None:
+        """Raise one thread to display priority; a refusal is fine, it only costs speed."""
+        if not tid or not hasattr(os, "setpriority"):
+            return
+        try:
+            os.setpriority(os.PRIO_PROCESS, int(tid), cls.BOOST_NICE)
+        except OSError:
+            pass
+
+    def boost_me(self) -> None:
+        """Called on the render thread, to raise it too."""
+        self._boost(threading.get_native_id())
 
     def stats(self) -> list[float]:
         """Counters since the last call, for the debug build's log line."""
@@ -365,6 +413,19 @@ class Engine:
                   age: float) -> None:
         """What the tablet is playing: from the media session, ``age`` seconds after the position was read."""
         self._words.set_track(title, artist, duration, position, playing, age)
+
+    def profile(self, hops: int = 600) -> None:
+        """Debug builds: profile the next ``hops`` analyser steps and print the top functions."""
+        import cProfile
+        self._prof = [cProfile.Profile(), 0, int(hops)]
+
+    @staticmethod
+    def _dump(prof, what: str) -> None:
+        import io
+        import pstats
+        out = io.StringIO()
+        pstats.Stats(prof, stream=out).sort_stats("tottime").print_stats(30)
+        print(f"PROFILE {what}\n" + out.getvalue())
 
     def replay(self, path: str) -> bool:
         """Debug builds: feed a 16-bit wav into the analyser at real speed, looping, as capture would."""
@@ -566,9 +627,9 @@ class Engine:
             lyric_line_font=self._fonts.get("Lyric Line") or "pixel",
         )
 
-        m0 = time.perf_counter()
+        m0 = time.thread_time()
         out = mode.fn(ctx)
-        self._stats_mode += time.perf_counter() - m0
+        self._stats_mode += time.thread_time() - m0
         codes, cidx = out[0], out[1]
         bidx = out[2] if len(out) == 3 else None
         if self._field_mode:
