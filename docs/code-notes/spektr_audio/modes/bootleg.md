@@ -100,8 +100,8 @@ words not being said sit at 0.62 on the ramp and the word being said at the top.
 `tests/test_bootleg.py`: the jack-in and its reads of the lookup, a new song booting again,
 the fixed font, the burning word moving along and underlined, an unsynced line burning whole, the side panel, the log
 scrolling a row a beat, notes, plain type, loader bar, paused prompt, wide characters, every
-size. Goldens are in `tests/golden/modes.json`. Desktop only: the Android copy is not synced
-until the user keeps the design.
+size. Goldens are in `tests/golden/modes.json`. On Android too since 2026-11-04,
+with the song read from the tablet's media sessions.
 
 ## Trying fonts (2026-10-09)
 

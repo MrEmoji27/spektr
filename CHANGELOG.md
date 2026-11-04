@@ -11,6 +11,18 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android, made its own.** The pickers are a panel on the right now, not a bottom sheet: a
+bottom sheet took a fling on its list for a swipe down and closed, so scrolling the modes threw
+you out. Modes come grouped by family, themes as swatches, and picking keeps the panel open so
+you judge the choice live. Shuffle is here (modes, themes or both, 8 to 60 seconds). It draws
+at 60 frames a second, up to 120, where it drew 30. A GPU glow sits over the picture, drawn by
+the graphics chip, not the engine. Smooth is kept per mode: on for the modes that are maths,
+like Chladni and Plasma, off for the ones that lay out digits, like VFD. The four lyric modes
+run here too: give spektr notification access once and it reads the song from the player.
+Boot types out its own source again; the build shipped only bytecode, so it had none to type.
+And the modes now hear the same beat, drums and bar as on the desktop; before, the tablet fed
+them raw onsets and left the bar out, so the beat-driven ones were half blind.
+
 **Why 0.7.0 and not 0.6.5.** This release was planned as 0.6.5, a half step after 0.6.0, and was
 built and tested under that name. It stopped being a half step. The beat tracker was rebuilt (the
 beat found on 33 of 40 unheard songs, was 2). There are nine new visuals and a rebuilt Boot.
@@ -78,7 +90,7 @@ else, and only
 while that mode is on the screen. Off until you turn it on. It needs the system
 to say what is playing, which is Windows and Linux. Answers are kept in memory for
 the session only, so a song is not looked up twice while spektr runs, and nothing
-about the songs you played is left on disk when it quits. Desktop only for now.
+about the songs you played is left on disk when it quits. On Android too.
 
 **JP LED Wall.** A DJ controller's pad grid, after a Launchpad: eight rows of square
 pads with dark gaps between them, as many columns as fit (up to sixteen), unlit pads
@@ -109,7 +121,7 @@ a line that does not fit, or has a letter the font lacks, drops to Pixel, then t
 type. **Plain text** is also a choice. Accents the font has are drawn; the rest are dropped
 (plain type keeps them). Other alphabets are drawn in plain type. The **lyric line
 backdrop** setting is black (the default, just the words) or spectrum: faint bars that move
-with the music behind them, drawn only where the words are not. Desktop only.
+with the music behind them, drawn only where the words are not. On Android too.
 
 **Lyrics in other languages.** The two lyric modes used to show every Chinese, Japanese
 or Korean character as `?`, and refused Hindi. A new text engine (`spektr_audio/lyrictext.py`)
@@ -200,7 +212,7 @@ spectrum is a side panel of meters with a breach timer (the song's time left), t
 a hazard stripe. The frame flares on the beat like an alarm. A line the blocks cannot draw is
 plain type on the same dark band. No lyrics, or lookup off: you get the log and the reason.
 Same lookup, same setting and same privacy line as the other two. Shuffle skips it until the
-lookup is on. Desktop only.
+lookup is on. On Android too.
 
 **Lyric timing, stronger.** Three fixes to how the words are read and timed, for all three
 lyric modes. An LRC file's own `[offset:]` is obeyed now. Enhanced-LRC word stamps (`<00:12.50>`)
@@ -217,7 +229,7 @@ blinks after it. At the foot, the song's time and the spectrum as a one-row spar
 swells the glow and rolls a scanline down the screen. No lyrics is a shell error, `play: ...`. On top, a terminal window's title bar:
 `zemo@spektr: ~ — play — 100×28`, and on its right a new item every bar, true things about spektr
 (fps, bpm, key, palette, onsets, the line you are on) between short rambles ("no gpu was harmed").
-Desktop only.
+On Android too.
 
 **Bootleg is karaoke again.** A rework had it light only the word being said. That was not asked
 for. The line is swept as it is sung once more, the sung part burning and the rest dim; the word
