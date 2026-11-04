@@ -86137,7 +86137,7 @@
   ]
  ],
  "Plasma|loud-400x100-gruvbox-octant": [
-  "b8eb175c7129a2fde2ba00eff6da1ebcf8b1fa464fc9ec5c321770ccbb787ec0",
+  "0c4b235cb861b23b28d9e9a1c090518b810140375a8bdcb935ebf6bedd287b5c",
   [
    1.0,
    1.0,
@@ -86927,7 +86927,7 @@
   ]
  ],
  "Plasma|silent-200x50-gruvbox-octant": [
-  "2ef96ed638cc25059a100b925c00ce2630aed77f0f6e38961537081f0d28c0ba",
+  "dd57053d5f782659246aa01f7cc544167b5e7151dc106cbb3a974bde49f356af",
   [
    1.0,
    1.0,
@@ -86955,9 +86955,9 @@
    0.1184,
    0.0,
    0.0845,
-   0.0735,
+   0.0734,
    0.0,
-   0.0668,
+   0.0669,
    0.0661,
    0.0,
    0.0792,
