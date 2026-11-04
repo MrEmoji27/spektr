@@ -39,8 +39,8 @@ def walking(step=30, last=5):
 
 
 def art_rows(rows):
-    """The rows of the big line: Future Smooth is drawn in rounded box lines. Title rows left out."""
-    return [y for y, r in enumerate(rows[:-1]) if y > 1 and any(c in r for c in "╭╮╰╯├┤")]
+    """The rows of the big line: Geist Pixel is drawn in braille dots. Title rows left out."""
+    return [y for y, r in enumerate(rows[:-1]) if y > 1 and any(0x2800 < ord(c) <= 0x28FF for c in r)]
 
 
 def bright(out, floor=0.95):
@@ -101,10 +101,10 @@ def test_a_line_too_long_for_the_font_falls_back_to_a_smaller_one_not_plain_type
     assert long not in picture and "count" not in picture, "still drawn big"
 
 
-def test_the_line_being_sung_is_big_in_future_smooth():
+def test_the_line_being_sung_is_big_in_geist_pixel():
     picture, _ = tty(index=4)
     assert LINES[4] not in picture, "drawn, not typed"
-    assert "╭" in picture and "╯" in picture and "│" in picture, "three rows of rounded lines"
+    assert sum(0x2800 < ord(c) <= 0x28FF for c in picture) > 40, "a pixel typeface, in braille dots"
 
 
 def test_the_line_is_swept_karaoke_style():
@@ -282,4 +282,4 @@ def test_a_font_can_be_tried_out_and_a_bad_name_falls_back(monkeypatch):
     tried, _ = tty(index=4)
     assert tried != plain, "the line is drawn in the other font"
     monkeypatch.setenv("SPEKTR_TTY_FONT", "no-such-font")
-    assert tty(index=4)[0] == plain, "an unknown name keeps Future Smooth"
+    assert tty(index=4)[0] == plain, "an unknown name keeps Geist Pixel"

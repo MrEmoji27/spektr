@@ -16,6 +16,11 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 
 FONTS: dict[str, tuple[str, str]] = {
+    # Vercel's Geist family as braille dots (tools/ttf_to_flf.py), SIL OFL 1.1: OFL-Geist.txt.
+    "geist-pixel": ("Geist Pixel", "geist-pixel.flf"),
+    "geist-pixel-large": ("Geist Pixel Large", "geist-pixel-large.flf"),
+    "geist": ("Geist", "geist.flf"),
+    "geist-mono": ("Geist Mono", "geist-mono.flf"),
     "colossal": ("Colossal", "colossal.flf"),
     "cyberlarge": ("Cyberlarge", "cyberlarge.flf"),
     "def-leppard": ("Def Leppard", "def-leppard.flf"),

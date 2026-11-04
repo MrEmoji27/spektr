@@ -186,6 +186,8 @@ def _clamp_bars(n: int) -> int:
 #: Fonts the lyric modes may be drawn in, picked on the tablet per mode. Every one renders a line;
 #: one too tall for the screen falls back to the mode's own smaller type, as on the desktop.
 LYRIC_FONTS = (
+    # Geist (2026-11-05): real typefaces drawn in braille dots, Pixel first
+    "geist-pixel", "geist-pixel-large", "geist", "geist-mono",
     "alphabet", "standard", "slant", "small", "smslant", "mini",
     # plain terminal faces (2026-11-05): the console's own Terminus first
     "terminus", "mono9", "digital", "thin", "contessa", "cybersmall", "straight", "basic", "rounded",
