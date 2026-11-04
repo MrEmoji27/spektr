@@ -404,6 +404,8 @@ object EngineManager {
         // one costs a visible stall on the very first frame of the switch.
         fieldScale = 2
         renderEma = 0.0
+        paceEma = 0.0
+        steady = fps
         if (save) prefs?.edit()?.putString(KEY_MODE, name)?.apply()
     }
 
@@ -598,6 +600,37 @@ object EngineManager {
         }
     }
 
+    /**
+     * The rate the loop actually runs: the chosen [fps], or the highest steady step under it that
+     * this mode can hold. Every step is a whole number of the 120 Hz panel's refreshes, so a mode
+     * that cannot make 60 runs an even 40 rather than lurching between 25 and 60.
+     */
+    @Volatile var steady = DEFAULT_FPS
+        private set
+    private val STEADY_STEPS = intArrayOf(120, 90, 60, 40, 30, 24, 20)
+    private var paceEma = 0.0
+    private var paceSince = 0L
+
+    private fun pace(renderMs: Double) {
+        paceEma = if (paceEma <= 0.0) renderMs else paceEma * 0.92 + renderMs * 0.08
+        val now = System.nanoTime()
+        val allowed = STEADY_STEPS.filter { it <= fps }
+        if (steady > fps || steady !in allowed) {
+            steady = allowed.firstOrNull() ?: fps
+            paceSince = now
+            return
+        }
+        val i = allowed.indexOf(steady)
+        // Down at once when frames take most of their slot; up only after two calm seconds.
+        if (paceEma > 0.8 * 1000.0 / steady && i < allowed.size - 1) {
+            steady = allowed[i + 1]
+            paceSince = now
+        } else if (i > 0 && paceEma < 0.55 * 1000.0 / allowed[i - 1] && now - paceSince > 2_000_000_000L) {
+            steady = allowed[i - 1]
+            paceSince = now
+        }
+    }
+
     /** Debug builds: feed a wav file into the engine instead of capture, for measuring. */
     fun replay(path: String) {
         val e = engine ?: return
@@ -731,7 +764,9 @@ object EngineManager {
                         val s = if (smooth && !isScene) capScale(fieldScale, gridW, gridH) else 1
                         val t0 = System.nanoTime()
                         e.render(mode, gridW * s, gridH * s)?.let { lastFrame = it }
-                        if (smooth && !isScene) adaptScale((System.nanoTime() - t0) / 1e6, gridW, gridH)
+                        val took = (System.nanoTime() - t0) / 1e6
+                        if (smooth && !isScene) adaptScale(took, gridW, gridH)
+                        pace(took)
                     } catch (t: Throwable) {
                         Log.w("spektr", "render failed", t)
                     }
@@ -751,11 +786,12 @@ object EngineManager {
                             val s = e.stats()
                             if (s.size >= 8) Log.i(
                                 "spektr",
-                                ("%s%s: %.1f fps  dt %.1f ms  render %.1f/%.1f ms  mode %.1f ms  " +
+                                ("%s%s @%d: %.1f fps  dt %.1f ms  render %.1f/%.1f ms  mode %.1f ms  " +
                                     "analyser %.0f ms/s (%.0f hops/s)  energy %.3f  onsets %.1f/s")
                                     .format(
                                         mode,
                                         if (smooth) " [smooth x$fieldScale]" else "",
+                                        steady,
                                         s[0], s[1], s[6], s[7], s.getOrElse(10) { 0.0 },
                                         s.getOrElse(8) { 0.0 }, s.getOrElse(9) { 0.0 }, s[2], s[3],
                                     )
@@ -763,7 +799,7 @@ object EngineManager {
                         }
                     }
                 }
-                val period = 1_000_000_000L / fps
+                val period = 1_000_000_000L / steady
                 due += period
                 val now = System.nanoTime()
                 if (now - due > period) due = now   // more than a frame behind: start the timetable again
