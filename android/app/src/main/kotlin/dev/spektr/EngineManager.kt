@@ -750,9 +750,17 @@ object EngineManager {
         selectMode(e.modes[((at + step) % e.modes.size + e.modes.size) % e.modes.size])
     }
 
-    /** Called from the capture thread; the push hops to the Python thread. */
+    /**
+     * Called from the capture thread, and pushed right there: the ring has its own lock.
+     *
+     * It used to hop onto the render thread. The frame loop spins out the last of each wait without
+     * suspending, so at a tight rate the hops queued for whole seconds; the engine took the quiet
+     * for silence and wrote 50 ms of zeros a frame. Live, the analyser ran 150 to 370 hops a second
+     * (94 is real time), 60% of a core, half of it on made-up silence with holes in the music.
+     */
     fun push(pcm: ByteArray) {
-        scope.launch { engine?.push(pcm) }
+        val e = engine ?: return
+        runCatching { e.push(pcm) }.onFailure { Log.w("spektr", "push failed", it) }
     }
 
     /**

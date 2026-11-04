@@ -379,7 +379,11 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
             val text = String(Character.toChars(code))
             val paint = if (textPaint.hasGlyph(text)) textPaint else fallbackPaint
             val adv = paint.measureText(text)
-            c.drawText(text, (w - adv) / 2f, -paint.fontMetrics.top, paint)
+            // Baseline so ascent..descent sits centred in the cell. At -fontMetrics.top (the
+            // tallest glyph's top, above the ascent) the line sat low and `_`, which hangs under
+            // the baseline, fell off the bottom: figlet letters lost their top and bottom strokes.
+            val fm = paint.fontMetrics
+            c.drawText(text, (w - adv) / 2f, (h - (fm.descent - fm.ascent)) / 2f - fm.ascent, paint)
         }
         bmp.getPixels(slotPixels, 0, slotW, 0, 0, slotW, slotH)
         slotBytes.clear()
