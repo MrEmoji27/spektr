@@ -283,3 +283,10 @@ def test_a_font_can_be_tried_out_and_a_bad_name_falls_back(monkeypatch):
     assert tried != plain, "the line is drawn in the other font"
     monkeypatch.setenv("SPEKTR_TTY_FONT", "no-such-font")
     assert tty(index=4)[0] == plain, "an unknown name keeps Geist Pixel"
+
+
+def test_plain_is_the_terminals_own_text(monkeypatch):
+    monkeypatch.setenv("SPEKTR_TTY_FONT", "plain")
+    picture, _ = tty(index=4)
+    assert LINES[4] in picture, "the line being sung, typed as it is"
+    assert not any(0x2800 < ord(c) <= 0x28FF for c in picture), "no dots"

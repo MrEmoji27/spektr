@@ -105,6 +105,8 @@ def _title(ctx: Ctx, st: dict, view, late: list) -> None:
 def _font() -> str:
     """TTY's font: Geist Pixel, a real pixel typeface in braille dots, unless ``SPEKTR_TTY_FONT`` names another."""
     want = os.environ.get(_FONT_ENV, "").strip().lower()
+    if want == BL.PLAIN:
+        return BL.PLAIN
     return want if want and fonts.load(want) is not None else _FONT
 
 
@@ -134,7 +136,8 @@ def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn:
     """The line being sung: in the font if it fits, else a smaller one, else plain type; swept as sung."""
     w = ctx.w
     arts = None
-    for key in (_font(), *_FALLBACK):
+    chosen = _font()
+    for key in (() if chosen == BL.PLAIN else (chosen, *_FALLBACK)):
         arts = L._art_fit(key, text, w - _X, room) if fonts.load(key) is not None else None
         if arts:
             break
@@ -259,7 +262,7 @@ def tty(ctx: Ctx):
         index = int(getattr(view, "index", -1))
         history = [("lyric", shown, levels, full) for shown, levels, full in _history(ctx, st, view, index)]
         room = max(3, h - 2 - top)
-        if st["age"] >= L._WARM_AFTER_S:
+        if st["age"] >= L._WARM_AFTER_S and _font() != BL.PLAIN:
             L.warm_next(st, ctx, _font(), w - _X, room, _latin(ctx))
         if text:
             block = _block(ctx, text, progress, synced, age, burn, calm, room)

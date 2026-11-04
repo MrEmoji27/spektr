@@ -479,7 +479,9 @@ private fun FontGrid(palette: Palette) {
     ) {
         items(choices.size, key = { "font:" + choices[it] }) { k ->
             val key = choices[k]
-            Tile(if (key.isEmpty()) "default" else key, key == current, palette) { EngineManager.useFont(key) }
+            Tile(when (key) { "" -> "default"; "plain" -> "terminal text"; else -> key }, key == current, palette) {
+                EngineManager.useFont(key)
+            }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
     }

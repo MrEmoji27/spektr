@@ -25,7 +25,9 @@ centred in its cell with a gap either side, so every frame came out dashed. Lyri
 and TTY each take a font you pick on the tablet, from 55: the Geist family first (Geist Pixel,
 Geist Pixel Large, Geist, Geist Mono: real typefaces turned into braille-dot fonts by
 `tools/ttf_to_flf.py`, under the SIL Open Font License; also in the desktop's Lyric Line setting),
-then twelve plain terminal faces (Mono9, Terminus, Digital, Thin and more). TTY offers only the fonts a long line fits: tested on
+then twelve plain terminal faces (Mono9, Terminus, Digital, Thin and more). "terminal text" is
+there too: the line in the terminal's own font, no art letters. Bootleg draws in Geist Mono now
+(it was Alphabet). TTY offers only the fonts a long line fits: tested on
 short lines, the picker offered fonts most real lines could not use, and they looked as if they
 never loaded. Crosscurrent is drawn by a shader: Python ships its state, 56 numbers a frame, and
 the GPU decides every dot (the same dots, 99.9% to the dot). It holds 120 on the tablet; on the

@@ -186,8 +186,8 @@ def _clamp_bars(n: int) -> int:
 #: Fonts the lyric modes may be drawn in, picked on the tablet per mode. Every one renders a line;
 #: one too tall for the screen falls back to the mode's own smaller type, as on the desktop.
 LYRIC_FONTS = (
-    # Geist (2026-11-05): real typefaces drawn in braille dots, Pixel first
-    "geist-pixel", "geist-pixel-large", "geist", "geist-mono",
+    # the terminal's own text, no art letters; then Geist (2026-11-05), real typefaces in braille dots
+    "plain", "geist-pixel", "geist-pixel-large", "geist", "geist-mono",
     "alphabet", "standard", "slant", "small", "smslant", "mini",
     # plain terminal faces (2026-11-05): the console's own Terminus first
     "terminus", "mono9", "digital", "thin", "contessa", "cybersmall", "straight", "basic", "rounded",
@@ -616,7 +616,7 @@ class Engine:
         else:
             aw, ah = int(w) - 1, max(3, int(h) - 4)
         tests = _FIT_LINES + ((_FIT_LONG,) if mode == "TTY" else ())
-        out = [f for f in LYRIC_FONTS if all(_ll._art_fit(f, t, aw, ah) for t in tests)]
+        out = [f for f in LYRIC_FONTS if f == "plain" or all(_ll._art_fit(f, t, aw, ah) for t in tests)]
         self._font_fit[key] = out
         return out
 

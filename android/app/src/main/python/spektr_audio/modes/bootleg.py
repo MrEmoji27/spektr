@@ -20,7 +20,9 @@ DIM, TEXT, BRIGHT, HOT = B.DIM, B.TEXT, B.BRIGHT, B.HOT
 _FULL = ord("█")
 _SHADE = "▓"
 
-_FONT = "alphabet"
+_FONT = "geist-mono"      # 2026-11-05, was Alphabet
+#: Not a font: the line as the terminal's own text, no art letters.
+PLAIN = "plain"
 _FONT_ENV = "SPEKTR_BOOTLEG_FONT"
 _PAPER = ord("░")
 _UNDERLINE = "━"
@@ -55,8 +57,10 @@ _MATRIX = 5
 
 
 def _font() -> str:
-    """Bootleg's font: Alphabet, unless ``SPEKTR_BOOTLEG_FONT`` names another one to try out."""
+    """Bootleg's font: Geist Mono, unless ``SPEKTR_BOOTLEG_FONT`` names another, or ``plain``."""
     want = os.environ.get(_FONT_ENV, "").strip().lower()
+    if want == PLAIN:
+        return PLAIN
     return want if want and fonts.load(want) is not None else _FONT
 
 
@@ -575,9 +579,9 @@ def bootleg(ctx: Ctx):
         else:
             font = _font()
             arts = L._art_fit(font, text, lay["aw"], lay["ah"]) if fonts.load(font) is not None else None
-            if st["age"] >= L._WARM_AFTER_S:
+            if st["age"] >= L._WARM_AFTER_S and font != PLAIN:
                 L.warm_next(st, ctx, font, lay["aw"], lay["ah"], _latin(ctx))
-            big = L.bigify(text)
+            big = L.bigify(text) if font != PLAIN else ""
             fit = _fit(big, lay["aw"], lay["ah"]) if big and not arts else None
             if arts:
                 rows = [t for t, _ in arts]

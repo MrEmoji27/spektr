@@ -117,3 +117,11 @@ The user tested fonts on a private preview page drawn by spektr's own engine and
 copies of itself (an H of H's). It has lower case, so the line keeps its case. `fonts.load` finds it
 in `BANNER_FONTS` (`fonts.known` would not, so the mode checks `load`). Pagga's notes above stay as
 history; `_inked` still strips `░` for any font that has paper.
+
+## Geist Mono, and plain (2026-11-05)
+
+`_FONT` is `geist-mono` (was `alphabet`): Geist Mono in braille dots, see the fonts note. A font
+key of `plain` (`PLAIN`, also read by TTY) is not a font: the line goes straight to `_plain`, the
+terminal's own text, with no `bigify` letters and no warming of the next line. On Android it is the
+picker's "terminal text" tile, offered on every screen since it always fits.
+

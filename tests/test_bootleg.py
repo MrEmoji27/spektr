@@ -105,12 +105,19 @@ def test_a_bare_snapshot_skips_the_boot():
 
 def test_a_line_is_drawn_in_the_one_fixed_font():
     picture = text_of(run(view(["HELLO WORLD"], progress=0.1))[0])
-    assert "HHHH" in picture and "LLLL" in picture, "Alphabet: each letter drawn out of copies of itself"
+    assert sum(0x2800 < ord(c) <= 0x28FF for c in picture) > 40, "Geist Mono: a typeface, in braille dots"
     assert "HELLO" not in picture.replace('exec "HELLO"', "").replace('exec "hello"', ""), "drawn, not typed"
     small = text_of(run(view(["HELLO WORLD"], progress=0.1), w=190, h=50)[0])
     assert [r.strip() for r in art_rows(small)] == [r.strip() for r in art_rows(picture)], \
         "the size does not follow the window"
-    assert len(art_rows(small)) == 5, "five rows tall, no more"
+    assert 3 <= len(art_rows(small)) <= 5, "a few rows tall, no more"
+
+
+def test_plain_is_the_terminals_own_text(monkeypatch):
+    monkeypatch.setenv("SPEKTR_BOOTLEG_FONT", "plain")
+    picture = text_of(run(view(["HELLO WORLD"], progress=0.1))[0])
+    assert "HELLO WORLD" in picture, "typed, not drawn"
+    assert not art_rows(picture) or not any(0x2800 < ord(c) <= 0x28FF for r in art_rows(picture) for c in r)
 
 
 def test_the_fonts_shaded_paper_is_not_drawn():
