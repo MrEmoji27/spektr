@@ -96,7 +96,10 @@ def test_ghostty_gets_one_marked_line_and_loses_only_that(tmp_path):
 
 def test_a_terminal_without_shaders_is_told_so(tmp_path):
     assert glow.state({}) == "not this terminal"
-    assert "Windows Terminal or Ghostty" in glow.switch(True, {}, tmp_path)
+    said = glow.switch(True, {}, tmp_path)
+    assert "no glow here" in said
+    assert "Windows Terminal" in said and "Ghostty" in said, "where it does work"
+    assert "Kitty" in said and "Alacritty" in said, "and where it never will"
 
 
 def test_the_settings_panel_has_a_glow_row_that_flips_it(tmp_path, monkeypatch):

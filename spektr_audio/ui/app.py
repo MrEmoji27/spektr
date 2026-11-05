@@ -1209,7 +1209,7 @@ class Spektr(App):
                 ("← →", "turn the page: keys, what things are"),
             ]),
             ("worth trying", [
-                ("glow", "c, glow: the terminal lights it up"),
+                ("glow", "c, glow: Windows Terminal or Ghostty"),
                 ("trails", "Star Trails with glow: a long exposure"),
                 ("lyrics", "c, lyrics lookup on, then Lyric Line"),
                 ("motion", "c, motion glide: bars swell and settle"),
@@ -1335,7 +1335,7 @@ class Spektr(App):
         from .. import glow
         now = self._glow_state()
         if now == "not this terminal":
-            self._glow_note_text = "This terminal runs no shader. The glow needs Windows Terminal or Ghostty."
+            self._glow_note_text = glow.NO_SHADER
             return
         if now == "other shader":
             self._glow_note_text = "This terminal already runs another shader; spektr leaves it alone."
@@ -1362,7 +1362,9 @@ class Spektr(App):
     def _glow_note(self) -> str:
         base = ("The Android app's glow, drawn by the terminal itself on the graphics chip, so it "
                 "costs spektr nothing: the bright colours blurred and laid over the picture. Works "
-                "in Windows Terminal (this profile) and Ghostty. Only while spektr runs: it goes "
+                "in Windows Terminal (this profile) and Ghostty, on Linux and macOS too; not in "
+                "Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2 or Terminal.app, which "
+                "cannot load a shader. Only while spektr runs: it goes "
                 "into the terminal's settings when spektr starts and comes out when it quits, so "
                 "your shell never glows. For dark themes. Try Star Trails with it: best on an OLED, where "
                 "the black is true black, and just as good on an IPS or VA screen.")

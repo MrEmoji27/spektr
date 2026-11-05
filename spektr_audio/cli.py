@@ -108,6 +108,9 @@ def _glow() -> None:
     print(f"  custom-shader = {(here / 'glow.glsl').as_posix()}")
     print()
     print("Reach, strength and what glows are #defines at the top of each file. Light themes: leave it off.")
+    print()
+    print("Other terminals cannot load a shader, so no glow there: Kitty, Alacritty, WezTerm,")
+    print("GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows console.")
 
 
 def _list_fonts() -> None:

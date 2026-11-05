@@ -27,6 +27,8 @@ import sys
 from pathlib import Path
 
 MARK = "# spektr glow"
+#: Said wherever the glow cannot be had: which terminals can load a shader, and which cannot.
+NO_SHADER = ("This terminal cannot load a shader, so no glow here. It works in Windows Terminal (Windows) and Ghostty (Linux, macOS). Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows console have no way to load one.")
 WT_KEY = "experimental.pixelShaderPath"
 BACKUP = ".spektr-backup"
 
@@ -195,7 +197,7 @@ def switch(on: bool, env: dict | None = None, config_dir: Path | None = None) ->
             return _switch_ghostty(on, env, config_dir)
     except (OSError, ValueError) as exc:
         return f"Could not change the terminal's settings: {exc}"
-    return "This terminal runs no shader. The glow needs Windows Terminal or Ghostty."
+    return NO_SHADER
 
 
 def _switch_wt(on: bool, env: dict, config_dir: Path | None) -> str:

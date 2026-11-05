@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-79-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-78-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-67-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -324,7 +324,11 @@ custom-shader = /.../spektr_audio/shaders/glow.glsl                             
 
 Try it on Star Trails: a long exposure of the night sky, every arc softly lit. It is at its
 best on an OLED screen, where the black between the stars is true black, and it looks just as good
-on an ordinary IPS or VA panel. The terminal draws it on the GPU, so spektr pays nothing for it. Reach, strength and what glows
+on an ordinary IPS or VA panel. The terminal draws it on the GPU, so spektr pays nothing for it.
+
+Where it works: **Windows Terminal** on Windows, and **Ghostty** on Linux and macOS. Where it does
+not: Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows
+console (conhost) have no way to load a shader, so there is no glow in them; the setting says so. Reach, strength and what glows
 are four `#define`s at the top of each file. It lights every bright colour on screen, so it is
 for dark themes; on a light one, leave it off. The shader applies to the whole profile, so give
 spektr a profile of its own if you do not want your shell glowing too.

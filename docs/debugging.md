@@ -706,6 +706,13 @@ worked, because it was pasted, not run from a file.
 **Fix.** Run `spektr-uninstall` (it is a `.cmd`, which Windows allows), not
 `uninstall.ps1`.
 
+## Glow
+
+Settings (`c`), glow, needs a terminal that runs a pixel shader: Windows Terminal on Windows,
+Ghostty on Linux and macOS. Anywhere else it says "no glow here", and that is not a fault to fix:
+Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows
+console cannot load one. If a crash left a shell glowing, `spektr --glow-off` takes it out.
+
 ## Crash reports
 
 When spektr crashes it writes a report and says where: a plain text file in spektr's settings
