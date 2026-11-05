@@ -350,7 +350,6 @@ def _tunnel(ctx, inward: bool):
     geo = ctx.scratch("tunnel_rings", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r, _TUNNEL_RING_GAP))
 
     n = min(16, ctx.n_display)
-    nrg = _angular_bands(ctx, turn, n, ctx.t * 0.024).astype(np.float32, copy=False)
 
     phase = ctx.scratch("tunnel{}_phase".format("_in" if inward else ""),
                         lambda: {"v": 0.0, "surge": 0.0, "kick": 0.0, "snare": 0.0, "ring": 0.0})
@@ -369,22 +368,32 @@ def _tunnel(ctx, inward: bool):
     centre = np.rint(f)
     np.subtract(f, centre, out=f)
     np.abs(f, out=f)
-    reach = geo["ring_loud"] * (nrg + np.float32(0.6 * phase["kick"]))
-    reach += geo["ring_base"]
+    # A rib's reach is at most 0.14 (or the ring floor), so only dots that close to a ring can be
+    # on one: the band energy, the reach and the rib shade are worked out on those dots only.
+    floor = geo.get("ring_floor")
+    most = np.float32(0.14) if floor is None else np.maximum(np.float32(0.14), floor)
+    cand = np.flatnonzero(f <= most)
+    lut, aidx = _angular_lut(ctx, turn.ravel()[cand], n, ctx.t * 0.024)
+    nrg = lut[aidx].astype(np.float32, copy=False)
+    reach = geo["ring_loud"].ravel()[cand] * (nrg + np.float32(0.6 * phase["kick"]))
+    reach += geo["ring_base"].ravel()[cand]
     np.minimum(reach, np.float32(0.14), out=reach)
-    if geo.get("ring_floor") is not None:
-        np.maximum(reach, geo["ring_floor"], out=reach)
-    ribs = f <= reach
-    centre += shift
-    np.bitwise_and(ribs, centre <= np.float32(geo["ring_depth_cut"]), out=ribs)
+    if floor is not None:
+        np.maximum(reach, floor.ravel()[cand], out=reach)
+    rib_c = f.ravel()[cand] <= reach
+    rib_c &= (centre.ravel()[cand] + shift) <= np.float32(geo["ring_depth_cut"])
+    ribs = np.zeros(f.shape, dtype=bool)
+    ribs.ravel()[cand] = rib_c
 
     lit = ribs | geo["walls"]
     codes = pack_braille(lit)
 
-    shade = nrg * np.float32(0.55)
-    shade += np.float32(0.3 + 0.15 * m.intensity + 0.35 * phase["ring"])
-    shade *= geo["ring_value"]
-    shade *= ribs
+    shade_c = nrg * np.float32(0.55)
+    shade_c += np.float32(0.3 + 0.15 * m.intensity + 0.35 * phase["ring"])
+    shade_c *= geo["ring_value"].ravel()[cand]
+    shade_c *= rib_c
+    shade = np.zeros(f.shape, dtype=np.float32)
+    shade.ravel()[cand] = shade_c
     np.maximum(shade, geo["spoke_value"] * np.float32(1.0 + 0.8 * phase["snare"]), out=shade)
     lo = _faint_walk_point(ctx.palette, _TUNNEL_FADE_FLOOR, 3.0)
     shade *= np.float32(1.0 - lo)

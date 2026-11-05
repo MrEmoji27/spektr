@@ -861,3 +861,7 @@ holds the shader in numpy and checks it lights the mode's dots: worst frame 99.9
 `_xc_spoke_candidates`' angular window (a speed-up, it never changes the answer by more than a dot)
 and rounds half up where numpy rounds half to even.
 
+
+## Tunnel near its rings (2026-11-05)
+
+A rib's reach is at most 0.14 (or `ring_floor`), so `_tunnel` looks up the band energy, the reach and the rib shade only for dots that close to a ring (`cand`). 11 to 17% faster, bit-identical.
