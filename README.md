@@ -186,8 +186,8 @@ still, and the music arrives as events rather than as a level being redrawn.
 The meteors come from a drifting **radiant**, the point a real shower appears
 to diverge from, and a harder onset throws a brighter, longer, faster one.
 It has company now: **Constellations** grows figures by drawing one line per
-beat, **Star Trails** spins up with percussion while arcs accumulate around a
-fixed pole, and **Supernova** spends its whole budget on rare, hard hits ,
+beat, **Star Trails** turns slowly round a fixed pole while its arcs build up, each
+ring brightening with its own part of the spectrum, and **Supernova** spends its whole budget on rare, hard hits ,
 a shell that expands for five seconds and a core that glows on after it.
 
 **Riptide**, **Twin Storms**, **Arc Storm** and **Shatter** are the *wild* group:
