@@ -369,8 +369,8 @@ frame and the mistakes that are easy to make: **[docs/plugins.md](https://github
 
 ## Keys
 
-Press `h` for the guide: what to try first, every key, what each feature does. Now and then a tip
-scrolls across the foot of the picture on an LED board; settings (`c`), **tips**, turns it off.
+Press `h` for the guide: what to try first, every key, what each feature does. Now and then a short
+tip drifts through the empty end of the footer; settings (`c`), **tips**, turns it off.
 
 | Key | Action | | Key | Action |
 |---|---|---|---|---|

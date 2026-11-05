@@ -406,17 +406,42 @@ class Spektr(App):
         )
 
     def _maybe_tip(self) -> None:
-        """Now and then, one tip across the LED board: never over a panel, never in barebones."""
+        """Now and then, one tip through the empty end of the footer: never over a panel, never in barebones."""
         board = getattr(self, "_tip_board", None)
         if board is None or not self.settings.tips or board.showing or self._overlay is not None:
             return
         if getattr(self.settings, "barebones", False) or time.monotonic() < self._tip_at:
             return
+        spot = self._tip_spot()
+        if spot is None:
+            return                      # no footer, or no room beside its keys: no tip, not a worse one
         text = self._tip_picker.next(self)
         self._tip_at = time.monotonic() + random.uniform(*tips_mod.GAP_S)
         if text:
-            board.styles.offset = (0, -1 if self.settings.chrome else 0)
-            board.run(text)
+            board.run(text, *spot)
+
+    def _tip_spot(self):
+        """Where a tip can go: the empty right end of the footer, past its last key, in the
+        footer's own colours. (x, width, text colour, background), or None if there is no room."""
+        from textual.widgets._footer import FooterKey
+
+        try:
+            footer = self.query_one(Footer)
+        except Exception:  # noqa: BLE001
+            return None
+        if not footer.display or footer.region.height == 0:
+            return None
+        keys = [k.region for k in footer.query(FooterKey) if k.region.width]
+        right = max((r.right for r in keys), default=0)
+        x = right + 3
+        width = min(tips_mod.MAX_WIDTH, footer.region.right - x - 1)
+        if width < tips_mod.MIN_WIDTH:
+            return None
+        colour = footer.styles.color
+        back = footer.styles.background
+        fg = colour.hex if colour.a > 0 else self.viz.palette.theme.fg
+        bg = back.hex if back.a > 0 else (self.viz.palette.theme.bg or "#000000")
+        return x, width, fg, bg
 
     def _set_tips(self, on: bool) -> None:
         self.settings.tips = on is not False
@@ -1542,10 +1567,9 @@ class Spektr(App):
                 (True, False),
                 lambda v: "on" if v else "off",
                 self._set_tips,
-                "Now and then a tip scrolls across the foot of the picture, like an old LED shop "
-                "sign: a setting worth trying, a key worth knowing, one pass and it is gone. It "
-                "picks what you have not tried yet and waits minutes between them.",
-            ),
+                "Now and then a short tip drifts through the empty end of the footer, past its keys, in "
+                "the footer's own colours: a setting worth trying, a key worth knowing. It covers no "
+                "picture, picks what you have not tried yet and waits minutes between them."),
             Setting(
                 "glow",
                 "glow",

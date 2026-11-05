@@ -49,9 +49,9 @@ says "Updating from 0.6.0" when spektr is already there, and ends on a second of
 
 **A guide, and tips.** Help (h) is a guide in pages now, turned with the arrow keys: start here
 (the keys to know and the features worth trying), every key, what things are, the state of things
-now, and where the files live. And now and then a tip scrolls across the foot of the picture on an
-amber LED board, like an old shop sign: a setting worth trying, a key worth knowing, picked from
-what you have not tried yet, minutes apart. Settings (c), tips, turns it off.
+now, and where the files live. And now and then a short tip drifts through the empty end of the
+footer, in the footer's own colours: a setting worth trying, a key worth knowing, picked from what
+you have not tried yet, minutes apart. It covers no picture. Settings (c), tips, turns it off.
 
 **Star Trails, fuller and calmer.** More stars, spread over the whole sky instead of bunched
 toward the middle, with longer arcs. Every ring now brightens with its own part of the spectrum,

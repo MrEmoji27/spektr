@@ -1,9 +1,10 @@
-"""Tips: now and then a line of advice scrolls across the foot of the picture, like the moving
-LED boards of 80s and 90s shop windows.
+"""Tips: now and then a short line of advice drifts through the empty end of the footer.
 
-Amber LEDs on a dim grid of unlit ones. Each LED is one braille dot, so the board is two rows of
-cells, eight dots tall, and the letters are Lyric Line's 3x5 pixel font. The text enters at the
-right edge, runs out at the left, and the board goes. One pass, then nothing for minutes.
+The first version was a two-row amber LED board over the picture, and the user found it big,
+loud and out of place. This one is the opposite: one line, in the space right of the footer's
+keys that holds nothing, in the footer's own background and a muted shade of the theme's text,
+fading in at the right edge and out at the left. It covers no picture. When the footer is hidden,
+or the window is too narrow to leave room, no tip shows at all.
 
 Which tip comes is chosen from what this user has not tried yet ("try the glow" only while it is
 off, in a terminal that has one), and a tip is not shown twice until every other has been. Off
@@ -16,103 +17,109 @@ import random
 import time
 from typing import Callable
 
-import numpy as np
+from rich.color import Color
 from rich.style import Style
 from rich.text import Text
 from textual.widgets import Static
 
-from ..modes.lyric_line import _GLYPHS
-from ..render import pack_braille
-
-#: LEDs a second the text moves. 30 is a shop sign: readable at a glance, never a blur.
-SPEED = 30.0
+#: Cells a second the text drifts: slow enough to read without following it.
+SPEED = 8.0
 FIRST_AFTER_S = 90.0
 GAP_S = (240.0, 420.0)
-LIT = Style(color="#ffb000", bold=True)
-UNLIT = Style(color="#3a2608")
-#: The 5-dot letters sit on dot rows 1..5 of the board's 8.
-_TOP = 1
+#: The narrowest window worth scrolling a tip through; with less room there is no tip.
+MIN_WIDTH = 22
+MAX_WIDTH = 44
+#: Cells at each end of the window over which the text fades in and out.
+EDGE = 6
+#: How far the text sits from the theme's own text colour toward the background: muted, not loud.
+MUTE = 0.45
 
 
-def _bitmap(text: str) -> np.ndarray:
-    """``text`` as LEDs, (8, n): 3 dots a letter, 1 between letters, 3 for a space."""
-    cols: list[np.ndarray] = []
-    for ch in text.upper():
-        glyph = _GLYPHS.get(ch)
-        if glyph is None or ch == " ":
-            cols.append(np.zeros((8, 3), bool))
-            continue
-        g = np.zeros((8, len(glyph[0])), bool)
-        for r, row in enumerate(glyph):
-            g[_TOP + r] = [c == "#" for c in row]
-        cols += [g, np.zeros((8, 1), bool)]
-    return np.hstack(cols) if cols else np.zeros((8, 1), bool)
+def _mix(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> str:
+    """``a`` moved ``t`` of the way to ``b``, as a hex colour."""
+    r, g, bl = (int(round(x + (y - x) * t)) for x, y in zip(a, b))
+    return f"#{r:02x}{g:02x}{bl:02x}"
 
 
-def board(bitmap: np.ndarray, offset: float, width: int) -> Text:
-    """The two rows of cells ``width`` wide, the text ``offset`` LEDs in from the right edge."""
-    dots = np.zeros((8, width * 2), bool)
-    start = int(round(width * 2 - offset))
-    a, b = max(0, start), min(width * 2, start + bitmap.shape[1])
-    if b > a:
-        dots[:, a:b] = bitmap[:, a - start:b - start]
-    codes = pack_braille(dots)
+def _rgb(hex_or_color) -> tuple[int, int, int]:
+    if hex_or_color is None:
+        return (0, 0, 0)
+    c = Color.parse(hex_or_color) if isinstance(hex_or_color, str) else hex_or_color
+    t = c.get_truecolor()
+    return (t.red, t.green, t.blue)
+
+
+def line(text: str, offset: float, width: int, fg="#ffffff", bg="#000000") -> Text:
+    """The window ``width`` cells wide, ``text`` drifted ``offset`` cells in from its right edge.
+
+    Each character is the theme's text colour muted toward ``bg``, and fades the rest of the way
+    to ``bg`` near either end of the window, so the line appears and leaves without an edge."""
+    fg_rgb, bg_rgb = _rgb(fg), _rgb(bg)
     out = Text()
-    for i, row in enumerate(codes):
-        for code in row:
-            if code == 0x2800:
-                out.append("⣿", UNLIT)
-            else:
-                out.append(chr(int(code)), LIT)
-        if i == 0:
-            out.append("\n")
+    start = int(round(width - offset))
+    for x in range(width):
+        i = x - start
+        ch = text[i] if 0 <= i < len(text) else " "
+        if ch == " ":
+            out.append(" ")
+            continue
+        near = min(x + 1, width - x) / EDGE
+        fade = max(0.0, min(1.0, near))
+        out.append(ch, Style(color=_mix(bg_rgb, fg_rgb, fade * (1.0 - MUTE))))
     return out
 
 
 class TipBoard(Static):
-    """The scrolling board. Hidden until ``run(text)``; hides itself when the text has passed."""
+    """The tip's window at the right end of the footer. Hidden until ``run``; hides itself after."""
 
     DEFAULT_CSS = """
-    TipBoard { layer: overlay; dock: bottom; height: 2; width: 100%; display: none;
-               background: #000000; }
+    TipBoard { layer: banners; dock: bottom; height: 1; width: 30; display: none; }
     """
 
     def __init__(self) -> None:
         super().__init__("")
-        self._bits: np.ndarray | None = None
         self._t0 = 0.0
         self._timer = None
+        self._width = 30
+        self._fg = "#ffffff"
+        self._bg = "#000000"
         self.text = ""
+        self.running = False
 
     @property
     def showing(self) -> bool:
-        return self._bits is not None
+        return self.running
 
-    def run(self, text: str) -> None:
+    def run(self, text: str, x: int, width: int, fg, bg) -> None:
+        """Drift ``text`` through a window ``width`` cells wide starting at column ``x``."""
         self.text = text
-        self._bits = _bitmap("   " + text + "   ")
+        self._width = width
+        self._fg, self._bg = fg, bg
+        self.styles.width = width
+        self.styles.offset = (x, 0)
+        self.styles.background = bg
         self._t0 = time.monotonic()
+        self.running = True
         self.display = True
         if self._timer is None:
-            self._timer = self.set_interval(1 / 30, self._step)
+            self._timer = self.set_interval(1 / 20, self._step)
         self._step()
 
     def stop(self) -> None:
-        self._bits = None
+        self.running = False
         self.display = False
         if self._timer is not None:
             self._timer.stop()
             self._timer = None
 
     def _step(self) -> None:
-        if self._bits is None:
+        if not self.running:
             return
-        width = max(1, self.size.width or (self.app.size.width if self.app else 80))
         moved = (time.monotonic() - self._t0) * SPEED
-        if moved > width * 2 + self._bits.shape[1]:
+        if moved > self._width + len(self.text):
             self.stop()
             return
-        self.update(board(self._bits, moved, width))
+        self.update(line(self.text, moved, self._width, self._fg, self._bg))
 
 
 # ── which tip ────────────────────────────────────────────────────────────────
