@@ -433,3 +433,9 @@ Shaded rather than masked — see Chladni (o).
 The field is one sample per subcell *row* here, so each cell's two
 subcell columns take the same value — one repeat rather than twice
 the trig, sines included.
+
+## `shade_cells_doubled` (2026-11-05)
+
+The octant variants used to widen the field with `np.repeat(nodal, 2, axis=1)` for
+`shade_cells`. `shade_cells_doubled` builds the sub-cell stack from the narrow field directly.
+Same numbers.

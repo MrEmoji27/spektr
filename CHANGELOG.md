@@ -43,10 +43,13 @@ much of a frame it takes, times the music analysis, listens to a second of the a
 digital silence), and reads your settings, fonts, plugins and the glow shader. Two seconds. The
 check before every start is unchanged and instant.
 
-**Faster.** At 400 x 100: Swell 12.3 to 2.2 ms a frame, Locket and Locket Beat 6.5 to 2.5, Valentine
-5.2 to 2.0, the octant Chladni modes 20 to 30% faster. Every braille mode packs its dots faster.
-Same pictures: the goldens match bit for bit, except Swell's, which moved by rounding (10 cells
-of 2.4 million, one colour step).
+**Faster.** Against 0.6.0, timed back to back on one machine at 400 x 100: all 82 shared modes
+together take 25% less, the 20 heaviest 35% less. Swell 12.3 to 2.2 ms a frame, Pulse 8.5 to 3.3,
+Sonar 7.4 to 2.7, Riptide 7.4 to 3.3, Locket and Locket Beat 6.5 to 2.4, Valentine 5.2 to 2.0,
+Radial 5.0 to 2.1; Arcs, Vinyl, Plasma (o) and the octant Chladni modes 20 to 35%. Every braille
+mode packs its dots a third faster. The picture comes up 0.3 s sooner: the audio devices are found
+after the first frame, not before. Same pictures: the goldens match bit for bit, except Swell's and
+Plasma's, which moved by rounding (Swell: 10 cells of 2.4 million, one colour step).
 
 **A glow on the desktop, too.** `spektr --glow` prints the paths of two glow shaders, one for
 Windows Terminal (`glow.hlsl`) and one for Ghostty (`glow.glsl`), and the settings line that loads

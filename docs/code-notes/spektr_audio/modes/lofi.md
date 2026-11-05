@@ -438,3 +438,8 @@ Sag depth and vertical offset per strand, as fractions of the dot height.
 *Line 739, above `off = 0.5 / _LIGHTS_N if s % 2 else 0.0`:*
 
 stagger alternate strands so bulbs don't line up in vertical columns
+
+## Vinyl on its own dots (2026-11-05)
+
+`_vinyl_static` keeps the grooves, glint zone, label, dust and tonearm as flat index lists with
+their per-dot values; a frame works on those, not on full-grid masks. 5.7 -> 4.0 ms, bit-identical.

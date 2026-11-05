@@ -312,3 +312,9 @@ and no other hits, change in the frames just after a beat against mid-beat: Ript
   at once rather than eased in, and back over a fifth of a beat. Its trails change colour on every
   frame, which saturates the measure, so it was judged on frames across one beat: a flash on the beat,
   long whipped spirals just after, sparse and calm by the end.
+
+## Riptide in place (2026-11-05)
+
+The two currents run in three kept buffers (`t1..t3`), the same operations in the same order, so
+every float is the same. Each shock's ridge (zero 0.2 past its front) is worked out in its ring's
+bounding box; a shock now carries its centre `ox`. 7.4 -> 3.3 ms, bit-identical.

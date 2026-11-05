@@ -1156,3 +1156,16 @@ up into individual dots on its own. The threshold field is per-size and
 never regenerated: the grain has to belong to the screen, not to the
 frame, or the whole flock boils (invariant: animated randomness is
 almost always wrong).
+
+## Bounded and sorted (2026-11-05)
+
+- **Pulse, Radial**: nothing past the widest radius (plus Pulse's 4-dot halo) can light, so the
+  blob and the spokes are worked out in that radius's bounding box (`pulse_span`, `radial_span`:
+  each row's and column's nearest dot, per size). Pulse's rim mean on a new wave still reads the
+  full grid. Pulse 8.5 -> 3.3 ms, Radial 5.0 -> 2.1.
+- **Sonar**: past `_SONAR_NEAR` dots the beam is under `_SONAR_SLICE` of a turn wide. Dots are
+  sorted by angle once (`_sonar_sort`); a frame tests the near dots and the ones in the slice.
+  7.4 -> 2.7 ms.
+- **Arcs**: the angular scale is 0.55..1, so the angle is looked up only where the rings give
+  more than 0.06. 4.8 -> 3.3 ms.
+All bit-identical to before (goldens unchanged).

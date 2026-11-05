@@ -163,3 +163,10 @@ smoothstep the lattice crossings
 *Line 237, above `n00 = sb`:*
 
 sin(base + k) = sin(base)cos(k) + cos(base)sin(k)
+
+## Swell, fast (2026-11-05)
+
+The three waves are `sin(a x + b y + c)`. Each is `sin(ax) cos(by + c) + cos(ax) sin(by + c)`, so the
+sum is one `(fh x 6) @ (6 x w)` matmul of short rows of sines (`u`, `v` in the state). Ripples go
+one at a time into the field in float32, in place. 12.3 -> 2.2 ms at 400x100; 10 cells of 2.4
+million moved one colour step, golden re-recorded.

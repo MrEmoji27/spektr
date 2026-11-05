@@ -117,3 +117,8 @@ shape in a cell to cut — thresholding it against the cell's own
 extremes turns a gradient into texture, which is how the first
 version of this variant came out looking *more* pixelated than the
 mode it varies. shade_cells leaves a cell with no edge in it alone.
+
+## Plasma without full-grid sines (2026-11-05)
+
+`sin(2x + 2y + c)` splits into a row times a column twice; the ripple `sin(r - p)` is
+`sin r cos p - cos r sin p` with `sin r`, `cos r` kept per size. Golden re-recorded (rounding).

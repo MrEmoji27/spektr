@@ -853,3 +853,12 @@ Exclusive end of every run, clamped to its start's row end.
 Only the fast path needs this: a run's end is the next run's start unless
 that lies in a later row. The merge loops build the same list for free
 while they scan, so it is not computed twice.
+
+## Faster packing and shading (2026-11-05)
+
+- `pack_braille` on a bool grid ORs bytes (`uint8` view), one widening at the end: a third faster.
+  Other dtypes keep the old path, which shifts raw values.
+- `shade_cells` for octants (`_shade_octant`) copies the eight sub-cells into one contiguous
+  `(8, h, w)` stack first; the strided views cost a cache line a value. Sums in the same order:
+  identical output, about a quarter faster. `shade_cells_doubled` is the same for a field whose
+  two columns in a cell are one sample.

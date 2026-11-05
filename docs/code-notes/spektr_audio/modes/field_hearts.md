@@ -604,3 +604,11 @@ own.
 
 From the outline it was born on to just past the edge of the frame,
 on a gentle ease: it leaves the heart briskly and slows as it goes.
+
+## Fast rims, fast hearts (2026-11-05)
+
+`_locket_geo` sorts every dot by (angle bin, scale). The rim is a band of scale in each bin, so
+`_locket_rim` finds its dots with two `searchsorted` calls a frame and an exact recheck, and fills
+a kept buffer. Tried and dropped: the same for the rings (`lut[sidx]`); rings cover too much
+area and a full gather wins. Valentine keeps `rad / r_h[ai]` per size (`rr`) and draws the big
+heart inside its bounding box. Locket 6.4 -> 2.4 ms, Valentine 5.2 -> 2.0, bit-identical.
