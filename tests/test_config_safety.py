@@ -123,3 +123,38 @@ def test_the_app_says_so_when_it_had_to_start_with_defaults(tmp_path, broken):
 
     asyncio.run(run())
     assert ("settings file" in seen["titles"]) == broken
+
+
+def test_settings_made_in_code_never_write_over_a_real_file(tmp_path):
+    """2026-11-05: tests/render_cost.py and scratch scripts built config.Settings(mode=...) and ran
+    the app outside pytest; on exit it wrote every default over the user's real config."""
+    mine = {"mode": "JP LED Wall", "theme": "ember", "fps": 0, "motion": "glide"}
+    _file(tmp_path).write_text(json.dumps(mine), encoding="utf-8")
+    before = _file(tmp_path).read_bytes()
+    made = config.Settings(mode="Bars", fps=60)
+    made.theme = "gruvbox"
+    config.save(made, tmp_path)
+    assert _file(tmp_path).read_bytes() == before
+
+
+def test_settings_made_in_code_may_start_a_fresh_file(tmp_path):
+    config.save(config.Settings(mode="Swell"), tmp_path)
+    assert json.loads(_file(tmp_path).read_text(encoding="utf-8"))["mode"] == "Swell"
+
+
+def test_an_app_started_with_settings_made_in_code_leaves_the_file_alone(tmp_path):
+    from spektr_audio.app import Spektr
+
+    _file(tmp_path).write_text(json.dumps({"mode": "JP LED Wall", "theme": "ember"}), encoding="utf-8")
+    before = _file(tmp_path).read_bytes()
+
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(mode="Bars", fps=60), config_dir=tmp_path)
+        app.notify = lambda *a, **k: None
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.viz.set_mode("Swell")
+            app._save_settings()
+            await pilot.pause(0.3)
+
+    asyncio.run(run())
+    assert _file(tmp_path).read_bytes() == before

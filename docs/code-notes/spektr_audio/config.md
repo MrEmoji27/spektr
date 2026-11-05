@@ -372,3 +372,12 @@ reset in the file; and the write was not atomic.
 So the eco migration (old default "off" read as "auto") happens in memory on every start and
 the file keeps "off" until the user picks something. Values clamped on load stay as written
 in the file. Tests: `tests/test_config_safety.py`.
+
+## Settings made in code never overwrite a file (2026-11-05)
+
+`save` with no `_baseline` (a `Settings` built in code, never read from the file) returns without
+writing when a file with settings in it is already there. Only `load` sets a baseline, and the
+app always loads. Before, such a save wrote every field, defaults included, over the user's file:
+`tests/render_cost.py` and scratch scripts that start the app outside pytest (where conftest's
+isolation does not reach) wiped a real config on 2026-11-05, as tests did on 2026-09-20. A fresh
+install (no file, or an empty one) still gets a whole file.

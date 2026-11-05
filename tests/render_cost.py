@@ -91,7 +91,10 @@ async def measure(
     from spektr_audio.app import Spektr
 
     settings = config.Settings(mode=dissolve_from or mode, fps=fps, bands=N_BANDS)
-    app = Spektr(settings=settings)
+    import tempfile
+
+    # A folder of its own: this runs outside pytest, so conftest's isolation does not cover it.
+    app = Spektr(settings=settings, config_dir=tempfile.mkdtemp(prefix="spektr-bench-"))
     app.notify = lambda *a, **k: None  # type: ignore[method-assign]
     frames: list[float] = []
 
