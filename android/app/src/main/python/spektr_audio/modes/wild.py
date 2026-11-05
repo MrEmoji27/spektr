@@ -57,7 +57,9 @@ def riptide(ctx: Ctx):
         va, vb = -x * sa + y * ca, x * sa + y * ca
         return {"ua": x * ca + y * sa, "ub": x * ca - y * sa, "va": va, "vb": vb,
                 "sa": np.sin(va * 3.1), "ca": np.cos(va * 3.1),
-                "sb": np.sin(vb * 2.7), "cb": np.cos(vb * 2.7)}
+                "sb": np.sin(vb * 2.7), "cb": np.cos(vb * 2.7),
+                "x1": x[0].copy(), "y1": y[:, 0].copy(),
+                "t1": np.empty_like(x), "t2": np.empty_like(x), "t3": np.empty_like(x)}
 
     geo = ctx.scratch("riptide_geo", build)
     st = ctx.scratch("riptide", lambda: {
@@ -84,34 +86,58 @@ def riptide(ctx: Ctx):
         ox = float(st["side"]) * p["aspect"] * 0.55
         r = np.hypot(x - np.float32(ox), y)
         amp = 1.5 if m.drop else m.snare * (0.6 + 0.6 * m.intensity)
-        st["shocks"] = (st["shocks"] + [(r, ctx.t, amp)])[-_RT_SHOCKS:]
+        st["shocks"] = (st["shocks"] + [(r, ctx.t, amp, ox)])[-_RT_SHOCKS:]
 
     wave = np.float32(0.04 + 0.3 * m.intensity + 0.05 * m.pulse * m.intensity)
     bend = np.zeros_like(x)
     live = []
     for shock in st["shocks"]:
-        r, born, amp = shock
+        r, born, amp = shock[:3]
         age = ctx.t - born
         if age > _RT_SHOCK_LIFE:
             continue
         live.append(shock)
         front = age * _RT_SHOCK_SPEED
         fade = amp * _RT_SHOCK_BEND * (1.0 - age / _RT_SHOCK_LIFE)
-        ridge = np.float32(1.0) - np.abs(r - np.float32(front)) * np.float32(1 / 0.2)
+        # The ridge is zero more than 0.2 from the front: work it out in the ring's box only.
+        ox = float(shock[3]) if len(shock) > 3 else 0.0
+        reach = front + 0.25
+        cols = np.flatnonzero(np.abs(geo["x1"] - ox) <= reach)
+        rows = np.flatnonzero(np.abs(geo["y1"]) <= reach)
+        if not cols.size or not rows.size:
+            continue
+        box = (slice(int(rows[0]), int(rows[-1]) + 1), slice(int(cols[0]), int(cols[-1]) + 1))
+        ridge = np.float32(1.0) - np.abs(r[box] - np.float32(front)) * np.float32(1 / 0.2)
         np.maximum(ridge, 0.0, out=ridge)
-        bend += np.float32(fade) * ridge
+        bend[box] += np.float32(fade) * ridge
     st["shocks"] = live
 
     spacing = _RT_LINES / 2.0
     pa, pb = ctx.t * 1.3, -ctx.t * 1.1
-    sin_a = geo["sa"] * np.float32(math.cos(pa)) + geo["ca"] * np.float32(math.sin(pa))
-    sin_b = geo["sb"] * np.float32(math.cos(pb)) + geo["cb"] * np.float32(math.sin(pb))
-    ua = (geo["ua"] + wave * sin_a + bend) * np.float32(spacing) - np.float32(st["a"])
-    ub = (geo["ub"] + wave * sin_b - bend) * np.float32(spacing) + np.float32(st["b"])
-    da = ua - np.rint(ua)
-    np.abs(da, out=da)
-    db = ub - np.rint(ub)
-    np.abs(db, out=db)
+    # The same arithmetic in the same order as before, in buffers kept for the size.
+    t1, t2, t3 = geo["t1"], geo["t2"], geo["t3"]
+    np.multiply(geo["sa"], np.float32(math.cos(pa)), out=t1)
+    np.multiply(geo["ca"], np.float32(math.sin(pa)), out=t2)
+    t1 += t2                                     # sin_a
+    t1 *= wave
+    np.add(geo["ua"], t1, out=t1)
+    t1 += bend
+    t1 *= np.float32(spacing)
+    t1 -= np.float32(st["a"])                    # ua
+    np.rint(t1, out=t2)
+    np.subtract(t1, t2, out=t1)
+    da = np.abs(t1, out=t1)
+    np.multiply(geo["sb"], np.float32(math.cos(pb)), out=t2)
+    np.multiply(geo["cb"], np.float32(math.sin(pb)), out=t3)
+    t2 += t3                                     # sin_b
+    t2 *= wave
+    np.add(geo["ub"], t2, out=t2)
+    t2 -= bend
+    t2 *= np.float32(spacing)
+    t2 += np.float32(st["b"])                    # ub
+    np.rint(t2, out=t3)
+    np.subtract(t2, t3, out=t2)
+    db = np.abs(t2, out=t2)
     width = 0.7 * _RT_WIDTH * (0.75 + 0.5 * m.intensity)
     on_a, on_b = da < width, db < width
     if st["cross"] > 0.3:

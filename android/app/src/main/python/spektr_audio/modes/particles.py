@@ -103,9 +103,20 @@ def pulse(ctx: Ctx):
     n = min(16, ctx.n_display)
 
     avg = ctx.energy
-    lut, idx = _angular_lut(ctx, turn, n, ctx.t * (0.10 + avg * 0.30))
+    spin = ctx.t * (0.10 + avg * 0.30)
+    lut, _ = _angular_lut(ctx, turn[:1, :1], n, spin)
     r_lut = max_r * (0.1 + 0.9 * lut * lut)
     halo_lut = lut * np.float32(0.4)
+
+    # Nothing past the blob's widest radius and its halo (hv is 0 four dots out) can light, so
+    # the blob is worked out in that radius's bounding box only. Exact: outside it every value
+    # is the zero the full grid would have had.
+    span = ctx.scratch("pulse_span", lambda: (dist.min(axis=1), dist.min(axis=0)))
+    reach_r = float(r_lut.max()) + 5.0
+    rows = np.flatnonzero(span[0] <= reach_r)
+    cols = np.flatnonzero(span[1] <= reach_r)
+    box = (slice(int(rows[0]), int(rows[-1]) + 1), slice(int(cols[0]), int(cols[-1]) + 1))
+    _, idx = _angular_lut(ctx, turn[box], n, spin)
     r = r_lut[idx]
 
     st = ctx.scratch(
@@ -126,20 +137,24 @@ def pulse(ctx: Ctx):
         st["born"][slot] = ctx.t
         strength = ctx.onset_strength if ctx.onsets else min(1.0, ctx.energy * 1.4)
         st["amp"][slot] = float(np.clip(0.35 + strength * 0.9, 0.0, 1.0))
-        st["rim"][slot] = float(r.mean())
+        st["rim"][slot] = float(r_lut[_angular_lut(ctx, turn, n, spin)[1]].mean())
 
     nz = ctx.scratch(
         "pulse_grain", lambda: np.random.default_rng(419).random((dr, dc)).astype(np.float32)
     )
 
-    core = dist < 1.0
-    inside = dist <= r
-    prox = np.where(inside, dist / r, np.float32(0.0))
-    lit = inside & ((prox > 0.45) | (nz < 0.3 + prox * 0.7))
-
-    hv = np.clip(1.0 - (dist - r) * 0.25, 0.0, 1.0)
+    d, g = dist[box], nz[box]
+    inside = d <= r
+    p = np.where(inside, d / r, np.float32(0.0))
+    blob = inside & ((p > 0.45) | (g < 0.3 + p * 0.7))
+    hv = np.clip(1.0 - (d - r) * 0.25, 0.0, 1.0)
     hv *= halo_lut[idx]
-    lit |= (~inside) & (nz < hv)
+    blob |= (~inside) & (g < hv)
+    lit = np.zeros((dr, dc), dtype=bool)
+    lit[box] = blob
+    prox = np.zeros((dr, dc), dtype=p.dtype)
+    prox[box] = p
+    core = dist < 1.0
 
     for k in range(_PULSE_WAVES):
         age = ctx.t - st["born"][k]
@@ -208,11 +223,15 @@ def arcs(ctx: Ctx):
             (dist * np.float32(steps / max_r)).astype(np.int32), 0, steps - 1
         ),
     )
-    heat = lut[ridx]
+    ring = lut[ridx]
 
-    lut_a = _angular_bands(ctx, turn, min(12, n), ctx.t * 0.05)
-    mod = lut_a * np.float32(0.45) + np.float32(0.55)
-    heat *= mod
+    # The angular scale is 0.55..1, so a dot the rings leave at 0.06 or under can never light:
+    # the angle is looked up only for the dots that can.
+    cand = np.flatnonzero(ring > 0.06)
+    alut, aidx = _angular_lut(ctx, turn.ravel()[cand], min(12, n), ctx.t * 0.05)
+    mod = alut[aidx] * np.float32(0.45) + np.float32(0.55)
+    heat = np.zeros_like(ring)
+    heat.ravel()[cand] = ring.ravel()[cand] * mod
 
     lit = heat > 0.06
     codes = pack_braille(lit)
@@ -331,7 +350,7 @@ def _radial(ctx: Ctx, octant: bool):
 
     dist, turn, max_r = _polar(ctx)
     n = min(24, max(8, ctx.n_display))
-    lut, idx = _angular_lut(ctx, turn, n, ctx.t * 0.04)
+    lut, _ = _angular_lut(ctx, turn[:1, :1], n, ctx.t * 0.04)
 
     inner = max_r * 0.18
     def build():
@@ -350,12 +369,23 @@ def _radial(ctx: Ctx, octant: bool):
         ctx.state[(key, ctx.w, ctx.h)] = geo
 
     span_lut = (max_r - inner) * lut * np.float32(1.0 + 0.12 * ctx.pulse)
+
+    # Nothing past the longest spoke (or the inner ring) lights: work in that radius's box.
+    rim = ctx.scratch("radial_span", lambda: (dist.min(axis=1), dist.min(axis=0)))
+    reach = max(inner + float(span_lut.max()), inner + 0.9) + 1.0
+    rows = np.flatnonzero(rim[0] <= reach)
+    cols = np.flatnonzero(rim[1] <= reach)
+    box = (slice(int(rows[0]), int(rows[-1]) + 1), slice(int(cols[0]), int(cols[-1]) + 1))
+    _, idx = _angular_lut(ctx, turn[box], n, ctx.t * 0.04)
     outer = inner + span_lut[idx]
 
-    lit = (dist <= outer) & geo["outside"]
-    lit |= geo["ring"]
-
-    heat = np.where(lit, np.clip(geo["from_inner"] / np.maximum(span_lut, 1e-6)[idx], 0, 1), 0.0)
+    lit_b = (dist[box] <= outer) & geo["outside"][box]
+    lit_b |= geo["ring"][box]
+    heat_b = np.where(lit_b, np.clip(geo["from_inner"][box] / np.maximum(span_lut, 1e-6)[idx], 0, 1), 0.0)
+    lit = np.zeros((dr, dc), dtype=bool)
+    lit[box] = lit_b
+    heat = np.zeros((dr, dc), dtype=heat_b.dtype)
+    heat[box] = heat_b
     if octant:
         lo_cell, hi_cell = cell_hilo(heat)
         codes = pack_octant(heat, lo_cell, hi_cell)
@@ -392,6 +422,21 @@ def _sonar_circ(ctx: Ctx, dist: np.ndarray) -> np.ndarray:
     )
 
 
+_SONAR_NEAR = 10.0
+#: The widest the beam gets past _SONAR_NEAR, in turns: _BEAM_DOTS of arc over the circumference
+#: there (0.0271), and some margin.
+_SONAR_SLICE = 0.03
+
+
+def _sonar_sort(dist: np.ndarray, turn: np.ndarray):
+    """Dots near the centre, and the rest sorted by angle with their angles."""
+    flat_d, flat_t = dist.ravel(), turn.ravel()
+    near = np.flatnonzero(flat_d < _SONAR_NEAR)
+    far = np.flatnonzero(flat_d >= _SONAR_NEAR)
+    order = far[np.argsort(flat_t[far], kind="stable")]
+    return near, order, flat_t[order]
+
+
 def _sonar(ctx: Ctx, octant: bool):
     """A ship's sonar scope, not another way to draw a spectrum."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
@@ -400,7 +445,6 @@ def _sonar(ctx: Ctx, octant: bool):
 
     dist, turn, max_r = _polar(ctx)
     n = min(24, max(8, ctx.n_display))
-    nrg = _angular_bands(ctx, turn, n, 0.0)
 
     buf = ctx.scratch(
         "sonar_buf" if not octant else "sonar_buf_fine",
@@ -408,18 +452,32 @@ def _sonar(ctx: Ctx, octant: bool):
     )
 
     sweep = frac(ctx.t * 0.15)
-    dtheta = np.abs(frac(turn - sweep + 0.5) - 0.5)
-
-    arc = dtheta * _sonar_circ(ctx, dist)
-
     decay = float(np.exp(-max(ctx.dt, 0.0) / (0.9 + 0.5 * ctx.pulse)))
     buf *= decay
 
-    sel = (arc < _BEAM_DOTS) & (dist <= max_r)
+    # The beam is a thin wedge: only dots whose angle is near the sweep can be in it. Dots are
+    # sorted by angle once per size; past _SONAR_NEAR dots out the wedge is under _SONAR_SLICE
+    # of a turn wide, so a binary search finds them. The few dots nearer the centre, where it
+    # is wider, are always tested. The same test as before decides, on far fewer dots.
+    near, order, sorted_turn = ctx.scratch("sonar_sort", lambda: _sonar_sort(dist, turn))
+    lo, hi = sweep - _SONAR_SLICE, sweep + _SONAR_SLICE
+    spans = [(lo, hi)] if 0.0 <= lo and hi <= 1.0 else (
+        [(0.0, hi), (lo + 1.0, 1.0)] if lo < 0.0 else [(lo, 1.0), (0.0, hi - 1.0)])
+    parts = [near]
+    for a0, a1 in spans:
+        parts.append(order[np.searchsorted(sorted_turn, a0, "left"):np.searchsorted(sorted_turn, a1, "right")])
+    cand = np.concatenate(parts)
+    tc = turn.ravel()[cand]
+    dc_ = dist.ravel()[cand]
+    dtheta = np.abs(frac(tc - sweep + 0.5) - 0.5)
+    arc = dtheta * _sonar_circ(ctx, dist).ravel()[cand]
+    sel = (arc < _BEAM_DOTS) & (dc_ <= max_r)
     if sel.any():
+        at = cand[sel]
         a = arc[sel]
-        d = dist[sel]
-        e = nrg[sel]
+        d = dc_[sel]
+        lut, idx = _angular_lut(ctx, tc[sel], n, 0.0)
+        e = lut[idx]
 
         beam = 1.0 - a * np.float32(1.0 / _BEAM_DOTS)
 
@@ -431,7 +489,8 @@ def _sonar(ctx: Ctx, octant: bool):
         vals = beam * np.maximum(
             np.float32(_SWEEP_GLOW), blip * live * (np.float32(0.45) + np.float32(0.55) * e)
         )
-        buf[sel] = np.maximum(buf[sel], vals)
+        flat = buf.ravel()
+        flat[at] = np.maximum(flat[at], vals)
 
     dots = buf > 0.05
     codes = pack_octant_bits(dots) if octant else pack_braille(dots)
