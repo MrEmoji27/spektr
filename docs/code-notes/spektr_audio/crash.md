@@ -18,3 +18,12 @@ See the module docstring for what is hooked. Choices that are not obvious:
 - `note()` lines (mode switches, audio status) and `scene()` (mode, theme) give the report context.
 - Android has its own (`CrashReports.kt`): an uncaught-exception handler before Android's, and the
   engine's start failure; copied from the doctor section.
+
+## Two false reports (2026-11-05)
+
+Two reports in the user's folder came from Claude's own scripts that started the app with a temp
+config folder: one passed the folder as a str, one exited while the status banner's 3.5 s timer
+was pending. Reports went to the user's folder because `folder()` ignored the app's config dir.
+Now `write(..., config_dir=)` follows the app's own folder (`Spektr._handle_exception`,
+`widget._quarantine_mode`). And every app timer goes through `Spektr._guard`: a callback that hits
+NoMatches with no visualiser mounted (shutdown) returns instead of crashing the app.

@@ -302,6 +302,46 @@ class Spektr(App):
     def viz(self) -> AudioVisualizer:
         return self.query_one(AudioVisualizer)
 
+    def _guard(self, callback):
+        """A timer's callback that does nothing once the picture is gone.
+
+        Timers can fire while the app shuts down, after the visualiser has been unmounted: the
+        status banner's 3.5 s timer did, and ``self.viz`` raised NoMatches, which Textual treats
+        as a crash. A callback that finds no visualiser has nothing left to do."""
+        if callback is None:
+            return None
+        import inspect
+
+        from textual.css.query import NoMatches
+
+        def gone() -> bool:
+            return not self.query(AudioVisualizer)
+
+        if inspect.iscoroutinefunction(callback):
+            async def run_async(*a, **k):
+                try:
+                    return await callback(*a, **k)
+                except NoMatches:
+                    if gone():
+                        return None
+                    raise
+            return run_async
+
+        def run(*a, **k):
+            try:
+                return callback(*a, **k)
+            except NoMatches:
+                if gone():
+                    return None
+                raise
+        return run
+
+    def set_timer(self, delay, callback=None, *args, **kwargs):
+        return super().set_timer(delay, self._guard(callback), *args, **kwargs)
+
+    def set_interval(self, interval, callback=None, *args, **kwargs):
+        return super().set_interval(interval, self._guard(callback), *args, **kwargs)
+
     def notify(self, message: str, *, title: str = "", severity: str = "information",
                timeout: float | None = None, markup: bool = True) -> None:
         """Every notice goes to spektr's own banners, not Textual's toasts."""
@@ -398,7 +438,7 @@ class Spektr(App):
         """An exception that ends the app: write the crash report first, then let Textual go."""
         from .. import crash
 
-        crash.from_exception("crash", error)
+        crash.from_exception("crash", error, config_dir=self._config_dir)
         super()._handle_exception(error)
 
     def _show_startup_notes(self) -> None:

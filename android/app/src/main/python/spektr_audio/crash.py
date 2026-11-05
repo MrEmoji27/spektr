@@ -41,10 +41,13 @@ _written: list[Path] = []
 _native = None
 
 
-def folder() -> Path:
+def folder(config_dir: Path | None = None) -> Path:
+    """Where reports go: the app's own config folder when it has one (a test, a tool that starts
+    the app with a folder of its own), else the user's. A script that ran the app in a temp folder
+    once wrote two false reports into the user's real one."""
     from . import config
 
-    return config.config_dir() / "crashes"
+    return Path(config_dir or config.config_dir()) / "crashes"
 
 
 def note(line: str) -> None:
@@ -100,10 +103,10 @@ def report_text(kind: str, detail: str) -> str:
     return text.encode("ascii", "replace").decode("ascii")
 
 
-def write(kind: str, detail: str) -> Path | None:
+def write(kind: str, detail: str, config_dir: Path | None = None) -> Path | None:
     """Write a report and return its path. Never raises: a crash report must not crash."""
     try:
-        where = folder()
+        where = folder(config_dir)
         where.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
         # Same second: the next counter after the highest used, padded, so names sort in the
@@ -120,8 +123,8 @@ def write(kind: str, detail: str) -> Path | None:
         return None
 
 
-def from_exception(kind: str, exc: BaseException) -> Path | None:
-    return write(kind, "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+def from_exception(kind: str, exc: BaseException, config_dir: Path | None = None) -> Path | None:
+    return write(kind, "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)), config_dir)
 
 
 def written() -> list[Path]:

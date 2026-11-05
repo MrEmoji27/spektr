@@ -111,3 +111,42 @@ def test_the_next_start_says_spektr_crashed(where, tmp_path):
 
     asyncio.run(run())
     assert "spektr crashed last time" in seen["titles"]
+
+
+def test_a_report_goes_to_the_apps_own_folder(where, tmp_path):
+    """2026-11-05: a script ran the app in a temp folder, and its crash landed in the user's."""
+    from spektr_audio.app import Spektr
+
+    own = tmp_path / "own"
+
+    async def run() -> None:
+        app = Spektr(config_dir=own)
+        async with app.run_test(size=(80, 24)) as pilot:
+            app.call_later(lambda: 1 / 0)
+            await pilot.pause(0.5)
+
+    with pytest.raises(ZeroDivisionError):
+        asyncio.run(run())
+    assert list((own / "crashes").glob("spektr-crash-*.txt")), "in the app's folder"
+    assert not list(where.glob("spektr-crash-*.txt")) if where.exists() else True, "not the user's"
+
+
+def test_a_timer_that_fires_after_the_picture_is_gone_is_not_a_crash(where, tmp_path):
+    """The status banner's timer fired during shutdown, found no visualiser, and Textual called
+    it a crash."""
+    from spektr_audio.app import Spektr
+
+    seen = {}
+
+    async def run() -> None:
+        app = Spektr(config_dir=tmp_path)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.2)
+            late = app._guard(app.action_show_status)
+            await app.viz.remove()
+            await pilot.pause(0.1)
+            seen["result"] = late()
+
+    asyncio.run(run())
+    assert seen["result"] is None
+    assert crash.latest() is None and not list((tmp_path / "crashes").glob("spektr-crash-*.txt"))
