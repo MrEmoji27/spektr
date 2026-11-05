@@ -38,6 +38,10 @@ player's song. And a lookup checks the song's length now: lrclib was asked by ti
 alone, so a composer's two songs of one name could come back as each other's words. Full screen hides the status and gesture
 bars, on by default.
 
+**Crash reports.** If spektr crashes, it writes a plain text report saying why and tells you where,
+and the next start reminds you. `spektr --crash-report` prints the newest, to send with the bug.
+On Android: settings, doctor, crash report, copy. Nothing is sent anywhere on its own.
+
 **Your settings stay yours.** A benchmark or a tool that started spektr with settings made in code
 wrote every default over your settings file when it quit. It cannot now: only settings read from
 the file are ever written back to it.

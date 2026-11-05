@@ -242,6 +242,7 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
         add(checkup.settings_file())
         add(checkup.fonts())
         add(checkup.plugins())
+        add(checkup.crashes())
     return checks
 
 

@@ -230,11 +230,13 @@ class Spektr(App):
         allow_mic: bool = False,
         config_dir=None,
         startup_notes: list[str] | None = None,
+        last_crash=None,
     ):
         super().__init__()
         self._banners: banner.BannerRack | None = None
         self._early_notices: list[banner.Notice] = []
         self._startup_notes = startup_notes or []
+        self._last_crash = last_crash
         self._device = device
         self._allow_mic = allow_mic
         self._config_dir = config_dir
@@ -334,6 +336,8 @@ class Spektr(App):
         self.set_interval(LYRICS_POLL_SECONDS, self._poll_lyrics)
         if self._startup_notes:
             self.set_timer(2.0, self._show_startup_notes)
+        if self._last_crash is not None:
+            self.set_timer(2.5, self._show_last_crash)
         if getattr(self.settings, "_problem", None):
             self.set_timer(2.5, self._show_config_problem)
 
@@ -342,6 +346,23 @@ class Spektr(App):
             self, "settings file", [("settings", self.settings._problem)],
             hint="docs/debugging.md#settings-file", severity="warning", timeout=15,
         )
+
+    def _show_last_crash(self) -> None:
+        from ..doctor import _redact
+
+        banner.show(
+            self, "spektr crashed last time",
+            banner.note_rows([_redact(f"A report is saved at {self._last_crash}"),
+                              "spektr --crash-report prints it. Send it to the developer, it says why."]),
+            hint="github.com/MrEmoji27/spektr/issues", severity="warning", timeout=12,
+        )
+
+    def _handle_exception(self, error: Exception) -> None:
+        """An exception that ends the app: write the crash report first, then let Textual go."""
+        from .. import crash
+
+        crash.from_exception("crash", error)
+        super()._handle_exception(error)
 
     def _show_startup_notes(self) -> None:
         banner.show(

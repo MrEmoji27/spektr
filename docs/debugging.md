@@ -706,6 +706,20 @@ worked, because it was pasted, not run from a file.
 **Fix.** Run `spektr-uninstall` (it is a `.cmd`, which Windows allows), not
 `uninstall.ps1`.
 
+## Crash reports
+
+When spektr crashes it writes a report and says where: a plain text file in spektr's settings
+folder, under `crashes` (`%APPDATA%\spektr\crashes` on Windows, `~/.config/spektr/crashes`
+elsewhere). The next start says so too. `spektr --crash-report` prints the newest one; send it with
+the bug. It holds the version, the system, the terminal, the mode on screen, your settings, what
+went wrong and the last things spektr logged. Your home folder is written as `~`, and it holds no
+audio. Nothing is sent anywhere by itself. The ten newest are kept.
+
+A crash inside native code (a library, not Python) leaves the stacks of every thread behind,
+and the next start turns them into a report.
+
+On Android: settings, doctor, **crash report**, copy.
+
 ## Still stuck
 
 1. Run `spektr --doctor --save`. It writes `spektr-doctor.txt`. Your home

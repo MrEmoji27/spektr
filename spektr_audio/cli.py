@@ -63,6 +63,7 @@ look it up
   --glow               the glow shaders for Windows Terminal and Ghostty, and the
                        line that turns each one on
   --doctor             what this system is and what works on it; --save writes a report
+  --crash-report       print the newest crash report, to send to the developer
   --no-check           skip the terminal check spektr runs before it starts
   --no-plugins         skip loading plugins this run
   --version            print the version
@@ -83,7 +84,7 @@ _OPTIONS = {
     "--bands": True, "--fps": True, "--eco": True, "--shuffle": True,
     "--cells": True, "--background": True, "--device": True,
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
-    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False, "--glow": False,
+    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False, "--glow": False, "--crash-report": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
     "--check-modes": False, "--doctor": False, "--save": False, "--no-check": False,
 }
@@ -429,6 +430,10 @@ def main() -> None:
     if "--glow" in argv:
         _glow()
         return
+    if "--crash-report" in argv:
+        from . import crash
+
+        raise SystemExit(crash.show_latest())
     if "--list-modes" in argv and "--check-modes" not in argv:
         _list_modes(argv)
         return
@@ -436,6 +441,9 @@ def main() -> None:
     from .capture import install_shutdown_filter
 
     install_shutdown_filter()
+    from . import crash
+
+    crash.install()
 
     if "--doctor" in argv:
         from .doctor import run
@@ -536,14 +544,18 @@ def main() -> None:
 
     from .ui.app import Spektr
 
+    last = crash.unseen()
     app = Spektr(
         device=_arg(argv, "--device", int),
         settings=settings,
         allow_mic="--mic" in argv,
         startup_notes=notes,
+        last_crash=last[-1] if last else None,
     )
     atexit.register(config.save, app.settings, app._config_dir)
     app.run()
+    if crash.written():
+        print(crash.told(crash.written()[-1]), file=sys.stderr)
 
 
 if __name__ == "__main__":

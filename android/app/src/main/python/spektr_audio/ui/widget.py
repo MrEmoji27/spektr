@@ -10,6 +10,7 @@ from textual.reactive import reactive
 from textual.strip import Strip
 from textual.widget import Widget
 
+from .. import crash
 from .. import display as display_probe
 from .. import dissolve
 from .. import modes as mode_registry
@@ -308,7 +309,9 @@ class AudioVisualizer(Widget):
             return
         previous = self.mode_name
         source = from_mode or previous
+        crash.scene(mode=name)
         if name != previous:
+            crash.note(f"mode {name}")
             self._recent = [previous, *(n for n in self._recent if n not in (previous, name))][:3]
         if name == self._upcoming:
             self._upcoming = None
@@ -401,6 +404,7 @@ class AudioVisualizer(Widget):
 
     def _quarantine_mode(self, name: str, detail: str) -> None:
         """Disable a mode that keeps failing and move somewhere safe."""
+        crash.write("mode", f"the mode {name} kept failing and was switched off:\n\n{detail}")
         first_line = (
             detail.strip().splitlines()[-1] if detail.strip() else "unknown error"
         )
@@ -424,6 +428,7 @@ class AudioVisualizer(Widget):
         return self._theme_name
 
     def apply_theme(self, name: str, *, remember: bool = True) -> str:
+        crash.scene(theme=name)
         if name == AUTO:
             derived = theme_from_textual(self.app)
             if derived is not None:

@@ -426,6 +426,7 @@ spektr --list-modes     print visualiser names (including the opt-in ones)
 spektr --list-themes    print theme names
 spektr --glyph-test     can this terminal draw the (o) subcell modes?
 spektr --glow           the glow shaders for Windows Terminal and Ghostty, and how to load them
+spektr --crash-report   print the newest crash report, to send to the developer
 spektr --cells quadrant draw the subcell modes as (q), block elements only
 spektr --background terminal
                         let the terminal's opacity show through the visualizer

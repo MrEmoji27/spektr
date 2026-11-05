@@ -244,3 +244,17 @@ def engine_checks(w: int, h: int, mode: str, fps: int) -> list[Check]:
     out.append(analyser())
     out.append(fonts())
     return out
+
+
+def crashes() -> Check:
+    """Crash reports this machine has kept, newest first."""
+    try:
+        from . import crash
+
+        found = sorted(crash.folder().glob("spektr-crash-*.txt"))
+    except Exception:  # noqa: BLE001
+        return Check("files", "crash reports", "could not be listed", INFO)
+    if not found:
+        return Check("files", "crash reports", "none", OK)
+    return Check("files", "crash reports", f"{len(found)}, newest {found[-1].name}", INFO,
+                 "spektr --crash-report prints the newest; send it to the developer.")

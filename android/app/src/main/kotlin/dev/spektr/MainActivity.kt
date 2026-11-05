@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashReports.install(applicationContext)
         EngineManager.start(applicationContext)
         NowPlaying.refresh(applicationContext)
         // Draw under the status and gesture bars; [applyFullScreen] hides them.

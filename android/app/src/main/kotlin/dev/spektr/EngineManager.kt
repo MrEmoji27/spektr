@@ -414,6 +414,7 @@ object EngineManager {
                 e
             } catch (t: Throwable) {
                 Log.e("spektr", "engine failed to start", t)
+                CrashReports.write("engine", "the engine failed to start:\n" + t.stackTraceToString())
                 // The class name and the first frame inside our own code, not
                 // bare `t.message` — which is null for a NullPointerException,
                 // so the screen read "java.lang.NullPointerException" and said

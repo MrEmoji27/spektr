@@ -397,6 +397,8 @@ class Capture:
 
     def _say(self, text: str) -> None:
         self.status = text
+        from .. import crash
+        crash.note(f"audio: {text}")
         if self._on_status:
             try:
                 self._on_status(text)

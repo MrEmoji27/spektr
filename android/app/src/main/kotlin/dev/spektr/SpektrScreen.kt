@@ -887,6 +887,17 @@ private fun DoctorSection(palette: Palette) {
             }
         }
     }
+    val crashed = remember { CrashReports.latest() }
+    if (crashed != null) {
+        SettingRow(
+            "crash report",
+            "spektr crashed at some point and kept a report: what it was doing and why it stopped. " +
+                "Copy it and send it to the developer. It holds no audio and no notifications.",
+            palette,
+        ) {
+            Chip("copy report", palette) { clipboard.setText(AnnotatedString(crashed)) }
+        }
+    }
     val rows = EngineManager.doctorRows ?: return
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         var area = ""
