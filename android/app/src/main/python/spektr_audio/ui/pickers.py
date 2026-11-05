@@ -515,15 +515,21 @@ class HelpPanel(Widget):
             yield Label(self._title(), id="title")
             yield OptionList(id="rows")
             yield Static("", id="about")
-            yield Label("← → page · ↑↓ move · esc close" if len(self._pages) > 1
-                        else "↑↓ move · esc close", id="hint")
+            yield Label(self._hint(), id="hint")
 
     def _title(self) -> str:
+        """The page you are on, and how many: the whole list did not fit, and every name in it
+        looked the same, so nobody could tell which page was open."""
         if len(self._pages) == 1:
             return "help"
-        names = [f"[b]{markup_safe(n)}[/b]" if i == self._page else markup_safe(n)
-                 for i, (n, _) in enumerate(self._pages)]
-        return "help · " + " · ".join(names)
+        return f"help · {markup_safe(self._pages[self._page][0])} ({self._page + 1} of {len(self._pages)})"
+
+    def _hint(self) -> str:
+        if len(self._pages) == 1:
+            return "↑↓ move · esc close"
+        n = len(self._pages)
+        back, ahead = self._pages[(self._page - 1) % n][0], self._pages[(self._page + 1) % n][0]
+        return f"← {markup_safe(back)} · {markup_safe(ahead)} → · ↑↓ move · esc close"
 
     def on_mount(self) -> None:
         self._fill()
@@ -541,6 +547,7 @@ class HelpPanel(Widget):
             rows.highlighted = first
         rows.focus()
         self.query_one("#title", Label).update(self._title())
+        self.query_one("#hint", Label).update(self._hint())
         self._show_about()
 
     def action_page(self, delta: int) -> None:

@@ -301,3 +301,14 @@ def test_every_section_is_on_exactly_one_page(monkeypatch):
     placed = [h for _, heads in HELP_PAGES for h in heads]
     assert sorted(placed) == sorted(h for h, _ in panel._sections), "a section no page shows, or one shown twice"
     assert HELP_PAGES[0][0] == "start here", "the guide opens on what to try first"
+
+
+def test_the_start_page_reads_without_cut_off_rows(monkeypatch):
+    """Each line of the guide's first page fits its row: a guide that ends in '...' is no guide."""
+    from spektr_audio.ui.app import HELP_PAGES
+
+    _, panel = _panel(monkeypatch)
+    panel._pages = list(HELP_PAGES)
+    panel._page = 0
+    cut = [line for line, _ in panel._entries() if "…" in line]
+    assert not cut, cut
