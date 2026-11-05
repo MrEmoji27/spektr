@@ -663,3 +663,12 @@ def test_the_doctor_hears_real_sound(engine):
     engine.push(np.stack((tone, tone), axis=1).astype("<f4").tobytes())
     hears = next(r for r in engine.doctor(80, 24, "Bars", 60) if r[1] == "hears")
     assert hears[2] == "sound, peak -20 dB" and hears[3] == "ok"
+
+
+def test_the_doctor_calls_a_subset_of_the_fast_cores_fine(engine, monkeypatch):
+    import spektr_android as sa
+
+    monkeypatch.setattr(sa, "_big_cores", lambda: {4, 5, 6, 7})
+    monkeypatch.setattr(sa.os, "sched_getaffinity", lambda tid: {4, 5, 7}, raising=False)
+    row = next(r for r in engine.doctor(80, 24, "Bars", 60) if r[1] == "fast cores")
+    assert row[3] == "ok" and not row[4]

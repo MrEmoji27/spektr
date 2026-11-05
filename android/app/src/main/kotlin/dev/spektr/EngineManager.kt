@@ -705,7 +705,10 @@ object EngineManager {
                     "The engine's checks crashed. Fix: copy this report and send it with the bug."))
             }
             withContext(Dispatchers.Main) {
-                doctorRows = device + rows
+                // One heading each: the device's audio rows and the engine's sit together.
+                val all = device + rows
+                val order = all.map { it.area }.distinct()
+                doctorRows = all.sortedBy { order.indexOf(it.area) }
                 doctorBusy = false
             }
         }

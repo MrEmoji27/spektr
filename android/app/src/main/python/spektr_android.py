@@ -505,7 +505,9 @@ class Engine:
             now_on = sorted(os.sched_getaffinity(int(tid))) if tid and hasattr(os, "sched_getaffinity") else []
         except OSError:
             now_on = []
-        pinned = bool(big) and set(now_on) == set(big)
+        # On fast cores is what matters, not on every one: Android keeps some out of an app's
+        # cpuset (seen: 4, 5, 7 of 4-7).
+        pinned = bool(big) and bool(now_on) and set(now_on) <= set(big)
         rows.append(Check("engine", "fast cores", f"{big or 'unknown'}, analysis on {now_on or 'unknown'}",
                           OK if pinned or not big else INFO,
                           "" if pinned or not big else "Android moved the analysis off the fast cores; "
