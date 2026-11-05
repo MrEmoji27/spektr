@@ -30,7 +30,20 @@ def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc:
         ((dist - label_r) / span * _VINYL_BANDS).astype(np.int32), 0, _VINYL_BANDS - 1
     )
 
+    groove_zone = on_disc & (dist > label_r)
+    glint_zone = on_disc & (dist > hole_r)
+    gz = np.flatnonzero(groove_zone)
+    lz = np.flatnonzero(glint_zone)
+    d035 = (dist * np.float32(0.35)).astype(np.float32).ravel()
+    dop = (dist / np.float32(_VINYL_PERIOD)).astype(np.float32).ravel()
     return {
+        # The grooves and the glint, as flat index lists with their per-dot values: a frame works
+        # on those dots, not on the whole grid, and the values are the same ones.
+        "gz": gz, "gz_d035": d035[gz], "gz_dop": dop[gz], "gz_band": band_at_r.ravel()[gz],
+        "lz": lz, "lz_turn": turn.ravel()[lz],
+        "label_i": np.flatnonzero(on_disc & (dist <= label_r) & (dist > hole_r)),
+        "tonearm_i": np.flatnonzero((ang_d < 0.006) & (dist > label_r * 0.55) & (dist < disc_r * 1.03)),
+        "dust_i": np.flatnonzero(on_disc & (noise((dr, dc), 31) < 0.0035)),
         "disc_r": disc_r, "label_r": label_r, "hole_r": hole_r,
         "dist035": (dist * np.float32(0.35)).astype(np.float32),
         "dist_over_period": (dist / np.float32(_VINYL_PERIOD)).astype(np.float32),
@@ -69,30 +82,34 @@ def vinyl(ctx: Ctx):
         sp["v"] += 1.4 * max(ctx.dt, 0.0)
 
     lv = ctx.display_bands(_VINYL_BANDS).astype(np.float32)
-    band_at_r = sv["band_at_r"]
 
-    groove = np.subtract(sv["dist035"], np.float32(sp["v"] * 3.0))
+    groove = np.subtract(sv["gz_d035"], np.float32(sp["v"] * 3.0))
     np.sin(groove, out=groove)
     groove *= np.float32(st["warm"] * 2.2 / _VINYL_PERIOD)
-    groove += sv["dist_over_period"]
+    groove += sv["gz_dop"]
     groove -= sv["label_over_period"]
     groove -= np.floor(groove)
 
-    lvg = np.take(lv, band_at_r)
-    groove_lit = sv["groove_zone"] & (groove < np.float32(0.16) + np.float32(0.34) * lvg)
-    heat = np.where(groove_lit, np.float32(0.12) + np.float32(0.80) * lvg, np.float32(0.0))
+    lvg = np.take(lv, sv["gz_band"])
+    groove_lit = groove < np.float32(0.16) + np.float32(0.34) * lvg
+    heat = np.zeros((dr, dc), dtype=np.float32)
+    flat = heat.ravel()
+    flat[sv["gz"]] = np.where(groove_lit, np.float32(0.12) + np.float32(0.80) * lvg, np.float32(0.0))
 
     lo, hi = (sp["v"] + 0.49) % 1.0, (sp["v"] + 0.51) % 1.0
+    tz = sv["lz_turn"]
     if lo < hi:
-        in_glint = (turn >= np.float32(lo)) & (turn < np.float32(hi))
+        in_glint = (tz >= np.float32(lo)) & (tz < np.float32(hi))
     else:
-        in_glint = (turn >= np.float32(lo)) | (turn < np.float32(hi))
-    glint = sv["glint_zone"] & in_glint
+        in_glint = (tz >= np.float32(lo)) | (tz < np.float32(hi))
+    glint = sv["lz"][in_glint]
 
-    heat[sv["label"]] = 0.35 + 0.5 * bass
-    heat[sv["dust"]] = np.maximum(heat[sv["dust"]], 0.55)
-    heat[glint] = np.maximum(heat[glint], 0.80 + 0.20 * skip)
-    heat[sv["tonearm"]] = np.maximum(heat[sv["tonearm"]], 0.45 + 0.4 * st["warm"])
+    flat[sv["label_i"]] = 0.35 + 0.5 * bass
+    dust = sv["dust_i"]
+    flat[dust] = np.maximum(flat[dust], 0.55)
+    flat[glint] = np.maximum(flat[glint], 0.80 + 0.20 * skip)
+    arm = sv["tonearm_i"]
+    flat[arm] = np.maximum(flat[arm], 0.45 + 0.4 * st["warm"])
 
     np.clip(heat, 0.0, 1.0, out=heat)
     lit = heat > 0.03
