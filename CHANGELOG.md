@@ -38,6 +38,11 @@ player's song. And a lookup checks the song's length now: lrclib was asked by ti
 alone, so a composer's two songs of one name could come back as each other's words. Full screen hides the status and gesture
 bars, on by default.
 
+**Android: stop winds down.** Tapping stop no longer cuts the picture: the sound stops feeding the
+modes, so the bars fall and everything settles the way it does in a silence, while the picture dims
+over two seconds to the home screen's brightness, and the home screen takes over from there. Tap
+stop again to end it at once.
+
 **A livelier installer.** The one-line Windows install draws its logo in a sweep with a glint
 running across it, turns a spinner while it asks GitHub for the release instead of sitting still,
 says "Updating from 0.6.0" when spektr is already there, and ends on a second of the spectrum.

@@ -938,6 +938,8 @@ object EngineManager {
      * (94 is real time), 60% of a core, half of it on made-up silence with holes in the music.
      */
     fun push(pcm: ByteArray) {
+        // The grace stop: no more sound, so the modes fall to rest on silence while the picture dims.
+        if (CaptureController.state == CaptureController.State.Stopping) return
         val e = engine ?: return
         runCatching { e.push(pcm) }.onFailure { Log.w("spektr", "push failed", it) }
     }
@@ -959,7 +961,7 @@ object EngineManager {
     private var uiVisible = false
 
     fun syncRendering() {
-        if (uiVisible || CaptureController.state == CaptureController.State.Capturing) {
+        if (uiVisible || CaptureController.live) {
             startRendering()
         } else {
             stopRendering()
@@ -996,7 +998,7 @@ object EngineManager {
                         }
                         // A GPU dot mode draws from numbers, at the grid's own size: smooth's finer
                         // grid would only cost Python time for dots the GPU already finds itself.
-                        val listening = CaptureController.state == CaptureController.State.Capturing
+                        val listening = CaptureController.live
                         if (listening != listeningOn) {
                             listeningOn = listening
                             runCatching { e.setListening(listening) }

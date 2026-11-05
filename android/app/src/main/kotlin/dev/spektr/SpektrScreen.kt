@@ -1,5 +1,8 @@
 package dev.spektr
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.drawWithContent
@@ -137,7 +140,7 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
     val engine = EngineManager.engine
     val error = EngineManager.error
     val palette = EngineManager.palette
-    val capturing = CaptureController.state == CaptureController.State.Capturing
+    val capturing = CaptureController.live
 
     val view = LocalView.current
     LaunchedEffect(capturing) {
@@ -195,7 +198,7 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
     // pick instead of describing it by name. Dimmed, because it is a preview
     // behind the controls and not the thing itself.
     Box(Modifier.fillMaxSize()) {
-        GridView(palette, dim = 0.35f)
+        GridView(palette, dim = CaptureController.IDLE_DIM)
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -242,11 +245,19 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
 
 @Composable
 private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) {
+    // The grace stop dims the live picture to the home screen's level, which then takes over at
+    // that same brightness: one movement from playing to resting, no cut.
+    val stopping = CaptureController.state == CaptureController.State.Stopping
+    val dim by animateFloatAsState(
+        targetValue = if (stopping) CaptureController.IDLE_DIM else 1f,
+        animationSpec = tween(CaptureController.GRACE_MS.toInt(), easing = FastOutSlowInEasing),
+        label = "grace stop",
+    )
     var sheet by remember { mutableStateOf(Sheet.None) }
     var chrome by remember { mutableStateOf(true) }
 
     Box(Modifier.fillMaxSize()) {
-        GridView(palette)
+        GridView(palette, dim = dim)
         // A tap anywhere on the picture shows or hides the controls. No ripple
         // and no indication: the target is the whole visualiser, and a ripple
         // across it is a flash of grey over the thing being watched.

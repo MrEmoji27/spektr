@@ -238,3 +238,12 @@ android/
 
 The design and implementation notes live in [`docs/android-port.md`](../docs/android-port.md). The release history, including the Android-specific
 version sections, is in [`CHANGELOG.md`](../CHANGELOG.md).
+
+## Grace stop
+
+Stop does not cut. `CaptureController.State.Stopping`: the first tap stops feeding audio to the
+engine (`EngineManager.push` drops it), so every mode falls to rest on silence the way it would in
+a quiet passage; `CaptureView` animates its brightness from 1 to `IDLE_DIM` (0.35, the home
+screen's) over `GRACE_MS` (2 s); then `MainActivity.finishStop` ends the service and the home screen
+takes over at the same brightness. Rendering and the lyric state stay on through it
+(`CaptureController.live`). A second tap, or the notification's stop, ends it at once.

@@ -184,7 +184,24 @@ class MainActivity : ComponentActivity() {
         ContextCompat.startForegroundService(this, intent)
     }
 
+    /**
+     * The grace stop: the first tap lets the picture wind down for [CaptureController.GRACE_MS]
+     * before the service ends; a second tap, or one after it, ends it now.
+     */
     private fun stopCapture() {
-        stopService(Intent(this, CaptureService::class.java))
+        if (CaptureController.state == CaptureController.State.Capturing) {
+            CaptureController.state = CaptureController.State.Stopping
+            graceHandler.postDelayed(finishStop, CaptureController.GRACE_MS)
+        } else {
+            graceHandler.removeCallbacks(finishStop)
+            finishStop.run()
+        }
+    }
+
+    private val graceHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    // The application context: the wind-down outlives the activity if the user leaves meanwhile.
+    private val finishStop = Runnable {
+        applicationContext.stopService(Intent(applicationContext, CaptureService::class.java))
     }
 }
