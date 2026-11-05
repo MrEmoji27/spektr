@@ -499,6 +499,14 @@ class Engine:
         from spektr_audio.doctor import INFO, OK, WARN, Check
 
         rows = checkup.engine_checks(int(w) or 120, int(h) or 40, mode or "Bars", int(fps) or 60)
+        if self._gpu_dots:
+            # A mode the GPU draws here is timed on its CPU path, which this app does not use.
+            for c in rows:
+                base = c.name.replace(" (yours)", "")
+                if c.area == "speed" and base in GPU_DOTS:
+                    c.name += " (CPU path)"
+                    c.value += "; the GPU draws it here"
+                    c.status = INFO if c.status != OK else c.status
         big = sorted(_big_cores())
         tid = getattr(self._analyser._thread, "native_id", None)
         try:

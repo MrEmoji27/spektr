@@ -672,3 +672,9 @@ def test_the_doctor_calls_a_subset_of_the_fast_cores_fine(engine, monkeypatch):
     monkeypatch.setattr(sa.os, "sched_getaffinity", lambda tid: {4, 5, 7}, raising=False)
     row = next(r for r in engine.doctor(80, 24, "Bars", 60) if r[1] == "fast cores")
     assert row[3] == "ok" and not row[4]
+
+
+def test_the_doctor_says_when_the_gpu_draws_a_mode(engine):
+    engine.set_gpu_dots(True)
+    row = next(r for r in engine.doctor(80, 24, "Bars", 60) if r[1].startswith("Crosscurrent"))
+    assert row[1] == "Crosscurrent (CPU path)" and "GPU draws it here" in row[2]
