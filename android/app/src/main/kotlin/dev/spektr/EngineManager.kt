@@ -730,9 +730,11 @@ object EngineManager {
                     "Android picks the panel rate; battery saver often holds it at 60." else "")
         }
         out += DoctorRow("device", "graphics", GridRenderer.glInfo.ifEmpty { "not started yet" }, "info", "")
-        val holds = steady
+        val now = steady
+        val holds = heldRate(mode) ?: now
         val behind = holds < fps * 3 / 4
-        out += DoctorRow("picture", "frame rate", "$holds of $fps a second in $mode",
+        val note = if (now != holds) " (right now $now: opening settings slows it for a moment)" else ""
+        out += DoctorRow("picture", "frame rate", "held $holds of $fps a second in $mode, over the last minute$note",
             if (behind) "warn" else "ok",
             if (behind) "$mode is too heavy for $fps here, so spektr runs an even $holds instead of a " +
                 "ragged $fps. Fix: pick 60 in settings, or a lighter mode." else "")
@@ -745,6 +747,27 @@ object EngineManager {
             if (NowPlaying.granted) "ok" else "info",
             if (NowPlaying.granted) "" else "Song titles and the lyric modes need it. Settings, song titles, allow.")
         return out
+    }
+
+    /** The rate held, once a second, for the last minute: (mode, steady). */
+    private val held = ArrayDeque<Pair<String, Int>>()
+
+    private fun noteHeld(m: String, rate: Int) {
+        synchronized(held) {
+            held.addLast(m to rate)
+            while (held.size > 60) held.removeFirst()
+        }
+    }
+
+    /**
+     * What [m] held over the last minute: the median of the once-a-second readings, or null with
+     * fewer than five. The doctor used to read the rate at the moment it was asked, and asking
+     * means opening settings and scrolling, which slows frames for a few seconds: a mode that had
+     * held 60 all along came out as "40 of 60".
+     */
+    private fun heldRate(m: String): Int? = synchronized(held) {
+        val mine = held.filter { it.first == m }.map { it.second }.sorted()
+        if (mine.size < 5) null else mine[mine.size / 2]
     }
 
     /** The report as plain text, for the clipboard. */
@@ -948,6 +971,7 @@ object EngineManager {
         renderJob = scope.launch {
             var tick = 0
             var lyricTick = 0
+            var heldTick = 0
             // A timetable, not "sleep what is left": frame k is due at start + k periods. Sleeping
             // the remainder in whole milliseconds rounded 16.67 down to 16 and lost the rest to
             // wake-up lag, so a 3 ms mode ran at 58. A late frame does not drag the rest with it.
@@ -1013,6 +1037,10 @@ object EngineManager {
                             if (debuggable && it != lyricsState) Log.i("spektr", "lyrics: $it")
                             lyricsState = it
                         }
+                    }
+                    if (++heldTick >= fps) {
+                        heldTick = 0
+                        noteHeld(mode, steady)
                     }
                     if (debuggable && ++tick >= fps) {
                         tick = 0
