@@ -223,11 +223,15 @@ def arcs(ctx: Ctx):
             (dist * np.float32(steps / max_r)).astype(np.int32), 0, steps - 1
         ),
     )
-    heat = lut[ridx]
+    ring = lut[ridx]
 
-    lut_a = _angular_bands(ctx, turn, min(12, n), ctx.t * 0.05)
-    mod = lut_a * np.float32(0.45) + np.float32(0.55)
-    heat *= mod
+    # The angular scale is 0.55..1, so a dot the rings leave at 0.06 or under can never light:
+    # the angle is looked up only for the dots that can.
+    cand = np.flatnonzero(ring > 0.06)
+    alut, aidx = _angular_lut(ctx, turn.ravel()[cand], min(12, n), ctx.t * 0.05)
+    mod = alut[aidx] * np.float32(0.45) + np.float32(0.55)
+    heat = np.zeros_like(ring)
+    heat.ravel()[cand] = ring.ravel()[cand] * mod
 
     lit = heat > 0.06
     codes = pack_braille(lit)
