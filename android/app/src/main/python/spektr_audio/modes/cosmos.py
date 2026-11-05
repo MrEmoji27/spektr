@@ -401,15 +401,29 @@ def constellations(ctx: Ctx):
 
 _TRAIL_TAU = 3.2
 
-_TRAIL_FILL = 0.65
+_TRAIL_FILL = 0.95
 
 _TRAIL_SUBSTEPS = 8
 
 _TRAIL_OMEGA = 0.055
-_TRAIL_DRIVE = 0.30
+_TRAIL_DRIVE = 0.12
 
-_TRAIL_PULSE = 0.06
-_TRAIL_BEAT = 0.06
+_TRAIL_PULSE = 0.04
+_TRAIL_BEAT = 0.02
+_TRAIL_BEAT_MAX = 0.12
+#: A kick's push to the spin, and its ceiling. Kept small (2026-11-05): at 0.35 a hit, up to 0.5
+#: rad/s, the outer stars shot across the sky like meteors on every beat. The beat is shown in
+#: light now (flare, and every ring's own band), not in speed.
+_TRAIL_KICK = 0.08
+_TRAIL_KICK_MAX = 0.12
+#: Stars per dot of sky, spread evenly over the area, from close to the pole out past the
+#: corners. Was one per ten dots of the outer circumference and leaning inward, which left the
+#: middle and the edges empty.
+_TRAIL_DENSITY = 1.0 / 190.0
+_TRAIL_INNER = 0.04
+#: How much a ring's own band moves its stars' brightness: bass at the pole, treble at the edge.
+_TRAIL_BAND = 0.55
+_TRAIL_BANDS = 12
 
 _TRAIL_BLUR_BASE = 0.0
 _TRAIL_BLUR_GAIN = 3.5
@@ -434,8 +448,8 @@ def _exposure(dr: int, dc: int) -> dict:
     px = dc * 0.5
     py = dr * 0.5
     r_max = max(2.0, math.hypot(max(px, dc - 1 - px), max(py, dr - 1 - py)) * 1.02)
-    n = int(np.clip(2 * math.pi * r_max / 10.0, 18, 420))
-    r = rng.uniform(0.14, 1.0, n) ** 0.85 * r_max
+    n = int(np.clip(dr * dc * _TRAIL_DENSITY, 18, 900))
+    r = np.sqrt(rng.uniform(_TRAIL_INNER ** 2, 1.0, n)) * r_max
     th = rng.uniform(0.0, 2 * math.pi, n)
     return {
         "r": r,
@@ -445,6 +459,7 @@ def _exposure(dr: int, dc: int) -> dict:
         "pole_x": px,
         "pole_y": py,
         "r_max": float(r.max()),
+        "band": np.minimum((r / max(float(r.max()), 1e-6) * _TRAIL_BANDS).astype(np.int32), _TRAIL_BANDS - 1),
         "acc": np.zeros((dr, dc), dtype=np.float32),
         "kick": 0.0,
         "flare": 0.0,
@@ -466,9 +481,9 @@ def star_trails(ctx: Ctx):
     acc = st["acc"]
 
     if ctx.onsets:
-        st["kick"] = min(0.5, st["kick"] + 0.35 * float(ctx.onset_strength))
+        st["kick"] = min(_TRAIL_KICK_MAX, st["kick"] + _TRAIL_KICK * float(ctx.onset_strength))
         st["flare"] = min(1.0, st["flare"] + float(ctx.onset_strength))
-        st["beat"] = min(0.5, st["beat"] + _TRAIL_BEAT * (0.5 + ctx.drive))
+        st["beat"] = min(_TRAIL_BEAT_MAX, st["beat"] + _TRAIL_BEAT * (0.5 + ctx.drive))
     st["flare"] *= math.exp(-ctx.dt / 0.30)
     st["kick"] *= math.exp(-ctx.dt / 1.10)
     st["beat"] *= math.exp(-ctx.dt / 1.60)
@@ -494,8 +509,10 @@ def star_trails(ctx: Ctx):
     cy = st["pole_y"] + st["r"][None, :] * np.sin(th)
     px = np.rint(cx).astype(np.int32).ravel()
     py = np.rint(cy).astype(np.int32).ravel()
+    level = ctx.display_bands(_TRAIL_BANDS).astype(np.float32)[st["band"]]
+    shine = st["mag"] * ((1.0 - _TRAIL_BAND) * (0.60 + 0.40 * lift) + _TRAIL_BAND * (0.35 + 0.65 * level))
     val = np.broadcast_to(
-        st["mag"] * (0.60 + 0.40 * lift) + 0.25 * st["flare"] * st["mag"],
+        shine + 0.35 * st["flare"] * st["mag"],
         (nsub, st["mag"].size)).ravel()
     ok = (py >= 0) & (py < dr) & (px >= 0) & (px < dc)
     if ok.any():

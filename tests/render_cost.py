@@ -94,7 +94,7 @@ async def measure(
     import tempfile
 
     # A folder of its own: this runs outside pytest, so conftest's isolation does not cover it.
-    app = Spektr(settings=settings, config_dir=tempfile.mkdtemp(prefix="spektr-bench-"))
+    app = Spektr(settings=settings, config_dir=Path(tempfile.mkdtemp(prefix="spektr-bench-")))
     app.notify = lambda *a, **k: None  # type: ignore[method-assign]
     frames: list[float] = []
 

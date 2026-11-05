@@ -481,10 +481,13 @@ def key_label(key: str) -> str:
 
 
 class HelpPanel(Widget):
-    """Every key the app answers to, plus where its files live."""
+    """A guide in pages: what to try first, every key, what each feature does, the state of
+    things now, where the files live. Left and right turn the page."""
 
     BINDINGS = [
         Binding("escape,enter,q,h,question_mark", "close", "Close", show=False),
+        Binding("left", "page(-1)", "Previous page", show=False),
+        Binding("right,tab", "page(1)", "Next page", show=False),
         Binding("up", "scroll(-1)", "Up", show=False),
         Binding("down", "scroll(1)", "Down", show=False),
         Binding("pageup", "scroll(-10)", "Page up", show=False),
@@ -497,21 +500,37 @@ class HelpPanel(Widget):
         self,
         sections: Sequence[tuple[str, Sequence[tuple[str, str]]]],
         on_done: Callable[[], None] | None = None,
+        pages: Sequence[tuple[str, Sequence[str]]] | None = None,
     ):
         super().__init__()
         self._sections = list(sections)
         self._on_done = on_done
         self._full: list[str | None] = []
+        #: (page name, the section headings on it). No pages: one page of everything.
+        self._pages = list(pages) if pages else [("help", [h for h, _ in self._sections])]
+        self._page = 0
 
     def compose(self) -> ComposeResult:
         with Vertical(id="panel"):
-            yield Label("help", id="title")
+            yield Label(self._title(), id="title")
             yield OptionList(id="rows")
             yield Static("", id="about")
-            yield Label("↑↓ move · esc close", id="hint")
+            yield Label("← → page · ↑↓ move · esc close" if len(self._pages) > 1
+                        else "↑↓ move · esc close", id="hint")
+
+    def _title(self) -> str:
+        if len(self._pages) == 1:
+            return "help"
+        names = [f"[b]{markup_safe(n)}[/b]" if i == self._page else markup_safe(n)
+                 for i, (n, _) in enumerate(self._pages)]
+        return "help · " + " · ".join(names)
 
     def on_mount(self) -> None:
+        self._fill()
+
+    def _fill(self) -> None:
         rows = self.query_one("#rows", OptionList)
+        rows.clear_options()
         entries = self._entries()
         self._full = [full for _, full in entries]
         rows.add_options([
@@ -521,12 +540,21 @@ class HelpPanel(Widget):
         if first is not None:
             rows.highlighted = first
         rows.focus()
+        self.query_one("#title", Label).update(self._title())
         self._show_about()
 
+    def action_page(self, delta: int) -> None:
+        self._page = (self._page + delta) % len(self._pages)
+        self._fill()
+
+    def _page_sections(self) -> list[tuple[str, Sequence[tuple[str, str]]]]:
+        on = set(self._pages[self._page][1])
+        return [(h, items) for h, items in self._sections if h in on]
+
     def _entries(self) -> list[tuple[str, str | None]]:
-        """Each row as (markup, full explanation or None for a heading or gap)."""
+        """The page's rows as (markup, full explanation or None for a heading or gap)."""
         merged: list[tuple[str, list[tuple[str, str]]]] = []
-        for heading, items in self._sections:
+        for heading, items in self._page_sections():
             entries: list[tuple[str, str]] = []
             for left, right in items:
                 if not left and entries:
@@ -549,8 +577,12 @@ class HelpPanel(Widget):
         return out
 
     def _lines(self) -> list[str]:
-        """The rows as Textual markup, split out so a test can parse them."""
-        return [line for line, _ in self._entries()]
+        """Every page's rows as Textual markup, split out so a test can parse them."""
+        keep, out = self._page, []
+        for self._page in range(len(self._pages)):
+            out += [line for line, _ in self._entries()]
+        self._page = keep
+        return out
 
     def _show_about(self) -> None:
         i = self.query_one("#rows", OptionList).highlighted

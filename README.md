@@ -365,6 +365,9 @@ frame and the mistakes that are easy to make: **[docs/plugins.md](docs/plugins.m
 
 ## Keys
 
+Press `h` for the guide: what to try first, every key, what each feature does. Now and then a tip
+scrolls across the foot of the picture on an LED board; settings (`c`), **tips**, turns it off.
+
 | Key | Action | | Key | Action |
 |---|---|---|---|---|
 | `v` | Visualizer picker, live preview, `/` filter | | `d` / `D` | Next audio source / back to the default |

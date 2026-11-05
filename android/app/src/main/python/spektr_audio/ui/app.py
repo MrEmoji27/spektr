@@ -29,6 +29,8 @@ from .pickers import (
 )
 from .settings import Setting, SettingsPanel
 from .splash import Splash
+from . import tips as tips_mod
+from .tips import TipBoard
 from .widget import AudioVisualizer
 
 SHUFFLE_MODE_SECONDS = 15.0
@@ -68,6 +70,16 @@ _KEY_HELP = {
     "show_perf": "show frame time and frame rate",
     "quit": "quit",
 }
+
+
+#: The help panel's pages: (name, the section headings on it). Left and right turn them.
+HELP_PAGES = (
+    ("start here", ("start here", "worth trying", "when it goes wrong")),
+    ("keys", ("keys", "in a picker: v, t", "in the loadout: l", "in the settings panel: c")),
+    ("what things are", ("what these mean",)),
+    ("now", ("now",)),
+    ("files", ("files", "more")),
+)
 
 
 def _about_mode(m) -> str:
@@ -270,6 +282,8 @@ class Spektr(App):
             id="viz",
         )
         yield Footer()
+        self._tip_board = TipBoard()
+        yield self._tip_board
         if self._wants_splash():
             self._splash = Splash()
             yield self._splash
@@ -339,6 +353,9 @@ class Spektr(App):
         if self._last_crash is not None:
             self.set_timer(2.5, self._show_last_crash)
         self.call_after_refresh(self._apply_glow_on_start)
+        self._tip_at = time.monotonic() + tips_mod.FIRST_AFTER_S
+        self._tip_picker = tips_mod.TipPicker()
+        self.set_interval(2.0, self._maybe_tip)
         if getattr(self.settings, "_problem", None):
             self.set_timer(2.5, self._show_config_problem)
 
@@ -347,6 +364,25 @@ class Spektr(App):
             self, "settings file", [("settings", self.settings._problem)],
             hint="docs/debugging.md#settings-file", severity="warning", timeout=15,
         )
+
+    def _maybe_tip(self) -> None:
+        """Now and then, one tip across the LED board: never over a panel, never in barebones."""
+        board = getattr(self, "_tip_board", None)
+        if board is None or not self.settings.tips or board.showing or self._overlay is not None:
+            return
+        if getattr(self.settings, "barebones", False) or time.monotonic() < self._tip_at:
+            return
+        text = self._tip_picker.next(self)
+        self._tip_at = time.monotonic() + random.uniform(*tips_mod.GAP_S)
+        if text:
+            board.styles.offset = (0, -1 if self.settings.chrome else 0)
+            board.run(text)
+
+    def _set_tips(self, on: bool) -> None:
+        self.settings.tips = on is not False
+        if not self.settings.tips and getattr(self, "_tip_board", None) is not None:
+            self._tip_board.stop()
+        self._save_settings()
 
     def _show_last_crash(self) -> None:
         from ..doctor import _redact
@@ -1105,7 +1141,7 @@ class Spektr(App):
 
     def action_help(self) -> None:
         """Every key, and where the files are: generated, never written out."""
-        self._open_overlay(HelpPanel(self._help_sections()), lambda *a: None)
+        self._open_overlay(HelpPanel(self._help_sections(), pages=HELP_PAGES), lambda *a: None)
 
     def _help_sections(self) -> list[tuple[str, list[tuple[str, str]]]]:
         """The help panel's contents, split out so a test can parse them."""
@@ -1122,6 +1158,38 @@ class Spektr(App):
             rate += " (idling in the silence)"
 
         sections = [
+            ("start here", [
+                ("listen", "play music on this computer. spektr hears"),
+                ("", "what it plays, no microphone needed."),
+                ("m", "next mode. there are many; keep pressing."),
+                ("v", "all the modes in a list, previewed as you move."),
+                ("t", "themes: the colours. T flips to the next."),
+                ("c", "settings. every row says what it does."),
+                ("s", "shuffle: a new mode now and then, by itself."),
+                ("l", "loadout: keep only the modes you like."),
+                ("← →", "turn these pages: keys, what things are,"),
+                ("", "the state of things now, and where files live."),
+            ]),
+            ("worth trying", [
+                ("glow", "c, glow: the terminal lights the picture."),
+                ("", "Windows Terminal and Ghostty, while spektr runs."),
+                ("", "try Star Trails with it, best on an OLED."),
+                ("lyrics", "c, lyrics lookup on, then a lyric mode:"),
+                ("", "Lyric Line, Lyrics, Bootleg or TTY."),
+                ("motion", "c, motion glide: bars that swell and settle."),
+                ("eco", "auto by default: easier on a laptop battery."),
+                ("tips", "now and then a line scrolls past at the"),
+                ("", "bottom with an idea. c, tips turns it off."),
+            ]),
+            ("when it goes wrong", [
+                ("flat", "the picture does not move: d tries the next"),
+                ("", "audio source; spektr --diagnose shows them all."),
+                ("doctor", "spektr --doctor checks this terminal and"),
+                ("", "times your mode at your window's size."),
+                ("crash", "spektr --crash-report prints the last crash,"),
+                ("", "ready to send. the next start says so too."),
+                ("glow", "spektr --glow-off, if a crash left it on."),
+            ]),
             ("keys", [
                 (key_label(b.key), _KEY_HELP.get(b.action, b.description))
                 for b in self.BINDINGS
@@ -1264,7 +1332,8 @@ class Spektr(App):
                 "costs spektr nothing: the bright colours blurred and laid over the picture. Works "
                 "in Windows Terminal (this profile) and Ghostty. Only while spektr runs: it goes "
                 "into the terminal's settings when spektr starts and comes out when it quits, so "
-                "your shell never glows. For dark themes.")
+                "your shell never glows. For dark themes. Try Star Trails with it: best on an OLED, where "
+                "the black is true black, and just as good on an IPS or VA screen.")
         said = getattr(self, "_glow_note_text", "")
         return f"{base}\n\n{said}" if said else base
 
@@ -1434,6 +1503,16 @@ class Spektr(App):
                 "how to fix them. spektr --doctor runs the full check.",
             ),
             Setting(
+                "tips",
+                "tips",
+                (True, False),
+                lambda v: "on" if v else "off",
+                self._set_tips,
+                "Now and then a tip scrolls across the foot of the picture, like an old LED shop "
+                "sign: a setting worth trying, a key worth knowing, one pass and it is gone. It "
+                "picks what you have not tried yet and waits minutes between them.",
+            ),
+            Setting(
                 "glow",
                 "glow",
                 [],
@@ -1585,6 +1664,7 @@ class Spektr(App):
             "morph": s.morph,
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,
+            "tips": s.tips,
             "splash": s.splash,
             "lyrics_lookup": s.lyrics_lookup,
             "lyric_line_backdrop": s.lyric_line_backdrop,

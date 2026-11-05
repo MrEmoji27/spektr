@@ -29,6 +29,8 @@ from .pickers import (
 )
 from .settings import Setting, SettingsPanel
 from .splash import Splash
+from . import tips as tips_mod
+from .tips import TipBoard
 from .widget import AudioVisualizer
 
 SHUFFLE_MODE_SECONDS = 15.0
@@ -280,6 +282,8 @@ class Spektr(App):
             id="viz",
         )
         yield Footer()
+        self._tip_board = TipBoard()
+        yield self._tip_board
         if self._wants_splash():
             self._splash = Splash()
             yield self._splash
@@ -349,6 +353,9 @@ class Spektr(App):
         if self._last_crash is not None:
             self.set_timer(2.5, self._show_last_crash)
         self.call_after_refresh(self._apply_glow_on_start)
+        self._tip_at = time.monotonic() + tips_mod.FIRST_AFTER_S
+        self._tip_picker = tips_mod.TipPicker()
+        self.set_interval(2.0, self._maybe_tip)
         if getattr(self.settings, "_problem", None):
             self.set_timer(2.5, self._show_config_problem)
 
@@ -357,6 +364,25 @@ class Spektr(App):
             self, "settings file", [("settings", self.settings._problem)],
             hint="docs/debugging.md#settings-file", severity="warning", timeout=15,
         )
+
+    def _maybe_tip(self) -> None:
+        """Now and then, one tip across the LED board: never over a panel, never in barebones."""
+        board = getattr(self, "_tip_board", None)
+        if board is None or not self.settings.tips or board.showing or self._overlay is not None:
+            return
+        if getattr(self.settings, "barebones", False) or time.monotonic() < self._tip_at:
+            return
+        text = self._tip_picker.next(self)
+        self._tip_at = time.monotonic() + random.uniform(*tips_mod.GAP_S)
+        if text:
+            board.styles.offset = (0, -1 if self.settings.chrome else 0)
+            board.run(text)
+
+    def _set_tips(self, on: bool) -> None:
+        self.settings.tips = on is not False
+        if not self.settings.tips and getattr(self, "_tip_board", None) is not None:
+            self._tip_board.stop()
+        self._save_settings()
 
     def _show_last_crash(self) -> None:
         from ..doctor import _redact
@@ -1477,6 +1503,16 @@ class Spektr(App):
                 "how to fix them. spektr --doctor runs the full check.",
             ),
             Setting(
+                "tips",
+                "tips",
+                (True, False),
+                lambda v: "on" if v else "off",
+                self._set_tips,
+                "Now and then a tip scrolls across the foot of the picture, like an old LED shop "
+                "sign: a setting worth trying, a key worth knowing, one pass and it is gone. It "
+                "picks what you have not tried yet and waits minutes between them.",
+            ),
+            Setting(
                 "glow",
                 "glow",
                 [],
@@ -1628,6 +1664,7 @@ class Spektr(App):
             "morph": s.morph,
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,
+            "tips": s.tips,
             "splash": s.splash,
             "lyrics_lookup": s.lyrics_lookup,
             "lyric_line_backdrop": s.lyric_line_backdrop,
