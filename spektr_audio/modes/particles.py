@@ -407,6 +407,21 @@ def _sonar_circ(ctx: Ctx, dist: np.ndarray) -> np.ndarray:
     )
 
 
+_SONAR_NEAR = 10.0
+#: The widest the beam gets past _SONAR_NEAR, in turns: _BEAM_DOTS of arc over the circumference
+#: there (0.0271), and some margin.
+_SONAR_SLICE = 0.03
+
+
+def _sonar_sort(dist: np.ndarray, turn: np.ndarray):
+    """Dots near the centre, and the rest sorted by angle with their angles."""
+    flat_d, flat_t = dist.ravel(), turn.ravel()
+    near = np.flatnonzero(flat_d < _SONAR_NEAR)
+    far = np.flatnonzero(flat_d >= _SONAR_NEAR)
+    order = far[np.argsort(flat_t[far], kind="stable")]
+    return near, order, flat_t[order]
+
+
 def _sonar(ctx: Ctx, octant: bool):
     """A ship's sonar scope, not another way to draw a spectrum."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
@@ -415,7 +430,6 @@ def _sonar(ctx: Ctx, octant: bool):
 
     dist, turn, max_r = _polar(ctx)
     n = min(24, max(8, ctx.n_display))
-    nrg = _angular_bands(ctx, turn, n, 0.0)
 
     buf = ctx.scratch(
         "sonar_buf" if not octant else "sonar_buf_fine",
@@ -423,18 +437,32 @@ def _sonar(ctx: Ctx, octant: bool):
     )
 
     sweep = frac(ctx.t * 0.15)
-    dtheta = np.abs(frac(turn - sweep + 0.5) - 0.5)
-
-    arc = dtheta * _sonar_circ(ctx, dist)
-
     decay = float(np.exp(-max(ctx.dt, 0.0) / (0.9 + 0.5 * ctx.pulse)))
     buf *= decay
 
-    sel = (arc < _BEAM_DOTS) & (dist <= max_r)
+    # The beam is a thin wedge: only dots whose angle is near the sweep can be in it. Dots are
+    # sorted by angle once per size; past _SONAR_NEAR dots out the wedge is under _SONAR_SLICE
+    # of a turn wide, so a binary search finds them. The few dots nearer the centre, where it
+    # is wider, are always tested. The same test as before decides, on far fewer dots.
+    near, order, sorted_turn = ctx.scratch("sonar_sort", lambda: _sonar_sort(dist, turn))
+    lo, hi = sweep - _SONAR_SLICE, sweep + _SONAR_SLICE
+    spans = [(lo, hi)] if 0.0 <= lo and hi <= 1.0 else (
+        [(0.0, hi), (lo + 1.0, 1.0)] if lo < 0.0 else [(lo, 1.0), (0.0, hi - 1.0)])
+    parts = [near]
+    for a0, a1 in spans:
+        parts.append(order[np.searchsorted(sorted_turn, a0, "left"):np.searchsorted(sorted_turn, a1, "right")])
+    cand = np.concatenate(parts)
+    tc = turn.ravel()[cand]
+    dc_ = dist.ravel()[cand]
+    dtheta = np.abs(frac(tc - sweep + 0.5) - 0.5)
+    arc = dtheta * _sonar_circ(ctx, dist).ravel()[cand]
+    sel = (arc < _BEAM_DOTS) & (dc_ <= max_r)
     if sel.any():
+        at = cand[sel]
         a = arc[sel]
-        d = dist[sel]
-        e = nrg[sel]
+        d = dc_[sel]
+        lut, idx = _angular_lut(ctx, tc[sel], n, 0.0)
+        e = lut[idx]
 
         beam = 1.0 - a * np.float32(1.0 / _BEAM_DOTS)
 
@@ -446,7 +474,8 @@ def _sonar(ctx: Ctx, octant: bool):
         vals = beam * np.maximum(
             np.float32(_SWEEP_GLOW), blip * live * (np.float32(0.45) + np.float32(0.55) * e)
         )
-        buf[sel] = np.maximum(buf[sel], vals)
+        flat = buf.ravel()
+        flat[at] = np.maximum(flat[at], vals)
 
     dots = buf > 0.05
     codes = pack_octant_bits(dots) if octant else pack_braille(dots)
