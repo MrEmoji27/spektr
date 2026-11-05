@@ -350,7 +350,7 @@ def _radial(ctx: Ctx, octant: bool):
 
     dist, turn, max_r = _polar(ctx)
     n = min(24, max(8, ctx.n_display))
-    lut, idx = _angular_lut(ctx, turn, n, ctx.t * 0.04)
+    lut, _ = _angular_lut(ctx, turn[:1, :1], n, ctx.t * 0.04)
 
     inner = max_r * 0.18
     def build():
@@ -369,12 +369,23 @@ def _radial(ctx: Ctx, octant: bool):
         ctx.state[(key, ctx.w, ctx.h)] = geo
 
     span_lut = (max_r - inner) * lut * np.float32(1.0 + 0.12 * ctx.pulse)
+
+    # Nothing past the longest spoke (or the inner ring) lights: work in that radius's box.
+    rim = ctx.scratch("radial_span", lambda: (dist.min(axis=1), dist.min(axis=0)))
+    reach = max(inner + float(span_lut.max()), inner + 0.9) + 1.0
+    rows = np.flatnonzero(rim[0] <= reach)
+    cols = np.flatnonzero(rim[1] <= reach)
+    box = (slice(int(rows[0]), int(rows[-1]) + 1), slice(int(cols[0]), int(cols[-1]) + 1))
+    _, idx = _angular_lut(ctx, turn[box], n, ctx.t * 0.04)
     outer = inner + span_lut[idx]
 
-    lit = (dist <= outer) & geo["outside"]
-    lit |= geo["ring"]
-
-    heat = np.where(lit, np.clip(geo["from_inner"] / np.maximum(span_lut, 1e-6)[idx], 0, 1), 0.0)
+    lit_b = (dist[box] <= outer) & geo["outside"][box]
+    lit_b |= geo["ring"][box]
+    heat_b = np.where(lit_b, np.clip(geo["from_inner"][box] / np.maximum(span_lut, 1e-6)[idx], 0, 1), 0.0)
+    lit = np.zeros((dr, dc), dtype=bool)
+    lit[box] = lit_b
+    heat = np.zeros((dr, dc), dtype=heat_b.dtype)
+    heat[box] = heat_b
     if octant:
         lo_cell, hi_cell = cell_hilo(heat)
         codes = pack_octant(heat, lo_cell, hi_cell)
