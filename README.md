@@ -322,7 +322,9 @@ next config reload. If spektr crashes, the next start takes it out, or `spektr -
 custom-shader = /.../spektr_audio/shaders/glow.glsl                                (Ghostty)
 ```
 
-The terminal draws it on the GPU, so spektr pays nothing for it. Reach, strength and what glows
+Try it on Star Trails: a long exposure of the night sky, every arc softly lit. It is at its
+best on an OLED screen, where the black between the stars is true black, and it looks just as good
+on an ordinary IPS or VA panel. The terminal draws it on the GPU, so spektr pays nothing for it. Reach, strength and what glows
 are four `#define`s at the top of each file. It lights every bright colour on screen, so it is
 for dark themes; on a light one, leave it off. The shader applies to the whole profile, so give
 spektr a profile of its own if you do not want your shell glowing too.

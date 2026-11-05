@@ -1264,7 +1264,8 @@ class Spektr(App):
                 "costs spektr nothing: the bright colours blurred and laid over the picture. Works "
                 "in Windows Terminal (this profile) and Ghostty. Only while spektr runs: it goes "
                 "into the terminal's settings when spektr starts and comes out when it quits, so "
-                "your shell never glows. For dark themes.")
+                "your shell never glows. For dark themes. Try Star Trails with it: best on an OLED, where "
+                "the black is true black, and just as good on an IPS or VA screen.")
         said = getattr(self, "_glow_note_text", "")
         return f"{base}\n\n{said}" if said else base
 

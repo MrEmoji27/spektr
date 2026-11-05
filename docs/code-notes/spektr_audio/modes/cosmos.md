@@ -976,3 +976,17 @@ Shell: expanding, thinning, ragged.
 *Line 1214, above `glow = 0.9 * math.exp(-age / 6.0) * s`:*
 
 Remnant: the core cools for three times the shell's life.
+
+## Star Trails, fuller and calmer (2026-11-05)
+
+The user asked: fill more of the screen, more responsive, slower "shooting stars". Done as:
+
+- stars: `dr * dc * _TRAIL_DENSITY` (1 per 190 dots), radius `sqrt(uniform)` so they spread evenly
+  over the area, from `_TRAIL_INNER` of the way out. Was one per ten dots of the outer
+  circumference, leaning inward. Arcs fill 95% of their gap (`_TRAIL_FILL`, was 65%). A driven
+  sky covers 28% of the cells (test ceiling 32%).
+- responsive: each ring's stars follow their own band (`_TRAIL_BANDS`, bass at the pole, treble at
+  the edge), `_TRAIL_BAND` of their brightness; the beat's flare is a bit stronger.
+- the "shooting stars" were the beat spinning the sky: kicks added up to 0.5 rad/s and the outer
+  stars streaked. Kick, beat and drive terms cut (`_TRAIL_KICK*`, `_TRAIL_BEAT*`): the fastest
+  spin at full drive went from 1.34 to under 0.45 rad/s (a test holds it).

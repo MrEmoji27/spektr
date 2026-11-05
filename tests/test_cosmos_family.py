@@ -174,8 +174,9 @@ def test_a_driven_sky_stays_a_sky_of_arcs():
         codes = fn(_ctx(state, t, energy=0.8, onset=int((t % 0.5) < DT), strength=0.9, drive=0.85))[0]
         if t > 6.0:
             lit.append(_lit(codes))
-    # 21% as tuned; letting each arc fill its whole gap again measured 30%
-    assert np.mean(lit) < 0.25, f"a driven exposure covered {100 * np.mean(lit):.0f}% of the cells"
+    # 21% as first tuned. 2026-11-05 the user asked for more of the screen filled: more stars,
+    # spread evenly, arcs to 95% of their gap, measured 28%. Past a third it stops reading as arcs.
+    assert np.mean(lit) < 0.32, f"a driven exposure covered {100 * np.mean(lit):.0f}% of the cells"
 
 
 def test_a_resting_sky_does_not_blur():
@@ -220,3 +221,20 @@ def test_a_hard_hit_on_a_clear_sky_can_start_one():
             fn(_ctx(state, 1.1 + 0.5 * k, energy=0.7, onset=1, strength=0.95))
         fired += _state(state, "supernova")["ev"] is not None
     assert fired >= 9, f"hard hits on a clear sky started a nova in only {fired} of 10 tries"
+
+
+def test_the_beat_does_not_fling_the_sky_into_shooting_stars():
+    """2026-11-05: kicks spun the sky to ~0.9 rad/s and the outer stars streaked like meteors.
+    The beat shows in light now; the spin stays a slow turn."""
+    fn = M.get("Star Trails").fn
+    state: dict = {}
+    fastest = 0.0
+    last = None
+    for f in range(int(12 / DT)):
+        t = f * DT
+        fn(_ctx(state, t, energy=0.9, onset=int((t % 0.5) < DT), strength=1.0, drive=1.0))
+        th = float(_state(state, "star_trails")["th"][0])
+        if last is not None and t > 2.0:
+            fastest = max(fastest, abs(last - th) / DT)
+        last = th
+    assert fastest < 0.45, f"the sky spun at {fastest:.2f} rad/s on the beat"

@@ -38,6 +38,13 @@ player's song. And a lookup checks the song's length now: lrclib was asked by ti
 alone, so a composer's two songs of one name could come back as each other's words. Full screen hides the status and gesture
 bars, on by default.
 
+**Star Trails, fuller and calmer.** More stars, spread over the whole sky instead of bunched
+toward the middle, with longer arcs. Every ring now brightens with its own part of the spectrum,
+bass at the pole and treble at the edge. And the beat no longer flings the sky round: hard hits
+spun it up to 1.34 radians a second, so the outer stars shot past like meteors; now the turn stays
+slow and the beat shows in light. With the glow on it looks like a real long exposure, best on an
+OLED and good on any panel.
+
 **Crash reports.** If spektr crashes, it writes a plain text report saying why and tells you where,
 and the next start reminds you. `spektr --crash-report` prints the newest, to send with the bug.
 On Android: settings, doctor, crash report, copy. Nothing is sent anywhere on its own.
