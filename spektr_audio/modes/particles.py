@@ -103,9 +103,20 @@ def pulse(ctx: Ctx):
     n = min(16, ctx.n_display)
 
     avg = ctx.energy
-    lut, idx = _angular_lut(ctx, turn, n, ctx.t * (0.10 + avg * 0.30))
+    spin = ctx.t * (0.10 + avg * 0.30)
+    lut, _ = _angular_lut(ctx, turn[:1, :1], n, spin)
     r_lut = max_r * (0.1 + 0.9 * lut * lut)
     halo_lut = lut * np.float32(0.4)
+
+    # Nothing past the blob's widest radius and its halo (hv is 0 four dots out) can light, so
+    # the blob is worked out in that radius's bounding box only. Exact: outside it every value
+    # is the zero the full grid would have had.
+    span = ctx.scratch("pulse_span", lambda: (dist.min(axis=1), dist.min(axis=0)))
+    reach_r = float(r_lut.max()) + 5.0
+    rows = np.flatnonzero(span[0] <= reach_r)
+    cols = np.flatnonzero(span[1] <= reach_r)
+    box = (slice(int(rows[0]), int(rows[-1]) + 1), slice(int(cols[0]), int(cols[-1]) + 1))
+    _, idx = _angular_lut(ctx, turn[box], n, spin)
     r = r_lut[idx]
 
     st = ctx.scratch(
@@ -126,20 +137,24 @@ def pulse(ctx: Ctx):
         st["born"][slot] = ctx.t
         strength = ctx.onset_strength if ctx.onsets else min(1.0, ctx.energy * 1.4)
         st["amp"][slot] = float(np.clip(0.35 + strength * 0.9, 0.0, 1.0))
-        st["rim"][slot] = float(r.mean())
+        st["rim"][slot] = float(r_lut[_angular_lut(ctx, turn, n, spin)[1]].mean())
 
     nz = ctx.scratch(
         "pulse_grain", lambda: np.random.default_rng(419).random((dr, dc)).astype(np.float32)
     )
 
-    core = dist < 1.0
-    inside = dist <= r
-    prox = np.where(inside, dist / r, np.float32(0.0))
-    lit = inside & ((prox > 0.45) | (nz < 0.3 + prox * 0.7))
-
-    hv = np.clip(1.0 - (dist - r) * 0.25, 0.0, 1.0)
+    d, g = dist[box], nz[box]
+    inside = d <= r
+    p = np.where(inside, d / r, np.float32(0.0))
+    blob = inside & ((p > 0.45) | (g < 0.3 + p * 0.7))
+    hv = np.clip(1.0 - (d - r) * 0.25, 0.0, 1.0)
     hv *= halo_lut[idx]
-    lit |= (~inside) & (nz < hv)
+    blob |= (~inside) & (g < hv)
+    lit = np.zeros((dr, dc), dtype=bool)
+    lit[box] = blob
+    prox = np.zeros((dr, dc), dtype=p.dtype)
+    prox[box] = p
+    core = dist < 1.0
 
     for k in range(_PULSE_WAVES):
         age = ctx.t - st["born"][k]
