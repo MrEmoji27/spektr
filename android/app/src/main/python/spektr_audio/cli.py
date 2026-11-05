@@ -62,6 +62,7 @@ look it up
   --glyph-test         can this terminal draw the (o) modes?
   --glow               the glow shaders for Windows Terminal and Ghostty, and the
                        line that turns each one on
+  --glow-off           take out a glow spektr left in the terminal (after a crash)
   --doctor             what this system is and what works on it; --save writes a report
   --crash-report       print the newest crash report, to send to the developer
   --no-check           skip the terminal check spektr runs before it starts
@@ -84,7 +85,7 @@ _OPTIONS = {
     "--bands": True, "--fps": True, "--eco": True, "--shuffle": True,
     "--cells": True, "--background": True, "--device": True,
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
-    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False, "--glow": False, "--crash-report": False,
+    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False, "--glow": False, "--glow-off": False, "--crash-report": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
     "--check-modes": False, "--doctor": False, "--save": False, "--no-check": False,
 }
@@ -97,7 +98,8 @@ def _glow() -> None:
 
     here = Path(__file__).resolve().parent / "shaders"
     print("A glow over the picture, drawn by the terminal on the GPU. spektr itself is unchanged.")
-    print("The easy way: settings (c), glow. spektr writes the line below for you, and takes it out.")
+    print("The easy way: settings (c), glow. spektr puts the line below in while it runs and takes")
+    print("it out when it quits. Set by hand, it stays: then every window of that profile glows.")
     print()
     print("Windows Terminal: settings.json, in a profile or in profiles.defaults:")
     print(f'  "experimental.pixelShaderPath": {json.dumps(str(here / "glow.hlsl"))}')
@@ -426,6 +428,11 @@ def main() -> None:
         return
     if "--version" in argv:
         print(f"spektr {__version__}")
+        return
+    if "--glow-off" in argv:
+        from . import glow
+
+        print(glow.cleanup() or "spektr had not turned the glow on; nothing to take out.")
         return
     if "--glow" in argv:
         _glow()

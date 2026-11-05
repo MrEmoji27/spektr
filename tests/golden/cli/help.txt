@@ -40,6 +40,7 @@ look it up
   --glyph-test         can this terminal draw the (o) modes?
   --glow               the glow shaders for Windows Terminal and Ghostty, and the
                        line that turns each one on
+  --glow-off           take out a glow spektr left in the terminal (after a crash)
   --doctor             what this system is and what works on it; --save writes a report
   --crash-report       print the newest crash report, to send to the developer
   --no-check           skip the terminal check spektr runs before it starts

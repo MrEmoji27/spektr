@@ -85,6 +85,7 @@ class Settings:
     barebones: bool = False
     banner_style: str = BANNER_STYLE_DEFAULT
     splash: bool = True
+    glow: bool = False          # the terminal's glow shader, held only while spektr runs
     lyric_line_backdrop: str = NOW_LINE_BACKDROP_DEFAULT
     lyric_line_font: str = LYRIC_LINE_FONT_DEFAULT
     lyrics_script: str = LYRICS_SCRIPT_DEFAULT
@@ -119,6 +120,7 @@ class Settings:
         self.lyrics_lookup = self.lyrics_lookup is True
         self.barebones = self.barebones is True
         self.splash = self.splash is not False
+        self.glow = self.glow is True
         if self.banner_style not in BANNER_STYLES:
             self.banner_style = BANNER_STYLE_DEFAULT
         if self.lyrics_script not in LYRICS_SCRIPTS:

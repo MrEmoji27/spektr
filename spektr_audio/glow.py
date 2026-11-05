@@ -246,3 +246,86 @@ def _switch_ghostty(on: bool, env: dict, config_dir: Path | None) -> str:
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
     return ("Glow on. Reload Ghostty's config (ctrl+shift+, or cmd+shift+,) to see it."
             if on else "Glow off. Reload Ghostty's config to see it go.")
+
+
+# ── While spektr runs ────────────────────────────────────────────────────────
+#
+# The shader is a setting of the terminal, not of spektr, so it outlives spektr: the first
+# version left a whole shell glowing after spektr quit. So spektr holds it only while it runs.
+# `session_on` adds it and writes a marker saying where; `cleanup` takes out exactly that and
+# deletes the marker. cleanup runs on a normal exit (atexit), when the console window is closed
+# (a console control handler on Windows), and at the next start in case spektr died before
+# either. A shader the user set by hand has no marker and is never touched.
+
+_ENV_KEYS = ("WT_SESSION", "WT_PROFILE_ID", "LOCALAPPDATA", "TERM_PROGRAM",
+             "GHOSTTY_RESOURCES_DIR", "XDG_CONFIG_HOME")
+_held: dict = {}
+
+
+def _marker(config_dir: Path | None = None) -> Path:
+    from . import config
+
+    return (config_dir or config.config_dir()) / "shaders" / "glow-on.json"
+
+
+def session_on(env: dict | None = None, config_dir: Path | None = None) -> str:
+    """Turn the glow on for as long as spektr runs."""
+    env = os.environ if env is None else env
+    said = switch(True, env, config_dir)
+    if state(env) == "on":
+        mark = _marker(config_dir)
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(json.dumps({k: env[k] for k in _ENV_KEYS if k in env}), encoding="utf-8")
+        _held["config_dir"] = config_dir
+        _hook_exit()
+    return said
+
+
+def cleanup(config_dir: Path | None = None) -> str | None:
+    """Take out the glow spektr put in, if it is still there. Returns what happened, or None."""
+    mark = _marker(config_dir if config_dir is not None else _held.get("config_dir"))
+    if not mark.exists():
+        return None
+    try:
+        env = json.loads(mark.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        env = {}
+    said = None
+    if isinstance(env, dict) and state(env) == "on":
+        said = switch(False, env, config_dir)
+    try:
+        mark.unlink()
+    except OSError:
+        pass
+    return said or "Glow off."
+
+
+_hooked = False
+_ctrl_handler = None
+
+
+def _hook_exit() -> None:
+    """Run cleanup however spektr ends: a normal exit, or its console window being closed."""
+    global _hooked, _ctrl_handler
+    if _hooked:
+        return
+    _hooked = True
+    import atexit
+
+    atexit.register(lambda: cleanup())
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            handler_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
+
+            def on_ctrl(event: int) -> bool:
+                if event in (2, 5, 6):          # close, log off, shut down: no atexit after these
+                    cleanup()
+                return False                    # let the next handler (and Python) carry on
+
+            _ctrl_handler = handler_type(on_ctrl)
+            ctypes.windll.kernel32.SetConsoleCtrlHandler(_ctrl_handler, True)
+        except Exception:  # noqa: BLE001
+            pass

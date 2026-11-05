@@ -122,7 +122,54 @@ def test_the_settings_panel_has_a_glow_row_that_flips_it(tmp_path, monkeypatch):
             panel.query_one("#rows").highlighted = i
             panel.action_step(1)
             seen["after"] = panel._value(panel._settings[i])
+            seen["file"] = json.loads(path.read_text(encoding="utf-8"))["profiles"]["list"][0]
 
     asyncio.run(run())
     assert (seen["before"], seen["after"]) == ("off", "on")
-    assert glow.WT_KEY in json.loads(path.read_text(encoding="utf-8"))["profiles"]["list"][0]
+    assert glow.WT_KEY in seen["file"], "in the terminal's settings while spektr runs"
+    after = json.loads(path.read_text(encoding="utf-8"))["profiles"]["list"][0]
+    assert glow.WT_KEY not in after, "and out of them once it quits"
+
+
+def test_the_glow_lasts_only_while_spektr_runs(tmp_path, monkeypatch):
+    """2026-11-05: the first version left the user's whole shell glowing after spektr quit."""
+    import asyncio
+
+    from spektr_audio import config
+    from spektr_audio.app import Spektr
+
+    env, path = _wt(tmp_path)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    (cfg / "config.json").write_text(json.dumps({"glow": True}), encoding="utf-8")
+    seen = {}
+
+    async def run() -> None:
+        app = Spektr(settings=config.load(cfg), config_dir=cfg)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.3)
+            seen["running"] = glow.state()
+
+    asyncio.run(run())
+    assert seen["running"] == "on", "wanted, so on while spektr runs"
+    assert glow.state() == "off", "and gone when it quits"
+
+
+def test_a_crash_leftover_is_taken_out_at_the_next_start(tmp_path):
+    env, path = _wt(tmp_path)
+    cfg = tmp_path / "cfg"
+    glow.session_on(env, cfg)
+    assert glow.state(env) == "on" and glow._marker(cfg).exists()
+    # spektr dies here; the next start (or spektr --glow-off) runs cleanup
+    assert glow.cleanup(cfg) == "Glow off."
+    assert glow.state(env) == "off" and not glow._marker(cfg).exists()
+
+
+def test_cleanup_never_touches_a_glow_set_by_hand(tmp_path):
+    env, path = _wt(tmp_path)
+    cfg = tmp_path / "cfg"
+    glow.switch(True, env, cfg)            # by hand: no marker
+    assert glow.cleanup(cfg) is None
+    assert glow.state(env) == "on"

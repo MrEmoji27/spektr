@@ -312,8 +312,9 @@ the folder spektr reads, and any file it skipped with the reason.
 
 The Android app lays a glow over the picture. A terminal can too, if it runs a shader: spektr
 ships one for **Windows Terminal** and one for **Ghostty**. Turn it on in settings (`c`), **glow**:
-spektr writes the line into the terminal's own settings (backed up first) and takes it out again.
-Windows Terminal shows it at once; Ghostty on its next config reload. To do it by hand,
+spektr puts the line into the terminal's own settings (backed up first) while it runs and takes
+it out when it quits, so your shell never glows. Windows Terminal shows it at once; Ghostty on its
+next config reload. If spektr crashes, the next start takes it out, or `spektr --glow-off` does. To do it by hand,
 `spektr --glow` prints where the shaders are and the one settings line that loads each:
 
 ```
@@ -427,6 +428,7 @@ spektr --list-themes    print theme names
 spektr --glyph-test     can this terminal draw the (o) subcell modes?
 spektr --glow           the glow shaders for Windows Terminal and Ghostty, and how to load them
 spektr --crash-report   print the newest crash report, to send to the developer
+spektr --glow-off       take out a glow spektr left in the terminal (only after a crash)
 spektr --cells quadrant draw the subcell modes as (q), block elements only
 spektr --background terminal
                         let the terminal's opacity show through the visualizer

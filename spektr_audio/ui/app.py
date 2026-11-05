@@ -338,6 +338,7 @@ class Spektr(App):
             self.set_timer(2.0, self._show_startup_notes)
         if self._last_crash is not None:
             self.set_timer(2.5, self._show_last_crash)
+        self.call_after_refresh(self._apply_glow_on_start)
         if getattr(self.settings, "_problem", None):
             self.set_timer(2.5, self._show_config_problem)
 
@@ -398,6 +399,11 @@ class Spektr(App):
                     severity="error")
 
     def on_unmount(self) -> None:
+        from .. import glow
+        try:
+            glow.cleanup(self._config_dir)
+        except Exception:  # noqa: BLE001
+            pass
         self._write_settings()
 
     def _save_settings(self) -> None:
@@ -1234,14 +1240,31 @@ class Spektr(App):
         if now == "other shader":
             self._glow_note_text = "This terminal already runs another shader; spektr leaves it alone."
             return
-        self._glow_note_text = glow.switch(now != "on", config_dir=self._config_dir)
+        want = now != "on"
+        self.settings.glow = want
+        self._save_settings()
+        if want:
+            self._glow_note_text = glow.session_on(config_dir=self._config_dir)
+        else:
+            self._glow_note_text = glow.cleanup(self._config_dir) or "Glow off."
         self._glow_said = glow.state()
+
+    def _apply_glow_on_start(self) -> None:
+        """Take out a glow a crashed spektr left behind, then put it back if it is wanted."""
+        from .. import glow
+        try:
+            glow.cleanup(self._config_dir)
+            if self.settings.glow and glow.state() == "off":
+                glow.session_on(config_dir=self._config_dir)
+        except Exception:  # noqa: BLE001 - the picture comes first; the glow is a nicety
+            pass
 
     def _glow_note(self) -> str:
         base = ("The Android app's glow, drawn by the terminal itself on the graphics chip, so it "
                 "costs spektr nothing: the bright colours blurred and laid over the picture. Works "
-                "in Windows Terminal (this profile) and Ghostty; left or right turns it on or off "
-                "in the terminal's own settings, which are backed up first. For dark themes.")
+                "in Windows Terminal (this profile) and Ghostty. Only while spektr runs: it goes "
+                "into the terminal's settings when spektr starts and comes out when it quits, so "
+                "your shell never glows. For dark themes.")
         said = getattr(self, "_glow_note_text", "")
         return f"{base}\n\n{said}" if said else base
 
