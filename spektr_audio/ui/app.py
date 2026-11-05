@@ -70,6 +70,16 @@ _KEY_HELP = {
 }
 
 
+#: The help panel's pages: (name, the section headings on it). Left and right turn them.
+HELP_PAGES = (
+    ("start here", ("start here", "worth trying", "when it goes wrong")),
+    ("keys", ("keys", "in a picker: v, t", "in the loadout: l", "in the settings panel: c")),
+    ("what things are", ("what these mean",)),
+    ("now", ("now",)),
+    ("files", ("files", "more")),
+)
+
+
 def _about_mode(m) -> str:
     """A mode's blurb as the pickers' box says it: a sentence, capitalised."""
     text = (m.blurb or "").strip()
@@ -1105,7 +1115,7 @@ class Spektr(App):
 
     def action_help(self) -> None:
         """Every key, and where the files are: generated, never written out."""
-        self._open_overlay(HelpPanel(self._help_sections()), lambda *a: None)
+        self._open_overlay(HelpPanel(self._help_sections(), pages=HELP_PAGES), lambda *a: None)
 
     def _help_sections(self) -> list[tuple[str, list[tuple[str, str]]]]:
         """The help panel's contents, split out so a test can parse them."""
@@ -1122,6 +1132,38 @@ class Spektr(App):
             rate += " (idling in the silence)"
 
         sections = [
+            ("start here", [
+                ("listen", "play music on this computer. spektr hears"),
+                ("", "what it plays, no microphone needed."),
+                ("m", "next mode. there are many; keep pressing."),
+                ("v", "all the modes in a list, previewed as you move."),
+                ("t", "themes: the colours. T flips to the next."),
+                ("c", "settings. every row says what it does."),
+                ("s", "shuffle: a new mode now and then, by itself."),
+                ("l", "loadout: keep only the modes you like."),
+                ("← →", "turn these pages: keys, what things are,"),
+                ("", "the state of things now, and where files live."),
+            ]),
+            ("worth trying", [
+                ("glow", "c, glow: the terminal lights the picture."),
+                ("", "Windows Terminal and Ghostty, while spektr runs."),
+                ("", "try Star Trails with it, best on an OLED."),
+                ("lyrics", "c, lyrics lookup on, then a lyric mode:"),
+                ("", "Lyric Line, Lyrics, Bootleg or TTY."),
+                ("motion", "c, motion glide: bars that swell and settle."),
+                ("eco", "auto by default: easier on a laptop battery."),
+                ("tips", "now and then a line scrolls past at the"),
+                ("", "bottom with an idea. c, tips turns it off."),
+            ]),
+            ("when it goes wrong", [
+                ("flat", "the picture does not move: d tries the next"),
+                ("", "audio source; spektr --diagnose shows them all."),
+                ("doctor", "spektr --doctor checks this terminal and"),
+                ("", "times your mode at your window's size."),
+                ("crash", "spektr --crash-report prints the last crash,"),
+                ("", "ready to send. the next start says so too."),
+                ("glow", "spektr --glow-off, if a crash left it on."),
+            ]),
             ("keys", [
                 (key_label(b.key), _KEY_HELP.get(b.action, b.description))
                 for b in self.BINDINGS

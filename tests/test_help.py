@@ -210,13 +210,18 @@ def test_pressing_h_shows_the_panel_without_eating_the_chrome():
 
             rows = app.query_one("#rows")
             assert rows.size.width > 0 and rows.size.height > 0, "the rows have no room"
-            painted = []
-            for strip in rows.render_lines(
-                Region(0, 0, rows.size.width, rows.size.height)
-            ):
-                painted.append("".join(seg.text for seg in strip))
-            screen_text = " ".join(painted)
-            assert "next mode" in screen_text, "the panel is mounted but paints nothing"
+
+            def painted_now() -> str:
+                return " ".join(
+                    "".join(seg.text for seg in strip)
+                    for strip in rows.render_lines(Region(0, 0, rows.size.width, rows.size.height)))
+
+            assert "next mode" in painted_now(), "the panel is mounted but paints nothing"
+            # The guide opens on "start here"; the keys are the next page.
+            await pilot.press("right")
+            await pilot.pause()
+            screen_text = painted_now()
+            assert "previous mode" in screen_text, "right did not turn to the keys page"
             # The two rows whose labels are brackets — the markup bug.
             assert "less sensitive" in screen_text, "the sensitivity rows are missing"
             assert "more sensitive" in screen_text, "the sensitivity rows are missing"
@@ -287,3 +292,12 @@ def test_the_help_reports_the_live_morph_and_motion(monkeypatch):
     _, panel = _panel(monkeypatch, morph="classic", motion="glide", eco="on")
     now = dict(dict(panel._sections)["now"])
     assert (now["morph"], now["motion"], now["eco"]) == ("classic", "glide", "on")
+
+
+def test_every_section_is_on_exactly_one_page(monkeypatch):
+    from spektr_audio.ui.app import HELP_PAGES
+
+    _, panel = _panel(monkeypatch)
+    placed = [h for _, heads in HELP_PAGES for h in heads]
+    assert sorted(placed) == sorted(h for h, _ in panel._sections), "a section no page shows, or one shown twice"
+    assert HELP_PAGES[0][0] == "start here", "the guide opens on what to try first"
