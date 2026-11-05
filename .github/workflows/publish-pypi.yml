@@ -47,13 +47,36 @@ jobs:
           python tests/test_app.py
           python tests/test_plugins.py
 
-  publish:
+  wheels:
+    # Wheels with the C writer built in (spektr_audio/render/_runs.c), one per platform and
+    # Python. 0.6.0 shipped only a pure-Python wheel, so every PyPI install ran the slower
+    # Python writer; the release builds had the fast one. The pure wheel stays as the fallback
+    # for anything without a wheel here.
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/cibuildwheel@v2.22.0
+        env:
+          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-*"
+          CIBW_SKIP: "*-win32 *_i686 *-musllinux_*"
+          CIBW_ARCHS_MACOS: "x86_64 arm64"
+          # The wheel must carry the writer, and the writer must load: a wheel without it is
+          # what this job exists to stop.
+          CIBW_TEST_COMMAND: >-
+            python -c "from spektr_audio.render import direct; assert direct._assemble, 'no C writer'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}
+          path: wheelhouse/*.whl
+
+  pure:
     needs: test
     runs-on: ubuntu-latest
-    environment: pypi
-    permissions:
-      id-token: write          # the only permission trusted publishing needs
-
     steps:
       - uses: actions/checkout@v4
 
@@ -61,7 +84,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build the wheel and the sdist
+      - name: Build the pure wheel and the sdist
         env:
           SPEKTR_PURE: "1"
         run: |
@@ -84,6 +107,25 @@ jobs:
           python -m venv /tmp/check
           /tmp/check/bin/python -m pip install --quiet dist/*.whl
           /tmp/check/bin/spektr --version
+          /tmp/check/bin/spektr-audio --version
           /tmp/check/bin/spektr --check-modes
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pure
+          path: dist/*
+
+  publish:
+    needs: [wheels, pure]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write          # the only permission trusted publishing needs
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - uses: pypa/gh-action-pypi-publish@release/v1

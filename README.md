@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-78-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-79-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-67-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -56,7 +56,7 @@ desk. See [spektr on Android](#spektr-on-android).
 
 > [!TIP]
 > **Linux or macOS, one line.** This installs spektr in `~/.local/bin` (the Linux
-> binary, or from PyPI on macOS, see [docs/macos.md](docs/macos.md) for what a Mac needs) and tells you if any audio library is missing:
+> binary, or from PyPI on macOS, see [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md) for what a Mac needs) and tells you if any audio library is missing:
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh
@@ -99,7 +99,7 @@ spektr
 
 The command is `spektr`; `spektr-audio` runs the same program, for when another tool has taken the short name. `pipx` and `uv tool` give spektr an environment of its own. Plain `pip` is fine too, with one rare catch: an unrelated logging package on PyPI is also called `spektr`, and if both are pip-installed into the same environment they overwrite each other's files. The chance of that is very low, and `pipx`, `uv tool` and the installers above avoid it entirely. To update later: `pipx upgrade spektr-audio`, `uv tool upgrade spektr-audio` or `pip install -U spektr-audio`.
 
-If pip says `from versions: none`, your Python is older than 3.10. If a school or work PC says `Access is denied` or deletes `spektr.exe`, it does not let you run downloaded programs. Both have a way round in [docs/debugging.md](docs/debugging.md#installing).
+If pip says `from versions: none`, your Python is older than 3.10. If a school or work PC says `Access is denied` or deletes `spektr.exe`, it does not let you run downloaded programs. Both have a way round in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#installing).
 
 > [!NOTE]
 > The package is `spektr-audio`, because `spektr` on PyPI belongs to an unrelated
@@ -361,7 +361,7 @@ themes for free.
 
 Manage them with `spektr plugins list`, `spektr plugins trust <name>` and
 `spektr plugins untrust <name>`. The full contract, including what a mode is given each
-frame and the mistakes that are easy to make: **[docs/plugins.md](docs/plugins.md)**.
+frame and the mistakes that are easy to make: **[docs/plugins.md](https://github.com/MrEmoji27/spektr/blob/main/docs/plugins.md)**.
 
 ## Keys
 
@@ -397,7 +397,7 @@ loadout are all remembered between runs.
 > those two strings, plus the song's length when your player reports it, so the right
 > recording is picked. Answers are kept in memory while spektr runs and are gone when it quits; nothing
 > about your songs is written to disk. If nothing appears, the reasons and
-> what to do about them are in [docs/debugging.md](docs/debugging.md#lyrics).
+> what to do about them are in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
 
 Changing mode fades one picture into the other rather than cutting. Within a family the
 outgoing picture keeps moving to the music while it changes shape. Between families the
@@ -405,7 +405,7 @@ change is slower and more deliberate.
 
 ## When something looks wrong
 
-Run `spektr --doctor`. It names what is wrong on your machine and how to fix it, and every problem links to its section of **[docs/debugging.md](docs/debugging.md)**, which also has a table from what you see to what it is.
+Run `spektr --doctor`. It names what is wrong on your machine and how to fix it, and every problem links to its section of **[docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md)**, which also has a table from what you see to what it is.
 
 ## Command line
 
@@ -463,14 +463,14 @@ which is what the Stereo, VU, Needle and Gonio modes read.
 |---|---|
 | **Windows** | WASAPI loopback through `soundcard`. Works out of the box. |
 | **Linux** | PulseAudio or PipeWire monitor through `soundcard`, or a monitor input. |
-| **macOS** | Needs a loopback device such as BlackHole or Soundflower. Untested on real hardware. Setup in [docs/macos.md](docs/macos.md). |
+| **macOS** | Needs a loopback device such as BlackHole or Soundflower. Untested on real hardware. Setup in [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md). |
 
 It taps whatever your system calls the default output and stays there. It will never pick
 your microphone on its own. If the picture is flat, run `spektr --diagnose`: it opens every
 candidate in turn and prints what it measured, which usually settles it.
 
 Why loopback needs `soundcard` rather than `sounddevice`, and how to read `--diagnose`:
-**[docs/audio-capture.md](docs/audio-capture.md)**.
+**[docs/audio-capture.md](https://github.com/MrEmoji27/spektr/blob/main/docs/audio-capture.md)**.
 
 ## spektr on Android
 
@@ -535,7 +535,7 @@ had fewer versions than the desktop app. `CHANGELOG.md` lists them separately, a
 shows that file under **what's new**.
 
 Build it yourself with `cd android && ./gradlew :app:assembleDebug`. Design notes:
-[docs/android-port.md](docs/android-port.md).
+[docs/android-port.md](https://github.com/MrEmoji27/spektr/blob/main/docs/android-port.md).
 
 </details>
 
@@ -547,10 +547,10 @@ seconds, so it looks the same at 15 fps and at 240. Modes return arrays of codep
 palette indices, never strings and never a Rich render.
 
 For what every part of the code does and why, file by file and function by function,
-see **[docs/code-notes](docs/code-notes/README.md)**.
+see **[docs/code-notes](https://github.com/MrEmoji27/spektr/blob/main/docs/code-notes/README.md)**.
 
 Why each of those, and what breaks without them:
-**[docs/how-it-works.md](docs/how-it-works.md)**.
+**[docs/how-it-works.md](https://github.com/MrEmoji27/spektr/blob/main/docs/how-it-works.md)**.
 
 ## Development
 
@@ -565,7 +565,7 @@ python tests/test_audit.py   # mutation, animation, reactivity, leaks
 when `tests/golden/modes.json` was recorded. A change meant to alter a picture regenerates
 that file with `python tests/golden.py --update` and says so in its commit message.
 
-What each gate covers and where it stands: **[docs/development.md](docs/development.md)**.
+What each gate covers and where it stands: **[docs/development.md](https://github.com/MrEmoji27/spektr/blob/main/docs/development.md)**.
 Building the Windows exe and installer:
 **[packaging/README.md](https://github.com/MrEmoji27/spektr/blob/main/packaging/README.md)**.
 
@@ -631,7 +631,7 @@ The Lyric Line fonts are FIGlet and TheDraw fonts as served by
 its own author: Glenn Chappell, Sam Hocevar, Leigh Purdie and Tim Maggio, Valerie Mates,
 Hanspeter Niederstrasser, Nick Bryant, Loic Cressot and others. Every font file keeps its
 credits; the full list is in
-[the font notes](docs/code-notes/spektr_audio/fonts/__init__.md#the-fonts-and-who-made-them).
+[the font notes](https://github.com/MrEmoji27/spektr/blob/main/docs/code-notes/spektr_audio/fonts/__init__.md#the-fonts-and-who-made-them).
 
 Assisted work, on the terms above:
 
