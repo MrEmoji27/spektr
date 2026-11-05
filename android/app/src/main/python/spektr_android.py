@@ -538,7 +538,7 @@ class Engine:
                 rows.append(Check("audio", "hears", "digital silence", INFO,
                                   "Audio arrives, all zeros: nothing is playing, or the player refuses capture."))
             else:
-                rows.append(Check("audio", "hears", f"sound, peak {20 * math.log10(peak):.0f} dB", OK))
+                rows.append(Check("audio", "hears", f"sound, peak {round(20 * math.log10(peak)) + 0:d} dB", OK))
         rows.append(Check("audio", "song titles", self._words.state, INFO))
         return [[c.area, c.name, str(c.value), c.status, c.advice] for c in rows]
 

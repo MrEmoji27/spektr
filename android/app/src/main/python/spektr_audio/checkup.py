@@ -166,7 +166,7 @@ def listen(seconds: float = 1.0) -> Check:
                      "Audio arrives, but it is all zeros: nothing is playing, or it plays on another "
                      "device. Play something and run the doctor again.")
     db = 20.0 * math.log10(peak)
-    return Check("audio", "hears", f"sound, peak {db:.0f} dB", OK)
+    return Check("audio", "hears", f"sound, peak {round(db) + 0:d} dB", OK)   # + 0: never "-0"
 
 
 def fonts() -> Check:
