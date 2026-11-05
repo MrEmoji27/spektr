@@ -267,6 +267,11 @@ def save(settings: Settings, config_dir: Path | None = None) -> None:
         now = _as_saved(settings)
         baseline = getattr(settings, "_baseline", None)
         on_disk = read_json(path)
+        if baseline is None and isinstance(on_disk, dict) and on_disk:
+            # These settings were made in code, not read from the file (a test, a bench, a tool
+            # that starts the app). They know nothing of what the user set, so they never write
+            # over a file that is there: that is how a benchmark wiped a real config, twice.
+            return
         if on_disk == UNREADABLE:
             keep_unreadable(path)
         if not isinstance(on_disk, dict) or baseline is None:

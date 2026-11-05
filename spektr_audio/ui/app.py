@@ -238,6 +238,7 @@ class Spektr(App):
         self._device = device
         self._allow_mic = allow_mic
         self._config_dir = config_dir
+        self._glow_said: str | None = None     # the terminal's glow, read when settings open
         self.settings = (settings or config.load(config_dir)).clamp()
         self._overlay = None
         self._shuffle_timer = None
@@ -1183,6 +1184,8 @@ class Spektr(App):
 
     def action_settings(self) -> None:
         """The live settings panel."""
+        self._glow_said = None
+        self._glow_note_text = ""
         rows, values = self._settings_rows(self.viz, self.settings)
         self._open_overlay(SettingsPanel(rows, values), self._save_settings)
 
@@ -1193,6 +1196,33 @@ class Spektr(App):
         self.viz._apply_eco()
         self._save_settings()
         return value
+
+    def _glow_state(self) -> str:
+        if self._glow_said is None:
+            from .. import glow
+            self._glow_said = glow.state()
+        return self._glow_said
+
+    def _step_glow(self, delta: int) -> None:
+        """Left or right flips it. The terminal's settings change, not spektr's."""
+        from .. import glow
+        now = self._glow_state()
+        if now == "not this terminal":
+            self._glow_note_text = "This terminal runs no shader. The glow needs Windows Terminal or Ghostty."
+            return
+        if now == "other shader":
+            self._glow_note_text = "This terminal already runs another shader; spektr leaves it alone."
+            return
+        self._glow_note_text = glow.switch(now != "on", config_dir=self._config_dir)
+        self._glow_said = glow.state()
+
+    def _glow_note(self) -> str:
+        base = ("The Android app's glow, drawn by the terminal itself on the graphics chip, so it "
+                "costs spektr nothing: the bright colours blurred and laid over the picture. Works "
+                "in Windows Terminal (this profile) and Ghostty; left or right turns it on or off "
+                "in the terminal's own settings, which are backed up first. For dark themes.")
+        said = getattr(self, "_glow_note_text", "")
+        return f"{base}\n\n{said}" if said else base
 
     def _settings_rows(self, viz, s) -> "tuple[list[Setting], dict]":
         """Build the panel's rows and the values they open on."""
@@ -1358,6 +1388,14 @@ class Spektr(App):
                 "Before it opens, spektr checks this terminal for things that break the "
                 "picture, like a code page or font without its characters, and tells you "
                 "how to fix them. spektr --doctor runs the full check.",
+            ),
+            Setting(
+                "glow",
+                "glow",
+                [],
+                live=self._glow_state,
+                step=self._step_glow,
+                note=self._glow_note,
             ),
             Setting(
                 "lyrics_lookup",

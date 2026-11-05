@@ -311,8 +311,10 @@ the folder spektr reads, and any file it skipped with the reason.
 ### Glow
 
 The Android app lays a glow over the picture. A terminal can too, if it runs a shader: spektr
-ships one for **Windows Terminal** and one for **Ghostty**. `spektr --glow` prints where they are
-and the one settings line that loads each:
+ships one for **Windows Terminal** and one for **Ghostty**. Turn it on in settings (`c`), **glow**:
+spektr writes the line into the terminal's own settings (backed up first) and takes it out again.
+Windows Terminal shows it at once; Ghostty on its next config reload. To do it by hand,
+`spektr --glow` prints where the shaders are and the one settings line that loads each:
 
 ```
 "experimental.pixelShaderPath": "C:\\...\\spektr_audio\\shaders\\glow.hlsl"   (Windows Terminal, in a profile)

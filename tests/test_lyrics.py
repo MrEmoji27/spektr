@@ -663,9 +663,13 @@ def test_the_setting_is_off_until_asked_for():
 
 
 def test_it_survives_a_save_and_a_load(_isolated_config_dir):
-    config.save(Settings(lyrics_lookup=True))
+    s = config.load()
+    s.lyrics_lookup = True
+    config.save(s)
     assert config.load().lyrics_lookup is True
-    config.save(Settings(lyrics_lookup=False))
+    s = config.load()
+    s.lyrics_lookup = False
+    config.save(s)
     assert config.load().lyrics_lookup is False
 
 

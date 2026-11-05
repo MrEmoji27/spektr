@@ -58,7 +58,9 @@ Plasma's, which moved by rounding (Swell: 10 cells of 2.4 million, one colour st
 **A glow on the desktop, too.** `spektr --glow` prints the paths of two glow shaders, one for
 Windows Terminal (`glow.hlsl`) and one for Ghostty (`glow.glsl`), and the settings line that loads
 each. The terminal draws the glow on the GPU, the same look as the tablet's: the bright colours
-blurred and screened over the picture.
+blurred and screened over the picture. Or switch it in settings (c), glow: spektr writes that line into the
+terminal's settings for the profile it runs in, backs the file up first, and never touches a
+shader that is not its own.
 
 **Android, fast.** The grid is drawn by the graphics chip now, one draw a frame from a glyph
 atlas, so the UI thread went from about half a core to a quarter. The analyser steps every 512

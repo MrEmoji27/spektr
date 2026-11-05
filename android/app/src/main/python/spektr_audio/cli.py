@@ -96,6 +96,7 @@ def _glow() -> None:
 
     here = Path(__file__).resolve().parent / "shaders"
     print("A glow over the picture, drawn by the terminal on the GPU. spektr itself is unchanged.")
+    print("The easy way: settings (c), glow. spektr writes the line below for you, and takes it out.")
     print()
     print("Windows Terminal: settings.json, in a profile or in profiles.defaults:")
     print(f'  "experimental.pixelShaderPath": {json.dumps(str(here / "glow.hlsl"))}')

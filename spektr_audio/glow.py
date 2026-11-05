@@ -1,0 +1,248 @@
+"""The glow, switched from spektr's settings: the terminal's own shader, turned on or off for you.
+
+spektr does not draw the glow. Windows Terminal and Ghostty run a pixel shader over everything they
+draw, and ``shaders/glow.hlsl`` / ``glow.glsl`` is that shader. This module writes the one line of
+the terminal's settings that loads it, and takes it out again.
+
+- The shader is copied into spektr's config folder first, and the terminal is pointed at the copy.
+  The package's own folder moves on an upgrade, and the .exe build unpacks to a new temp folder
+  every run, so a path into either would break.
+- Windows Terminal: the profile spektr runs in (``WT_PROFILE_ID``) gets
+  ``experimental.pixelShaderPath``. The terminal reloads its settings by itself, so the glow is on
+  at once. The settings file is JSON with comments allowed; it is read with comments stripped and
+  written back as plain JSON, so ``settings.json.spektr-backup`` is kept beside it first, once.
+- Ghostty: a ``# spektr glow`` line and the ``custom-shader = ...`` line under it, added to or
+  taken from its config file (Ghostty has whole-line comments only). Ghostty reads it on its next
+  config reload.
+- A shader that is not spektr's is never removed or replaced: that is someone's own choice.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+MARK = "# spektr glow"
+WT_KEY = "experimental.pixelShaderPath"
+BACKUP = ".spektr-backup"
+
+
+def terminal(env: dict | None = None) -> str | None:
+    """``"windows-terminal"``, ``"ghostty"``, or None for a terminal with no shader to switch."""
+    env = os.environ if env is None else env
+    if env.get("WT_SESSION"):
+        return "windows-terminal"
+    if env.get("TERM_PROGRAM", "").lower() == "ghostty" or env.get("GHOSTTY_RESOURCES_DIR"):
+        return "ghostty"
+    return None
+
+
+def _shader_source(kind: str) -> Path:
+    name = "glow.hlsl" if kind == "windows-terminal" else "glow.glsl"
+    return Path(__file__).resolve().parent / "shaders" / name
+
+
+def installed_shader(kind: str, config_dir: Path | None = None) -> Path:
+    """Copy the shader into spektr's config folder and return the copy: a path that stays put."""
+    from . import config
+
+    folder = (config_dir or config.config_dir()) / "shaders"
+    folder.mkdir(parents=True, exist_ok=True)
+    src = _shader_source(kind)
+    dst = folder / src.name
+    if not dst.exists() or dst.read_bytes() != src.read_bytes():
+        shutil.copyfile(src, dst)
+    return dst
+
+
+# ── Windows Terminal ─────────────────────────────────────────────────────────
+
+
+def wt_settings(env: dict | None = None) -> Path | None:
+    """The settings.json of the Windows Terminal spektr is most likely running in."""
+    env = os.environ if env is None else env
+    local = env.get("LOCALAPPDATA")
+    if not local:
+        return None
+    base = Path(local)
+    found = sorted((base / "Packages").glob("Microsoft.WindowsTerminal*/LocalState/settings.json"))
+    plain = base / "Microsoft" / "Windows Terminal" / "settings.json"
+    if plain.exists():
+        found.append(plain)
+    stable = [p for p in found if "Preview" not in str(p) and "Canary" not in str(p)]
+    return (stable or found or [None])[0]
+
+
+def _strip_jsonc(text: str) -> str:
+    """JSON with // and /* */ comments and trailing commas, as plain JSON. Strings are left alone."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        else:
+            out.append(c)
+            i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def _read_wt(path: Path) -> dict:
+    text = path.read_text(encoding="utf-8-sig")
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return json.loads(_strip_jsonc(text))
+
+
+def _write_wt(path: Path, data: dict) -> None:
+    backup = path.with_name(path.name + BACKUP)
+    if not backup.exists():
+        shutil.copyfile(path, backup)
+    tmp = path.with_name(path.name + ".spektr-tmp")
+    tmp.write_text(json.dumps(data, indent=4, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _wt_profile(data: dict, guid: str | None) -> dict | None:
+    profiles = data.get("profiles")
+    items = profiles.get("list") if isinstance(profiles, dict) else profiles
+    if not isinstance(items, list) or not guid:
+        return None
+    want = guid.strip("{}").lower()
+    for p in items:
+        if isinstance(p, dict) and str(p.get("guid", "")).strip("{}").lower() == want:
+            return p
+    return None
+
+
+def _is_ours(value) -> bool:
+    """spektr's shader: named glow.hlsl, and in a spektr folder or headed as spektr's."""
+    if not isinstance(value, str) or Path(value).name != "glow.hlsl":
+        return False
+    if "spektr" in value.lower():
+        return True
+    try:
+        return "spektr glow" in Path(value).read_text(encoding="utf-8", errors="replace")[:200]
+    except OSError:
+        return False
+
+
+# ── Ghostty ──────────────────────────────────────────────────────────────────
+
+
+def ghostty_config(env: dict | None = None) -> Path:
+    env = os.environ if env is None else env
+    if sys.platform == "darwin":
+        mac = Path.home() / "Library" / "Application Support" / "com.mitchellh.ghostty" / "config"
+        if mac.exists():
+            return mac
+    base = Path(env.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / "ghostty" / "config"
+
+
+# ── The switch ───────────────────────────────────────────────────────────────
+
+
+def state(env: dict | None = None) -> str:
+    """``"on"``, ``"off"``, ``"other shader"``, or ``"not this terminal"``."""
+    env = os.environ if env is None else env
+    kind = terminal(env)
+    try:
+        if kind == "windows-terminal":
+            path = wt_settings(env)
+            if path is None:
+                return "not this terminal"
+            data = _read_wt(path)
+            prof = _wt_profile(data, env.get("WT_PROFILE_ID"))
+            defaults = (data.get("profiles") or {}).get("defaults", {}) if isinstance(data.get("profiles"), dict) else {}
+            value = (prof or {}).get(WT_KEY, defaults.get(WT_KEY))
+            if not value:
+                return "off"
+            return "on" if _is_ours(value) else "other shader"
+        if kind == "ghostty":
+            path = ghostty_config(env)
+            text = path.read_text(encoding="utf-8") if path.exists() else ""
+            if MARK in text:
+                return "on"
+            return "other shader" if re.search(r"^\s*custom-shader\s*=", text, re.M) else "off"
+    except (OSError, ValueError):
+        return "off"
+    return "not this terminal"
+
+
+def switch(on: bool, env: dict | None = None, config_dir: Path | None = None) -> str:
+    """Turn the glow on or off in this terminal. Returns a sentence saying what happened."""
+    env = os.environ if env is None else env
+    kind = terminal(env)
+    try:
+        if kind == "windows-terminal":
+            return _switch_wt(on, env, config_dir)
+        if kind == "ghostty":
+            return _switch_ghostty(on, env, config_dir)
+    except (OSError, ValueError) as exc:
+        return f"Could not change the terminal's settings: {exc}"
+    return "This terminal runs no shader. The glow needs Windows Terminal or Ghostty."
+
+
+def _switch_wt(on: bool, env: dict, config_dir: Path | None) -> str:
+    path = wt_settings(env)
+    if path is None:
+        return "Windows Terminal's settings file was not found."
+    data = _read_wt(path)
+    prof = _wt_profile(data, env.get("WT_PROFILE_ID"))
+    where = "this profile"
+    if prof is None:
+        profiles = data.setdefault("profiles", {})
+        if not isinstance(profiles, dict):
+            return "Windows Terminal's profiles are laid out in a way spektr does not change."
+        prof = profiles.setdefault("defaults", {})
+        where = "every profile (this one is not in the settings file)"
+    current = prof.get(WT_KEY)
+    if current and not _is_ours(current):
+        return f"This profile already runs another shader ({current}); spektr leaves it alone."
+    if on:
+        prof[WT_KEY] = str(installed_shader("windows-terminal", config_dir))
+        _write_wt(path, data)
+        return f"Glow on for {where}. Windows Terminal picks it up by itself."
+    if current:
+        del prof[WT_KEY]
+        _write_wt(path, data)
+    return "Glow off."
+
+
+def _switch_ghostty(on: bool, env: dict, config_dir: Path | None) -> str:
+    path = ghostty_config(env)
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    lines, skip = [], False
+    for ln in text.splitlines():
+        if ln.strip() == MARK:
+            skip = True                      # the marker, and the shader line under it
+            continue
+        if skip:
+            skip = False
+            if re.match(r"\s*custom-shader\s*=", ln):
+                continue
+        lines.append(ln)
+    if on:
+        if any(re.match(r"\s*custom-shader\s*=", ln) for ln in lines):
+            return "Ghostty already runs another shader; spektr leaves it alone."
+        shader = installed_shader("ghostty", config_dir).as_posix()
+        lines += [MARK, f"custom-shader = {shader}"]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    return ("Glow on. Reload Ghostty's config (ctrl+shift+, or cmd+shift+,) to see it."
+            if on else "Glow off. Reload Ghostty's config to see it go.")

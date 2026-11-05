@@ -162,7 +162,7 @@ def test_every_choice_round_trips_through_the_file(tmp_path, panel):
         if r.key not in FIELDS:
             continue
         for choice in r.choices:
-            s = Settings()
+            s = config.load(config_dir=tmp_path)     # the app's path: read, change, write
             setattr(s, r.key, choice)
             config.save(s.clamp(), config_dir=tmp_path)
             back = getattr(config.load(config_dir=tmp_path), r.key)

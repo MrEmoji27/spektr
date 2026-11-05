@@ -233,7 +233,9 @@ def test_the_widget_toggles_live_and_the_setting_survives_a_restart(tmp_path):
     assert back.transparent_background is True
     reborn = AudioVisualizer(settings=back)
     assert reborn.palette.transparent is True, "a restart came back solid"
-    config.save(config.Settings(), config_dir=tmp_path)
+    again = config.load(config_dir=tmp_path)
+    again.transparent_background = False
+    config.save(again, config_dir=tmp_path)
     assert config.load(config_dir=tmp_path).transparent_background is False
 
 
