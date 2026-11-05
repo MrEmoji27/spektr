@@ -33,7 +33,7 @@ $State = @{ Step = '' }   # the step on screen, for Done to rewrite
 
 $oldEncoding = [Console]::OutputEncoding
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-$Live = -not [Console]::IsOutputRedirected
+$Live = (-not [Console]::IsOutputRedirected) -or [bool]$env:SPEKTR_ANIMATE
 $Color = $Live -and -not $env:NO_COLOR -and $Host.UI.SupportsVirtualTerminal
 $E = [char]27
 
@@ -43,6 +43,7 @@ $Dot = [string][char]0x00B7
 $Tick = [string][char]0x2713
 $Cross = [string][char]0x2717
 $Arrow = [string][char]0x25B8
+$Spin = @(0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827, 0x2807, 0x280F) | ForEach-Object { [string][char]$_ }
 
 # the spektr sunset: violet, magenta, orange, gold
 $Stops = @(@(123, 47, 247), @(241, 7, 163), @(255, 109, 0), @(255, 208, 0))
@@ -86,6 +87,21 @@ function Fail([string]$why, [string]$hint) {
 
 function Begin([string]$what) { $State.Step = $what; Step $what }
 
+# Wait for a .NET task with a spinner turning beside the step's name, instead of a frozen line.
+function Await($task, [string]$what, [double]$limit = 20) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $k = 0
+    while (-not $task.IsCompleted -and $clock.Elapsed.TotalSeconds -lt $limit) {
+        if ($Live) {
+            Say ("`r  " + (Paint $Spin[$k % $Spin.Count] (Blend (($k % 20) / 19.0))) + ' ' + $what.PadRight(24))
+        }
+        $k++
+        Start-Sleep -Milliseconds 60
+    }
+    if ($Live) { Say ("`r  " + (Paint $Arrow (Blend 0.66)) + ' ' + $what.PadRight(24)) }
+    return $task.IsCompleted -and -not $task.IsFaulted
+}
+
 # One frame of a spectrum, $width bars, moving with $t. Used for the intro
 # and for anything that makes you wait.
 function Spectrum([int]$width, [double]$t, [int]$lit) {
@@ -109,18 +125,36 @@ $Logo = @(
     ' ####  #      ###### #    #   #    #   # '
 )
 
-Say "`n"
-foreach ($row in $Logo) {
-    $line = New-Object Text.StringBuilder
-    [void]$line.Append('  ')
-    for ($i = 0; $i -lt $row.Length; $i++) {
-        if ($row[$i] -eq '#') {
-            [void]$line.Append((Paint $Full (Blend ($i / ($row.Length - 1)))))
-        } else {
-            [void]$line.Append(' ')
+# The logo, its columns lit up to $upto, the gradient shifted by $shift (a shimmer passing).
+function LogoFrame([int]$upto, [double]$shift) {
+    $frame = New-Object Text.StringBuilder
+    foreach ($row in $Logo) {
+        [void]$frame.Append('  ')
+        for ($i = 0; $i -lt $row.Length; $i++) {
+            if ($row[$i] -ne '#' -or $i -gt $upto) { [void]$frame.Append(' '); continue }
+            $u = $i / ($row.Length - 1)
+            $glint = [Math]::Max(0.0, 1.0 - [Math]::Abs($u - $shift) * 6.0)
+            $rgb = Blend $u
+            $rgb = @(0, 1, 2 | ForEach-Object { [int]($rgb[$_] + (255 - $rgb[$_]) * $glint * 0.8) })
+            [void]$frame.Append((Paint $Full $rgb))
         }
+        [void]$frame.Append("`n")
     }
-    Say ($line.ToString() + "`n")
+    return $frame.ToString()
+}
+
+Say "`n"
+$width = $Logo[0].Length
+if ($Color) {
+    # Sweep in from the left, then one bright glint runs across, then it settles.
+    $up = "$E[$($Logo.Count)A"
+    Say "$E[?25l"                              # no cursor flicker while it draws
+    for ($c = 0; $c -le $width; $c += 2) { Say (LogoFrame $c -1.0); Say $up; Start-Sleep -Milliseconds 12 }
+    for ($g = -0.2; $g -le 1.2; $g += 0.08) { Say (LogoFrame $width $g); Say $up; Start-Sleep -Milliseconds 16 }
+    Say (LogoFrame $width -1.0)
+    Say "$E[?25h"
+} else {
+    Say (LogoFrame $width -1.0)
 }
 Say ('  ' + (Dim 'a music visualiser for your terminal') + "`n`n")
 if ($Live) {
@@ -163,8 +197,12 @@ if ($source) {
     Begin 'Finding the release'
     if (-not $tag) {
         try {
-            $rel = Invoke-RestMethod "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'spektr-installer' }
-            $tag = $rel.tag_name
+            Add-Type -AssemblyName System.Net.Http
+            $api = New-Object Net.Http.HttpClient
+            $api.DefaultRequestHeaders.Add('User-Agent', 'spektr-installer')
+            $ask = $api.GetStringAsync("https://api.github.com/repos/$Repo/releases/latest")
+            if (Await $ask 'Finding the release' 15) { $tag = ($ask.Result | ConvertFrom-Json).tag_name }
+            $api.Dispose()
         } catch {
             $tag = $null   # rate-limited or offline: the download link below still works
         }
@@ -234,7 +272,13 @@ if ((Get-Item $tmp).Length -lt 1MB -or $head[0] -ne 0x4D -or $head[1] -ne 0x5A) 
 
 # -- 4. install ------------------------------------------------------------------
 
-Begin 'Installing'
+$before = $null
+if (Test-Path $Exe) {
+    # An update: say from what. The file's own version is instant; running it is not needed.
+    try { $before = (Get-Item $Exe).VersionInfo.ProductVersion } catch { $before = $null }
+    if (-not $before) { $before = 'an older build' }
+}
+Begin $(if ($before) { 'Updating' } else { 'Installing' })
 $running = Get-Process spektr -ErrorAction SilentlyContinue | Where-Object {
     try { $_.Path -eq $Exe } catch { $false }
 }
@@ -259,7 +303,7 @@ Start-Process cmd.exe -ArgumentList '/c', "timeout /t 1 >nul & rmdir /s /q `"$di
 Set-Content -Path (Join-Path $Dir 'uninstall.ps1') -Value $uninstall -Encoding UTF8
 Set-Content -Path (Join-Path $Dir 'spektr-uninstall.cmd') -Encoding ASCII -Value `
     '@powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1"'
-Done $Dir
+Done $(if ($before) { "from $before, in $Dir" } else { $Dir })
 
 # -- 5. PATH and the Start Menu ----------------------------------------------------
 
@@ -368,7 +412,17 @@ for ($i = 0; $i -lt $lines.Count; $i++) {
     Say ('  ' + (Paint ([string][char]0x2502) (Blend 0.1)) + '  ' + $lines[$i] + $pad + '  ' +
          (Paint ([string][char]0x2502) (Blend 0.9)) + "`n")
 }
-Say ('  ' + (Paint ([string][char]0x2570 + ($h * $wide) + [string][char]0x256F) (Blend 0.9)) + "`n`n")
+Say ('  ' + (Paint ([string][char]0x2570 + ($h * $wide) + [string][char]0x256F) (Blend 0.9)) + "`n")
+if ($Live) {
+    # a last second of the thing itself, as wide as the box, then it settles to one quiet line
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt 1.2) {
+        Say ("`r   " + (Spectrum $wide ($clock.Elapsed.TotalSeconds * 1.4) $wide))
+        Start-Sleep -Milliseconds 33
+    }
+    Say ("`r   " + (Spectrum $wide 0.0 0) + "`n")
+}
+Say "`n"
 
 try { [Console]::OutputEncoding = $oldEncoding } catch {}
 

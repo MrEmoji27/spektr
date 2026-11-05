@@ -38,6 +38,10 @@ player's song. And a lookup checks the song's length now: lrclib was asked by ti
 alone, so a composer's two songs of one name could come back as each other's words. Full screen hides the status and gesture
 bars, on by default.
 
+**A livelier installer.** The one-line Windows install draws its logo in a sweep with a glint
+running across it, turns a spinner while it asks GitHub for the release instead of sitting still,
+says "Updating from 0.6.0" when spektr is already there, and ends on a second of the spectrum.
+
 **A guide, and tips.** Help (h) is a guide in pages now, turned with the arrow keys: start here
 (the keys to know and the features worth trying), every key, what things are, the state of things
 now, and where the files live. And now and then a tip scrolls across the foot of the picture on an
