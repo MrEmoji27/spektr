@@ -51,7 +51,7 @@ def test_any_key_skips_the_splash_and_still_does_its_job(tmp_path):
             await pilot.pause(0.1)
             seen["leaving"] = app._splash.leaving_at is not None
             seen["moved"] = app.viz.mode_name != before
-            await pilot.pause(splash.FADE_S + 0.2)
+            await pilot.pause(splash.EXIT_S + 0.2)
             seen["gone"] = not app.splash_up
 
     asyncio.run(run())
