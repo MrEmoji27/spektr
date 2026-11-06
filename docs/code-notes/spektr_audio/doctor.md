@@ -108,3 +108,17 @@ so the check before every start stays instant (a test holds that). They take abo
 
 `checkup.engine_checks` is the part that needs neither terminal nor sound card. The Android app
 runs it through its bridge (`spektr_android.doctor`) and adds its own device rows.
+
+## `_wt_renderer` (2026-11-07)
+
+In Windows Terminal, reads its settings.json (`glow.wt_settings`, `glow._read_wt`, comments
+allowed) and warns on settings that cost spektr frames (`_WT_SLOW`): `rendering.graphicsAPI`
+"warp" or `rendering.software` (drawn on the processor), `forceFullRepaint` or
+`disablePartialInvalidation` (the whole window repainted each frame, so the direct writer's
+changed-cells-only output saves nothing), `experimental.useAtlasEngine` false (the old renderer).
+Global keys and `profiles.defaults` both, current and `experimental.` names. Not deep: it is one
+small file read, so the start-up check gives the tip too.
+
+Asked of Windows Terminal 2026-11-07 by a probe in a fresh window: `CSI 16 t` answers 20x10 px
+cells (exactly the 2:1 the modes assume), `CSI 14 t` the window in pixels, `?2048` (in-band resize)
+unsupported, `?2026` on, and its DA1 lists 4: sixel.

@@ -177,6 +177,9 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
                   "" if "utf" in loc.lower() else "The locale is not UTF-8, so characters print as junk. Fix: export LANG=en_US.UTF-8."))
     colour, status, advice = colour_support(env, term)
     add(Check("terminal", "colour", colour, status, advice))
+    renderer = _wt_renderer(env, system, term)
+    if renderer is not None:
+        add(renderer)
     if deep:
         glow = _glow(env, system, term)
         if glow is not None:
@@ -244,6 +247,50 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
         add(checkup.plugins())
         add(checkup.crashes())
     return checks
+
+
+#: Windows Terminal settings that slow spektr down, and what each one costs. Global since 1.19;
+#: older builds kept them under "experimental." and some put them in profiles.defaults.
+_WT_SLOW = (
+    (("rendering.graphicsAPI",), lambda v: str(v).lower() == "warp",
+     "draws on the processor (WARP), not the graphics chip"),
+    (("rendering.software", "experimental.rendering.software"), lambda v: v is True,
+     "draws on the processor, not the graphics chip"),
+    (("rendering.forceFullRepaint", "experimental.rendering.forceFullRepaint",
+      "rendering.disablePartialInvalidation"), lambda v: v is True,
+     "repaints the whole window every frame, so spektr's changed-cells-only writing saves nothing"),
+    (("experimental.useAtlasEngine",), lambda v: v is False,
+     "uses the old text renderer"),
+)
+
+
+def _wt_renderer(env: dict, system: str, term: str) -> Check | None:
+    """Windows Terminal renderer settings that cost spektr frames. Only asked of Windows Terminal."""
+    if system != "Windows" or not term.lower().startswith("windows terminal"):
+        return None
+    from . import glow
+    try:
+        path = glow.wt_settings(env)
+        data = glow._read_wt(path) if path is not None else None
+    except Exception:  # noqa: BLE001 — unreadable settings are not spektr's problem to report
+        return None
+    if not isinstance(data, dict):
+        return None
+    profiles = data.get("profiles")
+    defaults = profiles.get("defaults", {}) if isinstance(profiles, dict) else {}
+    found = []
+    for keys, slow, why in _WT_SLOW:
+        for key in keys:
+            for where in (data, defaults if isinstance(defaults, dict) else {}):
+                if key in where and slow(where[key]):
+                    found.append(f'"{key}": {str(where[key]).lower()} ({why})')
+    if not found:
+        return Check("terminal", "renderer", "graphics chip, partial repaints", OK)
+    return Check("terminal", "renderer", "slow settings", WARN,
+                 "Windows Terminal " + "; ".join(found) + ". Fix: remove "
+                 + ("that line" if len(found) == 1 else "those lines")
+                 + " from its settings.json (Settings, Open JSON file), or set Rendering back to "
+                 "the defaults in Settings, Rendering.")
 
 
 def _glow(env: dict, system: str, term: str) -> Check | None:

@@ -146,3 +146,32 @@ def test_every_problem_says_what_to_do_and_where_to_read_more():
         assert "Fix:" in c.advice, c.name
     text = doctor.report(checks)
     assert doctor.GUIDE in text and "#code-page" in text
+
+
+def _wt(tmp_path, text):
+    pkg = tmp_path / "Packages" / "Microsoft.WindowsTerminal_8wekyb3d8bbwe" / "LocalState"
+    pkg.mkdir(parents=True)
+    (pkg / "settings.json").write_text(text, encoding="utf-8")
+    return {"WT_SESSION": "1", "LOCALAPPDATA": str(tmp_path)}
+
+
+def test_windows_terminal_on_the_defaults_renders_fast(tmp_path):
+    env = _wt(tmp_path, '{"profiles": {"defaults": {}}}  // comments are fine')
+    got = _by_name(doctor.collect(env=env, system="Windows", audio=False, console={}))
+    assert got["renderer"].status == doctor.OK
+
+
+def test_windows_terminal_settings_that_cost_frames_are_named(tmp_path):
+    env = _wt(tmp_path, '{"rendering.graphicsAPI": "warp", '
+                        '"profiles": {"defaults": {"experimental.rendering.forceFullRepaint": true}}}')
+    got = _by_name(doctor.collect(env=env, system="Windows", audio=False, console={}))
+    r = got["renderer"]
+    assert r.status == doctor.WARN
+    assert "WARP" in r.advice and "forceFullRepaint" in r.advice and "settings.json" in r.advice
+
+
+def test_no_renderer_check_outside_windows_terminal(tmp_path):
+    env = _wt(tmp_path, '{"rendering.graphicsAPI": "warp"}')
+    env.pop("WT_SESSION")
+    got = _by_name(doctor.collect(env=env, system="Windows", audio=False, console={}))
+    assert "renderer" not in got
