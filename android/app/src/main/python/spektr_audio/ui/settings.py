@@ -64,7 +64,7 @@ class SettingsPanel(Widget):
     """Live settings, in the same docked-overlay shape as the pickers."""
 
     BINDINGS = [
-        Binding("escape,enter", "close", "Close", show=False),
+        Binding("escape,enter,c", "close", "Close", show=False),
         Binding("up", "move(-1)", "Up", show=False),
         Binding("down", "move(1)", "Down", show=False),
         Binding("left", "step(-1)", "Lower", show=False),
