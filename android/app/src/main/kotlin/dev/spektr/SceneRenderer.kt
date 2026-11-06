@@ -58,6 +58,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
     private var uParams = 0
     private var uRamp = 0
     private var uBg = 0
+    private var uDim = 0
 
     private val t0 = System.nanoTime()
     private var resW = 1f
@@ -91,6 +92,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
         uParams = GLES30.glGetUniformLocation(program, "uP")
         uRamp = GLES30.glGetUniformLocation(program, "uRamp")
         uBg = GLES30.glGetUniformLocation(program, "uBg")
+        uDim = GLES30.glGetUniformLocation(program, "uDim")
         rampTex = makeRampTexture()
         uploadRamp()
     }
@@ -121,6 +123,8 @@ class SceneRenderer : GLSurfaceView.Renderer {
         // two and show as judder on motion that has nothing to do with sound.
         GLES30.glUniform1f(uTime, (System.nanoTime() - t0) / 1_000_000_000f)
         GLES30.glUniform1fv(uParams, FrameBuf.SCENE_FLOATS, p, 0)
+        // The same start and stop fades the grid gets; scenes used to ignore them and cut.
+        GLES30.glUniform1f(uDim, CaptureController.brightness())
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rampTex)
         GLES30.glUniform1i(uRamp, 0)
@@ -251,6 +255,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
             uniform float uP[N_FLOATS];
             uniform sampler2D uRamp;
             uniform vec3 uBg;
+            uniform float uDim;
 
             // Named reads of the block Python packs. See spektr_android.SCENES.
             #define SCENE   int(uP[0])
@@ -486,7 +491,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
                 // where the eye is looking.
                 col *= 1.0 - 0.25 * pow(length(uv) * 0.5, 2.5);
                 col = col / (col + vec3(0.85)) * 1.6;
-                fragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(0.90)), 1.0);
+                fragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(0.90)) * uDim, 1.0);
             }
         """.trimIndent()
     }

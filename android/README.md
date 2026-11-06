@@ -30,7 +30,7 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 74 of the engine's 91 modes, and the theme
+dialog first. The mode picker offers 74 of the engine's 92 modes, and the theme
 picker contains all 55 themes. The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
 Tetris Wide, Band, JP Stack and JP LED Wall stay on the desktop.
@@ -243,7 +243,14 @@ version sections, is in [`CHANGELOG.md`](../CHANGELOG.md).
 
 Stop does not cut. `CaptureController.State.Stopping`: the first tap stops feeding audio to the
 engine (`EngineManager.push` drops it), so every mode falls to rest on silence the way it would in
-a quiet passage; `CaptureView` animates its brightness from 1 to `IDLE_DIM` (0.35, the home
-screen's) over `GRACE_MS` (2 s); then `MainActivity.finishStop` ends the service and the home screen
-takes over at the same brightness. Rendering and the lyric state stay on through it
-(`CaptureController.live`). A second tap, or the notification's stop, ends it at once.
+a quiet passage; the picture dims from 1 to `IDLE_DIM` (0.35, the home screen's) over `GRACE_MS`
+(2 s); then `MainActivity.finishStop` ends the service and the home screen takes over at the same
+brightness. Rendering and the lyric state stay on through it (`CaptureController.live`). A second
+tap ("stop now"), or the notification's stop, ends it at once.
+
+Brightness is `CaptureController.brightness()`, a smoothstep fade that is a function of the clock.
+Setting `state` aims it: up to 1 over `RISE_MS` on capture, down over `GRACE_MS` on stop, to
+`IDLE_DIM` over `SETTLE_MS` on idle. `GridRenderer` and `SceneRenderer` read it on the GL thread
+each frame (`uDim`); no Compose state moves, so nothing recomposes during a fade. There is one
+`GridView` for home and capture, in `SpektrScreen`, under a `Crossfade` of the controls: a view per
+screen meant a new GL surface at the end of every fade.

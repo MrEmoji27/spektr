@@ -44,7 +44,6 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
         val squeeze: Float,
         val glow: Float,        // blur radius in px; 0 is off
         val glowAlpha: Float,
-        val dim: Float,         // 1 is full brightness
     )
 
     @Volatile private var pending: Input? = null
@@ -54,6 +53,9 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
     fun submit(input: Input) {
         pending = input
     }
+
+    /** The frame the view shows now, so a redraw for a new palette keeps the picture current. */
+    val showing: FrameBuf? get() = pending?.frame
 
     private var viewW = 1
     private var viewH = 1
@@ -185,14 +187,17 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, viewW, viewH)
         GLES30.glDisable(GLES30.GL_BLEND)
-        picture(i, field, viewW.toFloat(), viewH.toFloat(), br, bgG, bb, i.dim)
+        // Brightness is read here, per drawn frame, not carried in with the frame: the start and
+        // stop fades are a function of the clock (CaptureController.brightness).
+        val dim = CaptureController.brightness()
+        picture(i, field, viewW.toFloat(), viewH.toFloat(), br, bgG, bb, dim)
 
         if (i.glow <= 0f) return
         // The same picture at a quarter of the size, blurred twice, screened on top.
         ensureGlow()
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, glowFbo[0])
         GLES30.glViewport(0, 0, glowW, glowH)
-        picture(i, field, glowW.toFloat(), glowH.toFloat(), 0f, 0f, 0f, i.dim, scaleX = glowW / viewW.toFloat(),
+        picture(i, field, glowW.toFloat(), glowH.toFloat(), 0f, 0f, 0f, dim, scaleX = glowW / viewW.toFloat(),
             scaleY = glowH / viewH.toFloat())
         val radius = i.glow / 4f
         blur(glowTex[0], glowFbo[1], radius, 0f)

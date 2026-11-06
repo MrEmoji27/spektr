@@ -1,9 +1,8 @@
 package dev.spektr
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -150,11 +149,19 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
     // Once per process: the app's own start screen, while Python loads and a moment after.
     var introDone by remember { mutableStateOf(false) }
     Surface(color = Color(palette?.bg ?: 0xFF000000.toInt()), modifier = Modifier.fillMaxSize()) {
+        // One picture for home and capture alike, outside the branch that swaps the controls. It was
+        // inside each screen, so start and stop tore the GL surface down and built a new one (a
+        // fresh context, the glyph atlas again, a black frame) right where the fade should land.
+        // Its brightness is CaptureController.brightness(): 0.35 at home, up on start, down on stop.
+        if (error == null && engine != null && palette != null) GridView(palette)
         when {
             error != null -> ErrorView(error)
             engine == null || palette == null -> if (introDone) LoadingView() else Unit
-            !capturing -> IdleView(engine, palette, onStartCapture)
-            else -> CaptureView(engine, palette, onStopCapture)
+            // The controls cross over in a moment instead of swapping in one frame; only the
+            // controls, the picture under them is the one GridView above and never moves.
+            else -> Crossfade(targetState = capturing, animationSpec = tween(300), label = "controls") { live ->
+                if (live) CaptureView(engine, palette, onStopCapture) else IdleView(engine, palette, onStartCapture)
+            }
         }
         if (!introDone && error == null) {
             StartScreen(
@@ -191,15 +198,12 @@ private fun ErrorView(message: String) {
 private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
     var sheet by remember { mutableStateOf(Sheet.None) }
 
-    // The mode draws here too, before any consent has been given.
+    // The mode draws behind this too (SpektrScreen's GridView), before any consent has been given.
     //
     // The engine renders whether or not audio is arriving — silence is just
     // quiet input — so the home screen can show the mode you are about to
     // pick instead of describing it by name. Dimmed, because it is a preview
     // behind the controls and not the thing itself.
-    Box(Modifier.fillMaxSize()) {
-        GridView(palette, dim = CaptureController.IDLE_DIM)
-    }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Text(
@@ -245,19 +249,13 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
 
 @Composable
 private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) {
-    // The grace stop dims the live picture to the home screen's level, which then takes over at
-    // that same brightness: one movement from playing to resting, no cut.
+    // The grace stop dims the picture (CaptureController.brightness) to the home screen's level,
+    // and the same view goes on at that brightness under the home controls: no cut.
     val stopping = CaptureController.state == CaptureController.State.Stopping
-    val dim by animateFloatAsState(
-        targetValue = if (stopping) CaptureController.IDLE_DIM else 1f,
-        animationSpec = tween(CaptureController.GRACE_MS.toInt(), easing = FastOutSlowInEasing),
-        label = "grace stop",
-    )
     var sheet by remember { mutableStateOf(Sheet.None) }
     var chrome by remember { mutableStateOf(true) }
 
     Box(Modifier.fillMaxSize()) {
-        GridView(palette, dim = dim)
         // A tap anywhere on the picture shows or hides the controls. No ripple
         // and no indication: the target is the whole visualiser, and a ripple
         // across it is a flash of grey over the thing being watched.
@@ -287,7 +285,8 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                         EngineManager.useSmooth(!EngineManager.smooth)
                     }
                 }
-                Chip("stop", palette, onClick = onStop)
+                // While it winds down, a second tap ends it now, and the label says so.
+                Chip(if (stopping) "stop now" else "stop", palette, onClick = onStop)
             }
         }
         // Always shown, chrome or not: without access a lyric mode can only say "no song".
@@ -1048,8 +1047,8 @@ private class GridPaints(
  * make_strips uses on desktop, reimplemented against the wire format.
  */
 @Composable
-fun GridView(palette: Palette, dim: Float = 1f) {
-    val fontFamily = FontFamily(Font(R.font.dejavu_sans))
+fun GridView(palette: Palette) {
+    val fontFamily = remember { FontFamily(Font(R.font.dejavu_sans)) }
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
 
@@ -1222,10 +1221,11 @@ fun GridView(palette: Palette, dim: Float = 1f) {
             val glowAlpha = if (glow == "strong") 0.9f else 0.6f
             val textPx = with(density) { cell.fontSizeSp.sp.toPx() }
             // Frames go from the render thread to the GL view directly (EngineManager.frameSink);
-            // composition only carries what the frame is drawn with: palette, cell, glow, dim.
+            // composition only carries what the frame is drawn with: palette, cell, glow. Brightness
+            // the renderer reads itself, each frame.
             val sink = remember { GridSink() }
             val make: (FrameBuf) -> GridRenderer.Input = { f ->
-                GridRenderer.Input(f, palette, cell.w, cell.h, textPx, cell.scaleX, glowPx, glowAlpha, dim)
+                GridRenderer.Input(f, palette, cell.w, cell.h, textPx, cell.scaleX, glowPx, glowAlpha)
             }
             SideEffect { sink.make = make }
             DisposableEffect(Unit) {
@@ -1260,9 +1260,11 @@ fun GridView(palette: Palette, dim: Float = 1f) {
                     }.also { sink.view = it }
                 },
                 update = { gl ->
-                    // The first frame, and redraws for a new palette or dim while the engine is
-                    // between frames; after that the sink delivers.
-                    gridRenderer.submit(make(frame))
+                    // The first frame, and redraws for a new palette or glow while the engine is
+                    // between frames; after that the sink delivers. Redraw what is on screen, not
+                    // `frame`: lastFrame only changes with the kind of frame, so it can be minutes
+                    // old, and drawing it flashed an old picture on every recomposition.
+                    gridRenderer.submit(make(gridRenderer.showing ?: frame))
                     gl.requestRender()
                 },
                 modifier = Modifier.fillMaxSize(),
@@ -1278,7 +1280,9 @@ fun GridView(palette: Palette, dim: Float = 1f) {
             val radius = with(density) { (if (glow == "strong") 14.dp else 7.dp).toPx() }
             val glowOn = glow != "off" && android.os.Build.VERSION.SDK_INT >= 31
             Canvas(
-                Modifier.fillMaxSize().alpha(dim).drawWithContent {
+                // Every frame recomposes this path (no frame sink here), so the brightness read in
+                // composition follows the start and stop fades.
+                Modifier.fillMaxSize().alpha(CaptureController.brightness()).drawWithContent {
                     if (!glowOn) {
                         drawContent()
                         return@drawWithContent
