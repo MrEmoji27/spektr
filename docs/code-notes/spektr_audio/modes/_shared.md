@@ -155,3 +155,14 @@ Map every dot's angle onto the band set, blended between neighbours.
 single table index into a pre-blended ramp costs one gather instead of the
 two gathers, a cosine and three multiplies the per-dot blend needed — worth
 it when this runs over 100k dots a frame.
+
+
+## `hit_post` and `POST_GROUPS` (2026-11-07)
+
+For families whose own code stays as it was (fields: Chladni's 0.6 motion is pinned by the
+user's 2026-11-04 call), the reaction is laid over the finished picture. Called by the widget
+(main and banner mini) and the Android bridge right after the mode; never for plugins. The kick's
+pop (light over 0.6 x its own last half second) lifts the colours by 0.25 (`hit_lift`), snares and
+hats turn up to 5% of the already-bright lit cells to the top colour, a change lifts by 0.4 for
+0.3 s. Works on copies: some modes hand back arrays they keep. `hit_cols`: a left-to-right
+spectrum's per-column hit light. `hit_lift`: the colour lift every family uses.

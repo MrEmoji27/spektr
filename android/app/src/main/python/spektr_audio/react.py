@@ -78,10 +78,13 @@ class Reaction:
             return bands, left, right, punch
         if hits.seq != self._seen_hit:
             self._seen_hit = hits.seq
-            self._punch_until = now + HIT_PUNCH_S
             groups = hits.last_groups
             if (hits.strength >= BIG_HIT and ("low" in groups or len(groups) >= 3)
                     and now - self._t >= BIG_HIT_GAP_S):
+                # The fast attack on the big hits only: on every hit (14 a second on dense acid)
+                # it was on most of the time, the springs rode the peaks, and every mode tuned on
+                # the old levels read hotter (Plasma lost its theme, the meters sat in the red).
+                self._punch_until = now + HIT_PUNCH_S
                 self.extra += 1
                 self._hit_strength = hits.strength
                 self._hit_newer = True
@@ -114,3 +117,40 @@ class Reaction:
             self._map = (which, np.asarray(HIT_GAIN)[which])
             self._key = key
         return self._map
+
+
+class Plain:
+    """The loudness without the hits: a spring on the bands as they came, for ``ctx.energy``.
+
+    The hits lift the bands toward the top, and modes tuned on ``ctx.energy`` (Plasma's
+    brightness, a launch rate) read that lift as extra loudness: on a dense acid track Plasma lost
+    its theme to orange. With react "hits" the energy comes from this spring instead; with "beat"
+    the caller keeps using its own, so "beat" is the old picture exactly."""
+
+    def __init__(self) -> None:
+        self.spring = None
+
+    def step(self, targets, dt: float, punch: dict, profile: dict) -> None:
+        from .motion import Spring
+
+        n = len(targets)
+        if self.spring is None or self.spring.x.shape[0] != n:
+            self.spring = Spring(n, **profile)
+        self.spring.step(targets, dt, **punch)
+
+    def retune(self, profile: dict) -> None:
+        if self.spring is not None:
+            self.spring.retune(**profile)
+
+    def energy(self, fallback: float) -> float:
+        return fallback if self.spring is None else float(self.spring.x.mean())
+
+    def bands_for(self, m, lifted, hits_on: bool):
+        """The bands a mode is handed: the plain ones for the families that react through
+        ``hit_post`` (their own code reads the bands as loudness, and the lift turned Plasma one
+        colour), the lifted ones for the rest."""
+        from .modes._shared import POST_GROUPS
+
+        if hits_on and self.spring is not None and getattr(m, "group", None) in POST_GROUPS                 and self.spring.x.shape == lifted.shape:
+            return self.spring.x
+        return lifted

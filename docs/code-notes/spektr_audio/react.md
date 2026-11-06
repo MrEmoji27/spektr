@@ -35,3 +35,18 @@ The lift is `gain x clip(env - 0.6 x avg)`, `avg` each band's light over `LIFT_A
 `gain x env`: at 14 hits a second the lights barely go dark, and the plain lift was a steady extra
 loudness. Each hit still pops. On the acid track it moved Bars' mean only 0.53 to 0.50 (the rest is
 the fast attack reaching true peaks), with frame-to-frame motion 0.056 to 0.059.
+
+
+## The fast attack on big hits only, and the plain spring (2026-11-07, fields family)
+
+- `HIT_PUNCH_S` now follows the big hits only (the ones that fire mode effects). On every hit,
+  14 a second on dense acid, it ran most of the time and the springs rode the peaks: Bars' mean
+  0.50 against 0.32 without hits. Now 0.445 and 0.37 on two passages, motion still 1.7-1.8x.
+- `Plain`: a second spring on the bands as they came, stepped only with react "hits". The widget
+  and the Android bridge take `ctx.energy` from it, so energy stays loudness, not loudness plus
+  lift. `bands_for` hands the `POST_GROUPS` families (fields) these plain bands too: their own code
+  reads the bands as loudness, and they react through `hit_post` instead. With "beat" both come
+  from the main spring as before.
+- Measuring trap: a script that builds two widgets one after another must reset its patched
+  clock first. The second widget's `_t0` was the first run's end, its `ctx.t` went negative, and
+  every mode animated on `ctx.t` (Plasma) looked different for no reason but run order.

@@ -372,6 +372,7 @@ _SHARED_NAMES = {
     "hit_band_of",
     "hit_cols",
     "hit_lift",
+    "hit_post",
     "polar_grid",
     "smooth_columns",
     "spread",

@@ -27,7 +27,7 @@ from ..config import (
     REACT_CHOICES,
     Settings,
 )
-from ..modes import Ctx
+from ..modes import Ctx, hit_post
 from ..motion import (
     GLIDE_BLEND_TAU,
     GLIDE_PUNCH_S,
@@ -40,7 +40,7 @@ from ..motion import (
 from ..palette import AUTO, RAMP_STEPS, Palette, all_themes, theme_from_textual
 from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
-from ..react import Reaction
+from ..react import Plain, Reaction
 from ..render import SPACE, direct, make_strips
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
@@ -115,6 +115,7 @@ class AudioVisualizer(Widget):
         self._punch_until = -1.0
         # What the modes' hit effects fire on, and the hits into the bars: react.py.
         self._reaction = Reaction()
+        self._plain = Plain()
 
         self._mode_state: dict[str, dict] = {}
         self._recent: list[str] = []
@@ -551,6 +552,11 @@ class AudioVisualizer(Widget):
         self.settings.gate = v
         return v
 
+    def _energy(self) -> float:
+        """The loudness for ``ctx.energy``: without the hits' lift when react is "hits"."""
+        own = float(self._spring.x.mean())
+        return self._plain.energy(own) if self.settings.react == "hits" else own
+
     def set_react(self, name: str) -> str:
         """What the picture reacts to, live: the settings panel's react row."""
         if name not in REACT_CHOICES:
@@ -568,6 +574,7 @@ class AudioVisualizer(Widget):
             self._motion = name
             for spring in (self._spring, self._stereo_l, self._stereo_r):
                 spring.retune(**PROFILES[name])
+            self._plain.retune(PROFILES[name])
             for blend in (self._band_blend, self._stereo_l_blend, self._stereo_r_blend):
                 blend.value = None
             self._strips = None
@@ -746,8 +753,11 @@ class AudioVisualizer(Widget):
         else:
             bands_t, bands_l_t, bands_r_t = frame.bands, frame.bands_l, frame.bands_r
 
+        hits_on = self.settings.react == "hits"
+        if hits_on:
+            self._plain.step(bands_t, dt, punch, PROFILES[self._motion])
         bands_t, bands_l_t, bands_r_t, punch = self._reaction.step(
-            frame, now, bands_t, bands_l_t, bands_r_t, punch, self.settings.react == "hits",
+            frame, now, bands_t, bands_l_t, bands_r_t, punch, hits_on,
             getattr(self.analyser, "_band_hz", None))
         self._spring.step(bands_t, dt, **punch)
         self._peaks.step(self._spring.x, dt)
@@ -894,7 +904,7 @@ class AudioVisualizer(Widget):
         ctx = Ctx(
             w=w,
             h=h,
-            bands=self._spring.x,
+            bands=self._plain.bands_for(m, self._spring.x, self.settings.react == "hits"),
             peaks=self._peaks.value,
             bands_l=self._stereo_l.x,
             bands_r=self._stereo_r.x,
@@ -903,7 +913,7 @@ class AudioVisualizer(Widget):
             frame=self._frame,
             t=time.monotonic() - self._t0,
             dt=dt,
-            energy=float(self._spring.x.mean()),
+            energy=self._energy(),
             silent=frame.silent,
             palette=self.palette,
             state=state,
@@ -933,7 +943,7 @@ class AudioVisualizer(Widget):
         self._warmer.claim(name)
         t0 = time.perf_counter()
         try:
-            out = m.fn(ctx)
+            out = hit_post(m, ctx, m.fn(ctx))
             if m.is_plugin:
                 out = validate(out, w, h)
             self.quarantine.record_success(m.name)
@@ -1087,11 +1097,12 @@ class AudioVisualizer(Widget):
         onsets = 1 if seq != self._mini_onset else 0
         self._mini_onset = seq
         ctx = Ctx(
-            w=w, h=h, bands=self._spring.x, peaks=self._peaks.value,
+            w=w, h=h, bands=self._plain.bands_for(m, self._spring.x, self.settings.react == "hits"),
+            peaks=self._peaks.value,
             bands_l=self._stereo_l.x, bands_r=self._stereo_r.x,
             wave=self._trace.value if self._trace.value is not None else frame.wave,
             stereo=frame.stereo, frame=self._frame, t=time.monotonic() - self._t0,
-            dt=getattr(self, "_dt", 1.0 / self._fps), energy=float(self._spring.x.mean()),
+            dt=getattr(self, "_dt", 1.0 / self._fps), energy=self._energy(),
             silent=frame.silent, palette=self.palette, state=self._mini_states["state"],
             bars=self.settings.bands, onset_seq=self._reaction.onset_seq(frame), onsets=onsets,
             onset_strength=self._reaction.onset_strength(frame), flux=self._reaction.flux(frame), tempo_bpm=frame.tempo_bpm,
@@ -1106,7 +1117,7 @@ class AudioVisualizer(Widget):
         )
         t0 = time.perf_counter()
         try:
-            out = m.fn(ctx)
+            out = hit_post(m, ctx, m.fn(ctx))
             if m.is_plugin:
                 out = validate(out, w, h)
             codes, cidx = out[0], out[1]

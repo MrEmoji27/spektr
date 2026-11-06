@@ -177,3 +177,44 @@ def hit_cols(ctx, n_cols: int) -> np.ndarray:
     if n_cols > k:
         per = np.convolve(np.pad(per, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
     return per.astype(np.float32)
+
+
+#: Families whose reaction to the hits is laid over the finished picture (``hit_post``), so the
+#: modes' own code, and their 0.6 motion, stay as they were (the Chladni lesson, 2026-11-04).
+POST_GROUPS = frozenset({"fields"})
+_BLANK = (32, 0x2800)
+
+
+def hit_post(m, ctx, out):
+    """The kick pumps the picture's colours, snares and hats glitter a sprinkle of its lit cells,
+    a change lifts it a moment. Only for ``POST_GROUPS`` and with a hit reading; works on copies,
+    as some modes hand back arrays they keep."""
+    if ctx.hits is None or getattr(m, "group", None) not in POST_GROUPS or getattr(m, "is_plugin", False):
+        return out
+    from ..palette import RAMP_STEPS
+    from ..render import noise
+
+    codes, cidx = out[0], out[1]
+    env = ctx.hit_env().astype(np.float64)
+    st = ctx.scratch("_post", lambda: {"change": -1e9, "avg": np.zeros(5)})
+    if ctx.changed():
+        st["change"] = ctx.t
+    # By the pop over each band's last half second, not its light: on dense music the light
+    # barely goes dark and the pump became a steady tint (Plasma lost its theme to orange).
+    st["avg"] += (env - st["avg"]) * (1.0 - np.exp(-max(ctx.dt, 0.0) / 0.5))
+    pop = np.clip(env - 0.6 * st["avg"], 0.0, 1.0)
+    flash = max(0.0, 1.0 - (ctx.t - st["change"]) / 0.3) * 0.4
+    lift = 0.25 * float(pop[0]) + flash
+    shine = float(max(pop[3], pop[4]))
+    if lift <= 0.004 and shine <= 0.05:
+        return out
+    lit = (codes != _BLANK[0]) & (codes != _BLANK[1])
+    cidx = cidx.copy()
+    hit_lift(cidx, lit, lift)
+    if shine > 0.05:
+        # A sprinkle of the already bright cells, not any lit cell: on a field where everything
+        # is lit, glitter anywhere reads as noise.
+        top = RAMP_STEPS - 1
+        glitter = lit & (cidx >= top // 2) & (noise(codes.shape, ctx.frame + 977) < 0.05 * shine)
+        cidx[glitter] = top
+    return (codes, cidx) + tuple(out[2:])

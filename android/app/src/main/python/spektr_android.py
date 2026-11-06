@@ -128,7 +128,7 @@ from spektr_audio.modes import scenes as _scenes
 #: while Kotlin says that view is up: the Canvas fallback needs the glyphs.
 GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
 from spektr_audio import lyrics as _lyrics
-from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered
+from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
 from spektr_audio.platform.nowplaying import Track
 from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
@@ -140,7 +140,7 @@ from spektr_audio.motion import (
     spread,
 )
 from spektr_audio.palette import BUILTIN, Palette
-from spektr_audio.react import Reaction
+from spektr_audio.react import Plain, Reaction
 
 WIRE_VERSION = 3
 
@@ -385,6 +385,7 @@ class Engine:
         self._last_accent_seq = 0
         # Every hit into the bars and the modes' effects, as on the desktop (spektr_audio/react.py).
         self._reaction = Reaction()
+        self._plain = Plain()
         self.react_hits = True
         self._glide_accent_seq = 0
         self._punch_until = 0.0
@@ -600,6 +601,7 @@ class Engine:
             self._motion = name
             for spring in (self._spring, self._stereo_l, self._stereo_r):
                 spring.retune(**PROFILES[name])
+            self._plain.retune(PROFILES[name])
             for blend in (self._band_blend, self._stereo_l_blend, self._stereo_r_blend):
                 blend.value = None
         return name
@@ -772,6 +774,8 @@ class Engine:
         else:
             bands_t, bands_l_t, bands_r_t = f.bands, f.bands_l, f.bands_r
 
+        if self.react_hits:
+            self._plain.step(bands_t, dt, punch, PROFILES[self._motion])
         bands_t, bands_l_t, bands_r_t, punch = self._reaction.step(
             f, now, bands_t, bands_l_t, bands_r_t, punch, self.react_hits,
             getattr(self._analyser, "_band_hz", None))
@@ -790,7 +794,8 @@ class Engine:
         accents = max(0, seq - self._last_accent_seq)
         self._last_accent_seq = seq
 
-        energy = float(self._spring.x.mean())
+        own = float(self._spring.x.mean())
+        energy = self._plain.energy(own) if self.react_hits else own
         self._stats_frames += 1
         self._stats_dt += dt
         self._stats_energy += energy
@@ -813,7 +818,8 @@ class Engine:
 
         ctx = Ctx(
             w=w, h=h,
-            bands=self._spring.x, peaks=self._peaks.value,
+            bands=self._plain.bands_for(mode, self._spring.x, self.react_hits),
+            peaks=self._peaks.value,
             bands_l=self._stereo_l.x, bands_r=self._stereo_r.x,
             wave=self._trace.value if self._trace.value is not None else f.wave,
             stereo=f.stereo,
@@ -850,7 +856,7 @@ class Engine:
                 return out_bytes
 
         m0 = time.thread_time()
-        out = mode.fn(ctx)
+        out = hit_post(mode, ctx, mode.fn(ctx))
         self._stats_mode += time.thread_time() - m0
         codes, cidx = out[0], out[1]
         bidx = out[2] if len(out) == 3 else None

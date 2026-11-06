@@ -58,10 +58,10 @@ def _vu_level(ctx: Ctx) -> np.ndarray:
     )
 
 
-#: With react "hits" the springs reach the true peaks (a 30 ms attack after each hit): on a loud
-#: 160 BPM acid track they read about 1.6x what the old springs did, and both meters sat pinned in
-#: the red. They were calibrated on the old springs, so with hits their reading is scaled back.
-HITS_SCALE = 0.65
+#: With react "hits" the bands carry each hit's lift, and the meters read the bands: on a loud
+#: 160 BPM acid track they sat pinned in the red. 0.65 was right while the fast attack ran on every
+#: hit; with it on the big hits only, 0.85 puts them where they were without hits.
+HITS_SCALE = 0.85
 
 
 def _meter_level(ctx: Ctx, env, jolt: float) -> np.ndarray:
