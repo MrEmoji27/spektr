@@ -163,3 +163,17 @@ def hit_lift(cidx: np.ndarray, lit: np.ndarray, lift) -> None:
     c = cidx.astype(np.float64)
     steps = np.rint(lift * c + lift * 0.25 * (top - c)).astype(np.int32)
     np.copyto(cidx, np.minimum(cidx + steps, top).astype(cidx.dtype), where=lit)
+
+
+def hit_cols(ctx, n_cols: int) -> np.ndarray:
+    """Each of ``n_cols`` columns of a left-to-right spectrum: its hit band's light, 0..1, softened
+    across a sixteenth of the width so neighbouring bands blend. Zeros without hits."""
+    if ctx.hits is None or n_cols <= 0:
+        return np.zeros(max(0, n_cols), dtype=np.float32)
+    env = ctx.hit_env()
+    n = 32
+    per = env[hit_band_of(n)][np.minimum((np.arange(n_cols) * n) // n_cols, n - 1)]
+    k = max(1, n_cols // 16)
+    if n_cols > k:
+        per = np.convolve(np.pad(per, k, mode="edge"), np.ones(2 * k + 1) / (2 * k + 1), "valid")
+    return per.astype(np.float32)

@@ -370,6 +370,7 @@ _SHARED_NAMES = {
     "contrast_ramp",
     "empty",
     "hit_band_of",
+    "hit_cols",
     "hit_lift",
     "polar_grid",
     "smooth_columns",

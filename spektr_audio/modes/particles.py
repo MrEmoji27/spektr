@@ -11,6 +11,8 @@ from . import (
     Ctx,
     band_columns,
     empty,
+    hit_band_of,
+    hit_cols,
     mode,
     spread,
 )
@@ -44,6 +46,9 @@ def scatter(ctx: Ctx):
     level = spread(ctx.display_bands(), dc)[None, :]
     fade = (0.5 + 0.5 * np.arange(dr) / max(1, dr - 1))[:, None]
     density = level * level * fade
+    if ctx.hits is not None:
+        # Where a hit lands the sparkle thickens.
+        density = np.minimum(density * (1.0 + 0.9 * hit_cols(ctx, dc))[None, :], 1.0)
     dots = noise((dr, dc), ctx.frame) < density
     codes = pack_braille(dots)
     return codes, ctx.ramp(cell_max(density))
@@ -55,6 +60,9 @@ def flame(ctx: Ctx):
     n = ctx.n_display
     band_of = np.minimum((np.arange(dc) * n) // dc, n - 1)
     lvl = ctx.display_bands(n)[band_of][None, :].astype(np.float32)
+    if ctx.hits is not None:
+        # A hit makes the flames in its band leap.
+        lvl = np.minimum(lvl + 0.22 * hit_cols(ctx, dc)[None, :], 1.0)
 
     maxlvl = float(lvl.max())
     top = int(math.ceil((dr - 1) * (1.0 - maxlvl)))
@@ -107,6 +115,10 @@ def pulse(ctx: Ctx):
     lut, _ = _angular_lut(ctx, turn[:1, :1], n, spin)
     r_lut = max_r * (0.1 + 0.9 * lut * lut)
     halo_lut = lut * np.float32(0.4)
+    if ctx.hits is not None:
+        env = ctx.hit_env()
+        r_lut = r_lut * np.float32(1.0 + 0.15 * float(env[0]))
+        halo_lut = halo_lut * np.float32(1.0 + 1.2 * float(max(env[3], env[4])))
 
     # Nothing past the blob's widest radius and its halo (hv is 0 four dots out) can light, so
     # the blob is worked out in that radius's bounding box only. Exact: outside it every value
@@ -195,6 +207,8 @@ def arcs(ctx: Ctx):
     dist, turn, max_r = _polar(ctx)
     n = int(min(12, max(4, ctx.n_display // 2)))
     lv = ctx.display_bands(n).astype(np.float32)
+    if ctx.hits is not None:
+        lv = np.minimum(lv + np.float32(0.25) * ctx.hit_env()[hit_band_of(n)], np.float32(1.0))
 
     st = ctx.scratch("arcs_peak", lambda: np.zeros(n, dtype=np.float32))
     if st.shape[0] != n:
@@ -291,6 +305,13 @@ def bubbles(ctx: Ctx):
 
     lows = ctx.range(0.0, 0.18)
     st["acc"] += lows * lows * 90.0 * ctx.dt
+    for band, strength in ctx.fresh_hits():
+        if band == 0:
+            st["acc"] += 2.0 + 3.0 * strength
+        elif band >= 3:
+            up = np.flatnonzero((st["y"] >= 0.0) & (st["pop"] <= 0.0))
+            if up.size:
+                st["pop"][up[np.argsort(st["y"][up])[:2]]] = 0.16
     want = int(st["acc"])
     if want:
         st["acc"] -= want
@@ -368,7 +389,8 @@ def _radial(ctx: Ctx, octant: bool):
         geo = build()
         ctx.state[(key, ctx.w, ctx.h)] = geo
 
-    span_lut = (max_r - inner) * lut * np.float32(1.0 + 0.12 * ctx.pulse)
+    span_lut = (max_r - inner) * lut * np.float32(1.0 + 0.12 * ctx.pulse
+                                                  + 0.15 * float(ctx.hit_env()[0]))
 
     # Nothing past the longest spoke (or the inner ring) lights: work in that radius's box.
     rim = ctx.scratch("radial_span", lambda: (dist.min(axis=1), dist.min(axis=0)))
@@ -452,7 +474,8 @@ def _sonar(ctx: Ctx, octant: bool):
     )
 
     sweep = frac(ctx.t * 0.15)
-    decay = float(np.exp(-max(ctx.dt, 0.0) / (0.9 + 0.5 * ctx.pulse)))
+    # A kick makes the echoes linger.
+    decay = float(np.exp(-max(ctx.dt, 0.0) / (0.9 + 0.5 * ctx.pulse + 0.6 * float(ctx.hit_env()[0]))))
     buf *= decay
 
     # The beam is a thin wedge: only dots whose angle is near the sweep can be in it. Dots are
@@ -550,7 +573,9 @@ def orbit(ctx: Ctx):
     r = semi_latus / (1.0 + e * np.cos(st["f"]))
     rate = (np.sqrt(np.maximum(semi_latus, 1e-6)) * grav) / np.maximum(r * r, 1e-6)
     st["f"] = (st["f"] + rate * ctx.dt) % (2 * math.pi)
-    st["w"] = (st["w"] + st["prec"] * (0.35 + ctx.energy * 1.6) * ctx.dt) % (2 * math.pi)
+    # A bassline whirls the orbits on.
+    st["w"] = (st["w"] + st["prec"] * (0.35 + ctx.energy * 1.6 + 1.5 * float(ctx.hit_env()[1]))
+               * ctx.dt) % (2 * math.pi)
 
     r = semi_latus / (1.0 + e * np.cos(st["f"]))
     ang = st["f"] + st["w"]
@@ -816,6 +841,11 @@ def dune(ctx: Ctx):
     rng = st["rng"]
 
     h += lv * lv * 0.55 * ctx.dt
+    if ctx.hits is not None:
+        # Each hit throws a handful of sand onto its band's piles: busy bands pile up and slide.
+        which = hit_band_of(n)
+        for band, strength in ctx.fresh_hits():
+            h[which == band] += 0.05 * (0.5 + strength)
     np.clip(h, 0.0, 1.3, out=h)
 
     spill = h > 1.0

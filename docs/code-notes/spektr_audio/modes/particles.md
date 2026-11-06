@@ -1169,3 +1169,16 @@ almost always wrong).
 - **Arcs**: the angular scale is 0.55..1, so the angle is looked up only where the rings give
   more than 0.06. 4.8 -> 3.3 ms.
 All bit-identical to before (goldens unchanged).
+
+
+## The particles family on the hits (2026-11-07)
+
+`hit_cols` (`_shared`) gives a left-to-right spectrum each column's hit light, softened over a
+sixteenth of the width. Scatter: sparkle density x (1 + 0.9 x it). Flame: the level + 0.22 x it,
+so the flames in a hit's band leap. Dune: each fresh hit adds 0.05 x (0.5 + strength) to its band's
+piles, so busy bands pile up and slide. Pulse: the blob x (1 + 0.15 x kick), its halo x (1 + 1.2 x
+snare/hat). Arcs: a hit pushes its band's ring by 0.25 x its light. Bubbles: a kick blows 2-5
+new bubbles, a snare or hat pops the two highest early. Radial: the span x (1 + 0.15 x kick).
+Sonar: a kick lengthens the echoes' fade by up to 0.6 s. Orbit: a bassline whirls the orbits
+(+1.5 x its light on the precession). Fireworks and Murmuration launch and scatter on
+`ctx.onsets`, which now carries the big hits. All add zero without hits: the goldens stand.

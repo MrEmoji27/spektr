@@ -115,6 +115,12 @@ brighter on snares and hats. ECG writes each big hit into its scrolling trace as
 way a heart monitor shows each beat. Strings are plucked by their own band: the kick plucks the low
 strings, the hats the high ones.
 
+**The particle modes play every hit.** Scatter thickens and Flame leaps where a hit lands; Dune's
+sand piles up in the busy bands and slides. Pulse swells on the kick and its halo sparkles on the
+hats; Arcs pushes each band's ring out on its hit; Bubbles blows a burst on the kick and pops the
+highest on a hat. Radial swells on the kick, Sonar's echoes linger after one, and a bassline whirls
+Orbit. Fireworks and Murmuration launch and scatter on every big hit.
+
 **Gonio Beat (desktop).** Gonio's phase scope, hit by every hit the new detector hears, each
 band its own way: a kick sends a shockwave to the rim and throws the trace out, a bass note a
 dashed ring that goes half as far, a mid (a 303's bite, a clap) an arc thrown where the sound sits,
