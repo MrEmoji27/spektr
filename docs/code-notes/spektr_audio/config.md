@@ -381,3 +381,8 @@ app always loads. Before, such a save wrote every field, defaults included, over
 `tests/render_cost.py` and scratch scripts that start the app outside pytest (where conftest's
 isolation does not reach) wiped a real config on 2026-11-05, as tests did on 2026-09-20. A fresh
 install (no file, or an empty one) still gets a whole file.
+
+## `react` (2026-11-07)
+
+`REACT_CHOICES` ("hits", "beat"), default "hits": what the picture reacts to (react.py). Junk
+falls back to the default. `--react` sets it; settings, "react to".

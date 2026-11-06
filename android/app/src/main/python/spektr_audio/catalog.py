@@ -17,6 +17,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Strings', 'scope', 'plucked strings, bowed by their own band', False, 'scope'),
     ('Helix', 'stereo', 'two strands rotating around a shared axis, split by true L/R phase', False, 'scope'),
     ('Gonio', 'stereo', 'stereo phase scope with phosphor trail', False, 'scope'),
+    ('Gonio Beat', 'stereo', 'the phase scope on every hit: kicks boom, basslines ring, mids arc, hats spark', False, 'gonio_beat'),
     ('Scatter', 'particles', "density sparkle, thicker where it's loud", False, 'particles'),
     ('Flame', 'particles', 'fire, licking upward from each band', False, 'particles'),
     ('Pulse', 'particles', 'a radial blob with shockwaves thrown off the beat', False, 'particles'),

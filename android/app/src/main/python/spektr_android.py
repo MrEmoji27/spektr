@@ -140,6 +140,7 @@ from spektr_audio.motion import (
     spread,
 )
 from spektr_audio.palette import BUILTIN, Palette
+from spektr_audio.react import Reaction
 
 WIRE_VERSION = 3
 
@@ -382,6 +383,9 @@ class Engine:
         self._last_seq = -1
         self._last_onset_seq = 0
         self._last_accent_seq = 0
+        # Every hit into the bars and the modes' effects, as on the desktop (spektr_audio/react.py).
+        self._reaction = Reaction()
+        self.react_hits = True
         self._glide_accent_seq = 0
         self._punch_until = 0.0
 
@@ -768,6 +772,9 @@ class Engine:
         else:
             bands_t, bands_l_t, bands_r_t = f.bands, f.bands_l, f.bands_r
 
+        bands_t, bands_l_t, bands_r_t, punch = self._reaction.step(
+            f, now, bands_t, bands_l_t, bands_r_t, punch, self.react_hits,
+            getattr(self._analyser, "_band_hz", None))
         self._spring.step(bands_t, dt, **punch)
         self._peaks.step(self._spring.x, dt)
         self._stereo_l.step(bands_l_t, dt, **punch)
@@ -778,9 +785,10 @@ class Engine:
 
         onsets = max(0, f.onset_seq - self._last_onset_seq)
         self._last_onset_seq = f.onset_seq
-        # Modes hear accents, as on the desktop; the GLES scenes keep the raw onsets.
-        accents = max(0, f.accent_seq - self._last_accent_seq)
-        self._last_accent_seq = f.accent_seq
+        # Modes hear accents and big hits, as on the desktop; the GLES scenes keep the raw onsets.
+        seq = self._reaction.onset_seq(f)
+        accents = max(0, seq - self._last_accent_seq)
+        self._last_accent_seq = seq
 
         energy = float(self._spring.x.mean())
         self._stats_frames += 1
@@ -815,9 +823,10 @@ class Engine:
             energy=energy, silent=f.silent,
             palette=self._palette, state=self._state,
             bars=self._bars_wanted,
-            onset_seq=f.accent_seq, onsets=accents,
-            onset_strength=f.accent_strength,
-            flux=f.flux, tempo_bpm=f.tempo_bpm, beat_phase=f.beat_phase,
+            onset_seq=self._reaction.onset_seq(f), onsets=accents,
+            onset_strength=self._reaction.onset_strength(f),
+            flux=self._reaction.flux(f), tempo_bpm=f.tempo_bpm, beat_phase=f.beat_phase,
+            hits=getattr(f, "hits", None) if self.react_hits else None,
             drums=f.drums, chroma=f.chroma,
             bar_phase=f.bar_phase, beat_in_bar=f.beat_in_bar, bar_confidence=f.bar_confidence,
             key=f.key, key_confidence=f.key_confidence, key_uncertain=f.key_uncertain,

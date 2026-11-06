@@ -46,6 +46,7 @@ Start here if you do not want to read the whole thing.
 | Lyrics never show anything, or say one thing when another is wrong | the lookup setting, the song title, or no match | [Lyrics](#lyrics) |
 | spektr will not install, or will not start at all | the PC, the network, or the Python | [Installing](#installing) |
 | "settings file could not be read", your settings are back to defaults | the file has a typo in it | [Settings file](#settings-file) |
+| Dense music (acid, drum and bass) and the picture does not react, or reacts too much | the hits | [Hits](#hits) |
 
 ## Terminal
 
@@ -706,6 +707,17 @@ worked, because it was pasted, not run from a file.
 **Fix.** Run `spektr-uninstall` (it is a `.cmd`, which Windows allows), not
 `uninstall.ps1`.
 
+## Hits
+
+Settings (`c`), **react to**: hits (the default) reacts to every hit in five bands, low to
+air; beat reacts only to the big ones, as before 0.7.0. If the picture looks busier than you like
+on a song, try beat; if a dense song looks dead, check it is on hits. Gonio Beat shows what the
+detector hears: hits a second in the corner, a meter of the five bands along the bottom, a ring
+for each kick, a dashed ring for a bass note, a spark for each hat.
+
+What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
+in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
+scores the detector on tracks where every hit is known.
 ## Glow
 
 Settings (`c`), glow, needs a terminal that runs a pixel shader: Windows Terminal on Windows,

@@ -851,3 +851,18 @@ picture. A settled banner is just a rectangle: `_skip(region)` turns `app.banner
 a mask of the direct region and `_paint` passes it to `Screen.frame`. `note_textual_paint(update)`
 forgets only the spans a partial Textual update painted (see `render/direct.md`, "Going round a
 banner").
+
+## Nothing is built under the splash (2026-11-06)
+
+`_tick` returns after stepping the springs while `app.splash_covers` (the splash up and not yet
+leaving): the splash draws from `_spring.x`, the picture underneath cannot be seen. It built a
+whole mode frame a tick for the second the splash is up. `_under_splash()` wraps the lookup,
+because a bare widget in tests has no app and `self.app` raises.
+
+## React (2026-11-07)
+
+`_tick` calls `self._reaction.step` (spektr_audio/react.py) just before the springs, with the
+`react` setting and `Analyser._band_hz`. Both `Ctx` builds take `onset_seq`, `onset_strength`
+and `flux` from the reaction, and `onsets` is differenced from `_reaction.seq`, not
+`frame.accent_seq`. With react "beat" that is the accents, as before. `ctx.hits` carries the
+frame's hit reading.

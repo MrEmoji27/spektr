@@ -173,3 +173,4 @@ but stdout. See `shaders.md`.
 Every Lyric Line font: pixel, the built-in ones by key and name, plain; then the user's folder
 (`fonts.user_dir()`), the fonts found in it and every file skipped with its reason. Calls
 `fonts.load_user_fonts()` itself. See `fonts/__init__.md`, "Your own fonts".
+

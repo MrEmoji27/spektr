@@ -41,7 +41,86 @@ bars, on by default.
 **Android: stop winds down.** Tapping stop no longer cuts the picture: the sound stops feeding the
 modes, so the bars fall and everything settles the way it does in a silence, while the picture dims
 over two seconds to the home screen's brightness, and the home screen takes over from there. Tap
-stop again to end it at once.
+stop again ("stop now" while it winds down) to end it at once. The first cut of this was jerky,
+and for three reasons: every step of the dim rebuilt the screen and redrew a frame seconds old,
+so the picture flickered back and forth; the home screen built a new picture view of its own,
+with a black frame where the fade should land; and the 3D scenes never dimmed at all. Now there
+is one picture view for home and capture, its brightness is read from the clock on the graphics
+thread every frame, scenes dim too, starting capture brings the picture up in half a second
+instead of a jump, and the controls cross over instead of swapping.
+
+**Desktop: the startup screen plays, smooth, and longer.** Opening the audio devices holds the
+app for about 0.4 s right after the first frame (it has to happen on that thread, see capture.md).
+The logo's sweep took 0.45 s on the wall clock, so it was over before the second frame: a still
+screen, then the name jumped in whole. Now the first frame is the whole name in the quiet colour,
+on screen through that stall, and the sweep starts when the devices are open. It eases in and out
+over 0.7 s with a short afterglow behind its head; the meter under the name grows with it and the
+tagline comes up. Then one glint runs across the name, the installer's, and the screen cuts to
+the picture, which has been drawing under it for the last frames. Each beat lifts the letters a
+little all the way through. About 1.8 s in all, 2.5 s at most, any key skips it. Measured in a
+real Windows Terminal: 60 frames a second through the whole animation, about 1.5 ms a frame. It
+used to fade out, but Textual fades toward the flat background, not the picture, so it went to an
+empty screen and the picture popped in. Nothing under it builds a picture while it covers the
+screen, and the glow is switched on after it is gone.
+
+**The doctor checks Windows Terminal's renderer.** If its settings draw on the processor (WARP,
+software) or repaint the whole window every frame (force full repaint, partial invalidation off),
+spektr's frames cost far more, and the doctor names the line and how to undo it.
+
+**Desktop: c closes settings too.** The key that opens the panel closes it, as Esc and Enter do.
+
+**Every hit, on every mode.** The picture used to react to the beat. On dense, fast music, acid
+above all, that was a fraction of what was going on: on a 160 BPM acid track the modes' effects
+fired 1.3 times a second, under half the beats, and the bars sat as a still wall. There were three
+reasons. The onset detector read the bars' own spectrum, made from windows of 85 and 170 ms, longer
+than a sixteenth at 128 BPM (117 ms). It had one threshold for the whole sound, set by the loudest
+recent hit, so a 303 note never crossed it next to a kick. And a slide or a filter sweep makes
+nothing louder, so it heard nothing at all.
+
+Now a second detector, the hits, listens on a 21 ms window in five bands: low (kick), bass, mid
+(the 303's bite, claps), high (snare) and air (hats). Each band has its own threshold, from its own
+last half second, so a note is judged against notes and a hat against hats. A new pitch counts as
+a hit (the rise is taken against the neighbouring bands, so a pitch moving a little is not one).
+It also says how bright the sound is and how fast that moves (a filter sweep), and when the
+arrangement changes: a band going loud or quiet, or starting or stopping hitting.
+
+On synthetic acid where every hit is known (`tools/acid_bench.py`: a 303 line with accents,
+rests and slides, kick, claps, hats, a breakdown), the old detector heard 12 to 36% of the hits.
+The new one hears 90 to 99%: every kick and clap, 93 to 99% of the 303's notes, 93 to 100% of its
+slides. About one in four of what it finds is extra, mostly the 303's resonance sweeping down
+after an accent. It costs 79 µs a hop, 1.5% of one core.
+
+And the picture uses it, in every mode, desktop and Android. Each hit lifts the bars in its own
+band and the bars rise three times faster for the next 60 ms, so a bassline, the hats and the
+kick each show as they land. A hit in the low band or across three bands, at two thirds strength
+or more, fires the modes' own effects too (flashes, rings, sparks), on top of the accents. On the
+acid track: bars moving twice as much from frame to frame, effects 4 to 6 times a second instead
+of 1.3. Settings (c), react to: hits (the default) or beat, the old way. `spektr --react beat`.
+
+**The spectrum modes play every hit.** Bars, Bricks, Columns, Ladder, Mirror and Readout: where a
+hit lands its bars flare hotter, the kick on the left, a bassline in the middle, the hats on the
+right; a kick pumps the whole picture a little; snares and hats thicken the peak caps over their
+bars; a change in the arrangement lifts everything for a quarter second. The floor keeps your
+theme's colour. Readout's tape jumps on the kick. With react on beat they draw as before. The
+other families follow.
+
+**The stereo modes play every hit.** Stereo's rows heat in their own band and pump on the kick.
+Helix throws its strands wide on the kick, spins on with a bassline and glints on the hats. Gonio
+punches out on the kick and burns brighter on every hit. Needle jolts on the kick, lights its arc on
+snares and hats, and flashes on a change; VU throws both bars up on the kick and flares its peak
+markers on the hats. Both meters are rescaled so they swing instead of sitting in the red.
+
+**Gonio Beat (desktop).** Gonio's phase scope, hit by every hit the new detector hears, each
+band its own way: a kick sends a shockwave to the rim and throws the trace out, a bass note a
+dashed ring that goes half as far, a mid (a 303's bite, a clap) an arc thrown where the sound sits,
+a snare or a hat a spark on the rim. A change in the arrangement flashes the rim and wipes the old
+trail. The rim glows as bright as the sound. In the corner: hits a second and a meter of the five
+bands. At most two rings of each kind at once, so dense music stays readable.
+
+**Gonio keeps its brightness at any frame rate.** The trail faded by the clock but took its ink by
+the frame, so at 120 fps it drew brighter and at 30 dimmer than at 60. Eco now starts on auto and
+drops to 45 or 30 under load or on battery, so this showed. Ink is per second now. At 60 fps it is
+the 0.6.0 picture to the bit.
 
 **A livelier installer.** The one-line Windows install draws its logo in a sweep with a glint
 running across it, turns a spinner while it asks GitHub for the release instead of sitting still,

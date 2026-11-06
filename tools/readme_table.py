@@ -16,6 +16,7 @@ NEW = {
     "TTY": "the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style",
     "JP LED Wall": "a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes",
     "Band": "a little band playing what the onset detector hears: every kick, snare and hat lands on the kit",
+    "Gonio Beat": "Gonio hit by every hit: kicks send shockwaves, basslines ring, mids arc, hats spark on the rim",
 }
 
 HEAD = "| | | | |\n|---|---|---|---|\n"

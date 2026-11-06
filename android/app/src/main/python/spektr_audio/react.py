@@ -1,0 +1,116 @@
+"""React: every hit the analyser hears, into the picture. Shared by the desktop and Android.
+
+With react "hits" (the default since 2026-11-07):
+
+- The hit detector's light for each of its five bands (``frame.hits.env``: 1 on a hit, dying in
+  60-160 ms; see audio/hits.py) lifts the display bands in that range toward the top, and the
+  springs take a short attack for ``HIT_PUNCH_S`` after each hit. A spring of 90 ms could not
+  finish rising between sixteenths at 160 BPM (94 ms), and the bands come from 85-170 ms windows:
+  dense music sat on screen as a still wall.
+- A hit in the low band or across three bands, at ``BIG_HIT`` or more, counts as an onset for the
+  modes' own effects (``ctx.onset_seq``, ``ctx.onsets``), on top of the accents. The accents alone
+  fired 1.3 times a second on a 160 BPM acid track, under half its beats.
+- ``ctx.flux`` (``ctx.drive``) takes the loudest band light too.
+
+With "beat" everything passes as it came and the onsets are the accents alone, as through 0.7.0.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+HIT_EDGES_HZ = (150.0, 500.0, 2500.0, 7000.0)   # the hit bands' edges, as audio/hits.py GROUPS
+HIT_GAIN = (0.25, 0.18, 0.18, 0.15, 0.12)       # how far a hit lifts its bars, low..air
+HIT_PUNCH_S = 0.06      # after a hit the springs rise this fast for this long...
+HIT_ATTACK_S = 0.03     # ...a third of snappy's 0.09 s
+BIG_HIT = 0.65          # a hit this strong, in the low band or across three, fires mode effects
+BIG_HIT_GAP_S = 0.12    # but not closer than this
+LIFT_AVG_S = 0.5        # a band lifts by how far its light stands over its own last half second
+LIFT_KEEP = 0.6         # ...of which this share is taken off: pops stay, a steady floor does not
+
+
+class Reaction:
+    """One per picture. ``step`` once a tick, before the springs; the Ctx reads ``onset_seq``,
+    ``onset_strength`` and ``flux`` of the frame it draws.
+
+    Those three start from the frame (its accents and flux) and add only what the hits brought, so
+    a frame drawn without a tick in between still reads true, and with react "beat" they are the
+    frame's own numbers, bit for bit.
+    """
+
+    def __init__(self) -> None:
+        self.extra = 0          # big hits counted as onsets, on top of the accents
+        self._hit_strength = 0.0
+        self._hit_newer = False  # the last onset was a big hit, not an accent
+        self._hit_flux = 0.0
+        self._t = -1.0
+        self._seen_accent = 0
+        self._seen_hit = 0
+        self._punch_until = -1.0
+        self._key: tuple | None = None
+        self._env_avg = np.zeros(5)
+        self._t_last = None
+        self._map: tuple = (np.zeros(0, dtype=np.int64), np.zeros(0))
+
+    def onset_seq(self, frame) -> int:
+        return frame.accent_seq + self.extra
+
+    def onset_strength(self, frame) -> float:
+        return self._hit_strength if self._hit_newer else frame.accent_strength
+
+    def flux(self, frame) -> float:
+        return max(frame.flux, self._hit_flux) if self._hit_flux else frame.flux
+
+    def step(self, frame, now: float, bands, left, right, punch: dict, hits_on: bool,
+             band_hz=None):
+        """The springs' targets and attack for this tick, with the hits in."""
+        accent = frame.accent_seq
+        if accent != self._seen_accent:
+            if accent > self._seen_accent:
+                self._hit_newer = False
+                self._t = now
+            self._seen_accent = accent
+        self._hit_flux = 0.0
+        hits = getattr(frame, "hits", None)
+        if hits is None:
+            return bands, left, right, punch
+        if not hits_on or frame.silent:
+            self._seen_hit = hits.seq
+            return bands, left, right, punch
+        if hits.seq != self._seen_hit:
+            self._seen_hit = hits.seq
+            self._punch_until = now + HIT_PUNCH_S
+            groups = hits.last_groups
+            if (hits.strength >= BIG_HIT and ("low" in groups or len(groups) >= 3)
+                    and now - self._t >= BIG_HIT_GAP_S):
+                self.extra += 1
+                self._hit_strength = hits.strength
+                self._hit_newer = True
+                self._t = now
+        env = np.asarray(hits.env, dtype=np.float64)
+        self._hit_flux = 0.8 * float(env.max())
+        # Lift by the pop, not the level: at 14 hits a second the lights barely go dark, and a lift
+        # by the light itself became a steady extra loudness (meters pinned near full, every
+        # mode's floor raised). Taken over the band's own recent average, each hit still pops.
+        dt = 0.0 if self._t_last is None else min(0.25, max(0.0, now - self._t_last))
+        self._t_last = now
+        self._env_avg += (env - self._env_avg) * (1.0 - np.exp(-dt / LIFT_AVG_S))
+        pop = np.clip(env - LIFT_KEEP * self._env_avg, 0.0, 1.0)
+        which, gain = self._band_map(len(bands), band_hz)
+        lift = gain * pop[which]
+        if float(lift.max()) > 1e-3:
+            bands = bands + lift * (1.0 - np.clip(bands, 0.0, 1.0))
+            left = left + lift * (1.0 - np.clip(left, 0.0, 1.0))
+            right = right + lift * (1.0 - np.clip(right, 0.0, 1.0))
+        if now < self._punch_until:
+            punch = {"attack": HIT_ATTACK_S, "attack_zeta": 0.85}
+        return bands, left, right, punch
+
+    def _band_map(self, n: int, band_hz):
+        """Which hit band each display band is in, and how far a hit there lifts it."""
+        hz = band_hz if band_hz is not None and len(band_hz) == n else np.geomspace(40.0, 14000.0, n)
+        key = (n, float(hz[0]), float(hz[-1]))
+        if key != self._key:
+            which = np.searchsorted(HIT_EDGES_HZ, hz).astype(np.int64)
+            self._map = (which, np.asarray(HIT_GAIN)[which])
+            self._key = key
+        return self._map

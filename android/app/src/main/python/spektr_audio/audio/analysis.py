@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import threading
 import time
@@ -33,6 +34,7 @@ def _rfft_rows(a: np.ndarray) -> np.ndarray:
     if _pfi is not None:
         return _pfi.execute(a, True, True, 1.0)
     return np.fft.rfft(a, axis=-1)
+from .hits import HitReading, Hits  # noqa: E402
 from .tempo import BeatTracker  # noqa: E402
 
 ANALYSES_PER_SEC = analyses_per_sec()
@@ -96,6 +98,8 @@ class Frame:
     key_uncertain: bool = False
     tempo_bpm: float = 0.0
     beat_phase: float = 0.0
+    #: Every attack in five bands and every change of sound (audio/hits.py); a snapshot.
+    hits: HitReading = field(default_factory=HitReading)
 
     @property
     def energy(self) -> float:
@@ -593,6 +597,7 @@ class Analyser:
         self._ring = ring
         self._get_sr = samplerate_getter
         self._onset = OnsetDetector(samplerate_getter())
+        self._hits: Hits | None = None
         self._drums = {"kick": 0.0, "snare": 0.0, "hat": 0.0}
         self._bar_track = _bars.BarTracker()
         self._bar_epoch: tuple | None = None
@@ -797,6 +802,8 @@ class Analyser:
         if now > self._hold_until:
             quiet = np.zeros(self._bars)
             self._onset.reset_continuity()
+            if self._hits is not None:
+                self._hits.reset()
             if self._quiet_since is None:
                 self._quiet_since = now
             elif now - self._quiet_since > FORGET_AFTER_S:
@@ -810,6 +817,7 @@ class Analyser:
             self._publish(Frame(
                 seq=self._seq + 1, sample=int(end), rms=rms, silent=True,
                 bands=quiet, bands_l=quiet, bands_r=quiet,
+                hits=self._hits_now(),
                 onset_seq=self._onset.seq,
                 accent_seq=self._accent_seq,
                 accent_strength=self._accent_strength,
@@ -850,6 +858,10 @@ class Analyser:
         raw_r *= plan.eq
 
         self._onset.feed(raw_l + raw_r, now)
+        hits = self._hits
+        if hits is None or hits.rate != sr:
+            hits = self._hits = Hits(sr, analyses_per_sec(sr))
+        hits.feed(mono, now)
         self._classify_drums()
         self._judge_accent(mono, sr, now)
 
@@ -906,6 +918,7 @@ class Analyser:
                 flux=self._onset.flux,
                 tempo_bpm=self._onset.tempo_bpm,
                 beat_phase=self._onset.beat_phase,
+                hits=self._hits_now(),
                 drums=self._drums,
                 chroma=self._chroma_now(spec_mid_l + spec_mid_r, sr),
                 bar_phase=self._bar_track.phase(now, self._onset._tracker.position),
@@ -916,6 +929,13 @@ class Analyser:
                 key_uncertain=self._key.uncertain,
             )
         )
+
+    def _hits_now(self) -> HitReading:
+        """A copy of the hit reading for the frame: the analyser thread keeps changing its own."""
+        if self._hits is None:
+            return HitReading()
+        r = self._hits.reading
+        return dataclasses.replace(r, env=r.env.copy(), band_seq=r.band_seq.copy())
 
     def _classify_drums(self) -> None:
         """Name the hit the detector just found, if it found one."""

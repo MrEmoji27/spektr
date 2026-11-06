@@ -60,6 +60,10 @@ class Ctx:
     lyric_script: str = "original"
     lyric_line_font: str = "pixel"
     bare: bool = False
+    #: Every hit and change the hit detector hears (audio/hits.py HitReading): ``env`` per band
+    #: (low, bass, mid, high, air), ``seq``, ``strength``, ``tone``, ``motion``, ``change_seq``.
+    #: None in tests and previews that build a Ctx by hand.
+    hits: object | None = None
 
     @property
     def size(self) -> tuple[int, int]:
@@ -124,6 +128,51 @@ class Ctx:
 
     def ramp(self, norm) -> np.ndarray:
         return self.palette.indices(np.asarray(norm, dtype=np.float64))
+
+    # -- the hits (audio/hits.py), for modes that react band by band --------------------------
+    # All of these give nothing without a hit reading (tests, previews, react "beat" still has
+    # one), so a mode that uses them draws exactly as before when there are no hits.
+
+    def hit_env(self) -> np.ndarray:
+        """The five band lights, low, bass, mid, high, air: 1 on a hit, dying in 60-160 ms."""
+        hits = self.hits
+        if hits is None:
+            return np.zeros(5, dtype=np.float32)
+        return np.asarray(hits.env, dtype=np.float32)
+
+    def fresh_hits(self) -> list[tuple[int, float]]:
+        """The bands that hit since this mode last asked: (band 0..4, strength 0..1).
+
+        Kept in the mode's own state, so a mode drawn every other tick still gets every hit."""
+        hits = self.hits
+        st = self.scratch("_hits", lambda: {"seq": None, "change": None})
+        if hits is None:
+            # React switched to "beat" (or no reading yet): forget, so switching back to "hits"
+            # starts clean instead of replaying every hit missed meanwhile.
+            st["seq"] = None
+            return []
+        seq = np.asarray(hits.band_seq)
+        seen = st["seq"]
+        st["seq"] = seq.copy()
+        if seen is None or seen.shape != seq.shape:
+            return []
+        env = np.asarray(hits.env)
+        return [(int(b), float(env[b])) for b in np.flatnonzero(seq != seen)]
+
+    def changed(self) -> bool:
+        """The arrangement changed since this mode last asked (a drop, a breakdown, a new part)."""
+        hits = self.hits
+        st = self.scratch("_change", lambda: {"seq": None})
+        if hits is None:
+            st["seq"] = None
+            return False
+        was, st["seq"] = st["seq"], hits.change_seq
+        return was is not None and was != hits.change_seq
+
+    @property
+    def tone(self) -> float:
+        """How bright the sound is, 0 dark .. 1 bright (0.5 without hits)."""
+        return 0.5 if self.hits is None else float(self.hits.tone)
 
     def scratch(self, key: str, factory):
         """Per-mode persistent state, keyed and invalidated on resize."""
@@ -291,7 +340,9 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
-DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band"})
+DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band",
+                          # New with the hits (2026-11-07); desktop first, until it is kept.
+                          "Gonio Beat"})
 
 #: The modes that draw the words of the song, and so need the lookup.
 LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY"})
@@ -318,6 +369,8 @@ _SHARED_NAMES = {
     "bg_contrast",
     "contrast_ramp",
     "empty",
+    "hit_band_of",
+    "hit_lift",
     "polar_grid",
     "smooth_columns",
     "spread",

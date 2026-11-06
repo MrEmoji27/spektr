@@ -24,6 +24,7 @@ from ..config import (
     MORPH_CHOICES,
     MOTION_CHOICES,
     MOTION_DEFAULT,
+    REACT_CHOICES,
     Settings,
 )
 from ..modes import Ctx
@@ -39,12 +40,14 @@ from ..motion import (
 from ..palette import AUTO, RAMP_STEPS, Palette, all_themes, theme_from_textual
 from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
+from ..react import Reaction
 from ..render import SPACE, direct, make_strips
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
 
 SLOW_MODE_MS = 11.0
+
 
 IDLE_FPS = 15
 IDLE_AFTER_S = 1.0
@@ -110,6 +113,8 @@ class AudioVisualizer(Widget):
         self._idle_from: int | None = None
         self._glide_accent_seq = 0
         self._punch_until = -1.0
+        # What the modes' hit effects fire on, and the hits into the bars: react.py.
+        self._reaction = Reaction()
 
         self._mode_state: dict[str, dict] = {}
         self._recent: list[str] = []
@@ -546,6 +551,13 @@ class AudioVisualizer(Widget):
         self.settings.gate = v
         return v
 
+    def set_react(self, name: str) -> str:
+        """What the picture reacts to, live: the settings panel's react row."""
+        if name not in REACT_CHOICES:
+            return self.settings.react
+        self.settings.react = name
+        return name
+
     def set_motion(self, name: str) -> str:
         """Switch the motion profile, live — the settings panel's motion row."""
         name = str(name)
@@ -734,6 +746,9 @@ class AudioVisualizer(Widget):
         else:
             bands_t, bands_l_t, bands_r_t = frame.bands, frame.bands_l, frame.bands_r
 
+        bands_t, bands_l_t, bands_r_t, punch = self._reaction.step(
+            frame, now, bands_t, bands_l_t, bands_r_t, punch, self.settings.react == "hits",
+            getattr(self.analyser, "_band_hz", None))
         self._spring.step(bands_t, dt, **punch)
         self._peaks.step(self._spring.x, dt)
         self._stereo_l.step(bands_l_t, dt, **punch)
@@ -759,6 +774,11 @@ class AudioVisualizer(Widget):
                 self._retime(self._fps - 6)
             elif self._build_ms < budget * 0.35 and self._fps < self._target_fps:
                 self._retime(min(self._fps + 6, self._target_fps))
+
+        # Under the splash nothing shows: keep the springs moving (the splash draws from them)
+        # but build no picture. It cost a whole mode frame a tick for the second it is up.
+        if self._under_splash():
+            return
 
         cost = self._mode_ms.get(self.mode_name, 0.0)
         if cost > SLOW_MODE_MS and self._frame % 2:
@@ -888,10 +908,11 @@ class AudioVisualizer(Widget):
             palette=self.palette,
             state=state,
             bars=self.settings.bands,
-            onset_seq=frame.accent_seq,
+            onset_seq=self._reaction.onset_seq(frame),
             onsets=onsets,
-            onset_strength=frame.accent_strength,
-            flux=frame.flux,
+            onset_strength=self._reaction.onset_strength(frame),
+            flux=self._reaction.flux(frame),
+            hits=getattr(frame, "hits", None) if self.settings.react == "hits" else None,
             tempo_bpm=frame.tempo_bpm,
             beat_phase=frame.beat_phase,
             drums=frame.drums,
@@ -951,8 +972,9 @@ class AudioVisualizer(Widget):
 
             frame = Frame()
 
-        onsets = max(0, frame.accent_seq - self._last_onset_seq)
-        self._last_onset_seq = frame.accent_seq
+        seq = self._reaction.onset_seq(frame)
+        onsets = max(0, seq - self._last_onset_seq)
+        self._last_onset_seq = seq
 
         out = self._render_mode(self.mode_name, frame, w, h, onsets)
         if self._dissolve_from is not None:
@@ -1061,8 +1083,9 @@ class AudioVisualizer(Widget):
                 lyric = view(tick=0.0, silent=bool(frame.silent)) if view else None
             except Exception:  # noqa: BLE001 — a banner never takes anything down
                 lyric = None
-        onsets = 1 if frame.accent_seq != self._mini_onset else 0
-        self._mini_onset = frame.accent_seq
+        seq = self._reaction.onset_seq(frame)
+        onsets = 1 if seq != self._mini_onset else 0
+        self._mini_onset = seq
         ctx = Ctx(
             w=w, h=h, bands=self._spring.x, peaks=self._peaks.value,
             bands_l=self._stereo_l.x, bands_r=self._stereo_r.x,
@@ -1070,10 +1093,11 @@ class AudioVisualizer(Widget):
             stereo=frame.stereo, frame=self._frame, t=time.monotonic() - self._t0,
             dt=getattr(self, "_dt", 1.0 / self._fps), energy=float(self._spring.x.mean()),
             silent=frame.silent, palette=self.palette, state=self._mini_states["state"],
-            bars=self.settings.bands, onset_seq=frame.accent_seq, onsets=onsets,
-            onset_strength=frame.accent_strength, flux=frame.flux, tempo_bpm=frame.tempo_bpm,
-            beat_phase=frame.beat_phase, drums=frame.drums, chroma=frame.chroma,
-            bar_phase=frame.bar_phase, beat_in_bar=frame.beat_in_bar,
+            bars=self.settings.bands, onset_seq=self._reaction.onset_seq(frame), onsets=onsets,
+            onset_strength=self._reaction.onset_strength(frame), flux=self._reaction.flux(frame), tempo_bpm=frame.tempo_bpm,
+            hits=getattr(frame, "hits", None) if self.settings.react == "hits" else None,
+            beat_phase=frame.beat_phase, drums=frame.drums,
+            chroma=frame.chroma, bar_phase=frame.bar_phase, beat_in_bar=frame.beat_in_bar,
             bar_confidence=frame.bar_confidence, key=frame.key,
             key_confidence=frame.key_confidence, key_uncertain=frame.key_uncertain,
             lyric=lyric, backdrop=self.settings.lyric_line_backdrop,
@@ -1102,6 +1126,13 @@ class AudioVisualizer(Widget):
                 self._mini_skip.add(name)
         self._mini_cache = (key, strips)
         return strips
+
+    def _under_splash(self) -> bool:
+        """The splash covers the whole screen; False when there is no app (a bare widget in tests)."""
+        try:
+            return bool(getattr(self.app, "splash_covers", False))
+        except Exception:  # noqa: BLE001 — no active app
+            return False
 
     def _painting_directly(self) -> bool:
         """Whether the picture can go straight to the terminal this frame."""

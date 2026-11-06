@@ -662,3 +662,15 @@ modes read them (see `modes/lyric_line.md`).
 that `on_mount` puts on the screen, or keeps it in `_early_notices` until then.
 `banners_up` tells the visualiser's direct writer to wait while one is showing.
 Tests that stub `app.notify` bypass all of it.
+
+## `Spektr.splash_covers` (2026-11-06)
+
+True while the splash hides the whole screen: up, and not yet leaving. The visualiser builds no
+picture then. `splash_up` stays true through the `EXIT_S` beat before the cut, so the direct
+writer keeps off it until it is gone.
+
+`_apply_glow_on_start` waits until `splash_up` is false (re-checks every 0.1 s). Switching the
+glow makes Windows Terminal reload its settings and compile the shader, a stall; done during the
+splash, it landed on the animation. It was not the cause of the 2026-11-06 lag (that was the
+splash's clock cap), but the wait is cheap and keeps the animation clear of it.
+

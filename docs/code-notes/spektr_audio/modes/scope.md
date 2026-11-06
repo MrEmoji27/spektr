@@ -256,3 +256,31 @@ degrees and every phase judgement off the display was wrong.
 A braille dot is square — cells are about twice as tall as wide and
 hold 2x4 dots — so equal radii in dots really is a circle on screen.
 ``polar_grid`` normalises the same way for the same reason.
+
+## Gonio's ink is per second (2026-11-06)
+
+The trail faded by the clock (`exp(-dt / 0.14)`) but took a fixed 0.6 of ink a frame, so its
+brightness followed the frame rate: against 60 fps, 26% dimmer at 30 and 25% brighter at 120.
+Eco auto (the default since 0.7.0) drops to 45 or 30 under load, so this showed. Ink is now
+`0.6 * min(3, dt * 60)`: at 60 fps the factor is exactly 1.0 and the picture is 0.6.0's to the
+bit (checked on mono, anti-phase, wide and mixed input, octant and quadrant).
+
+How much the brightness moved depends on the sound, because the trail saturates. The numbers
+above (26% and 25%, and "within 8%" after the fix) came from the first session and its input was
+not kept. Measured again on 2026-11-07, a 110 Hz stereo sine with noise, mean brightness of the lit
+dots against 60 fps: before, 7% dimmer at 30 and 5% brighter at 120; after, 3% and 1%. The lit
+area still moves (-11% at 30 fps): fewer frames take fewer windows of samples, which is the
+sampling, not the ink.
+
+The full-field clip went too: decay keeps the field in [0, 1], so only the dots just inked can
+pass 1, and only they are clipped. Same output, about 15 µs less a frame at 200x50.
+
+Gonio Beat (`gonio_beat.py`) is this scope hit by every hit the hit detector hears.
+
+
+## Every hit (2026-11-07)
+
+Helix: a kick widens both strands by 0.30 x its light, a bass note pushes the spin on
+(`surge`, 3.5 rad a second at full light), a change jumps half a turn, snares and hats brighten
+the strands by up to half. Gonio: the kick throws the trace out by 15%, every band's light inks it
+up to 20% brighter each. Without hits both are exactly as before (the multipliers are 1.0).

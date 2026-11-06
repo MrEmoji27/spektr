@@ -29,6 +29,7 @@ start up
   --mode <name>        start in a given mode (see --list-modes)
   --theme <name>       start with a given theme (see --list-themes)
   --motion <m>         snappy or glide: reactive or smooth bars
+  --react <r>          hits or beat: react to every hit in the sound, or only the big ones
   --morph <m>          clean or classic: how one mode changes into the next
   --bands <n>          how many bars: 8 to 64, or 0 to fit the terminal
   --fps <n>            frame rate cap, 15 to 240, or unlimited for the
@@ -81,7 +82,7 @@ plugin commands:
 """
 
 _OPTIONS = {
-    "--mode": True, "--theme": True, "--motion": True, "--morph": True,
+    "--mode": True, "--theme": True, "--motion": True, "--react": True, "--morph": True,
     "--bands": True, "--fps": True, "--eco": True, "--shuffle": True,
     "--cells": True, "--background": True, "--device": True,
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
@@ -520,6 +521,7 @@ def main() -> None:
         settings.transparent_background = background == "terminal"
     for flag, name, choices in (
         ("--motion", "motion", config.MOTION_CHOICES),
+        ("--react", "react", config.REACT_CHOICES),
         ("--morph", "morph", config.MORPH_CHOICES),
         ("--eco", "eco", config.ECO_CHOICES),
     ):

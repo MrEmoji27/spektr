@@ -12,7 +12,8 @@ This drives the real widget over the real analyser on the corpus from
 things per mode:
 
 ``lost``
-    beats the analyser published that no mode ever saw. Must be zero. The
+    accents the analyser published that no mode ever saw. Must be zero (with react
+    "hits" the modes get the big hits on top, so more may arrive; never fewer). The
     counter is differenced in exactly one place and consumed by whichever
     painter runs, so a second caller appearing on that path would eat beats
     without any other test noticing.
@@ -256,7 +257,9 @@ def _summarise(drawn, published: int) -> dict:
     out = {
         "published": published,
         "on_screen": int(sum(onsets)),
-        "lost": published - int(sum(onsets)),
+        # With react "hits" the big hits reach the mode as onsets too, so more can arrive than the
+        # accents published; none of the accents may go missing.
+        "lost": max(0, published - int(sum(onsets))),
         "frames": len(pictures),
     }
     if len(pictures) < 4:

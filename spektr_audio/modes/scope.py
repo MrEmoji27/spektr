@@ -230,15 +230,23 @@ def helix(ctx: Ctx):
     else:
         measured = 0.0
 
-    st = ctx.scratch("helix", lambda: {"phase": 0.0})
+    st = ctx.scratch("helix", lambda: {"phase": 0.0, "surge": 0.0})
     st["phase"] += (measured - st["phase"]) * min(1.0, ctx.dt / 0.25)
 
-    amp_l = 0.15 + 0.75 * float(ctx.bands_l.mean())
-    amp_r = 0.15 + 0.75 * float(ctx.bands_r.mean())
+    # The hits (none in tests and with react "beat": then this is the old helix exactly). A kick
+    # throws the strands wide, a bass note pushes the spin on, a change jumps half a turn.
+    env = ctx.hit_env()
+    kick = 0.30 * float(env[0])
+    st["surge"] += 3.5 * float(env[1]) * ctx.dt
+    if ctx.changed():
+        st["surge"] += math.pi
+
+    amp_l = 0.15 + 0.75 * float(ctx.bands_l.mean()) + kick
+    amp_r = 0.15 + 0.75 * float(ctx.bands_r.mean()) + kick
 
     treble = ctx.range(0.6, 1.0)
     pitch = (2.6 + treble * 1.4) * 2 * math.pi / dc
-    spin = ctx.t * 2.1
+    spin = ctx.t * 2.1 + st["surge"]
 
     cols = np.arange(dc, dtype=np.float64)
     theta = cols * pitch + spin
@@ -262,6 +270,11 @@ def helix(ctx: Ctx):
         bright = (0.25 + 0.75 * depth) * base_bright
         np.maximum(field, np.where(on, bright[None, :], 0.0), out=field)
 
+    sparkle = float(max(env[3], env[4]))
+    if sparkle > 0.05:
+        # Snares and hats: the near side of the strands glints.
+        np.minimum(field * (1.0 + 0.5 * sparkle), 1.0, out=field)
+
     dots = field > 0.05
     codes = pack_braille(dots)
     cidx = ctx.ramp(cell_max(field))
@@ -284,12 +297,18 @@ def goniometer(ctx: Ctx):
         y = (right + left) * 0.7071
 
         cx, cy = (dc - 1) / 2.0, (dr - 1) / 2.0
-        r = min(cx, cy) * 0.95
+        env = ctx.hit_env()
+        r = min(cx, cy) * 0.95 * (1.0 + 0.15 * float(env[0]))
         px = np.clip(np.rint(cx + x * r).astype(np.int32), 0, dc - 1)
         py = np.clip(np.rint(cy - y * r).astype(np.int32), 0, dr - 1)
-        np.add.at(field, (py, px), 0.6)
+        # Ink per second, not per frame: the decay above is dt-correct, so a fixed 0.6 a frame
+        # gave the trail twice the ink at 120 fps and half when eco drops to 30. (The brightness
+        # moved less than that, the trail saturates: see the code note.)
+        # At 60 fps the factor is exactly 1.0 and the picture is the 0.6.0 one, bit for bit.
+        np.add.at(field, (py, px), 0.6 * min(3.0, ctx.dt * 60.0) * (1.0 + 0.2 * float(env.sum())))
+        # Decay keeps the field in [0, 1]; only the dots just inked can pass 1.
+        field[py, px] = np.minimum(field[py, px], 1.0)
 
-    np.clip(field, 0.0, 1.0, out=field)
     dots = field > 0.06
     codes = pack_braille(dots)
     cidx = ctx.ramp(np.sqrt(cell_max(field)))

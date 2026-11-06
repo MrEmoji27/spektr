@@ -13,6 +13,7 @@
   Strings                 plucked strings, bowed by their own band
   Helix                   two strands rotating around a shared axis, split by true L/R phase
   Gonio                   stereo phase scope with phosphor trail
+  Gonio Beat              the phase scope on every hit: kicks boom, basslines ring, mids arc, hats spark
   Scatter                 density sparkle, thicker where it's loud
   Flame                   fire, licking upward from each band
   Pulse                   a radial blob with shockwaves thrown off the beat

@@ -1,0 +1,72 @@
+# `spektr_audio/audio/hits.py`
+
+Every hit in the sound, in five bands, and every change of arrangement (2026-11-07). The user:
+"a new beat detection that will recognize every beat and change in audio", for acid, where the
+onset detector heard little and the modes did not react. "Songs like that are very dense in
+audio information ... so I want something that can directly detect the audio information and
+react to that, this will be a lot different from current beat detection."
+
+## Why the onset detector misses dense music
+
+Measured on `tools/acid_bench.py` (synthetic acid, every hit known): it hears 12 to 36% of them.
+
+1. It reads the bars' spectrum: windows of 8192 and 4096 samples, 170 and 85 ms at 48 kHz. A
+   sixteenth at 128 BPM is 117 ms. A note's rise is spread over most of its own length.
+2. One stream, one threshold, a share (`PEAK_FRAC` 0.3) of the loudest recent rise of the whole
+   sound. A 303 note's rise is small next to a kick's.
+3. `_region_ok` wants a rise spread over several bins; a resonant note is narrow.
+4. A slide or a filter sweep makes nothing louder.
+
+It stays as it was: the beat tracker, the bar tracker, the drums and the accents all stand on it.
+
+## What this does
+
+- Its own FFT: about 21 ms (`WINDOW_S`; 1024 samples at 48 kHz), Hann, once a hop, of the
+  analyser's mono. Power into 40 mel bands, 30 Hz to 16 kHz, log-compressed against a slow level.
+- The rise of each mel band against the loudest of it and its two neighbours `LAG` (2) hops back
+  (SuperFlux, Böck and Widmer 2013): a pitch moving one band is not a rise, a new note is.
+- Averaged into five bands (`GROUPS`): low 30-150 Hz, bass 150-500, mid 500-2500, high
+  2500-7000, air 7000+.
+- Each band fires on a local peak (a hop either side) above the median of its own last half second
+  plus `K_DEV` mean deviations, and above `PEAK_FRAC` (0.12) of its own loudest recent rise,
+  outside its refractory time (`REFRACTORY_S`, 90 ms low down to 45 ms air: a kick's pitch falls
+  ~160 to ~50 Hz in its first 50 ms and a slide glides ~60 ms, each read as a second rise in the
+  next band over until the slow bands waited longer).
+- Bands firing within `MERGE_S` (40 ms; the bands answer 10 to 30 ms apart) are one hit: `seq`,
+  `strength`, `last_groups`. Each band also has `env`, its light (`0.35 + 0.65 * strength` on a
+  hit, dying over `DECAY_S`), and `band_seq`.
+- `tone`: the mel-scale centroid, 0 dark to 1 bright, smoothed 50 ms. `motion`: how fast it moves.
+- `change`: each band's level (in 10 dB) and hit rate (in 8 a second), the last half second
+  against the last four; their mean distance over `CHANGE_MIN` (0.33) fires once, then must fall
+  under `CHANGE_REARM` before it can fire again. A cosine of whole log spectra was tried first: it
+  sat near 0.02 through every change. The threshold has a cliff: at 0.3 it found 8 of 9 bench
+  changes with 10 extra (the slow filter sweep), at 0.4 3 of 9 with 2.
+
+## Numbers (2026-11-07)
+
+`tools/acid_bench.py`, three tracks, ~240 true hits each (recall / precision):
+
+| | old onsets | hits |
+|---|---|---|
+| acid-7 | 0.28 / 0.92 | 0.99 / 0.72 |
+| acid-11 | 0.12 / 0.91 | 0.90 / 0.91 |
+| acid-23 | 0.36 / 0.88 | 0.95 / 0.69 |
+
+Kicks and claps 92 to 100%, the 303's notes 93 to 99%, its slides 93 to 100%. The extra finds sit
+~50 ms into a note: the 303's resonance sweeping down after an accent, each mel band it enters a
+rise. A cap on any one band's rise and a wider SuperFlux spread were tried; neither paid.
+
+On the user's track (acid polyvox, 4:50, ~160 BPM): old onsets 1.8 a second, hits 14.4 (the
+sixteenth grid is 10.7; the 303 plays off it too). Its first change: 120.3 s.
+
+Cost: 79 µs a hop at 48 kHz (187.5 hops a second), 1.5% of one desktop core. It was 189 µs before
+the threshold was computed only on hops with a local peak and `np.roll`/`np.median`/`bincount`
+gave way to slices, `np.partition` and one small matrix product. (`np.roll` also wrapped: the
+lowest mel band was compared with the highest.)
+
+## Wiring
+
+`Analyser._analyse_once` makes it on the first hop and again on a rate change, feeds it after
+the onset detector, and resets it on the gate's silence. Every frame carries a copy
+(`Frame.hits`, `Analyser._hits_now`), because the analyser thread keeps changing its own.
+`spektr_audio/react.py` takes it into the picture.

@@ -392,3 +392,23 @@ Drop every mode a plugin registered. Returns the names removed.
 
 True when the **barebones** setting is on (`settings.barebones`); not tied to eco. A mode should draw its plain picture: no rise-ins, glides or
 other flourishes. A plugin that ignores it still works; the field defaults to False.
+
+## `DESKTOP_ONLY` gains Gonio Beat (2026-11-06)
+
+New, so the Android picker leaves it out until it is kept. Since 2026-11-07 it runs on `Ctx.hits`, the hit detector's reading (audio/hits.py); the beat ear it was built on is gone.
+
+## The hit helpers (2026-11-07)
+
+For the every-mode rework on the hits (audio/hits.py), done family by family:
+
+- `ctx.hits`: the frame's `HitReading`, or None (react "beat", tests, previews).
+- `ctx.hit_env()`: the five band lights (low, bass, mid, high, air), zeros without hits.
+- `ctx.fresh_hits()`: `(band, strength)` for each band whose `band_seq` moved since this mode
+  last asked, kept in the mode's scratch, so a mode drawn every other tick still gets every hit.
+- `ctx.changed()`: the arrangement changed since this mode last asked.
+- `ctx.tone`: 0 dark .. 1 bright, 0.5 without hits.
+- `hit_band_of(n)` (`_shared`): each of `n` display bands' hit band, log-spaced 40 Hz-14 kHz.
+
+Without a reading they give nothing, and they forget what they saw, so switching react back to
+"hits" starts clean instead of replaying every hit missed meanwhile
+(tests/test_react_switch.py flips the setting mid-song on every mode).

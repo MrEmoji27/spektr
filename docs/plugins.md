@@ -169,6 +169,14 @@ events; it is the count for *this frame*, so never difference `onset_seq`
 yourself (scratch survives a mode switch, and a private counter replays every
 beat that played while your mode was not drawing).
 
+**Every hit (0.7.0).** `ctx.hits` is the hit detector's reading (`audio/hits.py`
+`HitReading`): `env`, five band lights 0..1 (low, bass, mid, high, air: 1 on a hit, dying in
+60-160 ms); `band_seq`, hits so far per band; `seq`, `strength` and `last_groups` for the last
+hit of any band; `tone` (0 dark .. 1 bright), `motion` (how fast the tone moves: a filter sweep),
+`change_seq` and `change` (the arrangement changed), `density` (hits a second). A new hit in a
+band is its `band_seq` changing since your last frame; keep the last value in `ctx.scratch`.
+`ctx.hits` can be `None` (previews, tests): fall back to `onsets`.
+
 ## Example: a dot-grid mode
 
 ```python

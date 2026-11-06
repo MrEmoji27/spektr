@@ -20,7 +20,7 @@ beat on 7 of them. Before, it missed it on 38.
 Everything else in this release stands on that: pads, Tetris and lyrics that land
 on the beat, and an app that looks like one thing from the first frame to the last.
 
-**Beat found on 33 of 40 unheard songs (was 2) · nine new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine**
+**Beat found on 33 of 40 unheard songs (was 2) · nine new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine · every hit in dense music, kick to hats, on every mode**
 
 **Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
 being one. The beat tracker was rebuilt. There are nine new visuals and a rebuilt Boot.
@@ -43,6 +43,18 @@ install or run it changed. 0.6.5 was never released, so there is no 0.6.5 to ski
 The bench that measures this is new, in `tools/realmusic/`, and the note on it
 is in
 [docs/code-notes/spektr_audio/audio/tempo.md](https://github.com/MrEmoji27/spektr/blob/main/docs/code-notes/spektr_audio/audio/tempo.md).
+
+### Every hit, on every mode
+
+On dense, fast music (acid above all) the beat is a fraction of what is going on, and spektr
+heard little more than the beat: on a 160 BPM acid track the modes' effects fired 1.3 times a
+second. Now it listens for every hit in five bands, low to air, on a 21 ms window, each band
+against its own recent past: the kick, each note of a bassline, a 303's slides, every hat. On
+synthetic acid with every hit known it hears 90 to 99% of them, where it heard 12 to 36%. Each
+hit lifts the bars in its own band and the big ones fire the modes' effects, four to six times a
+second on that track. Settings, **react to**: hits, or beat for the old way. **Gonio Beat**
+(desktop) draws it band by band: a kick's shockwave, a bass note's ring, a mid's arc, a hat's
+spark.
 
 ### The pads move now
 
@@ -197,9 +209,10 @@ light-owl and alabaster, each from its published colours. That makes 67 themes, 
 light.
 
 **A startup screen.** spektr opens on its name: big, in your theme, the letters filling
-with the music as it comes in, and the audio device named under it. It lasts about a
-second, the time the audio takes to open anyway, and any key skips it (the key still does
-its job). Turn it off in settings under **startup screen**.
+with the music in a sweep, a glint across it, the letters lifting on each beat, and the
+audio device named under it. It lasts under two seconds, most of it the time the audio
+takes to open anyway, and any key skips it (the key still does its job). Then it cuts to
+the picture, already drawing under it. Turn it off in settings under **startup screen**.
 
 **Every panel reads like settings.** The mode, theme, loadout and help panels lay out one
 line a row, with the highlighted item explained underneath.
@@ -344,8 +357,8 @@ Not yet checked: Linux and macOS terminals, the Android app on a real phone, and
 things with real music in a real terminal on anything but the author's machine: Tetris
 Wide's merged well, the rebuilt Boot and its control room, JP LED Wall, the reworked wild and
 scene modes, the Lyric Line fonts and your own fonts, the startup screen, the banners' name
-cards and styles, and the twelve light themes. If something looks wrong, the debugging guide
-says what to send.
+cards and styles, the twelve light themes, every hit and Gonio Beat on real music, and the
+Android stop wind-down. If something looks wrong, the debugging guide says what to send.
 
 ### Fixes
 
@@ -384,6 +397,23 @@ says what to send.
   engine shipped under the old version number. The app has its own number again, 0.5.0,
   so this one installs over either.
 - **The 0.6.0 Windows installer failed on every PC.** Fixed, as above.
+- **Gonio was dimmer or brighter with the frame rate.** Its trail faded by the clock but
+  took its ink by the frame, so with eco at 30 fps it drew dimmer. It is the same at
+  any rate now, and at 60 exactly what it was.
+
+### On Android
+
+- **It draws at 60, up to 120**, where it drew 30, with the picture rendered by the graphics
+  chip. A GPU glow sits over it. Crosscurrent is drawn by a shader and holds 120.
+- **The pickers are a panel on the right**, grouped by family, themes as swatches, and picking
+  keeps the panel open so you judge the choice live. Shuffle is here.
+- **The lyric modes run here too**: allow notification access once and spektr reads the song
+  from the player. Lyric Line, Bootleg and TTY take a font you pick, from 55.
+- **Stop winds down.** The sound stops feeding the picture, the modes settle as they do in a
+  quiet passage, and the picture dims over two seconds to the home screen, which takes over
+  without a cut. Tap stop again ("stop now") to end it at once. Start brings the picture up in
+  half a second.
+- **A doctor and crash reports** in settings, so a problem can be described, not guessed at.
 
 ### Which file
 

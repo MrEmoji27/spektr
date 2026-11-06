@@ -134,3 +134,32 @@ def angular_bands(ctx: Ctx, turn: np.ndarray, n: int, spin: float) -> np.ndarray
     """Map every dot's angle onto the band set, blended between neighbours."""
     lut, idx = angular_lut(ctx, turn, n, spin)
     return lut[idx]
+
+
+# The hit bands' edges (audio/hits.py GROUPS), and where the display bands sit: log-spaced from
+# about 40 Hz to 14 kHz, as BandPlan lays them out at the default range.
+_HIT_EDGES_HZ = (150.0, 500.0, 2500.0, 7000.0)
+
+
+@lru_cache(maxsize=64)
+def hit_band_of(n: int) -> np.ndarray:
+    """For each of ``n`` display bands, the hit band it sits in: 0 low .. 4 air."""
+    hz = 40.0 * (14000.0 / 40.0) ** (np.arange(n) / max(1, n - 1))
+    return np.searchsorted(_HIT_EDGES_HZ, hz).astype(np.int64)
+
+
+def hit_lift(cidx: np.ndarray, lit: np.ndarray, lift) -> None:
+    """Shift lit cells' colours toward the hot end by ``lift`` (0..1, broadcast to ``cidx``).
+
+    The shift scales with how hot a cell already is, plus a quarter of its room to the top: the hot
+    parts flare and the cool parts keep the theme's colour. (A flat lift turned whole bars one
+    colour.) In place."""
+    from ..palette import RAMP_STEPS
+
+    lift = np.broadcast_to(np.asarray(lift, dtype=np.float64), cidx.shape)
+    if float(lift.max()) <= 0.004:
+        return
+    top = RAMP_STEPS - 1
+    c = cidx.astype(np.float64)
+    steps = np.rint(lift * c + lift * 0.25 * (top - c)).astype(np.int32)
+    np.copyto(cidx, np.minimum(cidx + steps, top).astype(cidx.dtype), where=lit)

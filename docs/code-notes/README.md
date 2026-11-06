@@ -51,6 +51,7 @@ where the note sat when it was moved.
 | [`spektr_audio/modes/particles.py`](spektr_audio/modes/particles.md) | 770 |
 | [`spektr_audio/modes/scenes.py`](spektr_audio/modes/scenes.md) | 479 |
 | [`spektr_audio/modes/scope.py`](spektr_audio/modes/scope.md) | 177 |
+| [`spektr_audio/modes/gonio_beat.py`](spektr_audio/modes/gonio_beat.md) | new |
 | [`spektr_audio/modes/spectrum.py`](spektr_audio/modes/spectrum.md) | 26 |
 | [`spektr_audio/modes/terrain.py`](spektr_audio/modes/terrain.md) | 101 |
 | [`spektr_audio/modes/tetris.py`](spektr_audio/modes/tetris.md) | 40 |
@@ -91,6 +92,9 @@ where the note sat when it was moved.
 | [`spektr_audio/render/_runs.c`](spektr_audio/render/_runs.md) (and `setup.py`) | new |
 | [`spektr_audio/ui/barcue.py`](spektr_audio/ui/barcue.md) | new |
 | [`spektr_audio/audio/tempo.py`](spektr_audio/audio/tempo.md) | new |
+| [`spektr_audio/audio/hits.py`](spektr_audio/audio/hits.md) | new |
+| [`spektr_audio/react.py`](spektr_audio/react.md) | new |
+| [`tools/acid_bench.py`](tools/acid_bench.md) | new |
 | [`spektr_audio/doctor.py`](spektr_audio/doctor.md) | new |
 | [`spektr_audio/ui/banner.py`](spektr_audio/ui/banner.md) | new |
 | [`spektr_audio/modes/tetris_wide.py`](spektr_audio/modes/tetris_wide.md) | new |

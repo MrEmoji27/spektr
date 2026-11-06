@@ -13,6 +13,12 @@ MOTION_CHOICES = ("snappy", "glide")
 
 MOTION_DEFAULT = "snappy"
 
+#: What the picture reacts to. "hits" (since 2026-11-07): every attack the hit detector hears, in
+#: five bands, straight into the bars and the modes' hit effects (audio/hits.py). "beat": only the
+#: big accents, as through 0.7.0.
+REACT_CHOICES = ("hits", "beat")
+REACT_DEFAULT = "hits"
+
 MORPH_CHOICES = ("clean", "classic")
 MORPH_DEFAULT = "clean"
 
@@ -70,6 +76,7 @@ class Settings:
     chrome: bool = True
     bands: int = 16
     motion: str = MOTION_DEFAULT
+    react: str = REACT_DEFAULT
     morph: str = MORPH_DEFAULT
     transparent_background: bool = False
     shuffle: bool = False
@@ -113,6 +120,7 @@ class Settings:
         self.cells = self.cells if self.cells in ("octant", "quadrant") else "octant"
         self.motion = self.motion if self.motion in MOTION_CHOICES else MOTION_DEFAULT
         self.morph = self.morph if self.morph in MORPH_CHOICES else MORPH_DEFAULT
+        self.react = self.react if self.react in REACT_CHOICES else REACT_DEFAULT
         self.fine_modes = bool(self.fine_modes)
         self.chrome = bool(self.chrome)
         self.transparent_background = bool(self.transparent_background)

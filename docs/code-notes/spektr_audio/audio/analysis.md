@@ -1571,3 +1571,11 @@ bit that moves a median can move a beat.
   onset window is `np.array` of the list, not `np.stack`.
 - `tools/analyser_equivalence.py --compare`: IDENTICAL, 38,600 frames. Desktop 0.45 -> 0.42 ms
   a hop.
+
+## The hits (2026-11-07)
+
+`_analyse_once` feeds `Hits` (audio/hits.py) after the onset detector, from the same `mono`; it is
+built on the first hop and again when the rate changes, and reset on the gate's silence. Every
+frame carries `hits`, a copy from `_hits_now` (the analyser thread keeps changing its own). The
+onset detector, the trackers, drums and accents are untouched: the analyser equivalence record
+still holds for every field it records.

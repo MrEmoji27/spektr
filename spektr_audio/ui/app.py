@@ -299,6 +299,12 @@ class Spektr(App):
         return splash is not None and not splash.gone
 
     @property
+    def splash_covers(self) -> bool:
+        """The splash hides the whole screen (up and not yet leaving)."""
+        splash = getattr(self, "_splash", None)
+        return splash is not None and splash.covers
+
+    @property
     def viz(self) -> AudioVisualizer:
         return self.query_one(AudioVisualizer)
 
@@ -1238,6 +1244,7 @@ class Spektr(App):
                 ("trails", "Star Trails with glow: a long exposure"),
                 ("lyrics", "c, lyrics lookup on, then Lyric Line"),
                 ("motion", "c, motion glide: bars swell and settle"),
+                ("hits", "Gonio Beat: every hit, band by band"),
                 ("eco", "leave it on auto: kind to a battery"),
                 ("tips", "a tip scrolls by now and then; c, tips"),
             ]),
@@ -1287,6 +1294,8 @@ class Spektr(App):
                 ("morph", "how one mode becomes the next. clean"),
                 ("", "sweeps the new one in its own way;"),
                 ("", "classic bends the two into each other."),
+                ("react to", "hits: every hit, low to high, as it"),
+                ("", "lands. beat: only the big ones, as before."),
                 ("eco", "auto watches battery, load and cores and"),
                 ("", "eases the frame rate by itself. on always"),
                 ("", "runs light: 30 fps, fewer bars. off never."),
@@ -1376,6 +1385,12 @@ class Spektr(App):
 
     def _apply_glow_on_start(self) -> None:
         """Take out a glow a crashed spektr left behind, then put it back if it is wanted."""
+        # Changing the shader makes the terminal reload its settings and compile the shader; it
+        # stalls a moment. Done during the splash, that stall lands on the animation.
+        # Wait until the splash is gone.
+        if self.splash_up:
+            self.set_timer(0.1, self._apply_glow_on_start)
+            return
         from .. import glow
         try:
             glow.cleanup(self._config_dir)
@@ -1469,6 +1484,16 @@ class Spektr(App):
                 viz.set_motion,
                 "How the picture moves. Snappy jumps to every hit; glide eases "
                 "between them, and still snaps to the main hits.",
+            ),
+            Setting(
+                "react",
+                "react to",
+                config.REACT_CHOICES,
+                lambda v: v,
+                viz.set_react,
+                "What the picture reacts to. Hits: every attack in the sound, low to high, as it "
+                "lands: the kick, each note of a bassline, every hat. Made for dense, fast music "
+                "such as acid. Beat: only the big hits, as before.",
             ),
             Setting(
                 "morph",
@@ -1719,6 +1744,7 @@ class Spektr(App):
             "fps": s.fps,
             "bands": s.bands,
             "motion": s.motion,
+            "react": s.react,
             "morph": s.morph,
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,

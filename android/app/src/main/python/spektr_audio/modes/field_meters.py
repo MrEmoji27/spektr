@@ -58,6 +58,20 @@ def _vu_level(ctx: Ctx) -> np.ndarray:
     )
 
 
+#: With react "hits" the springs reach the true peaks (a 30 ms attack after each hit): on a loud
+#: 160 BPM acid track they read about 1.6x what the old springs did, and both meters sat pinned in
+#: the red. They were calibrated on the old springs, so with hits their reading is scaled back.
+HITS_SCALE = 0.65
+
+
+def _meter_level(ctx: Ctx, env, jolt: float) -> np.ndarray:
+    """The meters' reading: as before without hits; with them, rescaled and jolted by the kick."""
+    lvl = _vu_level(ctx)
+    if ctx.hits is None:
+        return lvl
+    return np.minimum(1.0, lvl * HITS_SCALE + jolt * float(env[0]))
+
+
 def _peak_hold(st: dict, lvl: np.ndarray, dt: float) -> np.ndarray:
     """Instant attack, held, then a slow fall — the mechanical meter's ballistic."""
     rise = lvl >= st["peak"]
@@ -89,10 +103,17 @@ def needle(ctx: Ctx):
     dist, ang, radius = ctx.scratch("needle", geo)
     st = ctx.scratch("needle_peak", lambda: {"peak": np.zeros(2), "hold": np.zeros(2)})
 
-    lvl = _vu_level(ctx)
+    env = ctx.hit_env()
+    # A kick jolts the needle, as a real one jumps on a hard transient.
+    lvl = _meter_level(ctx, env, 0.18)
     peak = _peak_hold(st, lvl, ctx.dt)
     level = float(lvl.mean())
     peak_level = float(peak.max())
+    flash = st.setdefault("flash", -1e9)
+    if ctx.changed():
+        st["flash"] = flash = ctx.t
+    lit = max(0.0, 1.0 - (ctx.t - flash) / 0.3)
+    shine = float(max(env[3], env[4]))
 
     lo, hi = math.radians(160.0), math.radians(20.0)
     sweep = lo + (hi - lo) * level
@@ -104,7 +125,8 @@ def needle(ctx: Ctx):
 
     codes, cidx = empty(w, h)
     codes[on_arc] = _DOT
-    cidx[on_arc] = ctx.palette.index(0.2)
+    # Snares and hats light the arc; a change lights all of it.
+    cidx[on_arc] = ctx.palette.index(min(1.0, 0.2 + 0.5 * shine + 0.8 * lit))
     codes[red] = _BOLD_DOT
     cidx[red] = RAMP_STEPS - 1
 
@@ -126,7 +148,7 @@ def needle(ctx: Ctx):
 
     pivot = dist < 1.6
     codes[pivot] = _FULL
-    cidx[pivot] = ctx.palette.index(0.45)
+    cidx[pivot] = ctx.palette.index(min(1.0, 0.45 + 0.55 * max(lit, float(env[0]))))
     return codes, cidx
 
 
@@ -141,8 +163,11 @@ def vu(ctx: Ctx):
 
     st = ctx.scratch("vu", init)
 
-    lvl = _vu_level(ctx)
+    env = ctx.hit_env()
+    # A kick throws both bars up; snares and hats flare the peak markers.
+    lvl = _meter_level(ctx, env, 0.12)
     _peak_hold(st, lvl, ctx.dt)
+    flare = float(max(env[3], env[4])) > 0.5
 
     codes, cidx = empty(w, h)
 
@@ -167,8 +192,11 @@ def vu(ctx: Ctx):
 
         px = int(round(st["peak"][ch] * (w - 1)))
         if px > 0:
-            codes[rows, px] = _TICK
+            codes[rows, px] = _FULL if flare else _TICK
             cidx[rows, px] = RAMP_STEPS - 1
+            if flare and px + 1 < w:
+                codes[rows, px + 1] = _TICK
+                cidx[rows, px + 1] = RAMP_STEPS - 1
 
     if gap:
         codes[band_h] = SPACE
