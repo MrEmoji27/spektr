@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille, pack_octant_bits
-from . import Ctx, empty, mode
+from . import Ctx, empty, hit_band_of, mode
 
 _WAVE_SPAN_S = 0.085
 
@@ -54,10 +54,26 @@ def _trace_dots(values: np.ndarray, dot_rows: int, dot_cols: int, gain: float = 
     return dots, heat * dots
 
 
+def _trace_hits(ctx: Ctx) -> tuple[float, float]:
+    """For a trace: how much wider the kick throws it, and how much brighter snares, hats and a
+    change make it. (1.0, 1.0) without hits, so the trace is the old one."""
+    if ctx.hits is None:
+        return 1.0, 1.0
+    env = ctx.hit_env()
+    st = ctx.scratch("trace_hits", lambda: {"change": -1e9})
+    if ctx.changed():
+        st["change"] = ctx.t
+    flash = max(0.0, 1.0 - (ctx.t - st["change"]) / 0.25)
+    return 1.0 + 0.35 * float(env[0]), 1.0 + 0.5 * float(max(env[3], env[4])) + flash
+
+
 @mode("Wave", group="scope", blurb="smoothed waveform")
 def wave(ctx: Ctx):
-    dots, heat = _trace_dots(ctx.wave, ctx.dot_rows, ctx.dot_cols)
+    gain, glow = _trace_hits(ctx)
+    dots, heat = _trace_dots(ctx.wave, ctx.dot_rows, ctx.dot_cols, gain)
     codes = pack_braille(dots)
+    if heat is not None and glow != 1.0:
+        heat = np.minimum(heat * glow, 1.0)
     cidx = ctx.ramp(cell_max(heat)) if heat is not None else np.zeros_like(codes)
     return codes, cidx
 
@@ -79,8 +95,11 @@ def _scope(ctx: Ctx, octant: bool):
         start = 0
 
     window = raw[start : start + span]
-    dots, heat = _trace_dots(window, ctx.dot_rows, ctx.dot_cols)
+    gain, glow = _trace_hits(ctx)
+    dots, heat = _trace_dots(window, ctx.dot_rows, ctx.dot_cols, gain)
     codes = pack_octant_bits(dots) if octant else pack_braille(dots)
+    if glow != 1.0:
+        heat = np.minimum(heat * glow, 1.0)
     cidx = ctx.ramp(cell_max(heat))
     return codes, cidx
 
@@ -140,6 +159,18 @@ def _ecg(ctx: Ctx, octant: bool):
         hist[0, -step:] = hi
         hist[1, -step:] = lo
         acc["filled"] = min(dc, acc["filled"] + step)
+        if ctx.hits is not None:
+            # The kicks, written into the history as it scrolls: they run across the screen as
+            # bright ticks, the way a heart monitor shows each beat. Only the kick, and only where it
+            # lands: marking the bass band too, or the whole kick, lit nearly every column.
+            marks = ctx.scratch("ecg_marks" if not octant else "ecg_marks_fine",
+                                lambda: np.zeros(dc, dtype=np.float32))
+            marks[:-step] = marks[step:]
+            marks[-step:] = 0.0
+            # The big hits, the ones every mode's effects fire on (react.py BIG_HIT): a bassline
+            # lands in the low band too, so the low band alone marked a quarter of the history.
+            if ctx.onsets:
+                marks[-2:] = 0.5 + 0.5 * min(1.0, float(ctx.onset_strength))
 
     centre = (dr - 1) / 2.0
     top = np.clip(np.rint(centre - np.clip(hist[0] * 0.95, -1, 1) * centre), 0, dr - 1)
@@ -153,6 +184,10 @@ def _ecg(ctx: Ctx, octant: bool):
 
     age = (np.arange(dc, dtype=np.float64) / max(1, dc - 1)) ** 2
     heat = (0.18 + 0.82 * age)[None, :] * dots
+    if ctx.hits is not None:
+        marks = ctx.scratch("ecg_marks" if not octant else "ecg_marks_fine",
+                            lambda: np.zeros(dc, dtype=np.float32))
+        heat = np.minimum(heat + (0.7 * marks)[None, :] * dots, 1.0)
     codes = pack_octant_bits(dots) if octant else pack_braille(dots)
     cidx = ctx.ramp(cell_max(heat))
     return codes, cidx
@@ -188,6 +223,15 @@ def strings(ctx: Ctx):
     spacing = dc / n
     rest = (np.arange(n) + 0.5) * spacing
     swing = np.sin(ctx.t * (7.0 + np.arange(n) * 1.7) + np.arange(n) * 0.9)
+    if ctx.hits is not None:
+        # Each string is plucked by its own band's hits: the kick plucks the low strings, the hats
+        # the high ones, and the pluck rings out over a quarter second.
+        st = ctx.scratch("strings_pluck", lambda: np.zeros(n))
+        st *= float(np.exp(-max(ctx.dt, 0.0) / 0.25))
+        which = hit_band_of(n)
+        for band, strength in ctx.fresh_hits():
+            np.maximum(st, np.where(which == band, 0.4 + 0.6 * strength, 0.0), out=st)
+        lv = np.minimum(1.0, lv + 0.6 * st)
     amp = lv * spacing * 0.42 * swing
 
     disp = shape * amp[None, :]

@@ -110,6 +110,11 @@ punches out on the kick and burns brighter on every hit. Needle jolts on the kic
 snares and hats, and flashes on a change; VU throws both bars up on the kick and flares its peak
 markers on the hats. Both meters are rescaled so they swing instead of sitting in the red.
 
+**The scope modes play every hit.** Wave and Scope throw their trace wider on the kick and burn
+brighter on snares and hats. ECG writes each big hit into its scrolling trace as a bright tick, the
+way a heart monitor shows each beat. Strings are plucked by their own band: the kick plucks the low
+strings, the hats the high ones.
+
 **Gonio Beat (desktop).** Gonio's phase scope, hit by every hit the new detector hears, each
 band its own way: a kick sends a shockwave to the rim and throws the trace out, a bass note a
 dashed ring that goes half as far, a mid (a 303's bite, a clap) an arc thrown where the sound sits,
