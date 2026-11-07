@@ -20,6 +20,7 @@ away and those steps are skipped, not sent somewhere else.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,13 @@ import traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-QUEUE_MAX = 6          # the writer queue may hold this many writes at the worst moment
+QUEUE_MAX = 6          # the writer queue may hold this many writes in a steady phase
+#: In a storm (mode switches with their name cards, theme changes, banners, a resize storm, a zoom)
+#: Textual repaints the whole screen itself, past spektr's backlog guard: measured 7-22 on
+#: 2026-11-07, drained to 0 the moment it settles. Allowed this many there; a runaway (before the
+#: guard the queue only grew) is still caught.
+STORM_QUEUE_MAX = 30
+STORMS = ("tour", "themes", "banners", "resize", "zoom")
 DRAIN_S = 1.5          # and must be (nearly) empty this long after the picture stops
 
 
@@ -160,6 +167,7 @@ def inner(out: str) -> None:
             rep["drained"] = q.qsize() if q is not None else None
             rep["quarantined"] = sorted(viz.quarantine.disabled)
             rep["sync"] = bool(getattr(app, "_sync_available", False))
+            rep["wt"] = bool(os.environ.get("WT_SESSION"))
             rep["size"] = list(app.size)
         except Exception:
             rep["errors"].append(traceback.format_exc(limit=6))
@@ -225,12 +233,19 @@ def judge(rep: dict) -> list[str]:
     if rep.get("keys"):
         bad.append(f"keys nobody pressed: {rep['keys'][:20]}")
     for name, n in rep.get("queue", {}).items():
-        if n > QUEUE_MAX:
-            bad.append(f"queue {n} in {name} (max {QUEUE_MAX})")
+        limit = STORM_QUEUE_MAX if name in STORMS else QUEUE_MAX
+        if n > limit:
+            bad.append(f"queue {n} in {name} (max {limit})")
     if (rep.get("drained") or 0) > 1:
         bad.append(f"queue {rep['drained']} {DRAIN_S} s after the picture stopped")
     cells = dict(rep.get("cells", []))
-    if rep.get("zoom") == "done" and cells.get("start") and cells.get("zoomed") == cells.get("start"):
+    # Windows Terminal answers a fixed virtual 10x20 cell however far it is zoomed and scales sixel
+    # with the font (measured 2026-11-07: 120 -> 92 columns, still 10x20), so there the size must
+    # not change. Elsewhere a zoom must be heard.
+    wt = rep.get("wt", False)
+    if rep.get("zoom") == "done" and cells.get("start") and wt and cells.get("zoomed") != cells.get("start"):
+        bad.append(f"cell size changed in Windows Terminal: {cells}")
+    if rep.get("zoom") == "done" and cells.get("start") and not wt and cells.get("zoomed") == cells.get("start"):
         bad.append(f"cell size not asked again after zoom: still {cells['start']}")
     if rep.get("frames", 0) < 300:
         bad.append(f"only {rep.get('frames')} frames")

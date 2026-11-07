@@ -23,3 +23,9 @@ only while it still is. Click away and they are skipped, never sent elsewhere.
 First run, 2026-11-07, before the late-answer filter and the text backlog
 guard: FAIL with 45 leaked keys (`[ 6 ; 2 0 ; 1 0 t`, the cell-size answer),
 queue up to 29, cell size unchanged after zoom. Exactly what it is for.
+
+Later the same day, after the late-answer filter and the backlog guard: PASS. 0 leaked keys; the
+queue 6 at start (was 22), 1-3 when steady, 6-22 in storms (Textual's own full repaints on mode
+switches, theme changes, resizes, zooms; `STORM_QUEUE_MAX` 30), 0 when the picture stops. Windows
+Terminal answers a fixed virtual 10x20 cell however far it is zoomed (120 -> 92 columns, still
+10x20) and scales sixel with the font, so there the check is that the size does not change.

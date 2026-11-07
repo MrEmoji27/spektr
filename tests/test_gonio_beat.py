@@ -147,5 +147,9 @@ def test_silence_draws_nothing():
     assert _lit(codes) == 0
 
 
-def test_it_stays_on_the_desktop():
-    assert "Gonio Beat" in DESKTOP_ONLY
+def test_it_is_on_android_too():
+    # Kept (2026-11-07): the user asked for it on the tablet.
+    from spektr_audio.modes import android_offered
+
+    assert "Gonio Beat" not in DESKTOP_ONLY
+    assert "Gonio Beat" in [m.name for m in android_offered()]

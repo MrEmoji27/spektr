@@ -308,7 +308,9 @@ def check_output_sanity() -> list[str]:
 #: ``None`` is the off switch, and the only one left — ``Flipbook`` was the
 #: other, and it drew whatever ASCII art was in the folder rather than
 #: anything of its own.
-_RAMP_EXEMPT = ("None",)
+#: Dune starts empty and builds over a song (a loud one fills it in about two minutes, by design
+#: since 2026-11-07): in this check's two thirds of a second it has only begun.
+_RAMP_EXEMPT = ("None", "Dune")
 
 #: Modes whose field is *brightness* — a faint sky, a far wall — mapped
 #: through ``contrast_ramp``: they
