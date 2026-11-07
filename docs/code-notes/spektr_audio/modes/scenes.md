@@ -865,3 +865,11 @@ and rounds half up where numpy rounds half to even.
 ## Tunnel near its rings (2026-11-05)
 
 A rib's reach is at most 0.14 (or `ring_floor`), so `_tunnel` looks up the band energy, the reach and the rib shade only for dots that close to a ring (`cand`). 11 to 17% faster, bit-identical.
+
+## Tunnel at rest (2026-11-07)
+
+The user: rings froze at idle. `_tunnel` moved its ring phase by `ribs_per_beat / beat_s`, and
+`ribs_per_beat` was 0 in silence, the surge too. Zero speed, same picture every frame. Now
+silence moves at `_TUNNEL_IDLE_RIBS_PER_S` (0.08 rings a second); with sound the beat-driven speed
+is unchanged. `tests/test_tunnel_idle.py` holds both: drift in silence between 0.04 and 0.20, and
+loud faster than quiet.

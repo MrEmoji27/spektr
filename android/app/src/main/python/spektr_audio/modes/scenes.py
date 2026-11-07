@@ -356,8 +356,8 @@ def _tunnel(ctx, inward: bool):
     phase["kick"] = max(_decay(phase["kick"], dt, 0.18), m.kick)
     phase["snare"] = max(_decay(phase["snare"], dt, 0.15), m.snare, 0.2 * m.hat)
     phase["ring"] = max(_decay(phase["ring"], dt, 0.3), 1.0 if (m.down or m.drop) else 0.0)
-    ribs_per_beat = 0.0 if ctx.silent else 0.5 + 1.0 * m.intensity
-    phase["v"] += (ribs_per_beat / m.beat_s + phase["surge"]) * dt
+    travel = _TUNNEL_IDLE_RIBS_PER_S if ctx.silent else (0.5 + 1.0 * m.intensity) / m.beat_s
+    phase["v"] += (travel + phase["surge"]) * dt
     direction = -1 if inward else 1
 
     shift = np.float32(direction * (phase["v"] % 1.0))
@@ -405,6 +405,10 @@ _TUNNEL_FADE_FLOOR = 1.3
 
 _TUNNEL_RING_FLOOR = 0.8
 _TUNNEL_RING_GAP = 1.8
+
+# 2026-11-07 the user: rings froze at idle. Silence still drifts, slowly,
+# instead of stopping; music keeps the beat-driven speed above.
+_TUNNEL_IDLE_RIBS_PER_S = 0.08
 
 
 def _faint_walk_point(palette, faint: float, target: float) -> float:

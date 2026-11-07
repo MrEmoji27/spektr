@@ -51,14 +51,16 @@ def test_round_modes_draw_on_any_cell_shape(name, aspect):
 
 
 def test_gonio_is_rounder_on_tall_cells_when_told():
-    """On 2.5:1 cells each dot is taller, so a round rim needs more dots across than down. The rim is
-    bound by the window's height, so told the cells are taller, it gets wider (in columns)."""
+    """On 2.5:1 cells each dot is taller, so a round figure needs more dots across than down. A
+    circle (L and R a quarter turn apart) is bound by the window's height, so told the cells are
+    taller, it gets wider (in columns)."""
     def rim_cols(aspect):
         b = np.full(16, 0.4)
-        z = np.zeros((512, 2))
-        ctx = Ctx(w=80, h=24, bands=b, peaks=b, bands_l=b, bands_r=b, wave=z[:, 0], stereo=z,
-                  frame=0, t=0.0, dt=1 / 60, energy=0.4, silent=True, palette=Palette(BUILTIN["gruvbox"]),
-                  state={}, bare=True, cell_aspect=aspect)
+        ph = np.linspace(0, 2 * np.pi, 512)
+        circle = np.stack((np.sin(ph), np.cos(ph)), axis=1) * 0.95
+        ctx = Ctx(w=80, h=24, bands=b, peaks=b, bands_l=b, bands_r=b, wave=circle[:, 0],
+                  stereo=circle, frame=0, t=0.0, dt=1 / 60, energy=0.4, silent=False,
+                  palette=Palette(BUILTIN["gruvbox"]), state={}, cell_aspect=aspect)
         codes = M.get("Gonio Beat").fn(ctx)[0]
         lit = np.flatnonzero(((codes != 0x2800) & (codes != 32)).any(axis=0))
         return lit.max() - lit.min()

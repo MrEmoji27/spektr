@@ -11,10 +11,33 @@ from . import Ctx, contrast_ramp, empty, mode
 
 _STAR_DENSITY = 1.0 / 260.0
 
-_METEOR_CAP = 26
-
-_METEOR_HARD = 0.70
-_METEOR_MEDIUM = 0.50
+# Shooting Star (third cut, 2026-11-07). The user: meteors "blaze past"; wanted the anime look, a
+# fast head that leaves a visible trail behind it which fades slowly toward where it went, with a
+# bunch of small ones following it as a cluster; gentle single ones on lo-fi; one now and then at
+# idle. So each meteor carries its trail: where its head has been, every point fading on the
+# meteor's own time, so the old end goes first and the trail outlives the head by a moment.
+_SHOOT_IDLE_S = (8.0, 12.0)   # silence: one slow, faint meteor every this many seconds
+_SHOOT_GENTLE_GAP_S = 3.5     # lo-fi: at most one gentle meteor this often
+_SHOOT_SINGLE_GAP_S = 0.7
+_SHOOT_CLUSTER_GAP_S = 1.8    # a cluster at most this often: dense music must not flood the sky
+_SHOOT_GENTLE = 0.30          # how hard a hit (strength, energy, drive mixed) asks for ...
+_SHOOT_SINGLE = 0.48          # ... a gentle meteor, a meteor with a fragment or two,
+_SHOOT_CLUSTER = 0.66         # ... and a cluster
+_SHOOT_HAT = 0.50             # an onset softer than this throws at most a gentle one, never more
+_SHOOT_MAX = 40               # meteors alive at once, fragments included
+_SHOOT_LIT = 0.04             # the trail ends where it is fainter than this
+# kind: (speed in sky diagonals a second, brightness, head life s, trail fade s, fragments)
+_SHOOT_KINDS = {
+    "gentle": ((0.40, 0.55), (0.45, 0.65), 2.4, 0.30, (0, 0)),
+    "single": ((0.80, 1.00), (0.75, 0.95), 1.6, 0.20, (1, 2)),
+    "cluster": ((0.95, 1.20), (0.95, 1.00), 1.4, 0.22, (3, 8)),
+}
+# Braille has no brightness to speak of, so a trail fades by thinning: below _SHOOT_SOLID a trail
+# dot is drawn only where it beats a fixed noise (fixed, so the tail does not shimmer), so the old
+# end breaks into sparser and sparser dots. Above _SHOOT_WIDE, behind a lead, it is two dots wide.
+_SHOOT_SOLID = 0.55
+_SHOOT_WIDE = 0.62
+_SHOOT_FRAGMENT_FADE = 0.6    # a fragment's trail fades this much sooner than its lead's
 
 
 def _sky_colour(ctx: Ctx, field: np.ndarray) -> np.ndarray:
@@ -75,32 +98,80 @@ def _sky(dr: int, dc: int) -> dict:
         "mag": rng.uniform(0.10, 1.0, n) ** 2.2,
         "tw": np.ones(n, dtype=np.float32),
         "tw_tick": -1,
-
-        "my": np.full(_METEOR_CAP, -1.0),
-        "mx": np.zeros(_METEOR_CAP),
-        "mvy": np.zeros(_METEOR_CAP),
-        "mvx": np.zeros(_METEOR_CAP),
-        "mlen": np.zeros(_METEOR_CAP),
-        "mbright": np.zeros(_METEOR_CAP),
-        "mage": np.zeros(_METEOR_CAP),
-        "mlife": np.ones(_METEOR_CAP),
-        "mflare": np.zeros(_METEOR_CAP),
-
-        "ay": np.zeros(_METEOR_CAP),
-        "ax": np.zeros(_METEOR_CAP),
-        "avy": np.zeros(_METEOR_CAP),
-        "avx": np.zeros(_METEOR_CAP),
-        "alen": np.zeros(_METEOR_CAP),
-        "aage": np.full(_METEOR_CAP, -1.0),
-
+        "meteors": [],
+        "grain": noise((dr, dc), 919),
         "rad": float(rng.uniform(0, 2 * math.pi)),
-        "acc": 0.0,
+        "next_idle": float(rng.uniform(*_SHOOT_IDLE_S)) * 0.5,
+        "last": {"gentle": -9.0, "single": -9.0, "cluster": -9.0},
         "rng": rng,
     }
 
 
+def _ask(ctx: Ctx) -> float:
+    """How hard this frame's hit asks for meteors, 0..1: mostly the hit, then how loud and how busy
+    the music is. Lo-fi (soft hits, low energy) lands near the gentle end; a hard drop at the top."""
+    hit = float(np.clip(ctx.onset_strength, 0.0, 1.0))
+    return 0.55 * hit + 0.25 * min(1.0, ctx.energy * 1.6) + 0.20 * float(ctx.drive)
+
+
+def _throw(st: dict, dr: int, dc: int, kind: str, ask: float, t: float) -> None:
+    """Start a meteor (gentle, single) or a cluster, from the drifting radiant's side of the sky.
+
+    A meteor is a dict: head position and velocity in dots, brightness, ``size`` (1 a lead, under
+    1 a fragment), head ``age`` and ``life``, its trail's ``fade`` time, and ``trail``: where the
+    head has been, as [y, x, time] rows."""
+    rng = st["rng"]
+    rx = dc * (0.5 + 0.42 * math.cos(st["rad"]))
+    ry = dr * (0.5 + 0.42 * math.sin(st["rad"] * 0.7))
+    aim = math.atan2(dr * 0.5 - ry, dc * 0.5 - rx) + float(rng.uniform(-0.5, 0.5))
+    sa, ca = math.sin(aim), math.cos(aim)
+    ex, ey = _edge_entry(rx, ry, np.array([ca]), np.array([sa]), dr, dc)
+    ex, ey = float(ex[0]), float(ey[0])
+    (s0, s1), (b0, b1), life, fade, (f0, f1) = _SHOOT_KINDS[kind]
+    speed = math.hypot(dr, dc) * float(rng.uniform(s0, s1))
+    bright = float(rng.uniform(b0, b1))
+    if kind == "cluster":
+        followers = int(round(f0 + (f1 - f0) * min(1.0, (ask - _SHOOT_CLUSTER) / (1 - _SHOOT_CLUSTER))))
+    else:
+        followers = int(rng.integers(f0, f1 + 1))
+
+    def meteor(y, x, a, sp, b, sz, fd, lf):
+        return {"y": y, "x": x, "vy": math.sin(a) * sp, "vx": math.cos(a) * sp, "bright": b,
+                "size": sz, "age": 0.0, "life": lf, "fade": fd, "trail": [[y, x, t]]}
+
+    mets = st["meteors"]
+    mets.append(meteor(ey, ex, aim, speed, bright, 1.0, fade, life))
+    # The fragments: just behind the lead and to its sides, a hair off its line, a little slower or
+    # faster so the cluster loosens as it flies; smaller, dimmer, shorter trails.
+    for _ in range(followers):
+        back = float(rng.uniform(2.0, 16.0))
+        side = float(rng.normal(0.0, 2.5))
+        a = aim + float(rng.normal(0.0, 0.03))
+        mets.append(meteor(ey - sa * back + ca * side, ex - ca * back - sa * side, a,
+                           speed * float(rng.uniform(0.9, 1.03)),
+                           bright * float(rng.uniform(0.40, 0.65)), float(rng.uniform(0.3, 0.6)),
+                           fade * _SHOOT_FRAGMENT_FADE, life * float(rng.uniform(0.8, 1.0))))
+    del mets[:-_SHOOT_MAX]
+
+
+def _ink_segments(layer: np.ndarray, y0, x0, y1, x1, v) -> None:
+    """Ink many straight segments at once, each at its own value, every dot along each."""
+    if y0.size == 0:
+        return
+    dr, dc = layer.shape
+    n = (np.maximum(np.abs(y1 - y0), np.abs(x1 - x0)) + 2).astype(np.int64)
+    seg = np.repeat(np.arange(n.size), n)
+    first = np.cumsum(n) - n
+    f = (np.arange(int(n.sum())) - first[seg]) / np.maximum(n[seg] - 1, 1)
+    ys = np.rint(y0[seg] + (y1 - y0)[seg] * f).astype(np.int32)
+    xs = np.rint(x0[seg] + (x1 - x0)[seg] * f).astype(np.int32)
+    ok = (ys >= 0) & (ys < dr) & (xs >= 0) & (xs < dc)
+    if ok.any():
+        np.maximum.at(layer, (ys[ok], xs[ok]), v[seg][ok].astype(np.float32))
+
+
 @mode("Shooting Star", group="cosmos",
-      blurb="a night sky, with meteors thrown from a drifting radiant on the beat")
+      blurb="a night sky: meteors with lingering trails, a cluster of them on the big hits")
 def shooting_star(ctx: Ctx):
     """A sky that is mostly empty, and a beat that puts something across it."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
@@ -109,170 +180,90 @@ def shooting_star(ctx: Ctx):
 
     st = ctx.scratch("shooting_star", lambda: _sky(dr, dc))
     rng = st["rng"]
+    dt = max(1e-4, ctx.dt)
+    t = ctx.t
+
     field = np.zeros((dr, dc), dtype=np.float32)
+    field[st["sy"], st["sx"]] = np.clip(st["mag"] * _star_twinkle(st, ctx) * _sky_lift(ctx), 0.0, 1.0)
+    st["rad"] = (st["rad"] + dt * 0.035) % (2 * math.pi)
 
-    tw = _star_twinkle(st, ctx)
-    lift = _sky_lift(ctx)
-    field[st["sy"], st["sx"]] = np.clip(st["mag"] * tw * lift, 0.0, 1.0)
+    # What asks for a meteor: a hit, by how hard it asks; silence, now and then.
+    last = st["last"]
+    if ctx.onsets:
+        ask = _ask(ctx)
+        soft = float(ctx.onset_strength) < _SHOOT_HAT
+        if not soft and ask >= _SHOOT_CLUSTER and t - last["cluster"] >= _SHOOT_CLUSTER_GAP_S:
+            _throw(st, dr, dc, "cluster", ask, t)
+            last["cluster"] = last["single"] = last["gentle"] = t
+        elif (not soft and ask >= _SHOOT_SINGLE and t - last["single"] >= _SHOOT_SINGLE_GAP_S
+              and t - last["cluster"] >= _SHOOT_SINGLE_GAP_S):
+            _throw(st, dr, dc, "single", ask, t)
+            last["single"] = last["gentle"] = t
+        elif ask >= _SHOOT_GENTLE and t - last["gentle"] >= _SHOOT_GENTLE_GAP_S:
+            _throw(st, dr, dc, "gentle", ask, t)
+            last["gentle"] = t
+    quiet = ctx.silent or ctx.energy < 0.04
+    if quiet and t >= st["next_idle"] and not st["meteors"]:
+        _throw(st, dr, dc, "gentle", 0.0, t)
+        last["gentle"] = t
+        st["next_idle"] = t + float(rng.uniform(*_SHOOT_IDLE_S))
+    elif not quiet:
+        st["next_idle"] = max(st["next_idle"], t + _SHOOT_IDLE_S[0])
 
-    st["rad"] = (st["rad"] + ctx.dt * 0.035) % (2 * math.pi)
-    rx = dc * (0.5 + 0.42 * math.cos(st["rad"]))
-    ry = dr * (0.5 + 0.42 * math.sin(st["rad"] * 0.7))
+    # Fly, and draw. A head moves and adds where it is to its trail; each trail point fades on
+    # the meteor's own time, so the old end goes first; a meteor is gone when its head is spent
+    # and its trail has faded.
+    segs = []
+    keep = []
+    for m in st["meteors"]:
+        flying = m["age"] < m["life"] and -6 <= m["y"] <= dr + 6 and -6 <= m["x"] <= dc + 6
+        if flying:
+            m["y"] += m["vy"] * dt
+            m["x"] += m["vx"] * dt
+            m["age"] += dt
+            m["trail"].append([m["y"], m["x"], t])
+        tr = np.asarray(m["trail"], dtype=np.float64)
+        head = max(0.0, 1.0 - m["age"] / m["life"]) ** 0.5
+        val = m["bright"] * (0.55 + 0.35 * m["size"]) * np.exp(-(t - tr[:, 2]) / m["fade"])
+        live = val > _SHOOT_LIT
+        if live.any():
+            first = int(np.argmax(live))
+            m["trail"] = m["trail"][max(0, first - 1):]
+            tr, val = tr[max(0, first - 1):], val[max(0, first - 1):]
+            if len(tr) >= 2:
+                v = val[1:] * head ** 0.3
+                segs.append((tr[:-1, 0], tr[:-1, 1], tr[1:, 0], tr[1:, 1], v))
+                wide = v > _SHOOT_WIDE
+                if m["size"] >= 1.0 and wide.any():
+                    # the comet's body: the newest stretch again, one dot across
+                    sp = math.hypot(m["vx"], m["vy"]) or 1.0
+                    oy, ox = m["vx"] / sp, -m["vy"] / sp
+                    a, b = tr[:-1][wide], tr[1:][wide]
+                    segs.append((a[:, 0] + oy, a[:, 1] + ox, b[:, 0] + oy, b[:, 1] + ox, v[wide] * 0.9))
+        if flying:
+            hy, hx = int(round(m["y"])), int(round(m["x"]))
+            if 0 <= hy < dr and 0 <= hx < dc:
+                hv = min(1.0, m["bright"] * head * 1.25)
+                field[hy, hx] = max(field[hy, hx], hv)
+                if m["size"] >= 1.0 and hv > 0.5:
+                    for oy, ox in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        gy, gx = hy + oy, hx + ox
+                        if 0 <= gy < dr and 0 <= gx < dc:
+                            field[gy, gx] = max(field[gy, gx], hv * 0.5)
+        if flying or live.any():
+            keep.append(m)
+    st["meteors"] = keep
+    if segs:
+        trail = np.zeros((dr, dc), dtype=np.float32)
+        _ink_segments(trail, *(np.concatenate(c) for c in zip(*segs)))
+        g = st["grain"]
+        if g.shape != trail.shape:
+            g = st["grain"] = noise((dr, dc), 919)
+        thin = (trail < _SHOOT_SOLID) & (trail < _SHOOT_LIT + (_SHOOT_SOLID - _SHOOT_LIT) * g)
+        trail[thin] = 0.0
+        np.maximum(field, trail, out=field)
 
-    st["acc"] += (0.06 + ctx.energy * 0.14) * ctx.dt
-    want = int(st["acc"])
-    if want:
-        st["acc"] -= want
-    beat = False
-    lone = False
-    if ctx.onsets and ctx.t - st.get("thrown", -9.0) >= 0.18:
-        hit = float(ctx.onset_strength)
-        if hit >= _METEOR_HARD:
-            beat = True
-        elif hit >= _METEOR_MEDIUM and rng.random() < 0.5:
-            lone = True
-        if beat or lone:
-            st["thrown"] = ctx.t
-    if lone:
-        want += 1
-
-    if want:
-        free = np.flatnonzero(st["my"] < 0.0)[:want]
-        if free.size:
-            k = free.size
-            hard = float(np.clip(ctx.onset_strength, 0.0, 1.0))
-            aim = math.atan2(dr * 0.5 - ry, dc * 0.5 - rx)
-            ang = aim + rng.uniform(-0.66, 0.66, k)
-            sa, ca = np.sin(ang), np.cos(ang)
-            ex, ey = _edge_entry(rx, ry, ca, sa, dr, dc)
-            st["my"][free] = ey
-            st["mx"][free] = ex
-            depth = rng.uniform(0.75, 1.35, k)
-            speed = (0.45 + 0.55 * hard) * dc * depth
-            st["mvy"][free] = sa * speed
-            st["mvx"][free] = ca * speed
-            st["mlen"][free] = (9.0 + 24.0 * hard) * depth
-            st["mbright"][free] = np.clip((0.55 + 0.45 * hard) * depth, 0.0, 1.0)
-            st["mage"][free] = 0.0
-            st["mlife"][free] = rng.uniform(0.45, 1.1, k)
-            bolide = (hard > 0.86) & (rng.random(k) < 0.16)
-            st["mflare"][free] = bolide * (0.78 + 0.22 * hard)
-
-    if beat:
-        hard = float(np.clip(ctx.onset_strength, 0.0, 1.0))
-        fam = min(int(3 + round(hard * 3.0)), _METEOR_CAP)
-        free = np.flatnonzero(st["my"] < 0.0)[:fam]
-        if free.size:
-            k = free.size
-            axis = math.atan2(dr * 0.5 - ry, dc * 0.5 - rx) + rng.uniform(-0.24, 0.24)
-            ang = axis + rng.uniform(-0.16, 0.16, k)
-            sa, ca = np.sin(ang), np.cos(ang)
-            depth = rng.uniform(0.75, 1.35)
-            speed = (0.45 + 0.55 * hard) * dc * depth * rng.uniform(0.94, 1.06, k)
-            away = np.sort(rng.uniform(0.06, 0.40, k) * min(dr, dc))
-            ex, ey = _edge_entry(rx, ry, ca, sa, dr, dc)
-            trail = away[-1] - away
-            st["my"][free] = ey + sa * trail
-            st["mx"][free] = ex + ca * trail
-            st["mvy"][free] = sa * speed
-            st["mvx"][free] = ca * speed
-            st["mlen"][free] = (9.0 + 24.0 * hard) * depth * rng.uniform(0.85, 1.15, k)
-            fade = np.linspace(0.72, 1.0, k) if k > 1 else np.ones(1)
-            st["mbright"][free] = np.clip(
-                (0.55 + 0.45 * hard) * depth * fade * rng.uniform(0.90, 1.10, k),
-                0.0, 1.0)
-            st["mage"][free] = 0.0
-            life = rng.uniform(0.35, 0.85)
-            st["mlife"][free] = life * rng.uniform(0.93, 1.07, k)
-            bolide = np.zeros(k, dtype=bool)
-            bolide[-1] = bool(hard > 0.86) and bool(rng.random() < 0.16)
-            st["mflare"][free] = bolide * (0.78 + 0.22 * hard)
-
-    alive = st["my"] >= 0.0
-    if alive.any():
-        st["my"][alive] += st["mvy"][alive] * ctx.dt
-        st["mx"][alive] += st["mvx"][alive] * ctx.dt
-        st["mage"][alive] += ctx.dt
-        dead = alive & (
-            (st["mage"] > st["mlife"])
-            | ((st["my"] < -4) & (st["mvy"] <= 0)) | ((st["my"] > dr + 4) & (st["mvy"] >= 0))
-            | ((st["mx"] < -4) & (st["mvx"] <= 0)) | ((st["mx"] > dc + 4) & (st["mvx"] >= 0))
-        )
-        if dead.any():
-            st["ay"][dead] = st["my"][dead]
-            st["ax"][dead] = st["mx"][dead]
-            st["avy"][dead] = st["mvy"][dead]
-            st["avx"][dead] = st["mvx"][dead]
-            st["alen"][dead] = st["mlen"][dead] * 0.72
-            st["aage"][dead] = 0.0
-        st["my"][dead] = -1.0
-
-    after = st["aage"] >= 0.0
-    if after.any():
-        st["aage"][after] += ctx.dt
-        st["aage"][st["aage"] > 0.38] = -1.0
-
-    live = np.flatnonzero(st["my"] >= 0.0)
-    if live.size:
-        age = st["mage"][live] / np.maximum(st["mlife"][live], 1e-3)
-        glow = st["mbright"][live] * np.clip(1.0 - age, 0.0, 1.0) ** 0.75
-
-        speed = np.hypot(st["mvx"][live], st["mvy"][live])
-        ux = st["mvx"][live] / np.maximum(speed, 1e-6)
-        uy = st["mvy"][live] / np.maximum(speed, 1e-6)
-
-        steps = int(np.clip(st["mlen"][live].max() + 1.0, 3, 52))
-
-        f = np.linspace(1.0, 0.0, steps)[:, None]
-        back = f * st["mlen"][live]
-        py = np.rint(st["my"][live] - uy * back).astype(np.int32)
-        px = np.rint(st["mx"][live] - ux * back).astype(np.int32)
-        ok = (py >= 0) & (py < dr) & (px >= 0) & (px < dc)
-        if ok.any():
-            w = glow * (1.0 - f) ** 2
-            sel = (py[ok], px[ok])
-            field[sel] = np.maximum(field[sel], w[ok])
-
-        hy, hx = py[-1], px[-1]
-        hok = (hy >= 0) & (hy < dr) & (hx >= 0) & (hx < dc)
-        if hok.any():
-            hw = np.minimum(1.0, glow[hok] * 1.3)
-            sel = (hy[hok], hx[hok])
-            field[sel] = np.maximum(field[sel], hw)
-
-        flare = st["mflare"][live]
-        if np.any(flare > 0.0):
-            head = flare > 0.0
-            py = np.rint(st["my"][live][head]).astype(np.int32)
-            px = np.rint(st["mx"][live][head]).astype(np.int32)
-            val = flare[head] * glow[head] * 0.62
-            for oy, ox in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                fy, fx = py + oy, px + ox
-                ok = (fy >= 0) & (fy < dr) & (fx >= 0) & (fx < dc)
-                if ok.any():
-                    sel = (fy[ok], fx[ok])
-                    field[sel] = np.maximum(field[sel], val[ok])
-
-    after = np.flatnonzero(st["aage"] >= 0.0)
-    if after.size:
-        aage = st["aage"][after]
-        au = np.hypot(st["avx"][after], st["avy"][after])
-        aux = st["avx"][after] / np.maximum(au, 1e-6)
-        auy = st["avy"][after] / np.maximum(au, 1e-6)
-        after_steps = 2 if dr * dc < 50000 else 4
-        for s in range(after_steps):
-            f = s / max(after_steps - 1, 1)
-            back = f * st["alen"][after]
-            py = np.rint(st["ay"][after] - auy * back).astype(np.int32)
-            px = np.rint(st["ax"][after] - aux * back).astype(np.int32)
-            ok = (py >= 0) & (py < dr) & (px >= 0) & (px < dc)
-            if ok.any():
-                val = 0.20 * np.clip(1.0 - aage / 0.38, 0.0, 1.0) * (1.0 - f) ** 1.5
-                sel = (py[ok], px[ok])
-                field[sel] = np.maximum(field[sel], val[ok])
-
-
-    dots = field > 0.04
+    dots = field > _SHOOT_LIT
     codes = pack_braille(dots)
     cidx = _sky_colour(ctx, field)
     return codes, cidx
@@ -399,9 +390,14 @@ def constellations(ctx: Ctx):
     return codes, cidx
 
 
-_TRAIL_TAU = 3.2
+#: How long a trail lasts, and how many star gaps (along its ring) it may run. 2026-11-07 the
+#: user asked for longer trails and a fuller screen: from 3.2 s and 0.95 gaps (trails never met,
+#: 11% of dots lit on the acid track) to 7 s and 2.5 gaps (arcs run into each other along a ring,
+#: 28%). A packed sky and then a disc of rings were tried the same day and set aside: the user
+#: preferred this.
+_TRAIL_TAU = 7.0
 
-_TRAIL_FILL = 0.95
+_TRAIL_FILL = 2.5
 
 _TRAIL_SUBSTEPS = 8
 
@@ -426,7 +422,9 @@ _TRAIL_BAND = 0.55
 _TRAIL_BANDS = 12
 
 _TRAIL_BLUR_BASE = 0.0
-_TRAIL_BLUR_GAIN = 3.5
+#: Motion blur on a fast spin. 3.5 with the longer trails smeared the outer rings into bands;
+#: 1.2 keeps them lines.
+_TRAIL_BLUR_GAIN = 1.2
 
 _TRAIL_STAR_FROM_RADIUS = True
 

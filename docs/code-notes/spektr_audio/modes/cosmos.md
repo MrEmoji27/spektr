@@ -977,6 +977,70 @@ Shell: expanding, thinning, ragged.
 
 Remnant: the core cools for three times the shell's life.
 
+## Star Trails, a disc of rings (2026-11-07, fifth cut)
+
+Set aside the same day: the user preferred the longer-trails exposure below; the code is that one again.
+
+The packed sky (below) was "too big and not in sync; think of it as a bunch of rings together, with
+a trail". In a real exposure every star turns at the same rate for the same time, so every arc spans
+the same angle: that is the order the packed cut lacked (each arc had its own length and its band
+stretched it). Now:
+
+- a disc inside the screen: rings from 2 dots out to `_TRAIL_DISC` (0.96) of the room, every
+  `_TRAIL_SPACING` (3) dots; 2 dots made the near-whole rings at the top and bottom fuse into
+  scanlines;
+- `_TRAIL_PER_RING` (2) stars on each ring (1 under 6 dots), so every ring shows the same share of
+  arc to gap; one per 80 dots of ring closed the outer rings into full circles;
+- one angle for every arc, `st["arc"]`, easing from `_TRAIL_QUIET_ARC` (1.0 rad) to
+  `_TRAIL_LOUD_ARC` (2.0) with loudness; the beat flares every head at once;
+- solid near the star, thinning toward the tail; colour by radius, as the packed cut.
+
+At 120x36: quiet 3.5% of dots, 13% of cells; loud 7%, 25%; 0.5 ms a frame.
+
+## Star Trails, a packed sky (2026-11-07, later)
+
+The user, after a star-trail timelapse: the whole sky covered with trails, no space between, the
+colours forming one spectrum; slow and gentle at idle. The exposure design (an accumulation
+buffer fading with tau) could not: a trail was only as long as omega * tau, so a slow sky never
+filled, and the old tests capped exactly what was now wanted. Rewritten (`_rings`):
+
+- rings every `_TRAIL_SPACING` (1.3) dots from the pole past the corners; on each ring one star per
+  `_TRAIL_ARC_GAP` (56) dots of circumference, evenly spaced, random phase per ring;
+- every frame each star draws its arc behind it: length = its share of the ring x `len` (0.75-1,
+  per star) x fill, fill easing from `_TRAIL_QUIET_FILL` (0.55) to `_TRAIL_LOUD_FILL` (0.95) with
+  loudness, each ring's own band stretching it (`_TRAIL_BAND`);
+- an arc is solid for its front part and thins out (fixed noise, `_TRAIL_SOLID`) toward the tail:
+  braille has no brightness, so the fade is density;
+- colour = the ring's radius on the contrast ramp: one spectrum, pole to edge; quiet, only up to
+  `_TRAIL_QUIET_HUE` (0.4) of it;
+- spin as before, slow at rest (`_TRAIL_OMEGA` 0.055 rad/s), the kick capped at 0.10.
+
+Measured at 120x36: quiet 22% of dots, 64% of cells; loud 50% of dots, 96% of cells; 1.5-3 ms a
+frame. The blur and the exposure are gone (`_blur_merge`, `_angular_gap`, `_exposure`).
+
+## Shooting Star, trails and clusters (2026-11-07)
+
+The user: meteors "blaze past"; wanted the anime look, a fast head leaving a visible trail that
+fades slowly toward where it went, a bunch of small ones following as a cluster, a gentle one on
+lo-fi, one now and then at idle. Each meteor is a dict with its own `trail` (where the head has
+been, with times); every point fades on the meteor's own `fade` time (0.2-0.3 s; a fragment's
+0.6 of its lead's), so the old end goes first and the trail outlives the head. The fade shows as
+thinning (fixed noise below `_SHOOT_SOLID`); the newest stretch behind a lead is two dots wide.
+
+What asks: `_ask` = 0.55 hit + 0.25 loudness + 0.20 drive. Cluster (lead and 3-8 fragments) at
+`_SHOOT_CLUSTER` (0.66) and up, at most every 1.8 s; single (one or two fragments) from 0.48,
+every 0.7 s; gentle from 0.30, every 3.5 s; an onset under 0.5 (hats) never more than gentle.
+Silence: a gentle one every 8-12 s. Simulated: a minute of silence 5; 30 s of lo-fi 8 gentle; 30 s
+of a drop 16 clusters and 16 singles.
+
+## Star Trails, longer trails (2026-11-07)
+
+The user: longer trails, more of the screen filled. `_TRAIL_TAU` 3.2 -> 7.0 s, `_TRAIL_FILL` 0.95 ->
+2.5 star gaps (arcs now run into each other along a ring), `_TRAIL_BLUR_GAIN` 3.5 -> 1.2 (with long
+trails the blur smeared the outer rings into bands). Measured on the acid track at 160x45: 11% ->
+28% of dots lit. Tried 3 gaps (38%, nearly whole rings) and 6 (59%, solid rings, no stars left).
+The fill test now measures dots (20-40%), not cells: thin arcs light many cells for few dots.
+
 ## Star Trails, fuller and calmer (2026-11-05)
 
 The user asked: fill more of the screen, more responsive, slower "shooting stars". Done as:

@@ -1,30 +1,37 @@
 # `spektr_audio/modes/gonio_beat.py`
 
-Gonio Beat, reworked 2026-11-07 ("rework the gonio mode that the chat agent made, completely").
-The first cut (2026-11-06, chat mode) kept time with the beat ear's clock (the ear was removed
-2026-11-07: the user wanted every hit, not a second beat clock): a ripple per beat, a
-comet once round per beat, and the tempo read out three ways (BPM, BPM/60, beat-to-beat). It
-answered the beat clock, not the sound. This one answers the hit detector (audio/hits.py).
+Gonio Beat, third cut (2026-11-07). The user, of the second: "a variant of gonio like how it
+looks, but what we have now is ugly". The rule now: it is Gonio. Same trace, same phosphor, same
+colours, nothing hung around it. The beat moves the picture; it does not decorate it.
+
+History, so nobody puts the clutter back:
+
+- First cut (2026-11-06, chat mode): a beat clock, a ripple per beat, a comet once round per beat,
+  the tempo read out three ways. It answered the clock, not the sound.
+- Second cut (2026-11-07 morning): on the hit detector, each band its own effect. A graticule, a
+  dotted rim, kick rings, bass dashes, mid arcs, hat sparks, a hits a second readout and a
+  five-band meter. Busy, and it did not look like Gonio. Removed.
 
 ## What draws what
 
-- The trace: Gonio's phosphor (`TAU_S`, `INK`, ink per second), scaled to `SCOPE` of the room and
-  thrown out by `PUNCH_LOW` x the low band's light plus `PUNCH_BASS` x the bass band's, inked up to
-  2.5x brighter with every band lit.
-- Each new band hit (`band_seq` moved since the last frame) starts an effect:
-  - low: a solid double ring from inside the trace to the rim in `RING_S` (0.32 s), ease-out;
-  - bass: a dashed ring, dimmer, half as far, `DASH_S` (0.26 s);
-  - mid: an arc of 0.7-1.2 rad thrown along the stereo cloud's main axis (`0.5 * atan2(2 Sxy,
-    Sxx - Syy)`: vertical for mono), either end, in `ARC_S`;
-  - high, air: three and two sparks, short streaks falling in from the rim, `SPARK_S`.
-- `MAX_RINGS` (2) of each ring kind at once: on the user's acid track (~13 hits a second) the
-  first tuning (0.42 s rings, no cap) stacked four to six rings into a target.
-- The rim: dotted, `0.10 + 0.25 * tone` bright, solid and bright for `FLASH_S` after a change; a
-  change also cuts the phosphor to a quarter (the old section's trail goes).
-- Corner (not bare, 22x5 and up): `hits/s` (`density`) and a five-band eighth-block meter.
+- The trace: Gonio's (`TAU_S` 0.14 s, `INK` 0.6 a frame at 60 fps, `LIT` 0.06, rotated 45 degrees,
+  `dot_aspect` for round), at `SCOPE` (0.86) of the room instead of Gonio's 0.95, so a punch has
+  somewhere to go. Inked brighter with every band lit (`1 + 0.2 * env.sum()`), as Gonio does.
+- Punch: `PUNCH_LOW` (0.16) times the low band's light, `PUNCH_BASS` (0.07) times the bass band's.
+  0.86 x 1.16 is the room's edge.
+- Afterglow: a kick stretches the phosphor's decay up to `1 + GLOW` (2.5) times, easing back over
+  `GLOW_S` (0.3 s). A hit blooms, then settles.
+- Echo: a kick copies `ECHO_POINTS` (256) of the trace's points as they are, and over `ECHO_S`
+  (0.55 s) draws that copy swelling to `1 + ECHO_GROW` (1.55) times and fading (ease-out size,
+  squared fade). The ripple is the figure's own shape, never a circle. `MAX_ECHOES` (3).
+- A change of section: one echo at full strength that swells twice as far (`CHANGE_GROW`).
+- Mid, high and air hits only brighten the ink. No echo, no punch.
 
-Without `ctx.hits` (hand-built contexts) the onsets stand in as low hits.
+Only braille and blanks, every frame: it goes out as sixel pixels whole.
 
-Checked 2026-11-07 on the user's track (acid polyvox, 118-123 s) through the real analyser,
-frames rendered to PNG: shockwaves on the kicks, dashed rings on the 303, sparks on the hats.
-Desktop only (`DESKTOP_ONLY`).
+Without `ctx.hits` (react "beat", hand-built contexts) the onsets are the kicks.
+
+On near-mono music (the user's acid track) the trace is a vertical line, as in Gonio, and the beat
+shows as the line punching longer and its echoes stretching past it. Wide stereo shows the echoes
+best. Checked 2026-11-07 frame by frame against Gonio, rendered to PNG. Desktop only
+(`DESKTOP_ONLY`).

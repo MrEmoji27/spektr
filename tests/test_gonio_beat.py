@@ -1,4 +1,4 @@
-"""Gonio Beat: Gonio's scope, hit by every hit the hit detector hears, each band its own way."""
+"""Gonio Beat: Gonio's own picture, punched and echoed by the kick; nothing hung around it."""
 from __future__ import annotations
 
 import numpy as np
@@ -55,6 +55,17 @@ def run(readings, **kw):
     return out
 
 
+def _kicked(at, n, band=LOW, strength=1.0):
+    """``n`` readings, one hit in ``band`` at frame ``at``."""
+    return [_reading()] * at + [_hit(band, strength=strength)] * (n - at)
+
+
+def _reach(codes) -> int:
+    """How far out the picture goes: lit columns, edge to edge."""
+    cols = np.flatnonzero(((codes != 0x2800) & (codes != 32)).any(axis=0))
+    return int(cols.max() - cols.min()) if cols.size else 0
+
+
 @pytest.mark.parametrize("w, h", [(80, 24), (200, 50), (12, 4), (4, 2)])
 def test_it_draws_at_any_size_with_or_without_hits(w, h):
     for hits in (None, _hit(LOW)):
@@ -62,50 +73,78 @@ def test_it_draws_at_any_size_with_or_without_hits(w, h):
         assert codes.shape == cidx.shape == (h, w)
 
 
-@pytest.mark.parametrize("band", [LOW, BASS, MID, HIGH, AIR])
-def test_every_band_hit_draws_something_new(band):
-    """Ten quiet frames, then the band hits: the frame after has more lit than without the hit."""
-    quiet = [_reading()] * 10
-    still = run(quiet + [_reading()] * 3)[-1][0]
-    hit = run(quiet + [_hit(band)] * 3)[-1][0]
-    assert _lit(hit) > _lit(still)
+def test_it_is_dots_only_like_gonio():
+    """No readout, no meter, no words: every cell braille or blank, at every moment of a kick."""
+    for codes, _ in run(_kicked(5, 40)):
+        assert (((codes >= 0x2800) & (codes <= 0x28FF)) | (codes == 32)).all()
 
 
-def test_a_kick_rings_out_to_the_rim_and_goes():
-    frames = run([_reading()] * 5 + [_hit(LOW)] + [_hit(LOW)] * 40)
-    after = [_lit(c) for c, _ in frames]
-    base = after[4]
-    assert max(after[6:20]) > base          # the ring is out
-    assert after[-1] <= max(after[6:20])    # and it has gone again by 0.6 s
+def test_at_rest_it_is_gonio_a_little_smaller():
+    """No hits: the same trace as Gonio, at 0.86 of Gonio's 0.95 size, leaving room to punch."""
+    quiet = run([_reading()] * 20)[-1][0]
+    gonio = M.get("Gonio").fn(_ctx(t=0.0))[0]
+    assert 0.80 < _reach(quiet) / _reach(gonio) < 0.98
 
 
-def test_a_change_flashes_the_rim_and_says_so():
-    frames = run([_reading()] * 5 + [_reading(change=1)] * 3)
-    assert "change" in _text(frames[-1][0])
-    assert "change" not in _text(frames[3][0])
+def test_a_kick_punches_out_and_leaves_an_echo_that_goes():
+    still = run([_reading()] * 60)
+    kicked = run(_kicked(10, 60))
+    assert _reach(kicked[12][0]) > _reach(still[12][0]), "the kick throws the trace out"
+    extra = [_lit(k[0]) - _lit(s[0]) for k, s in zip(kicked, still)]
+    assert max(extra[11:30]) > 20, "an echo of the trace swells outward"
+    gone = run(_kicked(10, 60) + [_reading()] * 60)
+    after = run([_reading()] * 120)
+    assert _lit(gone[-1][0]) == _lit(after[-1][0]), "and it is gone again"
 
 
-def test_the_readout_says_hits_a_second_and_bare_hides_it():
-    codes, _ = run([_reading(density=12.5)] * 3)[-1]
-    assert "12.5 hits/s" in _text(codes)
-    codes, _ = run([_reading(density=12.5)] * 3, bare=True)[-1]
-    assert "hits/s" not in _text(codes)
+def test_a_bass_note_punches_less_than_a_kick_and_leaves_no_echo():
+    kick = run(_kicked(10, 14))[-1][0]
+    bass = run(_kicked(10, 14, band=BASS))[-1][0]
+    still = run([_reading()] * 14)[-1][0]
+    assert _reach(still) <= _reach(bass) < _reach(kick)
+    st = {}
+    for i, r in enumerate(_kicked(10, 14, band=BASS)):
+        M.get("Gonio Beat").fn(_ctx(t=i / 60, hits=r, state=st))
+    scratch = next(v for v in st.values() if isinstance(v, dict) and "echoes" in v)
+    assert not scratch["echoes"]
+
+
+def test_the_other_bands_only_brighten_the_ink():
+    for band in (MID, HIGH, AIR):
+        st = {}
+        for i, r in enumerate(_kicked(5, 10, band=band)):
+            M.get("Gonio Beat").fn(_ctx(t=i / 60, hits=r, state=st))
+        scratch = next(v for v in st.values() if isinstance(v, dict) and "echoes" in v)
+        assert not scratch["echoes"], band
+
+
+def test_dense_kicks_keep_at_most_three_echoes():
+    st = {}
+    for i in range(30):
+        r = _reading(band_seq=(i, 0, 0, 0, 0), env=(1.0, 0, 0, 0, 0))
+        M.get("Gonio Beat").fn(_ctx(t=i / 60, hits=r, state=st))
+    scratch = next(v for v in st.values() if isinstance(v, dict) and "echoes" in v)
+    assert len(scratch["echoes"]) <= 3
+
+
+def test_a_change_of_section_sends_out_a_big_echo():
+    plain = run(_kicked(10, 30))
+    changed = run([_reading()] * 10 + [_reading(change=1)] * 20)
+    assert max(_reach(c[0]) for c in changed[12:30]) > max(_reach(c[0]) for c in plain[12:30]) * 0.9
+    assert max(_lit(c[0]) for c in changed[12:30]) > _lit(changed[9][0])
 
 
 def test_without_hits_the_onsets_stand_in_for_kicks():
     mode, state = M.get("Gonio Beat"), {}
-    for i in range(5):
-        mode.fn(_ctx(t=i / 60, state=state))
-    still = _lit(mode.fn(_ctx(t=5 / 60, state=dict(state)))[0])
-    hit = mode.fn(_ctx(t=5 / 60, state=state, onsets=1))
-    assert _lit(mode.fn(_ctx(t=8 / 60, state=state))[0]) > 0 and _lit(hit[0]) >= still
+    quiet = mode.fn(_ctx(t=0.0, state={}))[0]
+    for i in range(12):
+        codes = mode.fn(_ctx(t=i / 60, state=state, onsets=1 if i == 2 else 0))[0]
+    assert _reach(codes) > _reach(quiet) or _lit(codes) > _lit(quiet)
 
 
-def test_silence_draws_no_trace():
-    codes, _ = run([_reading()] * 10, silent=True, bare=True)[-1]
-    # Only the graticule and the dotted rim: a handful of cells, not a trace.
-    busy, _ = run([_reading()] * 10, bare=True)[-1]
-    assert _lit(codes) < _lit(busy)
+def test_silence_draws_nothing():
+    codes, _ = run([_reading()] * 30, silent=True)[-1]
+    assert _lit(codes) == 0
 
 
 def test_it_stays_on_the_desktop():

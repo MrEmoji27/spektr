@@ -91,34 +91,92 @@ def test_a_quiet_sky_is_drawn_at_the_quiet_end_of_the_theme(name, theme):
 
 # ── Shooting Star ────────────────────────────────────────────────────────────
 
-def test_a_hard_hit_always_throws_and_a_hat_never_does():
+def _meteors(state):
+    return _state(state, "shooting_star")["meteors"] if state else []
+
+
+def test_a_hard_hit_throws_a_cluster_and_a_hat_at_most_one_gentle_star():
+    """2026-11-07, the user: a cluster on the big hits, a lead and a bunch of small ones following."""
     fn = M.get("Shooting Star").fn
     for trial in range(12):
-        # Each trial plays a different length of quiet sky first, so the
-        # generator is at a different point when the hits land; a fresh state
-        # alone would replay one identical draw twelve times.
         state: dict = {}
         t = 0.0
         for f in range(1 + 37 * trial):
             t = f * DT
-            fn(_ctx(state, t))
-        st = _state(state, "shooting_star")
-        st["my"][:] = -1.0
+            fn(_ctx(state, t, energy=0.4))
+        _meteors(state).clear()
         fn(_ctx(state, t + DT, energy=0.4, onset=1, strength=0.35))
-        assert (st["my"] >= 0).sum() <= 1, "a hi-hat onset broke a cluster loose"
-        st["my"][:] = -1.0
-        fn(_ctx(state, t + 0.5, energy=0.4, onset=1, strength=0.9))
-        assert (st["my"] >= 0).sum() >= 3, "a hard hit threw nothing"
+        assert len(_meteors(state)) <= 1, "a hi-hat onset broke a cluster loose"
+        assert all(m["size"] == 1.0 for m in _meteors(state))
+        _meteors(state).clear()
+        fn(_ctx(state, t + 4.0, energy=0.8, onset=1, strength=0.95, drive=0.8))
+        mets = _meteors(state)
+        assert sum(m["size"] == 1.0 for m in mets) == 1 and len(mets) >= 4, "a hard hit threw no cluster"
 
 
-def test_a_silent_sky_stays_nearly_empty_of_meteors():
+def test_lofi_throws_one_gentle_star_now_and_then():
+    """Soft hits on quiet music: single slow meteors, no fragments, no more than one in 3.5 s."""
     fn = M.get("Shooting Star").fn
     state: dict = {}
-    busy = 0
-    for f in range(int(20 / DT)):
+    seen, births = 0, []
+    for f in range(int(30 / DT)):
+        t = f * DT
+        before = len(_meteors(state))
+        fn(_ctx(state, t, energy=0.2, onset=int((t % 0.75) < DT), strength=0.55, drive=0.1))
+        mets = _meteors(state)
+        assert all(m["size"] == 1.0 for m in mets), "no clusters on lo-fi"
+        if len(mets) > before:
+            births.append(t)
+        seen = max(seen, len(mets))
+    assert 5 <= len(births) <= 10
+    assert min(np.diff(births)) >= 3.5 - DT
+
+
+def test_a_silent_sky_gets_one_now_and_then():
+    fn = M.get("Shooting Star").fn
+    state: dict = {}
+    births, busy = [], 0
+    for f in range(int(60 / DT)):
+        before = len(_meteors(state))
         fn(_ctx(state, f * DT))
-        busy += int((_state(state, "shooting_star")["my"] >= 0).any())
-    assert busy / (20 / DT) < 0.15, f"meteors crossed a silent sky {100 * busy / (20 / DT):.0f}% of the time"
+        if len(_meteors(state)) > before:
+            births.append(f * DT)
+        busy += any(m["age"] < m["life"] for m in _meteors(state))
+    assert 3 <= len(births) <= 8, f"{len(births)} meteors in a minute of silence"
+    assert busy / (60 / DT) < 0.35, "a silent sky is mostly empty"
+
+
+def test_a_drop_throws_clusters_no_closer_than_the_gap():
+    fn = M.get("Shooting Star").fn
+    state: dict = {}
+    leads = []
+    for f in range(int(20 / DT)):
+        t = f * DT
+        n = len(_meteors(state))
+        fn(_ctx(state, t, energy=0.8, onset=int((t % 0.47) < DT), strength=0.92, drive=0.8))
+        new = _meteors(state)[n:] if len(_meteors(state)) > n else []
+        if len(new) >= 4:
+            leads.append(t)
+    assert len(leads) >= 6, "a drop throws clusters"
+    assert min(np.diff(leads)) >= cosmos._SHOOT_CLUSTER_GAP_S - DT
+
+
+def test_a_trail_outlives_its_head_then_goes():
+    fn = M.get("Shooting Star").fn
+    state: dict = {}
+    fn(_ctx(state, 0.0, energy=0.5, onset=1, strength=0.7, drive=0.4))
+    lead = _meteors(state)[0]
+    t, gone_at, cleared_at = 0.0, None, None
+    while t < 6.0:
+        t += DT
+        fn(_ctx(state, t, energy=0.5))
+        flying = lead["age"] < lead["life"] and -6 <= lead["y"] <= 46 * 4 and -6 <= lead["x"] <= 120 * 2 + 6
+        if gone_at is None and not flying:
+            gone_at = t
+        if gone_at is not None and lead not in _meteors(state):
+            cleared_at = t
+            break
+    assert gone_at is not None and cleared_at is not None and cleared_at > gone_at + 0.1
 
 
 # ── Constellations ───────────────────────────────────────────────────────────
@@ -168,15 +226,20 @@ def _lit(codes):
 def test_a_driven_sky_stays_a_sky_of_arcs():
     fn = M.get("Star Trails").fn
     state: dict = {}
-    lit = []
+    from spektr_audio.dissolve import _braille_dots
+
+    lit, cells = [], []
     for f in range(int(20 / DT)):
         t = f * DT
         codes = fn(_ctx(state, t, energy=0.8, onset=int((t % 0.5) < DT), strength=0.9, drive=0.85))[0]
         if t > 6.0:
-            lit.append(_lit(codes))
-    # 21% as first tuned. 2026-11-05 the user asked for more of the screen filled: more stars,
-    # spread evenly, arcs to 95% of their gap, measured 28%. Past a third it stops reading as arcs.
-    assert np.mean(lit) < 0.32, f"a driven exposure covered {100 * np.mean(lit):.0f}% of the cells"
+            lit.append(float(_braille_dots(codes).mean()))
+            cells.append(_lit(codes))
+    # Measured on dots: thin arcs light many cells for few dots. 2026-11-05: 28% of cells. 2026-11-07
+    # the user asked for longer trails and a fuller screen: arcs 2.5 gaps long, 29% of dots, 58% of
+    # cells. Six gaps made solid rings, 63% of dots: no longer a sky of arcs.
+    assert 0.20 < np.mean(lit) < 0.40, f"a driven exposure lit {100 * np.mean(lit):.0f}% of the dots"
+    assert np.mean(cells) > 0.45, "the trails fill the screen"
 
 
 def test_a_resting_sky_does_not_blur():
