@@ -493,3 +493,29 @@ Header then planes, each C-contiguous, no padding between them.
 ``tobytes`` on an already-contiguous array is a straight memcpy; the
 ``ascontiguousarray`` calls are there because a mode is free to return a
 slice or a transpose and several do.
+
+## The lyric stage (2026-11-08)
+
+Step one of "Android is not a terminal". With the setting `lyric_text` "real" (`set_lyric_text`,
+default), Lyrics and Lyric Line (`STAGE_MODES`) get `stage={}` in their Ctx. The mode fills it
+(`modes/lyrics.py stage_sheet`) and draws no words in the grid: Lyrics draws nothing, Lyric Line
+only its spectrum backdrop when that is on. `lyric_stage(known)` encodes the sheet for Kotlin:
+
+    s1 | kind | id | message | track | index | progress | synced | exact | playing |
+    position | duration | lead | align | gain | levels | lines
+
+fields between ``, lines between ``. `levels` is the ramp index at 21 steps of 0..1, so the app
+colours a brightness exactly as `ctx.ramp` would. The lines go only when their `id` is not the one
+the app already holds (`known`); else the field is `=`. Lines are in the script the setting asks for:
+`LT.native_text` in native, `safe_text` otherwise (Indian scripts in Latin letters, as the grid).
+
+Kotlin: `EngineManager.publishStage` parses it on the render thread into an immutable `StageSheet`;
+`LyricStage` (a View over the grid, like `LyricOverlay`) lays it out with `StaticLayout` in the
+system sans (Noto fallbacks for every script), eases the list's scroll itself (0.16 s, the desktop's
+`_SCROLL_TAU`), and sweeps with a clip at a cluster end (`LyricOverlay.clusterEnd`/`clusterCount`).
+It takes `CaptureController.brightness()` as its alpha, so it dims at home like the grid. Each big
+Lyric Line layout gets its own `TextPaint`: a layout reads its paint at every draw, and the line
+rising out must not take the next line's size.
+
+Seen on the tablet (2026-11-08): Lyrics with a Japanese song, paused, at home and in replay. NOT seen
+yet: the sweep and the glide during a playing song (needs music on the tablet).
