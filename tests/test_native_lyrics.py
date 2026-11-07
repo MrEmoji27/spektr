@@ -268,6 +268,21 @@ def test_two_titles_in_one_are_tried_apart_own_script_first():
     assert lyrics._halves("Just One Title", True) == []
 
 
+def test_catalogues_hear_the_own_script_half_of_two_titles(monkeypatch):
+    plain = lyrics.Lyrics([(0.0, "涙うかべて"), (0.0, "見上げたら")], False, 192.0)
+    timed = lyrics.Lyrics([(1.0, "涙うかべて"), (5.0, "見上げたら")], True, 194.0)
+    heard = []
+    monkeypatch.setattr(lyrics, "_request", lambda t, a, timeout, duration=0.0: (plain, True))
+    monkeypatch.setattr(lyrics, "_search", lambda *a, **k: ([], True))
+    monkeypatch.setattr(lyrics, "_ask_catalogues", lambda t, *a, **k: (heard.append(t), (timed, True))[1])
+    monkeypatch.setattr(lyrics, "_jiosaavn", lambda *a, **k: (None, True))
+    lyrics._SESSION_CACHE.clear()
+    got = lyrics.fetch("少年期 - Shounenki", "Tetsuya Takeda", duration=192.0)
+    assert heard == ["少年期"] and got is not None and got.synced
+    assert lyrics._catalogue_title("Queen - Bohemian Rhapsody") == "Queen - Bohemian Rhapsody"
+    assert lyrics._catalogue_title("夜に駆ける") == "夜に駆ける"
+
+
 def test_a_tv_size_skips_the_length_check(monkeypatch):
     seen = []
     monkeypatch.setattr(lyrics, "_request", lambda t, a, timeout, duration=0.0: (seen.append(duration), (None, False))[1])
@@ -291,3 +306,45 @@ def test_the_song_name_follows_the_alignment():
     assert at["left"] == left
     assert at["right"] == left + col_w - len(name)
     assert at["centre"] == left + (col_w - len(name)) // 2
+
+
+# ── the stage: the app draws the words as real text ─────────────────────────
+
+def test_the_stage_takes_the_words_and_the_grid_keeps_none():
+    from spektr_audio.modes import lyric_line as LL
+
+    for fn, kind in ((lyric_mode.lyrics, "list"), (LL.lyric_line, "line")):
+        ctx = ctx_for(_view(progress=0.5), w=100, h=30, lyric_script="native", stage={})
+        codes, _c = fn(ctx)
+        st = ctx.stage
+        assert st["kind"] == kind and st["lines"] == tuple(ML) and st["index"] == 1
+        assert st["message"] == "" and abs(st["progress"] - 0.5) < 1e-9 and st["synced"]
+        assert len(st["levels"]) == lyric_mode.STAGE_LEVELS and st["levels"][0] <= st["levels"][-1]
+        assert not LT.has_native(text_of((codes, _c))) and "Manushyaril" not in text_of((codes, _c))
+
+
+def test_the_stage_follows_the_script_setting_and_says_why_there_are_no_words():
+    ctx = ctx_for(_view(), w=100, h=30, stage={})
+    lyric_mode.lyrics(ctx)
+    assert not any(LT.has_native(t) for t in ctx.stage["lines"])     # Latin letters, as the grid
+    v = lyrics.LyricsView("searching", "Song - Artist")
+    ctx = ctx_for(v, w=100, h=30, stage={})
+    lyric_mode.lyrics(ctx)
+    assert ctx.stage["message"].startswith("Looking")
+
+
+def test_bridge_stage_encoding_sends_the_lines_only_when_they_change():
+    import spektr_android as B
+
+    eng = B.Engine.__new__(B.Engine)
+    eng._stage = None
+    assert eng.lyric_stage("") == ""
+    eng._stage = dict(kind="line", id="ab", lines=("one", "two"), message="", track="Song - A",
+                      index=1, progress=0.25, synced=True, exact=False, playing=1, position=3.5,
+                      duration=200.0, lead=1.0, align="centre", gain=1.1, levels=(0, 5, 9))
+    f = eng.lyric_stage("").split("\x1f")
+    assert f[0] == "s1" and f[1] == "line" and f[2] == "ab" and f[5] == "1" and f[13] == "c"
+    assert f[15] == "0,5,9" and f[16].split("\x1e") == ["one", "two"]
+    assert eng.lyric_stage("ab").split("\x1f")[16] == "="
+    eng._lyric_text = "real"
+    assert eng.set_lyric_text("grid") == "grid" and eng.set_lyric_text("nonsense") == "grid"

@@ -861,6 +861,16 @@ def _halves(title: str, native: bool) -> list[str]:
     return parts
 
 
+def _catalogue_title(title: str) -> str:
+    """The name the catalogues hear: in "少年期 - Shounenki" only the half in the song's own script.
+    They file songs by their own names; the romaji tail makes their search come back empty
+    (2026-11-08, the tablet's Doraemon song: plain words only, Kuwo had it timed as 少年期)."""
+    parts = _halves(title, True)
+    if parts and lyrictext.own_script_share([parts[0]]) > 0.5 and lyrictext.own_script_share([parts[1]]) == 0.0:
+        return parts[0]
+    return title
+
+
 def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 0.0,
           native: bool = False, _whole: bool = True) -> Lyrics | None:
     """The words for this song, or ``None``. Never raises, never blocks a frame.
@@ -926,7 +936,7 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     wants_script = (native and not (found is not None and _script_ok(found, True))
                     and lyrictext.own_script_share([title, artist]) > 0)
     if (not (found is not None and found.synced) or wants_script) and left() >= 1.0:
-        timed, answered = _ask_catalogues(title, artist, float(duration or 0.0), left(),
+        timed, answered = _ask_catalogues(_catalogue_title(title), artist, float(duration or 0.0), left(),
                                           started + FETCH_BUDGET_S)
         if timed is not None and (not native or found is None or _script_ok(timed, True)
                                   or not _script_ok(found, True) and not found.synced):

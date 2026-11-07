@@ -46,6 +46,7 @@ CASES = [
     ("残酷な天使のテーゼ<TV.Size Version> - The Cruel Angel's Thesis<TV.Size Version>", "Yoko Takahashi",
      "残酷な天使のテーゼ", "高橋洋子", "cjk"),
     ("Lemon", "Kenshi Yonezu", "Lemon", "米津玄師", "cjk"),
+    ("少年期 - Shounenki", "Tetsuya Takeda", "少年期", "Tetsuya Takeda", "cjk"),
     ("夜に駆ける", "YOASOBI", "夜に駆ける", "YOASOBI", "cjk"),
     ("Idol", "YOASOBI", "アイドル", "YOASOBI", "cjk"),
     ("Gurenge", "LiSA", "紅蓮華", "LiSA", "cjk"),
@@ -65,11 +66,12 @@ CASES = [
 
 
 def truth_length(title: str, artist: str) -> float:
-    """The length of the first timed lrclib record for the clean name, or 0."""
+    """The length of the first timed lrclib record for the clean name, else of any record, or 0.
+    (A player always knows the length; a song lrclib only has plain words for still has one.)"""
     res, _ok = lyrics._search(title, artist, 8.0)
-    for rec in res:
-        if isinstance(rec, dict) and rec.get("syncedLyrics") and lyrics._length(rec) > 0:
-            return lyrics._length(rec)
+    recs = [r for r in res if isinstance(r, dict) and lyrics._length(r) > 0]
+    for rec in sorted(recs, key=lambda r: not r.get("syncedLyrics")):
+        return lyrics._length(rec)
     return 0.0
 
 
@@ -85,6 +87,7 @@ def one(case, native: bool):
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # piped on Windows is cp1252
     native = "--native" in sys.argv
     with ThreadPoolExecutor(max_workers=6) as pool:
         rows = list(pool.map(lambda c: one(c, native), CASES))

@@ -299,3 +299,17 @@ prefers the song's own script among timed copies (`_script_ok`, `lyrictext.own_s
 times them by the median of every upload (`_retime`). Timing always ranks first: untimed words in
 the song's own script over timed romaji were tried and read as junk. A miss is appended to
 `MISS_LOG` (set by the app: config dir on desktop, the app's files on Android), never sent.
+
+## The catalogues hear the own-script half (2026-11-08)
+
+First real miss off the tablet: YouTube Music named a Doraemon song "少年期 - Shounenki" by
+"Tetsuya Takeda". lrclib has only plain words for it. Kuwo has it timed, filed as 少年期 by 武田铁矢.
+The catalogues were asked with the whole name, and the romaji tail made their searches come back
+empty. `_catalogue_title` hands them only the half in the song's own script, when one half is
+mostly non-Latin and the other has none of it; any other name goes whole. The artist in another
+script still needs the same length to match (`_same_song`), which the player always gives.
+`tools/lyrics_bench.py` has the case (37 now); its length fallback takes any lrclib record's
+length when no timed one exists. Bench: 37/37 timed, Latin and native.
+
+The tablet's own miss log was empty: it only gets a line when a song ends with no words at all.
+Plain words where timed ones exist are not logged. They are the next thing to log.
