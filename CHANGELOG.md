@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Text frames wait when the terminal is behind.** Pixel frames already skipped a tick when more
+than 1 write was waiting for the terminal. Text frames now wait too, when more than 2 writes are
+waiting: at unlimited fps on a slow terminal, text frames used to pile up without end, and the lag
+grew with them. What is drawn has not changed; a skipped tick still hands its time on, so modes
+keep their speed.
+
 **Android, made its own.** The pickers are a panel on the right now, not a bottom sheet: a
 bottom sheet took a fling on its list for a swipe down and closed, so scrolling the modes threw
 you out. Modes come grouped by family, themes as swatches, and picking keeps the panel open so

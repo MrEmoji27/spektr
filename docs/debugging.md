@@ -387,6 +387,11 @@ auto, or make the window smaller (a smaller font is a bigger grid).
 "music analysis" is the part that runs all the time, picture or not. Under 20% of a core is normal.
 "hears: digital silence" means audio arrives but nothing is playing on that device.
 
+**The picture lags further and further behind, at unlimited fps?** The terminal is drawing slower
+than spektr sends frames. spektr now holds a frame back when more than 2 writes are waiting, so the
+lag stops growing; the picture just moves a little less often. If it still lags, lower the frame
+rate in settings (`c`), or leave eco on auto.
+
 ## The frame rate changes by itself
 
 **What it is.** The **eco** setting is on **auto** by default. spektr looks at the

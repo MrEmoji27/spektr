@@ -49,6 +49,7 @@ from .warm import ModeWarmer
 SLOW_MODE_MS = 11.0
 SIXEL_FPS = 30          # pixels (render/sixel.py) at most this often: a sixel frame is heavy work
 SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for the terminal
+TEXT_BACKLOG = 2        # ... and a direct text frame is not built while more than this many wait
 SIXEL_DOUBLE_MS = 20.0  # a double-detail paint (mode, image, write) slower than this ...
 SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode gets pixels at single detail
 
@@ -1234,10 +1235,16 @@ class AudioVisualizer(Widget):
             return
         pixels = self._sixel_wanted()
         if pixels and self._sixel_up and (time.monotonic() - self._sixel_t < 0.8 / SIXEL_FPS
-                                          or self._terminal_busy()):
+                                          or self._terminal_busy(SIXEL_BACKLOG)):
             # Pixels go out at most SIXEL_FPS a second, and never onto a backlog: a frame the
             # terminal has not taken yet means it is behind, and another would only add lag. This
             # tick draws nothing and hands its time on.
+            self._dt_owed = getattr(self, "_dt", 0.0)
+            return
+        if not pixels and self._terminal_busy(TEXT_BACKLOG):
+            # A direct text frame waits the same way, before it is built: at unlimited fps on a
+            # slow terminal the writer queue grew without end, and lag with it. This tick draws
+            # nothing and hands its time on, exactly as the sixel branch above does.
             self._dt_owed = getattr(self, "_dt", 0.0)
             return
         started = time.perf_counter()
@@ -1284,13 +1291,14 @@ class AudioVisualizer(Widget):
         caps = getattr(self.app, "termcaps", None)
         return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
 
-    def _terminal_busy(self) -> bool:
-        """Whether writes are still queued for the terminal (Textual's writer thread): with sixel
-        frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second (2026-11-07)."""
+    def _terminal_busy(self, limit: int = SIXEL_BACKLOG) -> bool:
+        """Whether writes are still queued for the terminal (Textual's writer thread) past ``limit``:
+        with sixel frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second
+        (2026-11-07)."""
         writer = getattr(getattr(self.app, "_driver", None), "_writer_thread", None)
         queue = getattr(writer, "_queue", None)
         try:
-            return queue is not None and queue.qsize() > SIXEL_BACKLOG
+            return queue is not None and queue.qsize() > limit
         except Exception:  # noqa: BLE001
             return False
 
