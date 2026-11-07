@@ -539,7 +539,13 @@ def test_stats_report_the_interval_they_cover_and_then_reset(engine):
 
     fps, dt_ms, energy, onsets, band, sample, render, render_max, analyser, hops, mode_ms = engine.stats()
     assert fps > 0, "frames were rendered but the rate came back zero"
-    assert analyser >= 0.0 and hops >= 0.0 and 0.0 <= mode_ms <= render
+    # The mode is timed on the thread clock, the render on the wall clock. On Windows the thread
+    # clock ticks in 15.6 ms steps (its reported resolution, 100 ns, is not what it does), so one
+    # tick inside five renders reads 3.1 ms of mode in 0.7 ms of render: allow one step there. On
+    # Android and Linux the thread clock is fine-grained.
+    import sys
+    tick_ms = 15.7 if sys.platform == "win32" else 0.0
+    assert analyser >= 0.0 and hops >= 0.0 and 0.0 <= mode_ms <= render + tick_ms
     assert dt_ms > 0
     assert 0.0 <= energy <= 1.5
     assert onsets >= 0.0
