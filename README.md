@@ -131,7 +131,7 @@ column and then the right.
 | **Strings** | plucked strings, bowed by their own band | **VFD** | vacuum-fluorescent bargraph with phosphor afterglow |
 | **Helix** | two strands rotating, split by true L/R phase | **Needle** | analogue VU, one sweeping needle, one red zone |
 | **Gonio** | stereo phase scope with a phosphor trail | **VU** | big L/R LED meters with peak hold |
-| **Gonio Beat** | Gonio hit by every hit: kicks send shockwaves, basslines ring, mids arc, hats spark on the rim | **Kaleidoscope** | radial mirror symmetry, the wedge count follows the spectrum |
+| **Gonio Beat** | Gonio on the beat: a kick punches the trace out and echoes of its own shape ripple away | **Kaleidoscope** | radial mirror symmetry, the wedge count follows the spectrum |
 | **Scatter** | density sparkle, thicker where it's loud | **Dither** | the spectrum printed as a newspaper halftone |
 | **Flame** | fire, licking upward from each band | **Dither Storm** | the same crosshatch, but moving, each band drives its own wave, and beats throw rings through it |
 | **Pulse** | radial pulse with shockwaves | **Dither Storm Extreme** | Dither Storm with nothing holding it back, hits pile up and a dense passage blows the field to white |
@@ -144,7 +144,7 @@ column and then the right.
 | **Dune** | sand piles up by band, avalanching past a threshold | **Snow** | snowfall in three planes, gusting and lying in drifts |
 | **Murmuration** | a flock wheeling and scattering with the beat | **Ember** | a coal bed burning by band, sparks off the hot spots |
 | **Retro** | sunset grid, with the spectrum as the horizon | **Swell** | an open sea, bass drives the swell, hits land ripples |
-| **Auroras** | a light ribbon whose lower rim rides the spectrum | **Shooting Star** | a night sky, with meteors thrown from a drifting radiant on the beat |
+| **Auroras** | a light ribbon whose lower rim rides the spectrum | **Shooting Star** | a night sky: meteors with lingering trails, a cluster of them on the big hits |
 | **Keys** | a lit keyboard; struck bands scroll away as notes | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
 | **Band** | a little band playing what the onset detector hears: every kick, snare and hat lands on the kit | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
 | **Tunnel** | flying down a pipe, ribbed by the beat | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
@@ -185,7 +185,8 @@ they are not sure, of the bar or the chord, they say so rather than guess.
 bargain from everything above it: the picture is mostly empty and mostly
 still, and the music arrives as events rather than as a level being redrawn.
 The meteors come from a drifting **radiant**, the point a real shower appears
-to diverge from, and a harder onset throws a brighter, longer, faster one.
+to diverge from, and each one leaves a trail that lingers and thins out behind it. Silence gets one
+now and then, lo-fi a single gentle one, a hard hit a cluster: a lead and a spray of small ones.
 It has company now: **Constellations** grows figures by drawing one line per
 beat, **Star Trails** turns slowly round a fixed pole while its arcs build up, each
 ring brightening with its own part of the spectrum, and **Supernova** spends its whole budget on rare, hard hits ,
@@ -259,7 +260,8 @@ Still frames of a few of them, straight from the render path: **[docs/gallery.md
 
 <sub>The `t` picker recolours the running picture as you arrow through it.</sub>
 
-Sixty-seven themes are built in and preview live from the `t` picker: `classic`, `gruvbox`,
+The first time spektr starts it picks one of the dark themes at random and asks, once, whether
+you want to try the settings its maker runs every day. Sixty-seven themes are built in and preview live from the `t` picker: `classic`, `gruvbox`,
 `catppuccin` (+`-latte`), `dracula`, `nord`, `tokyo-night` (+`-day`), `rose-pine`,
 `everforest`, `kanagawa`, `ayu-mirage`, `monokai`, `solarized`, `nightfox`, `oxocarbon`,
 `miasma`, `osaka-jade`, `ristretto`, `flexoki-light`, `nightfly`, `material`, `gotham`,
@@ -584,11 +586,9 @@ or beat, the old way, only the big ones. `spektr --react beat`.
 On synthetic acid with every hit known (`python tools/acid_bench.py`), it hears 90 to 99% of
 the hits; the onset detector before it heard 12 to 36%.
 
-**Gonio Beat** shows them on Gonio's phase scope, each band its own way: a kick sends a
-shockwave to the rim and throws the trace out, a bass note a dashed ring, a mid (a 303's bite,
-a clap) an arc where the sound sits, a snare or a hat a spark on the rim. A change in the
-arrangement flashes the rim and wipes the old trail. In the corner: hits a second and a meter
-of the five bands.
+**Gonio Beat** is Gonio on the beat: the same scope, and on every kick the trace punches out,
+glows a moment longer, and leaves an echo of its own shape that swells away. A change of section
+sends one big echo.
 
 ## Development
 

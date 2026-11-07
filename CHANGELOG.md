@@ -71,6 +71,51 @@ spektr's frames cost far more, and the doctor names the line and how to undo it.
 and the sweep waits for the first sound, past the moment the analyser catches up: two traces in a
 real terminal, every frame of the animation on time.
 
+**A first start of its own.** A new install no longer opens on classic: spektr picks one of the
+dark themes at random (never a light one, which would flood a dark terminal with white) and keeps
+it. Then it asks, once, whether to try the maker's setup: the settings spektr's author runs every
+day (unlimited frame rate, glide, react to beat, header and footer that hide themselves, eco off,
+banners that just say the name, lyrics looked up online). Yes or no, it is never asked again, and
+`c` changes any of it.
+
+**NO_COLOR and a resize.** With `NO_COLOR` set, going full screen crashed spektr: Textual's
+grey-only filter cannot take a blank line with no style. spektr swaps in one that can.
+
+**Windows: the crash logger no longer crashes spektr.** Python's native crash logger hooks every
+Windows exception, the ones the audio library raises and handles itself too, and dumps every
+thread's stack for each. After a reboot one such dump faulted and killed spektr six seconds in,
+and the terminal was left typing mouse moves into the shell. On Windows it is off now; Python
+errors still get a crash report.
+
+**Star Trails, longer trails.** Trails last 7 s instead of 3.2 and may run two and a half star
+gaps along their ring instead of stopping short of the next star; motion blur is lighter so long
+trails stay lines. On the acid track 28% of the sky is lit, was 11%. (A packed sky and a disc of
+rings were tried the same day; the user kept this.)
+
+**Pixels, faster and steadier.** The sixel encoder is now C: 3.5 ms for a dense frame at 190x50
+double detail, was 32. A banner sliding in no longer flips the picture from pixels to braille for
+up to a second, and spektr no longer sends a frame while the terminal is still drawing the last.
+
+**Tunnel rests, it does not stop.** In silence the rings of Tunnel and Tunnel In froze in place.
+They now drift slowly, about one ring every twelve seconds; music drives them as before.
+
+**Shooting Star, with trails.** Meteors no longer blaze past: each leaves a trail that lingers
+and thins out behind it, the oldest end first. A hard hit throws a cluster, a lead with a spray of
+small ones flying beside it; lo-fi gets one gentle meteor every few seconds; silence one now and
+then.
+
+**Glow: gone when spektr is.** A crash, or spektr being killed, left the terminal glowing until
+spektr next started. A small watcher now takes the glow out the moment spektr's process ends,
+however it ends.
+
+**A crash is said once.** The report spektr makes at start-up about the last run's crash was
+printed again on the way out, as if this run had crashed too. Now only the "crashed last time"
+notice says it.
+
+**Glow: no more ghosts on Chladni.** With glow on, modes that fill the screen with colour glowed
+into themselves: the field washed out and faint copies of every line sat beside it. A colour now
+only spills onto what is darker than itself.
+
 **Real pixels (sixel), at double detail.** Settings (c), pixels: sixel, or `spektr --pixels
 sixel`. Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm),
 the dot modes are drawn on a grid twice as wide and twice as tall and painted as real pixels: four
@@ -148,12 +193,11 @@ its own measure: the stars twinkle on the hats, the storms pump hardest on the k
 calm. The JP modes keep playing the beat: their pads fire on the beat, not on every hit between.
 The lyric modes are left as they are, so the words stay readable.
 
-**Gonio Beat (desktop).** Gonio's phase scope, hit by every hit the new detector hears, each
-band its own way: a kick sends a shockwave to the rim and throws the trace out, a bass note a
-dashed ring that goes half as far, a mid (a 303's bite, a clap) an arc thrown where the sound sits,
-a snare or a hat a spark on the rim. A change in the arrangement flashes the rim and wipes the old
-trail. The rim glows as bright as the sound. In the corner: hits a second and a meter of the five
-bands. At most two rings of each kind at once, so dense music stays readable.
+**Gonio Beat (desktop).** Gonio on the beat. It looks like Gonio: the same trace, phosphor and
+colours, and nothing around it. A kick punches the trace out, holds the glow a moment longer and
+leaves an echo of the trace's own shape that swells outward and fades; a bass note punches a
+little. A change of section sends out one big echo. (An earlier cut hung rings, sparks, a rim, a
+readout and a meter around it. It was busy, and it did not look like Gonio.)
 
 **Gonio keeps its brightness at any frame rate.** The trail faded by the clock but took its ink by
 the frame, so at 120 fps it drew brighter and at 30 dimmer than at 60. Eco now starts on auto and

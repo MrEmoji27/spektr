@@ -711,9 +711,8 @@ worked, because it was pasted, not run from a file.
 
 Settings (`c`), **react to**: hits (the default) reacts to every hit in five bands, low to
 air; beat reacts only to the big ones, as before 0.7.0. If the picture looks busier than you like
-on a song, try beat; if a dense song looks dead, check it is on hits. Gonio Beat shows what the
-detector hears: hits a second in the corner, a meter of the five bands along the bottom, a ring
-for each kick, a dashed ring for a bass note, a spark for each hat.
+on a song, try beat; if a dense song looks dead, check it is on hits. Gonio Beat shows the
+kicks it hears: each one punches the trace and leaves an echo of its shape.
 
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
@@ -740,6 +739,10 @@ Ghostty on Linux and macOS. Anywhere else it says "no glow here", and that is no
 Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows
 console cannot load one. If a crash left a shell glowing, `spektr --glow-off` takes it out.
 
+Ghosts or wrong colours round a mode that fills the screen (Chladni, Plasma) with glow on: an
+older glow did that, glowing every colour into its neighbours. Update spektr; the shader file is
+rewritten when glow turns on.
+
 ## Crash reports
 
 When spektr crashes it writes a report and says where: a plain text file in spektr's settings
@@ -750,7 +753,12 @@ went wrong and the last things spektr logged. Your home folder is written as `~`
 audio. Nothing is sent anywhere by itself. The ten newest are kept.
 
 A crash inside native code (a library, not Python) leaves the stacks of every thread behind,
-and the next start turns them into a report.
+and the next start turns them into a report. Not on Windows: there the stack logger fires on
+exceptions libraries handle themselves, and once crashed spektr doing it.
+
+spektr died and the shell now types `[555;77;33M` and the like when the mouse moves: the terminal
+is still in mouse mode, because spektr had no chance to put it back. Close that tab, or in
+PowerShell run ``Write-Host -NoNewline "`e[?1000l`e[?1002l`e[?1003l`e[?1006l`e[?1049l"``.
 
 On Android: settings, doctor, **crash report**, copy.
 

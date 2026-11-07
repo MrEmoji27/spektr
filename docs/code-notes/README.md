@@ -90,6 +90,7 @@ where the note sat when it was moved.
 | [`tools/realmusic/score.py`](tools/realmusic/score.md) | 5 |
 | [`tools/realmusic/taps.py`](tools/realmusic/taps.md) | 5 |
 | [`spektr_audio/render/_runs.c`](spektr_audio/render/_runs.md) (and `setup.py`) | new |
+| [`spektr_audio/render/_sixel.c`](spektr_audio/render/_sixel.md) | new |
 | [`spektr_audio/ui/barcue.py`](spektr_audio/ui/barcue.md) | new |
 | [`spektr_audio/audio/tempo.py`](spektr_audio/audio/tempo.md) | new |
 | [`spektr_audio/audio/hits.py`](spektr_audio/audio/hits.md) | new |
@@ -98,6 +99,8 @@ where the note sat when it was moved.
 | [`spektr_audio/render/sixel.py`](spektr_audio/render/sixel.md) | new |
 | [`tools/acid_bench.py`](tools/acid_bench.md) | new |
 | [`spektr_audio/doctor.py`](spektr_audio/doctor.md) | new |
+| [`spektr_audio/presets.py`](spektr_audio/presets.md) | new |
+| [`spektr_audio/ui/welcome.py`](spektr_audio/ui/welcome.md) | new |
 | [`spektr_audio/ui/banner.py`](spektr_audio/ui/banner.md) | new |
 | [`spektr_audio/modes/tetris_wide.py`](spektr_audio/modes/tetris_wide.md) | new |
 | [`spektr_audio/lyrictext.py`](spektr_audio/lyrictext.md) | new |
