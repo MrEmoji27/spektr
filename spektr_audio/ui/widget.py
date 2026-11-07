@@ -41,13 +41,15 @@ from ..palette import AUTO, RAMP_STEPS, Palette, all_themes, theme_from_textual
 from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
 from ..react import Plain, Reaction, beat_only
-from ..render import SPACE, direct, make_strips
+from ..render import SPACE, direct, make_strips, sixel
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
 
 SLOW_MODE_MS = 11.0
 SIXEL_FPS = 30          # pixels (render/sixel.py) at most this often: a sixel frame is heavy work
+SIXEL_DOUBLE_MS = 20.0  # a double-detail paint (mode, image, write) slower than this ...
+SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode gets pixels at single detail
 
 
 IDLE_FPS = 15
@@ -157,6 +159,15 @@ class AudioVisualizer(Widget):
         self._last_frame: tuple | None = None
         self._last_frame_mode: str | None = None
         self._frozen_old: tuple | None = None
+        # Pixels (render/sixel.py): the modes seen drawing more than dots, which stay at one
+        # braille cell per cell; the ones too slow at double detail, which get pixels at single.
+        self._sixel_text: set[str] = set()
+        self._sixel_single: set[str] = set()
+        self._sixel_up = False
+        self._sixel_t = -1.0
+        self._sixel_slow_n = 0
+        self._dt_owed = 0.0
+        self._scale_now = 1
 
         self.quarantine = Quarantine()
         self.on_mode_disabled = None
@@ -777,7 +788,10 @@ class AudioVisualizer(Widget):
             self._trace.step(frame.wave, dt)
             self._last_seq = frame.seq
 
-        self._dt = dt
+        # A tick that drew nothing (pixels wait for their turn) owes its time to the next picture,
+        # so modes that move by ``ctx.dt`` keep their speed.
+        self._dt = min(0.2, dt + self._dt_owed)
+        self._dt_owed = 0.0
         self._frame_data = frame
 
         if self._frame % 30 == 0:
@@ -969,7 +983,24 @@ class AudioVisualizer(Widget):
         ms = (time.perf_counter() - t0) * 1000.0
         prev = self._mode_ms.get(m.name)
         self._mode_ms[m.name] = ms if prev is None else prev * 0.7 + ms * 0.3
+        if self._scale_now == 2 and (len(out) != 2 or not sixel.is_dots(out[0])):
+            # More than dots at double detail: this mode stays text (until pixels change).
+            self._sixel_text.add(m.name)
         return out
+
+    def _judge_double(self, ms: float) -> None:
+        """A double-detail paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode
+        gets pixels at single detail instead (until pixels change). Not judged mid-morph: two
+        modes are drawing then."""
+        if self._dissolve_from is not None:
+            return
+        name = self.mode_name
+        if name != getattr(self, "_sixel_slow_mode", None):
+            self._sixel_slow_mode, self._sixel_slow_n = name, 0
+        self._sixel_slow_n = n = self._sixel_slow_n + 1 if ms > SIXEL_DOUBLE_MS else 0
+        if n >= SIXEL_SLOW_FRAMES:
+            self._sixel_single.add(name)
+            self._sixel_slow_n = 0
 
     def _outgoing(self, name: str, frame, w: int, h: int, onsets: int) -> tuple:
         """The outgoing mode's picture: live if it fits, frozen if it does not."""
@@ -984,9 +1015,13 @@ class AudioVisualizer(Widget):
             return frozen
         return self._render_mode(name, frame, w, h, onsets)
 
-    def _picture(self) -> tuple:
-        """This frame's arrays: the mode, the morph, and the animated ramp."""
-        w, h = self.size.width, self.size.height
+    def _picture(self, scale: int = 1) -> tuple:
+        """This frame's arrays: the mode, the morph, and the animated ramp.
+
+        ``scale`` 2 draws it at double detail (pixels, render/sixel.py): twice the columns and
+        twice the rows, so four braille cells to one terminal cell."""
+        self._scale_now = scale
+        w, h = self.size.width * scale, self.size.height * scale
         frame = getattr(self, "_frame_data", None)
         if frame is None:
             from ..analysis import Frame
@@ -1192,18 +1227,30 @@ class AudioVisualizer(Widget):
             self._invalidate()
             self.refresh()
             return
+        pixels = self._sixel_wanted()
+        if pixels and self._sixel_up and time.monotonic() - self._sixel_t < 0.8 / SIXEL_FPS:
+            # Pixels go out at most SIXEL_FPS a second; this tick draws nothing and hands its time on.
+            self._dt_owed = getattr(self, "_dt", 0.0)
+            return
         started = time.perf_counter()
-        codes, cidx, bidx, clear = self._picture()
-        rows = slice(region.y - self.content_region.y, region.y - self.content_region.y + region.height)
-        codes, cidx = codes[rows], cidx[rows]
-        bidx = None if bidx is None else bidx[rows]
-        clear = None if clear is None else clear[rows]
+        scale = self._sixel_scale() if pixels else 1
+        codes, cidx, bidx, clear = self._rows(region, scale, self._picture(scale))
         skip = self._skip(region)
-        if skip is None and bidx is None and self._sixel_wanted():
-            if self._paint_sixel(region, codes, cidx):
+        if bidx is None and pixels:
+            if self._paint_sixel(region, codes, cidx, scale, skip):
                 self._note_build(started)
+                if scale == 2:
+                    self._judge_double((time.perf_counter() - started) * 1000.0)
                 return
-        if getattr(self, "_sixel_up", False):
+        if scale == 2:
+            # A double-detail frame that goes out as text after all. Dots fold to one cell per
+            # cell; anything else (a mode just found to draw text) is drawn again at single.
+            if bidx is None and sixel.is_dots(codes):
+                codes, cidx = sixel.halve(codes, cidx)
+                clear = None
+            else:
+                codes, cidx, bidx, clear = self._rows(region, 1, self._picture(1))
+        if self._sixel_up:
             # Back from pixels to text: the writer's record of the screen is the text before the
             # image, so forget it and write every cell, which also covers the image.
             self._screen.forget()
@@ -1232,39 +1279,66 @@ class AudioVisualizer(Widget):
         caps = getattr(self.app, "termcaps", None)
         return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
 
-    def _paint_sixel(self, region, codes, cidx) -> bool:
-        """The frame as a sixel image (render/sixel.py), if it is made of dots; False to use text.
+    def _sixel_scale(self) -> int:
+        """Double detail for pixels, unless a mode in the picture draws text or is too slow at it."""
+        for name in (self.mode_name, self._dissolve_from):
+            if name is not None and (name in self._sixel_text or name in self._sixel_single):
+                return 1
+        return 2
 
-        At most ``SIXEL_FPS`` a second: a sixel frame costs the terminal far more than a text one.
-        When the picture reaches the terminal's last row, that row goes as text: a sixel image that
-        ends on the last row leaves the cursor below it, and the screen scrolls."""
-        from ..render import sixel
+    def _rows(self, region, scale: int, picture: tuple) -> tuple:
+        """The rows of a picture (drawn at ``scale``) that the direct region shows."""
+        top = (region.y - self.content_region.y) * scale
+        rows = slice(top, top + region.height * scale)
+        return tuple(None if a is None else a[rows] for a in picture)
 
-        now = time.monotonic()
-        if now - getattr(self, "_sixel_t", -1.0) < 1.0 / SIXEL_FPS and getattr(self, "_sixel_up", False):
-            return True
-        rows = codes.shape[0]
-        bottom = region.y + region.height >= self.app.size.height
-        img_rows = rows - 1 if bottom else rows
-        if img_rows < 1:
+    def _paint_sixel(self, region, codes, cidx, scale: int = 1, skip=None) -> bool:
+        """The frame as sixel (render/sixel.py), if it is made of dots; False to use text.
+
+        ``scale`` 2: the frame is at double detail, two rows and columns to a cell. ``_paint``
+        keeps this to ``SIXEL_FPS`` a second: a sixel frame costs the terminal far more than a
+        text one. Some rows go as text: the ones a banner sits on (``skip``: an image would paint
+        over it), and the terminal's last row (a sixel image that ends there leaves the cursor
+        below it, and the screen scrolls). Every unbroken run of the other rows is one image."""
+        if not sixel.is_dots(codes):
             return False
-        caps = self.app.termcaps
-        pixels = sixel.dots_pixels(codes[:img_rows], cidx[:img_rows], caps.cell_px)
-        if pixels is None:
+        now = time.monotonic()
+        text_row = np.zeros(region.height, dtype=bool)
+        if skip is not None:
+            text_row |= skip.any(axis=1)
+        if region.y + region.height >= self.app.size.height:
+            text_row[-1] = True
+        if text_row.all():
             return False
         key = (self.palette.name, tuple(self.palette.hexes[:2]))
         if getattr(self, "_sixel_regs_key", None) != key:
             bg = getattr(getattr(self.palette, "theme", None), "bg", None) or "#000000"
             self._sixel_regs = sixel.registers(self.palette.hexes, bg)
             self._sixel_regs_key = key
-        data = direct.MOVE.format(region.y + 1, region.x + 1) + sixel.encode(pixels, self._sixel_regs)
-        # Whatever text the writer had sent is under the image now.
+        edges = np.flatnonzero(np.diff(np.concatenate(([1], text_row.astype(np.int8), [1]))))
+        parts = []
+        for r0, r1 in zip(edges[0::2].tolist(), edges[1::2].tolist()):
+            picture = sixel.image(codes[r0 * scale:r1 * scale], cidx[r0 * scale:r1 * scale],
+                                  self.app.termcaps.cell_px, self._sixel_regs, scale)
+            parts.append(direct.MOVE.format(region.y + r0 + 1, region.x + 1) + picture)
+        data = "".join(parts)
+        # Whatever text the writer had sent is under the images now.
         self._screen.forget()
         tail = ""
-        if bottom:
-            under = np.ones(codes.shape, dtype=bool)
-            under[-1] = False
-            tail = self._screen.frame(codes, cidx, None, self.palette, None, under)
+        if text_row.any():
+            rows = np.flatnonzero(text_row)
+            if scale == 2:
+                pick = np.stack((rows * 2, rows * 2 + 1), axis=1).ravel()
+                small, small_i = sixel.halve(codes[pick], cidx[pick])
+            else:
+                small, small_i = codes[rows], cidx[rows]
+            text = np.full((region.height, small.shape[1]), SPACE, dtype=codes.dtype)
+            text_i = np.zeros(text.shape, dtype=cidx.dtype)
+            text[rows], text_i[rows] = small, small_i
+            under = ~text_row[:, None].repeat(text.shape[1], axis=1)
+            if skip is not None:
+                under |= skip
+            tail = self._screen.frame(text, text_i, None, self.palette, None, under)
         app = self.app
         begin = getattr(app, "_begin_update", None)
         if begin is not None:
@@ -1286,6 +1360,9 @@ class AudioVisualizer(Widget):
         if name not in PIXELS_CHOICES:
             return self.settings.pixels
         self.settings.pixels = name
+        self._sixel_text.clear()
+        self._sixel_single.clear()
+        self._sixel_slow_n = 0
         self._screen.forget()
         self._invalidate()
         return name

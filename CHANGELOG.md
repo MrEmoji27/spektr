@@ -71,10 +71,12 @@ spektr's frames cost far more, and the doctor names the line and how to undo it.
 and the sweep waits for the first sound, past the moment the analyser catches up: two traces in a
 real terminal, every frame of the animation on time.
 
-**Real pixels (sixel).** Settings (c), pixels: sixel, or `spektr --pixels sixel`. Where the
-terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm), the dot modes are
-painted as real pixels, one crisp square per dot on an even grid, at up to 30 frames a second, a
-frame encoded in 1 to 19 ms. Modes with text or blocks in them stay text. Off by default.
+**Real pixels (sixel), at double detail.** Settings (c), pixels: sixel, or `spektr --pixels
+sixel`. Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm),
+the dot modes are drawn on a grid twice as wide and twice as tall and painted as real pixels: four
+times the dots braille gives, at up to 30 frames a second. A banner no longer sends the picture
+back to text; only the rows it sits on go as text. A mode too slow for double detail keeps pixels
+at single. Modes with text or blocks in them stay text. Off by default.
 
 **Round on any font.** spektr asks the terminal how big a cell is, in pixels, and Gonio, Gonio
 Beat, Needle and Swell draw round for that cell shape. Most fonts are near 2:1, where nothing

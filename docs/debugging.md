@@ -718,6 +718,21 @@ for each kick, a dashed ring for a bass note, a spark for each hat.
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
 scores the detector on tracks where every hit is known.
+## Pixels
+
+Settings (`c`), **pixels**: sixel. Nothing changes? The terminal has to draw sixel and say so when
+spektr starts: Windows Terminal 1.22 or later, WezTerm, foot, xterm started with `-ti vt340`.
+`SPEKTR_NO_PROBE` set, or output not a terminal, means spektr never asks and stays text.
+
+Only the dot modes go as pixels. Bars, Readout, meters, lyrics and anything else with text or
+blocks in it stays text; that is the design, not a fault. A dot mode looks coarse with pixels on?
+It was too slow at double detail on this machine (20 ms a frame, half a second running) and
+dropped to single. Choose pixels again in settings to give it another go, or make the window
+smaller.
+
+The picture jumps down a line, or the screen scrolls: the terminal is drawing the image taller
+than the cell size it reported. Report it with the terminal's name and version.
+
 ## Glow
 
 Settings (`c`), glow, needs a terminal that runs a pixel shader: Windows Terminal on Windows,

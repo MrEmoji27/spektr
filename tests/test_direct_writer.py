@@ -252,7 +252,7 @@ def test_the_direct_writer_puts_every_row_where_textual_would(tmp_path):
             viz = app.viz
             h, w = viz.size.height, viz.size.width
             marks = np.array([[0x41 + (y % 26)] * w for y in range(h)], dtype=np.int32)
-            viz._picture = lambda: (marks, np.zeros((h, w), np.int32), None, None)
+            viz._picture = lambda scale=1: (marks, np.zeros((h, w), np.int32), None, None)
             viz._painting_directly = lambda: True
             got = []
             real = viz._screen

@@ -769,6 +769,33 @@ over it from here would be paying twice for one picture.
 Handing over either way, whatever is on screen is not what the
 next frame is about to draw.
 
+## Pixels: `_paint_sixel`, `_sixel_scale` (2026-11-07)
+
+With the pixels setting on sixel, and the terminal having said it draws sixel and how big a cell is
+(`app.termcaps`), `_paint` asks `_sixel_scale` for 2 and draws the picture at double detail:
+`_picture(2)` hands every mode twice the columns and rows. Morph and ramp run on the bigger arrays
+the same way. `_rows` cuts the region's rows out at either scale.
+
+`_paint_sixel` sends the frame as sixel (render/sixel.py). Rows a banner sits on, and the
+terminal's last row, go as text: folded back with `sixel.halve`, with the banner's own cells left
+alone. Every unbroken run of the other rows is one image. Before 2026-11-07 a banner sent the whole
+frame to text, and a banner shows for seconds after every mode change.
+
+Three things keep it honest:
+
+- A mode that draws more than dots at double detail goes into `_sixel_text`, is drawn again at
+  single for that one frame, and stays text. Bars in silence draws nothing, so it counts as dots
+  until it draws its first bar.
+- A double-detail paint (mode, image, write) over `SIXEL_DOUBLE_MS` (20) for `SIXEL_SLOW_FRAMES`
+  (15) frames running puts the mode in `_sixel_single`: still pixels, single detail. Not judged
+  mid-morph.
+- At most `SIXEL_FPS` (30) images a second. A tick that sends nothing hands its time on
+  (`_dt_owed`), so modes that move by `ctx.dt` keep their speed.
+
+Choosing pixels again clears both sets. A mode that changes size mid-song (pixels on or off, or
+dropped to single) has to cope with a new `ctx.w`. The test that flips every mode between sizes
+on one state dict says they all do.
+
 ## `AudioVisualizer.note_textual_paint`
 
 Textual has painted over the whole screen; forget ours.

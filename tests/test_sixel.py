@@ -30,33 +30,101 @@ def _decode_size(data: str):
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
-@pytest.mark.parametrize("cell", [(10, 20), (9, 19), (11, 23), (8, 16)])
-def test_a_dot_frame_becomes_a_well_formed_sixel_image(cell):
-    codes, cidx = _frame("Scatter")
-    pixels = sixel.dots_pixels(codes, cidx, cell)
-    assert pixels is not None
-    ys, xs, reg, h, w = pixels
-    assert (h, w) == (12 * cell[1], 40 * cell[0])
-    assert ys.size and int(ys.max()) < h and int(xs.max()) < w and int(reg.min()) >= 1
-    data = sixel.encode(pixels, REGS)
-    assert data.startswith("\x1bP0;0;0q") and data.endswith("\x1b\\")
-    assert _decode_size(data) == (w, h)
-    assert data.count("-") >= (h + 5) // 6                      # one "-" per band of six rows
-    body = data[data.index(REGS) + len(REGS):-2]
-    assert re.fullmatch(r"[#0-9!$\-?-~;]*", body), "only sixel characters in the image body"
+def _decode(data: str) -> np.ndarray:
+    """The register of every pixel of a sixel image (0 where nothing was drawn): a plain reading of
+    the format, to hold the encoder to."""
+    w, h = _decode_size(data)
+    img = np.zeros((h, w), dtype=np.int64)
+    body = data[data.index(REGS) + len(REGS):]
+    assert body.endswith("\x1b\\")
+    body = body[:-2]
+    assert re.fullmatch(r"[#0-9!$\-?-~]*", body), "only sixel characters in the image body"
+    i, x, band, colour = 0, 0, 0, 0
+    while i < len(body):
+        c = body[i]
+        if c == "#":
+            m = re.match(r"#(\d+)", body[i:])
+            colour, i = int(m.group(1)), i + len(m.group(0))
+            continue
+        if c == "$":
+            x, i = 0, i + 1
+            continue
+        if c == "-":
+            x, band, i = 0, band + 1, i + 1
+            continue
+        n = 1
+        if c == "!":
+            m = re.match(r"!(\d+)", body[i:])
+            n, i = int(m.group(1)), i + len(m.group(0))
+            c = body[i]
+        v = ord(c) - 63
+        for k in range(6):
+            if v >> k & 1:
+                assert band * 6 + k < h and x + n <= w, "drawn outside the image"
+                img[band * 6 + k, x:x + n] = colour
+        x, i = x + n, i + 1
+    assert band == (h + 5) // 6, "one '-' per band"
+    return img
+
+
+def _reference(codes, cidx, cell, scale=1) -> np.ndarray:
+    """The picture painted the slow way: every lit dot a block of pixels at its slot."""
+    rows, cols = codes.shape
+    cw, ch = cell
+    img = np.zeros((rows * ch // scale, cols * cw // scale), dtype=np.int64)
+    y0, y1 = sixel._spans(rows * 4, ch, 4 * scale)
+    x0, x1 = sixel._spans(cols * 2, cw, 2 * scale)
+    dots = ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 0), (3, 1))
+    for r in range(rows):
+        for c in range(cols):
+            v = int(codes[r, c]) - 0x2800
+            if not 0 < v < 256:
+                continue
+            for k, (dy, dx) in enumerate(dots):
+                if v >> k & 1:
+                    yy, xx = r * 4 + dy, c * 2 + dx
+                    img[y0[yy]:y1[yy], x0[xx]:x1[xx]] = int(cidx[r, c]) + 1
+    return img
+
+
+@pytest.mark.parametrize("cell", [(10, 20), (9, 19), (11, 23), (8, 16), (7, 15), (20, 40)])
+@pytest.mark.parametrize("scale", [1, 2])
+@pytest.mark.parametrize("name", ["Scatter", "Gonio", "Flame", "Dither Storm"])
+def test_the_image_is_the_dots_pixel_for_pixel(name, scale, cell):
+    codes, cidx = _frame(name, w=40 * scale, h=12 * scale)
+    data = sixel.image(codes, cidx, cell, REGS, scale)
+    assert data is not None and data.startswith("\x1bP0;0;0q") and data.endswith("\x1b\\")
+    assert _decode_size(data) == (40 * cell[0], 12 * cell[1])
+    want = _reference(codes, cidx, cell, scale)
+    assert want.any()
+    assert (_decode(data) == want).all()
+
+
+def test_long_runs_and_many_colours_survive():
+    """A full row of one colour (runs past 1000 pixels) and a ramp across it (a colour a column)."""
+    codes = np.full((4, 300), 0x28FF, dtype=np.int32)
+    cidx = np.zeros((4, 300), dtype=np.int32)
+    cidx[2:] = (np.arange(300) * 63 // 299)[None, :]
+    data = sixel.image(codes, cidx, (10, 20), REGS)
+    assert (_decode(data) == _reference(codes, cidx, (10, 20))).all()
+    data = sixel.image(codes, cidx, (5, 10), REGS)          # no gaps: one run across the row
+    assert re.search(r"!1500", data)
+    assert (_decode(data) == _reference(codes, cidx, (5, 10))).all()
 
 
 def test_text_and_block_frames_stay_text():
     for name in ("Bars", "Readout", "VU"):
         codes, cidx = _frame(name)
-        assert sixel.dots_pixels(codes, cidx, (10, 20)) is None, name
+        assert sixel.image(codes, cidx, (10, 20), REGS) is None, name
+        assert not sixel.is_dots(codes), name
 
 
 def test_an_empty_frame_is_all_background():
     codes = np.full((5, 8), 0x2800, dtype=np.int32)
     cidx = np.zeros((5, 8), dtype=np.int32)
-    data = sixel.encode(sixel.dots_pixels(codes, cidx, (10, 20)), REGS)
+    data = sixel.image(codes, cidx, (10, 20), REGS)
     assert "#1" not in data[len(REGS):] and data.endswith("\x1b\\")
+    assert not _decode(data).any()
 
 
 def test_one_dot_lands_where_it_belongs():
@@ -65,11 +133,11 @@ def test_one_dot_lands_where_it_belongs():
     codes = np.full((3, 4), 0x2800, dtype=np.int32)
     codes[1, 2] = 0x2801
     cidx = np.zeros((3, 4), dtype=np.int32)
-    ys, xs, reg, h, w = sixel.dots_pixels(codes, cidx, (10, 20))
-    assert set(ys.tolist()) == {20, 21, 22, 23} and set(xs.tolist()) == {20, 21, 22, 23}
-    data = sixel.encode((ys, xs, reg, h, w), REGS)
+    data = sixel.image(codes, cidx, (10, 20), REGS)
     bands = data[data.index(REGS) + len(REGS):-2].split("-")
     assert bands[3] == "#1!20?!4" + chr(63 + 0b111100)
+    ys, xs = np.nonzero(_decode(data))
+    assert set(ys.tolist()) == {20, 21, 22, 23} and set(xs.tolist()) == {20, 21, 22, 23}
 
 
 def test_the_setting_has_text_by_default_and_junk_falls_back():
@@ -78,3 +146,206 @@ def test_the_setting_has_text_by_default_and_junk_falls_back():
     s.pixels = "junk"
     s.clamp()
     assert s.pixels == "text"
+
+
+# --- double detail -------------------------------------------------------------------------------
+
+
+def _upsample(codes, cidx):
+    """Each braille cell to 2 x 2 cells, each dot to 2 x 2 dots: what halve must undo."""
+    from spektr_audio.dissolve import _braille_dots
+    from spektr_audio.render import pack_braille
+
+    dots = _braille_dots(codes).repeat(2, axis=0).repeat(2, axis=1)
+    big = pack_braille(dots)
+    big = np.where(big == 0x2800, 32, big)
+    return big, cidx.repeat(2, axis=0).repeat(2, axis=1)
+
+
+@pytest.mark.parametrize("name", ["Scatter", "Gonio", "Tunnel", "Rain"])
+def test_halve_undoes_double_detail(name):
+    codes, cidx = _frame(name)
+    codes = np.where(codes == 0x2800, 32, codes)
+    big, big_i = _upsample(codes, cidx)
+    small, small_i = sixel.halve(big, big_i)
+    assert small.shape == codes.shape
+    assert (small == codes).all()
+    lit = codes != 32
+    assert (small_i[lit] == cidx[lit]).all()
+
+
+def test_halve_lights_a_dot_when_any_of_its_four_is_lit_and_takes_the_loudest_colour():
+    big = np.full((2, 2), 32, dtype=np.int32)
+    big[1, 1] = 0x2800 + 0x80              # bottom-right dot of the bottom-right quarter
+    big[0, 0] = 0x2800 + 0x01              # top-left dot of the top-left quarter
+    big_i = np.array([[3, 0], [0, 7]], dtype=np.int32)
+    small, small_i = sixel.halve(big, big_i)
+    assert small[0, 0] == 0x2800 + 0x01 + 0x80
+    assert small_i[0, 0] == 7
+
+
+def test_a_double_detail_dot_is_half_the_size():
+    one = np.full((2, 2), 0x2800, dtype=np.int32)
+    one[1, 1] = 0x2801                     # top-left dot of the second cell, both ways
+    img = _decode(sixel.image(one, np.zeros((2, 2), np.int32), (10, 20), REGS, scale=2))
+    # 4 x 8 dots to a 10 x 20 cell: slots of 2 and 3 px (edges 0 2 5 7 10), too small for a gap.
+    assert img.shape == (20, 10)
+    ys, xs = np.nonzero(img)
+    assert set(xs.tolist()) == {5, 6} and set(ys.tolist()) == {10, 11}
+
+
+@pytest.mark.parametrize("name", [n for n in M.names() if M.get(n) is not None])
+def test_a_mode_survives_flipping_between_single_and_double_detail(name):
+    """Pixels on and off, or a mode found too slow, change the size a mode draws at mid-song."""
+    st = {}
+    for k, (w, h) in enumerate([(40, 12), (80, 24), (40, 12), (80, 24), (81, 25)]):
+        a = np.sin(np.linspace(0, 40, 512) + k) * 0.6
+        b = np.abs(np.sin(np.linspace(0, 3, 32) + k)) * 0.8
+        ctx = Ctx(w=w, h=h, bands=b, peaks=b, bands_l=b, bands_r=b, wave=a,
+                  stereo=np.stack((a, np.roll(a, 9)), axis=1), frame=k, t=k / 60, dt=1 / 60,
+                  energy=0.5, silent=False, palette=PAL, state=st, onset_seq=k, onsets=1)
+        out = M.get(name).fn(ctx)
+        assert out[0].shape == (h, w) and out[1].shape == (h, w)
+
+
+def _sixel_app(tmp_path, mode):
+    from spektr_audio.app import Spektr
+    from spektr_audio.termcaps import TermCaps
+
+    app = Spektr(settings=config.Settings(fps=15, pixels="sixel", mode=mode), config_dir=tmp_path)
+    app.action_show_status = lambda: None
+    app.termcaps = TermCaps(cell_px=(10, 20), sixel=True)
+    return app
+
+
+def _paint(viz, sent):
+    """One direct paint, by hand: the app's own timer stopped so nothing else paints meanwhile."""
+    if viz._timer is not None:
+        viz._timer.stop()
+    viz._painting_directly = lambda: True
+    driver = viz.app._driver
+    real = driver.write
+    driver.write = lambda data: (sent.append(data), real(data))[1]
+    try:
+        viz._sixel_t = -1.0
+        viz._paint()
+    finally:
+        driver.write = real
+
+
+def test_pixels_draw_a_dot_mode_at_double_detail_and_a_text_mode_as_text(tmp_path):
+    import asyncio
+
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Scatter")
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            sent = []
+            _paint(viz, sent)
+            region = viz._direct_region()
+            seen["scatter"] = ("".join(sent), viz._scale_now, region)
+            viz.mode_name = "Readout"
+            await pilot.pause(0.05)
+            viz._dissolve_from = None              # no morph: Readout alone
+            sent = []
+            _paint(viz, sent)
+            seen["text"] = ("".join(sent), set(viz._sixel_text), viz._sixel_up)
+            sent = []
+            _paint(viz, sent)
+            seen["text_again"] = viz._scale_now
+
+    asyncio.run(run())
+    data, scale, region = seen["scatter"]
+    assert scale == 2
+    size = _decode_size(data[data.index("\x1bP"):])
+    rows = region.height - (1 if region.y + region.height >= 20 else 0)
+    assert size == (region.width * 10, rows * 20)
+    data, text_modes, up = seen["text"]
+    assert "\x1bP0;0;0q" not in data and "Readout" in text_modes and not up
+    assert seen["text_again"] == 1, "a text mode is not drawn at double detail twice"
+
+
+def test_a_banner_over_pixels_leaves_its_rows_to_text_and_its_cells_alone(tmp_path):
+    """Rows 3-4 carry a banner at columns 10-29: the picture goes as two images (above and below),
+    rows 3-4 as text folded from double detail, and the banner's own cells are not written."""
+    import asyncio
+
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Scatter")
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._timer.stop()
+            viz._dissolve_from = None
+            region = viz._direct_region()
+            got = []
+            real = viz._screen
+
+            class Spy:
+                def __getattr__(self, name):
+                    return getattr(real, name)
+
+                def frame(self, codes, cidx, bidx, palette, clear, skip):
+                    got.append((codes.copy(), skip.copy()))
+                    return real.frame(codes, cidx, bidx, palette, clear, skip)
+
+            viz._screen = Spy()
+
+            def banner(r):
+                mask = np.zeros((r.height, r.width), dtype=bool)
+                mask[3:5, 10:30] = True
+                return mask
+
+            viz._skip = banner
+            sent = []
+            _paint(viz, sent)
+            seen.update(got=got, region=region, sent="".join(sent), app_h=app.size.height)
+
+    asyncio.run(run())
+    region, sent = seen["region"], seen["sent"]
+    codes, under = seen["got"][-1]
+    assert codes.shape == (region.height, region.width)
+    assert under[3:5, 10:30].all(), "the banner's cells are left alone"
+    assert not under[3:5, :10].any() and not under[3:5, 30:].any(), "the rest of its rows are text"
+    bottom = region.y + region.height >= seen["app_h"]
+    assert under[:3].all() and under[5:-1].all() and under[-1].all() != bottom
+    images = [m.start() for m in re.finditer("P0;0;0q", sent)]
+    assert len(images) == 2
+    first = _decode_size(sent[images[0]:])
+    second = _decode_size(sent[images[1]:])
+    assert first == (region.width * 10, 3 * 20)
+    assert second == (region.width * 10, (region.height - 5 - (1 if bottom else 0)) * 20)
+
+
+def test_a_mode_too_slow_at_double_detail_keeps_pixels_at_single(tmp_path, monkeypatch):
+    import asyncio
+
+    from spektr_audio.ui import widget as W
+
+    monkeypatch.setattr(W, "SIXEL_DOUBLE_MS", -1.0)        # every paint counts as slow
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Scatter")
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._dissolve_from = None
+            for _ in range(W.SIXEL_SLOW_FRAMES):
+                _paint(viz, [])
+            sent = []
+            _paint(viz, sent)
+            seen.update(single=set(viz._sixel_single), scale=viz._scale_now, sent="".join(sent))
+            viz.set_pixels("sixel")
+            seen["after_reset"] = set(viz._sixel_single)
+
+    asyncio.run(run())
+    assert seen["single"] == {"Scatter"} and seen["scale"] == 1
+    data = seen["sent"][seen["sent"].index("\x1bP"):]
+    assert _decode_size(data)[0] == 60 * 10, "still pixels, a full-width image"
+    assert seen["after_reset"] == set(), "choosing pixels again gives double detail another go"
