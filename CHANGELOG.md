@@ -67,6 +67,10 @@ screen, and the glow is switched on after it is gone.
 software) or repaint the whole window every frame (force full repaint, partial invalidation off),
 spektr's frames cost far more, and the doctor names the line and how to undo it.
 
+**No late frames in the startup screen.** The start-up status no longer draws during the glint,
+and the sweep waits for the first sound, past the moment the analyser catches up: two traces in a
+real terminal, every frame of the animation on time.
+
 **Desktop: c closes settings too.** The key that opens the panel closes it, as Esc and Enter do.
 
 **Every hit, on every mode.** The picture used to react to the beat. On dense, fast music, acid

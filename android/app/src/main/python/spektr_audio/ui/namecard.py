@@ -58,7 +58,7 @@ PICK = {
     "Plasma": "fire", "Plasma (o)": "fire", "Pulse": "beat", "Radial": "whirl",
     "Radial (o)": "whirl", "Readout": "scan", "Riptide": "ripple", "Scatter": "sparkle",
     "Scope (o)": "scope", "Shooting Star": "stars", "Spectro": "meter", "Star Trails": "stars",
-    "Stereo": "scope", "Strings": "scope", "Tetris": "drop", "Tunnel": "ripple",
+    "Stereo": "scope", "Strings": "scope",
     "Tunnel In": "ripple", "Twin Storms": "glitch", "VFD": "strobe", "VU": "meter",
     "Valentine": "sparkle", "Valentine (o)": "sparkle", "Vinyl": "scan", "Kaleidoscope (o)": "whirl",
     "Kaleidoscope Ultra (o)": "whirl",

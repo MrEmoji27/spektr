@@ -10,9 +10,8 @@ from textual.reactive import reactive
 from textual.strip import Strip
 from textual.widget import Widget
 
-from .. import crash
+from .. import crash, dissolve
 from .. import display as display_probe
-from .. import dissolve
 from .. import modes as mode_registry
 from ..analysis import ANALYSES_PER_SEC, N_BANDS, Analyser
 from ..capture import Capture

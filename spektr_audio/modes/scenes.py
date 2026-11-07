@@ -24,9 +24,6 @@ from . import (
     spread,
 )
 from . import (
-    angular_bands as _angular_bands,
-)
-from . import (
     angular_lut as _angular_lut,
 )
 from . import (

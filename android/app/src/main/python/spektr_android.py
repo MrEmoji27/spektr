@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import struct
+import sys  # noqa: E402
 import threading
 import time
 
@@ -16,7 +17,6 @@ import numpy as np
 # hand-tapped songs the beat F-score is the same (0.732 against 0.734). The analyser module binds
 # HOP and ANALYSES_PER_SEC when it loads, so both are set on it as well as on rates.
 import spektr_audio.audio.analysis as _analysis_mod  # noqa: E402
-import sys  # noqa: E402
 
 # Two Python threads share one core's worth of GIL: the analyser and the render. With the default
 # 5 ms switch interval the render waited up to 5 ms for every handover, which showed as frame
@@ -129,7 +129,6 @@ from spektr_audio.modes import scenes as _scenes
 GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
 from spektr_audio import lyrics as _lyrics
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
-from spektr_audio.platform.nowplaying import Track
 from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
     GLIDE_PUNCH_S,
@@ -140,6 +139,7 @@ from spektr_audio.motion import (
     spread,
 )
 from spektr_audio.palette import BUILTIN, Palette
+from spektr_audio.platform.nowplaying import Track
 from spektr_audio.react import Plain, Reaction, beat_only
 
 WIRE_VERSION = 3
@@ -670,7 +670,8 @@ class Engine:
         cached = self._font_fit.get(key)
         if cached is not None:
             return cached
-        from spektr_audio.modes import bootleg as _bl, lyric_line as _ll
+        from spektr_audio.modes import bootleg as _bl
+        from spektr_audio.modes import lyric_line as _ll
         if mode == "Bootleg":
             lay = _bl._layout(int(w), int(h))["lyric"]
             aw, ah = lay["aw"], lay["ah"]
