@@ -295,7 +295,7 @@ def first_theme(rng=None) -> str:
 
     2026-11-07, the user: a new install should not open on classic, but on a random theme. Dark
     ones only: a light theme fills the whole terminal with near-white, a shock for a first look
-    on a dark terminal (16 of the 66 are light). Picked once; the first save keeps it."""
+    on a dark terminal (16 of the 75 are light). Picked once; the first save keeps it."""
     import random
 
     from .palette import BUILTIN

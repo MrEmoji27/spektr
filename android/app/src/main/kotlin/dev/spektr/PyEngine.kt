@@ -107,6 +107,32 @@ class PyEngine private constructor(
         return toPalette(hexes, "theme '$name'")
     }
 
+    /** The current theme's six colours: [low, mid, high, accent, bg, fg]. */
+    fun themeSpec(): List<String> =
+        engine.callAttr("theme_spec").asList().map { it.toString() }
+
+    /** Draw with these six colours (bg and fg "" to derive them), unsaved; returns the palette. */
+    fun previewTheme(c: List<String>): Palette? =
+        toPalette(engine.callAttr("preview_theme", *c.toTypedArray()).asList(), "preview")
+
+    /** The theme these colours look like on screen, or "" when they are their own. */
+    fun lookAlike(c: List<String>): String =
+        engine.callAttr("look_alike", *c.toTypedArray()).toString()
+
+    /** Save as a user theme; returns the name it was saved under. */
+    fun saveTheme(name: String, c: List<String>): String =
+        engine.callAttr("save_theme", name, *c.toTypedArray()).toString()
+
+    fun deleteTheme(name: String): Boolean =
+        engine.callAttr("delete_theme", name).toBoolean()
+
+    /** Every theme the picker offers, built-in and the user's. */
+    fun themeNames(): List<String> =
+        engine.callAttr("theme_names").asList().map { it.toString() }
+
+    fun userThemes(): List<String> =
+        engine.callAttr("user_theme_names").asList().map { it.toString() }
+
     /** Toggles true black and returns the colours that follow from it. */
     fun setOled(on: Boolean): Palette? =
         toPalette(engine.callAttr("set_oled", on).asList(), "oled")

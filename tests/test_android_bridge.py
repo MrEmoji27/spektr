@@ -684,3 +684,12 @@ def test_the_doctor_says_when_the_gpu_draws_a_mode(engine):
     engine.set_gpu_dots(True)
     row = next(r for r in engine.doctor(80, 24, "Bars", 60) if r[1].startswith("Crosscurrent"))
     assert row[1] == "Crosscurrent (CPU path)" and "GPU draws it here" in row[2]
+
+
+def test_true_black_keeps_the_chrome_text_readable_on_every_theme():
+    # 2026-11-07: with true black on, modus-operandi's near-black text went onto a black page.
+    from spektr_audio.render.palette import BUILTIN, contrast_ratio
+
+    for name, theme in BUILTIN.items():
+        assert contrast_ratio(spektr_android._oled_fg(theme), "#000000") >= 4.5, name
+    assert spektr_android._oled_fg(BUILTIN["ruby"]) == BUILTIN["ruby"].fg           # dark themes keep their own

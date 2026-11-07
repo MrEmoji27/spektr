@@ -164,6 +164,56 @@ def _to_srgb(c: np.ndarray) -> np.ndarray:
     return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.clip(c, 0, None) ** (1 / 2.4) - 0.055)
 
 
+def _oled_fg(theme) -> str:
+    """The chrome's text on a true-black background. A light theme's text is near black (the user,
+    2026-11-07: "with modus-operandi all the UI text goes black"), so it takes the theme's own pale
+    background instead, or a pale tint of its hot colour."""
+    from spektr_audio.render.palette import contrast_ratio, derive_fg
+
+    if contrast_ratio(theme.fg, "#000000") >= 7.0:
+        return theme.fg
+    if contrast_ratio(theme.bg, "#000000") >= 7.0:
+        return theme.bg
+    return derive_fg(theme.high, "#000000")
+
+
+#: Two themes this close over the visible ramp read as the same theme on screen (crimson and ruby
+#: measured 0.105 and looked like one, 2026-11-07).
+LOOK_ALIKE = 0.12
+
+
+def _oklab(hexes: list[str]) -> np.ndarray:
+    rgb = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in hexes], dtype=np.float64) / 255.0
+    lin = _to_linear(rgb)
+    m1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566],
+                   [0.0883024619, 0.2817188376, 0.6299787005]])
+    m2 = np.array([[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099],
+                   [0.0259040371, 0.7827717662, -0.8086757660]])
+    return np.cbrt(lin @ m1.T) @ m2.T
+
+
+def _visible(theme, oled: bool) -> np.ndarray:
+    """Eight colours from the part of a theme's ramp that shows, in OKLab, true black applied."""
+    hexes = list(Palette(theme).hexes)
+    if oled:
+        hexes = _blacken(hexes)
+    idx = np.linspace(len(hexes) * 0.25, len(hexes) - 1, 8).astype(int)
+    return _oklab([hexes[i] for i in idx])
+
+
+def _look_alike(theme, themes: dict, oled: bool) -> str:
+    """The name of the theme ``theme`` looks like, or "" when none is within LOOK_ALIKE."""
+    mine = _visible(theme, oled)
+    best, best_d = "", LOOK_ALIKE
+    for name, other in themes.items():
+        if getattr(other, "animated", False):
+            continue
+        d = float(np.mean(np.linalg.norm(_visible(other, oled) - mine, axis=1)))
+        if d < best_d:
+            best, best_d = name, d
+    return best
+
+
 def _blacken(hexes: list[str]) -> list[str]:
     """Fade the bottom of a ramp to true black, in linear light."""
     rgb = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in hexes], dtype=np.float64)
@@ -364,6 +414,8 @@ class Engine:
         self._last_push = self._t0
         self._last_real = 0.0          # the last real audio block; _feed_silence moves _last_push
         self._words = _Words()
+        # Songs that ended with no words, noted in the app's own files (HOME under Chaquopy), never sent.
+        _lyrics.MISS_LOG = os.path.join(os.environ.get("HOME") or ".", "lyrics-misses.txt")
         self._lyric_script = "original"
         self._lyric_align = "left"
         self._overlay: list | None = None
@@ -574,8 +626,23 @@ class Engine:
         rows.append(Check("audio", "song titles", self._words.state, INFO))
         return [[c.area, c.name, str(c.value), c.status, c.advice] for c in rows]
 
+    def _user_dir(self):
+        """Where the user's own themes live: ``themes/`` in the app's files (HOME under Chaquopy)."""
+        from pathlib import Path
+
+        return Path(os.environ.get("HOME") or ".")
+
+    def _themes(self) -> dict:
+        """Built-in themes and the user's, theirs winning a shared name (palette.all_themes)."""
+        from spektr_audio.render.palette import all_themes
+
+        try:
+            return all_themes(self._user_dir())
+        except Exception:  # noqa: BLE001 - a bad theme file must not cost the built-ins
+            return dict(BUILTIN)
+
     def set_theme(self, name: str) -> bool:
-        spec = BUILTIN.get(name)
+        spec = self._themes().get(name)
         if spec is None:
             return False
         self._theme = spec
@@ -594,7 +661,7 @@ class Engine:
         """``[bg, fg, *ramp]`` as Kotlin should draw them, OLED applied."""
         if not self._oled:
             return [self._theme.bg, self._theme.fg, *self._palette.hexes]
-        return ["#000000", self._theme.fg, *_blacken(list(self._palette.hexes))]
+        return ["#000000", _oled_fg(self._theme), *_blacken(list(self._palette.hexes))]
 
     def use_theme(self, name: str, oled: bool = False) -> list[str] | None:
         """Switch theme and hand back every colour Kotlin needs, in one call."""
@@ -765,14 +832,72 @@ class Engine:
         return list(SCENES)
 
     def theme_names(self) -> list[str]:
-        return sorted(BUILTIN)
+        return sorted(self._themes())
+
+    def user_theme_names(self) -> list[str]:
+        from spektr_audio.render.palette import load_user_themes
+
+        try:
+            return sorted(load_user_themes(self._user_dir()))
+        except Exception:  # noqa: BLE001
+            return []
+
+    # -- the theme editor (Android's ThemeEditor.kt) --------------------------------------------
+
+    def theme_spec(self) -> list[str]:
+        """The current theme's six colours: ``[low, mid, high, accent, bg, fg]``."""
+        t = self._theme
+        return [t.low, t.mid, t.high, t.accent or t.mid, t.bg, t.fg]
+
+    @staticmethod
+    def _draft(low: str, mid: str, high: str, accent: str, bg: str, fg: str, name: str = "preview"):
+        """A theme from the editor's six colours; ``bg`` and ``fg`` empty follow the ramp."""
+        from spektr_audio.render.palette import Theme, derive_bg, derive_fg
+
+        bg = bg or derive_bg(low, mid, high)
+        fg = fg or derive_fg(high, bg)
+        return Theme(name, low, mid, high, bg, fg, accent or mid)
+
+    def preview_theme(self, low: str, mid: str, high: str, accent: str, bg: str, fg: str) -> list[str]:
+        """Draw with these colours, unsaved, and hand back the colours Kotlin paints with."""
+        self._theme = self._draft(low, mid, high, accent, bg, fg)
+        self._palette = Palette(self._theme)
+        return self.colours()
+
+    def look_alike(self, low: str, mid: str, high: str, accent: str, bg: str, fg: str) -> str:
+        """The theme these colours look like on screen, or "": compared over the ramp's visible part,
+        with true black applied when it is on (it hides the dark end, so more themes meet there)."""
+        return _look_alike(self._draft(low, mid, high, accent, bg, fg), self._themes(), self._oled)
+
+    def save_theme(self, name: str, low: str, mid: str, high: str, accent: str, bg: str, fg: str) -> str:
+        """Save as a user theme (``themes/<name>.toml``, as the desktop's editor writes) and use it."""
+        from spektr_audio.render.palette import available_theme_name, save_user_theme
+
+        final = available_theme_name(name or "mine", self._user_dir())
+        save_user_theme(self._draft(low, mid, high, accent, bg, fg, final), self._user_dir())
+        self._swatches = None
+        self.set_theme(final)
+        return final
+
+    def delete_theme(self, name: str) -> bool:
+        """Delete one of the user's themes (never a built-in one)."""
+        path = self._user_dir() / "themes" / f"{name}.toml"
+        if name in BUILTIN and not path.exists():
+            return False
+        try:
+            path.unlink()
+        except OSError:
+            return False
+        self._swatches = None
+        return True
 
     def theme_swatches(self, n: int = 6) -> list[list[str]]:
         """``[name, bg, fg, *n ramp colours]`` per theme, for painting the picker."""
         if self._swatches is None:
             rows = []
-            for name in sorted(BUILTIN):
-                spec = BUILTIN[name]
+            themes = self._themes()
+            for name in sorted(themes):
+                spec = themes[name]
                 hexes = Palette(spec).hexes
                 step = max(1, len(hexes) // n)
                 picked = list(hexes[::step][:n])

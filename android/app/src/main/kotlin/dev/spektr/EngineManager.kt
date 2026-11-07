@@ -394,6 +394,8 @@ object EngineManager {
                 // name the engine no longer has would fail on the first render
                 // with nothing on screen to explain it.
                 scenes = e.scenes
+                themeNames = e.themes
+                userThemes = e.userThemes()
                 mode = store.getString(KEY_MODE, null)?.takeIf { it in e.modes } ?: DEFAULT_MODE
                 oled = store.getBoolean(KEY_OLED, false)
                 sensitivity = e.setSensitivity(store.getFloat(KEY_SENSITIVITY, 1.0f))
@@ -506,6 +508,67 @@ object EngineManager {
      * switched — a tap that fails leaves the old colours and reverts the name
      * rather than showing a theme the grid is not drawn in.
      */
+    /** Every theme the picker offers; the user's own included, so it changes when one is saved. */
+    var themeNames: List<String> by mutableStateOf(emptyList())
+        private set
+    var userThemes: List<String> by mutableStateOf(emptyList())
+        private set
+
+    private fun refreshThemes(e: PyEngine) {
+        themeNames = e.themeNames()
+        userThemes = e.userThemes()
+        swatches = emptyList()
+        loadSwatches()
+    }
+
+    /** The current theme's six colours, for the editor (on the Python thread). */
+    suspend fun themeSpec(): List<String> {
+        val e = engine ?: return emptyList()
+        return kotlinx.coroutines.withContext(pyContext) { e.themeSpec() }
+    }
+
+    suspend fun previewTheme(c: List<String>) {
+        val e = engine ?: return
+        val p = kotlinx.coroutines.withContext(pyContext) { e.previewTheme(c) }
+        if (p != null) palette = p
+    }
+
+    suspend fun lookAlike(c: List<String>): String {
+        val e = engine ?: return ""
+        return kotlinx.coroutines.withContext(pyContext) { e.lookAlike(c) }
+    }
+
+    fun saveTheme(name: String, c: List<String>, done: () -> Unit) {
+        val e = engine ?: return
+        scope.launch {
+            val saved = e.saveTheme(name, c)
+            refreshThemes(e)
+            theme = ""                       // so switchTheme takes it even if the name came back the same
+            switchTheme(saved, save = true)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done() }
+        }
+    }
+
+    /** Back to the theme that was on before the editor opened. */
+    fun cancelThemeEdit() {
+        val e = engine ?: return
+        val name = theme
+        scope.launch {
+            e.useTheme(name, oled)?.let { palette = it }
+        }
+    }
+
+    fun deleteTheme(name: String) {
+        val e = engine ?: return
+        scope.launch {
+            if (e.deleteTheme(name)) {
+                refreshThemes(e)
+                theme = ""
+                switchTheme(DEFAULT_THEME, save = true)
+            }
+        }
+    }
+
     fun selectTheme(name: String) {
         switchTheme(name, save = true)
         if (shuffle) restartShuffle()
@@ -513,7 +576,7 @@ object EngineManager {
 
     private fun switchTheme(name: String, save: Boolean) {
         val e = engine ?: return
-        if (name == theme || name !in e.themes) return
+        if (name == theme || name !in themeNames) return
         val previous = theme
         theme = name
         scope.launch {

@@ -30,7 +30,7 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 74 of the engine's 92 modes, and the theme
+dialog first. The mode picker offers 75 of the engine's 92 modes, and the theme
 picker contains all 55 themes. The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
 Tetris Wide, Band, JP Stack and JP LED Wall stay on the desktop.

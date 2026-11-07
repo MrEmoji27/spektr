@@ -420,6 +420,17 @@ BUILTIN: dict[str, Theme] = dict(
         _t("citrine", "#4a2c04", "#c68a12", "#ffd447", "#140c02", "#fff0cc", "#e8a317"),
         _t("tangerine", "#4a1c02", "#e2560d", "#ff9f45", "#150701", "#ffe2cc", "#ff6b1a"),
         _t("indigo", "#232258", "#554fc4", "#bcb6ec", "#080a16", "#d8ddff", "#6b7bff"),
+        # 2026-11-07: eight more, each kept only if it looks like no theme above beside it, with
+        # true black on too (cut: crimson ~ ruby, azure ~ ice, cobalt ~ sapphire, gold ~ citrine,
+        # orchid ~ magenta, teal ~ deep-sea).
+        _t("lemon", "#6b6300", "#fff01a", "#fff894", "#0e0e04", "#eeeddd", "#fff34d"),
+        _t("peach", "#884307", "#f8b981", "#fcdfc5", "#0e0904", "#eee5dd", "#f9bb86"),
+        _t("coral", "#7b1303", "#fb6851", "#fdcbc3", "#0e0504", "#eedfdd", "#fc9383"),
+        _t("magenta", "#610059", "#ff00ea", "#ff7af4", "#0e040d", "#eedded", "#ff33ee"),
+        _t("lavender", "#471d76", "#bf9de7", "#dfcef3", "#09040e", "#e5e0eb", "#bd99e6"),
+        _t("olive", "#373b0f", "#919b27", "#cfd864", "#0d0e04", "#eaebe0", "#b8c431"),
+        _t("mocha", "#37251a", "#916146", "#c7a08a", "#0c0806", "#e9e5e2", "#af795a"),
+        _t("pearl", "#3d4452", "#b3b9c7", "#dcdfe5", "#08080a", "#e4e5e7", "#b6bcc9"),
         _t(
             "rainbow",
             "#ff0033",

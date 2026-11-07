@@ -10,7 +10,7 @@
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
 [![Modes](https://img.shields.io/badge/render%20modes-79-ff6d00)](#modes)
-[![Themes](https://img.shields.io/badge/themes-67-7c4dff)](#themes)
+[![Themes](https://img.shields.io/badge/themes-75-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
 <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero.gif"
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Seventy-nine render modes. Sixty-seven themes. 60 fps, or your display's.**
+**Seventy-nine render modes. Seventy-five themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. See [spektr on Android](#spektr-on-android).
@@ -261,7 +261,7 @@ Still frames of a few of them, straight from the render path: **[docs/gallery.md
 <sub>The `t` picker recolours the running picture as you arrow through it.</sub>
 
 The first time spektr starts it picks one of the dark themes at random and asks, once, whether
-you want to try the settings its maker runs every day. Sixty-seven themes are built in and preview live from the `t` picker: `classic`, `gruvbox`,
+you want to try the settings its maker runs every day. Seventy-five themes are built in and preview live from the `t` picker: `classic`, `gruvbox`,
 `catppuccin` (+`-latte`), `dracula`, `nord`, `tokyo-night` (+`-day`), `rose-pine`,
 `everforest`, `kanagawa`, `ayu-mirage`, `monokai`, `solarized`, `nightfox`, `oxocarbon`,
 `miasma`, `osaka-jade`, `ristretto`, `flexoki-light`, `nightfly`, `material`, `gotham`,

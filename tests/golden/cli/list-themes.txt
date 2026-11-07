@@ -10,6 +10,7 @@
   citrine            #4a2c04 → #ffd447
   classic            #00ff41 → #ff3300
   copper             #3d1f0f → #ffd699
+  coral              #7b1303 → #fdcbc3
   dayfox             #396847 → #a5222f
   deep-sea           #0a3d62 → #a5f3ff
   dracula            #50fa7b → #ff5555
@@ -30,11 +31,15 @@
   infrared           #4d0000 → #ffd000
   kanagawa           #98bb6c → #e46876
   kanagawa-lotus     #6f894e → #c84053
+  lavender           #471d76 → #dfcef3
+  lemon              #6b6300 → #fff894
   light-owl          #08916a → #de3d3b
+  magenta            #610059 → #ff7af4
   magma              #2c115f → #fcfdbf
   material           #c3e88d → #f07178
   matte-black        #4a4a4a → #d5d5d5
   miasma             #78834b → #e0a363
+  mocha              #37251a → #c7a08a
   modus-operandi     #006800 → #a60000
   monokai            #a6e22e → #f92672
   nightfly           #a1cd5e → #fc514e
@@ -42,10 +47,13 @@
   nord               #a3be8c → #bf616a
   nostromo           #4a2600 → #ffd08a
   oceanic            #99c794 → #ec5f67
+  olive              #373b0f → #cfd864
   one-light          #50a14f → #e45649
   osaka-jade         #43a58a → #e06c75
   oxocarbon          #3ddbd9 → #be95ff
   papercolor-light   #008700 → #af0000
+  peach              #884307 → #fcdfc5
+  pearl              #3d4452 → #dcdfe5
   phosphor-amber     #3d1f00 → #ffcc33
   plasma             #0d0887 → #f0f921
   polar              #3fa9dc → #eafcff

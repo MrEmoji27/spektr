@@ -205,8 +205,11 @@ picker take their colours from the theme you picked, not a fixed dark grey and o
 
 **Twelve light themes.** solarized-light, rose-pine-dawn, github-light, one-light,
 everforest-light, ayu-light, kanagawa-lotus, dayfox, modus-operandi, papercolor-light,
-light-owl and alabaster, each from its published colours. That makes 67 themes, 16 of them
-light.
+light-owl and alabaster, each from its published colours.
+
+**Eight new colours.** lemon, peach, coral, magenta, lavender, olive, mocha and pearl, next to
+ruby and hot-pink. Each one was set beside its nearest theme, true black on and off, and kept only
+if it looks like no other. That makes 75 themes, 16 of them light.
 
 **A startup screen.** spektr opens on its name: big, in your theme, the letters filling
 with the music in a sweep, a glint across it, the letters lifting on each beat, and the

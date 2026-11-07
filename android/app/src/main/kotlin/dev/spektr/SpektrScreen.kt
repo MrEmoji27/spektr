@@ -85,7 +85,7 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 /** Which sheet, if any, is open. */
-private enum class Sheet { None, Mode, Theme, Font, Settings, Changelog }
+private enum class Sheet { None, Mode, Theme, ThemeEditor, Font, Settings, Changelog }
 
 /**
  * The changelog, as shipped in the APK's assets.
@@ -391,6 +391,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                 val title = when (sheet) {
                     Sheet.Mode -> "modes"
                     Sheet.Theme -> "themes"
+                    Sheet.ThemeEditor -> "new theme"
                     Sheet.Font -> "font  ${EngineManager.mode}"
                     Sheet.Settings -> "settings"
                     Sheet.Changelog -> "what's new"
@@ -405,9 +406,11 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (sheet) {
                     Sheet.Mode -> ModeGrid(engine, palette) { EngineManager.selectMode(it) }
-                    Sheet.Theme -> ThemeGrid(engine.themes, EngineManager.swatches, palette) {
+                    Sheet.Theme -> ThemeGrid(EngineManager.themeNames, EngineManager.swatches, palette,
+                        onNew = { onSheet(Sheet.ThemeEditor) }) {
                         EngineManager.selectTheme(it)
                     }
+                    Sheet.ThemeEditor -> ThemeEditor(palette) { onSheet(Sheet.Theme) }
                     Sheet.Font -> FontGrid(palette)
                     Sheet.Settings -> Column(Modifier.verticalScroll(rememberScrollState())) {
                         SettingsList(palette)
@@ -468,6 +471,7 @@ private fun ThemeGrid(
     themes: List<String>,
     swatches: List<ThemeSwatch>,
     palette: Palette,
+    onNew: () -> Unit = {},
     onPick: (String) -> Unit,
 ) {
     val current = EngineManager.theme
@@ -481,9 +485,12 @@ private fun ThemeGrid(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Your own theme, from the one on screen (ThemeEditor).
+        item(key = "+new") { Tile("+ new theme", false, palette) { onNew() } }
         items(themes.size, key = { themes[it] }) { k ->
             val name = themes[k]
-            Tile(name, name == current, palette, swatch = byName[name]) { onPick(name) }
+            val label = if (name in EngineManager.userThemes) "$name (yours)" else name
+            Tile(label, name == current, palette, swatch = byName[name]) { onPick(name) }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
     }
