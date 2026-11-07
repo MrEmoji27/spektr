@@ -103,8 +103,13 @@ def report_text(kind: str, detail: str) -> str:
     return text.encode("ascii", "replace").decode("ascii")
 
 
-def write(kind: str, detail: str, config_dir: Path | None = None) -> Path | None:
-    """Write a report and return its path. Never raises: a crash report must not crash."""
+def write(kind: str, detail: str, config_dir: Path | None = None,
+          this_run: bool = True) -> Path | None:
+    """Write a report and return its path. Never raises: a crash report must not crash.
+
+    ``this_run`` False: a report about an earlier run (made at start-up from what it left
+    behind). It is not one of this run's crashes, so it is not said again on the way out: the
+    app's "crashed last time" banner says it."""
     try:
         where = folder(config_dir)
         where.mkdir(parents=True, exist_ok=True)
@@ -115,7 +120,8 @@ def write(kind: str, detail: str, config_dir: Path | None = None) -> Path | None
         n = 1 + max((int(u) for u in used if u.isdigit()), default=0)
         path = where / f"spektr-crash-{stamp}-{n:02d}-{kind}.txt"
         path.write_text(report_text(kind, detail) + "\n", encoding="utf-8")
-        _written.append(path)
+        if this_run:
+            _written.append(path)
         for old in sorted(where.glob("spektr-crash-*.txt"))[:-KEEP]:
             old.unlink(missing_ok=True)
         return path
@@ -159,6 +165,14 @@ def _sys_hook(exc_type, exc, tb) -> None:
     _prev_sys_hook(exc_type, exc, tb)
 
 
+# faulthandler on Windows hooks every SEH exception, the ones a library raises and handles itself
+# too (COM does, in the audio capture). For each it dumps every thread's stack, and dumping a
+# thread caught mid-call can fault inside the dump: on 2026-11-07, after a reboot, a handled COM
+# RPC_E_WRONG_THREAD became an access violation in faulthandler and killed spektr six seconds in,
+# leaving the terminal in mouse-tracking mode. A crash logger that causes crashes is worse than
+# none, so on Windows native crashes go unlogged; Python errors are still reported.
+_NATIVE_STACKS = os.name != "nt"
+
 _prev_thread_hook = threading.excepthook
 _prev_sys_hook = sys.excepthook
 
@@ -178,7 +192,7 @@ def _collect_native() -> None:
         return
     if died and text:
         write("native", "spektr stopped inside native code (a library, not Python). The last "
-                        "Python stacks of every thread:\n\n" + text)
+                        "Python stacks of every thread:\n\n" + text, this_run=False)
     try:
         path.write_text("", encoding="utf-8")
     except OSError:
@@ -195,7 +209,8 @@ def install() -> None:
         _collect_native()
         if _native is None:
             _native = open(folder() / "native.log", "w", encoding="utf-8")  # noqa: SIM115
-            faulthandler.enable(file=_native, all_threads=True)
+            if _NATIVE_STACKS:
+                faulthandler.enable(file=_native, all_threads=True)
             mark = folder() / "running"
             mark.write_text(str(os.getpid()), encoding="utf-8")
             atexit.register(_clean_exit, mark)

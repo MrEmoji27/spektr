@@ -150,3 +150,40 @@ def test_a_timer_that_fires_after_the_picture_is_gone_is_not_a_crash(where, tmp_
     asyncio.run(run())
     assert seen["result"] is None
     assert crash.latest() is None and not list((tmp_path / "crashes").glob("spektr-crash-*.txt"))
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_windows_never_hooks_native_exceptions(where, monkeypatch, native):
+    """faulthandler on Windows dumps on every SEH exception, handled COM ones too, and once
+    faulted inside its own dump and killed spektr: there it stays off."""
+    import faulthandler
+    import os
+
+    assert crash._NATIVE_STACKS is (os.name != "nt")
+    calls = []
+    monkeypatch.setattr(crash, "_NATIVE_STACKS", native)
+    monkeypatch.setattr(faulthandler, "enable", lambda *a, **k: calls.append(k))
+    monkeypatch.setattr(crash, "_native", None)
+    monkeypatch.setattr(crash.atexit, "register", lambda *a, **k: None)
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)   # install sets both
+    monkeypatch.setattr("sys.excepthook", __import__("sys").excepthook)
+    try:
+        crash.install()
+        assert bool(calls) is native
+        assert (where / "running").exists()
+    finally:
+        if crash._native is not None:
+            crash._native.close()
+
+
+def test_last_runs_crash_is_not_said_as_this_runs(where):
+    """The report made at start-up from what the last run left behind is shown in the app as
+    "crashed last time", and not printed again on the way out as if this run had crashed."""
+    where.mkdir(parents=True, exist_ok=True)
+    (where / "running").write_text("123", encoding="utf-8")
+    (where / "native.log").write_text("Fatal Python error: Segmentation fault\n", encoding="utf-8")
+    crash._collect_native()
+    assert list(where.glob("spektr-crash-*-native.txt")), "the report is written"
+    assert crash.written() == [], "but it is not one of this run's crashes"
+    crash.write("crash", "this run")
+    assert len(crash.written()) == 1

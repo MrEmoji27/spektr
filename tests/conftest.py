@@ -10,6 +10,7 @@ patching it here covers the theme and plugin paths too.
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -18,6 +19,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from spektr_audio import config  # noqa: E402
+
+# A test that turns the glow on must not leave a watcher process behind it (glow.py).
+os.environ.setdefault("SPEKTR_NO_GLOW_WATCH", "1")
 
 
 @pytest.fixture(autouse=True)
@@ -35,3 +39,16 @@ def _isolated_config_dir(tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("spektr-config")
     monkeypatch.setattr(config, "config_dir", lambda: folder)
     return folder
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_configure(config):
+    """pytest turns faulthandler on; on Windows that hooks every SEH exception, the ones a library
+    raises and handles itself too, and the audio capture's COM raises some (RPC_E_WRONG_THREAD).
+    Dumping the stacks for one faulted and killed the whole run (2026-11-07), as it killed spektr:
+    spektr_audio/crash.py says more. Off there, as in the app."""
+    import faulthandler
+    import os
+
+    if os.name == "nt":
+        faulthandler.disable()

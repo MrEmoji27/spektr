@@ -6,9 +6,12 @@ See the module docstring for what is hooked. Choices that are not obvious:
   anything that can crash. Textual catches exceptions in handlers and exits; `Spektr._handle_exception`
   (ui/app.py) writes the report before Textual's own handling. `cli.main` prints `told()` after
   `app.run()` returns, when the terminal is back to normal.
-- Native crashes: `faulthandler` writes every thread's stack to `crashes/native.log`. On Windows it
-  also logs exceptions a library handles itself (COM), so the log counts only when the `running`
-  mark (removed at a clean exit) is still there at the next start.
+- Native crashes: `faulthandler` writes every thread's stack to `crashes/native.log`, and the log
+  counts only when the `running` mark (removed at a clean exit) is still there at the next start.
+  Not on Windows (`_NATIVE_STACKS`, 2026-11-07): there faulthandler fires on every SEH exception,
+  handled COM ones included (the audio capture raises RPC_E_WRONG_THREAD), dumps all threads each
+  time, and once faulted inside the dump: an access violation that killed spektr six seconds after
+  a reboot and left the terminal in mouse mode.
 - Names are `spektr-crash-YYYYMMDD-HHMMSS-NN-kind.txt`. `NN` continues from the highest used in
   that second, so names sort in the order written even after culling to `KEEP` (10); restarting at
   01 once made the cull delete the newest.
