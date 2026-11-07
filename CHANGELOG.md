@@ -115,6 +115,36 @@ rings were tried the same day; the user kept this.)
 double detail, was 32. A banner sliding in no longer flips the picture from pixels to braille for
 up to a second, and spektr no longer sends a frame while the terminal is still drawing the last.
 
+**Your own themes on Android.** The theme picker starts with "+ new theme": it opens on the theme
+on screen, each of its colours a chip with hue, saturation and lightness sliders over the colours
+they reach, and the picture follows as you drag. It says which theme yours looks like, true black
+counted, until it looks like none. Saved themes sit in the picker marked (yours), in the same file
+format as the desktop's editor writes.
+
+**The song finder finds more.** Measured on 36 famous songs named the way players name them
+(tools/lyrics_bench.py): 36 found, 36 timed. A title with two names ("残酷な天使のテーゼ - The Cruel
+Angel's Thesis") is looked up by each; "<TV.Size Version>" and full-width brackets are cleaned; a
+TV size or an edit skips the length check; a music video's longer cut takes the closest timed copy
+within 30 s; a timed copy a few seconds off beats untimed words of the exact length; several
+artists are each searched; a "Title - Artist" heading is dropped; sped-up and slowed copies get
+the original's words, their times stretched. A song that still ends with no words is noted in
+lyrics-misses.txt, on the machine only, so it can be fixed later.
+
+**Gonio Beat on Android.** It was held to the desktop until it was kept; it is kept.
+
+**True black keeps text readable.** A light theme with true black on had near-black text on a
+black page; it now takes the theme's own pale colour.
+
+**Small things in the lyric modes.** The Lyrics mode's song name follows the alignment, and the
+note at its foot ("plain lyrics...", "timing estimated...") is gone. TTY's typed line grows in
+place instead of creeping left, and the title bar's facts sit at the right end again, each one in
+and out quickly.
+
+**Eight new colours.** lemon, peach, coral, magenta, lavender, olive, mocha and pearl. Each was
+set beside its nearest theme, with true black on too, and kept only if it looks like no other; six
+that were too close (crimson to ruby, azure to ice, cobalt to sapphire, gold to citrine, orchid to
+magenta, teal to deep-sea) were cut. 75 themes now.
+
 **Lyrics in the song's own script (Android).** A new setting, lyrics script native: the lookup
 prefers the copy in the song's own letters (JANE DOE in kana and kanji, Adholokam in Malayalam),
 and the scripts a terminal cannot draw (Arabic, Persian, Thai, Khmer, the Indian scripts and
