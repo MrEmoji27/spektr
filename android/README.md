@@ -30,7 +30,7 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 75 of the engine's 92 modes, and the theme
+dialog first. The mode picker offers 75 of the engine's 93 modes, and the theme
 picker contains all 75 themes, and your own: "+ new theme" opens an editor (a chip and three
 sliders a colour, the picture following, a warning when yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
@@ -52,7 +52,14 @@ settings has a "song titles" row). spektr reads the title, artist, length and
 position from the player's media session and reads no notifications. The words
 are looked up online, the same sources as the desktop, on a thread of their own.
 
-Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
+**Lyrics and Lyric Line draw real text** (settings, "lyrics text": real, the default, or grid).
+The words are set by Android's own text stack, not in grid cells: every script shaped, any size,
+and the list glides up at the screen's own rate between frames. Lyric Line shows the line being
+sung as big as fits in three rows; the old line rises out as the new one rises in. The engine still
+picks the line, how far it is sung and how bright it is; the app only lays it out (`LyricStage.kt`).
+Pick "grid" for the terminal look and the Lyric Line fonts.
+
+In grid, Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
 of them is on screen, and the panel lists those of the 51 that fit this screen (for TTY, a long line too), plus the mode's own.
 
 Box-drawing characters are not typeset. The grid centres every glyph in its cell, which

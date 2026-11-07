@@ -64,6 +64,9 @@ class Ctx:
     #: Android bridge hands in when ``lyric_script`` is "native" (modes/lyrics.py ``_overlay``), else
     #: None, and the modes draw everything into the grid as always.
     overlay: list | None = None
+    #: Android bridge hands a dict in when the app draws the lyric modes' words as real text
+    #: (modes/lyrics.py ``stage_sheet``); the mode fills it and leaves the words out of the grid.
+    stage: dict | None = None
     lyric_line_font: str = "pixel"
     bare: bool = False
     #: Every hit and change the hit detector hears (audio/hits.py HitReading): ``env`` per band
@@ -355,10 +358,10 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
-DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band"})
+DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band", "Lyric Gonio"})
 
 #: The modes that draw the words of the song, and so need the lookup.
-LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY"})
+LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio"})
 
 
 def android_offered() -> list[Mode]:

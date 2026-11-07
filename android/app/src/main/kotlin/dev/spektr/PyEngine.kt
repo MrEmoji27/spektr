@@ -221,6 +221,15 @@ class PyEngine private constructor(
     fun overlay(): String =
         engine.callAttr("overlay").toString()
 
+    /** "real" (Lyrics and Lyric Line drawn by [LyricStage]) or "grid" (the engine draws them). */
+    fun setLyricText(name: String): String =
+        engine.callAttr("set_lyric_text", name).toString()
+
+    /** The last frame's words for [LyricStage], encoded (spektr_android.Engine.lyric_stage); the
+     *  lines only when their id is not [known]. "" when the grid has the words. */
+    fun lyricStage(known: String): String =
+        engine.callAttr("lyric_stage", known).toString()
+
     private fun toPalette(hexes: List<PyObject>, what: String): Palette? {
         if (hexes.size < 3) {
             Log.w(TAG, "$what gave ${hexes.size} colours, expected bg + fg + ramp")

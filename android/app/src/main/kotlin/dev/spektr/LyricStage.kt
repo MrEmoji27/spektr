@@ -1,0 +1,419 @@
+package dev.spektr
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.view.View
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * One frame of the words, as the engine sent it (spektr_android.Engine.lyric_stage). Immutable: the
+ * render thread makes a new one each frame and [LyricStage] reads whichever is newest.
+ */
+class StageSheet(
+    val kind: String,
+    val id: String,
+    val message: String,
+    val track: String,
+    val index: Int,
+    val progress: Float,
+    val synced: Boolean,
+    val exact: Boolean,
+    val playing: Int,
+    val position: Float,
+    val duration: Float,
+    val lead: Float,
+    val align: Char,
+    val gain: Float,
+    val levels: IntArray,
+    val lines: List<String>,
+) {
+    companion object {
+        private const val FIELD = '\u001f'
+        private const val RECORD = '\u001e'
+
+        /** The sheet in [text]; its lines from [prev] when the engine sent "=" (same id). */
+        fun parse(text: String, prev: StageSheet?): StageSheet? {
+            val f = text.split(FIELD, limit = 17)
+            if (f.size < 17 || f[0] != "s1") return null
+            val id = f[2]
+            val lines = when {
+                f[16] != "=" -> if (f[16].isEmpty()) emptyList() else f[16].split(RECORD)
+                prev != null && prev.id == id -> prev.lines
+                else -> emptyList()
+            }
+            return StageSheet(
+                kind = f[1], id = id, message = f[3], track = f[4],
+                index = f[5].toIntOrNull() ?: -1,
+                progress = f[6].toFloatOrNull() ?: 0f,
+                synced = f[7] == "1", exact = f[8] == "1",
+                playing = f[9].toIntOrNull() ?: -1,
+                position = f[10].toFloatOrNull() ?: 0f,
+                duration = f[11].toFloatOrNull() ?: 0f,
+                lead = f[12].toFloatOrNull() ?: 0f,
+                align = f[13].firstOrNull() ?: 'l',
+                gain = f[14].toFloatOrNull() ?: 1f,
+                levels = f[15].split(',').mapNotNull { it.toIntOrNull() }.toIntArray(),
+                lines = lines,
+            )
+        }
+    }
+}
+
+/**
+ * Lyrics and Lyric Line drawn as real text, not grid cells.
+ *
+ * The grid draws a line as one code point a cell, in one size, and moves a whole row at a time.
+ * Here the platform's text stack does it: every script shaped by the system's Noto fonts, right to
+ * left where the script is, sizes free, and the list glides up at the display's own rate between
+ * the engine's frames. The engine still decides what is shown (which line, how far it is sung, the
+ * brightness from the beat); this view only lays it out and moves it.
+ *
+ * - "list" (Lyrics): the lines in a column, the one being sung at 40% down the screen, bright and
+ *   swept; the rest dimmer with distance. A new line glides the column up (the desktop's 0.16 s ease).
+ * - "line" (Lyric Line): only the line being sung, as big as fits in up to three rows; the old line
+ *   rises out and fades while the new one rises in.
+ *
+ * The sweep is a clip, as in [LyricOverlay]: the line in the low colour, again in the high colour
+ * clipped at the end of the last sung cluster, so a conjunct is never cut in two.
+ */
+class LyricStage(context: Context) : View(context) {
+    /** The theme's ramp, which the engine's colour indices point into. */
+    var ramp: IntArray = IntArray(0)
+
+    private val listPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, 500, false)
+    }
+    private val bigPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, 800, false)
+    }
+    private val smallPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, 400, false)
+    }
+    private val barPaint = Paint()
+
+    private val redraw: () -> Unit = { postInvalidateOnAnimation() }
+
+    // The list's scroll, eased here at the display rate (the engine's index jumps a whole line).
+    private var disp = Float.NaN
+    private var lastNs = 0L
+
+    // The big line: which one, since when, and the one it replaced (rising out).
+    private var lineIndex = Int.MIN_VALUE
+    private var lineId = ""
+    private var lineBornNs = 0L
+    private var leaving: StaticLayout? = null
+    private var leavingTop = 0f
+
+    // Laid-out lines, kept while the words, width, size and alignment hold.
+    private var cacheKey = ""
+    private var layouts: List<StaticLayout> = emptyList()
+
+    init {
+        setWillNotDraw(false)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        EngineManager.stageInvalidate = redraw
+    }
+
+    override fun onDetachedFromWindow() {
+        if (EngineManager.stageInvalidate === redraw) EngineManager.stageInvalidate = null
+        super.onDetachedFromWindow()
+    }
+
+    private fun colour(sheet: StageSheet, level: Float): Int {
+        if (ramp.isEmpty()) return 0xFFFFFFFF.toInt()
+        val lv = sheet.levels
+        if (lv.isEmpty()) return ramp[(level.coerceIn(0f, 1f) * (ramp.size - 1)).roundToInt()]
+        val i = (level.coerceIn(0f, 1f) * (lv.size - 1)).roundToInt()
+        return ramp.getOrElse(lv[i]) { ramp.last() }
+    }
+
+    private fun alignment(a: Char): Layout.Alignment = when (a) {
+        'c' -> Layout.Alignment.ALIGN_CENTER
+        'r' -> Layout.Alignment.ALIGN_OPPOSITE
+        else -> Layout.Alignment.ALIGN_NORMAL
+    }
+
+    private fun layout(text: String, paint: TextPaint, width: Int, align: Layout.Alignment): StaticLayout =
+        StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, width))
+            .setAlignment(align)
+            .setIncludePad(false)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
+            .build()
+
+    override fun onDraw(canvas: Canvas) {
+        val sheet = EngineManager.stage ?: return
+        if (ramp.isEmpty() || width <= 0 || height <= 0) return
+        val now = System.nanoTime()
+        val dt = if (lastNs == 0L) 0f else ((now - lastNs) / 1e9f).coerceIn(0f, 0.1f)
+        lastNs = now
+        // The grid's own brightness: 0.35 at home, rising on start, dimming on stop. Without it the
+        // words sat at full light under the home controls.
+        val bright = CaptureController.brightness(now)
+        if (alpha != bright) alpha = bright
+        val fading = bright != CaptureController.brightness(now + 16_000_000L)
+        val cellH = if (EngineManager.cellH > 0f) EngineManager.cellH else height / 30f
+        val cellW = if (EngineManager.cellW > 0f) EngineManager.cellW else width / 80f
+        var moving = false
+        if (sheet.message.isNotEmpty()) {
+            drawMessage(canvas, sheet, cellH)
+        } else if (sheet.kind == "line") {
+            moving = drawLine(canvas, sheet, cellH, now)
+        } else {
+            moving = drawList(canvas, sheet, cellH, cellW, dt)
+        }
+        drawHead(canvas, sheet, cellH)
+        if (moving || fading) postInvalidateOnAnimation()
+    }
+
+    private fun drawMessage(canvas: Canvas, sheet: StageSheet, cellH: Float) {
+        smallPaint.textSize = cellH * 1.1f
+        smallPaint.color = colour(sheet, min(1f, 0.8f * sheet.gain))
+        val l = layout(sheet.message, smallPaint, (width * 0.8f).toInt(), Layout.Alignment.ALIGN_CENTER)
+        canvas.save()
+        canvas.translate(width * 0.1f, (height - l.height) / 2f)
+        l.draw(canvas)
+        canvas.restore()
+    }
+
+    /** The song's name at the top, dim, and "II paused" on the far side when the player is paused. */
+    private fun drawHead(canvas: Canvas, sheet: StageSheet, cellH: Float) {
+        if (height < cellH * 8) return
+        smallPaint.textSize = cellH * 0.8f
+        val fm = smallPaint.fontMetrics
+        val base = cellH * 0.5f - (fm.ascent + fm.descent) / 2f + cellH * 0.3f
+        if (sheet.track.isNotEmpty()) {
+            smallPaint.color = colour(sheet, 0.36f)
+            val w = smallPaint.measureText(sheet.track)
+            val x = when (sheet.align) {
+                'c' -> (width - w) / 2f
+                'r' -> width * 0.92f - w
+                else -> width * 0.08f
+            }
+            canvas.drawText(sheet.track, x, base, smallPaint)
+        }
+        if (sheet.playing == 0) {
+            val tag = "II paused"
+            smallPaint.color = colour(sheet, 0.55f)
+            val w = smallPaint.measureText(tag)
+            val x = if (sheet.align == 'r') width * 0.08f else width * 0.92f - w
+            canvas.drawText(tag, x, base, smallPaint)
+        }
+        if (sheet.kind == "list" && sheet.exact && sheet.duration > 0f) {
+            val left = width * 0.08f
+            val right = width * 0.92f
+            val y = height - cellH * 1.2f
+            val done = left + (right - left) * (sheet.position / sheet.duration).coerceIn(0f, 1f)
+            barPaint.strokeWidth = max(2f, cellH * 0.12f)
+            barPaint.color = colour(sheet, 0.18f)
+            canvas.drawLine(left, y, right, y, barPaint)
+            barPaint.color = colour(sheet, 0.55f)
+            canvas.drawLine(left, y, done, y, barPaint)
+        }
+    }
+
+    /** Three dots that fill in as the wait for the next line runs out. */
+    private fun drawDots(canvas: Canvas, sheet: StageSheet, cx: Float, cy: Float, size: Float, fill: Float) {
+        val r = size * 0.18f
+        for (j in 0 until 3) {
+            val lit = 0.30f + 0.70f * (if (fill * 3f > j + 0.5f) 1f else 0f)
+            barPaint.color = colour(sheet, min(1f, lit * sheet.gain))
+            canvas.drawCircle(cx + (j - 1) * size * 0.7f, cy, r, barPaint)
+        }
+    }
+
+    /** Draw [l] at (x, y): low colour, then high colour clipped to the first [sung] clusters. */
+    private fun drawSwept(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float,
+                          lo: Int, hi: Int, sungFrac: Float) {
+        val paint = l.paint            // the layout keeps its own paint; colour it there
+        canvas.save()
+        canvas.translate(x, y)
+        paint.color = lo
+        l.draw(canvas)
+        if (sungFrac > 0f && lo != hi) {
+            val clusters = LyricOverlay.clusterCount(text)
+            val n = floor(sungFrac.coerceIn(0f, 1f) * clusters + 1e-6f).toInt()
+            val end = LyricOverlay.clusterEnd(text, n)
+            paint.color = hi
+            for (line in 0 until l.lineCount) {
+                val start = l.getLineStart(line)
+                val stop = l.getLineEnd(line)
+                if (end <= start) break
+                val top = l.getLineTop(line).toFloat()
+                val bottom = l.getLineBottom(line).toFloat()
+                canvas.save()
+                if (end >= stop) {
+                    canvas.clipRect(0f, top, l.width.toFloat(), bottom)
+                } else {
+                    val at = l.getPrimaryHorizontal(end)
+                    if (l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) {
+                        canvas.clipRect(at, top, l.width.toFloat(), bottom)
+                    } else {
+                        canvas.clipRect(0f, top, at, bottom)
+                    }
+                }
+                l.draw(canvas)
+                canvas.restore()
+            }
+        }
+        canvas.restore()
+    }
+
+    private fun drawList(canvas: Canvas, sheet: StageSheet, cellH: Float, cellW: Float, dt: Float): Boolean {
+        val lines = sheet.lines
+        if (lines.isEmpty()) return false
+        val colW = min(width - 6f * cellW, 72f * cellW).coerceAtLeast(width * 0.5f)
+        val left = (width - colW) / 2f
+        listPaint.textSize = cellH * 0.95f
+        val key = "S|${sheet.id}|${colW.toInt()}|${listPaint.textSize}|${sheet.align}"
+        if (key != cacheKey) {
+            cacheKey = key
+            val a = alignment(sheet.align)
+            layouts = lines.map { layout(it, listPaint, colW.toInt(), a) }
+            disp = Float.NaN
+        }
+        val gap = cellH
+        val off = FloatArray(layouts.size + 1)
+        for (i in layouts.indices) off[i + 1] = off[i] + max(cellH, layouts[i].height.toFloat()) + gap
+
+        val target = if (sheet.index < 0) -0.5f else min(sheet.index, layouts.size - 1).toFloat()
+        if (disp.isNaN() || abs(disp - target) > 6f) disp = target
+        else disp += (target - disp) * (1f - exp(-dt / SCROLL_TAU_S))
+        val moving = abs(target - disp) > 0.002f
+        if (!moving) disp = target
+
+        val k = floor(max(disp, 0f)).toInt().coerceAtMost(layouts.size - 1)
+        val span = off[k + 1] - off[k]
+        val at = if (disp >= 0f) off[k] + (disp - k) * span else disp * span
+        val anchor = height * ANCHOR
+        val first = cellH * 1.6f
+        val last = height - cellH * 2.2f
+        val hi = colour(sheet, min(1f, sheet.gain))
+        val lo = colour(sheet, min(1f, 0.40f * sheet.gain))
+        for (i in layouts.indices) {
+            val l = layouts[i]
+            val y = anchor + off[i] - at
+            val h = max(cellH, l.height.toFloat())
+            if (y + h < first || y > last) continue
+            val current = i == sheet.index
+            if (lines[i].isBlank()) {
+                if (current) drawDots(canvas, sheet, left + dotX(sheet.align, colW, cellH), y + cellH / 2f, cellH, sheet.progress)
+                continue
+            }
+            val d = abs(i - disp)
+            val edge = 1f - 0.35f * max(0f, max((first + 2 * cellH - y) / cellH, (y + h - (last - 2 * cellH)) / cellH))
+            val base = max(0.20f, 1f - 0.6f * d) * (if (i < disp) 0.85f else 1f) * max(0.2f, edge)
+            when {
+                current && sheet.synced -> drawSwept(canvas, l, lines[i], left, y, lo, hi, sheet.progress)
+                current -> drawSwept(canvas, l, lines[i], left, y, hi, hi, 0f)
+                else -> {
+                    val c = colour(sheet, min(1f, base * 0.55f))
+                    drawSwept(canvas, l, lines[i], left, y, c, c, 0f)
+                }
+            }
+        }
+        if (sheet.index < 0 && sheet.lead > 0f) {
+            drawDots(canvas, sheet, left + dotX(sheet.align, colW, cellH), anchor - 2 * cellH, cellH,
+                (sheet.position / sheet.lead).coerceIn(0f, 1f))
+        }
+        return moving
+    }
+
+    private fun dotX(align: Char, colW: Float, cellH: Float): Float = when (align) {
+        'c' -> colW / 2f
+        'r' -> colW - cellH * 1.4f
+        else -> cellH * 1.4f
+    }
+
+    /** The big line: as large as fits in up to three rows and 70% of the height. */
+    private fun bigLayout(text: String, align: Char): StaticLayout {
+        val w = (width * 0.92f).toInt()
+        var lo = 8f
+        var hiSize = height * 0.32f
+        repeat(10) {
+            val mid = (lo + hiSize) / 2f
+            bigPaint.textSize = mid
+            val l = layout(text, bigPaint, w, alignment(align))
+            val fits = l.lineCount <= 3 && l.height <= height * 0.7f && widest(l) <= w
+            if (fits) lo = mid else hiSize = mid
+        }
+        // Its own paint: a layout reads its paint at every draw, and the next line resizes bigPaint
+        // while this one may still be rising out.
+        val own = TextPaint(bigPaint).apply { textSize = lo }
+        return layout(text, own, w, alignment(align))
+    }
+
+    private fun widest(l: StaticLayout): Float {
+        var m = 0f
+        for (i in 0 until l.lineCount) m = max(m, l.getLineWidth(i))
+        return m
+    }
+
+    private fun drawLine(canvas: Canvas, sheet: StageSheet, cellH: Float, now: Long): Boolean {
+        val lines = sheet.lines
+        val text = lines.getOrNull(sheet.index) ?: ""
+        val key = "L|${sheet.id}|${sheet.index}|$width|$height|${sheet.align}"
+        val fresh = sheet.index != lineIndex || sheet.id != lineId
+        if (key != cacheKey) {
+            if (fresh && cacheKey.startsWith("L|") && layouts.isNotEmpty() && lineIndex != Int.MIN_VALUE) {
+                leaving = layouts[0]
+                leavingTop = (height - layouts[0].height) / 2f
+            }
+            cacheKey = key
+            layouts = if (text.isBlank()) emptyList() else listOf(bigLayout(text, sheet.align))
+            if (fresh) {
+                lineBornNs = if (lineIndex == Int.MIN_VALUE) now - (RISE_S * 1e9).toLong() else now
+                lineIndex = sheet.index
+                lineId = sheet.id
+            }
+        }
+        val age = (now - lineBornNs) / 1e9f
+        val e = easeOut((age / RISE_S).coerceIn(0f, 1f))
+        val rise = height * 0.06f
+        val gain = sheet.gain * (if (sheet.playing == 0) 0.55f else 1f)
+        // The old line rises out and fades.
+        leaving?.let { old ->
+            if (e >= 1f) leaving = null else {
+                val c = colour(sheet, min(1f, 0.40f * gain * (1f - e)))
+                drawSwept(canvas, old, "", (width - old.width) / 2f, leavingTop - rise * e, c, c, 0f)
+            }
+        }
+        val l = layouts.firstOrNull()
+        if (l == null) {
+            val fill = if (sheet.index < 0) (if (sheet.lead > 0f) sheet.position / sheet.lead else 1f) else sheet.progress
+            drawDots(canvas, sheet, width / 2f, height / 2f, cellH * 1.4f, fill.coerceIn(0f, 1f))
+            return e < 1f
+        }
+        val seen = 0.25f + 0.75f * e
+        val hi = colour(sheet, min(1f, gain * seen))
+        val lo = colour(sheet, min(1f, 0.40f * gain * seen))
+        val top = (height - l.height) / 2f + rise * (1f - e)
+        val x = (width - l.width) / 2f
+        if (sheet.synced) drawSwept(canvas, l, text, x, top, lo, hi, sheet.progress)
+        else drawSwept(canvas, l, text, x, top, hi, hi, 0f)
+        return e < 1f
+    }
+
+    private fun easeOut(t: Float): Float = 1f - (1f - t) * (1f - t) * (1f - t)
+
+    companion object {
+        /** The desktop Lyrics mode's scroll ease (modes/lyrics.py _SCROLL_TAU). */
+        private const val SCROLL_TAU_S = 0.16f
+        /** Where the line being sung sits, down the screen (modes/lyrics.py _ANCHOR). */
+        private const val ANCHOR = 0.40f
+        /** How long a new big line takes to rise in, and the old one to rise out. */
+        private const val RISE_S = 0.28f
+    }
+}

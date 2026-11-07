@@ -11,6 +11,20 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyric Gonio, a fifth lyric mode (desktop).** Lyric Line's big words in front, Gonio Beat's trace
+behind them, dimmed, with its kick echoes. A ring of one empty cell keeps the trace off every
+letter. A kick lifts the words a little and lets them settle. Desktop only until it has been
+seen live.
+
+**Android: Lyrics and Lyric Line in real text.** The words are no longer grid cells. Android's own
+text stack sets them: every script shaped, any size, the list gliding up at the screen's rate.
+Lyric Line shows the sung line as big as fits; the old one rises out as the new one rises in. The
+engine still picks the line, the sweep and the brightness. Settings, "lyrics text": real or grid.
+
+**Two-script song names find timed words.** A player that names a song "少年期 - Shounenki" used
+to get plain words: the catalogues were asked with the whole name and found nothing. They now hear
+only the half in the song's own script. The finder bench has the case: 37 of 37 timed.
+
 **Terminal multiplexers, and pixels off where they cannot work.** `spektr --doctor` now names a
 terminal multiplexer it sees in the environment: none, tmux, screen or zellij. Inside screen and
 zellij pixels (sixel) are off, because sixel does not reach the real terminal through them even

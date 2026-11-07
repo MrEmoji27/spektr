@@ -230,6 +230,52 @@ def _overlay(ctx: Ctx, row: int, col: int, cells: int, text: str, lo: float, hi:
     ctx.overlay.append((row, col, cells, text, _one(ctx, lo), _one(ctx, hi), sung, align))
 
 
+#: The brightness steps the sheet carries as ramp indices, 0 to 1: the app looks a level up here.
+STAGE_LEVELS = 21
+
+
+def stage_sheet(ctx: Ctx, kind: str) -> None:
+    """Fill ``ctx.stage`` for the app to draw the words as real text (Android): ``kind`` "list"
+    (Lyrics) or "line" (Lyric Line). Everything the grid would show of the words, nothing drawn.
+
+    Lines are in the script the setting asks for: own letters in native, else what the grid would
+    draw (Indian scripts in Latin letters). The app animates the scroll and the sweep itself."""
+    view = ctx.lyric
+    state = str(getattr(view, "state", "off"))
+    native = getattr(ctx, "lyric_script", "original") == "native"
+    latin = _latin(ctx)
+    lines = tuple(getattr(view, "lines", ()) or ())
+    st = ctx.scratch("lyrics_stage", dict)
+    key = (_words_key(lines), native, latin)
+    if st.get("key") != key:
+        st["key"] = key
+        st["lines"] = tuple(LT.native_text(t) if native else safe_text(t, latin) for t in lines)
+        st["id"] = f"{abs(hash(key)):x}"
+    message = ""
+    if state != "ready":
+        message = _MESSAGES.get(state, _MESSAGES["off"])
+    elif not lines:
+        message = _MESSAGES["none"]
+    elif not native:
+        message = _undrawable(st, lines) or ""
+    track = getattr(view, "track", None) or ""
+    times = tuple(getattr(view, "times", ()) or ())
+    playing = getattr(view, "playing", None)
+    levels = ctx.ramp(np.linspace(0.0, 1.0, STAGE_LEVELS, dtype=np.float32))
+    ctx.stage.update(
+        kind=kind, id=st["id"], lines=st["lines"], message=message,
+        track=LT.native_text(str(track)) if native else safe_text(str(track), latin),
+        index=int(getattr(view, "index", -1)), progress=_finite(getattr(view, "progress", 0.0)),
+        synced=bool(getattr(view, "synced", False)), exact=bool(getattr(view, "exact", False)),
+        playing=-1 if playing is None else int(bool(playing)),
+        position=_finite(getattr(view, "position", 0.0)),
+        duration=_finite(getattr(view, "duration", 0.0) or 0.0),
+        lead=_finite(times[0]) if times else 0.0,
+        align=_align(ctx) if kind == "list" else "centre", gain=float(_gain(ctx)),
+        levels=tuple(int(x) for x in levels),
+    )
+
+
 def _offsets(rows: list[list[str]]) -> np.ndarray:
     """Top row of each line if the list started at row 0: a line, then one blank row."""
     heights = np.array([max(1, len(r)) + 1 for r in rows], dtype=np.float64)
@@ -249,6 +295,9 @@ def lyrics(ctx: Ctx):
     if w < _MIN_W or h < _MIN_H:
         return empty(w, h)
 
+    if getattr(ctx, "stage", None) is not None:
+        stage_sheet(ctx, "list")
+        return empty(w, h)
     view = ctx.lyric
     state = str(getattr(view, "state", "off"))
     track = getattr(view, "track", None)

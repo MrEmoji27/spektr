@@ -140,6 +140,22 @@ class LyricOverlay(context: Context) : View(context) {
          * a code point joins the cluster before it when it is a mark or a joiner, or a letter
          * after a virama.
          */
+        /** How many clusters [text] has, by the same rule as [clusterEnd]. */
+        fun clusterCount(text: String): Int {
+            var count = 0
+            var i = 0
+            var prev = -1
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                val joins = prev >= 0 && (isMark(cp) || cp == ZWJ || cp == ZWNJ ||
+                    (prev in VIRAMAS && Character.isLetter(cp)))
+                if (!joins) count++
+                prev = cp
+                i += Character.charCount(cp)
+            }
+            return count
+        }
+
         fun clusterEnd(text: String, n: Int): Int {
             var count = 0
             var i = 0

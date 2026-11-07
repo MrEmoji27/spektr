@@ -144,6 +144,9 @@ from spektr_audio.react import Plain, Reaction, beat_only
 
 WIRE_VERSION = 3
 
+#: The lyric modes whose words the app can draw as real text (Kotlin LyricStage), setting "lyric text".
+STAGE_MODES = frozenset({"Lyrics", "Lyric Line"})
+
 SCENES = ("Metaball", "Wormhole", "Monolith", "Lattice")
 SCENE_INDEX = {name: i for i, name in enumerate(SCENES)}
 
@@ -419,6 +422,8 @@ class Engine:
         self._lyric_script = "original"
         self._lyric_align = "left"
         self._overlay: list | None = None
+        self._stage: dict | None = None
+        self._lyric_text = "real"
         self._stats_ana = 0.0
         self._stats_hops = 0
         self._stats_mode = 0.0
@@ -706,6 +711,32 @@ class Engine:
         ms = int(max(-LYRIC_DELAY_MAX_MS, min(LYRIC_DELAY_MAX_MS, int(ms))))
         self._words.delay = ms / 1000.0
         return ms
+
+    def set_lyric_text(self, name: str) -> str:
+        """"real" (Lyrics and Lyric Line drawn by the app as real text: ``lyric_stage``) or "grid"
+        (the engine draws them in the grid, as on the desktop)."""
+        if name in ("real", "grid"):
+            self._lyric_text = name
+        return self._lyric_text
+
+    def lyric_stage(self, known: str = "") -> str:
+        """The last frame's words for the app to draw as real text, or "" when the grid has them.
+
+        Fields between \x1f: "s1", kind (list, line), id, message, track, index, progress, synced,
+        exact, playing (1, 0, -1 unknown), position, duration, lead, align, gain, levels (ramp
+        indices for 0..1, comma separated), then the lines between \x1e. The lines are sent only
+        when ``id`` differs from ``known`` (the app's copy); else that field is "=" ."""
+        st = self._stage
+        if not st:
+            return ""
+        same = st["id"] == known
+        fields = ("s1", st["kind"], st["id"], st["message"], st["track"], str(st["index"]),
+                  f"{st['progress']:.4f}", str(int(st["synced"])), str(int(st["exact"])),
+                  str(st["playing"]), f"{st['position']:.3f}", f"{st['duration']:.3f}",
+                  f"{st['lead']:.3f}", st["align"][:1], f"{st['gain']:.3f}",
+                  ",".join(map(str, st["levels"])),
+                  "=" if same else "".join(st["lines"]))
+        return "".join(f.replace("", " ") for f in fields)
 
     def overlay(self) -> str:
         """The last frame's lines of native text, for the app to shape and draw over the grid.
@@ -1031,8 +1062,10 @@ class Engine:
             lyric_script=self._lyric_script,
             lyric_align=self._lyric_align,
             overlay=[] if (name in LYRIC_MODES and self._lyric_script == "native") else None,
+            stage={} if (name in STAGE_MODES and self._lyric_text == "real") else None,
         )
         self._overlay = ctx.overlay
+        self._stage = ctx.stage
 
         if self._gpu_dots and name in GPU_DOTS:
             m0 = time.thread_time()

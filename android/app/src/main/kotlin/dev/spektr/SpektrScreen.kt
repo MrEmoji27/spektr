@@ -166,6 +166,14 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            // Lyrics and Lyric Line as real text (LyricStage); the grid under them keeps only the backdrop.
+            if (EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES) {
+                AndroidView(
+                    factory = { LyricStage(it) },
+                    update = { it.ramp = palette.ramp; it.invalidate() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         when {
             error != null -> ErrorView(error)
@@ -236,7 +244,8 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
                 Chip("›", palette) { EngineManager.cycleMode(1) }
                 Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
                 ShuffleChip(palette)
-                if (EngineManager.mode in EngineManager.FONT_MODES) {
+                if (EngineManager.mode in EngineManager.FONT_MODES &&
+                    !(EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES)) {
                     Chip("font", palette) { sheet = Sheet.Font }
                 }
                 Chip("⚙", palette) { sheet = Sheet.Settings }
@@ -289,7 +298,8 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                 Chip("›", palette) { EngineManager.cycleMode(1) }
                 Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
                 ShuffleChip(palette)
-                if (EngineManager.mode in EngineManager.FONT_MODES) {
+                if (EngineManager.mode in EngineManager.FONT_MODES &&
+                    !(EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES)) {
                     Chip("font", palette) { sheet = Sheet.Font }
                 }
                 Chip("⚙", palette) { sheet = Sheet.Settings }
@@ -739,6 +749,20 @@ private fun SettingsList(palette: Palette) {
                 for (name in EngineManager.LYRIC_SCRIPTS) {
                     Chip(if (name == "original") "latin" else name, palette,
                         emphasis = name == EngineManager.lyricScript) { EngineManager.useLyricScript(name) }
+                }
+            }
+        }
+
+        SettingRow(
+            "lyrics text",
+            "\"real\" draws Lyrics and Lyric Line as real text: any script, sizes free, and the " +
+                "lines glide at the screen's own rate. \"grid\" draws them in the grid's cells, " +
+                "as the desktop does, in the font you picked for Lyric Line.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (name in EngineManager.LYRIC_TEXTS) {
+                    Chip(name, palette, emphasis = name == EngineManager.lyricText) { EngineManager.useLyricText(name) }
                 }
             }
         }

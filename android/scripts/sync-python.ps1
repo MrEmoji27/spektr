@@ -19,5 +19,5 @@ if (-not (Test-Path -LiteralPath (Join-Path $src "__init__.py"))) {
 
 Remove-Item -LiteralPath $dst -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item -LiteralPath $src -Destination $dst -Recurse
-Get-ChildItem -LiteralPath $dst -Recurse -Include *.pyd, *.so, *.c | Remove-Item -Force
+Get-ChildItem -LiteralPath $dst -Recurse -File | Where-Object { $_.Extension -in '.pyd', '.so', '.c' } | Remove-Item -Force
 Write-Host "synced spektr_audio/ -> $dst"

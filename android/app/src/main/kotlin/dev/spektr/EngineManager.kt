@@ -77,6 +77,7 @@ object EngineManager {
     private const val KEY_LYRIC_SCRIPT = "lyric_script"
     private const val KEY_LYRIC_DELAY = "lyric_delay_ms"
     private const val KEY_LYRIC_ALIGN = "lyric_align"
+    private const val KEY_LYRIC_TEXT = "lyric_text"
     private const val KEY_BANDS = "bands"
     private const val KEY_MOTION = "motion"
     private const val KEY_SHUFFLE = "shuffle"
@@ -156,6 +157,20 @@ object EngineManager {
         if (t == overlayText) return
         overlayText = t
         overlayInvalidate?.invoke()
+    }
+
+    /** The words [LyricStage] draws now, parsed on the render thread; null when the grid has them. */
+    @Volatile var stage: StageSheet? = null
+        private set
+
+    /** Set by [LyricStage]: redraw it (called from the render thread). */
+    @Volatile var stageInvalidate: (() -> Unit)? = null
+
+    private fun publishStage(text: String?) {
+        val next = if (text.isNullOrEmpty()) null else StageSheet.parse(text, stage)
+        if (next == null && stage == null) return
+        stage = next
+        stageInvalidate?.invoke()
     }
 
         private fun deliver(f: FrameBuf) {
@@ -405,6 +420,7 @@ object EngineManager {
                 lyricScript = e.setLyricScript(store.getString(KEY_LYRIC_SCRIPT, null) ?: "original")
                 lyricDelayMs = e.setLyricDelay(store.getInt(KEY_LYRIC_DELAY, 0))
                 lyricAlign = e.setLyricAlign(store.getString(KEY_LYRIC_ALIGN, null) ?: "left")
+                lyricText = e.setLyricText(store.getString(KEY_LYRIC_TEXT, null) ?: "real")
                 smoothModes = store.getStringSet(KEY_SMOOTH_MODES, null)?.toSet() ?: DEFAULT_SMOOTH
                 fps = store.getInt(KEY_FPS, DEFAULT_FPS).takeIf { it in FPS_CHOICES } ?: DEFAULT_FPS
                 glow = store.getString(KEY_GLOW, null)?.takeIf { it in GLOW_CHOICES } ?: DEFAULT_GLOW
@@ -706,6 +722,25 @@ object EngineManager {
         scope.launch {
             lyricAlign = e.setLyricAlign(name)
             prefs?.edit()?.putString(KEY_LYRIC_ALIGN, lyricAlign)?.apply()
+        }
+    }
+
+    /** "real": Lyrics and Lyric Line drawn as real text by [LyricStage]; "grid": by the engine. */
+    var lyricText by mutableStateOf("real")
+        private set
+
+    val LYRIC_TEXTS = listOf("real", "grid")
+
+    /** The modes [LyricStage] can draw (spektr_android.STAGE_MODES). */
+    val STAGE_MODES = setOf("Lyrics", "Lyric Line")
+
+    fun useLyricText(name: String) {
+        val e = engine ?: return
+        if (name !in LYRIC_TEXTS) return
+        scope.launch {
+            lyricText = e.setLyricText(name)
+            if (lyricText != "real") publishStage(null)
+            prefs?.edit()?.putString(KEY_LYRIC_TEXT, lyricText)?.apply()
         }
     }
 
@@ -1152,6 +1187,7 @@ object EngineManager {
                             if (f != null) {
                                 f.overlay = if (lyricScript == "native" && m in LYRIC_MODES) e.overlay() else null
                                 publishOverlay(f.overlay)
+                                publishStage(if (lyricText == "real" && m in STAGE_MODES) e.lyricStage(stage?.id ?: "") else null)
                                 deliver(f)
                             }
                             tookNs = System.nanoTime() - t0
