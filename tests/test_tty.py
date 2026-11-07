@@ -77,20 +77,20 @@ def test_lines_sung_while_watching_stay_above_for_a_moment_in_order():
     assert LINES[5] not in picture, "nothing from the future"
 
 
-def test_old_lines_fade_out_and_are_gone():
+def test_sung_lines_stay_until_newer_ones_push_them_out():
     def views(k):
         return dataclasses.replace(view(LINES, index=3 if k < 30 else 4, progress=0.5), times=TIMES)
 
-    soon, _ = tty(views=views, frames=60)
     later, _ = tty(views=views, frames=30 + 30 * 5)
-    assert LINES[3] in soon, "just sung: still there"
-    assert LINES[3] not in later, "four seconds on: gone, it takes no room"
+    assert LINES[3] in later, "five seconds on: still there (2026-11-07: they no longer time out)"
+    pushed, _ = tty(views=walking(step=10), frames=60)
+    assert LINES[1] not in pushed and all(line in pushed for line in LINES[2:5]), "three at most"
 
 
-def test_lines_sung_before_tty_was_watching_are_not_shown():
+def test_after_a_seek_the_lines_before_are_shown():
     picture, _ = tty(index=4)
-    for line in LINES[:4]:
-        assert line not in picture
+    assert all(line in picture for line in LINES[1:4])
+    assert LINES[0] not in picture
 
 
 def test_a_line_too_long_for_the_font_falls_back_to_a_smaller_one_not_plain_type():
@@ -196,7 +196,10 @@ def test_the_same_music_draws_the_same_picture():
 
 
 def test_the_lyrics_are_centred_and_the_shell_stays_left():
-    picture, _ = tty(views=walking(), frames=140)
+    def whole(k):
+        return dataclasses.replace(view(LINES, index=min(5, k // 30), progress=0.999), times=TIMES)
+
+    picture, _ = tty(views=whole, frames=140)
     rows = picture.split("\n")
     for line in LINES[1:4]:
         row = next(r for r in rows if line in r)
@@ -224,6 +227,12 @@ def test_a_title_bar_names_the_session_and_the_size():
 def test_the_title_bar_rambles_on_about_spektr_bar_by_bar():
     seen = {tty(frames=f)[0].split("\n")[0].split("100×28")[-1].strip() for f in (30, 70, 110, 150, 190, 230)}
     assert len(seen) >= 3, seen
+
+
+def test_the_title_bar_drifts_and_has_no_admin_line():
+    rows = [tty(frames=f)[0].split("\n")[0] for f in range(30, 900, 7)]
+    assert not any("admin here" in r for r in rows)
+    assert len(set(rows)) > 20, "it moves frame to frame, as a tip drifts"
 
 
 def test_the_title_bar_tells_the_truth():
@@ -254,14 +263,20 @@ def test_at_most_three_sung_lines_stay_on_screen():
     assert picture.index(LINES[2]) < picture.index(LINES[4])
 
 
-def test_a_finished_line_types_itself_into_the_history():
+def test_a_finished_line_moves_up_whole_not_typed_again():
     def views(k):
         return dataclasses.replace(view(LINES, index=3 if k < 50 else 4, progress=0.5), times=TIMES)
 
-    early, _ = tty(views=views, frames=52)
-    later, _ = tty(views=views, frames=70)
-    assert LINES[3] not in early and LINES[3][:3] in early, "half typed, a moment after it finished"
-    assert LINES[3] in later, "then whole"
+    early, _ = tty(views=views, frames=51)
+    assert LINES[3] in early, "the frame after it ends, it is above, whole"
+
+
+def test_the_cursor_types_the_line_as_it_is_sung(monkeypatch):
+    monkeypatch.setenv("SPEKTR_TTY_FONT", "plain")
+    half, _ = tty(index=4, progress=0.5)
+    whole, _ = tty(index=4, progress=0.999)
+    assert LINES[4] not in half and LINES[4][:8] in half, "half sung: half typed"
+    assert LINES[4] in whole
 
 
 def test_older_lines_are_dimmer_and_the_oldest_fades():
@@ -287,6 +302,6 @@ def test_a_font_can_be_tried_out_and_a_bad_name_falls_back(monkeypatch):
 
 def test_plain_is_the_terminals_own_text(monkeypatch):
     monkeypatch.setenv("SPEKTR_TTY_FONT", "plain")
-    picture, _ = tty(index=4)
+    picture, _ = tty(index=4, progress=0.999)
     assert LINES[4] in picture, "the line being sung, typed as it is"
     assert not any(0x2800 < ord(c) <= 0x28FF for c in picture), "no dots"

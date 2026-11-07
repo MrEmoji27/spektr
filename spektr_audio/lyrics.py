@@ -358,9 +358,21 @@ def _search(title: str, artist: str, timeout: float) -> tuple[list, bool]:
     return (data if isinstance(data, list) else []), ok
 
 
+def _script_ok(found: Lyrics, native: bool) -> bool:
+    """Whether ``found`` is in the script wanted: in native, the song's own letters, whatever the
+    script (``lyrictext.own_script_share``: kana and kanji count as much as Malayalam); else not
+    mostly an Indian script, which the grid writes in Latin letters anyway."""
+    if native:
+        return lyrictext.own_script_share([line for _w, line in found.lines]) * 2 > 1
+    return not _is_indic(found)
+
+
 def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None,
-            duration: float = 0.0) -> Lyrics | None:
-    """The best result that really is this song, or None."""
+            duration: float = 0.0, native: bool = False) -> Lyrics | None:
+    """The best result that really is this song, or None.
+
+    ``native``: the renderer can shape any script (Android, lyric script "native"), so a copy in
+    the song's own letters ranks above a romanised one, not below."""
     best, best_rank = None, None
     for order, rec in enumerate(cands[:MAX_CANDIDATES]):
         if not _same_song(rec, title, artist, duration):
@@ -370,17 +382,65 @@ def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None,
         found = _from_payload(rec)
         if found is None:
             continue
-        indic = _is_indic(found)
+        fits = _script_ok(found, native)
         if replacing is not None:
-            if indic or not found.synced:
+            if not fits or not found.synced:
                 continue
             if not (replacing.duration and found.duration
                     and abs(found.duration - replacing.duration) <= SAME_LENGTH_S):
                 continue
-        rank = (found.synced, not indic, -order)
+        rank = (found.synced, fits, -order)
         if best_rank is None or rank > best_rank:
             best, best_rank = found, rank
     return best
+
+
+#: A line in another upload counts as the same line when its time is this close.
+CONSENSUS_WINDOW_S = 0.5
+#: Uploads needed, the chosen one included, before their median is trusted over the chosen one.
+CONSENSUS_MIN = 3
+
+
+def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float = 0.0) -> Lyrics:
+    """``found``'s lines at the median of every upload's time for them.
+
+    Each upload on lrclib is someone tapping along by hand: for Adholokam eight copies in Malayalam
+    disagree by 0.1-0.2 s a line, and the one chosen ran up to 0.47 s early (2026-11-07). The median
+    over all of them, in any script (a line is matched by time, not text), takes out the one
+    uploader's hand. Lines no other upload has near them keep their own time."""
+    if not found.synced:
+        return found
+    others = []
+    for rec in cands[:MAX_CANDIDATES]:
+        if not _same_song(rec, title, artist, duration):
+            continue
+        if _length(rec) > 0 and duration > 0 and not _same_length(rec, duration):
+            continue
+        got = _from_payload(rec)
+        if got is None or not got.synced or got.lines == found.lines:
+            continue
+        others.append(sorted(t for t, line in got.lines if line.strip()))
+    if len(others) + 1 < CONSENSUS_MIN:
+        return found
+    import bisect
+    import statistics
+
+    lines = []
+    for when, text in found.lines:
+        near = [when]
+        for times in others:
+            i = bisect.bisect_left(times, when)
+            best = min((times[j] for j in (i - 1, i) if 0 <= j < len(times)),
+                       key=lambda t: abs(t - when), default=None)
+            if best is not None and abs(best - when) <= CONSENSUS_WINDOW_S:
+                near.append(best)
+        lines.append((statistics.median(near) if len(near) >= CONSENSUS_MIN and text.strip() else when, text))
+    # A median can swap two close lines: keep them in order.
+    for i in range(1, len(lines)):
+        if lines[i][0] < lines[i - 1][0]:
+            lines[i] = (lines[i - 1][0], lines[i][1])
+    # Word times belong to the old line times: dropped rather than left out of step.
+    return Lyrics(lines, True, found.duration, {})
 
 
 _SESSION_CACHE: dict[str, Lyrics | None] = {}
@@ -705,13 +765,16 @@ def _ask_catalogues(title: str, artist: str, duration: float, timeout: float,
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 0.0) -> Lyrics | None:
-    """The words for this song, or ``None``. Never raises, never blocks a frame."""
+def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 0.0,
+          native: bool = False) -> Lyrics | None:
+    """The words for this song, or ``None``. Never raises, never blocks a frame.
+
+    ``native``: look for the words in the song's own script, whatever it is, not romanised."""
     title = (title or "").strip()
     artist = (artist or "").strip()
     if not title:
         return None
-    key = _session_key(artist, title)
+    key = _session_key(artist, title) + ("|native" if native else "")
     if key in _SESSION_CACHE:
         return _SESSION_CACHE[key]
     started = time.monotonic()
@@ -722,11 +785,14 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     found, worth_keeping = _request(title, artist, timeout, float(duration or 0.0))
     if found is not None and duration and found.duration and abs(found.duration - float(duration)) > SAME_LENGTH_S:
         found = None      # lrclib ignored the length (an old record without one): not trusted
-    if found is None or _is_indic(found):
+    # Native: always look at every upload, to time the words by all of them (_retime).
+    if found is None or not _script_ok(found, native) or (native and found.synced):
         results, answered = _search(title, artist, max(1.0, left()))
-        better = _choose(results, title, artist, found, float(duration or 0.0))
-        if better is not None:
+        better = _choose(results, title, artist, found, float(duration or 0.0), native)
+        if better is not None and (found is None or not _script_ok(found, native)):
             found = better
+        if native and found is not None:
+            found = _retime(found, results, title, artist, float(duration or 0.0))
         worth_keeping = worth_keeping and answered
     if not (found is not None and found.synced) and left() >= 1.0:
         timed, answered = _ask_catalogues(title, artist, float(duration or 0.0), left(),
@@ -749,8 +815,9 @@ JITTER_S = 0.4
 class LyricsClock:
     """Seconds into the song."""
 
-    def __init__(self, position: float = 0.0, now=time.monotonic):
+    def __init__(self, position: float = 0.0, now=time.monotonic, jitter: float = JITTER_S):
         self._now = now
+        self._jitter = float(jitter)
         self._position = float(position)
         self._offset = 0.0
         self._synced = False
@@ -770,7 +837,7 @@ class LyricsClock:
         running = playing is not False
 
         if self._synced and self._running and running:
-            if abs(self._anchor + (now - self._at) - position) < JITTER_S:
+            if abs(self._anchor + (now - self._at) - position) < self._jitter:
                 return
 
         self._synced, self._running = True, running
@@ -803,9 +870,17 @@ class LyricsClock:
         return self._position + self._offset
 
 
+def _cells(text: str) -> int:
+    """How long ``text`` is for pacing: cells, or for an Indian script in its own letters, clusters
+    (one is about a syllable, and the native overlay sweeps by them)."""
+    if lyrictext.has_native(text):
+        return len(lyrictext.clusters(text))
+    return lyrictext.width(text)
+
+
 def _sung_s(text: str) -> float:
     """About how long a line takes to sing, at its slowest: a short line still gets ``SUNG_MIN_S``."""
-    return max(SUNG_MIN_S, SUNG_PER_CELL_S * lyrictext.width(text or ""))
+    return max(SUNG_MIN_S, SUNG_PER_CELL_S * _cells(text or ""))
 
 
 _VOWELS = re.compile(r"[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüýÿ]+", re.I)
@@ -813,6 +888,8 @@ _VOWELS = re.compile(r"[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûü
 
 def _syllables(word: str) -> int:
     """About how many syllables ``word`` has: vowel groups in Latin letters; else one a letter (CJK)."""
+    if lyrictext.has_native(word):
+        return max(1, sum(c[0].isalpha() for c in lyrictext.clusters(word)))
     groups = len(_VOWELS.findall(word))
     if groups:
         return groups
@@ -829,7 +906,7 @@ def paced(text: str, progress: float, marks=None, start: float = 0.0, span: floa
     p = min(1.0, max(0.0, float(progress)))
     if not words:
         return p
-    cells = [lyrictext.width(w) for w in words]
+    cells = [_cells(w) for w in words]
     total = sum(cells) + len(words) - 1
     starts, at = [], 0
     for c in cells:

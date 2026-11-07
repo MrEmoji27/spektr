@@ -52,6 +52,9 @@ ECO_BANDS = 12
 
 LYRICS_SCRIPTS = ("original", "english")
 LYRICS_SCRIPT_DEFAULT = "original"
+#: Where the Lyrics mode puts its lines in the column.
+LYRICS_ALIGNS = ("left", "centre", "right")
+LYRICS_ALIGN_DEFAULT = "left"
 
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"
@@ -103,6 +106,7 @@ class Settings:
     lyric_line_backdrop: str = NOW_LINE_BACKDROP_DEFAULT
     lyric_line_font: str = LYRIC_LINE_FONT_DEFAULT
     lyrics_script: str = LYRICS_SCRIPT_DEFAULT
+    lyrics_align: str = LYRICS_ALIGN_DEFAULT
     loadout: list[str] = field(default_factory=list)
 
     def clamp(self) -> "Settings":
@@ -142,6 +146,8 @@ class Settings:
             self.banner_style = BANNER_STYLE_DEFAULT
         if self.lyrics_script not in LYRICS_SCRIPTS:
             self.lyrics_script = LYRICS_SCRIPT_DEFAULT
+        if self.lyrics_align not in LYRICS_ALIGNS:
+            self.lyrics_align = LYRICS_ALIGN_DEFAULT
         if self.lyric_line_backdrop not in NOW_LINE_BACKDROPS:
             self.lyric_line_backdrop = NOW_LINE_BACKDROP_DEFAULT
         font = self.lyric_line_font

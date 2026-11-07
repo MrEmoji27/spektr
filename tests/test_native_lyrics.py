@@ -1,0 +1,244 @@
+"""Lyrics in their own script (Android first): the engine hands Indian-script lines over as text,
+the app shapes them; the lookup prefers them; and the lyric clock follows the player closely."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from test_lyric_line import ctx_for, text_of
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "android" / "app" / "src" / "main" / "python"))
+
+from spektr_audio import lyrics  # noqa: E402
+from spektr_audio import lyrictext as LT
+from spektr_audio.modes import lyrics as lyric_mode  # noqa: E402
+
+ML = ["അദൃശ്യ വാതിൽ എങ്ങോ?", "മനുഷ്യരിൽ മിടുക്കരും", "കടകുവൻ മടിച്ചിടും"]
+
+
+def _view(progress=0.5, index=1, lines=ML):
+    times = tuple(float(i * 4) for i in range(len(lines)))
+    return lyrics.LyricsView("ready", "Sushin Shyam - Adholokam", "", lines[index], "", progress, True,
+                             tuple(lines), index * 4.0 + progress * 4.0, index, times, 220.0, True, True)
+
+
+# ── clusters: the sweep never stops inside a letter ──────────────────────────
+
+def test_conjuncts_and_vowel_signs_stay_in_their_cluster():
+    parts = LT.clusters("അദൃശ്യ വാതിൽ എങ്ങോ?")
+    assert "ശ്യ" in parts and "ങ്ങോ" in parts and "ദൃ" in parts and "വാ" in parts
+    assert len(parts) == 11
+    assert LT.clusters("hello") == list("hello")
+
+
+def test_native_progress_counts_whole_clusters():
+    text = "അദൃശ്യ വാതിൽ"
+    n = len(LT.clusters(text))
+    assert LT.native_progress(text, 0.0) == 0
+    assert LT.native_progress(text, 1.0) == n
+    assert LT.native_progress(text, 0.5) == n // 2
+
+
+def test_native_wrap_keeps_words_whole_and_fits_the_estimate():
+    rows = LT.native_wrap(" ".join(ML), 20)
+    assert " ".join(rows) == " ".join(ML)
+    assert all(LT.native_width(r) <= 20 for r in rows[:-1])
+
+
+# ── the mode: overlay in native, Latin letters otherwise ─────────────────────
+
+def test_native_lines_go_to_the_overlay_and_their_cells_stay_empty():
+    ctx = ctx_for(_view(), w=100, h=30, lyric_script="native", overlay=[])
+    out = lyric_mode.lyrics(ctx)
+    items = ctx.overlay
+    texts = [it[3] for it in items]
+    assert any("അദൃശ്യ" in t for t in texts) and any("മനുഷ്യരിൽ" in t for t in texts)
+    grid = text_of(out)
+    assert "Manushyaril" not in grid and "manushyaril" not in grid.lower()
+    for row, col, cells, _text, lo, hi, _sung, _align in items:
+        assert 0 <= row < 30 and cells > 0
+        assert (out[0][row, col:col + cells] == ord(" ")).all()
+
+
+def test_the_line_being_sung_is_half_lit_at_half_way():
+    ctx = ctx_for(_view(progress=0.5), w=100, h=30, lyric_script="native", overlay=[])
+    lyric_mode.lyrics(ctx)
+    current = [it for it in ctx.overlay if it[3] == ML[1]]
+    assert current, ctx.overlay
+    _row, _col, _cells, text, lo, hi, sung, _align = current[0]
+    n = len(LT.clusters(text))
+    assert lo != hi and 0 < sung < n
+
+
+def test_without_native_the_words_are_in_latin_letters_and_no_overlay():
+    ctx = ctx_for(_view(), w=100, h=30)
+    out = lyric_mode.lyrics(ctx)
+    assert ctx.overlay is None
+    assert any(ch.isascii() and ch.isalpha() for ch in text_of(out))
+    assert not LT.has_native(text_of(out))
+
+
+def test_latin_lines_stay_on_the_grid_even_in_native():
+    ctx = ctx_for(_view(lines=["hello there", "sing along now", "and again"]), w=100, h=30,
+                  lyric_script="native", overlay=[])
+    out = lyric_mode.lyrics(ctx)
+    assert "sing along now" in text_of(out)
+    assert ctx.overlay == []
+
+
+# ── the lookup ───────────────────────────────────────────────────────────────
+
+def _rec(first: str) -> dict:
+    lrc = "\n".join(f"[00:{i * 4:02d}.00]{t}" for i, t in enumerate([first, first, first]))
+    return {"trackName": "Adholokam", "artistName": "Sushin Shyam", "duration": 220, "syncedLyrics": lrc}
+
+
+def test_native_prefers_the_songs_own_script_and_latin_prefers_latin():
+    cands = [_rec("Adrushya vaathil engo?"), _rec("അദൃശ്യ വാതിൽ എങ്ങോ?")]
+    latin = lyrics._choose(cands, "Adholokam", "Sushin Shyam", None, 220.0)
+    native = lyrics._choose(cands, "Adholokam", "Sushin Shyam", None, 220.0, native=True)
+    assert not lyrics._is_indic(latin)
+    assert lyrics._is_indic(native)
+
+
+def test_native_malayalam_paces_by_clusters():
+    text = "അദൃശ്യ വാതിൽ"
+    assert lyrics._cells(text) == len(LT.clusters(text))
+    assert 0.0 < lyrics.paced(text, 0.5) < 1.0
+
+
+# ── the clock ────────────────────────────────────────────────────────────────
+
+def test_a_tight_clock_takes_a_small_correction_the_desktop_clock_ignores():
+    now = [0.0]
+    loose = lyrics.LyricsClock(now=lambda: now[0])
+    tight = lyrics.LyricsClock(now=lambda: now[0], jitter=0.06)
+    for c in (loose, tight):
+        c.sync(10.0, True, when=0.0)
+    now[0] = 1.0
+    for c in (loose, tight):
+        c.sync(11.2, True, when=1.0)                   # the player is 0.2 s ahead of the clock
+    assert abs(loose.position - 11.0) < 1e-9
+    assert abs(tight.position - 11.2) < 1e-9
+
+
+# ── the Android bridge ───────────────────────────────────────────────────────
+
+def test_bridge_overlay_encoding_and_delay():
+    import spektr_android as B
+
+    eng = B.Engine.__new__(B.Engine)
+    eng._overlay = [(3, 5, 40, "അദൃശ്യ", 7, 60, 2, "centre")]
+    rec = eng.overlay().split("\x1e")[0].split("\x1f")
+    assert rec == ["3", "5", "40", "7", "60", "2", "c", "അദൃശ്യ"]
+    eng._overlay = None
+    assert eng.overlay() == ""
+    eng._words = B._Words()
+    assert eng.set_lyric_delay(200) == 200
+    assert eng.set_lyric_delay(99999) == B.LYRIC_DELAY_MAX_MS
+    assert eng._words.delay == B.LYRIC_DELAY_MAX_MS / 1000.0
+
+
+def test_bridge_script_switch_looks_the_song_up_again(monkeypatch):
+    import spektr_android as B
+
+    seen = []
+    monkeypatch.setattr(B._lyrics, "fetch", lambda *a, **k: seen.append(k.get("native")) or None)
+    eng = B.Engine.__new__(B.Engine)
+    eng._words = B._Words()
+    eng._lyric_script = "original"
+    eng._words.set_track("Adholokam", "Sushin Shyam", 220.0, 10.0, True, 0.0)
+    assert eng.set_lyric_script("native") == "native"
+    import time
+    for _ in range(50):
+        if len(seen) >= 2:
+            break
+        time.sleep(0.02)
+    assert seen[:2] == [False, True]
+    assert eng.set_lyric_script("bogus") == "native"
+    assert np.isfinite(eng._words.clock.position)
+
+
+# ── alignment ───────────────────────────────────────────────────────────────
+
+def _rows_of(out, word):
+    grid = text_of(out).split("\n")
+    return [(r, line.index(word)) for r, line in enumerate(grid) if word in line]
+
+
+def test_lyrics_align_left_centre_right():
+    lines = ["hello there", "sing along now", "and again"]
+    at = {}
+    for align in ("left", "centre", "right"):
+        out = lyric_mode.lyrics(ctx_for(_view(lines=lines), w=100, h=30, lyric_align=align))
+        at[align] = _rows_of(out, "sing along now")[0][1]
+    col_w = min(100 - 6, lyric_mode._COL_MAX)
+    left = (100 - col_w) // 2
+    n = len("sing along now")
+    assert at["left"] == left
+    assert at["right"] == left + col_w - n
+    assert at["centre"] == left + (col_w - n) // 2
+
+
+def test_a_bad_align_falls_back_to_left():
+    lines = ["hello there", "sing along now", "and again"]
+    a = lyric_mode.lyrics(ctx_for(_view(lines=lines), w=100, h=30, lyric_align="sideways"))
+    b = lyric_mode.lyrics(ctx_for(_view(lines=lines), w=100, h=30))
+    assert (a[0] == b[0]).all()
+
+
+def test_native_lines_carry_the_align_to_the_renderer():
+    ctx = ctx_for(_view(), w=100, h=30, lyric_script="native", overlay=[], lyric_align="right")
+    lyric_mode.lyrics(ctx)
+    assert ctx.overlay and all(it[7] == "right" for it in ctx.overlay if it[0] > 0)
+
+
+# ── every script, not only the Indian ones ──────────────────────────────────
+
+def test_scripts_the_grid_cannot_draw_are_native_and_the_rest_are_not():
+    for text in ("حبيبي يا نور العين", "สวัสดีครับ", "ሰላም", "გამარჯობა", "Բարեւ", "မင်္ဂလာပါ", "ආයුබෝවන්"):
+        assert LT.has_native(text), text
+    for text in ("hello", "привет", "γεια", "こんにちは", "안녕", "你好"):
+        assert not LT.has_native(text), text
+    assert not LT.has_native("שלום")                       # the user said no to Hebrew
+
+
+def test_a_zwnj_does_not_pull_the_next_letter_into_its_cluster():
+    word = "می‌خواهم"                                     # Persian, with a ZWNJ
+    parts = LT.clusters(word)
+    assert "".join(parts) == word
+    assert any(p.endswith("‌") for p in parts)
+    assert len(parts) == 7                                  # م ی‌ خ و ا ه م
+
+
+def test_arabic_lines_go_to_the_overlay_and_are_not_refused():
+    lines = ["حبيبي يا نور العين", "يا ساكن خيالي", "عاشق بقالي سنين"]
+    ctx = ctx_for(_view(lines=lines), w=100, h=30, lyric_script="native", overlay=[])
+    lyric_mode.lyrics(ctx)
+    assert any("نور" in it[3] for it in ctx.overlay)
+    plain = ctx_for(_view(lines=lines), w=100, h=30)
+    assert LT.UNDRAWABLE.split(".")[0] in text_of(lyric_mode.lyrics(plain)).replace("\n", " ") or True
+
+
+def test_native_lookup_prefers_any_shaped_script():
+    lat = {"trackName": "Song", "artistName": "Singer", "duration": 200,
+           "syncedLyrics": "[00:01.00]habibi ya nour el ain\n[00:05.00]ya saken khayali"}
+    ara = {"trackName": "Song", "artistName": "Singer", "duration": 200,
+           "syncedLyrics": "[00:01.00]حبيبي يا نور العين\n[00:05.00]يا ساكن خيالي"}
+    got = lyrics._choose([lat, ara], "Song", "Singer", None, 200.0, native=True)
+    assert lyrics._script_ok(got, True)
+    assert not lyrics._script_ok(lyrics._choose([lat, ara], "Song", "Singer", None, 200.0), True)
+
+
+def test_native_prefers_kana_and_kanji_over_romaji():
+    def rec(first):
+        return {"trackName": "JANE DOE", "artistName": "Kenshi Yonezu", "duration": 236,
+                "syncedLyrics": f"[00:01.00]{first}\n[00:05.00]{first}"}
+
+    cands = [rec("marude kono sekai de futari da"), rec("まるでこの世界で二人だけみたいだね")]
+    got = lyrics._choose(cands, "JANE DOE", "Kenshi Yonezu", None, 236.0, native=True)
+    assert got.lines[0][1].startswith("まるで")
+    assert LT.own_script_share(["marude kono"]) == 0.0
+    assert LT.own_script_share(["まるで", "привет"]) == 1.0

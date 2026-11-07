@@ -58,6 +58,12 @@ class Ctx:
     lyric: object | None = None
     backdrop: str = "black"
     lyric_script: str = "original"
+    #: Where the Lyrics mode puts its lines in the column: "left", "centre" or "right".
+    lyric_align: str = "left"
+    #: Lines for the renderer to shape and draw itself, over cells the mode left empty: a list the
+    #: Android bridge hands in when ``lyric_script`` is "native" (modes/lyrics.py ``_overlay``), else
+    #: None, and the modes draw everything into the grid as always.
+    overlay: list | None = None
     lyric_line_font: str = "pixel"
     bare: bool = False
     #: Every hit and change the hit detector hears (audio/hits.py HitReading): ``env`` per band

@@ -32,6 +32,7 @@ SETTINGS: dict = {
     "glow": False,
     "lyrics_lookup": True,
     "lyrics_script": "original",
+    "lyrics_align": "left",
     "lyric_line_backdrop": "black",
     "lyric_line_font": "pixel",
     "fine_modes": False,

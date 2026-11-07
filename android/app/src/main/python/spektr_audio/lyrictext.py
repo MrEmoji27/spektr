@@ -209,3 +209,130 @@ def put(codes: np.ndarray, cidx: np.ndarray, row: int, col: int, text: str, colo
 def centre(codes: np.ndarray, cidx: np.ndarray, row: int, text: str, colours) -> None:
     """One row of text centred in the grid."""
     put(codes, cidx, row, max(0, (codes.shape[1] - width(text)) // 2), text, colours)
+
+
+# ── Native script (Android first) ────────────────────────────────────────────
+#
+# The grid holds one code point a cell, and many of the world's scripts do not fit that: a conjunct
+# is three code points drawn as one shape, a vowel sign typed after its consonant is drawn before
+# it, Arabic letters join and run right to left. So the Indian scripts are written in Latin letters
+# (``normalise``) and the rest get a message. Where the renderer can shape a whole line itself
+# (the Android app, ``lyric_script`` "native"), the lyric modes hand it the line as text instead and
+# leave its cells empty. These helpers lay that text out: where a cluster ends, about how many cells
+# a line takes, where to wrap it.
+
+#: The virama of each Indian script: it joins the consonant after it into the same shape.
+_VIRAMAS = frozenset("्্੍્୍்్್്")
+_JOINERS = frozenset("‌‍")
+
+#: About how many cells one cluster of an Indian script takes, drawn at the grid's row height.
+#: An estimate for wrapping only: the renderer measures the real line and narrows it if it must.
+NATIVE_CELLS = 1.6
+
+
+#: Left out of native drawing on purpose: the user said no to Hebrew (see the code notes).
+_NOT_NATIVE = ("HEBREW",)
+
+
+@lru_cache(maxsize=4096)
+def _native_letter(ch: str) -> bool:
+    """A letter the grid cannot draw but a shaping renderer can: the Indian scripts and every other
+    script spektr has no cells for (Arabic, Persian, Urdu, Thai, Lao, Khmer, Burmese, Sinhala,
+    Tibetan, Georgian, Armenian, Ethiopic...). Latin, Cyrillic, Greek and CJK stay on the grid."""
+    kind = script_of(ch)
+    if kind is Script.INDIC:
+        return True
+    return kind is Script.OTHER and unicodedata.name(ch, "").split(" ")[0] not in _NOT_NATIVE
+
+
+def has_native(text: str) -> bool:
+    """Whether ``text`` has letters only a shaping renderer can draw (``_native_letter``)."""
+    return any(_native_letter(ch) for ch in text or "")
+
+
+def own_script_share(lines) -> float:
+    """The share of the letters in ``lines`` in a script other than Latin (Hebrew left out, as in
+    ``_NOT_NATIVE``): high for a song written in its own letters, Japanese, Russian, Arabic or
+    Malayalam alike; low for a romanised copy."""
+    own = total = 0
+    for line in lines or ():
+        for ch in line:
+            kind = script_of(ch)
+            if kind is not Script.NONE:
+                total += 1
+                own += kind is not Script.LATIN and unicodedata.name(ch, "").split(" ")[0] not in _NOT_NATIVE
+    return own / total if total else 0.0
+
+
+def native_share(lines) -> float:
+    """The share of the letters in ``lines`` that only a shaping renderer can draw."""
+    native = total = 0
+    for line in lines or ():
+        for ch in line:
+            if script_of(ch) is not Script.NONE:
+                total += 1
+                native += _native_letter(ch)
+    return native / total if total else 0.0
+
+
+@lru_cache(maxsize=4096)
+def native_text(text: str) -> str:
+    """The line as a shaping renderer gets it: composed, controls out, joiners kept, spaces single."""
+    out = []
+    for ch in unicodedata.normalize("NFC", text or ""):
+        cat = unicodedata.category(ch)
+        if ch in _JOINERS:
+            out.append(ch)
+        elif ch.isspace() or cat == "Cc":
+            out.append(" ")
+        elif cat in ("Cf", "Cs", "Co", "Cn") or (cat == "So" and is_wide(ch)):
+            continue
+        else:
+            out.append(ch)
+    return " ".join("".join(out).split())
+
+
+def clusters(text: str) -> list[str]:
+    """``text`` cut where a reader would see one letter end: a base, its marks and joiners, and
+    any consonant a virama ties on (android LyricOverlay.clusterEnd cuts by the same rule). The karaoke sweep moves a cluster at a time, never inside one."""
+    out: list[str] = []
+    for ch in text or "":
+        if out:
+            prev = out[-1][-1]
+            cat = unicodedata.category(ch)
+            if (cat in ("Mn", "Mc", "Me") or ch in _JOINERS
+                    or (prev in _VIRAMAS and _native_letter(ch))):
+                out[-1] += ch
+                continue
+        out.append(ch)
+    return out
+
+
+def native_width(text: str) -> int:
+    """About how many cells ``text`` takes in the renderer's font (``NATIVE_CELLS`` a cluster)."""
+    cells = 0.0
+    for c in clusters(text):
+        cells += NATIVE_CELLS if has_native(c) else (2 if is_wide(c[0]) else 1)
+    return int(np.ceil(cells))
+
+
+def native_wrap(text: str, cells: int, rows: int = 3) -> list[str]:
+    """Word wrap by ``native_width``, at most ``rows`` rows; the last row keeps the rest."""
+    lines: list[str] = []
+    line = ""
+    for word in text.split():
+        trial = f"{line} {word}" if line else word
+        if line and native_width(trial) > cells and len(lines) < rows - 1:
+            lines.append(line)
+            line = word
+        else:
+            line = trial
+    if line:
+        lines.append(line)
+    return lines
+
+
+def native_progress(text: str, frac: float) -> int:
+    """How many clusters of ``text`` are sung at ``frac`` of the way through it, whole ones only."""
+    n = len(clusters(text))
+    return int(np.floor(min(1.0, max(0.0, float(frac))) * n + 1e-9))

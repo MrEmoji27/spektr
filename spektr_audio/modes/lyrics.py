@@ -178,13 +178,56 @@ def _undrawable(st: dict, lines) -> str | None:
     return st["undrawable"]
 
 
-def _wrapped(st: dict, lines, width: int, latin: bool = False) -> list[list[str]]:
-    """Every line wrapped to the column, remembered while the words, width and script hold."""
-    key = (_words_key(lines), width, latin)
+def _wrapped(st: dict, lines, width: int, latin: bool = False, native: bool = False) -> list[list[str]]:
+    """Every line wrapped to the column, remembered while the words, width and script hold.
+
+    ``native``: a line in a script the grid cannot draw stays in its own letters, wrapped by the renderer's
+    estimated width (``LT.native_wrap``), and ``st["native"]`` marks it for the overlay."""
+    key = (_words_key(lines), width, latin, native)
     if st.get("key") != key:
         st["key"] = key
-        st["rows"] = [wrap(safe_text(t, latin), width) for t in lines]
+        rows, marks = [], []
+        for t in lines:
+            mine = native and LT.has_native(t)
+            rows.append(LT.native_wrap(LT.native_text(t), width) if mine else wrap(safe_text(t, latin), width))
+            marks.append(mine)
+        st["rows"], st["native"] = rows, marks
     return st["rows"]
+
+
+def _align(ctx: Ctx) -> str:
+    """Where the lines sit in the column: "left" (as always), "centre" or "right"."""
+    a = getattr(ctx, "lyric_align", "left")
+    return a if a in ("left", "centre", "right") else "left"
+
+
+def _x(align: str, left: int, col_w: int, cells: int) -> int:
+    """The first column of a row ``cells`` wide, placed in the column by ``align``."""
+    cells = min(cells, col_w)
+    if align == "centre":
+        return left + (col_w - cells) // 2
+    if align == "right":
+        return left + col_w - cells
+    return left
+
+
+def _native(ctx: Ctx) -> bool:
+    """Whether this frame hands lines in scripts the grid cannot draw to the renderer as text
+    (Android, the setting)."""
+    return getattr(ctx, "lyric_script", "original") == "native" and getattr(ctx, "overlay", None) is not None
+
+
+def _one(ctx: Ctx, level: float) -> int:
+    """The ramp index of one brightness."""
+    return int(ctx.ramp(np.array([min(1.0, max(0.0, level))], dtype=np.float32))[0])
+
+
+def _overlay(ctx: Ctx, row: int, col: int, cells: int, text: str, lo: float, hi: float,
+             sung: int = 0, align: str = "left") -> None:
+    """One line of text for the renderer to shape and draw over the empty cells: ``sung`` clusters
+    from the start in the ``hi`` colour, the rest in ``lo``; placed in its ``cells`` by ``align``
+    (the renderer knows the real width, the engine only an estimate)."""
+    ctx.overlay.append((row, col, cells, text, _one(ctx, lo), _one(ctx, hi), sung, align))
 
 
 def _offsets(rows: list[list[str]]) -> np.ndarray:
@@ -216,7 +259,8 @@ def lyrics(ctx: Ctx):
     if not lines:
         return _say(ctx, _MESSAGES["none"], track)
     st = ctx.scratch("lyrics_scroll", dict)
-    refusal = _undrawable(st, lines)
+    # Native: the renderer draws every script itself, so nothing is refused.
+    refusal = None if _native(ctx) else _undrawable(st, lines)
     if refusal:
         return _say(ctx, refusal, track)
     times = tuple(getattr(view, "times", ()) or ())
@@ -230,7 +274,9 @@ def lyrics(ctx: Ctx):
 
     col_w = min(w - 6, _COL_MAX)
     left = (w - col_w) // 2
-    rows = _wrapped(st, lines, col_w, _latin(ctx))
+    native = _native(ctx)
+    rows = _wrapped(st, lines, col_w, _latin(ctx), native)
+    marks = st.get("native") or [False] * len(rows)
     off = _offsets(rows)
 
     target = float(max(index, 0))
@@ -251,6 +297,7 @@ def lyrics(ctx: Ctx):
     at = off[k] + (disp - k) * span if disp >= 0 else disp * span
     anchor = int(h * _ANCHOR)
     gain = _gain(ctx)
+    align = _align(ctx)
 
     codes, cidx = empty(w, h)
     first = 1 if h >= _TRACK_ROW else 0
@@ -266,12 +313,28 @@ def lyrics(ctx: Ctx):
         if not block:
             if current:
                 fill = np.clip(progress, 0.0, 1.0)
+                x0 = _x(align, left, col_w, 5)
                 for j in range(3):
                     lit = 0.30 + 0.70 * float(fill * 3.0 > j + 0.5)
-                    _put(codes, cidx, y, left + 2 * j, _DOT, ctx.ramp(np.array([min(1.0, lit * gain)])))
+                    _put(codes, cidx, y, x0 + 2 * j, _DOT, ctx.ramp(np.array([min(1.0, lit * gain)])))
             continue
         past = i < disp
         base = _lit(d, past) * max(0.2, edge)
+        if marks[i]:
+            counts = [len(LT.clusters(t)) for t in block]
+            for r, text in enumerate(block):
+                row = y + r
+                if row < first or row > last:
+                    continue
+                if current and synced:
+                    sung = int(min(counts[r], max(0, LT.native_progress(
+                        " ".join(block), progress) - sum(counts[:r]) - r)))
+                    _overlay(ctx, row, left, col_w, text, 0.40 * gain, gain, sung, align)
+                elif current:
+                    _overlay(ctx, row, left, col_w, text, gain, gain, 0, align)
+                else:
+                    _overlay(ctx, row, left, col_w, text, base * 0.55, base * 0.55, 0, align)
+            continue
         for r, text in enumerate(block):
             row = y + r
             if row < first or row > last:
@@ -285,17 +348,21 @@ def lyrics(ctx: Ctx):
                 colours = np.full(LT.width(text), min(1.0, gain))
             else:
                 colours = np.full(LT.width(text), min(1.0, base * 0.55))
-            _put(codes, cidx, row, left, text, ctx.ramp(np.asarray(colours, dtype=np.float32)))
+            _put(codes, cidx, row, _x(align, left, col_w, LT.width(text)), text,
+                 ctx.ramp(np.asarray(colours, dtype=np.float32)))
 
     if index < 0 and times:
         lead = times[0]
         fill = np.clip(position / lead, 0.0, 1.0) if lead > 0 else 1.0
+        x0 = _x(align, left, col_w, 5)
         for j in range(3):
             lit = 0.30 + 0.70 * float(fill * 3.0 > j + 0.5)
-            _put(codes, cidx, max(first, anchor - 2), left + 2 * j, _DOT,
+            _put(codes, cidx, max(first, anchor - 2), x0 + 2 * j, _DOT,
                  ctx.ramp(np.array([min(1.0, lit * gain)])))
 
-    if h >= _TRACK_ROW and track:
+    if h >= _TRACK_ROW and track and native and LT.has_native(str(track)):
+        _overlay(ctx, 0, left, col_w - 12, LT.native_text(str(track)), 0.36, 0.36)
+    elif h >= _TRACK_ROW and track:
         head = LT.clip(safe_text(str(track), _latin(ctx)), col_w - 12)
         _put(codes, cidx, 0, left, head, ctx.ramp(_fade(head, 0.20, 0.42)))
         if playing is False:

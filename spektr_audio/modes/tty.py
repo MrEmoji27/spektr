@@ -27,14 +27,17 @@ _USER = f"{B.ADMIN}@spektr:~$ "
 _X = 1
 
 _PROMPT, _CMD = 0.40, 0.70
+#: The lines already sung above the one being sung, newest first: each a step dimmer. With the
+#: line being sung, four lines at most are on screen.
 _RANKS = (0.34, 0.25, 0.17)
 _HISTORY_MAX = len(_RANKS)
-#: A sung line stays this long above the one being sung, then fades out over _FADE_S and is gone.
-_HOLD_S = 2.5
-_FADE_S = 1.5
-_TYPE_S = 0.35
+#: Over this long after a line ends, the lines above step down a rank in brightness.
 _SHIFT_S = 0.4
-_TYPING_HEAD = 0.9
+#: The ramble on the title bar drifts through like a tip (ui/tips.py): cells a second, and the
+#: cells at each end of its lane over which it fades in and out.
+_TICK_SPEED = 8.0
+_TICK_EDGE = 4
+_TICK_MIN = 12
 
 _STATUS = 0.35
 
@@ -51,7 +54,6 @@ _TITLE_MIN_H = 10
 _DOTS_BAR = "●  ●  ●"
 _TITLE, _RAMBLE, _CHROME = 0.80, 0.55, 0.30
 _EDGE, _EDGE_FLARE = 0.22, 0.30
-_BEATS_PER_ITEM = 4
 
 
 def _facts(ctx: Ctx, view) -> list[str]:
@@ -71,7 +73,6 @@ def _facts(ctx: Ctx, view) -> list[str]:
         f"key {ctx.key} {ctx.key_confidence:.2f}" if ctx.key else "key: unsure",
         "numpy does the heavy lifting",
         f"palette {ctx.palette.name}",
-        f"{B.ADMIN} is admin here",
         f"onset #{ctx.onset_seq}",
         "c++ rewrite: mid 2027",
         (f"line {index + 1}/{len(lines)} · {'synced' if getattr(view, 'synced', False) else 'plain'}"
@@ -86,8 +87,6 @@ def _title(ctx: Ctx, st: dict, view, late: list) -> None:
     """A terminal emulator's title row: window dots, who and where, and a rotating ramble on the right."""
     w = ctx.w
     centre = f"{B.ADMIN}@spektr: ~ — play — {w}×{ctx.h}"
-    facts = _facts(ctx, view)
-    ramble = facts[(st["beats"] // _BEATS_PER_ITEM) % len(facts)]
     cx = _centre(w, LT.width(centre))
     if cx + LT.width(centre) > w - _X:
         centre = LT.clip(centre, w - 2 * _X)
@@ -95,9 +94,7 @@ def _title(ctx: Ctx, st: dict, view, late: list) -> None:
     late.append((0, cx, centre, np.full(LT.width(centre), _TITLE)))
     if _X + len(_DOTS_BAR) + 2 <= cx:
         late.append((0, _X, _DOTS_BAR, np.full(len(_DOTS_BAR), _CHROME)))
-    rx = w - _X - LT.width(ramble)
-    if rx >= cx + LT.width(centre) + 2:
-        late.append((0, rx, ramble, np.full(LT.width(ramble), _RAMBLE)))
+    _ticker(ctx, st, view, late, cx + LT.width(centre) + 2, w - _X)
     edge = "─" * w
     late.append((1, 0, edge, np.full(w, _EDGE + _EDGE_FLARE * float(ctx.pulse))))
 
@@ -125,6 +122,28 @@ def _clock(seconds) -> str:
     return f"{s // 60:02d}:{s % 60:02d}"
 
 
+def _ticker(ctx: Ctx, st: dict, view, late: list, x0: int, x1: int) -> None:
+    """The title bar's ramble: one fact at a time drifts in from the right and out at the left,
+    fading at both ends of its lane, as the tips do. The fact is read when it starts its trip, so
+    a number in it holds still while it moves."""
+    lane = x1 - x0
+    if lane < _TICK_MIN:
+        return
+    if st.get("tick_text") is None or st["tick_pos"] > lane + LT.width(st["tick_text"]):
+        facts = _facts(ctx, view)
+        st["tick_i"] = (st.get("tick_i", -1) + 1) % len(facts)
+        st["tick_text"] = facts[st["tick_i"]]
+        st["tick_pos"] = 0.0
+    st["tick_pos"] += _TICK_SPEED * max(0.0, float(ctx.dt))
+    text = st["tick_text"]
+    start = x1 - int(st["tick_pos"])                      # where the text's first cell is now
+    for i, ch in enumerate(text):
+        x = start + i
+        if x0 <= x < x1:
+            fade = min(1.0, (x - x0 + 1) / _TICK_EDGE, (x1 - x) / _TICK_EDGE)
+            late.append((0, x, ch, np.array([_RAMBLE * fade])))
+
+
 def _text(y: int, text: str, level) -> tuple:
     """A row of plain type: where, what, and a level per cell."""
     n = LT.width(text)
@@ -147,7 +166,9 @@ def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn:
         out = []
         for r, (_t, art) in enumerate(arts):
             level = BL._sweep(sung[r], burn, calm)[art.owner]
-            shown = age >= art.owner * L._STAGGER_S
+            # The cursor types the line as it is sung: a letter shows once its singing starts.
+            # Plain lyrics have no times to type by, so they come in at once, as before.
+            shown = (sung[r] > 0.0)[art.owner] if synced else age >= art.owner * L._STAGGER_S
             out.append(("art", art, level, shown))
         return out
     rows = wrap(text, max(4, w - 2 * _X), 4)
@@ -155,6 +176,9 @@ def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn:
     out = []
     for r, row in enumerate(rows):
         level = np.repeat(BL._sweep(sung[r], burn, calm), [LT.width(c) for c in row])
+        if synced:
+            row = row[: int((sung[r] > 0.0).sum())]
+            level = level[: LT.width(row)]
         out.append(("lyric", row, level))
     return out
 
@@ -176,12 +200,12 @@ def _one_row(text: str, cells: int) -> str:
 
 
 def _history(ctx: Ctx, st: dict, view, index: int) -> list[tuple]:
-    """The lines sung lately, oldest first, one row each, as ``(shown, level, width)``.
+    """The lines sung before the one being sung, oldest first, one row each: ``(shown, level, width)``.
 
-    A line just finished types itself in over ``_TYPE_S``. The others step down a rank in
-    brightness over ``_SHIFT_S`` as it arrives. Each one holds ``_HOLD_S`` after it was sung, fades
-    out over ``_FADE_S``, and is gone: old lines do not pile up and take the screen. A line sung
-    before TTY was watching (a seek, a mode switch) has no time and is not shown."""
+    When a line ends it moves up here whole, as it was: it is not typed out again (until
+    2026-11-07 it was, and read as the same line drawn twice). The lines above it step down a rank
+    in brightness over ``_SHIFT_S``. At most ``_HISTORY_MAX`` of them, so with the line being sung
+    four lines are on screen, each older one dimmer."""
     latin = _latin(ctx)
     lines = tuple(getattr(view, "lines", ()) or ())
     done = [i for i in range(min(max(index, 0), len(lines))) if str(lines[i]).strip()][-_HISTORY_MAX:]
@@ -191,18 +215,12 @@ def _history(ctx: Ctx, st: dict, view, index: int) -> list[tuple]:
         rank = len(done) - 1 - k
         row = _one_row(safe_text(str(lines[i]), latin), max(4, ctx.w - 2 * _X))
         n = LT.width(row)
-        level = _RANKS[rank] if rank == 0 else _RANKS[rank - 1] + (_RANKS[rank] - _RANKS[rank - 1]) * moved
-        since = ctx.t - st["entered"].get(i, -1e9)
-        fade = float(np.clip(1.0 - (since - _HOLD_S) / _FADE_S, 0.0, 1.0))
-        if fade <= 0.0:
-            continue
-        level *= fade
-        typed = float(np.clip(since / _TYPE_S, 0.0, 1.0))
-        shown = row if typed >= 1.0 else LT.clip(row, int(typed * n))
-        levels = np.full(LT.width(shown), level)
-        if typed < 1.0 and len(levels):
-            levels[-1] = _TYPING_HEAD
-        out.append((shown, levels, n))
+        if rank == 0:
+            # The line just sung: from the current line's light down to its rank as it settles.
+            level = _RANKS[0] + (B.HOT - _RANKS[0]) * (1.0 - moved)
+        else:
+            level = _RANKS[rank - 1] + (_RANKS[rank] - _RANKS[rank - 1]) * moved
+        out.append((row, np.full(n, min(1.0, level)), n))
     return out
 
 
@@ -225,7 +243,7 @@ def tty(ctx: Ctx):
         return empty(w, h)
     st = ctx.scratch("tty", lambda: {"index": None, "age": 0.0, "flash": -9.0, "track": None, "beats": 0,
                                      "seq": ctx.onset_seq, "beat_prev": float(ctx.beat_phase), "clock": 0.0,
-                                     "entered": {}, "last": -9.0})
+                                     "last": -9.0})
     st["age"] += max(0.0, float(ctx.dt))
     beats, _onset = B._ticks(ctx, st)
     st["beats"] += beats
@@ -236,13 +254,11 @@ def tty(ctx: Ctx):
     if track != st["track"]:
         st["track"] = track
         st["index"] = None
-        st["entered"] = {}
         st["last"] = -9.0
     before = st["index"]
 
     note, text, progress, synced, fill, playing = BL._note(ctx, st)
     if before is not None and before >= 0 and st["index"] != before and not bare:
-        st["entered"][before] = ctx.t
         st["last"] = ctx.t
     age = L._SETTLED_S if bare else st["age"]
     calm = 0.55 if playing is False else 1.0
@@ -334,7 +350,8 @@ def tty(ctx: Ctx):
                 lv[y + r, xs[ink]] = level[ink]
             last = int(np.flatnonzero(shown)[-1]) + 1 if shown.any() else 0
             end = (min(avail - 1, y + art.height - 1), x0 + last)
-    if cursor and blink and end[1] < w and playing is not False:
+    typing = synced and 0.0 < progress < 1.0
+    if cursor and (blink or typing) and end[1] < w and playing is not False:
         late.append((end[0], end[1] + (1 if end[1] > _X else 0), "█", np.array([B.HOT])))
     foot = LT.clip(_status(ctx, view) + ("  II paused" if playing is False else ""), w - _X)
     late.append((h - 1, _X, foot, np.full(LT.width(foot), _STATUS)))

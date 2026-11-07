@@ -962,6 +962,7 @@ class AudioVisualizer(Widget):
             lyric=self._lyrics_view(name, frame, dt),
             backdrop=self.settings.lyric_line_backdrop,
             lyric_script=self.settings.lyrics_script,
+            lyric_align=self.settings.lyrics_align,
             lyric_line_font=self.settings.lyric_line_font,
             bare=self.settings.barebones,
         )
@@ -1166,6 +1167,7 @@ class AudioVisualizer(Widget):
             key_confidence=frame.key_confidence, key_uncertain=frame.key_uncertain,
             lyric=lyric, backdrop=self.settings.lyric_line_backdrop,
             lyric_script=self.settings.lyrics_script,
+            lyric_align=self.settings.lyrics_align,
             lyric_line_font=self.settings.lyric_line_font,
         )
         t0 = time.perf_counter()
