@@ -269,6 +269,7 @@ def load(config_dir: Path | None = None) -> Settings:
             settings._extra = {k: v for k, v in raw.items() if k not in known}
         except Exception:
             raw, settings = UNREADABLE, None
+    first_run = settings is None and raw == MISSING
     if settings is None:
         settings = Settings()
         if raw == UNREADABLE:
@@ -276,7 +277,32 @@ def load(config_dir: Path | None = None) -> Settings:
             settings._problem = (f"{path} could not be read, so spektr started with its defaults. "
                                  f"Your file is kept as {kept.name if kept else path.name}.")
     settings._baseline = _as_saved(settings)
+    if first_run:
+        # After the baseline: the pick counts as a change, so the first save keeps it.
+        settings.theme = first_theme()
+        settings._first_run = True
     return settings
+
+
+def first_theme(rng=None) -> str:
+    """A theme for someone who has never run spektr: any dark built-in one but classic.
+
+    2026-11-07, the user: a new install should not open on classic, but on a random theme. Dark
+    ones only: a light theme fills the whole terminal with near-white, a shock for a first look
+    on a dark terminal (16 of the 66 are light). Picked once; the first save keeps it."""
+    import random
+
+    from .palette import BUILTIN
+
+    def dark(hexcolour: str | None) -> bool:
+        if not hexcolour:
+            return False
+        r, g, b = (int(hexcolour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.35
+
+    names = sorted(n for n, t in BUILTIN.items()
+                   if n != "classic" and not getattr(t, "animated", False) and dark(t.bg))
+    return (rng or random).choice(names) if names else "classic"
 
 
 def save(settings: Settings, config_dir: Path | None = None) -> None:

@@ -31,6 +31,7 @@ from .pickers import (
 from .settings import Setting, SettingsPanel
 from .splash import Splash
 from .tips import TipBoard
+from .welcome import WelcomePanel
 from .widget import AudioVisualizer
 
 SHUFFLE_MODE_SECONDS = 15.0
@@ -105,6 +106,26 @@ def lyric_fonts() -> tuple:
     return config.LYRIC_LINE_FONTS[:-1] + tuple(fonts.USER) + config.LYRIC_LINE_FONTS[-1:]
 
 
+def _safe_filters(app: App) -> None:
+    """Textual's ``Monochrome`` filter (on when ``NO_COLOR`` is set, on a truecolor terminal) reads
+    ``style.color`` of every segment, and a segment can have no style: a blank line does. On the
+    first full repaint (a resize, going full screen) it raised and took spektr down (2026-11-07).
+    Its sibling ``NoColor`` already passes unstyled segments through; this does the same."""
+    from rich.style import Style
+    from textual.filter import Monochrome
+
+    class _Monochrome(Monochrome):
+        def apply(self, segments, background):
+            null = Style.null()
+            return super().apply(
+                [seg if seg.style is not None else seg._replace(style=null) for seg in segments],
+                background)
+
+    filters = getattr(app, "_filters", None)
+    if filters:
+        app._filters = [_Monochrome() if type(f) is Monochrome else f for f in filters]
+
+
 class Spektr(App):
     CSS = """
     Screen { layers: base overlay banners; background: #000000; overflow: hidden hidden; }
@@ -118,14 +139,15 @@ class Spektr(App):
         scrollbar-size: 0 0;
     }
 
-    Picker, SettingsPanel, NamePrompt, HelpPanel {
+    Picker, SettingsPanel, NamePrompt, HelpPanel, WelcomePanel {
         layer: overlay;
         dock: right;
         width: auto;
         height: 100%;
         background: transparent;
     }
-    Picker > #panel, SettingsPanel > #panel, NamePrompt > #panel, HelpPanel > #panel {
+    Picker > #panel, SettingsPanel > #panel, NamePrompt > #panel, HelpPanel > #panel,
+    WelcomePanel > #panel {
         height: 100%;
         background: $surface;
         border-left: tall $accent;
@@ -172,7 +194,10 @@ class Spektr(App):
     HelpPanel > #panel {
         width: 58;
     }
-    Picker #title, SettingsPanel #title, NamePrompt #title, HelpPanel #title {
+    WelcomePanel > #panel {
+        width: 52;
+    }
+    Picker #title, SettingsPanel #title, NamePrompt #title, HelpPanel #title, WelcomePanel #title {
         color: $accent;
         text-style: bold;
         padding: 1 0 0 0;
@@ -202,8 +227,12 @@ class Spektr(App):
         height: 1fr;
         scrollbar-size-vertical: 1;
     }
-    Picker #hint, SettingsPanel #hint, NamePrompt #hint, HelpPanel #hint {
+    Picker #hint, SettingsPanel #hint, NamePrompt #hint, HelpPanel #hint, WelcomePanel #hint {
         color: $text-muted;
+    }
+    WelcomePanel #about {
+        height: auto;
+        padding: 1 0;
     }
     """
 
@@ -245,6 +274,7 @@ class Spektr(App):
         last_crash=None,
     ):
         super().__init__()
+        _safe_filters(self)
         self._banners: banner.BannerRack | None = None
         self._early_notices: list[banner.Notice] = []
         self._startup_notes = startup_notes or []
@@ -404,6 +434,63 @@ class Spektr(App):
         self.set_interval(2.0, self._maybe_tip)
         if getattr(self.settings, "_problem", None):
             self.set_timer(2.5, self._show_config_problem)
+        if getattr(self.settings, "_first_run", False):
+            self.set_timer(1.6, self._offer_preset)
+
+    def _offer_preset(self) -> None:
+        """First start only: the welcome panel's one question (ui/welcome.py, presets.py)."""
+        if self.splash_up or self._overlay is not None:
+            self.set_timer(0.2, self._offer_preset)
+            return
+        self._open_overlay(WelcomePanel(self.settings.theme), self._answer_preset)
+
+    def _answer_preset(self, yes: bool) -> None:
+        """Yes: the maker's setup, through the same setters the settings panel uses. No: the
+        defaults. Saved either way, with the random theme, so it is never asked again."""
+        self.settings._first_run = False
+        if yes:
+            self._apply_preset()
+        self._save_settings()
+        said = "the maker's setup is on" if yes else "spektr's defaults it is"
+        self.notify(f"{said} · theme {self.settings.theme} · c changes anything", timeout=4)
+
+    def _apply_preset(self) -> None:
+        from .. import presets
+
+        viz = self.viz
+        setters = {
+            "fps": lambda v: viz._retime(v, requested=True),
+            "bands": viz.set_bands,
+            "motion": viz.set_motion,
+            "react": viz.set_react,
+            "pixels": viz.set_pixels,
+            "morph": viz.set_morph,
+            "sensitivity": viz.set_sensitivity,
+            "gate": viz.set_gate,
+            "shuffle_scope": self._set_shuffle_scope,
+            "shuffle_timing": self._set_shuffle_timing,
+            "transparent_background": viz.set_transparent_background,
+            "chrome_mode": self._set_chrome_mode,
+            "splash": self._set_splash,
+            "startup_check": self._set_startup_check,
+            "tips": self._set_tips,
+            "lyrics_lookup": self._set_lyrics_lookup,
+            "lyrics_script": self._set_lyrics_script,
+            "lyric_line_backdrop": self._set_lyric_line_backdrop,
+            "lyric_line_font": self._set_lyric_line_font,
+            "fine_modes": self._set_fine_modes,
+            "eco": self._set_eco,
+            "barebones": self._set_barebones,
+            "banner_style": self._set_banner_style,
+            "cells": self._set_cells,
+        }
+        for key, value in presets.differs(self.settings).items():
+            fn = setters.get(key)
+            if fn is None:
+                # shuffle and glow: off in the preset, as they are by default; nothing to start.
+                setattr(self.settings, key, value)
+            else:
+                fn(value)
 
     def _show_config_problem(self) -> None:
         banner.show(

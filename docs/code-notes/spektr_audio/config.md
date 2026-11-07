@@ -386,3 +386,12 @@ install (no file, or an empty one) still gets a whole file.
 
 `REACT_CHOICES` ("hits", "beat"), default "hits": what the picture reacts to (react.py). Junk
 falls back to the default. `--react` sets it; settings, "react to".
+
+## First start (2026-11-07)
+
+No settings file at all (`read_json` says MISSING): `load` sets `_first_run` and a theme from
+`first_theme()`, a random dark built-in one, never classic, never animated. The user: a new install
+should not open on classic. Dark only: 16 of the 66 built-ins are light, and a first look that
+floods a dark terminal with near-white is a bad one. The pick is made after the baseline, so it
+counts as a change and the first save keeps it. An unreadable file is not a first start: it keeps
+the defaults and says so, as before. The welcome panel (ui/welcome.py) runs on `_first_run`.
