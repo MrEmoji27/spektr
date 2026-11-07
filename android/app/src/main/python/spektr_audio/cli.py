@@ -564,6 +564,10 @@ def main() -> None:
         startup_notes=notes,
         last_crash=last[-1] if last else None,
     )
+    # Cell size and sixel, asked before Textual reads the keyboard (termcaps.py says why).
+    from . import termcaps
+
+    app.termcaps = termcaps.probe()
     atexit.register(config.save, app.settings, app._config_dir)
     app.run()
     if crash.written():

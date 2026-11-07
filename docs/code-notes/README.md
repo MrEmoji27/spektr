@@ -94,6 +94,7 @@ where the note sat when it was moved.
 | [`spektr_audio/audio/tempo.py`](spektr_audio/audio/tempo.md) | new |
 | [`spektr_audio/audio/hits.py`](spektr_audio/audio/hits.md) | new |
 | [`spektr_audio/react.py`](spektr_audio/react.md) | new |
+| [`spektr_audio/termcaps.py`](spektr_audio/termcaps.md) | new |
 | [`tools/acid_bench.py`](tools/acid_bench.md) | new |
 | [`spektr_audio/doctor.py`](spektr_audio/doctor.md) | new |
 | [`spektr_audio/ui/banner.py`](spektr_audio/ui/banner.md) | new |

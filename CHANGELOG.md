@@ -71,6 +71,11 @@ spektr's frames cost far more, and the doctor names the line and how to undo it.
 and the sweep waits for the first sound, past the moment the analyser catches up: two traces in a
 real terminal, every frame of the animation on time.
 
+**Round on any font.** spektr asks the terminal how big a cell is, in pixels, and Gonio, Gonio
+Beat, Needle and Swell draw round for that cell shape. Most fonts are near 2:1, where nothing
+changes; on a taller or squatter one the circles stop being ovals. It asks before it starts reading
+the keyboard, so the answer never arrives as a key press.
+
 **Desktop: c closes settings too.** The key that opens the panel closes it, as Esc and Enter do.
 
 **Every hit, on every mode.** The picture used to react to the beat. On dense, fast music, acid

@@ -551,6 +551,15 @@ class AudioVisualizer(Widget):
         self.settings.gate = v
         return v
 
+    def _cell_aspect(self) -> float:
+        """The terminal's cell height over width (the app's termcaps probe), 2.0 if unknown."""
+        try:
+            caps = getattr(self.app, "termcaps", None)
+        except Exception:  # noqa: BLE001 — a bare widget in tests has no app
+            caps = None
+        aspect = getattr(caps, "cell_aspect", 2.0)
+        return float(aspect) if 1.0 <= aspect <= 4.0 else 2.0
+
     def _energy(self) -> float:
         """The loudness for ``ctx.energy``: without the hits' lift when react is "hits"."""
         own = float(self._spring.x.mean())
@@ -922,6 +931,7 @@ class AudioVisualizer(Widget):
             onset_strength=self._reaction.onset_strength(frame, m),
             flux=self._reaction.flux(frame),
             hits=getattr(frame, "hits", None) if self.settings.react == "hits" else None,
+            cell_aspect=self._cell_aspect(),
             tempo_bpm=frame.tempo_bpm,
             beat_phase=frame.beat_phase,
             drums=frame.drums,
@@ -1111,6 +1121,7 @@ class AudioVisualizer(Widget):
             bars=self.settings.bands, onset_seq=self._reaction.onset_seq(frame, m), onsets=onsets,
             onset_strength=self._reaction.onset_strength(frame, m), flux=self._reaction.flux(frame), tempo_bpm=frame.tempo_bpm,
             hits=getattr(frame, "hits", None) if self.settings.react == "hits" else None,
+            cell_aspect=self._cell_aspect(),
             beat_phase=frame.beat_phase, drums=frame.drums,
             chroma=frame.chroma, bar_phase=frame.bar_phase, beat_in_bar=frame.beat_in_bar,
             bar_confidence=frame.bar_confidence, key=frame.key,

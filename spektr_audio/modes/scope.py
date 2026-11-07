@@ -342,9 +342,12 @@ def goniometer(ctx: Ctx):
 
         cx, cy = (dc - 1) / 2.0, (dr - 1) / 2.0
         env = ctx.hit_env()
-        r = min(cx, cy) * 0.95 * (1.0 + 0.15 * float(env[0]))
+        # Round on any cell shape: a dot is dot_aspect times as tall as wide, so vertical offsets
+        # shrink by it, and the radius fits both ways. At 2:1 cells (dot_aspect 1) as before.
+        da = ctx.dot_aspect
+        r = min(cx, cy * da) * 0.95 * (1.0 + 0.15 * float(env[0]))
         px = np.clip(np.rint(cx + x * r).astype(np.int32), 0, dc - 1)
-        py = np.clip(np.rint(cy - y * r).astype(np.int32), 0, dr - 1)
+        py = np.clip(np.rint(cy - y * (r / da)).astype(np.int32), 0, dr - 1)
         # Ink per second, not per frame: the decay above is dt-correct, so a fixed 0.6 a frame
         # gave the trail twice the ink at 120 fps and half when eco drops to 30. (The brightness
         # moved less than that, the trail saturates: see the code note.)

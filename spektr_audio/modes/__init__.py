@@ -64,6 +64,9 @@ class Ctx:
     #: (low, bass, mid, high, air), ``seq``, ``strength``, ``tone``, ``motion``, ``change_seq``.
     #: None in tests and previews that build a Ctx by hand.
     hits: object | None = None
+    #: A text cell's height over its width, as the terminal reports it (termcaps.py); 2.0 when it
+    #: does not say, which is what every mode was drawn for.
+    cell_aspect: float = 2.0
 
     @property
     def size(self) -> tuple[int, int]:
@@ -80,6 +83,12 @@ class Ctx:
     def drive(self) -> float:
         """0..1 how percussive the signal is right now."""
         return float(min(1.0, max(0.0, self.flux)))
+
+    @property
+    def dot_aspect(self) -> float:
+        """A braille dot's height over its width: 1.0 on 2:1 cells. Divide vertical offsets in dots
+        by it for shapes that must stay round (a circle of r dots across is r / dot_aspect tall)."""
+        return self.cell_aspect / 2.0
 
     @property
     def dot_rows(self) -> int:

@@ -52,7 +52,7 @@ def _put(codes, cidx, row: int, col: int, text: str, colour: int) -> None:
 
 
 def _arc(field, cy: float, cx: float, rad: float, a0: float, a1: float, ink: float,
-         dash: int = 0) -> None:
+         dash: int = 0, da: float = 1.0) -> None:
     """Ink the circle (or a part of it) of radius ``rad`` dots; ``dash`` > 0 leaves gaps."""
     dr, dc = field.shape
     n = max(8, int(abs(a1 - a0) * rad * 1.3))
@@ -60,7 +60,7 @@ def _arc(field, cy: float, cx: float, rad: float, a0: float, a1: float, ink: flo
     if dash:
         a = a[(np.arange(n) // dash) % 2 == 0]
     px = np.rint(cx + rad * np.cos(a)).astype(np.int32)
-    py = np.rint(cy + rad * np.sin(a)).astype(np.int32)
+    py = np.rint(cy + rad * np.sin(a) / da).astype(np.int32)     # da: a dot's height over width
     ok = (px >= 0) & (px < dc) & (py >= 0) & (py < dr)
     np.maximum.at(field, (py[ok], px[ok]), np.float32(ink))
 
@@ -112,7 +112,8 @@ def gonio_beat(ctx: Ctx):
         field *= 0.25                     # a new section: the old trail goes
 
     cx, cy = (dc - 1) / 2.0, (dr - 1) / 2.0
-    room = min(cx, cy)
+    da = ctx.dot_aspect           # round on any cell shape; 1.0 on 2:1 cells
+    room = min(cx, cy * da)
 
     # The trace: Gonio's, thrown out by the kick and the bass, inked brighter by every band.
     ch = ctx.stereo
@@ -129,7 +130,7 @@ def gonio_beat(ctx: Ctx):
         st["lean"] = 0.5 * math.atan2(2.0 * sxy, sxx - syy)
         r = room * SCOPE * (1.0 + PUNCH_LOW * float(env[LOW]) + PUNCH_BASS * float(env[BASS]))
         px = np.clip(np.rint(cx + x * r).astype(np.int32), 0, dc - 1)
-        py = np.clip(np.rint(cy - y * r).astype(np.int32), 0, dr - 1)
+        py = np.clip(np.rint(cy - y * (r / da)).astype(np.int32), 0, dr - 1)
         burn = 1.0 + 0.3 * float(env.sum())      # up to 2.5x with every band lit
         np.add.at(field, (py, px), INK * min(3.0, dt * 60.0) * burn)
         field[py, px] = np.minimum(field[py, px], 1.0)
@@ -160,7 +161,7 @@ def gonio_beat(ctx: Ctx):
         mask[::3, int(round(cx))] = True
         mask[int(round(cy)), ::3] = True
         yy, xx = np.mgrid[0:dr, 0:dc]
-        mask &= (yy - cy) ** 2 + (xx - cx) ** 2 <= (room * RIM) ** 2
+        mask &= ((yy - cy) * da) ** 2 + (xx - cx) ** 2 <= (room * RIM) ** 2
         g = np.where(mask, GRID, 0.0).astype(np.float32)
         st["grid"] = g
     layer = g.copy()
@@ -169,7 +170,7 @@ def gonio_beat(ctx: Ctx):
     tone = float(getattr(ctx.hits, "tone", 0.4) or 0.0) if ctx.hits is not None else 0.4
     flash = max(0.0, 1.0 - (t - st["flash"]) / FLASH_S)
     rim_ink = 0.10 + 0.25 * tone + 0.65 * flash
-    _arc(layer, cy, cx, room * RIM, 0.0, 2 * math.pi, rim_ink, dash=0 if flash > 0 else 2)
+    _arc(layer, cy, cx, room * RIM, 0.0, 2 * math.pi, rim_ink, dash=0 if flash > 0 else 2, da=da)
 
     keep = []
     inner = room * SCOPE * 0.55
@@ -182,22 +183,22 @@ def gonio_beat(ctx: Ctx):
                 continue
             rad = inner + (room * RIM - inner) * (1.0 - (1.0 - u) ** 2)
             ink = (1.0 - u) ** 1.5 * (0.6 + 0.4 * s)
-            _arc(layer, cy, cx, rad, 0.0, 2 * math.pi, ink)
+            _arc(layer, cy, cx, rad, 0.0, 2 * math.pi, ink, da=da)
             if rad > 1.5:
-                _arc(layer, cy, cx, rad - 1.0, 0.0, 2 * math.pi, ink * 0.6)
+                _arc(layer, cy, cx, rad - 1.0, 0.0, 2 * math.pi, ink * 0.6, da=da)
         elif kind == "dash":
             u = age / DASH_S
             if u >= 1.0:
                 continue
             rad = inner + (room * RIM - inner) * 0.5 * (1.0 - (1.0 - u) ** 2)
-            _arc(layer, cy, cx, rad, 0.0, 2 * math.pi, (1.0 - u) ** 1.5 * (0.35 + 0.3 * s), dash=4)
+            _arc(layer, cy, cx, rad, 0.0, 2 * math.pi, (1.0 - u) ** 1.5 * (0.35 + 0.3 * s), dash=4, da=da)
         elif kind == "arc":
             u = age / ARC_S
             if u >= 1.0:
                 continue
             rad = inner + (room * RIM - inner) * u
             half = 0.35 + 0.25 * s
-            _arc(layer, cy, cx, rad, ang - half, ang + half, (1.0 - u) * (0.5 + 0.5 * s))
+            _arc(layer, cy, cx, rad, ang - half, ang + half, (1.0 - u) * (0.5 + 0.5 * s), da=da)
         else:
             u = age / SPARK_S
             if u >= 1.0:
@@ -208,7 +209,7 @@ def gonio_beat(ctx: Ctx):
             for k, back in enumerate((0.0, 1.5, 3.0, 4.5)):
                 rad = head - back
                 sx = int(round(cx + rad * math.cos(ang)))
-                sy = int(round(cy + rad * math.sin(ang)))
+                sy = int(round(cy + rad * math.sin(ang) / da))
                 if 0 <= sy < dr and 0 <= sx < dc:
                     v = np.float32(ink * (1.0 - 0.22 * k))
                     layer[sy, sx] = max(layer[sy, sx], v)

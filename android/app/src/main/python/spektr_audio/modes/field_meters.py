@@ -93,7 +93,7 @@ def needle(ctx: Ctx):
     def geo():
         cx = (w - 1) / 2.0
         cy = h - 1.0
-        dx = (np.arange(w, dtype=np.float64) - cx) * 0.5
+        dx = (np.arange(w, dtype=np.float64) - cx) * (1.0 / ctx.cell_aspect)   # cells to heights
         dy = cy - np.arange(h, dtype=np.float64)
         dist = np.sqrt(dx[None, :] ** 2 + dy[:, None] ** 2)
         ang = np.arctan2(dy[:, None] + np.zeros_like(dx)[None, :], dx[None, :] + np.zeros_like(dy)[:, None])

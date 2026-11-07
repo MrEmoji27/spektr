@@ -28,9 +28,12 @@ _SWELL_RIPPLES = 6
 _SWELL_RIPPLE_LIFE = 2.6
 
 
-def _swell_state(w: int, fh: int) -> dict:
+def _swell_state(w: int, fh: int, cell_aspect: float = 2.0) -> dict:
     rng = np.random.default_rng(211)
-    xs = np.linspace(-_aspect(w, fh // 2), _aspect(w, fh // 2), w, dtype=np.float32)[None, :]
+    # The width in units of the height, so a ripple is round: 2:1 cells unless the terminal said
+    # otherwise (ctx.cell_aspect, termcaps.py).
+    span = _aspect(w, fh // 2) * (2.0 / cell_aspect)
+    xs = np.linspace(-span, span, w, dtype=np.float32)[None, :]
     ys = np.linspace(-1.0, 1.0, fh, dtype=np.float32)[:, None]
     return {
         "xs": np.broadcast_to(xs, (fh, w)).copy(),
@@ -59,7 +62,7 @@ def swell(ctx: Ctx):
         return empty(w, h)
 
     fh = h * 2
-    st = ctx.scratch("swell", lambda: _swell_state(w, fh))
+    st = ctx.scratch("swell", lambda: _swell_state(w, fh, ctx.cell_aspect))
     rng = st["rng"]
     t = ctx.t
 
