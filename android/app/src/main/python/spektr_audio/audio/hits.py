@@ -36,7 +36,8 @@ GROUPS = (
 NAMES = tuple(g[0] for g in GROUPS)
 N_MEL = 40
 WINDOW_S = 0.021      # the analysis window: short, so a sixteenth is sharp
-LAG = 2               # the rise is taken against this many hops back
+LAG_S = 0.0107        # the rise is taken against the frame this long ago (2 hops at 48 kHz)
+PEAK_S = 0.0054       # a peak is the highest within this either side (1 hop at 48 kHz)
 # ...against the loudest of each mel band and its two neighbours (SuperFlux): a pitch moving by
 # one band is not a rise, a new note is.
 HISTORY_S = 0.5       # each band's threshold comes from this much of its own past
@@ -119,8 +120,12 @@ class Hits:
         self._hist = np.zeros((n_hist, n_g))
         self._hi = 0
         self._filled = 0
-        self._past: list[np.ndarray] = []           # the last LAG+1 log-mel frames
-        self._recent = [np.zeros(n_g), np.zeros(n_g), np.zeros(n_g)]   # flux at t-2, t-1, t
+        # In seconds, not hops: a hop is 5.3 ms at 48 kHz but 2.7 at 96, where a two-hop lag and
+        # a one-hop peak window found a third more wiggles (precision 0.72 -> 0.61 on the bench).
+        self._lag = max(1, int(round(LAG_S * hop_rate)))
+        self._side = max(1, int(round(PEAK_S * hop_rate)))
+        self._past: list[np.ndarray] = []           # the last lag+1 log-mel frames
+        self._recent = [np.zeros(n_g) for _ in range(2 * self._side + 1)]   # flux, oldest first
         self._peak = np.full(n_g, 1e-6)
         self._peak_decay = 0.5 ** (1.0 / (PEAK_HOLD_S * hop_rate))
         self._decay = np.exp(-1.0 / (np.asarray(DECAY_S) * hop_rate))
@@ -164,13 +169,13 @@ class Hits:
         logm = np.log1p(mel * (1000.0 / max(self._level, 1e-12)))
 
         self._past.append(logm)
-        if len(self._past) > LAG + 1:
+        if len(self._past) > self._lag + 1:
             self._past.pop(0)
         r.env *= self._decay
         self._tone_and_change(logm, mel, now)
-        if len(self._past) <= LAG:
+        if len(self._past) <= self._lag:
             return
-        # SuperFlux: the rise over the loudest of each mel band and its neighbours, LAG hops back.
+        # SuperFlux: the rise over the loudest of each mel band and its neighbours, a lag back.
         old = self._past[0]
         ref = old.copy()
         np.maximum(ref[1:], old[:-1], out=ref[1:])
@@ -180,15 +185,20 @@ class Hits:
         flux = self._group @ rise
 
         recent = self._recent
-        recent[0], recent[1], recent[2] = recent[1], recent[2], flux
+        recent.pop(0)
+        recent.append(flux)
         np.maximum(flux, self._peak * self._peak_decay, out=self._peak)
 
         if self._filled >= 16:
-            mid = recent[1]
-            t_mid = now - self._dt
+            k = self._side
+            mid = recent[k]
+            t_mid = now - k * self._dt
             # A local peak, out of its refractory time, first; the threshold only for those.
-            maybe = (mid >= recent[0]) & (mid > recent[2]) & (mid > 1e-4) \
-                & (t_mid - self._t_band >= self._refractory)
+            maybe = (mid > 1e-4) & (t_mid - self._t_band >= self._refractory)
+            for j in range(k):
+                maybe &= mid >= recent[j]
+            for j in range(k + 1, 2 * k + 1):
+                maybe &= mid > recent[j]
             if maybe.any():
                 hist = self._hist[: self._filled]
                 n = hist.shape[0]

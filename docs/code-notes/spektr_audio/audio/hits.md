@@ -70,3 +70,11 @@ lowest mel band was compared with the highest.)
 the onset detector, and resets it on the gate's silence. Every frame carries a copy
 (`Frame.hits`, `Analyser._hits_now`), because the analyser thread keeps changing its own.
 `spektr_audio/react.py` takes it into the picture.
+
+
+## Rate-independent timing (2026-11-07, debug pass)
+
+`LAG_S` (10.7 ms) and `PEAK_S` (5.4 ms) replace a lag of 2 hops and a peak window of 1 hop. A hop
+is 5.3 ms at 48 kHz but 2.7 ms at 96, where precision fell to 0.61 (0.72 at 48). Now, on acid-7:
+22.05 kHz R 0.99 P 0.77, 44.1 R 0.99 P 0.75, 48 R 0.99 P 0.72 (unchanged), 96 R 0.99 P 0.71.
+Silence: no hits in a 3 s gap, normal at once after it.
