@@ -360,22 +360,21 @@ def lyrics(ctx: Ctx):
             _put(codes, cidx, max(first, anchor - 2), x0 + 2 * j, _DOT,
                  ctx.ramp(np.array([min(1.0, lit * gain)])))
 
+    # The song's name follows the lines (left, centre, right); "II paused" takes the far side.
+    tag = "II paused"
     if h >= _TRACK_ROW and track and native and LT.has_native(str(track)):
-        _overlay(ctx, 0, left, col_w - 12, LT.native_text(str(track)), 0.36, 0.36)
+        room = col_w - 12
+        x0 = left + 12 if align == "right" else left + 6 if align == "centre" else left
+        _overlay(ctx, 0, x0, room, LT.native_text(str(track)), 0.36, 0.36, 0, align)
     elif h >= _TRACK_ROW and track:
         head = LT.clip(safe_text(str(track), _latin(ctx)), col_w - 12)
-        _put(codes, cidx, 0, left, head, ctx.ramp(_fade(head, 0.20, 0.42)))
-        if playing is False:
-            tag = "II paused"
-            _put(codes, cidx, 0, left + col_w - len(tag), tag, ctx.ramp(np.full(len(tag), 0.55, dtype=np.float32)))
+        _put(codes, cidx, 0, _x(align, left, col_w, LT.width(head)), head, ctx.ramp(_fade(head, 0.20, 0.42)))
+    if h >= _TRACK_ROW and track and playing is False:
+        tx = left if align == "right" else left + col_w - len(tag)
+        _put(codes, cidx, 0, tx, tag, ctx.ramp(np.full(len(tag), 0.55, dtype=np.float32)))
+    # No note at the foot ("plain lyrics...", "timing estimated..."): the user found it noise
+    # (2026-11-07). The time and the bar stay.
     if h >= _TRACK_ROW:
-        note = ""
-        if not synced:
-            note = "plain lyrics, scrolled by the song's length" if duration else "plain lyrics, stepping"
-        elif not exact:
-            note = "timing estimated: [ and ] to adjust"
-        if note:
-            _put(codes, cidx, h - 2, left, note, ctx.ramp(_fade(note, 0.16, 0.30)))
         if duration and exact:
             done = int(round(col_w * min(1.0, max(0.0, position / duration))))
             colours = np.where(np.arange(col_w) < done, 0.55, 0.18).astype(np.float32)

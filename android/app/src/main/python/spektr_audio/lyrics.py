@@ -256,7 +256,14 @@ def _request(title: str, artist: str, timeout: float, duration: float = 0.0) -> 
     return (_from_payload(data) if data is not None else None), ok
 
 
-_BRACKETS = re.compile(r"\s*[\(\[][^\)\]]*[\)\]]")
+_BRACKETS = re.compile(r"\s*[\(\[<（［〈＜][^\)\]>）］〉＞]*[\)\]>）］〉＞]")
+#: A cut of the song named in its title (an anime's TV size, a radio edit): shorter than every
+#: full recording on lrclib, so the length check would turn them all away.
+_EDIT = re.compile(r"tv[\s._-]*(?:size|ver)|short[\s._-]*(?:ver|size|edit)|radio[\s._-]*edit|\bedit\b", re.I)
+#: A sped-up or slowed copy: the original's words, their times stretched by the speed.
+_SPEED = re.compile(r"sped[\s._-]*up|speed[\s._-]*up|slowed|nightcore|daycore", re.I)
+#: Two titles in one, "残酷な天使のテーゼ - The Cruel Angel's Thesis": tried apart when whole finds nothing.
+_TWO_TITLES = re.compile(r"\s+[-–—/]\s+")
 _TRAILER = re.compile(
     r"\s+[-\u2013\u2014]\s+(?:from|remaster|re-?master|version|mono|stereo|single|deluxe|radio|edit|live"
     r"|original|\d{4}).*$", re.I)
@@ -267,6 +274,14 @@ _ARTISTS = re.compile(r"\s*(?:,|&|;|/|\bfeat\.?|\bft\.?|\bx\b|\band\b|\bwith\b)\
 SAME_TITLE = 0.82
 
 SAME_LENGTH_S = 3.0
+
+#: A version of another length (a music video's intro, a live or radio cut): when no copy is within
+#: SAME_LENGTH_S, the closest one up to this far off is taken rather than nothing.
+NEAR_LENGTH_S = 30.0
+
+#: Where a song that ended with no words is noted (title, artist, length, date), on this machine
+#: only, so misses can be found and fixed later. None: not noted. Set by the app.
+MISS_LOG = None
 
 INSIDE_MIN = 4
 
@@ -372,12 +387,27 @@ def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None,
     """The best result that really is this song, or None.
 
     ``native``: the renderer can shape any script (Android, lyric script "native"), so a copy in
-    the song's own letters ranks above a romanised one, not below."""
+    the song's own letters ranks above a romanised one, not below. First only copies within
+    SAME_LENGTH_S of the player's length; when none is, the closest within NEAR_LENGTH_S."""
+    best = _pick(cands, title, artist, replacing, duration, native, SAME_LENGTH_S)
+    if (best is None or not best.synced) and duration > 0 and replacing is None:
+        # A timed copy a few seconds off beats untimed words of the exact length ("Fantasy",
+        # Meiko Nakahara: timed at 258 s, untimed at 263-265, the player 265).
+        near = _pick(cands, title, artist, None, duration, native, NEAR_LENGTH_S)
+        if near is not None and (best is None or near.synced):
+            best = near
+    return best
+
+
+def _pick(cands: list, title: str, artist: str, replacing: Lyrics | None, duration: float,
+          native: bool, slack: float) -> Lyrics | None:
+    """``_choose``'s pass with this much slack on the length."""
     best, best_rank = None, None
     for order, rec in enumerate(cands[:MAX_CANDIDATES]):
         if not _same_song(rec, title, artist, duration):
             continue
-        if _length(rec) > 0 and duration > 0 and not _same_length(rec, duration):
+        off = abs(_length(rec) - duration) if _length(rec) > 0 and duration > 0 else 0.0
+        if off > slack:
             continue      # the same name, another song: every catalogue below checks this too
         found = _from_payload(rec)
         if found is None:
@@ -389,7 +419,10 @@ def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None,
             if not (replacing.duration and found.duration
                     and abs(found.duration - replacing.duration) <= SAME_LENGTH_S):
                 continue
-        rank = (found.synced, fits, -order)
+        # Timed first, always: untimed words in the song's own script were tried over timed romaji
+        # (2026-11-07) and read as "plain lyrics" junk. Then the script wanted, then the length.
+        near = -round(off)
+        rank = (found.synced, fits, near, -order)
         if best_rank is None or rank > best_rank:
             best, best_rank = found, rank
     return best
@@ -765,8 +798,71 @@ def _ask_catalogues(title: str, artist: str, duration: float, timeout: float,
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _search_as(title: str, who: str, timeout: float) -> tuple[list, bool]:
+    """lrclib.net's search for the cleaned title with this one artist, or the title alone."""
+    query = " ".join(x for x in (clean_title(title), who) if x)
+    data, ok = _call(f"{LRCLIB_SEARCH}?{urlencode({'q': query})}", timeout)
+    return (data if isinstance(data, list) else []), ok
+
+
+def _drop_header(found: Lyrics | None, title: str, artist: str) -> Lyrics | None:
+    """Without a heading line at the top ("紅蓮華 (TV Version) - LiSA", "Besame Mucho - Luis
+    Miguel") or a credit: any source can carry one, not only the catalogues."""
+    if found is None or not found.lines:
+        return found
+    names = [k for k in (_key(clean_title(title)), *(_key(h) for h in _halves(title, False))) if k]
+    who = [w for w in _key(first_artist(artist)).split() if len(w) >= 3]
+    out, looked = [], 0
+    for when, text in found.lines:
+        if text.strip() and looked < 2:
+            looked += 1
+            key = _key(text)
+            named = any(n in key for n in names)
+            if _CREDIT.search(text) or _ROLE.match(text) or (named and (" - " in text or any(w in key for w in who))):
+                continue
+        out.append((when, text))
+    if len(out) == len(found.lines) or not out:
+        return found
+    return Lyrics(out, found.synced, found.duration, found.marks)
+
+
+def _stretched(found: Lyrics, length: float) -> Lyrics:
+    """A sped-up or slowed copy's words: the original's times scaled to the player's length."""
+    if not found.synced or length <= 0 or found.duration <= 0:
+        return found
+    k = length / found.duration
+    if not 0.5 < k < 1.6 or abs(k - 1.0) < 0.03:
+        return found
+    return Lyrics([(when * k, text) for when, text in found.lines], True, length, {})
+
+
+def _note_miss(title: str, artist: str, duration: float) -> None:
+    """A song that ended with no words, in MISS_LOG: on this machine only, never sent."""
+    if MISS_LOG is None:
+        return
+    try:
+        from pathlib import Path
+
+        path = Path(MISS_LOG)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M')}\t{title}\t{artist}\t{duration:.0f}\n")
+    except OSError:
+        pass
+
+
+def _halves(title: str, native: bool) -> list[str]:
+    """The two titles in a name like "Japanese - English", the song's own script first in native."""
+    parts = [p.strip() for p in _TWO_TITLES.split(clean_title(title), maxsplit=1)]
+    if len(parts) != 2 or min(len(p) for p in parts) < 2:
+        return []
+    if native:
+        parts.sort(key=lambda p: -lyrictext.own_script_share([p]))
+    return parts
+
+
 def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 0.0,
-          native: bool = False) -> Lyrics | None:
+          native: bool = False, _whole: bool = True) -> Lyrics | None:
     """The words for this song, or ``None``. Never raises, never blocks a frame.
 
     ``native``: look for the words in the song's own script, whatever it is, not romanised."""
@@ -777,6 +873,10 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     key = _session_key(artist, title) + ("|native" if native else "")
     if key in _SESSION_CACHE:
         return _SESSION_CACHE[key]
+    played = float(duration or 0.0)
+    speed = bool(_SPEED.search(title))
+    if _EDIT.search(title) or speed:
+        duration = 0.0          # a TV size, an edit, a sped-up copy: no recording is its length
     started = time.monotonic()
 
     def left() -> float:
@@ -786,24 +886,63 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     if found is not None and duration and found.duration and abs(found.duration - float(duration)) > SAME_LENGTH_S:
         found = None      # lrclib ignored the length (an old record without one): not trusted
     # Native: always look at every upload, to time the words by all of them (_retime).
-    if found is None or not _script_ok(found, native) or (native and found.synced):
+    if found is None or not found.synced or not _script_ok(found, native) or (native and found.synced):
         results, answered = _search(title, artist, max(1.0, left()))
-        better = _choose(results, title, artist, found, float(duration or 0.0), native)
-        if better is not None and (found is None or not _script_ok(found, native)):
-            found = better
+        better = _choose(results, title, artist, None if native else found, float(duration or 0.0), native)
+        if better is not None and (found is None or not _script_ok(found, native)
+                                   or (better.synced and not found.synced)):
+            if not native or _script_ok(better, True) or found is None:
+                found = better
         if native and found is not None:
             found = _retime(found, results, title, artist, float(duration or 0.0))
         worth_keeping = worth_keeping and answered
-    if not (found is not None and found.synced) and left() >= 1.0:
+    # Native and still romaji: the catalogues have songs in their own script, but they are only
+    # asked when the song's name is itself in one (README: they are asked only when lrclib has no
+    # timed words; an English song's title is not sent to them for this).
+    # Several artists: lrclib may file the song under any of them ("Pritam, Arijit Singh, ..."
+    # is filed under Arijit Singh). One more search each, only when there are others.
+    if found is None and _whole:
+        others = [p.strip() for p in _ARTISTS.split(artist or "") if p.strip()][1:3]
+        for who in others:
+            if left() < 1.0:
+                break
+            res, _answered = _search_as(title, who, max(1.0, left()))
+            found = _choose(res, title, artist, None, float(duration or 0.0), native)
+            if found is not None:
+                if native:
+                    found = _retime(found, res, title, artist, float(duration or 0.0))
+                break
+    # Two titles in one: each half on lrclib before the slower catalogues, which could spend the
+    # whole budget on a name no catalogue knows either (2026-11-07, The Cruel Angel's Thesis).
+    if _whole and (found is None or (native and not _script_ok(found, True))):
+        for part in _halves(title, native):
+            if left() < 1.0:
+                break
+            got = fetch(part, artist, max(1.0, left()), duration, native, _whole=False)
+            if got is not None and (found is None or _script_ok(got, native)):
+                found = got
+                if not native or _script_ok(got, True):
+                    break
+    wants_script = (native and not (found is not None and _script_ok(found, True))
+                    and lyrictext.own_script_share([title, artist]) > 0)
+    if (not (found is not None and found.synced) or wants_script) and left() >= 1.0:
         timed, answered = _ask_catalogues(title, artist, float(duration or 0.0), left(),
                                           started + FETCH_BUDGET_S)
-        if timed is not None:
+        if timed is not None and (not native or found is None or _script_ok(timed, True)
+                                  or not _script_ok(found, True) and not found.synced):
             found = timed
-        else:
+        elif timed is None:
             worth_keeping = worth_keeping and answered
-    if found is None and left() >= 1.0:
-        found, answered = _jiosaavn(title, artist, float(duration or 0.0), left())
+    if (found is None or (native and not _script_ok(found, True))) and left() >= 1.0:
+        plain, answered = _jiosaavn(title, artist, float(duration or 0.0), left())
+        if plain is not None and (found is None or _script_ok(plain, True)):
+            found = plain
         worth_keeping = worth_keeping and (answered or found is not None)
+    found = _drop_header(found, title, artist)
+    if speed and found is not None:
+        found = _stretched(found, played)
+    if found is None and worth_keeping and _whole:
+        _note_miss(title, artist, played)
     if worth_keeping:
         _SESSION_CACHE[key] = found
     return found

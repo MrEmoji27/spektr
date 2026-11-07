@@ -33,10 +33,12 @@ _RANKS = (0.34, 0.25, 0.17)
 _HISTORY_MAX = len(_RANKS)
 #: Over this long after a line ends, the lines above step down a rank in brightness.
 _SHIFT_S = 0.4
-#: The ramble on the title bar drifts through like a tip (ui/tips.py): cells a second, and the
-#: cells at each end of its lane over which it fades in and out.
-_TICK_SPEED = 8.0
-_TICK_EDGE = 4
+#: The ramble on the title bar: each fact slides in from _TICK_SLIDE cells right over _TICK_IN_S,
+#: holds _TICK_HOLD_BEATS beats, fades out over _TICK_OUT_S. Quick, and it stays at the right end.
+_TICK_SLIDE = 4
+_TICK_IN_S = 0.25
+_TICK_OUT_S = 0.25
+_TICK_HOLD_BEATS = 4
 _TICK_MIN = 12
 
 _STATUS = 0.35
@@ -123,25 +125,28 @@ def _clock(seconds) -> str:
 
 
 def _ticker(ctx: Ctx, st: dict, view, late: list, x0: int, x1: int) -> None:
-    """The title bar's ramble: one fact at a time drifts in from the right and out at the left,
-    fading at both ends of its lane, as the tips do. The fact is read when it starts its trip, so
-    a number in it holds still while it moves."""
+    """The title bar's ramble, at the right end where it always sat: each fact slides in a few
+    cells and fades in, holds ``_TICK_HOLD_BEATS`` beats, then fades out, and the next comes. The
+    fact is read when it comes in, so a number in it holds still."""
     lane = x1 - x0
     if lane < _TICK_MIN:
         return
-    if st.get("tick_text") is None or st["tick_pos"] > lane + LT.width(st["tick_text"]):
+    beat = 60.0 / ctx.tempo_bpm if ctx.tempo_bpm > 0 else 0.5
+    life = _TICK_IN_S + _TICK_HOLD_BEATS * beat + _TICK_OUT_S
+    st["tick_t"] = st.get("tick_t", life) + max(0.0, float(ctx.dt))
+    if st["tick_t"] >= life or st.get("tick_text") is None:
         facts = _facts(ctx, view)
         st["tick_i"] = (st.get("tick_i", -1) + 1) % len(facts)
-        st["tick_text"] = facts[st["tick_i"]]
-        st["tick_pos"] = 0.0
-    st["tick_pos"] += _TICK_SPEED * max(0.0, float(ctx.dt))
-    text = st["tick_text"]
-    start = x1 - int(st["tick_pos"])                      # where the text's first cell is now
-    for i, ch in enumerate(text):
-        x = start + i
-        if x0 <= x < x1:
-            fade = min(1.0, (x - x0 + 1) / _TICK_EDGE, (x1 - x) / _TICK_EDGE)
-            late.append((0, x, ch, np.array([_RAMBLE * fade])))
+        st["tick_text"] = LT.clip(facts[st["tick_i"]], lane)
+        st["tick_t"] = 0.0
+    t, text = st["tick_t"], st["tick_text"]
+    rise = min(1.0, t / _TICK_IN_S)
+    fall = min(1.0, max(0.0, (life - t) / _TICK_OUT_S))
+    slide = int(round((1.0 - rise) * _TICK_SLIDE))
+    x = x1 - LT.width(text) + slide
+    shown = text[: max(0, x1 - x)]
+    if shown:
+        late.append((0, x, shown, np.full(LT.width(shown), _RAMBLE * rise * fall)))
 
 
 def _text(y: int, text: str, level) -> tuple:
@@ -176,10 +181,12 @@ def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn:
     out = []
     for r, row in enumerate(rows):
         level = np.repeat(BL._sweep(sung[r], burn, calm), [LT.width(c) for c in row])
+        full = LT.width(row)
         if synced:
             row = row[: int((sung[r] > 0.0).sum())]
             level = level[: LT.width(row)]
-        out.append(("lyric", row, level))
+        # Centred by the whole row, not what is typed so far: typed text grows in place.
+        out.append(("lyric", row, level, full))
     return out
 
 

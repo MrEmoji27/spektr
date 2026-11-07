@@ -418,6 +418,10 @@ class Spektr(App):
         self._device = device
         self._allow_mic = allow_mic
         self._config_dir = config_dir
+        # Songs that ended with no words, noted next to the settings, on this machine only.
+        from pathlib import Path
+
+        lyrics.MISS_LOG = Path(config_dir or config.config_dir()) / "lyrics-misses.txt"
         self._glow_said: str | None = None     # the terminal's glow, read when settings open
         self.settings = (settings or config.load(config_dir)).clamp()
         self._overlay = None

@@ -285,3 +285,17 @@ player's own `playing` flag, read once a second (`LYRICS_POLL_SECONDS` in `ui/ap
   lookup's own deadline (`FETCH_BUDGET_S` from the start of `fetch`). A catalogue still out at the
   deadline counts as a network miss, so the miss is not remembered. The pool is shut down without
   waiting; a slow request finishes on its own thread. Live, a song nobody has: 6.9 s -> 3.5 s.
+
+## The finder, measured (2026-11-07)
+
+`tools/lyrics_bench.py`: 36 famous songs under the names players give them, each one's length taken
+from lrclib by its clean name, so a miss is the finder's fault. Fixes that took it to 36/36 timed:
+`_TWO_TITLES` / `_halves` (each half on lrclib before the slow catalogues), `_BRACKETS` with `<>`
+and full-width brackets, `_EDIT` (TV size, short, radio edit: no length check), `_SPEED` and
+`_stretched` (sped up, slowed: times scaled to the player's length), `NEAR_LENGTH_S` in `_choose`
+(the closest timed copy within 30 s when none is within 3; a timed one beats untimed words of the
+exact length), the other artists searched (`_search_as`), `_drop_header`. Native (`native=True`)
+prefers the song's own script among timed copies (`_script_ok`, `lyrictext.own_script_share`) and
+times them by the median of every upload (`_retime`). Timing always ranks first: untimed words in
+the song's own script over timed romaji were tried and read as junk. A miss is appended to
+`MISS_LOG` (set by the app: config dir on desktop, the app's files on Android), never sent.

@@ -232,7 +232,19 @@ def test_the_title_bar_rambles_on_about_spektr_bar_by_bar():
 def test_the_title_bar_drifts_and_has_no_admin_line():
     rows = [tty(frames=f)[0].split("\n")[0] for f in range(30, 900, 7)]
     assert not any("admin here" in r for r in rows)
-    assert len(set(rows)) > 20, "it moves frame to frame, as a tip drifts"
+    assert len({r.rstrip()[-12:] for r in rows}) >= 3, "it changes, fact by fact"
+    ends = {len(r.rstrip()) for r in rows if r.rstrip().endswith(("bpm", "fps", "0.7.0"))}
+    assert ends and max(ends) >= 99, "settled at the right end, where it always was"
+
+
+def test_typed_text_grows_in_place(monkeypatch):
+    monkeypatch.setenv("SPEKTR_TTY_FONT", "plain")
+    starts = []
+    for p in (0.3, 0.6, 0.999):
+        picture, _ = tty(index=4, progress=p)
+        row = next(r for r in picture.split("\n") if LINES[4][:6] in r)
+        starts.append(row.index(LINES[4][:6]))
+    assert len(set(starts)) == 1, starts
 
 
 def test_the_title_bar_tells_the_truth():

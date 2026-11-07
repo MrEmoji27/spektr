@@ -242,3 +242,52 @@ def test_native_prefers_kana_and_kanji_over_romaji():
     assert got.lines[0][1].startswith("まるで")
     assert LT.own_script_share(["marude kono"]) == 0.0
     assert LT.own_script_share(["まるで", "привет"]) == 1.0
+
+
+def test_native_never_trades_timing_for_script():
+    timed_romaji = {"trackName": "S", "artistName": "A", "duration": 200,
+                    "syncedLyrics": "[00:01.00]marude kono sekai\n[00:05.00]futari da"}
+    plain_kana = {"trackName": "S", "artistName": "A", "duration": 200,
+                  "plainLyrics": "まるでこの世界で\n二人だけみたいだね"}
+    timed_kana = {"trackName": "S", "artistName": "A", "duration": 200,
+                  "syncedLyrics": "[00:01.00]まるでこの世界で\n[00:05.00]二人だけ"}
+    got = lyrics._choose([timed_romaji, plain_kana], "S", "A", None, 200.0, native=True)
+    assert got.synced, "timed romaji over untimed kana"
+    got = lyrics._choose([timed_romaji, plain_kana, timed_kana], "S", "A", None, 200.0, native=True)
+    assert got.synced and got.lines[0][1].startswith("まるで"), "timed kana over both"
+
+
+def test_angle_brackets_and_full_width_brackets_are_cleaned():
+    assert lyrics.clean_title("残酷な天使のテーゼ<TV.Size Version>") == "残酷な天使のテーゼ"
+    assert lyrics.clean_title("曲名（Live）") == "曲名"
+
+
+def test_two_titles_in_one_are_tried_apart_own_script_first():
+    t = "残酷な天使のテーゼ<TV.Size Version> - The Cruel Angel's Thesis<TV.Size Version>"
+    assert lyrics._halves(t, True) == ["残酷な天使のテーゼ", "The Cruel Angel's Thesis"]
+    assert lyrics._halves("Just One Title", True) == []
+
+
+def test_a_tv_size_skips_the_length_check(monkeypatch):
+    seen = []
+    monkeypatch.setattr(lyrics, "_request", lambda t, a, timeout, duration=0.0: (seen.append(duration), (None, False))[1])
+    monkeypatch.setattr(lyrics, "_search", lambda *a, **k: ([], False))
+    monkeypatch.setattr(lyrics, "_ask_catalogues", lambda *a, **k: (None, False))
+    monkeypatch.setattr(lyrics, "_jiosaavn", lambda *a, **k: (None, False))
+    lyrics._SESSION_CACHE.clear()
+    lyrics.fetch("Song <TV Size>", "Singer", duration=89.0)
+    assert seen and seen[0] == 0.0
+
+
+def test_the_song_name_follows_the_alignment():
+    lines = ["hello there", "sing along now", "and again"]
+    col_w = min(100 - 6, lyric_mode._COL_MAX)
+    left = (100 - col_w) // 2
+    name = "Sushin Shyam - Adholokam"
+    at = {}
+    for align in ("left", "centre", "right"):
+        out = lyric_mode.lyrics(ctx_for(_view(lines=lines), w=100, h=30, lyric_align=align))
+        at[align] = text_of(out).split("\n")[0].index(name)
+    assert at["left"] == left
+    assert at["right"] == left + col_w - len(name)
+    assert at["centre"] == left + (col_w - len(name)) // 2

@@ -533,7 +533,7 @@ def test_the_progress_bar_and_the_time_show_only_with_an_exact_position():
     exact = text_of(run(view_at(1)))
     assert "\u25ac" in exact and "0:15 / 3:20" in exact
     guess = text_of(run(view_at(1, exact=False)))
-    assert "\u25ac" not in guess and "timing estimated" in guess
+    assert "\u25ac" not in guess and "timing estimated" not in guess   # no foot note since 2026-11-07
 
 
 def test_a_paused_player_says_so():
@@ -541,8 +541,8 @@ def test_a_paused_player_says_so():
     assert "II paused" not in text_of(run(view_at(1, playing=True)))
 
 
-def test_plain_lyrics_are_labelled_and_scroll_with_the_song():
-    assert "plain lyrics" in text_of(run(view_at(1, synced=False)))
+def test_plain_lyrics_are_not_labelled_and_scroll_with_the_song():
+    assert "plain lyrics" not in text_of(run(view_at(1, synced=False)))   # the user: noise
     a = row_with(run(view_at(1, synced=False)), "second")
     b = row_with(run(view_at(3, synced=False)), "fourth")
     assert a == b
