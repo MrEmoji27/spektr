@@ -674,3 +674,12 @@ glow makes Windows Terminal reload its settings and compile the shader, a stall;
 splash, it landed on the animation. It was not the cause of the 2026-11-06 lag (that was the
 splash's clock cap), but the wait is cheap and keeps the animation clear of it.
 
+
+## Cell size asked again after a resize (2026-11-07)
+
+`on_resize` (re)starts a `CELL_ASK_S` (0.3 s) timer; `_ask_cell_size` then writes `CSI 16 t`,
+only where the terminal answered at start (`termcaps.cell_px` known) and the driver is real. A
+zoom (ctrl+scroll, ctrl+=) changes the cell count, so it comes as a resize, and the pixel size of a
+cell changes with it: sixel images cut to the old size overflow or leave gaps. The answer comes in
+through Textual's input; the late-answer filter takes it out and sets `termcaps.cell_px`, which
+sixel and the round modes read every frame. Tests: `tests/test_cell_reask.py`.

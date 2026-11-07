@@ -45,3 +45,9 @@ POSIX `kill(pid, 0)` once a second) and then runs `cleanup(DIR, owner=PID)`. The
 `pid`; `owner` makes the watcher of an old spektr leave alone the glow of a newer one. A normal
 quit has already removed the marker: the watcher finds nothing and exits. Tests set
 `SPEKTR_NO_GLOW_WATCH` (conftest) so no test leaves a watcher behind.
+
+## The watcher, every run (2026-11-07)
+
+`start_watcher` (cli.py, before the app) starts the same hidden watcher whether the glow is on or
+not; `session_on` still calls `_watch_from`, which starts it once per run. `watch` now also calls
+`termguard.after` first, to give the terminal back after a hard death (termguard.md).

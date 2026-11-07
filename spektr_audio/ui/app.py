@@ -126,6 +126,10 @@ def _safe_filters(app: App) -> None:
         app._filters = [_Monochrome() if type(f) is Monochrome else f for f in filters]
 
 
+# After a resize, this long with no other one before the cell size is asked again (on_resize).
+CELL_ASK_S = 0.3
+
+
 class Spektr(App):
     CSS = """
     Screen { layers: base overlay banners; background: #000000; overflow: hidden hidden; }
@@ -476,6 +480,7 @@ class Spektr(App):
             "tips": self._set_tips,
             "lyrics_lookup": self._set_lyrics_lookup,
             "lyrics_script": self._set_lyrics_script,
+            "lyrics_align": self._set_lyrics_align,
             "lyric_line_backdrop": self._set_lyric_line_backdrop,
             "lyric_line_font": self._set_lyric_line_font,
             "fine_modes": self._set_fine_modes,
@@ -572,6 +577,31 @@ class Spektr(App):
         try:
             self.viz.note_textual_paint(renderable)
         except Exception:  # noqa: BLE001 — not mounted yet, or on the way out
+            pass
+
+    def on_resize(self, event) -> None:
+        """The cell count changed: maybe the font size did too (zoom, ctrl+scroll), and the cell size
+        in pixels was asked only at start (termcaps.py). Ask again once the resizing settles."""
+        timer = getattr(self, "_cell_ask_timer", None)
+        if timer is not None:
+            timer.stop()
+        self._cell_ask_timer = self.set_timer(CELL_ASK_S, self._ask_cell_size)
+
+    def _ask_cell_size(self) -> None:
+        """``CSI 16 t`` again. The answer comes in through Textual's input, where the late-answer
+        filter takes it out and sets ``termcaps.cell_px``; sixel and the round modes read that every
+        frame. Only where the terminal answered at start: one that did not would not now either."""
+        self._cell_ask_timer = None
+        caps = getattr(self, "termcaps", None)
+        driver = getattr(self, "_driver", None)
+        if getattr(caps, "cell_px", None) is None or driver is None:
+            return
+        if getattr(driver, "is_inline", False) or getattr(driver, "is_headless", False):
+            return
+        try:
+            driver.write("[16t")
+            driver.flush()
+        except Exception:  # noqa: BLE001
             pass
 
     def _ask_for_synchronized_output(self) -> None:
@@ -1736,6 +1766,15 @@ class Spektr(App):
                 "always come out in Latin letters, because they cannot be drawn yet.",
             ),
             Setting(
+                "lyrics_align",
+                "lyrics align",
+                config.LYRICS_ALIGNS,
+                lambda v: v,
+                self._set_lyrics_align,
+                "Where the Lyrics mode puts its lines: left (as it always has), centre or "
+                "right. The sweep still runs the way the words are read.",
+            ),
+            Setting(
                 "lyric_line_backdrop",
                 "lyric line backdrop",
                 config.NOW_LINE_BACKDROPS,
@@ -1861,6 +1900,7 @@ class Spektr(App):
             "lyric_line_backdrop": s.lyric_line_backdrop,
             "lyric_line_font": s.lyric_line_font,
             "lyrics_script": s.lyrics_script,
+            "lyrics_align": s.lyrics_align,
             "eco": s.eco,
             "barebones": s.barebones,
             "banner_style": s.banner_style,
@@ -1952,6 +1992,12 @@ class Spektr(App):
         """Native script, or Latin letters, for the words of the lyric modes."""
         if choice in config.LYRICS_SCRIPTS:
             self.settings.lyrics_script = choice
+            self._save_settings()
+
+    def _set_lyrics_align(self, choice: str) -> None:
+        """Left, centre or right: where the Lyrics mode puts its lines."""
+        if choice in config.LYRICS_ALIGNS:
+            self.settings.lyrics_align = choice
             self._save_settings()
 
     def _set_lyric_line_backdrop(self, choice: str) -> None:

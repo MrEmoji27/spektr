@@ -174,3 +174,9 @@ Every Lyric Line font: pixel, the built-in ones by key and name, plain; then the
 (`fonts.user_dir()`), the fonts found in it and every file skipped with its reason. Calls
 `fonts.load_user_fonts()` itself. See `fonts/__init__.md`, "Your own fonts".
 
+
+## `--reset-terminal` and the terminal guard (2026-11-07)
+
+Before `app.run()`: `termguard.save`, and when it saved, `glow.start_watcher`. `app.run()` sits in
+a `try` whose `finally` calls `termguard.done`. `--reset-terminal` writes the reset and sane console
+modes by hand (`termguard.reset_now`), before any other flag is looked at.

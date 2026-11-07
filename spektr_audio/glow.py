@@ -321,6 +321,11 @@ _ctrl_handler = None
 _watcher = None
 
 
+def start_watcher(config_dir: Path | None) -> None:
+    """The watcher for this spektr, glow or not: cli.py starts it before the app (termguard.py)."""
+    _watch_from(config_dir)
+
+
 def _watch_from(config_dir: Path | None) -> None:
     """Start the watcher for this spektr: once per run, never in tests (SPEKTR_NO_GLOW_WATCH)."""
     global _watcher
@@ -355,7 +360,8 @@ def _watch_from(config_dir: Path | None) -> None:
 
 
 def watch(pid: int, config_dir: Path | None) -> int:
-    """The watcher itself: wait for spektr ``pid`` to end, then take out its glow."""
+    """The watcher itself: wait for spektr ``pid`` to end, then give the terminal back if it died
+    hard (termguard.py) and take out its glow. Started every run, glow or not (``start_watcher``)."""
     if sys.platform == "win32":
         import ctypes
 
@@ -375,6 +381,9 @@ def watch(pid: int, config_dir: Path | None) -> int:
             except PermissionError:
                 pass
             time.sleep(1.0)
+    from . import termguard
+
+    termguard.after(int(pid), config_dir)     # a hard death leaves the terminal in app modes
     cleanup(config_dir, owner=int(pid))
     return 0
 

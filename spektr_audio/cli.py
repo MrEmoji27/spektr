@@ -65,6 +65,8 @@ look it up
   --glow               the glow shaders for Windows Terminal and Ghostty, and the
                        line that turns each one on
   --glow-off           take out a glow spektr left in the terminal (after a crash)
+  --reset-terminal     give the terminal back if spektr left it broken (no echo,
+                       mouse garbage, no cursor); spektr also does it by itself
   --doctor             what this system is and what works on it; --save writes a report
   --crash-report       print the newest crash report, to send to the developer
   --no-check           skip the terminal check spektr runs before it starts
@@ -87,7 +89,7 @@ _OPTIONS = {
     "--bands": True, "--fps": True, "--eco": True, "--shuffle": True,
     "--cells": True, "--background": True, "--device": True,
     "--devices": False, "--mic": False, "--diagnose": False, "--monitor": False,
-    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False, "--glow": False, "--glow-off": False, "--crash-report": False,
+    "--list-modes": False, "--list-themes": False, "--list-fonts": False, "--glyph-test": False, "--glow": False, "--glow-off": False, "--reset-terminal": False, "--crash-report": False,
     "--no-plugins": False, "--version": False, "-h": False, "--help": False,
     "--check-modes": False, "--doctor": False, "--save": False, "--no-check": False,
 }
@@ -417,6 +419,11 @@ def _startup_check(settings, argv) -> list[str]:
 def main() -> None:
     argv = sys.argv[1:]
 
+    if "--reset-terminal" in argv:
+        # A terminal left in app modes (spektr killed, or crashed natively): give it back.
+        from . import termguard
+
+        raise SystemExit(termguard.reset_now())
     if "--glow-watch" in argv:
         # Not for people: the process spektr starts to take its glow out when it ends (glow.py).
         from pathlib import Path
@@ -584,7 +591,15 @@ def main() -> None:
 
     app.termcaps = termcaps.probe()
     atexit.register(config.save, app.settings, app._config_dir)
-    app.run()
+    # The terminal as it was, so a hard death can be undone by the watcher (termguard.py).
+    from . import glow, termguard
+
+    if termguard.save(app._config_dir):
+        glow.start_watcher(app._config_dir)
+    try:
+        app.run()
+    finally:
+        termguard.done(app._config_dir)
     if crash.written():
         print(crash.told(crash.written()[-1]), file=sys.stderr)
 
