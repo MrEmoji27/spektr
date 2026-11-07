@@ -20,7 +20,7 @@ LINES = ("Lights go low along the harbour wall", "", "emoji 🎵 and 晴れ and 
 
 
 def test_the_lyric_modes_are_one_family():
-    assert set(FAMILY) == {"Lyrics", "Lyric Line", "Bootleg", "TTY"}
+    assert set(FAMILY) == {"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio"}
     assert {M.get(n).group for n in FAMILY} == {"lyric"}
     others = [m.name for m in M.MODES if m.group == "lyric" and m.name not in M.LYRIC_MODES]
     assert not others, "every mode in the lyric group needs the lookup"

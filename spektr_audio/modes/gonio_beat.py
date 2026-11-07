@@ -61,13 +61,13 @@ def _kicks(ctx: Ctx, st: dict) -> tuple[float, np.ndarray, bool]:
     return kick, env, changed
 
 
-@mode("Gonio Beat", group="stereo", after="Gonio",
-      blurb="Gonio on the beat: kicks punch the trace and ripple echoes of its shape outward")
-def gonio_beat(ctx: Ctx):
-    """Gonio's Lissajous of L against R, punched and echoed by the kick."""
+def trace(ctx: Ctx, key: str = "gonio_beat") -> tuple[np.ndarray, float]:
+    """The phosphor this frame, one value a dot, with its echoes; and this frame's kick (0 for none).
+
+    Lyric Gonio draws the same trace behind its words, under its own scratch ``key``."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
-    st = ctx.scratch("gonio_beat", lambda: {"field": np.zeros((dr, dc), dtype=np.float32),
-                                           "echoes": [], "glow": 0.0})
+    st = ctx.scratch(key, lambda: {"field": np.zeros((dr, dc), dtype=np.float32),
+                                   "echoes": [], "glow": 0.0})
     field = st["field"]
     if field.shape != (dr, dc):
         field = st["field"] = np.zeros((dr, dc), dtype=np.float32)
@@ -120,7 +120,14 @@ def gonio_beat(ctx: Ctx):
             ink = np.float32(ECHO_INK * (1.0 - u) ** 2 * (0.6 + 0.4 * min(1.0, s)))
             np.maximum.at(layer, (qy[ok], qx[ok]), ink)
         st["echoes"] = keep
+    return layer, kick
 
+
+@mode("Gonio Beat", group="stereo", after="Gonio",
+      blurb="Gonio on the beat: kicks punch the trace and ripple echoes of its shape outward")
+def gonio_beat(ctx: Ctx):
+    """Gonio's Lissajous of L against R, punched and echoed by the kick."""
+    layer, _kick = trace(ctx)
     codes = pack_braille(layer > LIT)
     cidx = ctx.ramp(np.sqrt(cell_max(layer)))
     return codes, cidx

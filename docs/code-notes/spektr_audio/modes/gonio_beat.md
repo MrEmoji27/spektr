@@ -35,3 +35,10 @@ On near-mono music (the user's acid track) the trace is a vertical line, as in G
 shows as the line punching longer and its echoes stretching past it. Wide stereo shows the echoes
 best. Checked 2026-11-07 frame by frame against Gonio, rendered to PNG. Desktop only
 (`DESKTOP_ONLY`).
+
+## `trace` (2026-11-08)
+
+The whole picture-making half lives in `trace(ctx, key)`: it returns the phosphor layer (one value a
+dot, echoes in) and this frame's kick. `gonio_beat` packs it to braille and colours it, as before;
+goldens did not move. Lyric Gonio calls `trace` under its own scratch key, so the two never share a
+phosphor.

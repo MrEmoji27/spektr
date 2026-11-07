@@ -51,6 +51,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Lyric Line', 'lyric', 'only the line being sung, as big as fits, swept as it is sung', False, 'lyric_line'),
     ('Bootleg', 'lyric', "a netrunner's terminal: the line cut out of a live log, the word being said on fire, the spectrum on the side", False, 'bootleg'),
     ('TTY', 'lyric', 'the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style', False, 'tty'),
+    ('Lyric Gonio', 'lyric', "the line being sung in big letters, Gonio Beat's trace and echoes behind it", False, 'lyric_gonio'),
     ('Spectro', 'fields', 'scrolling waterfall — frequency up, time across', False, 'field_spectral'),
     ('Plasma', 'fields', 'solid colour field, warped by the spectrum', False, 'field_spectral'),
     ('Plasma (o)', 'fields', 'the same field at eight samples a cell instead of two — needs Unicode 16 octants', True, 'field_spectral'),

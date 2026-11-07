@@ -57,6 +57,8 @@ SELF_ANIMATING = {
     "Matrix", "Spectro", "Plasma", "Gonio",
     # Gonio's phosphor, so its trail settles frame by frame on a steady input
     "Gonio Beat",
+    # Gonio Beat's phosphor behind the words, settling the same way
+    "Lyric Gonio",
     # scroll (ECG and its octant variant), standing-wave phase (Strings), ring
     # breathing and angular
     # spin (Arcs), travelling particles (Bubbles), curtain billow (Auroras),

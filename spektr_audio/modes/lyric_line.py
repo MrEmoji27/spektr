@@ -24,6 +24,7 @@ from .lyrics import (
     _say,
     _undrawable,
     safe_text,
+    stage_sheet,
     wrap,
 )
 
@@ -316,9 +317,21 @@ def _art(ctx, codes, cidx, rows, progress, synced, age, gain) -> None:
       blurb="only the line being sung, as big as fits, swept as it is sung")
 def lyric_line(ctx: Ctx):
     """One lyric line at a time: block letters if they fit, ordinary type if not."""
+    return draw_line(ctx)
+
+
+def draw_line(ctx: Ctx, boost: float = 0.0):
+    """Lyric Line's picture; ``boost`` lifts the words for a moment (Lyric Gonio's kick)."""
     w, h = ctx.w, ctx.h
     if w < _MIN_W or h < _MIN_H:
         return empty(w, h)
+
+    if getattr(ctx, "stage", None) is not None:
+        stage_sheet(ctx, "line")
+        codes, cidx = empty(w, h)
+        if ctx.backdrop == "spectrum":
+            _backdrop(ctx, codes, cidx)
+        return codes, cidx
 
     view = ctx.lyric
     state = str(getattr(view, "state", "off"))
@@ -344,7 +357,7 @@ def lyric_line(ctx: Ctx):
     st["age"] = float(st.get("age", 0.0)) + max(0.0, float(ctx.dt))
     age = _SETTLED_S if getattr(ctx, "bare", False) else st["age"]
 
-    gain = _gain(ctx) * (0.55 if playing is False else 1.0)
+    gain = (_gain(ctx) + boost) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)
     text = safe_text(lines[index], _latin(ctx)) if 0 <= index < len(lines) else ""
 
