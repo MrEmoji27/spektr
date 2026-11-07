@@ -126,6 +126,12 @@ Kaleidoscope, Dither and its storms, the hearts and Maelstrom draw exactly what 
 music without the hits' lift, and the hits are laid over the picture: the kick pumps its colours, the
 hats glitter a sprinkle of its brightest cells, a change in the arrangement lifts it a moment.
 
+**Every other family plays every hit too.** The scenes, the night skies, the lo-fi rooms, Swell,
+the wild storms and the JP modes keep their own motion and get the hits over the picture, each in
+its own measure: the stars twinkle on the hats, the storms pump hardest on the kick, the scenes stay
+calm. The JP modes keep playing the beat: their pads fire on the beat, not on every hit between.
+The lyric modes are left as they are, so the words stay readable.
+
 **Gonio Beat (desktop).** Gonio's phase scope, hit by every hit the new detector hears, each
 band its own way: a kick sends a shockwave to the rim and throws the trace out, a bass note a
 dashed ring that goes half as far, a mid (a 303's bite, a clap) an arc thrown where the sound sits,

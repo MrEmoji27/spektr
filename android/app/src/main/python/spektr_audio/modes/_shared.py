@@ -181,7 +181,19 @@ def hit_cols(ctx, n_cols: int) -> np.ndarray:
 
 #: Families whose reaction to the hits is laid over the finished picture (``hit_post``), so the
 #: modes' own code, and their 0.6 motion, stay as they were (the Chladni lesson, 2026-11-04).
-POST_GROUPS = frozenset({"fields"})
+#: (kick pump, hat glitter, how bright a cell must be to glitter) per family: stars twinkle (any
+#: star, they are sparse and dim), storms hit hard, scenes stay calm; on dense fields only the bright
+#: half glitters, or it reads as noise. Lyric modes are left out on purpose: words must stay readable.
+POST_MIX = {
+    "fields": (0.25, 0.05, 0.5),
+    "scenes": (0.20, 0.03, 0.5),
+    "cosmos": (0.15, 0.30, 0.0),
+    "lofi": (0.20, 0.05, 0.4),
+    "terrain": (0.20, 0.03, 0.5),
+    "wild": (0.30, 0.05, 0.5),
+    "jp": (0.25, 0.0, 1.0),      # beat-first: the kick only, nothing between the beats
+}
+POST_GROUPS = frozenset(POST_MIX)
 _BLANK = (32, 0x2800)
 
 
@@ -204,7 +216,8 @@ def hit_post(m, ctx, out):
     st["avg"] += (env - st["avg"]) * (1.0 - np.exp(-max(ctx.dt, 0.0) / 0.5))
     pop = np.clip(env - 0.6 * st["avg"], 0.0, 1.0)
     flash = max(0.0, 1.0 - (ctx.t - st["change"]) / 0.3) * 0.4
-    lift = 0.25 * float(pop[0]) + flash
+    pump, sprinkle, bright = POST_MIX[m.group]
+    lift = pump * float(pop[0]) + flash
     shine = float(max(pop[3], pop[4]))
     if lift <= 0.004 and shine <= 0.05:
         return out
@@ -215,6 +228,6 @@ def hit_post(m, ctx, out):
         # A sprinkle of the already bright cells, not any lit cell: on a field where everything
         # is lit, glitter anywhere reads as noise.
         top = RAMP_STEPS - 1
-        glitter = lit & (cidx >= top // 2) & (noise(codes.shape, ctx.frame + 977) < 0.05 * shine)
+        glitter = lit & (cidx >= int(top * bright)) & (noise(codes.shape, ctx.frame + 977) < sprinkle * shine)
         cidx[glitter] = top
     return (codes, cidx) + tuple(out[2:])

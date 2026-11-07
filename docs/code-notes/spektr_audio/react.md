@@ -50,3 +50,13 @@ the fast attack reaching true peaks), with frame-to-frame motion 0.056 to 0.059.
 - Measuring trap: a script that builds two widgets one after another must reset its patched
   clock first. The second widget's `_t0` was the first run's end, its `ctx.t` went negative, and
   every mode animated on `ctx.t` (Plasma) looked different for no reason but run order.
+
+
+## Beat-only families (2026-11-07)
+
+`BEAT_ONLY` ({"jp"}): their effects fire on the accents only, with react "hits" too. The JP modes
+play the beat (JP Sequencer's pad show on every beat), and big hits between the beats sank JP
+Sequencer's and JP Panel's "the beat shows" ratios under their floors (0.99 against 1.0, 2.3
+against 2.4). `onset_seq(frame, m)` and `onset_strength(frame, m)` take the mode; the widget and the
+Android bridge count the accents alone every frame (`_accent_onsets`, `_last_accent_only`) beside
+the full count, so switching between a JP mode and any other never hands over a burst.

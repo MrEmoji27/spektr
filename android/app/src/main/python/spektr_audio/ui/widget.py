@@ -40,7 +40,7 @@ from ..motion import (
 from ..palette import AUTO, RAMP_STEPS, Palette, all_themes, theme_from_textual
 from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
-from ..react import Plain, Reaction
+from ..react import Plain, Reaction, beat_only
 from ..render import SPACE, direct, make_strips
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
@@ -918,9 +918,9 @@ class AudioVisualizer(Widget):
             palette=self.palette,
             state=state,
             bars=self.settings.bands,
-            onset_seq=self._reaction.onset_seq(frame),
-            onsets=onsets,
-            onset_strength=self._reaction.onset_strength(frame),
+            onset_seq=self._reaction.onset_seq(frame, m),
+            onsets=getattr(self, "_accent_onsets", 0) if beat_only(m) else onsets,
+            onset_strength=self._reaction.onset_strength(frame, m),
             flux=self._reaction.flux(frame),
             hits=getattr(frame, "hits", None) if self.settings.react == "hits" else None,
             tempo_bpm=frame.tempo_bpm,
@@ -985,6 +985,11 @@ class AudioVisualizer(Widget):
         seq = self._reaction.onset_seq(frame)
         onsets = max(0, seq - self._last_onset_seq)
         self._last_onset_seq = seq
+        # The accents alone, counted every frame too, for the beat-only families (react.py): kept
+        # apart, so switching between a JP mode and any other never hands over a burst.
+        acc = frame.accent_seq
+        self._accent_onsets = max(0, acc - getattr(self, "_last_accent_only", acc))
+        self._last_accent_only = acc
 
         out = self._render_mode(self.mode_name, frame, w, h, onsets)
         if self._dissolve_from is not None:
@@ -1093,7 +1098,7 @@ class AudioVisualizer(Widget):
                 lyric = view(tick=0.0, silent=bool(frame.silent)) if view else None
             except Exception:  # noqa: BLE001 — a banner never takes anything down
                 lyric = None
-        seq = self._reaction.onset_seq(frame)
+        seq = self._reaction.onset_seq(frame, m)
         onsets = 1 if seq != self._mini_onset else 0
         self._mini_onset = seq
         ctx = Ctx(
@@ -1104,8 +1109,8 @@ class AudioVisualizer(Widget):
             stereo=frame.stereo, frame=self._frame, t=time.monotonic() - self._t0,
             dt=getattr(self, "_dt", 1.0 / self._fps), energy=self._energy(),
             silent=frame.silent, palette=self.palette, state=self._mini_states["state"],
-            bars=self.settings.bands, onset_seq=self._reaction.onset_seq(frame), onsets=onsets,
-            onset_strength=self._reaction.onset_strength(frame), flux=self._reaction.flux(frame), tempo_bpm=frame.tempo_bpm,
+            bars=self.settings.bands, onset_seq=self._reaction.onset_seq(frame, m), onsets=onsets,
+            onset_strength=self._reaction.onset_strength(frame, m), flux=self._reaction.flux(frame), tempo_bpm=frame.tempo_bpm,
             hits=getattr(frame, "hits", None) if self.settings.react == "hits" else None,
             beat_phase=frame.beat_phase, drums=frame.drums,
             chroma=frame.chroma, bar_phase=frame.bar_phase, beat_in_bar=frame.beat_in_bar,

@@ -28,6 +28,16 @@ LIFT_AVG_S = 0.5        # a band lifts by how far its light stands over its own 
 LIFT_KEEP = 0.6         # ...of which this share is taken off: pops stay, a steady floor does not
 
 
+#: Families whose effects fire on the accents only, with react "hits" too: the JP modes are built to
+#: play the beat (a pad show on every beat), and big hits between the beats blurred it (their
+#: "the beat shows" tests fell under their floor).
+BEAT_ONLY = frozenset({"jp"})
+
+
+def beat_only(m) -> bool:
+    return getattr(m, "group", None) in BEAT_ONLY
+
+
 class Reaction:
     """One per picture. ``step`` once a tick, before the springs; the Ctx reads ``onset_seq``,
     ``onset_strength`` and ``flux`` of the frame it draws.
@@ -51,10 +61,12 @@ class Reaction:
         self._t_last = None
         self._map: tuple = (np.zeros(0, dtype=np.int64), np.zeros(0))
 
-    def onset_seq(self, frame) -> int:
-        return frame.accent_seq + self.extra
+    def onset_seq(self, frame, m=None) -> int:
+        return frame.accent_seq if beat_only(m) else frame.accent_seq + self.extra
 
-    def onset_strength(self, frame) -> float:
+    def onset_strength(self, frame, m=None) -> float:
+        if beat_only(m):
+            return frame.accent_strength
         return self._hit_strength if self._hit_newer else frame.accent_strength
 
     def flux(self, frame) -> float:

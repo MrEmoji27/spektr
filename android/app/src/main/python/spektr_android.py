@@ -140,7 +140,7 @@ from spektr_audio.motion import (
     spread,
 )
 from spektr_audio.palette import BUILTIN, Palette
-from spektr_audio.react import Plain, Reaction
+from spektr_audio.react import Plain, Reaction, beat_only
 
 WIRE_VERSION = 3
 
@@ -793,6 +793,13 @@ class Engine:
         seq = self._reaction.onset_seq(f)
         accents = max(0, seq - self._last_accent_seq)
         self._last_accent_seq = seq
+        # The accents alone for the beat-only families (react.py), counted apart so a switch
+        # between a JP mode and any other never hands over a burst.
+        acc = f.accent_seq
+        accent_only = max(0, acc - getattr(self, "_last_accent_only", acc))
+        self._last_accent_only = acc
+        if beat_only(mode):
+            accents = accent_only
 
         own = float(self._spring.x.mean())
         energy = self._plain.energy(own) if self.react_hits else own
@@ -829,8 +836,8 @@ class Engine:
             energy=energy, silent=f.silent,
             palette=self._palette, state=self._state,
             bars=self._bars_wanted,
-            onset_seq=self._reaction.onset_seq(f), onsets=accents,
-            onset_strength=self._reaction.onset_strength(f),
+            onset_seq=self._reaction.onset_seq(f, mode), onsets=accents,
+            onset_strength=self._reaction.onset_strength(f, mode),
             flux=self._reaction.flux(f), tempo_bpm=f.tempo_bpm, beat_phase=f.beat_phase,
             hits=getattr(f, "hits", None) if self.react_hits else None,
             drums=f.drums, chroma=f.chroma,

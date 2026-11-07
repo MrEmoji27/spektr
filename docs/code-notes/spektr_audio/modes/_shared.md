@@ -166,3 +166,9 @@ pop (light over 0.6 x its own last half second) lifts the colours by 0.25 (`hit_
 hats turn up to 5% of the already-bright lit cells to the top colour, a change lifts by 0.4 for
 0.3 s. Works on copies: some modes hand back arrays they keep. `hit_cols`: a left-to-right
 spectrum's per-column hit light. `hit_lift`: the colour lift every family uses.
+
+
+`POST_MIX` (2026-11-07, later): every family but spectrum, stereo, scope, particles (reworked in
+their own code) and lyric (words must stay readable) reacts through `hit_post`, each with its own
+(kick pump, hat glitter, glitter brightness floor): cosmos twinkles any star (0.30, floor 0), wild
+pumps hardest (0.30), JP takes the kick only (no glitter: nothing between the beats).
