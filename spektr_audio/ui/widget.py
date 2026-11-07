@@ -73,7 +73,11 @@ class AudioVisualizer(Widget):
     }
     """
 
-    mode_name: reactive[str] = reactive("Bars")
+    # A plain value, not a repainting reactive: the picture is painted every
+    # tick either way (directly or through Textual), so Textual's automatic
+    # repaint on change would only add a full single-detail frame over the
+    # direct (double-detail) one on every switch.
+    mode_name: reactive[str] = reactive("Bars", repaint=False)
 
     def __init__(
         self,
@@ -313,7 +317,7 @@ class AudioVisualizer(Widget):
     def redraw(self) -> None:
         """Throw away the cached frame and build the next one from scratch."""
         self._invalidate()
-        self.refresh()
+        self._refresh_unless_direct()
 
     def set_mode(
         self,
@@ -345,7 +349,7 @@ class AudioVisualizer(Widget):
         if remember:
             self._preview_mode = None
             self.settings.mode = name
-        self.refresh()
+        self._refresh_unless_direct()
 
     def _morph_span(self) -> float:
         """How long the morph that is running lasts."""
@@ -472,7 +476,7 @@ class AudioVisualizer(Widget):
         if self._preview is None:
             self._dress_chrome()
         self._invalidate()
-        self.refresh()
+        self._refresh_unless_direct()
         return self.palette.note
 
     def _paint_background(self) -> None:
@@ -515,7 +519,7 @@ class AudioVisualizer(Widget):
         self.palette.set(theme)
         self._paint_background()
         self._invalidate()
-        self.refresh()
+        self._refresh_unless_direct()
 
     def preview_theme(self, name: str) -> str:
         if self._preview is None:
@@ -601,7 +605,7 @@ class AudioVisualizer(Widget):
             for blend in (self._band_blend, self._stereo_l_blend, self._stereo_r_blend):
                 blend.value = None
             self._strips = None
-            self.refresh()
+            self._refresh_unless_direct()
         return name
 
     def set_morph(self, name: str) -> str:
@@ -617,7 +621,7 @@ class AudioVisualizer(Widget):
         self.settings.transparent_background = on
         self.palette.set_transparent(on)
         self._invalidate()
-        self.refresh()
+        self._refresh_unless_direct()
         return on
 
     def restart_capture(self) -> None:
@@ -650,7 +654,7 @@ class AudioVisualizer(Widget):
         self._mode_state.clear()
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
-        self.refresh()
+        self._refresh_unless_direct()
         return self.settings.bands
 
     def unlimited_info(self) -> tuple[int, int | None]:
@@ -1454,6 +1458,24 @@ class AudioVisualizer(Widget):
             self._screen.forget_spans(spans)
         else:
             self._screen.forget()
+
+    def _refresh_unless_direct(self) -> None:
+        """Ask Textual to repaint, unless the direct writer already owns the screen.
+
+        A mode/theme change while writing directly must not also repaint
+        through Textual: the compositor would draw the picture at single
+        detail over the direct (double-detail sixel) one for a frame, then
+        the direct full repaint overwrites it. Invalidating alone is enough
+        then (the next direct frame is full); when Textual owns the screen
+        (a panel is up, the splash covers, banners are moving, background is
+        transparent) the refresh still goes out.
+        """
+        try:
+            if self._painting_directly():
+                return
+        except Exception:  # noqa: BLE001 — no app (a bare widget): refresh as before
+            pass
+        self.refresh()
 
     def _invalidate(self) -> None:
         """Both painters' caches: the strips Textual holds, and our cells."""
