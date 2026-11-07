@@ -78,3 +78,13 @@ font (`alligator2`) all key on it. `LYRIC_MODES` still says which modes need the
   on `id(lines)`. The app built a new tuple every frame, so those caches never hit and the whole
   song was rescanned 60 times a second. The app side is fixed too: `Spektr._lyric_rows` builds the
   words, times and pairs once per song and length.
+
+## Native overlay, align, no foot note (2026-11-07)
+
+`ctx.overlay` (a list, from the Android bridge when lyric script is "native"): a line with
+`LT.has_native` is not drawn into the grid; `_overlay` appends `(row, col, cells, text, lo, hi,
+sung, align)` and the app shapes it (LyricOverlay.kt): low colour whole, high colour clipped at
+`sung` clusters, from the right in a right-to-left script. Nothing is refused in native.
+`ctx.lyric_align` (`_align`, `_x`): left (as always), centre, right, for the lines, the dots and the
+song's name; "II paused" takes the far side. The foot note ("plain lyrics...", "timing
+estimated...") is gone: the user found it noise. The time and the bar stay.

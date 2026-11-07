@@ -31,9 +31,15 @@ for.</sub></td>
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
 dialog first. The mode picker offers 75 of the engine's 92 modes, and the theme
-picker contains all 55 themes. The twelve `(o)` mode variants are not offered:
+picker contains all 75 themes, and your own: "+ new theme" opens an editor (a chip and three
+sliders a colour, the picture following, a warning when yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
 Tetris Wide, Band, JP Stack and JP LED Wall stay on the desktop.
+
+Lyrics can come in the song's own script (settings, lyrics script: native): Japanese, Arabic,
+Thai, Malayalam and the rest, drawn by Android's own text engine over the grid, right to left
+where the language is. Settings also hold lyrics align (left, centre, right) and lyrics timing
+(50 ms a press, for a Bluetooth headset's delay).
 
 Modes and themes open in a panel on the right, grouped by family. Picking one
 keeps the panel open, so you judge it live behind the panel. It closes on the

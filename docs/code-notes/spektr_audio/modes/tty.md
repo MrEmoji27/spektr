@@ -81,3 +81,13 @@ Tests: `tests/test_tty.py`.
 line is drawn in it; otherwise Standard. The user asked to test a few fonts; this lets them do it
 without a code change or a setting. Shortlist given: Bootleg `ansi-compact`, `future-smooth`,
 `rubifont`, `cybermedium`, `elite`; TTY `smslant`, `standard`, `mini`, `smshadow`, `rectangles`.
+
+## The cursor types the line (2026-11-07)
+
+The user: a finished line was drawn twice, once big and once typed into the history. Now `_block`
+shows a letter once its singing starts (`sung > 0`), so the cursor types the line as it is sung,
+placed by the whole line's width so it grows in place; plain lyrics come in whole. `_history`: the
+finished line moves up whole, no retyping, no timeout; at most `_HISTORY_MAX` (3) above the current,
+each a rank dimmer, the newest settling from HOT over `_SHIFT_S`. The cursor is solid while typing.
+`_ticker`: the title bar's facts at the right end, each sliding in `_TICK_SLIDE` cells, holding
+`_TICK_HOLD_BEATS` beats, fading out ("zemo is admin here" gone).

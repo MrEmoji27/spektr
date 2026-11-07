@@ -298,6 +298,16 @@ If the words never move, check the note at the bottom. Browsers and some
 players report no position at all; the media player that ships with your
 system, Spotify and most desktop players do.
 
+**A famous song has no lyrics.** spektr writes each song that ended with none into
+`lyrics-misses.txt` (next to the settings on a computer, in the app's own files on Android; it
+never leaves the machine). Send that file, or the names in it: each one is a case to fix. To see
+how the finder does on known songs, run `python tools/lyrics_bench.py` (add `--native` for the
+song's own script).
+
+**Lyrics in the song's own script (Android).** Settings, lyrics script: native. If a song stays in
+Latin letters, nobody has uploaded its words in its own script; spektr keeps timed words over
+untimed ones, whatever the script.
+
 **Lyric Line ignores the font I picked.** It did not ignore it; the line did not fit.
 Lyric Line never cuts a font in half. If the line is too wide or too tall for the
 font in this window, it draws the line in the pixel letters instead, and in plain

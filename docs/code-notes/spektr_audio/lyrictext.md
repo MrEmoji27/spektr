@@ -80,3 +80,13 @@ string skips the per-character width check in `width`, `layout` and `clip` (no A
 character is wide), and `put` runs its per-cell pair check only when the line holds a wide
 character. `layout` hands back a read-only array, because the cache shares it. Same cells,
 same colours: the goldens did not move. Lyrics went from about 1.2 to 0.6 ms a frame at 140x40.
+
+## Native script (2026-11-07)
+
+For a renderer that shapes text itself (Android, lyric script "native"). `has_native`: letters the
+grid cannot draw (Indian scripts and every OTHER script but Hebrew, `_NOT_NATIVE`, the user said no).
+`native_text`: NFC, joiners kept. `clusters`: a base, its marks and joiners, and a letter a virama
+ties on; Android's `LyricOverlay.clusterEnd` cuts by the same rule, so the sweep's cluster count
+lands on the same letter. A ZWNJ does not pull the next letter in (Persian). `native_width`
+(`NATIVE_CELLS` 1.6 a cluster, an estimate the renderer corrects), `native_wrap`, `native_progress`.
+`own_script_share`: letters not Latin, for the lookup's "the song's own script" (kana count).

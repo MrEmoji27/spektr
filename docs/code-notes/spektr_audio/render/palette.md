@@ -558,3 +558,11 @@ low, mid, high are each palette's green, yellow (or orange) and red; accent its 
 Rose Pine Dawn). Solarized's body text base00 is under 4.5:1 on base3, so fg is base01
 (4.98:1). All twelve pass `theme_visibility_problems`; the chrome theme marks them light
 (`dark=False`) because their background luminance is over 0.4.
+
+## Eight more colours (2026-11-07)
+
+lemon, peach, coral, magenta, lavender, olive, mocha, pearl: 75 themes. Fourteen were first
+picked by an OKLab distance; the user saw crimson ~ ruby, and with true black on (which blackens
+the dark end) more pairs met. Each was then set beside its nearest theme as a swatch, plain and
+blackened, and six cut: crimson ~ ruby, azure ~ ice, cobalt ~ sapphire, gold ~ citrine, orchid ~
+magenta, teal ~ deep-sea. Judge colours by eye under true black, not by a number.
