@@ -9,7 +9,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import __version__
+from . import __version__, termcaps
 
 OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"
 MARK = {OK: "[ok]", WARN: "[!!]", BAD: "[xx]", INFO: "[--]"}
@@ -19,7 +19,7 @@ SECTION = {"terminal": "terminal", "output encoding": "output-encoding",
            "code page": "code-page", "escape codes": "escape-codes", "font": "font",
            "colour": "colour", "locale": "locale", "size": "size",
            "output is a terminal": "output-is-a-terminal", "listens to": "listens-to",
-           "now playing": "now-playing"}
+           "now playing": "now-playing", "multiplexer": "multiplexer"}
 PSEUDO_HOST = "PseudoConsoleWindow"
 GOOD_FONTS =("cascadia", "jetbrains", "fira", "hack", "iosevka", "dejavu", "noto", "nerd")
 
@@ -155,6 +155,7 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
                   "Terminal (free, Microsoft Store) and run spektr there.")
     add(Check("terminal", "terminal", term, status, advice))
     add(Check("terminal", "shell", shell_name(env, system)))
+    add(_multiplexer(env))
     size = shutil.get_terminal_size((0, 0))
     small = size.columns and (size.columns < 60 or size.lines < 16)
     add(Check("terminal", "size", f"{size.columns} x {size.lines}" if size.columns else "unknown",
@@ -262,6 +263,28 @@ _WT_SLOW = (
     (("experimental.useAtlasEngine",), lambda v: v is False,
      "uses the old text renderer"),
 )
+
+
+def _multiplexer(env: dict) -> Check:
+    """The terminal multiplexer spektr is running inside, and what it means for pixels.
+
+    Inside GNU screen and zellij, sixel does not reach the real terminal, even
+    when DA1 still says sixel, so pixels are off there. tmux answers DA1 for
+    itself, so its answer is trusted: pixels are on in tmux only if tmux says
+    so, and only in a tmux built with sixel (3.4+).
+    """
+    mux = termcaps.multiplexer(env)
+    if mux is None:
+        return Check("terminal", "multiplexer", "none", INFO)
+    if mux == "tmux":
+        return Check("terminal", "multiplexer", "tmux", INFO,
+                     "Pixels (sixel) need tmux built with sixel (3.4+), and are on only "
+                     "if tmux says so in its DA1 answer. If pixels look wrong, check "
+                     "that tmux is 3.4 or newer.")
+    return Check("terminal", "multiplexer", mux, WARN,
+                 f"Pixels are off inside {mux}: sixel does not reach the real terminal "
+                 f"through {mux}, even when DA1 still says sixel, so the dot modes stay "
+                 f"text. Fix: run spektr directly in your terminal, not inside {mux}.")
 
 
 def _wt_renderer(env: dict, system: str, term: str) -> Check | None:

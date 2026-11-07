@@ -5,7 +5,7 @@ import asyncio
 import shutil
 
 import pytest
-from test_lyric_line import BOXES, drawn_in, text_of
+from test_lyric_line import drawn_in, text_of
 
 from spektr_audio import config, fonts
 

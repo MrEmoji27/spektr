@@ -91,6 +91,18 @@ bindings. Both answers are swallowed for the whole run now; a late cell-size ans
 updates the cell size. If a key still looks like a terminal answer, note the exact characters
 you see and report them with the terminal's name.
 
+## Multiplexer
+
+**What it is.** A program that keeps terminal sessions alive inside your terminal: GNU screen,
+tmux or zellij. `spektr --doctor` prints a **multiplexer** line: none, tmux, screen or zellij.
+
+**What you see.** Inside screen or zellij the dot modes stay text even though the terminal draws
+sixel: sixel does not reach the real terminal through them, even when DA1 still says sixel.
+Inside tmux, pixels need a tmux built with sixel (3.4+); they are on only if tmux says so.
+
+**Fix.** Run spektr directly in your terminal, not inside screen or zellij, for pixels. Inside
+tmux, upgrade to 3.4 or newer if pixels stay text.
+
 ## Output encoding
 
 **What it is.** How Python turns the characters spektr draws into bytes for the

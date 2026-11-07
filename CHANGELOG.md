@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Terminal multiplexers, and pixels off where they cannot work.** `spektr --doctor` now names a
+terminal multiplexer it sees in the environment: none, tmux, screen or zellij. Inside screen and
+zellij pixels (sixel) are off, because sixel does not reach the real terminal through them even
+when DA1 still says sixel. tmux answers DA1 for itself, so its answer is trusted: pixels need a
+tmux built with sixel (3.4+) and are on only if tmux says so.
+
 **Late terminal answers are not key presses any more.** spektr asks the terminal how big a cell is
 and whether it draws sixel, then stops listening after 0.25 s. An answer that arrived later, over
 SSH or on a slow first start, used to reach Textual and come out as keys like `[`, `6`, `;`, `t`,

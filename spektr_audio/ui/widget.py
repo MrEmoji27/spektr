@@ -10,7 +10,7 @@ from textual.reactive import reactive
 from textual.strip import Strip
 from textual.widget import Widget
 
-from .. import crash, dissolve
+from .. import crash, dissolve, termcaps
 from .. import display as display_probe
 from .. import modes as mode_registry
 from ..analysis import ANALYSES_PER_SEC, N_BANDS, Analyser
@@ -1285,8 +1285,14 @@ class AudioVisualizer(Widget):
         app._driver.flush()
 
     def _sixel_wanted(self) -> bool:
-        """Pixels asked for, and the terminal said it draws sixel and how big a cell is."""
+        """Pixels asked for, and the terminal said it draws sixel and how big a cell is.
+
+        False inside screen or zellij, where sixel does not reach the real terminal
+        even when DA1 still says sixel. tmux answers DA1 for itself, so there the
+        terminal's own answer is trusted."""
         if self.settings.pixels != "sixel":
+            return False
+        if termcaps.multiplexer() in ("screen", "zellij"):
             return False
         caps = getattr(self.app, "termcaps", None)
         return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
