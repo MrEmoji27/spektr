@@ -1175,10 +1175,19 @@ All bit-identical to before (goldens unchanged).
 
 `hit_cols` (`_shared`) gives a left-to-right spectrum each column's hit light, softened over a
 sixteenth of the width. Scatter: sparkle density x (1 + 0.9 x it). Flame: the level + 0.22 x it,
-so the flames in a hit's band leap. Dune: each fresh hit adds 0.05 x (0.5 + strength) to its band's
-piles, so busy bands pile up and slide. Pulse: the blob x (1 + 0.15 x kick), its halo x (1 + 1.2 x
+so the flames in a hit's band leap. Dune: no hit sand (see below). Pulse: the blob x (1 + 0.15 x kick), its halo x (1 + 1.2 x
 snare/hat). Arcs: a hit pushes its band's ring by 0.25 x its light. Bubbles: a kick blows 2-5
 new bubbles, a snare or hat pops the two highest early. Radial: the span x (1 + 0.15 x kick).
 Sonar: a kick lengthens the echoes' fade by up to 0.6 s. Orbit: a bassline whirls the orbits
 (+1.5 x its light on the precession). Fireworks and Murmuration launch and scatter on
 `ctx.onsets`, which now carries the big hits. All add zero without hits: the goldens stand.
+
+## Dune stays incremental (2026-11-07)
+
+Dune is the one mode whose picture is a running sum: sand rains in by each band's level squared,
+a pile only grows, and only crossing 1.0 brings it down to 0.55, spilling into its neighbours. The
+hits rework added 0.05 x (0.5 + strength) of sand per fresh hit. Measured on the acid track through
+the Android engine, 30 s: with it, 23.7 collapses a second and every pile full within 5 s, so it read
+as a meter bouncing like Ladder; without it (hits still lifting the bands), 0 collapses and the mean
+height climbing 0.14 -> 0.29 over the 30 s. Taken out. A wind that eroded the piles was tried the
+same day and rejected: the user wants Dune to only grow.

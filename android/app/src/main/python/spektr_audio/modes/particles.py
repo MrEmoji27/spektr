@@ -818,6 +818,10 @@ def fireworks(ctx: Ctx):
     return codes, cidx
 
 
+#: Sand a band at full level drops onto its pile per second: slow, so the dunes build over a song.
+_DUNE_RAIN = 0.04
+
+
 @mode("Dune", group="particles", blurb="sand piles up by band, avalanching past a threshold")
 def dune(ctx: Ctx):
     """Height that accumulates, not a level that's redrawn."""
@@ -837,12 +841,11 @@ def dune(ctx: Ctx):
     h = st["h"]
     rng = st["rng"]
 
-    h += lv * lv * 0.55 * ctx.dt
-    if ctx.hits is not None:
-        # Each hit throws a handful of sand onto its band's piles: busy bands pile up and slide.
-        which = hit_band_of(n)
-        for band, strength in ctx.fresh_hits():
-            h[which == band] += 0.05 * (0.5 + strength)
+    # Dune grows with the song: a loud one fills the piles in about two minutes (_DUNE_RAIN), and a
+    # collapse is an event, not the texture. At 0.55 (until 2026-11-07) a loud track filled them in
+    # 20 s and they avalanched ~4 times a second from then on; sand per hit doubled that. No sand
+    # per hit: the hits reach Dune through the bands alone (react lifts them).
+    h += lv * lv * _DUNE_RAIN * ctx.dt
     np.clip(h, 0.0, 1.3, out=h)
 
     spill = h > 1.0
