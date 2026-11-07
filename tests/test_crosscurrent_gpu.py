@@ -9,16 +9,15 @@ import numpy as np
 import spektr_audio.modes as M
 from spektr_audio.modes import Ctx, scenes
 from spektr_audio.palette import BUILTIN, Palette
-from spektr_audio.render import SPACE
 
 pal = Palette(BUILTIN["ruby"])
 W, H = 113, 34
 
 
 def shader(P):
-    dc, dr, s, maxR, hole, cut = P[0], P[1], P[2], P[3], P[4], P[5]
+    dc, dr, s, maxR, hole, _cut = P[0], P[1], P[2], P[3], P[4], P[5]
     depthCut, corner, cornerI, spin = P[6], P[7], P[8], P[9]
-    shiftO, shiftI, kick, lo = P[11], P[12], P[13], P[16]
+    shiftO, shiftI, kick, _lo = P[11], P[12], P[13], P[16]
     flash, bands = P[24:40], P[40:56]
     n = max(1, int(P[19]))
     r, c = np.mgrid[0:int(dr), 0:int(dc)].astype(np.float64)

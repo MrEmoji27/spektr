@@ -84,6 +84,25 @@ Windows Terminal. It is fixed. `spektr --doctor` prints a **console host** line.
 old window. If the line says the first and the warning still shows, open an
 issue and paste the line.
 
+**Modes change or the picture jumps for no reason, over SSH or on a slow start?** spektr asks
+the terminal two questions before it starts and stops listening after 0.25 s. An answer that
+arrived later used to be replayed as key presses (`[`, `6`, `;`, `t`...), which hit spektr's
+bindings. Both answers are swallowed for the whole run now; a late cell-size answer still
+updates the cell size. If a key still looks like a terminal answer, note the exact characters
+you see and report them with the terminal's name.
+
+## Multiplexer
+
+**What it is.** A program that keeps terminal sessions alive inside your terminal: GNU screen,
+tmux or zellij. `spektr --doctor` prints a **multiplexer** line: none, tmux, screen or zellij.
+
+**What you see.** Inside screen or zellij the dot modes stay text even though the terminal draws
+sixel: sixel does not reach the real terminal through them, even when DA1 still says sixel.
+Inside tmux, pixels need a tmux built with sixel (3.4+); they are on only if tmux says so.
+
+**Fix.** Run spektr directly in your terminal, not inside screen or zellij, for pixels. Inside
+tmux, upgrade to 3.4 or newer if pixels stay text.
+
 ## Output encoding
 
 **What it is.** How Python turns the characters spektr draws into bytes for the
@@ -386,6 +405,11 @@ auto, or make the window smaller (a smaller font is a bigger grid).
 
 "music analysis" is the part that runs all the time, picture or not. Under 20% of a core is normal.
 "hears: digital silence" means audio arrives but nothing is playing on that device.
+
+**The picture lags further and further behind, at unlimited fps?** The terminal is drawing slower
+than spektr sends frames. spektr now holds a frame back when more than 2 writes are waiting, so the
+lag stops growing; the picture just moves a little less often. If it still lags, lower the frame
+rate in settings (`c`), or leave eco on auto.
 
 ## The frame rate changes by itself
 

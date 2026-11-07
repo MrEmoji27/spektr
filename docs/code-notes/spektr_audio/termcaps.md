@@ -18,3 +18,10 @@ both ways), Needle (cells to heights), Swell (the field's width in heights). The
 (`polar_grid`) and the hearts stretch to the window on purpose and do not. At 2:1 cells every one is
 bit for bit as before (the goldens). On Windows Terminal with Cascadia Mono the cells are exactly
 2:1, so this matters on other fonts and terminals, not that one.
+
+## Multiplexers (2026-11-07)
+
+`multiplexer(env)` is the one place that names a terminal multiplexer: `TMUX` → tmux, `STY` →
+screen, `ZELLIJ` → zellij, or a `TERM` starting `screen` or `tmux` when those are missing. The
+doctor (`doctor._multiplexer`) and the widget (`_sixel_wanted`, False in screen and zellij) share
+it, so the two never disagree about which multiplexer spektr is inside.

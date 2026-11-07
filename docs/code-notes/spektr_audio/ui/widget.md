@@ -893,3 +893,12 @@ because a bare widget in tests has no app and `self.app` raises.
 and `flux` from the reaction, and `onsets` is differenced from `_reaction.seq`, not
 `frame.accent_seq`. With react "beat" that is the accents, as before. `ctx.hits` carries the
 frame's hit reading.
+
+## Text frames wait on a backlog (2026-11-07)
+
+`_paint` skipped a tick for pixels when more than `SIXEL_BACKLOG` (1) writes waited in Textual's
+writer queue, but a direct text frame was built and written regardless, so at unlimited fps on a
+slow terminal the queue and the lag grew without end. Now before a direct text frame is built,
+`_terminal_busy(TEXT_BACKLOG)` (more than 2 writes waiting; `_terminal_busy` takes its limit as an
+argument) draws nothing this tick and hands its time on (`_dt_owed`), exactly as the sixel branch
+does. What is drawn is unchanged. Test: `tests/test_backlog.py`.

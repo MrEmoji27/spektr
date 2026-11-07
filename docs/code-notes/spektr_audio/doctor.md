@@ -122,3 +122,13 @@ small file read, so the start-up check gives the tip too.
 Asked of Windows Terminal 2026-11-07 by a probe in a fresh window: `CSI 16 t` answers 20x10 px
 cells (exactly the 2:1 the modes assume), `CSI 14 t` the window in pixels, `?2048` (in-band resize)
 unsupported, `?2026` on, and its DA1 lists 4: sixel.
+
+## Multiplexers (2026-11-07)
+
+`_multiplexer(env)` adds a **multiplexer** line to every report (none, tmux, screen or zellij),
+from `termcaps.multiplexer(env)`: `TMUX` → tmux, `STY` → screen, `ZELLIJ` → zellij, with a
+`TERM` starting `screen` or `tmux` when those variables are missing. Inside screen and zellij,
+sixel does not reach the real terminal even when DA1 says sixel, so the check warns and the
+widget's `_sixel_wanted` is False there. tmux answers DA1 for itself, so its answer is trusted
+instead: the note says pixels need tmux built with sixel (3.4+) and are on only if tmux says so.
+Test: `tests/test_multiplexer.py`.

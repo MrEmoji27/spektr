@@ -43,6 +43,27 @@ class TermCaps:
 UNKNOWN = TermCaps()
 
 
+def multiplexer(env=None) -> str | None:
+    """The terminal multiplexer in the environment, if any: ``tmux``, ``screen`` or ``zellij``.
+
+    ``TMUX`` means tmux, ``STY`` GNU screen and ``ZELLIJ`` zellij; when those are
+    missing, a ``TERM`` starting ``screen`` or ``tmux`` counts the same way.
+    """
+    env = os.environ if env is None else env
+    if env.get("TMUX"):
+        return "tmux"
+    if env.get("STY"):
+        return "screen"
+    if env.get("ZELLIJ"):
+        return "zellij"
+    term = (env.get("TERM", "") or "").lower()
+    if term.startswith("screen"):
+        return "screen"
+    if term.startswith("tmux"):
+        return "tmux"
+    return None
+
+
 def parse(reply: str) -> TermCaps:
     """The two answers, from whatever came back (in any order, with anything around them)."""
     cell = _CELL.search(reply)
