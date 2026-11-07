@@ -126,6 +126,138 @@ def _safe_filters(app: App) -> None:
         app._filters = [_Monochrome() if type(f) is Monochrome else f for f in filters]
 
 
+#: The app a cell-size answer belongs to: ``XTermParser`` holds no app, and both
+#: Textual drivers (Windows ``win32.EventMonitor`` and Linux
+#: ``run_input_thread``) make their own and feed it from an input thread, so the
+#: patched parser finds the app here, set by the most recent ``Spektr``.
+_late_reply_app = None
+
+
+def _swallow_late_replies(app: App) -> None:
+    """Keep spektr's own terminal answers from becoming key presses, for the whole run.
+
+    ``termcaps`` asks the terminal two questions at start (``CSI 16 t`` for the cell
+    size, ``CSI c`` for DA1) and stops listening after 0.25 s. An answer that
+    comes later (SSH, a slow first start) reaches Textual, whose parser does not
+    know either reply and, after its escape timeout, replays it as keys --
+    ``[``, ``6``, ``;``, ``2``, ``0``, ``;``, ``1``, ``0``, ``t`` -- which hit
+    spektr's bindings. Both Windows and Linux drivers turn bytes into events
+    through ``XTermParser``, so the filter patches that class, the way
+    ``_safe_filters`` patches Textual's filters. Only the two answers are
+    swallowed (a cell-size answer also updates ``app.termcaps.cell_px``); the
+    sync-mode answer, in-band resize, keys, mouse and paste pass through.
+    """
+    global _late_reply_app
+    _late_reply_app = app
+    import dataclasses
+    import re
+
+    from textual import constants
+    from textual._xterm_parser import XTermParser
+
+    if getattr(XTermParser, "_spektr_late_replies", False):
+        return
+    orig_feed, orig_tick = XTermParser.feed, XTermParser.tick
+    cell_re = re.compile(r"\x1b\[6;(\d+);(\d+)t")
+    da1_re = re.compile(r"\x1b\[\?[\d;]*c")
+    delay = getattr(constants, "ESCAPE_DELAY", 0.1)
+
+    def _note_cell(match) -> None:
+        target = _late_reply_app
+        if target is None:
+            try:
+                from textual.app import active_app
+
+                target = active_app.get()
+            except Exception:  # noqa: BLE001 — no app to update
+                return
+        try:
+            caps = getattr(target, "termcaps", None)
+            if caps is None:
+                return
+            height, width = int(match.group(1)), int(match.group(2))
+            if 2 <= width <= 200 and 2 <= height <= 400:
+                target.termcaps = dataclasses.replace(caps, cell_px=(width, height))
+        except Exception:  # noqa: BLE001 — a reply never stops spektr
+            pass
+
+    def _could_be_target(rest: str) -> bool:
+        """Whether ``rest`` (to the end of this feed) could still grow into an answer."""
+        if rest in ("\x1b", "\x1b["):
+            return True
+        if rest.startswith("\x1b[6") or rest.startswith("\x1b[?"):
+            return all(c.isdigit() or c == ";" for c in rest[3:])
+        return False
+
+    def _feed(self, data: str):
+        if not data and not getattr(self, "_spektr_buf", ""):
+            return orig_feed(self, data)
+        if not data:  # end of input with a held fragment: hand it over, then close
+            held = self._spektr_buf
+            self._spektr_buf, self._spektr_buf_at = "", None
+            tokens = list(orig_feed(self, held))
+            tokens.extend(orig_feed(self, ""))
+            return tokens
+        combined = getattr(self, "_spektr_buf", "") + data
+        out, i, in_paste = [], 0, bool(getattr(self, "_spektr_in_paste", False))
+        while i < len(combined):
+            if in_paste:  # paste passes untouched until its end marker
+                end = combined.find("\x1b[201~", i)
+                if end == -1:
+                    out.append(combined[i:])
+                    i = len(combined)
+                    break
+                out.append(combined[i:end + 6])
+                i, in_paste = end + 6, False
+                continue
+            esc = combined.find("\x1b", i)
+            if esc == -1:
+                out.append(combined[i:])
+                break
+            if esc > i:
+                out.append(combined[i:esc])
+                i = esc
+                continue
+            rest = combined[i:]
+            if rest.startswith("\x1b[200~"):
+                out.append("\x1b[200~")
+                i, in_paste = i + 6, True
+                continue
+            if match := cell_re.match(rest):
+                _note_cell(match)
+                i += match.end()
+                continue
+            if match := da1_re.match(rest):
+                i += match.end()
+                continue
+            if _could_be_target(rest):
+                # Held here, not handed to the parser: the rest may complete the
+                # answer on the next feed, and must never reach the parser.
+                self._spektr_buf = rest
+                self._spektr_buf_at = time.monotonic()
+                self._spektr_in_paste = in_paste
+                cleaned = "".join(out)
+                return list(orig_feed(self, cleaned)) if cleaned else []
+            out.append("\x1b")
+            i += 1
+        self._spektr_buf, self._spektr_buf_at = "", None
+        self._spektr_in_paste = in_paste
+        cleaned = "".join(out)
+        return list(orig_feed(self, cleaned)) if cleaned else []
+
+    def _tick(self):
+        tokens = list(orig_tick(self))
+        held = getattr(self, "_spektr_buf", "")
+        at = getattr(self, "_spektr_buf_at", None)
+        if held and at is not None and time.monotonic() - at >= delay:
+            self._spektr_buf, self._spektr_buf_at = "", None
+            tokens.extend(orig_feed(self, held))
+        return tokens
+
+    XTermParser.feed, XTermParser.tick = _feed, _tick
+    XTermParser._spektr_late_replies = True
+
+
 class Spektr(App):
     CSS = """
     Screen { layers: base overlay banners; background: #000000; overflow: hidden hidden; }
@@ -275,6 +407,7 @@ class Spektr(App):
     ):
         super().__init__()
         _safe_filters(self)
+        _swallow_late_replies(self)
         self._banners: banner.BannerRack | None = None
         self._early_notices: list[banner.Notice] = []
         self._startup_notes = startup_notes or []

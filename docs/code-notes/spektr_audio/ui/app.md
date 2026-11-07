@@ -674,3 +674,18 @@ glow makes Windows Terminal reload its settings and compile the shader, a stall;
 splash, it landed on the animation. It was not the cause of the 2026-11-06 lag (that was the
 splash's clock cap), but the wait is cheap and keeps the animation clear of it.
 
+## Late terminal answers are not keys (2026-11-07)
+
+`_swallow_late_replies`, called from `Spektr.__init__` next to `_safe_filters`, patches
+`XTermParser.feed` / `tick` once for the run. It patches the parser rather than the drivers
+because both Textual drivers turn bytes into events through it: Windows
+(`textual/drivers/windows_driver.py`, via `win32.EventMonitor`) and Linux
+(`textual/drivers/linux_driver.py`, `run_input_thread`). Only two sequences are swallowed, even
+split across feeds or mixed between real keys: the cell-size answer `ESC[6;<height>;<width>t`
+and the DA1 answer `ESC[?<digits and ;>c`. A cell-size answer sets
+`app.termcaps = dataclasses.replace(app.termcaps, cell_px=(width, height))` with the same
+2..200 / 2..400 check as `termcaps.parse`, and nothing else (a DA1 answer changes nothing).
+Everything else passes untouched: the sync-mode answer `ESC[?2026;<n>$y`, in-band resize
+`ESC[48;...t`, keys, mouse and bracketed paste. A held fragment is handed to the parser after the
+escape delay, so a lone Esc still arrives. Test: `tests/test_late_replies.py`.
+

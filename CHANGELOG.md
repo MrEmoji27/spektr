@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Late terminal answers are not key presses any more.** spektr asks the terminal how big a cell is
+and whether it draws sixel, then stops listening after 0.25 s. An answer that arrived later, over
+SSH or on a slow first start, used to reach Textual and come out as keys like `[`, `6`, `;`, `t`,
+which hit spektr's bindings. Both answers are now swallowed for the whole run, wherever they
+arrive, and a late cell-size answer still updates the cell size. Keys, mouse, paste, the sync-mode
+answer and in-band resize are untouched.
+
 **Text frames wait when the terminal is behind.** Pixel frames already skipped a tick when more
 than 1 write was waiting for the terminal. Text frames now wait too, when more than 2 writes are
 waiting: at unlimited fps on a slow terminal, text frames used to pile up without end, and the lag

@@ -84,6 +84,13 @@ Windows Terminal. It is fixed. `spektr --doctor` prints a **console host** line.
 old window. If the line says the first and the warning still shows, open an
 issue and paste the line.
 
+**Modes change or the picture jumps for no reason, over SSH or on a slow start?** spektr asks
+the terminal two questions before it starts and stops listening after 0.25 s. An answer that
+arrived later used to be replayed as key presses (`[`, `6`, `;`, `t`...), which hit spektr's
+bindings. Both answers are swallowed for the whole run now; a late cell-size answer still
+updates the cell size. If a key still looks like a terminal answer, note the exact characters
+you see and report them with the terminal's name.
+
 ## Output encoding
 
 **What it is.** How Python turns the characters spektr draws into bytes for the
