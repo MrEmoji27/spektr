@@ -17,6 +17,7 @@ from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
 from . import banner
+from . import tips as tips_mod
 from .barcue import BarCue
 from .pickers import (
     ColourPicker,
@@ -29,7 +30,6 @@ from .pickers import (
 )
 from .settings import Setting, SettingsPanel
 from .splash import Splash
-from . import tips as tips_mod
 from .tips import TipBoard
 from .widget import AudioVisualizer
 
@@ -389,7 +389,7 @@ class Spektr(App):
             self._set_chrome(False)
         self._rearm_chrome()
         self.viz.on_mode_disabled = self._mode_disabled
-        self.set_timer(1.5, self.action_show_status)
+        self.set_timer(1.5, self._show_status_after_splash)
         if self.settings.shuffle:
             self._start_shuffle()
         self.set_interval(NOWPLAYING_POLL_SECONDS, self._poll_now_playing)
@@ -1382,6 +1382,14 @@ class Spektr(App):
         else:
             self._glow_note_text = glow.cleanup(self._config_dir) or "Glow off."
         self._glow_said = glow.state()
+
+    def _show_status_after_splash(self) -> None:
+        """The start-up status, once the splash is gone: drawn during it, its build (about 40 ms)
+        landed on the glint as a late frame, since the splash grew to about 1.8 s."""
+        if self.splash_up:
+            self.set_timer(0.1, self._show_status_after_splash)
+            return
+        self.action_show_status()
 
     def _apply_glow_on_start(self) -> None:
         """Take out a glow a crashed spektr left behind, then put it back if it is wanted."""

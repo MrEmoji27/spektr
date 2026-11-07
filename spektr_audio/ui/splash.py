@@ -121,7 +121,9 @@ class Splash(Widget):
         self._hear_beat(step)
         # The sweep starts after the stall, not before it: started first, it ran 0.05 s, froze for
         # the 0.45 s the devices took to open, then went on. That freeze was the stutter.
-        if self.build_from is None and (self.opened() or now - self.born >= HOLD_MAX_S):
+        # And after the first sound arrives (``ready``, ~0.1 s after the devices open): in between,
+        # the analyser catches up on its backlog and the first sweep frames came late (26-55 ms).
+        if self.build_from is None and ((self.opened() and self.ready()) or now - self.born >= HOLD_MAX_S):
             self.build_from = self.clock
         built = self.clock - self.build_from if self.build_from is not None else 0.0
         if self.leaving_at is None and (now - self.born >= MAX_S or (built >= MIN_S and self.ready())):

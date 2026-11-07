@@ -75,3 +75,12 @@ pressing `m` on the splash skips it and changes the mode. A click skips it too.
   as it checks `banners_up`, so the direct writer does not paint over it.
 - `_wants_splash`: the `splash` setting on, barebones off, and not a headless run (tests and
   pilots), unless `splash_headless` is set on the app, which the splash tests do.
+
+
+## Late frames, 2026-11-07 debug pass
+
+Traced in a real terminal after the hits work: 2-3 frames of 26-55 ms in the animation. At the
+sweep's start: the analyser catching up on its backlog right after the devices open, so the sweep
+now also waits for the first sound (`ready()`, ~0.1 s later, same `HOLD_MAX_S` fallback). At
+~1.1 s: the start-up status (`action_show_status`, set for 1.5 s after mount) now fell inside the
+longer splash; `Spektr._show_status_after_splash` waits until it is gone. Two traces after: none.
