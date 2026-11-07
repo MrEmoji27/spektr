@@ -417,6 +417,19 @@ def _startup_check(settings, argv) -> list[str]:
 def main() -> None:
     argv = sys.argv[1:]
 
+    if "--glow-watch" in argv:
+        # Not for people: the process spektr starts to take its glow out when it ends (glow.py).
+        from pathlib import Path
+
+        from . import glow
+
+        i = argv.index("--glow-watch")
+        try:
+            pid = int(argv[i + 1])
+        except (IndexError, ValueError):
+            raise SystemExit(2) from None
+        folder = Path(argv[i + 2]) if len(argv) > i + 2 else None
+        raise SystemExit(glow.watch(pid, folder))
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             try:

@@ -176,3 +176,67 @@ def test_cleanup_never_touches_a_glow_set_by_hand(tmp_path):
     glow.switch(True, env, cfg)            # by hand: no marker
     assert glow.cleanup(cfg) is None
     assert glow.state(env) == "on"
+
+
+def test_the_glow_never_outlives_spektr_the_watcher_takes_it_out(tmp_path):
+    """2026-11-07: after a native crash, and after spektr was killed, the shell kept glowing until
+    spektr next started. The watcher waits on spektr's process, however it ends, then cleans up."""
+    import subprocess
+    import sys
+
+    env, path = _wt(tmp_path)
+    cfg = tmp_path / "cfg"
+    glow.session_on(env, cfg)
+    mark = json.loads((cfg / "shaders" / "glow-on.json").read_text(encoding="utf-8"))
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+    try:
+        mark["pid"] = child.pid                       # the glow belongs to that "spektr" ...
+        (cfg / "shaders" / "glow-on.json").write_text(json.dumps(mark), encoding="utf-8")
+        child.kill()                                  # ... which is killed, no clean-up of its own
+        child.wait()
+        assert glow.state(env) == "on"
+        assert glow.watch(child.pid, cfg) == 0
+    finally:
+        child.kill()
+    assert glow.state(env) == "off" and not (cfg / "shaders" / "glow-on.json").exists()
+
+
+def test_a_watcher_never_takes_out_a_newer_spektrs_glow(tmp_path):
+    env, path = _wt(tmp_path)
+    cfg = tmp_path / "cfg"
+    glow.session_on(env, cfg)                         # the marker names this process
+    assert glow.cleanup(cfg, owner=1) is None         # an old spektr's watcher: not its glow
+    assert glow.state(env) == "on"
+    assert glow.cleanup(cfg) == "Glow off."
+
+
+def test_the_watcher_is_started_hidden_with_spektrs_pid_and_folder(tmp_path, monkeypatch):
+    import os
+    import subprocess
+    import sys
+
+    seen = []
+    monkeypatch.delenv("SPEKTR_NO_GLOW_WATCH", raising=False)
+    monkeypatch.setattr(glow, "_watcher", None)
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: seen.append((cmd, kw)) or object())
+    glow._watch_from(tmp_path)
+    glow._watch_from(tmp_path)                        # once per run
+    assert len(seen) == 1
+    cmd, kw = seen[0]
+    assert cmd[-3:] == ["--glow-watch", str(os.getpid()), str(tmp_path)]
+    assert kw["stdin"] is subprocess.DEVNULL and kw["stdout"] is subprocess.DEVNULL
+    if sys.platform == "win32":
+        assert kw["creationflags"] & 0x08000000, "no window of its own"
+    else:
+        assert kw["start_new_session"]
+
+
+def test_spektr_glow_watch_runs_the_watcher_and_exits(tmp_path):
+    import subprocess
+    import sys
+
+    dead = subprocess.Popen([sys.executable, "-c", "pass"])
+    dead.wait()
+    done = subprocess.run([sys.executable, "-m", "spektr_audio", "--glow-watch", str(dead.pid), str(tmp_path)],
+                          capture_output=True, timeout=60)
+    assert done.returncode == 0, done.stderr

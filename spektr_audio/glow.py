@@ -256,8 +256,15 @@ def _switch_ghostty(on: bool, env: dict, config_dir: Path | None) -> str:
 # version left a whole shell glowing after spektr quit. So spektr holds it only while it runs.
 # `session_on` adds it and writes a marker saying where; `cleanup` takes out exactly that and
 # deletes the marker. cleanup runs on a normal exit (atexit), when the console window is closed
-# (a console control handler on Windows), and at the next start in case spektr died before
-# either. A shader the user set by hand has no marker and is never touched.
+# (a console control handler on Windows), from a watcher process the moment spektr's process ends
+# however it ends, and at the next start as a last resort. A shader the user set by hand has no
+# marker and is never touched.
+#
+# The watcher (2026-11-07): the glow stayed on with spektr gone after a native crash (no atexit,
+# no handler) and after spektr was killed, until spektr next started. `_watch_from` starts a
+# small hidden process (`spektr --glow-watch PID DIR`) that waits on spektr's process and then
+# cleans up. The marker names the spektr that owns the glow, so the watcher of an old spektr
+# never takes out the glow of a new one started straight after.
 
 _ENV_KEYS = ("WT_SESSION", "WT_PROFILE_ID", "LOCALAPPDATA", "TERM_PROGRAM",
              "GHOSTTY_RESOURCES_DIR", "XDG_CONFIG_HOME")
@@ -277,14 +284,19 @@ def session_on(env: dict | None = None, config_dir: Path | None = None) -> str:
     if state(env) == "on":
         mark = _marker(config_dir)
         mark.parent.mkdir(parents=True, exist_ok=True)
-        mark.write_text(json.dumps({k: env[k] for k in _ENV_KEYS if k in env}), encoding="utf-8")
+        held = {k: env[k] for k in _ENV_KEYS if k in env}
+        held["pid"] = os.getpid()
+        mark.write_text(json.dumps(held), encoding="utf-8")
         _held["config_dir"] = config_dir
         _hook_exit()
+        _watch_from(config_dir)
     return said
 
 
-def cleanup(config_dir: Path | None = None) -> str | None:
-    """Take out the glow spektr put in, if it is still there. Returns what happened, or None."""
+def cleanup(config_dir: Path | None = None, owner: int | None = None) -> str | None:
+    """Take out the glow spektr put in, if it is still there. Returns what happened, or None.
+
+    ``owner``: only if the glow is that spektr's (the watcher), not a newer one's."""
     mark = _marker(config_dir if config_dir is not None else _held.get("config_dir"))
     if not mark.exists():
         return None
@@ -292,6 +304,8 @@ def cleanup(config_dir: Path | None = None) -> str | None:
         env = json.loads(mark.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         env = {}
+    if owner is not None and isinstance(env, dict) and env.get("pid") not in (None, owner):
+        return None
     said = None
     if isinstance(env, dict) and state(env) == "on":
         said = switch(False, env, config_dir)
@@ -304,6 +318,65 @@ def cleanup(config_dir: Path | None = None) -> str | None:
 
 _hooked = False
 _ctrl_handler = None
+_watcher = None
+
+
+def _watch_from(config_dir: Path | None) -> None:
+    """Start the watcher for this spektr: once per run, never in tests (SPEKTR_NO_GLOW_WATCH)."""
+    global _watcher
+    if _watcher is not None or os.environ.get("SPEKTR_NO_GLOW_WATCH"):
+        return
+    import subprocess
+
+    from . import config
+
+    folder = str(config_dir or config.config_dir())
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, "--glow-watch", str(os.getpid()), folder]
+    else:
+        cmd = [sys.executable, "-m", "spektr_audio", "--glow-watch", str(os.getpid()), folder]
+    kw: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+                "stderr": subprocess.DEVNULL, "close_fds": True}
+    if sys.platform == "win32":
+        # Its own hidden console and process group: closing spektr's window or tab does not take
+        # it down. Out of the terminal's job too, where the job allows that.
+        flags = 0x08000000 | 0x00000200          # CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP
+        for extra in (0x01000000, 0):            # CREATE_BREAKAWAY_FROM_JOB, then without
+            try:
+                _watcher = subprocess.Popen(cmd, creationflags=flags | extra, **kw)
+                return
+            except OSError:
+                continue
+    else:
+        try:
+            _watcher = subprocess.Popen(cmd, start_new_session=True, **kw)
+        except OSError:
+            pass
+
+
+def watch(pid: int, config_dir: Path | None) -> int:
+    """The watcher itself: wait for spektr ``pid`` to end, then take out its glow."""
+    if sys.platform == "win32":
+        import ctypes
+
+        k = ctypes.windll.kernel32
+        handle = k.OpenProcess(0x00100000, False, int(pid))      # SYNCHRONIZE
+        if handle:
+            k.WaitForSingleObject(handle, 0xFFFFFFFF)
+            k.CloseHandle(handle)
+    else:
+        import time
+
+        while True:
+            try:
+                os.kill(int(pid), 0)
+            except ProcessLookupError:
+                break
+            except PermissionError:
+                pass
+            time.sleep(1.0)
+    cleanup(config_dir, owner=int(pid))
+    return 0
 
 
 def _hook_exit() -> None:

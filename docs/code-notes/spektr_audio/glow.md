@@ -32,3 +32,16 @@ and the terminal only has it while spektr runs:
   logged off or shut down (`SetConsoleCtrlHandler`; no atexit runs after those).
 - `spektr --glow-off` runs cleanup by hand.
 - Two spektrs in one profile: the first to quit takes the glow out for both. Rare; accepted.
+
+## The watcher (2026-11-07)
+
+The user: the glow stayed on with spektr not running. Cause: a native crash (the faulthandler one,
+crash.md) and spektr being killed run neither atexit nor the console handler, so the shader stayed
+until the next start's cleanup. Now `session_on` also starts `_watch_from`: a hidden process,
+`spektr --glow-watch PID DIR` (handled first thing in `cli.main`), its own console and process
+group (CREATE_NO_WINDOW, CREATE_NEW_PROCESS_GROUP, out of the terminal's job when allowed), that
+waits on spektr's process handle (`watch`: OpenProcess SYNCHRONIZE + WaitForSingleObject; on
+POSIX `kill(pid, 0)` once a second) and then runs `cleanup(DIR, owner=PID)`. The marker carries
+`pid`; `owner` makes the watcher of an old spektr leave alone the glow of a newer one. A normal
+quit has already removed the marker: the watcher finds nothing and exits. Tests set
+`SPEKTR_NO_GLOW_WATCH` (conftest) so no test leaves a watcher behind.

@@ -10,7 +10,7 @@ Two files, one glow. `glow.hlsl` is for Windows Terminal (`experimental.pixelSha
 Per pixel, one pass:
 
 1. Read the picture.
-2. Read `TAPS` (24) samples on a golden-angle spiral of radius `RADIUS` (16 px; Windows Terminal
+2. Read `TAPS` (32) samples on a golden-angle spiral of radius `RADIUS` (16 px; Windows Terminal
    multiplies by its DPI `Scale`). The spiral is turned per pixel by a hash, so the gaps between
    samples never line up into ghost copies. The hash is of the position, not the time, so it does
    not crawl.
@@ -18,6 +18,13 @@ Per pixel, one pass:
    `smoothstep(KNEE, KNEE + 0.25, max(r, g, b))`. The brightest channel, not luminance: spektr's
    purples have a luminance of 0.18 and must glow. Every dark theme's background sits under
    `KNEE` (0.15), so the background stays black.
+   A sample spills only by how much brighter it is than the pixel itself: `max(c - base, 0)`.
+   2026-11-07: before, it spilled whole, and a mode that fills the screen with colour (Chladni)
+   glowed into itself: the field lifted and shifted colour, and the taps dragged faint copies of
+   every bright line beside it ("ghosting and wrong coloured characters", the user saw). Measured
+   first that spektr's own output was exact (every cell checked through a terminal emulator, 0
+   wrong over 360 frames), then reproduced the shader in numpy on a Chladni frame. Dots on a dark
+   background glow the same as before. 24 taps became 32 for the same reason.
 4. Average, times `STRENGTH` (0.8), and screen it over the picture: `1 - (1 - a)(1 - g)`. Same
    blend as the Android app's (`GL_ONE_MINUS_DST_COLOR, GL_ONE`). It brightens and never clips.
 
@@ -36,4 +43,4 @@ care what the background is, as long as it is dark.
 - The HLSL compiles with `fxc /T ps_4_0` (the test runs it when the Windows SDK is there). The GLSL
   was checked by compiling it as WebGL2 with a Shadertoy wrapper.
 - Light themes: everything is over the knee, everything glows. Documented as "leave it off".
-- Cost: 24 texture reads a pixel, every frame the terminal redraws. Fine on any real GPU.
+- Cost: 32 texture reads a pixel, every frame the terminal redraws. Fine on any real GPU.
