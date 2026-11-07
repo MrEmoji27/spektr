@@ -19,6 +19,11 @@ MOTION_DEFAULT = "snappy"
 REACT_CHOICES = ("hits", "beat")
 REACT_DEFAULT = "hits"
 
+#: How the dot modes reach the screen. "text": braille characters, drawn by the font. "sixel":
+#: real pixels, one crisp square per dot (render/sixel.py), where the terminal can draw sixel.
+PIXELS_CHOICES = ("text", "sixel")
+PIXELS_DEFAULT = "text"
+
 MORPH_CHOICES = ("clean", "classic")
 MORPH_DEFAULT = "clean"
 
@@ -77,6 +82,7 @@ class Settings:
     bands: int = 16
     motion: str = MOTION_DEFAULT
     react: str = REACT_DEFAULT
+    pixels: str = PIXELS_DEFAULT
     morph: str = MORPH_DEFAULT
     transparent_background: bool = False
     shuffle: bool = False
@@ -121,6 +127,7 @@ class Settings:
         self.motion = self.motion if self.motion in MOTION_CHOICES else MOTION_DEFAULT
         self.morph = self.morph if self.morph in MORPH_CHOICES else MORPH_DEFAULT
         self.react = self.react if self.react in REACT_CHOICES else REACT_DEFAULT
+        self.pixels = self.pixels if self.pixels in PIXELS_CHOICES else PIXELS_DEFAULT
         self.fine_modes = bool(self.fine_modes)
         self.chrome = bool(self.chrome)
         self.transparent_background = bool(self.transparent_background)

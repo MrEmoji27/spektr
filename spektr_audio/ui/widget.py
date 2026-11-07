@@ -23,6 +23,7 @@ from ..config import (
     MORPH_CHOICES,
     MOTION_CHOICES,
     MOTION_DEFAULT,
+    PIXELS_CHOICES,
     REACT_CHOICES,
     Settings,
 )
@@ -46,6 +47,7 @@ from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
 
 SLOW_MODE_MS = 11.0
+SIXEL_FPS = 30          # pixels (render/sixel.py) at most this often: a sixel frame is heavy work
 
 
 IDLE_FPS = 15
@@ -1196,7 +1198,17 @@ class AudioVisualizer(Widget):
         codes, cidx = codes[rows], cidx[rows]
         bidx = None if bidx is None else bidx[rows]
         clear = None if clear is None else clear[rows]
-        frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, self._skip(region))
+        skip = self._skip(region)
+        if skip is None and bidx is None and self._sixel_wanted():
+            if self._paint_sixel(region, codes, cidx):
+                self._note_build(started)
+                return
+        if getattr(self, "_sixel_up", False):
+            # Back from pixels to text: the writer's record of the screen is the text before the
+            # image, so forget it and write every cell, which also covers the image.
+            self._screen.forget()
+            self._sixel_up = False
+        frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
         self._note_build(started)
         self._painted_nothing = not frame
         if not frame:
@@ -1212,6 +1224,71 @@ class AudioVisualizer(Widget):
             if end is not None:
                 end()
         app._driver.flush()
+
+    def _sixel_wanted(self) -> bool:
+        """Pixels asked for, and the terminal said it draws sixel and how big a cell is."""
+        if self.settings.pixels != "sixel":
+            return False
+        caps = getattr(self.app, "termcaps", None)
+        return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
+
+    def _paint_sixel(self, region, codes, cidx) -> bool:
+        """The frame as a sixel image (render/sixel.py), if it is made of dots; False to use text.
+
+        At most ``SIXEL_FPS`` a second: a sixel frame costs the terminal far more than a text one.
+        When the picture reaches the terminal's last row, that row goes as text: a sixel image that
+        ends on the last row leaves the cursor below it, and the screen scrolls."""
+        from ..render import sixel
+
+        now = time.monotonic()
+        if now - getattr(self, "_sixel_t", -1.0) < 1.0 / SIXEL_FPS and getattr(self, "_sixel_up", False):
+            return True
+        rows = codes.shape[0]
+        bottom = region.y + region.height >= self.app.size.height
+        img_rows = rows - 1 if bottom else rows
+        if img_rows < 1:
+            return False
+        caps = self.app.termcaps
+        pixels = sixel.dots_pixels(codes[:img_rows], cidx[:img_rows], caps.cell_px)
+        if pixels is None:
+            return False
+        key = (self.palette.name, tuple(self.palette.hexes[:2]))
+        if getattr(self, "_sixel_regs_key", None) != key:
+            bg = getattr(getattr(self.palette, "theme", None), "bg", None) or "#000000"
+            self._sixel_regs = sixel.registers(self.palette.hexes, bg)
+            self._sixel_regs_key = key
+        data = direct.MOVE.format(region.y + 1, region.x + 1) + sixel.encode(pixels, self._sixel_regs)
+        # Whatever text the writer had sent is under the image now.
+        self._screen.forget()
+        tail = ""
+        if bottom:
+            under = np.ones(codes.shape, dtype=bool)
+            under[-1] = False
+            tail = self._screen.frame(codes, cidx, None, self.palette, None, under)
+        app = self.app
+        begin = getattr(app, "_begin_update", None)
+        if begin is not None:
+            begin()
+        try:
+            app._driver.write(data + tail)
+        finally:
+            end = getattr(app, "_end_update", None)
+            if end is not None:
+                end()
+        app._driver.flush()
+        self._sixel_up = True
+        self._sixel_t = now
+        self._painted_nothing = False
+        return True
+
+    def set_pixels(self, name: str) -> str:
+        """Text or sixel for the dot modes, live: the settings panel's pixels row."""
+        if name not in PIXELS_CHOICES:
+            return self.settings.pixels
+        self.settings.pixels = name
+        self._screen.forget()
+        self._invalidate()
+        return name
 
     def _skip(self, region):
         """The cells banners cover, which the direct writer leaves to Textual."""

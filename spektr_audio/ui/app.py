@@ -1504,6 +1504,17 @@ class Spektr(App):
                 "such as acid. Beat: only the big hits, as before.",
             ),
             Setting(
+                "pixels",
+                "pixels",
+                config.PIXELS_CHOICES,
+                lambda v: v,
+                viz.set_pixels,
+                "How the dot modes reach the screen. Text: braille characters, drawn by your font. "
+                "Sixel: real pixels, one crisp square per dot, at up to 30 frames a second; only where "
+                "the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm). Modes "
+                "with text or blocks in them stay text.",
+            ),
+            Setting(
                 "morph",
                 "morph",
                 config.MORPH_CHOICES,
@@ -1753,6 +1764,7 @@ class Spektr(App):
             "bands": s.bands,
             "motion": s.motion,
             "react": s.react,
+            "pixels": s.pixels,
             "morph": s.morph,
             "fine_modes": s.fine_modes,
             "startup_check": s.startup_check,

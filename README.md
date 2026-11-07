@@ -428,6 +428,7 @@ spektr --fps unlimited  run at the detected display rate (experimental)
 spektr --motion glide   snappy or glide: reactive or smooth bars
 spektr --morph classic  clean or classic: how one mode changes into the next
 spektr --react beat     hits or beat: react to every hit in the sound, or only the big ones
+spektr --pixels sixel   text or sixel: dot modes as characters, or as real pixels
 spektr --bands 24       how many bars, 8 to 64, or 0 to fit the terminal
 spektr --eco auto       (the default) watches battery and load, eases the frame rate by itself
 spektr --eco on         always 30 fps and fewer bars, shuffle skips the heavy modes
@@ -561,6 +562,14 @@ see **[docs/code-notes](https://github.com/MrEmoji27/spektr/blob/main/docs/code-
 
 Why each of those, and what breaks without them:
 **[docs/how-it-works.md](https://github.com/MrEmoji27/spektr/blob/main/docs/how-it-works.md)**.
+
+### Real pixels (sixel)
+
+Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm,
+Konsole), settings (c), **pixels**: sixel paints the dot modes as real pixels, one crisp square
+per dot on an even grid, at up to 30 frames a second. spektr asks the terminal for its cell size
+and whether it draws sixel when it starts. Modes with text or blocks in them, and frames with a
+banner up, stay text. `spektr --pixels sixel`.
 
 ### Every hit (react to)
 
