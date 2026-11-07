@@ -743,6 +743,20 @@ Ghosts or wrong colours round a mode that fills the screen (Chladni, Plasma) wit
 older glow did that, glowing every colour into its neighbours. Update spektr; the shader file is
 rewritten when glow turns on.
 
+## Broken terminal after spektr
+
+**What you see.** spektr is gone but the window is wrong: no cursor, nothing you
+type shows, every mouse move prints junk like `[<35;12;8M`, or the old output is
+gone.
+
+**Why.** spektr turns the terminal into an app: another screen, mouse reports,
+no cursor. A clean exit turns it back. A hard death (a crash in native code,
+`taskkill /F`, killed from Task Manager) cannot. Since 0.7.0 a small watcher
+process sees spektr die and turns it all back within a second.
+
+**Fix.** Type `spektr --reset-terminal` and Enter, even if you cannot see it.
+Still wrong: close the tab and open a new one.
+
 ## Crash reports
 
 When spektr crashes it writes a report and says where: a plain text file in spektr's settings

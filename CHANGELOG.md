@@ -96,6 +96,33 @@ rings were tried the same day; the user kept this.)
 double detail, was 32. A banner sliding in no longer flips the picture from pixels to braille for
 up to a second, and spektr no longer sends a frame while the terminal is still drawing the last.
 
+**Lyrics in the song's own script (Android).** A new setting, lyrics script native: the lookup
+prefers the copy in the song's own letters (JANE DOE in kana and kanji, Adholokam in Malayalam),
+and the scripts a terminal cannot draw (Arabic, Persian, Thai, Khmer, the Indian scripts and
+more) are drawn by Android's own text engine over the grid: joined letters whole, right to left
+where the language is, the karaoke sweep a whole letter at a time. Native lyrics are timed by the
+median of every upload of the song, not one person's tapping. Lyrics mode only, for now.
+
+**Lyrics align and timing.** The Lyrics mode puts its lines left, centre or right (desktop and
+Android). On Android the lyric clock now follows the player within 0.06 s (was 0.4), and lyrics
+timing moves the words 50 ms a press for a headset's delay.
+
+**TTY types its line.** The cursor types the line being sung as it is sung; when it ends it moves
+up whole instead of being typed out a second time. Four lines at most, each older one dimmer. The
+title bar's ramble drifts through like a tip, and "zemo is admin here" is gone.
+
+**Android looks like Android.** Letters in a monospace face that fills its cell (lyrics no longer
+read "I t h  e n"); the settings stack their text over their buttons in portrait instead of
+squeezing it into one letter a row; the Lyrics dots are round and whole, and no glyph has an edge
+cut off any more.
+
+**A hard death no longer breaks the terminal.** Killed or crashed in native code, spektr used
+to leave the window on its other screen, cursor hidden, every mouse move typing junk. A watcher
+process now sees it die and turns all of that back; `spektr --reset-terminal` does it by hand.
+
+**Zoom keeps pixels the right size.** spektr asks the terminal its cell size again after every
+resize, so after ctrl+scroll the pixel picture is cut to the new cells instead of the old ones.
+
 **Tunnel rests, it does not stop.** In silence the rings of Tunnel and Tunnel In froze in place.
 They now drift slowly, about one ring every twelve seconds; music drives them as before.
 
@@ -176,8 +203,8 @@ brighter on snares and hats. ECG writes each big hit into its scrolling trace as
 way a heart monitor shows each beat. Strings are plucked by their own band: the kick plucks the low
 strings, the hats the high ones.
 
-**The particle modes play every hit.** Scatter thickens and Flame leaps where a hit lands; Dune's
-sand piles up in the busy bands and slides. Pulse swells on the kick and its halo sparkles on the
+**The particle modes play every hit.** Scatter thickens and Flame leaps where a hit lands; Dune
+still only grows with the song (sand per hit made it collapse 24 times a second; taken out). Pulse swells on the kick and its halo sparkles on the
 hats; Arcs pushes each band's ring out on its hit; Bubbles blows a burst on the kick and pops the
 highest on a hat. Radial swells on the kick, Sonar's echoes linger after one, and a bassline whirls
 Orbit. Fireworks and Murmuration launch and scatter on every big hit.

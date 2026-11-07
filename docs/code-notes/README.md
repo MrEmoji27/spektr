@@ -91,6 +91,8 @@ where the note sat when it was moved.
 | [`tools/realmusic/taps.py`](tools/realmusic/taps.md) | 5 |
 | [`spektr_audio/render/_runs.c`](spektr_audio/render/_runs.md) (and `setup.py`) | new |
 | [`spektr_audio/render/_sixel.c`](spektr_audio/render/_sixel.md) | new |
+| [`spektr_audio/termguard.py`](spektr_audio/termguard.md) | new |
+| [`tools/term_stress.py`](tools/term_stress.md) | new |
 | [`spektr_audio/ui/barcue.py`](spektr_audio/ui/barcue.md) | new |
 | [`spektr_audio/audio/tempo.py`](spektr_audio/audio/tempo.md) | new |
 | [`spektr_audio/audio/hits.py`](spektr_audio/audio/hits.md) | new |

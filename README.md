@@ -122,7 +122,7 @@ column and then the right.
 | **Bricks** | chunky, no partial cells | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
 | **Columns** | gapless, interpolated across the full width | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
 | **Ladder** | segmented LED stack | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot |
-| **Mirror** | grows out from the centre line | **TTY** | the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style |
+| **Mirror** | grows out from the centre line | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |
 | **Readout** | scrolling numeric ticker, band levels as plain digits | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Stereo** | per-band L/R meters, mirrored from centre | **Plasma** | solid colour field, warped by the spectrum |
 | **Wave** | smoothed waveform | **Chladni** | vibrating-plate figure that snaps between real resonances |
@@ -406,6 +406,13 @@ loadout are all remembered between runs.
 > about your songs is written to disk. If nothing appears, the reasons and
 > what to do about them are in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
 
+**Lyrics on Android, in the song's own script.** Settings, **lyrics script: native**: the
+words come in the song's own letters, Japanese, Korean, Russian, Arabic, Thai, Malayalam or
+whatever it is, and the app draws the scripts a terminal cannot with the phone's own text
+engine, joined letters and right to left included. Only the Lyrics mode so far. **lyrics
+align** puts its lines left, centre or right (on the desktop too, in `c`), and **lyrics
+timing** moves the words earlier or later, 50 ms a press, for a Bluetooth headset's delay.
+
 Changing mode fades one picture into the other rather than cutting. Within a family the
 outgoing picture keeps moving to the music while it changes shape. Between families the
 change is slower and more deliberate.
@@ -443,6 +450,7 @@ spektr --glyph-test     can this terminal draw the (o) subcell modes?
 spektr --glow           the glow shaders for Windows Terminal and Ghostty, and how to load them
 spektr --crash-report   print the newest crash report, to send to the developer
 spektr --glow-off       take out a glow spektr left in the terminal (only after a crash)
+spektr --reset-terminal give the terminal back if spektr was killed and left it broken
 spektr --cells quadrant draw the subcell modes as (q), block elements only
 spektr --background terminal
                         let the terminal's opacity show through the visualizer
