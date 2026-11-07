@@ -212,6 +212,12 @@ _FIT_LONG = "Every window hums a different tune when the city sleeps"
 _FONT_ENV = {"Bootleg": "SPEKTR_BOOTLEG_FONT", "TTY": "SPEKTR_TTY_FONT"}
 
 
+#: How far the lyric clock may drift from the player's reported position before it is set again.
+LYRIC_JITTER_S = 0.06
+#: The furthest the words can be moved against the music by hand, either way.
+LYRIC_DELAY_MAX_MS = 1500
+
+
 class _Words:
     """The song the tablet is playing and its words: the desktop app's lyrics plumbing, without Textual.
 
@@ -220,7 +226,11 @@ class _Words:
     exactly as the desktop's ``_lyrics_words``."""
 
     def __init__(self) -> None:
-        self.clock = _lyrics.LyricsClock()
+        # The media session gives the player's own position, exact to the millisecond: no need to
+        # let the clock wander 0.4 s (lyrics.JITTER_S, for the desktop's coarser sources).
+        self.clock = _lyrics.LyricsClock(jitter=LYRIC_JITTER_S)
+        self.native = False
+        self.delay = 0.0
         self.song: Track | None = None
         self.key: tuple[str, str] | None = None
         self.state = "waiting"
@@ -238,7 +248,7 @@ class _Words:
         song = Track(title, artist, pos, float(duration) if duration and duration > 0 else None,
                      bool(playing), at)
         self.song = song
-        key = (song.artist, song.title)
+        key = (song.artist, song.title, self.native)
         if key != self.key:
             self.key, self.found, self.state = key, None, "searching"
             self.clock.start(0.0)
@@ -248,10 +258,11 @@ class _Words:
 
     def _fetch(self, song: Track) -> None:
         try:
-            got = _lyrics.fetch(song.title, song.artist, duration=float(song.duration or 0.0))
+            got = _lyrics.fetch(song.title, song.artist, duration=float(song.duration or 0.0),
+                                native=self.native)
         except Exception:  # noqa: BLE001 — fetch never raises, but a thread must not die loudly
             got = None
-        if (song.artist, song.title) != self.key:
+        if (song.artist, song.title, self.native) != self.key:
             return
         self.found = got
         self.state = "ready" if got is not None else "none"
@@ -270,6 +281,17 @@ class _Words:
         self._rows = (key, rows)
         return rows
 
+    def set_native(self, on: bool) -> None:
+        """Words in the song's own script, or romanised: a change looks the song up again."""
+        on = bool(on)
+        if on == self.native:
+            return
+        self.native = on
+        song = self.song
+        if song is not None:
+            self.key, self.found, self.state = (song.artist, song.title, on), None, "searching"
+            threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
+
     def track_name(self) -> str | None:
         return str(self.song) if self.song is not None else None
 
@@ -281,7 +303,9 @@ class _Words:
         if self.state != "ready" or found is None:
             return _lyrics.LyricsView(self.state, track)
         clock = self.clock
-        position = clock.position
+        # The words wait ``delay`` behind the player: what it reports is what it decoded, and a
+        # Bluetooth headset plays that a fifth of a second later.
+        position = clock.position - self.delay
         span = song.duration if song is not None and song.duration else 0.0
         words, times, pairs = self._lines(found, span)
         index, progress = _lyrics.line_at(pairs, position)
@@ -340,6 +364,9 @@ class Engine:
         self._last_push = self._t0
         self._last_real = 0.0          # the last real audio block; _feed_silence moves _last_push
         self._words = _Words()
+        self._lyric_script = "original"
+        self._lyric_align = "left"
+        self._overlay: list | None = None
         self._stats_ana = 0.0
         self._stats_hops = 0
         self._stats_mode = 0.0
@@ -592,6 +619,35 @@ class Engine:
         v = max(0.15, min(8.0, float(value)))
         self._analyser.sensitivity = v
         return v
+
+    def set_lyric_script(self, name: str) -> str:
+        """"original" (the Indian scripts in Latin letters, as on the desktop) or "native" (their own
+        letters, shaped by the app over the grid: ``overlay``)."""
+        if name in ("original", "native"):
+            self._lyric_script = name
+            self._words.set_native(name == "native")
+        return self._lyric_script
+
+    def set_lyric_align(self, name: str) -> str:
+        """Where the Lyrics mode puts its lines: "left", "centre" or "right"."""
+        if name in ("left", "centre", "right"):
+            self._lyric_align = name
+        return self._lyric_align
+
+    def set_lyric_delay(self, ms: int) -> int:
+        """How far the words run behind the player's position, in ms (the headset's own delay)."""
+        ms = int(max(-LYRIC_DELAY_MAX_MS, min(LYRIC_DELAY_MAX_MS, int(ms))))
+        self._words.delay = ms / 1000.0
+        return ms
+
+    def overlay(self) -> str:
+        """The last frame's lines of native text, for the app to shape and draw over the grid.
+
+        One line per record (```` between), fields ```` between: row, col, cells, low colour,
+        high colour, sung clusters, align (l, c, r), text. Empty when the frame had none."""
+        items = self._overlay or ()
+        return "".join("".join((str(r), str(c), str(n), str(lo), str(hi), str(sung), a[:1], text))
+                           for r, c, n, text, lo, hi, sung, a in items)
 
     def set_motion(self, name: str) -> str:
         """Switch the motion profile, live — desktop settings' motion row."""
@@ -847,7 +903,11 @@ class Engine:
             lyric=(self._words.view(dt, bool(f.silent)) if self._listening
                    else _lyrics.LyricsView("idle", self._words.track_name())) if name in LYRIC_MODES else None,
             lyric_line_font=self._fonts.get("Lyric Line") or "pixel",
+            lyric_script=self._lyric_script,
+            lyric_align=self._lyric_align,
+            overlay=[] if (name in LYRIC_MODES and self._lyric_script == "native") else None,
         )
+        self._overlay = ctx.overlay
 
         if self._gpu_dots and name in GPU_DOTS:
             m0 = time.thread_time()

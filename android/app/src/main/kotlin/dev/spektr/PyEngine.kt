@@ -179,6 +179,22 @@ class PyEngine private constructor(
     fun setMotion(name: String): String =
         engine.callAttr("set_motion", name).toString()
 
+    /** "original" (Indian scripts in Latin letters) or "native" (their own letters, see [LyricOverlay]). */
+    fun setLyricScript(name: String): String =
+        engine.callAttr("set_lyric_script", name).toString()
+
+    /** "left", "centre" or "right": where the Lyrics mode puts its lines. */
+    fun setLyricAlign(name: String): String =
+        engine.callAttr("set_lyric_align", name).toString()
+
+    /** How far the words run behind the player, in ms; returns what the engine kept. */
+    fun setLyricDelay(ms: Int): Int =
+        engine.callAttr("set_lyric_delay", ms).toInt()
+
+    /** The last frame's native-script lines, encoded (spektr_android.Engine.overlay). */
+    fun overlay(): String =
+        engine.callAttr("overlay").toString()
+
     private fun toPalette(hexes: List<PyObject>, what: String): Palette? {
         if (hexes.size < 3) {
             Log.w(TAG, "$what gave ${hexes.size} colours, expected bg + fg + ramp")

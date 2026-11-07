@@ -33,7 +33,11 @@ import kotlin.math.min
  * blends between texels, so a Chladni line is a curve. Glow is a blur of a quarter-size copy of the
  * picture, screen-blended on top: two small textures, three cheap passes.
  */
-class GridRenderer(private val typeface: Typeface, private val fallbackTypeface: Typeface) : GLSurfaceView.Renderer {
+class GridRenderer(
+    private val typeface: Typeface,
+    private val fallbackTypeface: Typeface,
+    private val monoTypeface: Typeface? = null,
+) : GLSurfaceView.Renderer {
 
     class Input(
         val frame: FrameBuf,
@@ -101,6 +105,10 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
     private var slotBytes: ByteBuffer = ByteBuffer.allocateDirect(1)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
     private val fallbackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    /** Scratch for a glyph's ink bounds in [drawSlot]. */
+    private val inkBox = android.graphics.Rect()
+    /** Letters (below U+0500) in the monospace face, one advance = one cell; see GridPaints. */
+    private val monoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
     private val shapePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
 
     // Glow: quarter-size picture and its blur.
@@ -404,6 +412,13 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
         }
         textPaint.typeface = typeface
         fallbackPaint.typeface = fallbackTypeface
+        monoTypeface?.let { face ->
+            monoPaint.typeface = face
+            monoPaint.textSize = i.textSize
+            monoPaint.textScaleX = 1f
+            val natural = monoPaint.measureText("M")
+            monoPaint.textScaleX = if (natural > 0f) i.cellW / natural else i.squeeze
+        }
         // Clear the whole atlas: a stale glyph in a reused slot would show up as the wrong letter.
         val zero = ByteBuffer.allocateDirect(atlasW * atlasH)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, atlasTex)
@@ -434,13 +449,28 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
         val h = slotH.toFloat()
         if (!Shapes.draw(c, code, w, h, shapePaint)) {
             val text = String(Character.toChars(code))
-            val paint = if (textPaint.hasGlyph(text)) textPaint else fallbackPaint
+            val paint = when {
+                monoTypeface != null && code in 0x21 until 0x0500 && monoPaint.hasGlyph(text) -> monoPaint
+                textPaint.hasGlyph(text) -> textPaint
+                else -> fallbackPaint
+            }
             val adv = paint.measureText(text)
+            paint.getTextBounds(text, 0, text.length, inkBox)
             // Baseline so ascent..descent sits centred in the cell. At -fontMetrics.top (the
             // tallest glyph's top, above the ascent) the line sat low and `_`, which hangs under
             // the baseline, fell off the bottom: figlet letters lost their top and bottom strokes.
             val fm = paint.fontMetrics
-            c.drawText(text, (w - adv) / 2f, (h - (fm.descent - fm.ascent)) / 2f - fm.ascent, paint)
+            // Centred by the advance, as a terminal does; but a glyph whose ink would run past the
+            // slot is moved back inside it, or the slot cuts that edge off.
+            var x = (w - adv) / 2f
+            val inkW = inkBox.width().toFloat()
+            if (inkW <= w) {
+                if (x + inkBox.right > w) x = w - inkBox.right
+                if (x + inkBox.left < 0f) x = -inkBox.left.toFloat()
+            } else {
+                x = (w - inkW) / 2f - inkBox.left
+            }
+            c.drawText(text, x, (h - (fm.descent - fm.ascent)) / 2f - fm.ascent, paint)
         }
         bmp.getPixels(slotPixels, 0, slotW, 0, 0, slotW, slotH)
         slotBytes.clear()
@@ -510,6 +540,10 @@ class GridRenderer(private val typeface: Typeface, private val fallbackTypeface:
                     for (b in 0 until 8) if ((bits shr b) and 1 == 1) c.drawCircle(dotX[b] * w, dotY[b] * h, r, p)
                 }
                 code == 0x2800 -> {}
+                // Round dots as circles: the font's ● sat right of its advance, so the slot cut its
+                // right edge, and the squeeze to a 2:1 cell made it an oval (2026-11-07, Lyrics' dots).
+                code == 0x25CF || code == 0x2B24 -> c.drawCircle(w / 2f, h / 2f, min(w, h) * 0.42f, p)   // ● ⬤
+                code == 0x2022 -> c.drawCircle(w / 2f, h / 2f, min(w, h) * 0.22f, p)                    // •
                 code == 0x2580 -> c.drawRect(0f, 0f, w, h / 2f, p)                      // ▀
                 code in 0x2581..0x2588 -> c.drawRect(0f, h * (1f - (code - 0x2580) / 8f), w, h, p)  // ▁..█
                 code in 0x2589..0x258F -> c.drawRect(0f, 0f, w * (0x2590 - code) / 8f, h, p)       // ▉..▏

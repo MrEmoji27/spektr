@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package dev.spektr
 
 import androidx.activity.compose.BackHandler
@@ -11,6 +13,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -153,7 +156,17 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
         // inside each screen, so start and stop tore the GL surface down and built a new one (a
         // fresh context, the glyph atlas again, a black frame) right where the fade should land.
         // Its brightness is CaptureController.brightness(): 0.35 at home, up on start, down on stop.
-        if (error == null && engine != null && palette != null) GridView(palette)
+        if (error == null && engine != null && palette != null) {
+            GridView(palette)
+            // Lyric lines in their own script, shaped by the platform over the grid (LyricOverlay).
+            if (EngineManager.lyricScript == "native") {
+                AndroidView(
+                    factory = { LyricOverlay(it) },
+                    update = { it.ramp = palette.ramp; it.invalidate() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
         when {
             error != null -> ErrorView(error)
             engine == null || palette == null -> if (introDone) LoadingView() else Unit
@@ -703,6 +716,55 @@ private fun SettingsList(palette: Palette) {
             }
         }
 
+        // Native script: an experiment, Android first (LyricOverlay says how it is drawn).
+        SettingRow(
+            "lyrics script",
+            "\"native\" shows every song's words in its own script, as they are written: " +
+                "Arabic, Persian, Urdu, Thai, Khmer, Burmese, Sinhala, Georgian, Armenian, " +
+                "Amharic, Hindi, Tamil, Malayalam and the rest, joined letters and right to left " +
+                "where the language is. \"latin\" draws only what a terminal can: Indian " +
+                "scripts in Latin letters, the others not at all. Latin, Cyrillic, Greek, Chinese, " +
+                "Japanese and Korean look the same either way. For now only the Lyrics mode draws " +
+                "native script.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (name in EngineManager.LYRIC_SCRIPTS) {
+                    Chip(if (name == "original") "latin" else name, palette,
+                        emphasis = name == EngineManager.lyricScript) { EngineManager.useLyricScript(name) }
+                }
+            }
+        }
+
+        SettingRow(
+            "lyrics align",
+            "Where the Lyrics mode puts its lines: left, as it always has, centre or right.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (name in EngineManager.LYRIC_ALIGNS) {
+                    Chip(name, palette, emphasis = name == EngineManager.lyricAlign) {
+                        EngineManager.useLyricAlign(name)
+                    }
+                }
+            }
+        }
+
+        val delay = EngineManager.lyricDelayMs
+        SettingRow(
+            "lyrics timing  " + (if (delay == 0) "0 ms" else "%+d ms".format(delay)),
+            "Moves the words against the music. The player says where the song is, but what " +
+                "you hear comes later through a Bluetooth headset, about 150 to 250 ms: set " +
+                "\"later\" until each line lights as it is sung.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("earlier", palette) { EngineManager.useLyricDelay(delay - EngineManager.LYRIC_DELAY_STEP_MS) }
+                Chip("0", palette, emphasis = delay == 0) { EngineManager.useLyricDelay(0) }
+                Chip("later", palette) { EngineManager.useLyricDelay(delay + EngineManager.LYRIC_DELAY_STEP_MS) }
+            }
+        }
+
         SettingRow(
             "shuffle",
             "Changes the mode, the theme or both on its own, every few seconds. Picking " +
@@ -816,7 +878,11 @@ private fun SettingsList(palette: Palette) {
                 "for real extra bands rather than stretched copies of its neighbours.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Seven chips: they wrap rather than run off a narrow sheet.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 for (b in EngineManager.BAND_CHOICES) {
                     Chip(
                         if (b == 0) "auto" else "$b",
@@ -940,18 +1006,40 @@ private fun SettingRow(
     control: @Composable () -> Unit,
 ) {
     val fg = Color(palette.fg)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(explanation, color = fg.copy(alpha = 0.65f), fontSize = 13.sp)
+    // Side by side only where there is room. In portrait the sheet is about
+    // 420 dp wide and a row of seven chips took all of it: the explanation got
+    // a column one letter wide and ran down the sheet (2026-11-07). Narrow, the
+    // explanation goes on top and the control under it.
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < SETTING_SIDE_BY_SIDE) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(explanation, color = fg.copy(alpha = 0.65f), fontSize = 13.sp)
+                }
+                control()
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(explanation, color = fg.copy(alpha = 0.65f), fontSize = 13.sp)
+                }
+                control()
+            }
         }
-        control()
     }
 }
+
+/** Narrower than this, a setting's control goes under its explanation (SettingRow). */
+private val SETTING_SIDE_BY_SIDE = 600.dp
 
 
 /**
@@ -996,10 +1084,14 @@ private class Glyph(val text: String, val paint: android.graphics.Paint, val spa
  * drawText per run still, and the run stays on the grid however wide the
  * glyph is.
  */
+/** Codepoints below this (Latin, Greek, Cyrillic) are drawn in the monospace face. */
+private const val MONO_END = 0x0500
+
 private class GridPaints(
     private val main: android.graphics.Paint,
     private val fallback: android.graphics.Paint,
     private val cellW: Float,
+    private val mono: android.graphics.Paint? = null,
 ) {
     /** Box-drawing characters are drawn as rectangles with this, not typeset — see [BoxArt]. */
     val boxPaint = android.graphics.Paint().apply { isAntiAlias = false }
@@ -1030,7 +1122,16 @@ private class GridPaints(
 
     fun glyphFor(code: Int): Glyph = known.getOrPut(code) {
         val text = String(Character.toChars(code))
-        val paint = if (main.hasGlyph(text)) main else fallback
+        // Letters go in the monospace face, sized so one fills one cell: in the
+        // squeezed proportional face an i sat in a sea of padding and lyrics
+        // read "I t h  e n  p a a t h a" (2026-11-07, portrait). Braille,
+        // blocks and other scripts keep the main face, whose shapes the modes
+        // were tuned on.
+        val paint = when {
+            mono != null && code in 0x21 until MONO_END && mono.hasGlyph(text) -> mono
+            main.hasGlyph(text) -> main
+            else -> fallback
+        }
         // Measured with tracking off, or the measurement includes the tracking
         // left over from whichever run was drawn last.
         paint.letterSpacing = 0f
@@ -1122,14 +1223,23 @@ fun GridView(palette: Palette) {
             textSize = size
             textScaleX = squeeze
         }
-        GridPaints(main, fallback, cell?.w ?: size)
+        // Monospace letters, scaled so the advance is exactly one cell: no
+        // padding, so text reads as it does in a terminal.
+        val mono = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = ResourcesCompat.getFont(context, R.font.dejavu_sans_mono)
+            textSize = size
+            val natural = measureText("M")
+            textScaleX = if (cell != null && natural > 0f) cell.w / natural else squeeze
+        }
+        GridPaints(main, fallback, cell?.w ?: size, mono)
     }
 
     val gridW = if (cell != null) (viewW / cell.w).toInt().coerceIn(8, 400) else 0
     val gridH = if (cell != null) (viewH / cell.h).toInt().coerceIn(8, 200) else 0
 
-    LaunchedEffect(gridW, gridH) {
+    LaunchedEffect(gridW, gridH, cell) {
         EngineManager.setGrid(gridW, gridH)
+        cell?.let { EngineManager.cellW = it.w; EngineManager.cellH = it.h }
         cell?.let {
             android.util.Log.i(
                 "spektr",
@@ -1147,6 +1257,7 @@ fun GridView(palette: Palette) {
         GridRenderer(
             ResourcesCompat.getFont(context, R.font.dejavu_sans) ?: android.graphics.Typeface.DEFAULT,
             android.graphics.Typeface.MONOSPACE,
+            ResourcesCompat.getFont(context, R.font.dejavu_sans_mono),
         )
     }
 

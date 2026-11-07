@@ -1,0 +1,161 @@
+package dev.spektr
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.view.View
+
+/**
+ * Lyric lines in their own script, drawn over the grid with real shaping.
+ *
+ * The grid holds one code point a cell. Many of the world's scripts do not fit: a conjunct is three
+ * code points drawn as one shape, a vowel sign typed after its consonant is drawn before it, Arabic
+ * letters join and run right to left. So the engine writes the Indian scripts in Latin letters and
+ * refuses the rest, unless the lyric script is "native": then the Lyrics mode leaves those cells
+ * empty and hands each line over as text ([EngineManager.overlayText], encoded
+ * by spektr_android.Engine.overlay). This view lays each line on its cells with the platform's
+ * text stack, which shapes Malayalam, Arabic, Thai, Khmer, Devanagari and the rest through the
+ * system's Noto fonts, right to left where the script is.
+ *
+ * The karaoke sweep is a clip, not a colour per character: the whole line in the low colour, then
+ * again in the high colour clipped at the end of the last sung cluster. A colour change inside a
+ * conjunct would break its shaping; a clip leaves the shapes whole. The sweep moves a whole cluster
+ * at a time, and clusters are cut by the same rule as the engine's (lyrictext.clusters), so the
+ * count it sends lands on the same letter here.
+ */
+class LyricOverlay(context: Context) : View(context) {
+    /** The theme's ramp, which the engine's colour indices point into. */
+    var ramp: IntArray = IntArray(0)
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+    }
+
+    private val redraw: () -> Unit = { postInvalidateOnAnimation() }
+
+    init {
+        setWillNotDraw(false)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        EngineManager.overlayInvalidate = redraw
+    }
+
+    override fun onDetachedFromWindow() {
+        if (EngineManager.overlayInvalidate === redraw) EngineManager.overlayInvalidate = null
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val text = EngineManager.overlayText
+        val cw = EngineManager.cellW
+        val ch = EngineManager.cellH
+        if (text.isEmpty() || cw <= 0f || ch <= 0f || ramp.isEmpty()) return
+        for (record in text.split(RECORD)) {
+            val f = record.split(FIELD, limit = 8)
+            if (f.size < 8) continue
+            val row = f[0].toIntOrNull() ?: continue
+            val col = f[1].toIntOrNull() ?: continue
+            val cells = f[2].toIntOrNull() ?: continue
+            val lo = f[3].toIntOrNull() ?: continue
+            val hi = f[4].toIntOrNull() ?: continue
+            val sung = f[5].toIntOrNull() ?: 0
+            val align = f[6].firstOrNull() ?: 'l'
+            val line = f[7]
+            if (line.isEmpty()) continue
+            drawLine(canvas, line, col * cw, row * ch, cells * cw, ch, lo, hi, sung, align)
+        }
+    }
+
+    private fun drawLine(
+        canvas: Canvas, line: String, left: Float, top: Float, avail: Float, ch: Float,
+        lo: Int, hi: Int, sung: Int, align: Char,
+    ) {
+        paint.textSize = ch * TEXT_OF_ROW
+        paint.textScaleX = 1f
+        // The engine wraps by an estimate of the width; a line that came out wider is narrowed to
+        // its cells rather than run into the next column.
+        val natural = paint.measureText(line)
+        if (natural > avail && natural > 0f) paint.textScaleX = avail / natural
+        // Placed in its cells by the real width; the engine only knew an estimate.
+        val width = minOf(natural, avail)
+        val x = when (align) {
+            'c' -> left + (avail - width) / 2f
+            'r' -> left + avail - width
+            else -> left
+        }
+        val fm = paint.fontMetrics
+        val baseline = top + (ch - (fm.descent - fm.ascent)) / 2f - fm.ascent
+        paint.color = ramp.getOrElse(lo) { ramp.last() }
+        canvas.drawText(line, x, baseline, paint)
+        if (sung <= 0 || hi == lo) return
+        val end = clusterEnd(line, sung)
+        val sungW = paint.measureText(line, 0, end) * (width / natural.coerceAtLeast(1f))
+        canvas.save()
+        // Right-to-left scripts (Arabic, Persian, Urdu) are read from the right: the sweep is too.
+        if (rightToLeft(line)) {
+            canvas.clipRect(x + width - sungW, top - ch, x + width + ch, top + 2f * ch)
+        } else {
+            canvas.clipRect(x - ch, top - ch, x + sungW, top + 2f * ch)
+        }
+        paint.color = ramp.getOrElse(hi) { ramp.last() }
+        canvas.drawText(line, x, baseline, paint)
+        canvas.restore()
+    }
+
+    companion object {
+        private const val RECORD = '\u001e'
+        private const val FIELD = '\u001f'
+
+        /** The text's size against a grid row: Indian scripts carry marks above and below the line. */
+        private const val TEXT_OF_ROW = 0.72f
+
+        private val VIRAMAS = setOf(0x094D, 0x09CD, 0x0A4D, 0x0ACD, 0x0B4D, 0x0BCD, 0x0C4D, 0x0CCD, 0x0D4D)
+        private const val ZWNJ = 0x200C
+        private const val ZWJ = 0x200D
+
+        private fun isMark(cp: Int): Boolean = when (Character.getType(cp).toByte()) {
+            Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> true
+            else -> false
+        }
+
+        /** Whether the line's first strong letter reads right to left. */
+        fun rightToLeft(text: String): Boolean {
+            var i = 0
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                when (Character.getDirectionality(cp)) {
+                    Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return true
+                    Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return false
+                }
+                i += Character.charCount(cp)
+            }
+            return false
+        }
+
+        /**
+         * The char index where cluster number [n] ends, by the engine's rule (lyrictext.clusters):
+         * a code point joins the cluster before it when it is a mark or a joiner, or a letter
+         * after a virama.
+         */
+        fun clusterEnd(text: String, n: Int): Int {
+            var count = 0
+            var i = 0
+            var prev = -1
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                val joins = prev >= 0 && (isMark(cp) || cp == ZWJ || cp == ZWNJ ||
+                    (prev in VIRAMAS && Character.isLetter(cp)))
+                if (!joins) {
+                    if (count == n) return i
+                    count++
+                }
+                prev = cp
+                i += Character.charCount(cp)
+            }
+            return text.length
+        }
+    }
+}

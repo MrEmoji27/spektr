@@ -33,6 +33,9 @@ class FrameBuf(
     val bidx: ByteArray?,
     val fvals: FloatArray? = null,
 ) {
+    /** Native-script lines to shape over the grid ([LyricOverlay]), when the lyric script is native. */
+    @Volatile var overlay: String? = null
+
     val size: Int get() = w * h
 
     /** True when this is a picture to blit rather than a grid to typeset. */

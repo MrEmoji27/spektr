@@ -74,6 +74,9 @@ object EngineManager {
         "Locket Beat", "Maelstrom", "Swell",
     )
     private const val KEY_ROWS = "rows"
+    private const val KEY_LYRIC_SCRIPT = "lyric_script"
+    private const val KEY_LYRIC_DELAY = "lyric_delay_ms"
+    private const val KEY_LYRIC_ALIGN = "lyric_align"
     private const val KEY_BANDS = "bands"
     private const val KEY_MOTION = "motion"
     private const val KEY_SHUFFLE = "shuffle"
@@ -137,7 +140,25 @@ object EngineManager {
         return out
     }
 
-    private fun deliver(f: FrameBuf) {
+    /** One grid cell in pixels, as the grid view measured it: where [LyricOverlay] puts each line. */
+    @Volatile var cellW = 0f
+    @Volatile var cellH = 0f
+
+        /** The native-script lines being drawn now, read by [LyricOverlay] on the UI thread. */
+    @Volatile var overlayText: String = ""
+        private set
+
+    /** Set by [LyricOverlay]: redraw it (called from the render thread). */
+    @Volatile var overlayInvalidate: (() -> Unit)? = null
+
+    private fun publishOverlay(text: String?) {
+        val t = text ?: ""
+        if (t == overlayText) return
+        overlayText = t
+        overlayInvalidate?.invoke()
+    }
+
+        private fun deliver(f: FrameBuf) {
         val last = lastFrame
         val sink = frameSink
         if (sink != null && last != null && last.isScene == f.isScene && sink(f)) return
@@ -379,6 +400,9 @@ object EngineManager {
                 bands = e.setBands(store.getInt(KEY_BANDS, DEFAULT_BANDS))
                 motion =
                     e.setMotion(store.getString(KEY_MOTION, null) ?: DEFAULT_MOTION)
+                lyricScript = e.setLyricScript(store.getString(KEY_LYRIC_SCRIPT, null) ?: "original")
+                lyricDelayMs = e.setLyricDelay(store.getInt(KEY_LYRIC_DELAY, 0))
+                lyricAlign = e.setLyricAlign(store.getString(KEY_LYRIC_ALIGN, null) ?: "left")
                 smoothModes = store.getStringSet(KEY_SMOOTH_MODES, null)?.toSet() ?: DEFAULT_SMOOTH
                 fps = store.getInt(KEY_FPS, DEFAULT_FPS).takeIf { it in FPS_CHOICES } ?: DEFAULT_FPS
                 glow = store.getString(KEY_GLOW, null)?.takeIf { it in GLOW_CHOICES } ?: DEFAULT_GLOW
@@ -600,7 +624,50 @@ object EngineManager {
     }
 
     /** Sets the motion profile and keeps what the engine settled on. */
-    fun useMotion(name: String) {
+    /** "original" or "native": see [PyEngine.setLyricScript]. */
+    var lyricScript by mutableStateOf("original")
+        private set
+
+    /** Words this many ms behind the player (a Bluetooth headset is about 150-250). */
+    var lyricDelayMs by mutableStateOf(0)
+        private set
+
+    var lyricAlign by mutableStateOf("left")
+        private set
+
+    val LYRIC_ALIGNS = listOf("left", "centre", "right")
+
+    fun useLyricAlign(name: String) {
+        val e = engine ?: return
+        if (name !in LYRIC_ALIGNS) return
+        scope.launch {
+            lyricAlign = e.setLyricAlign(name)
+            prefs?.edit()?.putString(KEY_LYRIC_ALIGN, lyricAlign)?.apply()
+        }
+    }
+
+    val LYRIC_SCRIPTS = listOf("original", "native")
+    const val LYRIC_DELAY_STEP_MS = 50
+
+    fun useLyricScript(name: String) {
+        val e = engine ?: return
+        if (name !in LYRIC_SCRIPTS) return
+        scope.launch {
+            lyricScript = e.setLyricScript(name)
+            if (lyricScript != "native") publishOverlay(null)
+            prefs?.edit()?.putString(KEY_LYRIC_SCRIPT, lyricScript)?.apply()
+        }
+    }
+
+    fun useLyricDelay(ms: Int) {
+        val e = engine ?: return
+        scope.launch {
+            lyricDelayMs = e.setLyricDelay(ms)
+            prefs?.edit()?.putInt(KEY_LYRIC_DELAY, lyricDelayMs)?.apply()
+        }
+    }
+
+        fun useMotion(name: String) {
         val e = engine ?: return
         if (name !in MOTION_CHOICES) return
         scope.launch {
@@ -1019,7 +1086,11 @@ object EngineManager {
                         renderOn(runner) {
                             val t0 = System.nanoTime()
                             val f = e.render(m, gw, gh)
-                            f?.let { deliver(it) }
+                            if (f != null) {
+                                f.overlay = if (lyricScript == "native" && m in LYRIC_MODES) e.overlay() else null
+                                publishOverlay(f.overlay)
+                                deliver(f)
+                            }
                             tookNs = System.nanoTime() - t0
                             f
                         }
