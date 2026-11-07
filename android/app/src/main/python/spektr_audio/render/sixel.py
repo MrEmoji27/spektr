@@ -123,8 +123,31 @@ def _bytes(count: np.ndarray, char: np.ndarray, kind: np.ndarray) -> np.ndarray:
     return buf
 
 
+try:  # the encoder in C (render/_sixel.c), 10x and more faster; the numpy one below is the fallback
+    from ._sixel import encode as _c_encode
+except ImportError:  # pragma: no cover - a build without the C extension
+    _c_encode = None
+
+
 def image(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: str,
           scale: int = 1) -> str | None:
+    """The sixel image of a dot frame, or None when it holds anything but braille and blanks
+    (``image_numpy`` says how; this hands the work to the C encoder when it is built)."""
+    if _c_encode is None:
+        return image_numpy(codes, cidx, cell_px, regs, scale)
+    if not is_dots(codes):
+        return None
+    rows, cols = codes.shape
+    cw, ch = cell_px
+    h, w = rows * ch // scale, cols * cw // scale
+    y0, y1 = _spans(rows * 4, ch, 4 * scale)
+    x0, x1 = _spans(cols * 2, cw, 2 * scale)
+    body = _c_encode(np.ascontiguousarray(codes), np.ascontiguousarray(cidx), y0, y1, x0, x1, h, w)
+    return f'\x1bP0;0;0q"1;1;{w};{h}' + regs + body.decode("ascii") + "\x1b\\"
+
+
+def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: str,
+                scale: int = 1) -> str | None:
     """The sixel image of a dot frame, or None when it holds anything but braille and blanks.
 
     ``cell_px`` is the terminal's cell in pixels; ``scale`` 2 means the frame is at double detail,

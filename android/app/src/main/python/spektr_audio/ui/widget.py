@@ -48,6 +48,7 @@ from .warm import ModeWarmer
 
 SLOW_MODE_MS = 11.0
 SIXEL_FPS = 30          # pixels (render/sixel.py) at most this often: a sixel frame is heavy work
+SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for the terminal
 SIXEL_DOUBLE_MS = 20.0  # a double-detail paint (mode, image, write) slower than this ...
 SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode gets pixels at single detail
 
@@ -1207,7 +1208,11 @@ class AudioVisualizer(Widget):
             and not getattr(driver, "is_inline", False)
             and getattr(app, "_overlay", None) is None
             and not getattr(app, "_notifications", None)
-            and not getattr(app, "banners_moving", False)
+            # A sliding banner hands the picture to Textual, which draws it as text: with pixels on
+            # that flipped the whole screen from pixels to braille and back for up to a second at
+            # every mode change (2026-11-07, measured: 20-54 frames). Pixels keep painting; the
+            # banner's cells are left to Textual as always (``_skip``).
+            and (not getattr(app, "banners_moving", False) or self._sixel_up)
             and not getattr(app, "splash_up", False)
             and not self.palette.transparent
         )
@@ -1228,8 +1233,11 @@ class AudioVisualizer(Widget):
             self.refresh()
             return
         pixels = self._sixel_wanted()
-        if pixels and self._sixel_up and time.monotonic() - self._sixel_t < 0.8 / SIXEL_FPS:
-            # Pixels go out at most SIXEL_FPS a second; this tick draws nothing and hands its time on.
+        if pixels and self._sixel_up and (time.monotonic() - self._sixel_t < 0.8 / SIXEL_FPS
+                                          or self._terminal_busy()):
+            # Pixels go out at most SIXEL_FPS a second, and never onto a backlog: a frame the
+            # terminal has not taken yet means it is behind, and another would only add lag. This
+            # tick draws nothing and hands its time on.
             self._dt_owed = getattr(self, "_dt", 0.0)
             return
         started = time.perf_counter()
@@ -1261,15 +1269,12 @@ class AudioVisualizer(Widget):
         if not frame:
             return
         app = self.app
-        begin = getattr(app, "_begin_update", None)
-        if begin is not None:
-            begin()
-        try:
-            app._driver.write(frame)
-        finally:
-            end = getattr(app, "_end_update", None)
-            if end is not None:
-                end()
+        # One write, so one queue entry: begin/payload/end were three, and the queue
+        # filled three times per paint while the terminal drew (queue max 7-8).
+        payload = frame
+        if getattr(app, "_sync_available", False):
+            payload = "\x1b[?2026h" + frame + "\x1b[?2026l"
+        app._driver.write(payload)
         app._driver.flush()
 
     def _sixel_wanted(self) -> bool:
@@ -1278,6 +1283,16 @@ class AudioVisualizer(Widget):
             return False
         caps = getattr(self.app, "termcaps", None)
         return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
+
+    def _terminal_busy(self) -> bool:
+        """Whether writes are still queued for the terminal (Textual's writer thread): with sixel
+        frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second (2026-11-07)."""
+        writer = getattr(getattr(self.app, "_driver", None), "_writer_thread", None)
+        queue = getattr(writer, "_queue", None)
+        try:
+            return queue is not None and queue.qsize() > SIXEL_BACKLOG
+        except Exception:  # noqa: BLE001
+            return False
 
     def _sixel_scale(self) -> int:
         """Double detail for pixels, unless a mode in the picture draws text or is too slow at it."""
@@ -1297,58 +1312,87 @@ class AudioVisualizer(Widget):
 
         ``scale`` 2: the frame is at double detail, two rows and columns to a cell. ``_paint``
         keeps this to ``SIXEL_FPS`` a second: a sixel frame costs the terminal far more than a
-        text one. Some rows go as text: the ones a banner sits on (``skip``: an image would paint
-        over it), and the terminal's last row (a sixel image that ends there leaves the cursor
-        below it, and the screen scrolls). Every unbroken run of the other rows is one image."""
+        text one.
+
+        Banners (``skip``) are cut around, not given whole rows: rows with the same banner cells
+        form a group, and each run of free columns in a group is one image, so the picture runs
+        right up to the banner's edge. The terminal's last row goes as text (a sixel image ending
+        there leaves the cursor below it and the screen scrolls).
+
+        Each image goes onto cells first blanked in the theme's background, with that background
+        the current colour: Windows Terminal fills a sixel's unset pixels, and any cell the image
+        leaves alone, with the current background, not with colour register 0. Without it the
+        picture had black bands wherever the last text written left the colour at default."""
         if not sixel.is_dots(codes):
             return False
         now = time.monotonic()
-        text_row = np.zeros(region.height, dtype=bool)
-        if skip is not None:
-            text_row |= skip.any(axis=1)
-        if region.y + region.height >= self.app.size.height:
-            text_row[-1] = True
-        if text_row.all():
+        h, w = region.height, region.width
+        busy = np.zeros((h, w), dtype=bool) if skip is None else skip.copy()
+        bottom = region.y + h >= self.app.size.height
+        if bottom:
+            busy[-1] = True
+        if busy.all():
             return False
         key = (self.palette.name, tuple(self.palette.hexes[:2]))
         if getattr(self, "_sixel_regs_key", None) != key:
             bg = getattr(getattr(self.palette, "theme", None), "bg", None) or "#000000"
             self._sixel_regs = sixel.registers(self.palette.hexes, bg)
+            r, g, b = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
+            self._sixel_bg = f"\x1b[0;48;2;{r};{g};{b}m"
             self._sixel_regs_key = key
-        edges = np.flatnonzero(np.diff(np.concatenate(([1], text_row.astype(np.int8), [1]))))
-        parts = []
-        for r0, r1 in zip(edges[0::2].tolist(), edges[1::2].tolist()):
-            picture = sixel.image(codes[r0 * scale:r1 * scale], cidx[r0 * scale:r1 * scale],
-                                  self.app.termcaps.cell_px, self._sixel_regs, scale)
-            parts.append(direct.MOVE.format(region.y + r0 + 1, region.x + 1) + picture)
+        parts = [self._sixel_bg]
+        cell_px = self.app.termcaps.cell_px
+        if skip is None:
+            # No banner: one image, no row grouping. Same bytes as the loop below.
+            r1 = h - 1 if bottom else h
+            if r1 <= 0:
+                return False
+            picture = sixel.image(codes[:r1 * scale], cidx[:r1 * scale],
+                                  cell_px, self._sixel_regs, scale)
+            if picture is None:
+                return False
+            for r in range(r1):
+                parts.append(direct.MOVE.format(region.y + r + 1, region.x + 1)
+                             + f"\x1b[{w}X")
+            parts.append(direct.MOVE.format(region.y + 1, region.x + 1) + picture)
+        else:
+            r0 = 0
+            while r0 < h:
+                r1 = r0 + 1
+                while r1 < h and (busy[r1] == busy[r0]).all():
+                    r1 += 1
+                free = ~busy[r0]
+                edges = np.flatnonzero(np.diff(np.concatenate(([0], free.astype(np.int8), [0]))))
+                for c0, c1 in zip(edges[0::2].tolist(), edges[1::2].tolist()):
+                    picture = sixel.image(codes[r0 * scale:r1 * scale, c0 * scale:c1 * scale],
+                                          cidx[r0 * scale:r1 * scale, c0 * scale:c1 * scale],
+                                          cell_px, self._sixel_regs, scale)
+                    if picture is None:
+                        return False
+                    for r in range(r0, r1):
+                        parts.append(direct.MOVE.format(region.y + r + 1, region.x + c0 + 1)
+                                     + f"\x1b[{c1 - c0}X")
+                    parts.append(direct.MOVE.format(region.y + r0 + 1, region.x + c0 + 1) + picture)
+                r0 = r1
         data = "".join(parts)
         # Whatever text the writer had sent is under the images now.
         self._screen.forget()
         tail = ""
-        if text_row.any():
-            rows = np.flatnonzero(text_row)
+        if bottom:
+            last, last_i = codes[-scale:], cidx[-scale:]
             if scale == 2:
-                pick = np.stack((rows * 2, rows * 2 + 1), axis=1).ravel()
-                small, small_i = sixel.halve(codes[pick], cidx[pick])
-            else:
-                small, small_i = codes[rows], cidx[rows]
-            text = np.full((region.height, small.shape[1]), SPACE, dtype=codes.dtype)
+                last, last_i = sixel.halve(last, last_i)
+            text = np.full((h, last.shape[1]), SPACE, dtype=codes.dtype)
             text_i = np.zeros(text.shape, dtype=cidx.dtype)
-            text[rows], text_i[rows] = small, small_i
-            under = ~text_row[:, None].repeat(text.shape[1], axis=1)
-            if skip is not None:
-                under |= skip
+            text[-1], text_i[-1] = last[-1], last_i[-1]
+            under = np.ones(text.shape, dtype=bool)
+            under[-1] = False if skip is None else skip[-1]
             tail = self._screen.frame(text, text_i, None, self.palette, None, under)
         app = self.app
-        begin = getattr(app, "_begin_update", None)
-        if begin is not None:
-            begin()
-        try:
-            app._driver.write(data + tail)
-        finally:
-            end = getattr(app, "_end_update", None)
-            if end is not None:
-                end()
+        payload = data + tail
+        if getattr(app, "_sync_available", False):
+            payload = "\x1b[?2026h" + payload + "\x1b[?2026l"
+        app._driver.write(payload)
         app._driver.flush()
         self._sixel_up = True
         self._sixel_t = now

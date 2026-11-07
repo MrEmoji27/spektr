@@ -61,6 +61,14 @@ single detail and 72 ms at double. A dense double-detail frame is about 90 000 t
 pass over that costs about a millisecond on this machine, and that is the floor. The widget's slow
 guard handles the rest.
 
+Then the floor moved. `render/_sixel.c` does the same encode in one C loop, byte for byte the
+same: 3.5 ms for a dense Scatter frame at 190 x 50 double detail, was 32. `image` uses it when it
+is built and falls back to `image_numpy` when not. See [`_sixel.c`](_sixel.md).
+
 Live in Windows Terminal, 120 x 36, fed the acid track: about 24 images a second, a paint (mode,
 image and write) 3 ms at the median for Gonio and 8-12 ms for the rest, 22 ms at the 95th
 percentile, no errors.
+
+Live at the benchmark (190 x 50 maximized, double detail, glow, unlimited fps, C encoder,
+2026-11-07): 23-30 images a second per mode; paint median 4-14 ms, p95 5-17 ms; Textual never
+took over the picture. Each paint is one write (sync markers inside), so one queue entry.

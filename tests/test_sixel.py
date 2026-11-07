@@ -268,9 +268,10 @@ def test_pixels_draw_a_dot_mode_at_double_detail_and_a_text_mode_as_text(tmp_pat
     assert seen["text_again"] == 1, "a text mode is not drawn at double detail twice"
 
 
-def test_a_banner_over_pixels_leaves_its_rows_to_text_and_its_cells_alone(tmp_path):
-    """Rows 3-4 carry a banner at columns 10-29: the picture goes as two images (above and below),
-    rows 3-4 as text folded from double detail, and the banner's own cells are not written."""
+def test_a_banner_over_pixels_is_cut_around_and_its_cells_left_alone(tmp_path):
+    """A banner at rows 3-4, columns 10-29: the picture goes as four images (above it, left of it,
+    right of it, below it), each onto cells blanked in the theme background, and nothing is
+    written into the banner's cells."""
     import asyncio
 
     seen = {}
@@ -283,18 +284,6 @@ def test_a_banner_over_pixels_leaves_its_rows_to_text_and_its_cells_alone(tmp_pa
             viz._timer.stop()
             viz._dissolve_from = None
             region = viz._direct_region()
-            got = []
-            real = viz._screen
-
-            class Spy:
-                def __getattr__(self, name):
-                    return getattr(real, name)
-
-                def frame(self, codes, cidx, bidx, palette, clear, skip):
-                    got.append((codes.copy(), skip.copy()))
-                    return real.frame(codes, cidx, bidx, palette, clear, skip)
-
-            viz._screen = Spy()
 
             def banner(r):
                 mask = np.zeros((r.height, r.width), dtype=bool)
@@ -304,22 +293,28 @@ def test_a_banner_over_pixels_leaves_its_rows_to_text_and_its_cells_alone(tmp_pa
             viz._skip = banner
             sent = []
             _paint(viz, sent)
-            seen.update(got=got, region=region, sent="".join(sent), app_h=app.size.height)
+            seen.update(region=region, sent="".join(sent), app_h=app.size.height,
+                        bg=viz.palette.theme.bg)
 
     asyncio.run(run())
     region, sent = seen["region"], seen["sent"]
-    codes, under = seen["got"][-1]
-    assert codes.shape == (region.height, region.width)
-    assert under[3:5, 10:30].all(), "the banner's cells are left alone"
-    assert not under[3:5, :10].any() and not under[3:5, 30:].any(), "the rest of its rows are text"
     bottom = region.y + region.height >= seen["app_h"]
-    assert under[:3].all() and under[5:-1].all() and under[-1].all() != bottom
-    images = [m.start() for m in re.finditer("P0;0;0q", sent)]
-    assert len(images) == 2
-    first = _decode_size(sent[images[0]:])
-    second = _decode_size(sent[images[1]:])
-    assert first == (region.width * 10, 3 * 20)
-    assert second == (region.width * 10, (region.height - 5 - (1 if bottom else 0)) * 20)
+    r, g, b = (int(seen["bg"][i:i + 2], 16) for i in (1, 3, 5))
+    assert sent.index(f"\x1b[0;48;2;{r};{g};{b}m") < sent.index("\x1bP"), "theme background first"
+    images = [(m.group(1), m.group(2), m.end()) for m in
+              re.finditer(r"\x1b\[(\d+);(\d+)H(?=\x1bP)", sent)]
+    got = [(int(y) - 1 - region.y, int(x) - 1 - region.x, _decode_size(sent[end:]))
+           for y, x, end in images]
+    below = region.height - 5 - (1 if bottom else 0)
+    assert got == [(0, 0, (region.width * 10, 3 * 20)),
+                   (3, 0, (10 * 10, 2 * 20)),
+                   (3, 30, ((region.width - 30) * 10, 2 * 20)),
+                   (5, 0, (region.width * 10, below * 20))]
+    # Blanked first: an erase (ECH) the image's width on each of its rows.
+    for y in (3, 4):
+        assert f"\x1b[{region.y + y + 1};{region.x + 1}H\x1b[10X" in sent
+        assert f"\x1b[{region.y + y + 1};{region.x + 31}H\x1b[{region.width - 30}X" in sent
+        assert f"\x1b[{region.y + y + 1};{region.x + 11}H" not in sent, "banner cells untouched"
 
 
 def test_a_mode_too_slow_at_double_detail_keeps_pixels_at_single(tmp_path, monkeypatch):
@@ -349,3 +344,23 @@ def test_a_mode_too_slow_at_double_detail_keeps_pixels_at_single(tmp_path, monke
     data = seen["sent"][seen["sent"].index("\x1bP"):]
     assert _decode_size(data)[0] == 60 * 10, "still pixels, a full-width image"
     assert seen["after_reset"] == set(), "choosing pixels again gives double detail another go"
+
+
+@pytest.mark.skipif(sixel._c_encode is None, reason="the C encoder is not built here")
+@pytest.mark.parametrize("cell", [(10, 20), (9, 19), (7, 15), (20, 40)])
+@pytest.mark.parametrize("scale", [1, 2])
+@pytest.mark.parametrize("name", ["Scatter", "Gonio", "Flame", "Dither Storm", "Star Trails", "Shooting Star"])
+def test_the_c_encoder_writes_the_same_bytes_as_numpy(name, scale, cell):
+    codes, cidx = _frame(name, w=40 * scale, h=12 * scale)
+    assert sixel.image(codes, cidx, cell, REGS, scale) == sixel.image_numpy(codes, cidx, cell, REGS, scale)
+
+
+@pytest.mark.skipif(sixel._c_encode is None, reason="the C encoder is not built here")
+def test_the_c_encoder_on_edge_frames():
+    for codes in (np.full((5, 8), 0x2800, np.int32), np.full((4, 300), 0x28FF, np.int32)):
+        cidx = np.zeros(codes.shape, np.int32)
+        cidx[:, ::3] = 63
+        for cell in ((10, 20), (5, 10)):
+            assert sixel.image(codes, cidx, cell, REGS) == sixel.image_numpy(codes, cidx, cell, REGS)
+    text = np.full((3, 3), ord("A"), np.int32)
+    assert sixel.image(text, np.zeros((3, 3), np.int32), (10, 20), REGS) is None
