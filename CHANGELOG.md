@@ -11,6 +11,16 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: lyric size.** A setting under song and lyrics makes the Lyrics mode's words bigger:
+normal, large (1.3x), larger (1.6x) or huge (2x). The readings and the room between lines grow with
+them; the line being sung stays at its place on the screen.
+
+**Lyrics timed for another cut are not trusted.** Some uploads carry the timings of a longer
+version of the song: one 3:24 song had every copy timed from 2:01 to 5:41, so the words waited two
+minutes on the dots and then ran past the end. Timed words whose last line comes more than 10 s
+after the recording ends are now treated as untimed, and the other catalogues are asked for words
+that fit; for that song they found them.
+
 **Android: more fonts for the songs' own scripts, and for Latin.** The real-text lyrics' font picker
 now offers script fonts across Japanese, Korean, Chinese (Simplified), Hindi, Bengali, Punjabi,
 Gujarati, Kannada, Odia, Sinhala, Tamil, Telugu, Malayalam, Arabic and Urdu, Thai, Cyrillic,
@@ -146,8 +156,9 @@ real-text words redraw themselves every frame.
 left its marks above and below the letters dim (the vowel signs, the bindu); they are lit with the
 rest now.
 
-**Android: the name speaks the song's language.** An easter egg: stop during a song whose words are
-in another script and the home screen's "spektr" comes up in that language, スペクトル for a Japanese
+**Android: the name speaks the song's language.** An easter egg: play a song whose words or title are
+in another script, from home or while capturing, and "spektr" comes up in that language as soon
+as the song is found, スペクトル for a Japanese
 song in Dela Gothic One, спектр for a Russian one, स्पेक्ट्र for Hindi, and so on. A tap on the name
 swaps it back and forth; while capturing, so does a tap on the small name at the top left.
 

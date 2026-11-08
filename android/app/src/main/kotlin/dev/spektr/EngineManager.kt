@@ -510,6 +510,7 @@ object EngineManager {
                 secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
                 wordPop = store.getString(KEY_WORD_POP, null)?.takeIf { it in WORD_POPS } ?: "jump"
                 deck = store.getString(KEY_DECK, null)?.takeIf { it in DECKS } ?: "flat"
+                lyricSize = store.getString(KEY_LYRIC_SIZE, null)?.takeIf { it in LYRIC_SIZES } ?: "normal"
                 lyricSweep = store.getString(KEY_SWEEP, null)?.takeIf { it in SWEEPS } ?: "smooth"
                 runCatching { e.setLyricSweep(lyricSweep) }
                 stageFonts = (STAGE_MODES + "Bootleg").associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
@@ -790,7 +791,8 @@ object EngineManager {
 
     /**
      * The easter egg: the playing song's language by its letters ("" for Latin), and whether the
-     * name shows in it. On stop, home's "spektr" comes up in the song's language; a tap on the name
+     * name shows in it. When a song in another language is found, and again on stop, "spektr"
+     * comes up in the song's language; a tap on the name
      * (home's big one, or the small one at the top left while capturing) swaps it back and forth.
      */
     var songLanguage by mutableStateOf("")
@@ -1298,6 +1300,23 @@ object EngineManager {
     private const val KEY_WORD_POP = "word_pop"
     private const val KEY_DECK = "deck"
     private const val KEY_SWEEP = "lyric_sweep"
+    private const val KEY_LYRIC_SIZE = "lyric_size"
+
+    /** How big the Lyrics mode's words are, against the grid's cell: name to scale. */
+    val LYRIC_SIZES = linkedMapOf("normal" to 1f, "large" to 1.3f, "larger" to 1.6f, "huge" to 2f)
+
+    var lyricSize by mutableStateOf("normal")
+        private set
+
+    /** Read by LyricStage at every draw. */
+    val lyricScale: Float get() = LYRIC_SIZES[lyricSize] ?: 1f
+
+    fun useLyricSize(name: String) {
+        if (name !in LYRIC_SIZES) return
+        lyricSize = name
+        prefs?.edit()?.putString(KEY_LYRIC_SIZE, name)?.apply()
+        stageInvalidate?.invoke()
+    }
 
     /** How the lyrics light as they are sung: letter by letter, a word at a time, a line at once. */
     val SWEEPS = listOf("smooth", "word", "line")
@@ -1562,7 +1581,15 @@ object EngineManager {
                     // only — a release build should not narrate itself.
                     // The song's language, for the home screen's name (HeroWordmark): any mode.
                     if (++langTick % 60 == 0) {
-                        runCatching { e.songLanguage() }.onSuccess { if (it != songLanguage) songLanguage = it }
+                        runCatching { e.songLanguage() }.onSuccess {
+                            // A song in another language: the name speaks it at once, home or
+                            // capturing (until 2026-11-09 only on stop, so a song started from
+                            // home never changed it). A tap still swaps it back.
+                            if (it != songLanguage) {
+                                songLanguage = it
+                                heroLocal = it.isNotEmpty()
+                            }
+                        }
                     }
                     if (mode in LYRIC_MODES && ++lyricTick % 30 == 0) {
                         runCatching { e.lyricsState() }.onSuccess {

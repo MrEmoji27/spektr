@@ -1231,6 +1231,19 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
         }
 
         SettingRow(
+            "lyric size",
+            "How big the words are in Lyrics. Bigger words wrap onto more lines and fewer lines " +
+                "fit on the screen; the line being sung stays where it is.",
+            palette,
+        ) {
+            ChoiceRow(palette) {
+                for (w in EngineManager.LYRIC_SIZES.keys) {
+                    Chip(w, palette, emphasis = w == EngineManager.lyricSize) { EngineManager.useLyricSize(w) }
+                }
+            }
+        }
+
+        SettingRow(
             "lyric sweep",
             "How the words light as they are sung. \"smooth\" lights them letter by letter; " +
                 "\"word\" lights each word whole the moment it is reached; \"line\" lights the whole " +

@@ -628,10 +628,13 @@ class LyricStage(context: Context) : View(context) {
         return layout(text, own, width, align)
     }
 
-    private fun drawList(canvas: Canvas, sheet: StageSheet, cellH: Float, cellW: Float, dt: Float,
+    private fun drawList(canvas: Canvas, sheet: StageSheet, gridH: Float, cellW: Float, dt: Float,
                          saver: Float = -1f): Boolean {
         val lines = sheet.lines
         if (lines.isEmpty()) return false
+        // The "lyric size" setting scales the words, their readings and the room between lines;
+        // the margins top and bottom stay the grid's.
+        val cellH = gridH * EngineManager.lyricScale
         val colW = min(width - 6f * cellW, 72f * cellW).coerceAtLeast(width * 0.5f)
         val left = (width - colW) / 2f
         listPaint.textSize = cellH * 0.95f
@@ -665,8 +668,8 @@ class LyricStage(context: Context) : View(context) {
         val span = off[k + 1] - off[k]
         val at = if (disp >= 0f) off[k] + (disp - k) * span else disp * span
         val anchor = height * ANCHOR
-        val first = cellH * 1.6f
-        val last = height - cellH * 2.2f
+        val first = gridH * 1.6f
+        val last = height - gridH * 2.2f
         val hi = colour(sheet, min(1f, sheet.gain))
         val lo = colour(sheet, min(1f, 0.40f * sheet.gain))
         for (i in layouts.indices) {
