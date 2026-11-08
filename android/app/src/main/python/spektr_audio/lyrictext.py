@@ -103,13 +103,13 @@ def normalise(text: str, latin: bool = False) -> str:
     return _normalise(text or "", bool(latin))
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=512)
 def _normalise(text: str, latin: bool) -> str:
     text = romanise.to_latin(unicodedata.normalize("NFC", text), native=not latin, kanji=latin)
     return " ".join("".join(_tidy(ch) for ch in text).split())
 
 
-@lru_cache(maxsize=8192)
+@lru_cache(maxsize=2048)
 def width(text: str) -> int:
     """How many cells ``text`` takes: one for most characters, two for a wide one."""
     if text.isascii():

@@ -253,7 +253,12 @@ def _starts(parts) -> list[int]:
 
 @lru_cache(maxsize=None)
 def _lexicon(lang: str) -> _Book:
-    """The word list: lower-case Latin word to its commonest native spelling."""
+    """The word list: lower-case Latin word to its commonest native spelling.
+
+    Callers that need fewer than all twelve lists in memory at once must
+    call :func:`release_lexicons` between languages (``guess_language``
+    does, so the full twelve are never resident at once).
+    """
     pairs: list[tuple[str, str]] = []
     if lang in LANGS:
         try:
@@ -266,6 +271,17 @@ def _lexicon(lang: str) -> _Book:
             pass
     # A word given twice keeps its first spelling, as the dict did with its last: there are none.
     return _Book(pairs)
+
+
+def release_lexicons() -> None:
+    """Drop every word list.
+
+    The twelve packed lists are about 27 MB together. Only the guessed
+    language's list is needed to convert a song, and nothing else needs
+    them at all: turn the convert setting off and they all go. For
+    ``None``, no winner is resident either.
+    """
+    _lexicon.cache_clear()
 
 
 def _variants(word: str) -> list[str]:
@@ -553,6 +569,10 @@ def guess_language(lines) -> str | None:
     same way, so Hindi wins a close call: another language must beat
     it clearly (at least two more words and half as many again)
     before it is picked instead.
+
+    The lists are scored one at a time and released as they go, so the
+    guess never has all twelve (about 27 MB packed) in memory at once;
+    only the winner's list stays, for the convert that follows.
     """
     tokens: list[str] = []
     for text in _texts(lines):
@@ -570,28 +590,46 @@ def guess_language(lines) -> str | None:
         return None
     scores = {lang: 0 for lang in LANGS}
     english = 0
+    eligible: list[str] = []
     for lower in tokens:
         if lower in _ENGLISH:
             english += 1
-            continue
-        for lang in LANGS:
+        else:
+            eligible.append(lower)
+    # One list at a time: all twelve packed are about 27 MB together, and
+    # the counts for each language are independent, so score then release.
+    # The winner is reloaded at the end, so the convert that follows does
+    # not reload it line by line. Same counts as loading them all.
+    for lang in LANGS:
+        n = 0
+        for lower in eligible:
             if lower in _EXCEPTIONS.get(lang, {}) or _lookup(lower, lang) is not None:
-                scores[lang] += 1
+                n += 1
+        scores[lang] = n
+        _lexicon.cache_clear()
     best = max(scores.values())
     if best == 0 or best < english or best / total < _GUESS_SHARE:
         return None
     winners = [lang for lang, score in scores.items() if score == best]
     hindi = scores["hi"]
     if "hi" in winners:
-        return "hi"
-    # Hindi and Urdu, Marathi and Punjabi share most romanised
-    # words, and a larger list covers more of the shared words, so
-    # Hindi wins unless the other clearly wins: half as many again.
-    if any(lang in ("ur", "mr", "pa") for lang in winners) and hindi > 0:
+        winner = "hi"
+    elif any(lang in ("ur", "mr", "pa") for lang in winners) and hindi > 0:
+        # Hindi and Urdu, Marathi and Punjabi share most romanised
+        # words, and a larger list covers more of the shared words, so
+        # Hindi wins unless the other clearly wins: half as many again.
         if not (best >= hindi + 2 and best >= hindi * 1.5):
-            return "hi"
-    # An exact tie the other way: the first in the order wins.
-    return next(lang for lang in _GUESS_ORDER if scores[lang] == best)
+            winner = "hi"
+        else:
+            # An exact tie the other way: the first in the order wins.
+            winner = next(lang for lang in _GUESS_ORDER if scores[lang] == best)
+    else:
+        # An exact tie the other way: the first in the order wins.
+        winner = next(lang for lang in _GUESS_ORDER if scores[lang] == best)
+    # Keep only the winner's list: the eleven losers are not needed to
+    # convert the song, and holding them costs another 25 MB.
+    _lexicon(winner)
+    return winner
 
 
 # ── the old Hindi names, kept working ─────────────────────────────────────

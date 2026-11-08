@@ -458,6 +458,29 @@ class LyricStage(context: Context) : View(context) {
         }
     }
 
+    /**
+     * The layout with the paint stroked slightly bigger at low alpha: the chorus glow without a
+     * shadow mask. ``setShadowLayer`` caches a mask per glyph, size and radius (a distinct
+     * radius every frame the word pop is easing), tens of megabytes on the tablet; stroked
+     * there is nothing cached, the letters just draw a second time underneath, wider and
+     * fainter. Style, stroke and alpha go back as they were. Clipping and colour are the
+     * caller's.
+     */
+    private fun drawHalo(canvas: Canvas, l: StaticLayout, hi: Int, glow: Float) {
+        val paint = l.paint
+        val style = paint.style
+        val stroke = paint.strokeWidth
+        val alpha = paint.alpha
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = paint.textSize * 0.12f * glow
+        paint.color = hi
+        paint.alpha = (100f * glow).toInt().coerceIn(0, 255)
+        l.draw(canvas)
+        paint.style = style
+        paint.strokeWidth = stroke
+        paint.alpha = alpha
+    }
+
     /** Draw [l] at (x, y): low colour, then high colour clipped to the first [sung] clusters. */
     private fun drawSwept(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float,
                           lo: Int, hi: Int, sungFrac: Float, glow: Float = 0f) {
@@ -466,8 +489,6 @@ class LyricStage(context: Context) : View(context) {
         canvas.translate(x, y)
         paint.color = lo
         l.draw(canvas)
-        // A chorus come back: the lit part glows, brighter each time (the sheet's repeats).
-        if (glow > 0f) paint.setShadowLayer(paint.textSize * 0.28f * glow, 0f, 0f, hi)
         if (sungFrac > 0f && lo != hi) {
             val n = LyricOverlay.litClusters(text, sungFrac)
             val end = LyricOverlay.clusterEnd(text, n)
@@ -495,12 +516,14 @@ class LyricStage(context: Context) : View(context) {
                 }
                 canvas.save()
                 canvas.clipRect(cl, top, cr, bottom)
+                // A chorus come back: the lit part glows, brighter each time (the sheet's
+                // repeats), stroked underneath as [drawHalo].
+                if (glow > 0f) drawHalo(canvas, l, hi, glow)
                 l.draw(canvas)
                 canvas.restore()
                 reach[line * 3] = cl; reach[line * 3 + 1] = cr; reach[line * 3 + 2] = bottom
                 lastLit = line
             }
-            if (glow > 0f) paint.clearShadowLayer()
             // A lit pass reaches into the next line's box (for marks below) and lit the top of that
             // line's own letters too: put its unsung letters back in the low colour, drawn alone so
             // the lit line's marks stay lit.
@@ -524,9 +547,9 @@ class LyricStage(context: Context) : View(context) {
                 canvas.restore()
             }
         } else if (glow > 0f && lo == hi) {
+            drawHalo(canvas, l, hi, glow)
             l.draw(canvas)
         }
-        paint.clearShadowLayer()
         canvas.restore()
     }
 
@@ -583,9 +606,18 @@ class LyricStage(context: Context) : View(context) {
         canvas.clipRect(left - pad, top, right + pad, bottom)
         canvas.translate(0f, -jump)
         paint.color = hi
-        paint.setShadowLayer(paint.textSize * 0.2f * pop, 0f, 0f, hi)
-        canvas.drawTextRun(l.text, start, end2, ls, le, left, l.getLineBaseline(line).toFloat(), rtl, paint)
-        paint.clearShadowLayer()
+        // The word's glow without a shadow mask (cached per radius, and the pop eases through
+        // twenty): the word again, slightly larger and faint, then the word itself. One short
+        // run, so scaling about its middle is safe.
+        val cx = (left + right) / 2f
+        val baseline = l.getLineBaseline(line).toFloat()
+        canvas.save()
+        canvas.scale(1.06f, 1.06f, cx, baseline)
+        paint.alpha = (140f * pop).toInt().coerceIn(0, 255)
+        canvas.drawTextRun(l.text, start, end2, ls, le, left, baseline, rtl, paint)
+        canvas.restore()
+        paint.alpha = 255
+        canvas.drawTextRun(l.text, start, end2, ls, le, left, baseline, rtl, paint)
         canvas.restore()
     }
 

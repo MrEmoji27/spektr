@@ -126,7 +126,7 @@ object EngineManager {
      */
     @Volatile var glRunner: ((Runnable) -> Boolean)? = null
 
-    /** Modes the GPU grid view draws from numbers; the bridge's GPU_DOTS. */
+    /** Modes the GPU grid view draws from numbers; the bridge's GPU_DOT_NAMES. */
     private val GPU_DOT_MODES = setOf("Crosscurrent")
     private var gpuDotsOn = false
     private var listeningOn = true
@@ -1278,6 +1278,19 @@ object EngineManager {
         } else {
             android.graphics.Typeface.create(key, style)
         }
+
+    /**
+     * Drop every loaded script typeface except the chosen ones. Opening the font panel loads
+     * dozens of faces to show the tiles in their own type (one per slot held in [faces]),
+     * and they stay for the session; closing the panel ([SpektrScreen] calls this) lets them
+     * go. A face the stage is drawing with is in [stageFonts] and is kept; the home
+     * wordmark's face is held by its own FontFamily until the song changes, so it is kept
+     * there too and simply re-read if asked for again.
+     */
+    fun pruneFaces() {
+        val keep = stageFonts.values.filter { it.isNotEmpty() }.toSet()
+        synchronized(faces) { faces.keys.retainAll(keep) }
+    }
 
     private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
     private const val KEY_STOP_STYLE = "stop_style"
