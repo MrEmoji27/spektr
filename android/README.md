@@ -112,7 +112,7 @@ and light while it is on screen; each setting shows one line about itself and "m
 rest; choices sit in one joined control and on/off settings are switches. In it: **full screen**
 (hides the status and gesture bars, on by default); **shuffle** (off, or modes, themes or both,
 then every 8 to 60 seconds; the interval shows only while it is on); **stop** (glide, morph,
-fade); **deck** (flat or boxed); **word pop** (jump, glow, off); **song titles**; **true black**
+fade); **deck** (flat or boxed); **lyric sweep** (smooth, word, line); **word pop** (jump, glow, off); **song titles**; **true black**
 (background `#000000`, the ramp's floor fades into it, an OLED pixel switches off); **smooth**;
 **frame rate**; **glow**; **detail**
 (how many rows of cells fit on the screen; "auto", the default, follows the screen's height and

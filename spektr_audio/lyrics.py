@@ -1088,6 +1088,41 @@ def line_progress(found: Lyrics, pairs, index: int, progress: float) -> float:
     return paced(str(text), progress, found.marks.get((when, text)), float(when), sweep_span(pairs, index))
 
 
+#: How the sweep lights a line: letter by letter, a whole word at a time, or the whole line at once.
+SWEEPS = ("smooth", "word", "line")
+
+_WORD = re.compile(r"\S+")
+
+
+def snap_sweep(text: str, progress: float, how: str) -> float:
+    """``progress`` through ``text`` (a share of its cells) as ``how`` lights it.
+
+    "smooth" leaves it. "line" lights the whole line the moment it starts. "word" lights a word whole
+    as soon as the sweep reaches it: the share runs on to the end of the word it is in, and holds at
+    the end of the last word while the sweep crosses the space after it. A line without spaces
+    (Japanese, Chinese) has no words to snap to and goes on letter by letter."""
+    if how not in ("word", "line") or progress <= 0.0 or progress >= 1.0:
+        return progress
+    if how == "line":
+        return 1.0
+    text = str(text or "")
+    if " " not in text.strip():
+        return progress
+    total = lyrictext.width(text)
+    if total <= 0:
+        return progress
+    pos = progress * total
+    done = 0
+    for m in _WORD.finditer(text):
+        start, end = lyrictext.width(text[:m.start()]), lyrictext.width(text[:m.end()])
+        if pos < start:
+            return done / total
+        if pos <= end:
+            return end / total
+        done = end
+    return done / total
+
+
 def sweep_span(lines, index: int) -> float:
     """How long the sweep across line ``index`` runs: to the next line, never longer than it takes to sing."""
     start = float(lines[index][0])

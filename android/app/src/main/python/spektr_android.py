@@ -428,6 +428,8 @@ class _Words:
         words, times, pairs = self._lines(found, span)
         index, progress = _lyrics.line_at(pairs, position)
         progress = _lyrics.line_progress(found, pairs, index, progress)
+        if found.synced and 0 <= index < len(words):
+            progress = _lyrics.snap_sweep(words[index], progress, getattr(self, "sweep", "smooth"))
         return _lyrics.LyricsView(
             "ready", track,
             words[index - 1] if index > 0 else "",
@@ -859,6 +861,13 @@ class Engine:
         if name in ("real", "grid"):
             self._lyric_text = name
         return self._lyric_text
+
+    def set_lyric_sweep(self, name: str) -> str:
+        """How the sweep lights a line: "smooth" (letter by letter), "word" (a word whole as soon as it
+        is reached) or "line" (the whole line at once). The app snaps its real text the same way."""
+        if name in _lyrics.SWEEPS:
+            self._words.sweep = name
+        return getattr(self._words, "sweep", "smooth")
 
     def set_second_line(self, on: bool) -> bool:
         """Under each native line, its reading in Latin letters (the stage's ``roman``), or not."""

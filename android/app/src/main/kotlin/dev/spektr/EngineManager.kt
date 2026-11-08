@@ -510,6 +510,8 @@ object EngineManager {
                 secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
                 wordPop = store.getString(KEY_WORD_POP, null)?.takeIf { it in WORD_POPS } ?: "jump"
                 deck = store.getString(KEY_DECK, null)?.takeIf { it in DECKS } ?: "flat"
+                lyricSweep = store.getString(KEY_SWEEP, null)?.takeIf { it in SWEEPS } ?: "smooth"
+                runCatching { e.setLyricSweep(lyricSweep) }
                 stageFonts = (STAGE_MODES + "Bootleg").associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
                     .filterValues { v -> v in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == v } }
                 ui.launch { restartShuffle() }
@@ -1282,6 +1284,23 @@ object EngineManager {
     private const val KEY_SECOND_LINE = "second_line"
     private const val KEY_WORD_POP = "word_pop"
     private const val KEY_DECK = "deck"
+    private const val KEY_SWEEP = "lyric_sweep"
+
+    /** How the lyrics light as they are sung: letter by letter, a word at a time, a line at once. */
+    val SWEEPS = listOf("smooth", "word", "line")
+
+    /** Read by LyricStage and LyricOverlay at every draw. */
+    @Volatile var lyricSweep = "smooth"
+        private set
+
+    fun useLyricSweep(name: String) {
+        if (name !in SWEEPS) return
+        lyricSweep = name
+        prefs?.edit()?.putString(KEY_SWEEP, name)?.apply()
+        val e = engine ?: return
+        scope.launch { runCatching { e.setLyricSweep(name) } }
+        stageInvalidate?.invoke()
+    }
 
     /** How the controls at the bottom (the deck) look: "flat", one surface, or "boxed", each
      *  control in its own box (the look before 2026-11-08). */

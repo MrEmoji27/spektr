@@ -26,6 +26,7 @@ for code that still uses them.
 from __future__ import annotations
 
 import gzip
+from array import array
 import re
 import unicodedata
 from functools import lru_cache
@@ -193,21 +194,78 @@ def _lexicon_path(lang: str) -> Path:
     return path
 
 
-@lru_cache(maxsize=None)
-def _lexicon(lang: str) -> dict[str, str]:
-    """The word list: lower-case Latin word to its commonest native spelling."""
-    out: dict[str, str] = {}
-    if lang not in LANGS:
-        return out
-    try:
-        with gzip.open(_lexicon_path(lang), "rt", encoding="utf-8") as f:
-            for line in f:
-                latin, tab, native = line.rstrip("\n").partition("\t")
-                if tab and latin:
-                    out[latin] = unicodedata.normalize("NFC", native)
-    except OSError:
-        pass
+class _Book:
+    """A word list packed small: the Latin words in one string, the native spellings in another, and
+    where each starts, looked up by binary search over the sorted Latin words.
+
+    It was a dict until 2026-11-08: guessing a song's language loads all twelve lists, about 900,000
+    words, and as a dict of Python strings that was 136 MB (most of the app's memory on the tablet).
+    Packed, the same lists take about a fifth of that, and a lookup is some twenty string compares."""
+
+    __slots__ = ("_keys", "_kat", "_vals", "_vat", "_n")
+
+    def __init__(self, pairs: list[tuple[str, str]]):
+        pairs.sort()
+        self._n = len(pairs)
+        self._keys = "".join(k for k, _ in pairs)
+        self._vals = "".join(v for _, v in pairs)
+        self._kat = array("l", _starts(k for k, _ in pairs))
+        self._vat = array("l", _starts(v for _, v in pairs))
+
+    def __len__(self) -> int:
+        return self._n
+
+    def _find(self, word: str) -> int:
+        lo, hi = 0, self._n
+        keys, at = self._keys, self._kat
+        while lo < hi:
+            mid = (lo + hi) // 2
+            k = keys[at[mid]:at[mid + 1]]
+            if k < word:
+                lo = mid + 1
+            elif k > word:
+                hi = mid
+            else:
+                return mid
+        return -1
+
+    def __contains__(self, word: object) -> bool:
+        return isinstance(word, str) and self._find(word) >= 0
+
+    def get(self, word: str, default: str | None = None) -> str | None:
+        i = self._find(word)
+        return default if i < 0 else self._vals[self._vat[i]:self._vat[i + 1]]
+
+    def __getitem__(self, word: str) -> str:
+        i = self._find(word)
+        if i < 0:
+            raise KeyError(word)
+        return self._vals[self._vat[i]:self._vat[i + 1]]
+
+
+def _starts(parts) -> list[int]:
+    """Where each of ``parts`` starts in their concatenation, and where the last one ends."""
+    out = [0]
+    for p in parts:
+        out.append(out[-1] + len(p))
     return out
+
+
+@lru_cache(maxsize=None)
+def _lexicon(lang: str) -> _Book:
+    """The word list: lower-case Latin word to its commonest native spelling."""
+    pairs: list[tuple[str, str]] = []
+    if lang in LANGS:
+        try:
+            with gzip.open(_lexicon_path(lang), "rt", encoding="utf-8") as f:
+                for line in f:
+                    latin, tab, native = line.rstrip("\n").partition("\t")
+                    if tab and latin:
+                        pairs.append((latin, unicodedata.normalize("NFC", native)))
+        except OSError:
+            pass
+    # A word given twice keeps its first spelling, as the dict did with its last: there are none.
+    return _Book(pairs)
 
 
 def _variants(word: str) -> list[str]:

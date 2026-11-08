@@ -260,6 +260,10 @@ class PyEngine private constructor(
     fun setLyricText(name: String): String =
         engine.callAttr("set_lyric_text", name).toString()
 
+    /** How the sweep lights a line (Engine.set_lyric_sweep): "smooth", "word" or "line". */
+    fun setLyricSweep(name: String): String =
+        engine.callAttr("set_lyric_sweep", name).toString()
+
     /** [key]'s rendering of [text] for a font tile (spektr_android.Engine.font_preview). */
     fun fontPreview(key: String, text: String): String =
         engine.callAttr("font_preview", key, text).toString()

@@ -347,7 +347,7 @@ class LyricStage(context: Context) : View(context) {
         // The cursor: after the last letter typed, solid while typing, blinking when the line is out.
         val clusters = LyricOverlay.clusterCount(text)
         val n = if (!sheet.synced || text.isBlank()) clusters
-            else floor(sheet.progress.coerceIn(0f, 1f) * clusters + 1e-6f).toInt()
+            else LyricOverlay.litClusters(text, sheet.progress)
         val end = LyricOverlay.clusterEnd(text, n).coerceIn(0, text.length)
         val typing = sheet.synced && sheet.progress > 0f && sheet.progress < 1f
         val blink = ((now / 1_000_000_000.0) * 2.2).toInt() % 2 == 0
@@ -469,8 +469,7 @@ class LyricStage(context: Context) : View(context) {
         // A chorus come back: the lit part glows, brighter each time (the sheet's repeats).
         if (glow > 0f) paint.setShadowLayer(paint.textSize * 0.28f * glow, 0f, 0f, hi)
         if (sungFrac > 0f && lo != hi) {
-            val clusters = LyricOverlay.clusterCount(text)
-            val n = floor(sungFrac.coerceIn(0f, 1f) * clusters + 1e-6f).toInt()
+            val n = LyricOverlay.litClusters(text, sungFrac)
             val end = LyricOverlay.clusterEnd(text, n)
             paint.color = hi
             // What each lit pass covered: its left, right and bottom edge, per line.
@@ -543,8 +542,7 @@ class LyricStage(context: Context) : View(context) {
     private fun drawPop(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float, hi: Int,
                         sungFrac: Float, key: String, now: Long) {
         if (sungFrac <= 0f || sungFrac >= 1f || text.isEmpty()) return
-        val clusters = LyricOverlay.clusterCount(text)
-        val n = floor(sungFrac * clusters + 1e-6f).toInt()
+        val n = LyricOverlay.litClusters(text, sungFrac)
         val end = LyricOverlay.clusterEnd(text, n).coerceIn(0, text.length)
         val at = (end - 1).coerceAtLeast(0)
         val start: Int

@@ -54,6 +54,16 @@ your own, or one picked by the song's language (Japanese in Dela Gothic One). Ja
 Chinese, Russian and Greek go there too, so the font picked applies to them; the panel names its two
 picks, "latin lines" and "lines in another script".
 
+**Android: words can light whole.** A new setting, **lyric sweep**: "smooth" lights the words letter
+by letter as before; "word" lights each word whole the moment it is reached; "line" lights the
+whole line as soon as it starts. Japanese and Chinese, which have no spaces, still light a
+character at a time under "word". Every lyric mode follows it, grid and real text.
+
+**Android: about 100 MB less memory with native letters on.** Guessing a song's language loads all
+twelve Indian word lists, about 900,000 words; held as Python dictionaries they took 136 MB, most
+of the app's memory. They are packed now (the words in one string, looked up by binary search):
+27 MB, the same answers, and the guess is quicker.
+
 **Android: calmer settings, panels and deck.** Settings has tabs (lyrics, picture, motion,
 device, about) that jump to their section and light while it is on screen; each setting shows one
 line about itself, with "more" for the rest; choices sit in one joined control and on/off settings

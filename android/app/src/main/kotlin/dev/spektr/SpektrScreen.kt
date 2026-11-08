@@ -1228,6 +1228,21 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
         }
 
         SettingRow(
+            "lyric sweep",
+            "How the words light as they are sung. \"smooth\" lights them letter by letter; " +
+                "\"word\" lights each word whole the moment it is reached; \"line\" lights the whole " +
+                "line as soon as it starts. Japanese and Chinese, which have no spaces, light a " +
+                "character at a time under \"word\".",
+            palette,
+        ) {
+            ChoiceRow(palette) {
+                for (w in EngineManager.SWEEPS) {
+                    Chip(w, palette, emphasis = w == EngineManager.lyricSweep) { EngineManager.useLyricSweep(w) }
+                }
+            }
+        }
+
+        SettingRow(
             "word pop",
             "The word the sweep reaches in the real-text lyrics: \"jump\" hops it up and lights it, " +
                 "\"glow\" lights it in place, \"off\" leaves the sweep alone.",

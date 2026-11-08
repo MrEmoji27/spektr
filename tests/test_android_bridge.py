@@ -741,3 +741,9 @@ def test_glide_stop_turns_the_music_down_to_silence(engine, monkeypatch):
     engine.wind_clear()
     engine.push(loud)
     assert seen[-1] == 0.5                                         # capture again: full volume
+
+
+def test_lyric_sweep_setting(engine):
+    assert engine.set_lyric_sweep("word") == "word"
+    assert engine.set_lyric_sweep("nonsense") == "word"
+    assert engine.set_lyric_sweep("smooth") == "smooth"

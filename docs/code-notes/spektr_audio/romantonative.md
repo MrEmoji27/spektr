@@ -117,3 +117,13 @@ Hepburn syllables (`_HEPBURN`: each word a run of consonant(s)+y?+vowel or n). M
 two romaji songs 97% and 100%; six romanised Hindi, Urdu and Punjabi songs 59-72% (their words end
 in consonants: dil, hum, pyaar). Needs at least `_ROMAJI_WORDS` (12) words to judge.
 
+## Packed word lists (2026-11-08)
+
+Measured on the tablet: the app at 305 MB PSS while capturing, 112 MB of it native heap.
+`guess_language` loads all twelve lists to score a song, and as `dict`s of Python strings they
+were 136 MB (tracemalloc, desktop CPython). `_lexicon` now returns a `_Book`: the Latin words
+joined in one string, the native spellings in another, `array("l")` offsets for each, and a binary
+search over the sorted Latin words. 27 MB kept for all twelve (51 MB peak while loading one),
+0.96 s for the first guess (it was about 3 s), about 80 us a lookup. 9,728 sampled lookups,
+variants included, gave the same answers as the dict.
+

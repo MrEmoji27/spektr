@@ -1599,3 +1599,14 @@ def test_a_hung_catalogue_does_not_hold_the_lookup_past_its_budget(monkeypatch):
     t0 = _time.monotonic()
     lyrics.fetch("Nothing", "Nobody", duration=200.0)
     assert _time.monotonic() - t0 < 2.5
+
+
+def test_sweep_lights_a_word_whole_or_the_line_at_once():
+    text = "made up words here"          # cells: made 0-4, up 5-7, words 8-13, here 14-18
+    assert lyrics.snap_sweep(text, 0.3, "smooth") == 0.3
+    assert lyrics.snap_sweep(text, 0.06, "word") == 4 / 18          # in "made": all of it
+    assert lyrics.snap_sweep(text, 4.5 / 18, "word") == 4 / 18      # in the space: holds
+    assert lyrics.snap_sweep(text, 9 / 18, "word") == 13 / 18       # into "words": all of it
+    assert lyrics.snap_sweep(text, 0.01, "line") == 1.0
+    assert lyrics.snap_sweep(text, 0.0, "line") == 0.0              # not begun: dark
+    assert lyrics.snap_sweep("こんにちは", 0.4, "word") == 0.4       # no spaces: letter by letter

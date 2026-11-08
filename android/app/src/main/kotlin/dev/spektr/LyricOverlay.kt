@@ -61,7 +61,11 @@ class LyricOverlay(context: Context) : View(context) {
             val cells = f[2].toIntOrNull() ?: continue
             val lo = f[3].toIntOrNull() ?: continue
             val hi = f[4].toIntOrNull() ?: continue
-            val sung = f[5].toIntOrNull() ?: 0
+            // The engine's count of lit clusters, snapped here on the text drawn (the sweep setting).
+            val sung = (f[5].toIntOrNull() ?: 0).let { k ->
+                if (k <= 0 || EngineManager.lyricSweep == "smooth") k
+                else litClusters(f[7], k.toFloat() / clusterCount(f[7]).coerceAtLeast(1))
+            }
             val align = f[6].firstOrNull() ?: 'l'
             // Field 8 is the line itself; a 9th number after it is a height in rows: a big block.
             val line = f[7]
@@ -243,6 +247,34 @@ class LyricOverlay(context: Context) : View(context) {
          * a code point joins the cluster before it when it is a mark or a joiner, or a letter
          * after a virama.
          */
+        /**
+         * How many clusters of [text] are lit at [frac] (a share of the line) under the sweep setting:
+         * "smooth" as it comes; "line" all once begun; "word" the nearest word end, so a word is lit
+         * whole or not at all. A line with no spaces goes on cluster by cluster.
+         */
+        fun litClusters(text: String, frac: Float): Int {
+            val clusters = clusterCount(text)
+            val f = frac.coerceIn(0f, 1f)
+            val n = kotlin.math.floor(f * clusters + 1e-6f).toInt()
+            return when (EngineManager.lyricSweep) {
+                "line" -> if (f > 0f) clusters else 0
+                "word" -> {
+                    if (f <= 0f || f >= 1f || !text.trim().contains(' ')) return n
+                    // Word ends as cluster counts: the cluster count up to each space, and the end.
+                    val ends = mutableListOf(0)
+                    var i = text.indexOf(' ')
+                    while (i >= 0) {
+                        ends.add(clusterCount(text.substring(0, i)))
+                        i = text.indexOf(' ', i + 1)
+                    }
+                    ends.add(clusters)
+                    val at = f * clusters
+                    ends.minByOrNull { kotlin.math.abs(it - at) } ?: n
+                }
+                else -> n
+            }
+        }
+
         /** How many clusters [text] has, by the same rule as [clusterEnd]. */
         fun clusterCount(text: String): Int {
             var count = 0
