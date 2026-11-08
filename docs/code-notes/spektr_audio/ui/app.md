@@ -699,3 +699,17 @@ Everything else passes untouched: the sync-mode answer `ESC[?2026;<n>$y`, in-ban
 `ESC[48;...t`, keys, mouse and bracketed paste. A held fragment is handed to the parser after the
 escape delay, so a lone Esc still arrives. Test: `tests/test_late_replies.py`.
 
+
+## One Textual frame, one write (2026-11-08)
+
+`_coalesce_sync_frames`, called in `Spektr.__init__` like `_safe_filters`. Textual's `_display`
+wraps each repaint in the sync markers (`?2026h` .. `?2026l`), but hands the writer queue the
+begin marker, the payload in 8 KiB chunks on Windows, and the end marker as separate entries: 3 to 5
+entries a frame. The direct and sixel writers already sent one. The patch on
+`WriterThread.write` holds everything from begin to end and queues it once. Same bytes.
+
+Why it matters: the queue counts entries, not bytes, and `_terminal_busy` reads `qsize()`. Split
+frames made the queue look 3 to 5 times fuller, and a frame in pieces can straddle a vsync. Found
+by the opencode worker on the user's settings (WT 190x50, sixel, glow, 144 Hz): `tools/term_stress.py`
+queue max went from tour 20, resize 19, pixels 9 (FAIL) to 2 or less everywhere (PASS). Re-run by
+hand on main after the merge: PASS, max 2. Test: `tests/test_sync_coalesce.py`.

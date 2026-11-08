@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Less tearing and flicker in Windows Terminal.** Each Textual frame now reaches the terminal as one
+write, like spektr's own frames; it used to go out in three to five pieces that could straddle a
+screen refresh. Switching mode or theme while drawing directly no longer paints one extra frame
+at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
+20 writes to 2.
+
 **Lyric Gonio, a fifth lyric mode (desktop).** Lyric Line's big words in front, Gonio Beat's trace
 behind them, dimmed, with its kick echoes. A ring of one empty cell keeps the trace off every
 letter. A kick lifts the words a little and lets them settle. Desktop only until it has been

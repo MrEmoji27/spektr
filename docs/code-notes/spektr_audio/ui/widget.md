@@ -902,3 +902,17 @@ slow terminal the queue and the lag grew without end. Now before a direct text f
 `_terminal_busy(TEXT_BACKLOG)` (more than 2 writes waiting; `_terminal_busy` takes its limit as an
 argument) draws nothing this tick and hands its time on (`_dt_owed`), exactly as the sixel branch
 does. What is drawn is unchanged. Test: `tests/test_backlog.py`.
+
+## No Textual repaint while the direct writer owns the picture (2026-11-08)
+
+`_refresh_unless_direct` replaces `refresh()` in `set_mode`, `apply_theme`, `preview_theme_object`,
+`set_bands`, `set_motion`, `set_transparent_background` and `redraw`; `mode_name` is
+`reactive(..., repaint=False)`. Before, a mode or theme switch while painting directly drew one
+full Textual frame (single detail) and then the direct writer's full frame (double detail, sixel)
+over it a tick later: two different pictures one vsync apart, which is a flicker. Now `_invalidate`
+alone forces the next direct frame full. When Textual owns the screen (overlay, splash, moving
+banner, transparent) the refresh still goes out. Left as is: a theme change still repaints the
+chrome through CSS, which is meant. Test: `tests/test_direct_refresh.py`.
+
+Not fixed, on purpose: a clean morph at double detail sends 100-160 KB a tick for about 0.3 s.
+`TEXT_BACKLOG` keeps the queue from running away; making it smaller would change the look.

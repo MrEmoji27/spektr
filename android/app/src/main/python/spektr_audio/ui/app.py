@@ -126,6 +126,45 @@ def _safe_filters(app: App) -> None:
         app._filters = [_Monochrome() if type(f) is Monochrome else f for f in filters]
 
 
+def _coalesce_sync_frames(app: App | None = None) -> None:
+    """One Textual frame, one queue entry: hold begin..end together through the writer queue.
+
+    ``App._display`` brackets each repaint in synchronized-output markers, but
+    writes the markers as separate queue entries from the chunks between them
+    (on Windows the payload is also split into 8 KiB chunks). The direct and
+    sixel writers already send each frame as one write. Merge the bracketed
+    runs at the queue so a Textual frame is one entry like the others: the byte
+    stream is unchanged, only the queue accounting and the atomicity improve.
+    Patches ``WriterThread.write`` once for the run, like the other Textual
+    patches; a single write is already one entry and passes straight through.
+    """
+    from textual._ansi_sequences import SYNC_END, SYNC_START
+    from textual.drivers._writer_thread import WriterThread
+
+    if getattr(WriterThread, "_spektr_coalesced", False):
+        return
+    orig_write = WriterThread.write
+
+    def write(self, text: str):
+        buf = getattr(self, "_spektr_sync_buf", None)
+        if text == SYNC_START:
+            if buf is not None:
+                orig_write(self, buf)
+            self._spektr_sync_buf = text
+            return None
+        if buf is not None:
+            if text == SYNC_END:
+                payload = buf + text
+                self._spektr_sync_buf = None
+                return orig_write(self, payload)
+            self._spektr_sync_buf = buf + text
+            return None
+        return orig_write(self, text)
+
+    WriterThread.write = write
+    WriterThread._spektr_coalesced = True
+
+
 # After a resize, this long with no other one before the cell size is asked again (on_resize).
 CELL_ASK_S = 0.3
 
@@ -411,6 +450,7 @@ class Spektr(App):
         super().__init__()
         _safe_filters(self)
         _swallow_late_replies(self)
+        _coalesce_sync_frames(self)
         self._banners: banner.BannerRack | None = None
         self._early_notices: list[banner.Notice] = []
         self._startup_notes = startup_notes or []
