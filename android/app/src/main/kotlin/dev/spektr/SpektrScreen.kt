@@ -556,7 +556,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
 /** The settings' sections, as the tabs name them, and the heading each jumps to. */
 private val SETTING_TABS = listOf(
     "lyrics" to "song and lyrics", "picture" to "picture", "motion" to "bars and motion",
-    "tablet" to "this tablet", "about" to "about",
+    "device" to "this device", "about" to "about",
 )
 
 /** The settings list under a row of tabs: one per section, lit while that section is on screen. */
@@ -595,7 +595,7 @@ private fun SettingsWithTabs(palette: Palette, onSheet: (Sheet) -> Unit) {
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(palette.fg).copy(alpha = 0.08f)))
         // Room under the last section for it to come to the top: the tablet and about sections are
-        // short, and the list stopped at the bottom before "this tablet" reached the top, so its tab
+        // short, and the list stopped at the bottom before "this device" reached the top, so its tab
         // seemed to go nowhere (2026-11-08).
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val room = maxHeight
@@ -1341,7 +1341,7 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
             "detail  " + (if (EngineManager.targetRows == EngineManager.AUTO_ROWS)
                 "auto · ${EngineManager.autoRows} rows" else "${EngineManager.targetRows} rows"),
             "How many rows of cells fit on the screen: the app's resolution. \"auto\" follows the " +
-                "screen and the way it is held (on this tablet 40 rows across, 72 upright). Modes " +
+                "screen and the way it is held (on this device 40 rows across, 72 upright). Modes " +
                 "that draw at cell resolution (Needle's dial, VU) look coarse at low counts. The " +
                 "real-text lyrics size themselves to the screen; rows do not change them.",
             palette,
@@ -1468,7 +1468,7 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
             )
         }
 
-        PanelHeading("this tablet", palette)
+        PanelHeading("this device", palette)
         DoctorSection(palette)
 
         PanelHeading("about", palette)
@@ -1478,7 +1478,7 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
     }
 }
 
-/** The doctor: what this tablet can do, measured, and what to fix. Same checks as spektr --doctor. */
+/** The doctor: what this device can do, measured, and what to fix. Same checks as spektr --doctor. */
 @Composable
 private fun DoctorSection(palette: Palette) {
     val fg = Color(palette.fg)
@@ -1486,7 +1486,7 @@ private fun DoctorSection(palette: Palette) {
     val clipboard = LocalClipboardManager.current
     SettingRow(
         "doctor",
-        "Measures how spektr runs on this tablet. It checks the way spektr --doctor checks a computer: how long your mode takes a " +
+        "Measures how spektr runs on this device. It checks the way spektr --doctor checks a computer: how long your mode takes a " +
             "frame here, what the music analysis costs, whether sound is arriving, the screen and the " +
             "graphics chip. The picture stutters for two seconds while it measures.",
         palette,
