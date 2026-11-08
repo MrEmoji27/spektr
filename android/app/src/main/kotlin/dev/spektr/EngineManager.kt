@@ -78,6 +78,7 @@ object EngineManager {
     private const val KEY_LYRIC_DELAY = "lyric_delay_ms"
     private const val KEY_LYRIC_ALIGN = "lyric_align"
     private const val KEY_LYRIC_TEXT = "lyric_text"
+    private const val KEY_CLASSIC_LYRICS = "classic_lyrics"
     private const val KEY_BANDS = "bands"
     private const val KEY_MOTION = "motion"
     private const val KEY_SHUFFLE = "shuffle"
@@ -420,7 +421,10 @@ object EngineManager {
                 lyricScript = e.setLyricScript(store.getString(KEY_LYRIC_SCRIPT, null) ?: "original")
                 lyricDelayMs = e.setLyricDelay(store.getInt(KEY_LYRIC_DELAY, 0))
                 lyricAlign = e.setLyricAlign(store.getString(KEY_LYRIC_ALIGN, null) ?: "left")
-                lyricText = e.setLyricText(store.getString(KEY_LYRIC_TEXT, null) ?: "real")
+                classicLyrics = store.getBoolean(KEY_CLASSIC_LYRICS, false)
+                // Grid lyrics are hidden until unlocked: locked, it is always real text.
+                lyricText = e.setLyricText(
+                    if (classicLyrics) store.getString(KEY_LYRIC_TEXT, null) ?: "real" else "real")
                 smoothModes = store.getStringSet(KEY_SMOOTH_MODES, null)?.toSet() ?: DEFAULT_SMOOTH
                 fps = store.getInt(KEY_FPS, DEFAULT_FPS).takeIf { it in FPS_CHOICES } ?: DEFAULT_FPS
                 glow = store.getString(KEY_GLOW, null)?.takeIf { it in GLOW_CHOICES } ?: DEFAULT_GLOW
@@ -730,6 +734,18 @@ object EngineManager {
         private set
 
     val LYRIC_TEXTS = listOf("real", "grid")
+
+    /** The hidden "classic lyrics" row: grid-drawn Lyrics and Lyric Line, as on the desktop.
+     *  Unlocked by tapping "made by zemo" on the home screen [CLASSIC_TAPS] times. */
+    var classicLyrics by mutableStateOf(false)
+        private set
+
+    const val CLASSIC_TAPS = 7
+
+    fun unlockClassicLyrics() {
+        classicLyrics = true
+        prefs?.edit()?.putBoolean(KEY_CLASSIC_LYRICS, true)?.apply()
+    }
 
     /** The modes [LyricStage] can draw (spektr_android.STAGE_MODES). */
     val STAGE_MODES = setOf("Lyrics", "Lyric Line")

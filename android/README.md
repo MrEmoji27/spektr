@@ -52,12 +52,13 @@ settings has a "song titles" row). spektr reads the title, artist, length and
 position from the player's media session and reads no notifications. The words
 are looked up online, the same sources as the desktop, on a thread of their own.
 
-**Lyrics and Lyric Line draw real text** (settings, "lyrics text": real, the default, or grid).
+**Lyrics and Lyric Line draw real text.**
 The words are set by Android's own text stack, not in grid cells: every script shaped, any size,
 and the list glides up at the screen's own rate between frames. Lyric Line shows the line being
 sung as big as fits in three rows; the old line rises out as the new one rises in. The engine still
 picks the line, how far it is sung and how bright it is; the app only lays it out (`LyricStage.kt`).
-Pick "grid" for the terminal look and the Lyric Line fonts.
+The old grid look is hidden, not gone: tap "made by zemo" on the home screen seven times and
+settings gains a "classic lyrics" row (real or grid; grid brings back the Lyric Line fonts).
 
 In grid, Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
 of them is on screen, and the panel lists those of the 51 that fit this screen (for TTY, a long line too), plus the mode's own.

@@ -259,10 +259,30 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Chip("what's new", palette) { sheet = Sheet.Changelog }
+            // Seven taps unlock the classic, grid-drawn lyric modes (a "classic lyrics" row in settings).
+            val context = LocalContext.current
+            var taps by remember { mutableStateOf(0) }
             Text(
                 "made by zemo",
                 color = Color(palette.fg).copy(alpha = 0.55f),
                 fontSize = 12.sp,
+                modifier = Modifier.clickable(
+                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    if (EngineManager.classicLyrics) return@clickable
+                    taps += 1
+                    val left = EngineManager.CLASSIC_TAPS - taps
+                    when {
+                        left <= 0 -> {
+                            EngineManager.unlockClassicLyrics()
+                            android.widget.Toast.makeText(context, "classic lyrics unlocked: see settings",
+                                android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        left <= 3 -> android.widget.Toast.makeText(context, "$left more",
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                },
             )
         }
     }
@@ -753,15 +773,15 @@ private fun SettingsList(palette: Palette) {
             }
         }
 
-        SettingRow(
-            "lyrics text",
-            "\"real\" draws Lyrics and Lyric Line as real text: any script, sizes free, and the " +
-                "lines glide at the screen's own rate. \"grid\" draws them in the grid's cells, " +
-                "as the desktop does, in the font you picked for Lyric Line.",
+        if (EngineManager.classicLyrics) SettingRow(
+            "classic lyrics",
+            "Hidden, and you found it. \"grid\" draws Lyrics and Lyric Line in the grid's cells, " +
+                "the terminal look, in the font you picked for Lyric Line. \"real\" (the default) " +
+                "draws them as real text: any script, any size, gliding at the screen's own rate.",
             palette,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (name in EngineManager.LYRIC_TEXTS) {
+                for (name in listOf("real", "grid")) {
                     Chip(name, palette, emphasis = name == EngineManager.lyricText) { EngineManager.useLyricText(name) }
                 }
             }

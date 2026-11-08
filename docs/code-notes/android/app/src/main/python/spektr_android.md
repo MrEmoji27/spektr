@@ -519,3 +519,8 @@ rising out must not take the next line's size.
 
 Seen on the tablet (2026-11-08): Lyrics with a Japanese song, paused, at home and in replay. NOT seen
 yet: the sweep and the glide during a playing song (needs music on the tablet).
+
+Hidden since the same day (user: keep the grid ones as a hidden feature): the row is "classic
+lyrics", shown only after seven taps on "made by zemo" on the home screen
+(`EngineManager.unlockClassicLyrics`, pref `classic_lyrics`). Locked, the app always starts in
+"real", whatever was saved.

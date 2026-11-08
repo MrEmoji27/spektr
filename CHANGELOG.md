@@ -19,7 +19,8 @@ seen live.
 **Android: Lyrics and Lyric Line in real text.** The words are no longer grid cells. Android's own
 text stack sets them: every script shaped, any size, the list gliding up at the screen's rate.
 Lyric Line shows the sung line as big as fits; the old one rises out as the new one rises in. The
-engine still picks the line, the sweep and the brightness. Settings, "lyrics text": real or grid.
+engine still picks the line, the sweep and the brightness. The grid look is a hidden setting:
+tap "made by zemo" on the home screen seven times for a "classic lyrics" row.
 
 **Two-script song names find timed words.** A player that names a song "少年期 - Shounenki" used
 to get plain words: the catalogues were asked with the whole name and found nothing. They now hear
