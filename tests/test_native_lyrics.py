@@ -344,11 +344,13 @@ def test_bridge_stage_encoding_sends_the_lines_only_when_they_change():
                       duration=200.0, lead=1.0, align="centre", gain=1.1, levels=(0, 5, 9),
                       kick=0.5, repeats=(0, 1), roman=("wan", "tsu"))
     f = eng.lyric_stage("").split("")
-    assert f[0] == "s2" and f[1] == "line" and f[2] == "ab" and f[5] == "1" and f[13] == "c"
+    assert f[0] == "s3" and f[1] == "line" and f[2] == "ab" and f[5] == "1" and f[13] == "c"
     assert f[15] == "0,5,9" and f[16] == "0.500" and f[17] == "0,1"
-    assert f[18] == "" and f[19].split("") == ["one", "two"]        # readings only when asked
+    assert f[18] == "" and f[19] == "" and f[20].split("") == ["one", "two"]   # readings when asked
     same = eng.lyric_stage("ab").split("")
-    assert same[17] == same[18] == same[19] == "="
+    assert same[17] == same[18] == same[20] == "="
+    eng._stage = dict(eng._stage, kind="tty", band=(0.1, 0.95))
+    assert eng.lyric_stage("ab").split("")[19] == "0.1000,0.9500"
     assert eng.set_second_line(True) is True
     g = eng.lyric_stage("ab").split("")
     assert g[2] == "abr" and g[18].split("") == ["wan", "tsu"]     # a new id: the readings go
@@ -410,3 +412,18 @@ def test_stage_sheet_counts_repeats_and_reads_native_lines():
     assert _reading("ありがとう") != "" and _reading("ありがとう").isascii()
     assert _reading("привет") == "privet"
     assert _reading("ഹലോ") != "" and _reading("ഹലോ").isascii()
+
+
+def test_tty_on_the_stage_leaves_the_words_to_the_app():
+    from spektr_audio.modes import tty as tty_mode
+
+    v = lyrics.LyricsView("ready", "Song - Artist", lines=("first made-up line", "second made-up line"),
+                          times=(0.0, 4.0), index=1, progress=0.5, synced=True)
+    ctx = ctx_for(v, w=100, h=30, stage={})
+    codes, _cidx = tty_mode.tty(ctx)
+    assert ctx.stage["kind"] == "tty" and ctx.stage["index"] == 1
+    top, bottom = ctx.stage["band"]
+    assert 0.0 < top < bottom < 1.0
+    drawn = "".join(chr(c) for c in codes.ravel())
+    assert "made-up" not in drawn          # the app draws the words; the grid keeps the terminal
+    assert "play " in drawn

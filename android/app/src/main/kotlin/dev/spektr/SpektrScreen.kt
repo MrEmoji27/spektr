@@ -659,37 +659,50 @@ private fun StageFontGrid(palette: Palette) {
     }
 }
 
-/** The fonts the mode on screen can draw its words in; "default" is the mode's own. */
+/** The grid font each grid lyric mode draws in by default: its "default" tile shows that one. */
+private val MODE_GRID_FONT = mapOf("Bootleg" to "alphabet", "TTY" to "standard")
+
+/**
+ * The fonts the mode on screen can draw its words in; "default" is the mode's own.
+ *
+ * Bootleg, TTY and grid Lyric Line draw in cells, like a terminal: each tile shows the font as the
+ * grid would draw it, in the grid's own monospace face, so the pick is made by eye, not by name.
+ */
 @Composable
 private fun FontGrid(palette: Palette) {
     if (EngineManager.onStage) return StageFontGrid(palette)
     val context = LocalContext.current
-    val current = EngineManager.modeFonts[EngineManager.mode].orEmpty()
+    val mode = EngineManager.mode
+    val current = EngineManager.modeFonts[mode].orEmpty()
     val fitting = EngineManager.lyricFonts
     val choices = listOf("") + fitting + (if (current.isNotEmpty() && current !in fitting) listOf(current) else emptyList())
+    val own = MODE_GRID_FONT[mode]
+    LaunchedEffect(choices, own) {
+        EngineManager.loadFontPreviews(choices.map { if (it.isEmpty()) own.orEmpty() else it })
+    }
+    val mono = remember { FontFamily(Font(R.font.dejavu_sans_mono)) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(170.dp),
+        columns = GridCells.Adaptive(220.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Bootleg has two picks, one per kind of line: name both, so two ticks read as two settings.
-        if (EngineManager.mode == "Bootleg") {
-            item(key = "latin-title", span = { GridItemSpan(maxLineSpan) }) {
-                SectionTitle("latin lines", choices.size, palette)
-            }
+        item(key = "grid-title", span = { GridItemSpan(maxLineSpan) }) {
+            SectionTitle(if (mode == "Bootleg") "latin lines, in grid letters" else "grid letters", choices.size, palette)
         }
         items(choices.size, key = { "font:" + choices[it] }) { k ->
             val key = choices[k]
-            Tile(when (key) { "" -> "default"; "plain" -> "terminal text"; else -> key }, key == current, palette) {
+            val label = when (key) { "" -> "default" + (own?.let { " ($it)" } ?: ""); "plain" -> "terminal text"; else -> key }
+            val shown = if (key.isEmpty()) own.orEmpty() else key
+            GridFontTile(label, EngineManager.fontPreviews[shown], key == current, palette, mono) {
                 EngineManager.useFont(key)
             }
         }
         // Bootleg draws a line in another script as real text (lyrics script native): its font here.
-        if (EngineManager.mode == "Bootleg") {
+        if (mode == "Bootleg") {
             val nativeNow = EngineManager.stageFonts["Bootleg"].orEmpty()
             item(key = "native-title", span = { GridItemSpan(maxLineSpan) }) {
-                SectionTitle("lines in another script", EngineManager.SCRIPT_FONTS.size + 1, palette)
+                SectionTitle("lines in another script, in real type", EngineManager.SCRIPT_FONTS.size + 1, palette)
             }
             item(key = "native:default") {
                 Tile("by the song's language", nativeNow.isEmpty(), palette) { EngineManager.useStageFont("") }
@@ -706,6 +719,70 @@ private fun FontGrid(palette: Palette) {
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/**
+ * One grid font: its name, then a small screen of cells with the font's rendering of a word, sized
+ * so the widest row fits. Filled when it is the one in use, like [Tile].
+ */
+@Composable
+private fun GridFontTile(
+    label: String,
+    preview: String?,
+    selected: Boolean,
+    palette: Palette,
+    mono: FontFamily,
+    onClick: () -> Unit,
+) {
+    val fg = Color(palette.fg)
+    val bg = Color(palette.bg)
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (selected) fg else fg.copy(alpha = 0.06f), shape)
+            .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.18f), shape)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, color = if (selected) bg else fg, fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+                modifier = Modifier.weight(1f).padding(start = 4.dp))
+            if (selected) Icon(ShellIcons.Check, null, tint = bg, modifier = Modifier.size(16.dp))
+        }
+        // The cells: always the theme's background, as on the stage, whatever the tile's state.
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(8.dp)).background(bg)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val rows = preview?.split('\n').orEmpty()
+            val cols = rows.maxOfOrNull { it.length } ?: 0
+            if (preview == null) {
+                Text("...", color = fg.copy(alpha = 0.3f), fontSize = 12.sp)
+            } else if (rows.isEmpty() || cols == 0) {
+                Text("cannot draw this word", color = fg.copy(alpha = 0.4f), fontSize = 11.sp)
+            } else {
+                // DejaVu Sans Mono's advance is 0.602 em; rows sit flush, as on the grid.
+                val byW = maxWidth.value / (cols * 0.602f)
+                val byH = maxHeight.value / (rows.size * 1.0f)
+                // In dp, then to sp: a big system font scale must not push the art out of its box.
+                val size = with(LocalDensity.current) { minOf(byW, byH, 22f).dp.toSp() }
+                Text(
+                    rows.joinToString("\n"),
+                    color = fg,
+                    fontFamily = mono,
+                    fontSize = size,
+                    lineHeight = size,
+                    softWrap = false,
+                    maxLines = rows.size,
+                )
+            }
+        }
     }
 }
 
@@ -1017,7 +1094,8 @@ private fun SettingsList(palette: Palette) {
             "second line",
             "An experiment. Under each line in another script, the same line in Latin letters: " +
                 "romaji under Japanese, Latin under Hindi or Malayalam, and so on, for the real-text " +
-                "lyrics. Chinese characters and kanji have no reading here; their lines go without.",
+                "lyrics. Kanji are read from a word list, so a rare reading can be wrong; Chinese has " +
+                "no reading here and its lines go without.",
             palette,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -813,7 +813,7 @@ object EngineManager {
     }
 
     /** The modes [LyricStage] can draw (spektr_android.STAGE_MODES). */
-    val STAGE_MODES = setOf("Lyrics", "Lyric Line")
+    val STAGE_MODES = setOf("Lyrics", "Lyric Line", "TTY")
 
     fun useLyricText(name: String) {
         val e = engine ?: return
@@ -1153,6 +1153,21 @@ object EngineManager {
     /** Per mode: the font picked, or absent for the mode's own. */
     var modeFonts: Map<String, String> by mutableStateOf(emptyMap())
         private set
+
+    /** Font tile previews, by font key: the font's rows of characters, "" when it cannot draw. */
+    var fontPreviews: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+
+    /** Renders the previews still missing for [keys], off the main thread, a batch at a time. */
+    fun loadFontPreviews(keys: List<String>) {
+        val e = engine ?: return
+        val want = keys.filter { it.isNotEmpty() && it !in fontPreviews }
+        if (want.isEmpty()) return
+        scope.launch {
+            val got = want.associateWith { runCatching { e.fontPreview(it, "words") }.getOrDefault("") }
+            fontPreviews = fontPreviews + got
+        }
+    }
 
     /** Asks which fonts fit the mode on screen at this grid; the picker shows only those. */
     fun loadFontsFor() {

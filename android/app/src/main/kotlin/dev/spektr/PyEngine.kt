@@ -250,6 +250,10 @@ class PyEngine private constructor(
     fun setLyricText(name: String): String =
         engine.callAttr("set_lyric_text", name).toString()
 
+    /** [key]'s rendering of [text] for a font tile (spektr_android.Engine.font_preview). */
+    fun fontPreview(key: String, text: String): String =
+        engine.callAttr("font_preview", key, text).toString()
+
     /** The last frame's words for [LyricStage], encoded (spektr_android.Engine.lyric_stage); the
      *  lines only when their id is not [known]. "" when the grid has the words. */
     fun lyricStage(known: String): String =

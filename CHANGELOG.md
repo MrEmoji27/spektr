@@ -49,6 +49,17 @@ your own, or one picked by the song's language (Japanese in Dela Gothic One). Ja
 Chinese, Russian and Greek go there too, so the font picked applies to them; the panel names its two
 picks, "latin lines" and "lines in another script".
 
+**Android: TTY in real text.** With lyric text on "real" (the default), TTY types the line being sung
+in real monospace type, as big as fits, letter by letter as it is sung, with a block cursor after
+it; the three lines before it dim above. The terminal round it (title bar, prompt, the time and
+sparkline at the foot) is still drawn in the grid. The font chip offers the real-text faces for it.
+
+**Android: grid fonts picked by eye.** For Bootleg, TTY in grid and Lyric Line in grid, each font
+tile now shows the font drawing a word in cells, as the grid would, instead of just its name.
+
+**Bootleg is about twice as fast:** 0.8 ms a frame at 190x50 (was 1.5), 1.2 ms at 400x100 (was 2.8),
+the same picture. Its side panel's meters are drawn in one pass instead of one call each.
+
 **Android: the real-text lyrics come alive.** In Lyrics and Lyric Line on Android:
 - each word hops up and burns brighter as the sweep reaches it (a character at a time in Japanese
   and Chinese, which have no spaces); settings, "word pop": jump, glow (lights in place) or off;
@@ -58,7 +69,11 @@ picks, "latin lines" and "lines in another script".
 - the line being sung swells a touch on each kick;
 - paused for four seconds, the words drift through the whole song on their own;
 - an experiment, off by default (settings, "second line"): under each line in another script, the
-  same line in Latin letters, romaji under Japanese, Latin under Hindi or Malayalam.
+  same line in Latin letters, romaji under Japanese, Latin under Hindi or Malayalam. Kanji are read
+  too, from a word list built from JMdict and KANJIDIC2 (EDRDG, CC BY-SA 4.0): a Japanese song used
+  to show one reading, under a line of kana alone, then none. On ten J-pop songs every kanji line
+  got a reading; a rare word can come out wrong. On the desktop, Japanese lines in "English
+  letters" are read the same way instead of staying in kanji.
 
 **Android: words no longer freeze.** Coming back to the app from its notification stacked a second
 copy of it, and the words on screen could stop on an old line. The app is one copy now, and the

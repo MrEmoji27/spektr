@@ -91,3 +91,10 @@ finished line moves up whole, no retyping, no timeout; at most `_HISTORY_MAX` (3
 each a rank dimmer, the newest settling from HOT over `_SHIFT_S`. The cursor is solid while typing.
 `_ticker`: the title bar's facts at the right end, each sliding in `_TICK_SLIDE` cells, holding
 `_TICK_HOLD_BEATS` beats, fading out ("zemo is admin here" gone).
+
+## Real text on Android (2026-11-08)
+
+With `ctx.stage` set (Android, lyric text "real"), TTY fills the stage sheet (kind "tty", plus
+`band`) and draws only the terminal round the words: no history rows, no big line, no cursor while
+a line is up. Before the first line the grid still shows "buffering". The app draws the words; see
+the bridge's notes (`spektr_android.md`, "TTY on the stage").

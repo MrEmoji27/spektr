@@ -150,7 +150,7 @@ from spektr_audio.render import SPACE as _SPACE
 WIRE_VERSION = 3
 
 #: The lyric modes whose words the app can draw as real text (Kotlin LyricStage), setting "lyric text".
-STAGE_MODES = frozenset({"Lyrics", "Lyric Line"})
+STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "TTY"})
 
 SCENES = ("Metaball", "Wormhole", "Monolith", "Lattice")
 SCENE_INDEX = {name: i for i, name in enumerate(SCENES)}
@@ -847,11 +847,12 @@ class Engine:
     def lyric_stage(self, known: str = "") -> str:
         """The last frame's words for the app to draw as real text, or "" when the grid has them.
 
-        Fields between \x1f: "s2", kind (list, line), id, message, track, index, progress, synced,
-        exact, playing (1, 0, -1 unknown), position, duration, lead, align, gain, levels (ramp
-        indices for 0..1, comma separated), kick (0..1), repeats (per line, comma separated),
-        readings (Latin under each line, between \x1e, "" when the second line is off), then the
-        lines between \x1e. Repeats, readings and lines go only when ``id`` differs from ``known``
+        Fields between \x1f: "s3", kind (list, line, tty), id, message, track, index, progress,
+        synced, exact, playing (1, 0, -1 unknown), position, duration, lead, align, gain, levels
+        (ramp indices for 0..1, comma separated), kick (0..1), repeats (per line, comma separated),
+        readings (Latin under each line, between \x1e, "" when the second line is off), band (TTY:
+        top and bottom of the words' band as fractions of the height, comma separated; else ""),
+        then the lines between \x1e. Repeats, readings and lines go only when ``id`` differs from ``known``
         (the app's copy); else each of those fields is "=". The id carries the second-line setting,
         so turning it on sends the readings."""
         st = self._stage
@@ -861,13 +862,15 @@ class Engine:
         sid = st["id"] + ("r" if second else "")
         same = sid == known
         roman = "\x1e".join(st.get("roman", ())) if second else ""
-        fields = ("s2", st["kind"], sid, st["message"], st["track"], str(st["index"]),
+        band = st.get("band")
+        fields = ("s3", st["kind"], sid, st["message"], st["track"], str(st["index"]),
                   f"{st['progress']:.4f}", str(int(st["synced"])), str(int(st["exact"])),
                   str(st["playing"]), f"{st['position']:.3f}", f"{st['duration']:.3f}",
                   f"{st['lead']:.3f}", st["align"][:1], f"{st['gain']:.3f}",
                   ",".join(map(str, st["levels"])), f"{st.get('kick', 0.0):.3f}",
                   "=" if same else ",".join(map(str, st.get("repeats", ()))),
                   "=" if same else roman,
+                  f"{band[0]:.4f},{band[1]:.4f}" if band else "",
                   "=" if same else "\x1e".join(st["lines"]))
         return "\x1f".join(f.replace("\x1f", " ") for f in fields)
 
@@ -970,6 +973,22 @@ class Engine:
         out = [f for f in LYRIC_FONTS if f == "plain" or all(_ll._art_fit(f, t, aw, ah) for t in tests)]
         self._font_fit[key] = out
         return out
+
+    def font_preview(self, key: str, text: str = "words") -> str:
+        """``text`` in the grid font ``key`` as the grid draws it, rows between newlines, for the
+        font picker's tiles; "" when the font cannot draw it. "plain" is the text itself."""
+        from spektr_audio import fonts as _fonts
+        if key == "plain":
+            return text
+        font = _fonts.load(key)
+        if font is None:
+            return ""
+        prepared = _fonts.prepare(text, font)
+        art = _fonts.render(key, prepared) if prepared else None
+        if art is None:
+            return ""
+        rows = ("".join(chr(c) if c else " " for c in row).rstrip() for row in art.chars.tolist())
+        return "\n".join(rows).strip("\n")
 
     def set_mode_font(self, mode: str, key: str) -> str:
         """The font ``mode`` draws its words in; "" puts back the mode's own. Returns what it took."""

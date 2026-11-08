@@ -212,10 +212,10 @@ def _zones(ctx: Ctx, lay: dict, codes, lv, late) -> None:
         ys = ys * (0.9 / max(float(np.abs(ys).max()), _TRACE_FLOOR))
         mid = (dh - 1) / 2.0
         rows = np.clip(np.rint(mid - np.clip(ys, -1.0, 1.0) * mid), 0, dh - 1).astype(int)
-        for x in range(dw):
-            a = rows[x]
-            b = rows[x - 1] if x else a
-            dots[min(a, b): max(a, b) + 1, x] = True
+        # Each column lit from its dot to the one before it, so the trace never breaks.
+        prev = np.concatenate((rows[:1], rows[:-1]))
+        r = np.arange(dh)[:, None]
+        dots = (r >= np.minimum(rows, prev)) & (r <= np.maximum(rows, prev))
     else:
         dots[dh // 2, ::2] = True          # no signal: a flat, broken line
     cells = pack_braille(dots)
@@ -495,8 +495,7 @@ def _side(ctx: Ctx, lay: dict, st: dict, codes, lv, view) -> None:
     B._put(codes, lv, 0, x + 2, "[ SPECTRUM//RAM ]"[: pw - 4], BRIGHT)
     B._column(codes, lv, x, 1, h - 1, "║", edge)
     B._column(codes, lv, x + pw - 1, 1, h - 1, "║", edge)
-    for i, v in enumerate(ctx.display_bands(meters)):
-        B._meter(codes, lv, 1 + i, x + 1, pw - 2, f"{i + 1:>2}", float(v), f"{100 * v:5.1f}%")
+    B.meter_column(codes, lv, 1, x + 1, pw - 2, ctx.display_bands(meters))
     if info:
         sep = 1 + meters
         B._put(codes, lv, sep, x, "╠" + "═" * (pw - 2) + "╣", edge)

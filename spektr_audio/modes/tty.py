@@ -14,7 +14,7 @@ from . import Ctx, empty, mode
 from . import boot as B
 from . import bootleg as BL
 from . import lyric_line as L
-from .lyrics import _MIN_H, _MIN_W, _finite, _gain, _latin, safe_text, wrap
+from .lyrics import _MIN_H, _MIN_W, _finite, _gain, _latin, safe_text, stage_sheet, wrap
 
 _FONT = "geist-pixel"
 _FONT_ENV = "SPEKTR_TTY_FONT"
@@ -265,6 +265,12 @@ def tty(ctx: Ctx):
     before = st["index"]
 
     note, text, progress, synced, fill, playing = BL._note(ctx, st)
+    # Android, real text: the app draws the words (the lines so far and the one being typed) in the
+    # band between the prompt and the foot; the grid keeps the terminal round them.
+    staged = getattr(ctx, "stage", None) is not None
+    if staged:
+        stage_sheet(ctx, "tty")
+        ctx.stage["band"] = ((top + 1) / h, (h - 1) / h)
     if before is not None and before >= 0 and st["index"] != before and not bare:
         st["last"] = ctx.t
     age = L._SETTLED_S if bare else st["age"]
@@ -283,11 +289,15 @@ def tty(ctx: Ctx):
         cursor = True
     else:
         index = int(getattr(view, "index", -1))
-        history = [("lyric", shown, levels, full) for shown, levels, full in _history(ctx, st, view, index)]
+        history = [] if staged else [("lyric", shown, levels, full)
+                                     for shown, levels, full in _history(ctx, st, view, index)]
         room = max(3, h - 2 - top)
-        if st["age"] >= L._WARM_AFTER_S and _font() != BL.PLAIN:
+        if st["age"] >= L._WARM_AFTER_S and _font() != BL.PLAIN and not staged:
             L.warm_next(st, ctx, _font(), w - _X, room, _latin(ctx))
-        if text:
+        if staged and index >= 0:
+            block = [("plain", "", np.zeros(0))]
+            cursor = False                 # the app draws the cursor after what it has typed
+        elif text:
             block = _block(ctx, text, progress, synced, age, burn, calm, room)
         elif index < 0:
             dots = "." * int(round(float(np.clip(fill, 0.0, 1.0)) * _DOTS))

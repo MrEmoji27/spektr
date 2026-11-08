@@ -42,10 +42,13 @@ class StageSheet(
     val repeats: IntArray = IntArray(0),
     /** Per line, its reading in Latin letters for the second line ("" none); empty when off. */
     val roman: List<String> = emptyList(),
+    /** TTY: the words' band between the terminal's prompt and its foot, top and bottom as shares
+     *  of the height; null for the other kinds. */
+    val band: FloatArray? = null,
 ) {
     /** The same sheet with another line as the one being sung, untimed: the paused screensaver. */
     fun showing(i: Int): StageSheet = StageSheet(kind, id, message, track, i, 0f, false, exact, playing,
-        position, duration, lead, align, gain, levels, lines, 0f, repeats, roman)
+        position, duration, lead, align, gain, levels, lines, 0f, repeats, roman, band)
 
     companion object {
         private const val FIELD = '\u001f'
@@ -53,10 +56,12 @@ class StageSheet(
 
         /** The sheet in [text]; its lines from [prev] when the engine sent "=" (same id). */
         fun parse(text: String, prev: StageSheet?): StageSheet? {
-            val v2 = text.startsWith("s2")
-            val n = if (v2) 20 else 17
+            // s1: no kick, repeats or readings; s2 adds them; s3 adds the band before the lines.
+            val v3 = text.startsWith("s3")
+            val v2 = v3 || text.startsWith("s2")
+            val n = if (v3) 21 else if (v2) 20 else 17
             val f = text.split(FIELD, limit = n)
-            if (f.size < n || (f[0] != "s1" && f[0] != "s2")) return null
+            if (f.size < n || (f[0] != "s1" && f[0] != "s2" && f[0] != "s3")) return null
             val id = f[2]
             val same = prev != null && prev.id == id
             val lines = when {
@@ -92,6 +97,8 @@ class StageSheet(
                 kick = if (v2) f[16].toFloatOrNull() ?: 0f else 0f,
                 repeats = repeats,
                 roman = roman,
+                band = if (v3) f[19].split(',').mapNotNull { it.toFloatOrNull() }
+                    .takeIf { it.size == 2 }?.toFloatArray() else null,
             )
         }
     }
@@ -128,6 +135,10 @@ class LyricStage(context: Context) : View(context) {
         typeface = Typeface.create(Typeface.DEFAULT, 400, false)
     }
     private val barPaint = Paint()
+    // TTY: a terminal's letters, monospace, the line being typed heavier than the lines above it.
+    private val ttyBig = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
+    private val ttySmall = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.MONOSPACE }
+    private val cursorPaint = Paint()
 
     // The faces in use, rebuilt when the picked font changes (EngineManager.stageFonts).
     private var faceKey = "\u0000"
@@ -139,10 +150,15 @@ class LyricStage(context: Context) : View(context) {
         if (family.isEmpty()) {
             listPaint.typeface = Typeface.create(Typeface.DEFAULT, 500, false)
             bigPaint.typeface = Typeface.create(Typeface.DEFAULT, 800, false)
+            ttyBig.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            ttySmall.typeface = Typeface.MONOSPACE
         } else {
             listPaint.typeface = EngineManager.typefaceFor(context, family, Typeface.NORMAL)
             bigPaint.typeface = EngineManager.typefaceFor(context, family, Typeface.BOLD)
+            ttyBig.typeface = bigPaint.typeface
+            ttySmall.typeface = listPaint.typeface
         }
+        ttyKey = ""
         cacheKey = ""                  // lay the lines out again in the new face
         leaving = null
     }
@@ -171,6 +187,13 @@ class LyricStage(context: Context) : View(context) {
     // The word that pops as the sweep reaches it: which, and since when.
     private var popKey = ""
     private var popNs = 0L
+
+    // TTY: the typed line's layout and what it was laid out for, and when the line last changed.
+    private var ttyKey = ""
+    private var ttyLayout: StaticLayout? = null
+    private var ttyIndex = Int.MIN_VALUE
+    private var ttyId = ""
+    private var ttyChangedNs = 0L
 
     // The paused screensaver: since when the player is paused, and the drift through the song.
     private var pausedNs = 0L
@@ -239,6 +262,13 @@ class LyricStage(context: Context) : View(context) {
         // Paused a while: the words drift through the song on their own, a screensaver.
         if (sheet.playing == 0) { if (pausedNs == 0L) pausedNs = now } else { pausedNs = 0L; drift = 0f }
         val resting = pausedNs != 0L && (now - pausedNs) / 1e9f >= SAVER_AFTER_S && sheet.lines.isNotEmpty()
+        if (sheet.kind == "tty") {
+            // The grid draws the terminal round the words (title, prompt, notes, foot): only the
+            // words here, and nothing while the terminal has a note up instead.
+            if (sheet.message.isEmpty()) drawTty(canvas, sheet, cellH, now)
+            postInvalidateOnAnimation()
+            return
+        }
         if (sheet.message.isNotEmpty()) {
             drawMessage(canvas, sheet, cellH)
         } else if (sheet.kind == "line") {
@@ -253,6 +283,101 @@ class LyricStage(context: Context) : View(context) {
         // a missed engine nudge (a second activity copy, a return from the background) used to
         // leave the last picture standing, words frozen on an old song.
         postInvalidateOnAnimation()
+    }
+
+    /**
+     * TTY's words in the band between the prompt and the foot: the line being sung typed out big in
+     * monospace, letter by letter as it is sung, a block cursor after the last letter; the three lines
+     * sung before it above, one row each, each older one dimmer. A line done moves up whole and the
+     * ones above step down a rank (modes/tty.py _history, _RANKS, _SHIFT_S).
+     */
+    private fun drawTty(canvas: Canvas, sheet: StageSheet, cellH: Float, now: Long) {
+        val lines = sheet.lines
+        val i = sheet.index
+        if (i < 0 || i >= lines.size) return
+        if (i != ttyIndex || sheet.id != ttyId) {
+            ttyChangedNs = if (ttyIndex == Int.MIN_VALUE || sheet.id != ttyId) 0L else now
+            ttyIndex = i
+            ttyId = sheet.id
+        }
+        val band = sheet.band
+        val y0 = (band?.getOrNull(0) ?: 0.1f) * height
+        val y1 = (band?.getOrNull(1) ?: 0.95f) * height
+        val bandH = (y1 - y0).coerceAtLeast(cellH * 4)
+        val colW = (width * 0.92f).toInt()
+        val left = (width - colW) / 2f
+        val text = lines[i]
+
+        // The typed line: as big as fits in three rows and half the band, never bigger than 3.2 rows.
+        val key = "$text|$colW|${bandH.toInt()}|${cellH.toInt()}|${ttyBig.typeface?.hashCode()}"
+        if (key != ttyKey) {
+            ttyKey = key
+            var size = cellH * 3.2f
+            var l: StaticLayout
+            while (true) {
+                ttyBig.textSize = size
+                l = layout(text.ifBlank { " " }, ttyBig, colW, Layout.Alignment.ALIGN_CENTER)
+                if ((l.lineCount <= 3 && l.height <= bandH * 0.5f) || size <= cellH * 0.9f) break
+                size *= 0.9f
+            }
+            ttyLayout = l
+        }
+        val l = ttyLayout ?: return
+        val top = y0 + (bandH - l.height) / 2f
+        val hot = min(1f, 0.95f * sheet.gain)
+        val hi = colour(sheet, hot)
+        if (text.isNotBlank()) {
+            if (sheet.synced) drawSwept(canvas, l, text, left, top, android.graphics.Color.TRANSPARENT, hi, sheet.progress)
+            else drawSwept(canvas, l, text, left, top, hi, hi, 0f)
+        }
+
+        // The cursor: after the last letter typed, solid while typing, blinking when the line is out.
+        val clusters = LyricOverlay.clusterCount(text)
+        val n = if (!sheet.synced || text.isBlank()) clusters
+            else floor(sheet.progress.coerceIn(0f, 1f) * clusters + 1e-6f).toInt()
+        val end = LyricOverlay.clusterEnd(text, n).coerceIn(0, text.length)
+        val typing = sheet.synced && sheet.progress > 0f && sheet.progress < 1f
+        val blink = ((now / 1_000_000_000.0) * 2.2).toInt() % 2 == 0
+        if (sheet.playing != 0 && (typing || blink)) {
+            val line = if (end == 0) 0 else l.getLineForOffset(end - 1)
+            val x = when {
+                // Nothing typed yet: where the line's first letter will be (it is centred).
+                end == 0 -> if (text.isBlank()) width / 2f - left else l.getLineLeft(0)
+                // At a wrapped line's end the offset reads as the next line's start: use this line's right.
+                l.getLineForOffset(end) != line -> l.getLineRight(line)
+                else -> l.getPrimaryHorizontal(end)
+            }
+            val lt = l.getLineTop(line).toFloat()
+            val lb = l.getLineBottom(line).toFloat()
+            val cw = ttyBig.measureText("M") * 0.62f
+            cursorPaint.color = hi
+            canvas.drawRect(left + x + cw * 0.25f, top + lt + (lb - lt) * 0.12f,
+                left + x + cw * 1.25f, top + lb - (lb - lt) * 0.08f, cursorPaint)
+        }
+
+        // The lines already sung, newest at the bottom, just above the typed line.
+        val moved = if (ttyChangedNs == 0L) 1f else ((now - ttyChangedNs) / 1e9f / TTY_SHIFT_S).coerceIn(0f, 1f)
+        val ease = 1f - (1f - moved) * (1f - moved)
+        ttySmall.textSize = cellH * 0.95f
+        val row = cellH * 1.25f
+        val fm = ttySmall.fontMetrics
+        var k = 0
+        var j = i - 1
+        while (j >= 0 && k < TTY_RANKS.size) {
+            val t = lines[j]
+            j--
+            if (t.isBlank()) continue
+            val level = if (k == 0) TTY_RANKS[0] + (hot - TTY_RANKS[0]) * (1f - moved)
+                else TTY_RANKS[k - 1] + (TTY_RANKS[k] - TTY_RANKS[k - 1]) * moved
+            // Slides up one row as the new line comes in.
+            val base = top - row * (k + 0.6f) + row * (1f - ease) - fm.descent
+            if (base + fm.ascent < y0) break
+            val shown = android.text.TextUtils.ellipsize(t, ttySmall, colW.toFloat(),
+                android.text.TextUtils.TruncateAt.END).toString()
+            ttySmall.color = colour(sheet, min(1f, level))
+            canvas.drawText(shown, (width - ttySmall.measureText(shown)) / 2f, base, ttySmall)
+            k++
+        }
     }
 
     /** The screensaver's big line: the next line with words every SAVER_LINE_S seconds, round the song. */
@@ -673,5 +798,9 @@ class LyricStage(context: Context) : View(context) {
         /** The drifting list's pace, in lines a second, and the big line's turn. */
         private const val SAVER_LINES_PER_S = 0.22f
         private const val SAVER_LINE_S = 4f
+        /** TTY: the lines sung before, newest first, each a step dimmer (modes/tty.py _RANKS). */
+        private val TTY_RANKS = floatArrayOf(0.34f, 0.25f, 0.17f)
+        /** TTY: how long the lines above take to step down when a line ends (modes/tty.py _SHIFT_S). */
+        private const val TTY_SHIFT_S = 0.4f
     }
 }

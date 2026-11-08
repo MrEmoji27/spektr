@@ -497,7 +497,7 @@ slice or a transpose and several do.
 ## The lyric stage (2026-11-08)
 
 Step one of "Android is not a terminal". With the setting `lyric_text` "real" (`set_lyric_text`,
-default), Lyrics and Lyric Line (`STAGE_MODES`) get `stage={}` in their Ctx. The mode fills it
+default), Lyrics, Lyric Line and TTY (`STAGE_MODES`) get `stage={}` in their Ctx. The mode fills it
 (`modes/lyrics.py stage_sheet`) and draws no words in the grid: Lyrics draws nothing, Lyric Line
 only its spectrum backdrop when that is on. `lyric_stage(known)` encodes the sheet for Kotlin:
 
@@ -575,3 +575,15 @@ glowing, fading over POP_S), the chorus glow (`chorus`: a shadow layer on the li
 repeat, capped), the kick swell (KICK_SWELL, about the line's middle), the paused screensaver
 (after SAVER_AFTER_S: the list drifts at SAVER_LINES_PER_S and wraps, the big line turns every
 SAVER_LINE_S), and the reading under a line in small dim type. "s1" sheets still parse.
+
+## TTY on the stage, wire s3 (2026-11-08)
+
+The user asked for TTY as real text, like Lyrics. TTY joined `STAGE_MODES`. `modes/tty.py` calls
+`stage_sheet(ctx, "tty")` and adds `band`: the rows between the prompt and the foot, as shares of
+the height. The grid keeps the terminal (title bar, prompt, notes, foot, scan line) and drops the
+history and the big line; Kotlin `LyricStage.drawTty` types the line in monospace and draws the
+cursor and the three lines before it. The sheet went to `s3`: a `band` field (`top,bottom`, or "")
+sits before the lines. `s1` and `s2` still parse.
+
+`font_preview(key, text)`: a grid font's rendering of a word, rows between newlines, for the font
+panel's tiles (Bootleg, TTY and Lyric Line in grid). "" when the font cannot draw it.

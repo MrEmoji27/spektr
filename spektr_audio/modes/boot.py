@@ -122,6 +122,60 @@ def _meter(codes, lv, row: int, col: int, width: int, label: str, value: float, 
     _put(codes, lv, row, col + len(label) + 1 + inner, "]", BRIGHT)
 
 
+def meter_column(codes, lv, row: int, col: int, width: int, values, first: int = 1) -> None:
+    """A stack of numbered percentage meters, one a row from ``row`` down: the same cells as calling
+    :func:`_meter` with label ``f"{first + i:>2}"`` and tail ``f"{100 * v:5.1f}%"`` for each value, but
+    in one pass. Bootleg's side panel draws forty of these a frame; one call each was a third of its
+    time (2026-11-08)."""
+    vals = np.asarray(values, dtype=np.float64)
+    n = len(vals)
+    h, w = codes.shape
+    if n == 0 or first + n > 100 or col >= w:
+        for i, v in enumerate(vals):
+            _meter(codes, lv, row + i, col, width, f"{first + i:>2}", float(v), f"{100 * v:5.1f}%")
+        return
+    inner = max(1, width - 4)
+    full = 4 + inner                                     # "NN[" + inner + "]"
+    chars = np.zeros((n, full), dtype=np.int64)
+    lev = np.zeros((n, full))
+    # Untouched cells stay as they were on the screen: _meter writes only what it draws.
+    drawn = np.zeros((n, full), dtype=bool)
+    labels = "".join(f"{first + i:>2}[" for i in range(n))
+    chars[:, :3] = np.frombuffer(labels.encode("utf-32-le"), dtype="<u4").reshape(n, 3)
+    lev[:, :3] = BRIGHT
+    drawn[:, :3] = True
+    tails = "".join(f"{100 * v:5.1f}%" for v in vals)
+    tl = 6 if len(tails) == 6 * n else -1
+    if tl < 0 or inner < tl:
+        # A tail of another length (a value of 10 or more) or one cut short: the plain way.
+        for i, v in enumerate(vals):
+            _meter(codes, lv, row + i, col, width, f"{first + i:>2}", float(v), f"{100 * v:5.1f}%")
+        return
+    start = inner - tl
+    k = np.arange(start)
+    bars = np.minimum(np.rint(np.clip(vals, 0.0, 1.0) * inner).astype(np.int64), start)
+    on = k[None, :] < bars[:, None]
+    seg = chars[:, 3:3 + start]
+    seg[on] = _BAR
+    lev[:, 3:3 + start] = np.where(on, 0.25 + 0.75 * (k[None, :] + 1) / inner, 0.0)
+    drawn[:, 3:3 + start] = on
+    chars[:, 3 + start:3 + inner] = np.frombuffer(tails.encode("utf-32-le"), dtype="<u4").reshape(n, tl)
+    lev[:, 3 + start:3 + inner] = TEXT
+    drawn[:, 3 + start:3 + inner] = True
+    chars[:, full - 1] = ord("]")
+    lev[:, full - 1] = BRIGHT
+    drawn[:, full - 1] = True
+    r0, r1 = max(0, row), min(h, row + n)
+    c0, c1 = max(0, col), min(w, col + full)
+    if r0 >= r1 or c0 >= c1:
+        return
+    sub = drawn[r0 - row:r1 - row, c0 - col:c1 - col]
+    dst_c = codes[r0:r1, c0:c1]
+    dst_l = lv[r0:r1, c0:c1]
+    dst_c[sub] = chars[r0 - row:r1 - row, c0 - col:c1 - col][sub]
+    dst_l[sub] = lev[r0 - row:r1 - row, c0 - col:c1 - col][sub]
+
+
 def _spawn(ctx: Ctx) -> dict:
     return {
         "phase": "post", "since": ctx.t, "boot_t": ctx.t, "mem": 0.0, "shown": 0,
@@ -274,9 +328,9 @@ def _top(ctx: Ctx, st: dict, codes, lv, beats: int = 0) -> None:
     two = w >= 70
     colw = w // 2 - 1 if two else w - 2
     levels = ctx.display_bands(rows * (2 if two else 1))
-    for i, v in enumerate(levels):
-        col, row = (1, i) if i < rows else (w // 2 + 1, i - rows)
-        _meter(codes, lv, row, col, colw, f"{i + 1:>2}", float(v), f"{100 * v:5.1f}%")
+    meter_column(codes, lv, 0, 1, colw, levels[:rows])
+    if two:
+        meter_column(codes, lv, 0, w // 2 + 1, colw, levels[rows:], first=rows + 1)
     up = int(ctx.t - st["boot_t"])
     info = (
         (("Tasks: ", TEXT), (f"{len(PROCS)}", BRIGHT), (f", {int((st['cpu'] > 0.2).sum())} running", TEXT)),

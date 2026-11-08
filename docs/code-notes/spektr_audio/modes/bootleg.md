@@ -151,3 +151,13 @@ rows, the sung clusters in the hot colour), in the font picked for Bootleg's nat
 (`EngineManager.stageFonts["Bootleg"]`) or the song's language's (`HERO_NAMES`). The desktop never
 takes this path (no overlay). Tests: `test_a_native_line_goes_to_the_app_as_one_big_block`,
 `test_a_grid_script_line_also_goes_to_the_app_in_its_font`.
+
+## Faster (2026-11-08)
+
+The user asked to optimise Bootleg. Measured with a song playing (scratch bl_prof.py): 1.51 ms a
+frame at 190x50, 2.79 ms at 400x100. A third of it was the side panel's forty htop meters, one
+Python call each (`boot._meter`, `_put`). `boot.meter_column` draws the whole stack in one numpy
+pass, the same cells and levels (fuzzed against `_meter` over 5,000 random shapes, no mismatch); it
+falls back to `_meter` for a tail of another length. The signal trace's per-column loop in `_zones`
+became one comparison against a row index. After: 0.78 ms at 190x50, 1.18 ms at 400x100.
+Goldens did not move. Boot's own meter grid uses `meter_column` too.
