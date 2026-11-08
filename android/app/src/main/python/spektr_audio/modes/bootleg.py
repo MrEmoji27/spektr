@@ -602,7 +602,9 @@ def _note(ctx: Ctx, st: dict) -> tuple[str | None, str, float, bool, float, bool
         st["index"] = index
     raw = lines[index] if 0 <= index < len(lines) else ""
     # Native: a line in another script goes to the app as text (``_native_band``), in its own letters.
-    st["native_line"] = bool(native and raw and LT.has_native(raw))
+    # Japanese, Korean, Chinese, Cyrillic and Greek too: the grid can draw them, but the app draws
+    # them in the font picked for lines in another script, as the Lyrics modes do.
+    st["native_line"] = bool(native and raw and (LT.has_native(raw) or LT.classify(raw) in _APP_SCRIPTS))
     text = LT.native_text(raw) if st["native_line"] else (safe_text(raw, _latin(ctx)) if raw else "")
     fill = progress if index >= 0 else 0.0
     if index < 0:
@@ -627,6 +629,9 @@ def _native_band(ctx: Ctx, lay: dict, codes, lv, text: str, progress: float, syn
     ctx.overlay.append((top, ax + 2, max(4, aw - 4), text, _one(ctx, 0.32 * burn), _one(ctx, min(1.0, burn)),
                         sung, "centre", rows))
 
+
+#: Scripts the grid draws that Bootleg still hands to the app as text when lyrics script is native.
+_APP_SCRIPTS = (LT.Script.CJK, LT.Script.CYRILLIC, LT.Script.GREEK)
 
 #: Share of the lyric zone's height the native band takes.
 _NATIVE_BAND = 0.62

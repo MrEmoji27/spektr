@@ -387,7 +387,10 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
             val (name, family) = heroName()
             Text(name, color = fg.copy(alpha = 0.45f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 fontFamily = family, letterSpacing = 0.7.sp,
+                // A backing like the bar's: the name sits over the picture, and a mode's own text
+                // (Bootleg's log) would read through it.
                 modifier = Modifier.padding(start = 16.dp, top = 10.dp)
+                    .background(Color(palette.bg).copy(alpha = 0.78f), RoundedCornerShape(14.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -672,6 +675,12 @@ private fun FontGrid(palette: Palette) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Bootleg has two picks, one per kind of line: name both, so two ticks read as two settings.
+        if (EngineManager.mode == "Bootleg") {
+            item(key = "latin-title", span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle("latin lines", choices.size, palette)
+            }
+        }
         items(choices.size, key = { "font:" + choices[it] }) { k ->
             val key = choices[k]
             Tile(when (key) { "" -> "default"; "plain" -> "terminal text"; else -> key }, key == current, palette) {

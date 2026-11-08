@@ -13,7 +13,7 @@ port version that is.
 
 **Android: more fonts for the songs' own scripts, and for Latin.** The real-text lyrics' font picker
 now offers script fonts across Japanese, Korean, Chinese (Simplified), Hindi, Bengali, Punjabi,
-Gujarati, Kannada, Odia, Sinhala, Tamil, Telugu, Malayalam, Arabic and Urdu, Hebrew, Thai, Cyrillic,
+Gujarati, Kannada, Odia, Sinhala, Tamil, Telugu, Malayalam, Arabic and Urdu, Thai, Cyrillic,
 Greek and Latin, each tile showing a few words in its script, with ten display faces for Latin for
 big lyrics. All are free fonts under the SIL Open Font License; a letter a font lacks falls back to
 the system's.
@@ -45,7 +45,9 @@ at the wrong detail first. At 190x50 with pixels and glow, the stress test's wor
 longer turns into Latin letters or a refusal in Bootleg: a dark band is cut out of the log and the
 line is set there as real text, big, in a native font, burning as it is sung, the netrunner frame,
 log and panel around it as before. Bootleg's font panel has a section for those lines: a font of
-your own, or one picked by the song's language (Japanese in Dela Gothic One).
+your own, or one picked by the song's language (Japanese in Dela Gothic One). Japanese, Korean,
+Chinese, Russian and Greek go there too, so the font picked applies to them; the panel names its two
+picks, "latin lines" and "lines in another script".
 
 **Android: the real-text lyrics come alive.** In Lyrics and Lyric Line on Android:
 - each word hops up and burns brighter as the sweep reaches it (a character at a time in Japanese
