@@ -54,16 +54,20 @@ your own, or one picked by the song's language (Japanese in Dela Gothic One). Ja
 Chinese, Russian and Greek go there too, so the font picked applies to them; the panel names its two
 picks, "latin lines" and "lines in another script".
 
-**Android: calmer settings and bar.** The bar is one surface: the chips in it have no boxes of their own, settings is an icon,
-and only start (and shuffle when on) is filled. Settings, "deck", brings back the boxed look:
-each control in its own box, settings labelled. Settings has tabs (lyrics, picture, motion, device, about)
-that jump to their section; each setting shows one line about itself, with "more" for the rest;
-choices sit in one joined control and on/off settings are switches. Shuffle reads true at a glance:
-off, or what it changes (picking one turns it on), and how often only while it is on. The bottom bar
-gets out of the way while a panel is open, the mode name no longer repeats under itself, and
-"what's new" moved into settings (about). The other panels match: modes is the families and their tiles, nothing else, every tile one height;
-themes filter by dark, light or yours, with "new" beside them; real-text fonts jump by script;
-what's new shows one version at a time behind version tabs, without the file's note to
+**Android: calmer settings, panels and deck.** Settings has tabs (lyrics, picture, motion,
+device, about) that jump to their section and light while it is on screen; each setting shows one
+line about itself, with "more" for the rest; choices sit in one joined control and on/off settings
+are switches. Shuffle reads true at a glance: off, or what it changes (picking one turns it on),
+and how often only while it is on.
+
+The deck (the controls at the bottom) gets out of the way while a panel is open, the mode name no
+longer repeats under itself, and "what's new" moved into settings, about. A new setting, **deck**,
+picks its look: "flat" (the default) is one surface with the controls bare on it and settings as
+an icon; "boxed" gives each control its own box, as before.
+
+The other panels match: modes is the families and their tiles, nothing else, every tile one
+height; themes filter by all, dark, light or yours, with "new" beside them; real-text fonts jump by
+script; what's new shows one version at a time behind version tabs, without the file's note to
 developers; the theme editor shows the colours being made as a strip, picks the colour to move in
 one control, has a switch for its own background and text, and a strong save.
 

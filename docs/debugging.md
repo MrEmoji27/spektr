@@ -47,6 +47,7 @@ Start here if you do not want to read the whole thing.
 | spektr will not install, or will not start at all | the PC, the network, or the Python | [Installing](#installing) |
 | "settings file could not be read", your settings are back to defaults | the file has a typo in it | [Settings file](#settings-file) |
 | Dense music (acid, drum and bass) and the picture does not react, or reacts too much | the hits | [Hits](#hits) |
+| Android: a control or "what's new" is not where it was, or stop goes to black | the app's own settings | [Android app](#android-app) |
 
 ## Terminal
 
@@ -307,9 +308,6 @@ song's own script).
 **Lyrics in the song's own script (Android).** Settings, lyrics script: native. If a song stays in
 Latin letters, nobody has uploaded its words in its own script; spektr keeps timed words over
 untimed ones, whatever the script.
-
-**A word hops or glows on its own (Android real-text lyrics).** That is the word pop: the word
-the sweep just reached. Settings, word pop: "glow" keeps it still, "off" drops it.
 
 **Lyric Line ignores the font I picked.** It did not ignore it; the line did not fit.
 Lyric Line never cuts a font in half. If the line is too wide or too tall for the
@@ -793,6 +791,24 @@ process sees spektr die and turns it all back within a second.
 
 **Fix.** Type `spektr --reset-terminal` and Enter, even if you cannot see it.
 Still wrong: close the tab and open a new one.
+
+## Android app
+
+**"what's new" is gone from the home screen.** It moved: settings, about, what's new.
+
+**The controls at the bottom look different.** That is the deck. Settings, picture, deck:
+"flat" is one surface, "boxed" puts each control in its own box. The deck hides while a panel is
+open; close the panel and it comes back.
+
+**Stop goes to black, or the picture vanishes and comes back.** Settings, picture, stop: "fade"
+goes to black, "morph" dissolves the picture and brings it back, "glide" lets the music fade out
+and settles straight into the home screen.
+
+**A word hops when the sweep reaches it.** Settings, lyrics, word pop: "glow" keeps it still,
+"off" drops it.
+
+**The start screen wears the wrong colours.** It wears the theme that was on screen when you
+left, a shuffled one too. Pick the theme, leave and come back.
 
 ## Crash reports
 

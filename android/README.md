@@ -31,8 +31,10 @@ for.</sub></td>
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
 dialog first. The mode picker offers 78 of the engine's 95 modes, and the theme
-picker contains all 75 themes, and your own: "+ new theme" opens an editor (a chip and three
-sliders a colour, the picture following, a warning when yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
+picker contains all 75 themes, and your own, filtered by all, dark, light or yours: "new" opens an
+editor (a strip of the colours being made, a joined control to pick which colour, three sliders
+for it with the picture following, a switch for your own background and text, and a note when
+yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
 Tetris Wide, Band, JP Stack and JP LED Wall stay on the desktop.
 
@@ -51,21 +53,25 @@ already in its own script is left alone, and the timings do not move. A stored *
 value is carried into the new setting. The desktop stays in Latin: a terminal cannot draw these
 scripts.
 
-The controls sit in one floating bar at the bottom of the screen, where a thumb reaches:
-the mode with its family and arrows either side, the theme with a swatch, shuffle, font (for the
-lyric modes that take one), smooth, settings, and stop or start in the theme's accent. While
-capturing, a tap on the picture shows the bar and it hides itself four seconds after the last
-touch (the thin line under it counts down); an open panel keeps it up. On a narrow screen the
-chips keep their icons and drop their words.
+The controls sit in one floating **deck** at the bottom of the screen, where a thumb reaches:
+the mode with arrows either side (its family under it when the family is not just its own name),
+the theme with a swatch, shuffle, font (for the lyric modes that take one), smooth while
+capturing, settings, and stop or start in the theme's accent. Settings, **deck**, picks the look:
+"flat" (the default) is one surface with the controls bare on it and settings as an icon; "boxed"
+puts each control in its own box, settings labelled. While capturing, a tap on the picture shows
+the deck and it hides itself four seconds after the last touch (the thin line under it counts
+down). Any open panel hides it, home or capturing: the panel used to cover half of it. On a narrow
+screen the controls keep their icons and drop their words.
 
 The home screen's "spektr" is set in the theme's own ramp, its glow breathing behind it
 (`HeroWordmark`; the glow needs Android 12). An easter egg: stop during a song in another script
 and the name comes up in that language (スペクトル in Dela Gothic One for Japanese, спектр, स्पेक्ट्र...);
 a tap on the name, or on the small one at the top left while capturing, swaps it back and forth.
 
-Modes and themes open in a panel on the right, grouped by family. Picking one
-keeps the panel open, so you judge it live behind the panel. It closes on the
-close chip, the back gesture or a tap on the picture, never on a scroll.
+Modes and themes open in a panel on the right. Modes is just the families and their tiles, every
+tile one height, opened at the family of the mode in use. Picking one keeps the panel open, so you
+judge it live behind the panel. It closes on the close button, the back gesture or a tap on the
+picture, never on a scroll. The font panel's real-text faces have tabs that jump to each script.
 
 **The lyric modes** (Lyrics, Lyric Line, Lyric Gonio, Lyric Gonio Hollow, Lyric Rain, Bootleg, TTY) run here too. They need
 to know what is playing, and Android only tells apps with notification access.
@@ -101,9 +107,14 @@ Box-drawing characters are not typeset. The grid centres every glyph in its cell
 keeps braille on the grid but left a gap either side of a `─`; they are drawn as lines from
 the cell's centre instead (`BoxArt.kt`), so frames join.
 
-The settings panel: **full screen** (hides the status and gesture bars, on by default); **shuffle** (modes, themes or both, every 8 to 60 seconds);
-**song titles**; **true black** (background `#000000`, the ramp's floor fades into
-it, an OLED pixel switches off); **smooth**; **frame rate**; **glow**; **detail**
+The settings panel has tabs (lyrics, picture, motion, device, about) that jump to their section
+and light while it is on screen; each setting shows one line about itself and "more" for the
+rest; choices sit in one joined control and on/off settings are switches. In it: **full screen**
+(hides the status and gesture bars, on by default); **shuffle** (off, or modes, themes or both,
+then every 8 to 60 seconds; the interval shows only while it is on); **stop** (glide, morph,
+fade); **deck** (flat or boxed); **word pop** (jump, glow, off); **song titles**; **true black**
+(background `#000000`, the ramp's floor fades into it, an OLED pixel switches off); **smooth**;
+**frame rate**; **glow**; **detail**
 (how many rows of cells fit on the screen; "auto", the default, follows the screen's height and
 the way it is held: 40 rows across and 72 upright on a 10-inch tablet, as many rows of that size as
 any other screen holds; the real-text lyrics ignore it); **bars**, **motion** and
@@ -113,8 +124,8 @@ any other screen holds; the real-text lyrics ignore it); **bars**, **motion** an
 its glyphs. It is right for modes that are maths, like Chladni, Plasma and the
 Dither family, where more resolution only means a finer picture. It is wrong for
 modes that lay out digits or meters for the grid, like VFD. So it is kept per
-mode: the field modes start smooth, the rest as cells, and the smooth chip in
-the top bar flips the mode on screen.
+mode: the field modes start smooth, the rest as cells, and the smooth control on
+the deck while capturing flips the mode on screen.
 
 **Frame rate** is 60 by default, up to 120, which is what the tablet's panel
 shows. A mode too heavy for the rate runs the highest even step under it (120,
@@ -195,9 +206,10 @@ tagline types itself in. At least 2.2 seconds; still loading after that, a small
 equaliser keeps dancing. Then the word zooms through into the home screen; a tap
 skips it once the engine is up.
 
-The home screen also has a `what's new` view backed by the repository's
-`CHANGELOG.md`, so the changelog shown in the app is the same one shipped with
-the release.
+Settings, about, has **what's new**, backed by the repository's `CHANGELOG.md`, so the changelog
+shown in the app is the same one shipped with the release: one version at a time behind version
+tabs, each change folded to its headline, the file's own heading and note to developers left out.
+Under device: the **doctor**, which measures how spektr runs here.
 
 ## Install
 
