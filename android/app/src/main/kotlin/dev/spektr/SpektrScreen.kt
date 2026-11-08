@@ -975,18 +975,18 @@ private fun SettingsList(palette: Palette) {
         }
 
         SettingRow(
-            "hindi letters",
-            "Only with \"native\" above: many Hindi songs are only in Latin letters online, " +
-                "so even in native the words come back in Latin. " +
-                "\"convert\" writes romanised Hindi in Devanagari instead, from a word list " +
+            "native letters",
+            "Only with \"native\" above: many songs in every Indian language are only in Latin " +
+                "letters online, so even in native the words come back in Latin. " +
+                "\"convert\" writes romanised words in their own script instead, from a word list " +
                 "and letter rules. English words in the line stay in Latin, and a song that " +
-                "is already in Devanagari is left alone. Off by default.",
+                "is already in its own script is left alone. Off by default.",
             palette,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (name in EngineManager.HINDI_LETTERS) {
-                    Chip(name, palette, emphasis = name == EngineManager.hindiLetters) {
-                        EngineManager.useHindiLetters(name)
+                for (name in EngineManager.NATIVE_LETTERS) {
+                    Chip(name, palette, emphasis = name == EngineManager.nativeLetters) {
+                        EngineManager.useNativeLetters(name)
                     }
                 }
             }

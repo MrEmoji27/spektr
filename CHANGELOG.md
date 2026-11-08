@@ -11,16 +11,20 @@ port version that is.
 
 ## spektr 0.7.0
 
-**Android: Hindi letters.** Many Hindi songs are only in Latin letters online, so even with the
-lyric script set to native the words came back in Latin. A new setting, **hindi letters** (off
-by default, under lyrics script), writes romanised Hindi in Devanagari instead: a word list
-first (derived from Google's Dakshina dataset, CC BY-SA 4.0; see `spektr_audio/data/README.md`),
-then the common Hinglish spellings, then letter rules that are the reverse of the Hindi-to-Latin
-rules. It only works with native, only when the song reads as Hindi, English words in the line
-stay in Latin, and a song that is already in Devanagari is left alone. Timings are untouched.
-Measured on real Devanagari/Latin pairs from lrclib (tools/hindi_bench.py): about two thirds of
-the words come back exactly right, seven in ten counting the nukta and the nasal as the same.
-Desktop only in Latin, as before: a terminal cannot draw Devanagari.
+**Android: native letters.** Many songs in every Indian language are only in Latin letters online,
+so even with the lyric script set to native the words came back in Latin. A new setting,
+**native letters** (off by default, under lyrics script), writes romanised words in their own
+script instead — Hindi, Bengali, Punjabi, Tamil, Telugu, Malayalam, Kannada, Marathi, Gujarati,
+Urdu, Sindhi and Sinhala: a word list first (derived from Google's Dakshina dataset, CC BY-SA 4.0;
+see `spektr_audio/data/README.md`), then the common spellings, then letter rules that are the
+reverse of the native-to-Latin rules, shifted from Devanagari to each script's block. The song's
+language is guessed from the words, Hindi winning a close call with Urdu, Marathi and Punjabi.
+It only works with native, English words in the line stay in Latin, a song that is already in its
+own script is left alone, and timings are untouched. A stored **hindi letters** value is carried
+into the new setting. Measured on real native/Latin pairs from lrclib (tools/native_bench.py):
+about two thirds of the Hindi words come back exactly right, seven in ten counting the nukta and
+the nasal as the same; the other languages sit in the same bench beside it. Desktop only in
+Latin, as before: a terminal cannot draw these scripts.
 
 **Less tearing and flicker in Windows Terminal.** Each Textual frame now reaches the terminal as one
 write, like spektr's own frames; it used to go out in three to five pieces that could straddle a

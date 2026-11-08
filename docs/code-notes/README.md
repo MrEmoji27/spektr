@@ -30,6 +30,7 @@ where the note sat when it was moved.
 | [`spektr_audio/cli.py`](spektr_audio/cli.md) | 94 |
 | [`spektr_audio/config.py`](spektr_audio/config.md) | 185 |
 | [`spektr_audio/devanagari.py`](spektr_audio/devanagari.md) | new |
+| [`spektr_audio/romantonative.py`](spektr_audio/romantonative.md) | new |
 | [`spektr_audio/dissolve.py`](spektr_audio/dissolve.md) | 415 |
 | [`spektr_audio/loadouts.py`](spektr_audio/loadouts.md) | 29 |
 | [`spektr_audio/lyrics.py`](spektr_audio/lyrics.md) | new |

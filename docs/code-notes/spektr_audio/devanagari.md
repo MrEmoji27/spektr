@@ -1,6 +1,10 @@
 # `spektr_audio/devanagari.py`
 
-Written for this project. Added 2026-11-08.
+Written for this project. Added 2026-11-08. The converter moved to
+`spektr_audio/romantonative.py` for every Dakshina language; this file
+is now a thin wrapper and the notes below describe the Hindi path
+inside it. See [`romantonative.md`](romantonative.md) for the full
+note.
 
 ## Why
 

@@ -127,8 +127,8 @@ from spektr_audio.modes import scenes as _scenes
 #: Modes the GPU grid view can draw from numbers (``planes == 6``), and what makes the numbers. Only
 #: while Kotlin says that view is up: the Canvas fallback needs the glyphs.
 GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
-from spektr_audio import devanagari as _deva
 from spektr_audio import dissolve as _dissolve
+from spektr_audio import romantonative as _native
 from spektr_audio import indic as _indic
 from spektr_audio import lyrics as _lyrics
 from spektr_audio import lyrictext as LT
@@ -288,13 +288,21 @@ class _Words:
         # let the clock wander 0.4 s (lyrics.JITTER_S, for the desktop's coarser sources).
         self.clock = _lyrics.LyricsClock(jitter=LYRIC_JITTER_S)
         self.native = False
-        self.hindi_letters = False
+        self.native_letters = False
         self.delay = 0.0
         self.song: Track | None = None
         self.key: tuple[str, str, bool, bool] | None = None
         self.state = "waiting"
         self.found = None
         self._rows = None
+
+    @property
+    def hindi_letters(self) -> bool:  # the old name, kept working
+        return self.native_letters
+
+    @hindi_letters.setter
+    def hindi_letters(self, on: bool) -> None:
+        self.native_letters = bool(on)
 
     def set_track(self, title: str, artist: str, duration: float, position: float, playing: bool,
                   age: float) -> None:
@@ -307,7 +315,7 @@ class _Words:
         song = Track(title, artist, pos, float(duration) if duration and duration > 0 else None,
                      bool(playing), at)
         self.song = song
-        key = (song.artist, song.title, self.native, self.hindi_letters)
+        key = (song.artist, song.title, self.native, self.native_letters)
         if key != self.key:
             self.key, self.found, self.state = key, None, "searching"
             self.clock.start(0.0)
@@ -321,34 +329,44 @@ class _Words:
                                 native=self.native)
         except Exception:  # noqa: BLE001 — fetch never raises, but a thread must not die loudly
             got = None
-        if (song.artist, song.title, self.native, self.hindi_letters) != self.key:
+        if (song.artist, song.title, self.native, self.native_letters) != self.key:
             return
-        got = self._convert_hindi(got)
+        got = self._convert_native(got)
         self.found = got
         self.state = "ready" if got is not None else "none"
 
-    def _convert_hindi(self, got):
-        """Romanised Hindi in Devanagari, when the setting asks for it.
+    def _convert_native(self, got):
+        """Romanised words in their own script, when the setting asks for it.
 
         Only in the native script, only when the words found are in
-        Latin letters and read as Hindi, and never when a line is
-        already in an Indian script. Line times and word times are
-        kept: only the text changes.
+        Latin letters and their language is guessed, and never when a
+        line is already in its own script. Line times and word times
+        are kept: only the text changes.
         """
-        if got is None or not self.hindi_letters or not self.native:
+        if got is None or not self.native_letters or not self.native:
             return got
         texts = [line for _when, line in got.lines]
         if any(_indic.has_indic(text) for text in texts):
             return got
-        if not _deva.looks_hindi(texts):
+        # Arabic and Sinhala are native text too, but indic only knows
+        # the Indian scripts: any line with a non-Latin letter stays.
+        if any(any(not ch.isspace() and not ch.isascii() and ch.isalpha() for ch in text)
+               for text in texts):
             return got
-        lines = [(when, _deva.to_devanagari(text)) for when, text in got.lines]
+        lang = _native.guess_language(texts)
+        if lang is None:
+            return got
+        lines = [(when, _native.to_native(text, lang)) for when, text in got.lines]
         marks = {}
         for (when, text), (_then, new) in zip(got.lines, lines):
             old = got.marks.get((when, text))
             if old is not None:
                 marks[(when, new)] = old
         return _lyrics.Lyrics(lines, got.synced, got.duration, marks)
+
+    # The old name, kept working for callers that still use it.
+    def _convert_hindi(self, got):
+        return self._convert_native(got)
 
     def _lines(self, found, span: float):
         key = (id(found), span)
@@ -373,20 +391,24 @@ class _Words:
         song = self.song
         if song is not None:
             self.key, self.found, self.state = (
-                song.artist, song.title, on, self.hindi_letters), None, "searching"
+                song.artist, song.title, on, self.native_letters), None, "searching"
             threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
 
-    def set_hindi_letters(self, on: bool) -> None:
-        """Romanised Hindi in Devanagari or not: a change looks the song up again."""
+    def set_native_letters(self, on: bool) -> None:
+        """Romanised words in their own script or not: a change looks the song up again."""
         on = bool(on)
-        if on == self.hindi_letters:
+        if on == self.native_letters:
             return
-        self.hindi_letters = on
+        self.native_letters = on
         song = self.song
         if song is not None:
             self.key, self.found, self.state = (
                 song.artist, song.title, self.native, on), None, "searching"
             threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
+
+    # The old name, kept working for callers that still use it.
+    def set_hindi_letters(self, on: bool) -> None:
+        self.set_native_letters(on)
 
     def track_name(self) -> str | None:
         return str(self.song) if self.song is not None else None
@@ -463,7 +485,7 @@ class Engine:
         # Songs that ended with no words, noted in the app's own files (HOME under Chaquopy), never sent.
         _lyrics.MISS_LOG = os.path.join(os.environ.get("HOME") or ".", "lyrics-misses.txt")
         self._lyric_script = "original"
-        self._hindi_letters = "off"
+        self._native_letters = "off"
         self._lyric_align = "left"
         self._overlay: list | None = None
         self._stage: dict | None = None
@@ -746,13 +768,24 @@ class Engine:
             self._words.set_native(name == "native")
         return self._lyric_script
 
-    def set_hindi_letters(self, name: str) -> str:
-        """"off" (romanised Hindi stays in Latin letters) or "convert" (it is written in
-        Devanagari, in the native script only: ``_Words._convert_hindi``)."""
+    def set_native_letters(self, name: str) -> str:
+        """"off" (romanised words stay in Latin letters) or "convert" (they are written in
+        their own script, in the native script only: ``_Words._convert_native``)."""
+        # Migrate the old stored value: an engine made before the rename
+        # still carries ``_hindi_letters``.
+        current = getattr(self, "_native_letters", getattr(self, "_hindi_letters", "off"))
         if name in ("off", "convert"):
+            self._native_letters = name
             self._hindi_letters = name
-            self._words.set_hindi_letters(name == "convert")
-        return self._hindi_letters
+            self._words.set_native_letters(name == "convert")
+            return self._native_letters
+        self._native_letters = current
+        self._hindi_letters = current
+        return current
+
+    # The old name, kept working for callers that still use it.
+    def set_hindi_letters(self, name: str) -> str:
+        return self.set_native_letters(name)
 
     def set_lyric_align(self, name: str) -> str:
         """Where the Lyrics mode puts its lines: "left", "centre" or "right"."""

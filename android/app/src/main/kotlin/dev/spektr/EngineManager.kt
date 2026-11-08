@@ -77,6 +77,7 @@ object EngineManager {
     // before it is not carried over; a count picked since is.
     private const val KEY_ROWS = "rows2"
     private const val KEY_LYRIC_SCRIPT = "lyric_script"
+    private const val KEY_NATIVE_LETTERS = "native_letters"
     private const val KEY_HINDI_LETTERS = "hindi_letters"
     private const val KEY_LYRIC_DELAY = "lyric_delay_ms"
     private const val KEY_LYRIC_ALIGN = "lyric_align"
@@ -456,7 +457,13 @@ object EngineManager {
                 motion =
                     e.setMotion(store.getString(KEY_MOTION, null) ?: DEFAULT_MOTION)
                 lyricScript = e.setLyricScript(store.getString(KEY_LYRIC_SCRIPT, null) ?: "original")
-                hindiLetters = e.setHindiLetters(store.getString(KEY_HINDI_LETTERS, null) ?: "off")
+                val savedNativeLetters = store.getString(KEY_NATIVE_LETTERS, null)
+                    ?: store.getString(KEY_HINDI_LETTERS, null) ?: "off"
+                nativeLetters = e.setNativeLetters(savedNativeLetters)
+                if (savedNativeLetters != "off" || store.getString(KEY_HINDI_LETTERS, null) != null) {
+                    store.edit().putString(KEY_NATIVE_LETTERS, nativeLetters)
+                        .remove(KEY_HINDI_LETTERS).apply()
+                }
                 lyricDelayMs = e.setLyricDelay(store.getInt(KEY_LYRIC_DELAY, 0))
                 lyricAlign = e.setLyricAlign(store.getString(KEY_LYRIC_ALIGN, null) ?: "left")
                 classicLyrics = store.getBoolean(KEY_CLASSIC_LYRICS, false)
@@ -820,20 +827,30 @@ object EngineManager {
     val LYRIC_SCRIPTS = listOf("original", "native")
     const val LYRIC_DELAY_STEP_MS = 50
 
-    /** "off" or "convert": romanised Hindi in Devanagari (native script only). */
-    var hindiLetters by mutableStateOf("off")
+    /** "off" or "convert": romanised words in their own script (native script only). */
+    var nativeLetters by mutableStateOf("off")
         private set
 
+    /** The old name, kept working for callers that still use it. */
+    var hindiLetters: String
+        get() = nativeLetters
+        set(value) {
+            nativeLetters = value
+        }
+
+    val NATIVE_LETTERS = listOf("off", "convert")
     val HINDI_LETTERS = listOf("off", "convert")
 
-    fun useHindiLetters(name: String) {
+    fun useNativeLetters(name: String) {
         val e = engine ?: return
-        if (name !in HINDI_LETTERS) return
+        if (name !in NATIVE_LETTERS) return
         scope.launch {
-            hindiLetters = e.setHindiLetters(name)
-            prefs?.edit()?.putString(KEY_HINDI_LETTERS, hindiLetters)?.apply()
+            nativeLetters = e.setNativeLetters(name)
+            prefs?.edit()?.putString(KEY_NATIVE_LETTERS, nativeLetters)?.apply()
         }
     }
+
+    fun useHindiLetters(name: String) = useNativeLetters(name)
 
     fun useLyricScript(name: String) {
         val e = engine ?: return

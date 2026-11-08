@@ -22,7 +22,7 @@ from spektr_audio import lyrics  # noqa: E402
 def test_the_word_list_loads_and_is_small():
     book = D._lexicon()
     assert len(book) > 40000
-    path = Path(__file__).resolve().parent.parent / "spektr_audio" / "data" / "hi_latin_to_deva.tsv.gz"
+    path = Path(__file__).resolve().parent.parent / "spektr_audio" / "data" / "hi_latin_to_native.tsv.gz"
     assert path.stat().st_size < 1_000_000
     with gzip.open(path, "rt", encoding="utf-8") as f:
         assert len(f.read().splitlines()) == len(book)
@@ -115,7 +115,7 @@ def _words_with(monkeypatch, found, native=True, hindi=True):
     monkeypatch.setattr(B._lyrics, "fetch", lambda *a, **k: found)
     words = B._Words()
     words.native = native
-    words.hindi_letters = hindi
+    words.native_letters = hindi
     from spektr_audio.platform.nowplaying import Track
 
     song = Track("Made Up Song", "Made Up Singer", 1.0, 200.0, True, 0.0)
@@ -163,9 +163,15 @@ def test_the_bridge_setter(monkeypatch):
 
     eng = B.Engine.__new__(B.Engine)
     eng._words = B._Words()
-    eng._hindi_letters = "off"
-    assert eng.set_hindi_letters("convert") == "convert"
-    assert eng._words.hindi_letters is True
-    assert eng.set_hindi_letters("bogus") == "convert"
+    eng._native_letters = "off"
+    assert eng.set_native_letters("convert") == "convert"
+    assert eng._words.native_letters is True
+    assert eng.set_native_letters("bogus") == "convert"
+    assert eng.set_native_letters("off") == "off"
+    assert eng._words.native_letters is False
+    # The old name still works and migrates the stored value.
+    eng._hindi_letters = "convert"
+    eng._words = B._Words()
     assert eng.set_hindi_letters("off") == "off"
     assert eng._words.hindi_letters is False
+    assert eng._hindi_letters == "off"

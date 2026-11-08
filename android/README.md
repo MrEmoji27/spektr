@@ -41,13 +41,15 @@ Thai, Malayalam and the rest, drawn by Android's own text engine over the grid, 
 where the language is. Settings also hold lyrics align (left, centre, right) and lyrics timing
 (50 ms a press, for a Bluetooth headset's delay).
 
-**Hindi letters.** Many Hindi songs are only in Latin letters online, so even in native they
-came back in Latin. With **hindi letters** set to convert (off by default, right under lyrics
-script, and only with native), romanised Hindi is written in Devanagari instead: a word list
-first, then the common Hinglish spellings, then letter rules. It only turns on when the song
-reads as Hindi, English words in the line stay in Latin, a song already in Devanagari is left
-alone, and the timings do not move. The desktop stays in Latin: a terminal cannot draw
-Devanagari.
+**Native letters.** Many songs in every Indian language are only in Latin letters online, so even
+in native they came back in Latin. With **native letters** set to convert (off by default, right
+under lyrics script, and only with native), romanised words are written in their own script
+instead, for Hindi, Bengali, Punjabi, Tamil, Telugu, Malayalam, Kannada, Marathi, Gujarati,
+Urdu, Sindhi and Sinhala: a word list first, then the common spellings, then letter rules. The
+song's language is guessed from the words, English words in the line stay in Latin, a song
+already in its own script is left alone, and the timings do not move. A stored **hindi letters**
+value is carried into the new setting. The desktop stays in Latin: a terminal cannot draw these
+scripts.
 
 The controls sit in one floating bar at the bottom of the screen, where a thumb reaches:
 the mode with its family and arrows either side, the theme with a swatch, shuffle, font (for the

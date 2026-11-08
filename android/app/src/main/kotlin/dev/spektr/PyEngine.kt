@@ -209,9 +209,12 @@ class PyEngine private constructor(
     fun setLyricScript(name: String): String =
         engine.callAttr("set_lyric_script", name).toString()
 
-    /** "off" or "convert": romanised Hindi in Devanagari, native script only. */
-    fun setHindiLetters(name: String): String =
-        engine.callAttr("set_hindi_letters", name).toString()
+    /** "off" or "convert": romanised words in their own script, native script only. */
+    fun setNativeLetters(name: String): String =
+        engine.callAttr("set_native_letters", name).toString()
+
+    /** The old name, kept working for callers that still use it. */
+    fun setHindiLetters(name: String): String = setNativeLetters(name)
 
     /** "left", "centre" or "right": where the Lyrics mode puts its lines. */
     fun setLyricAlign(name: String): String =
