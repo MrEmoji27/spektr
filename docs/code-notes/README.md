@@ -109,6 +109,7 @@ where the note sat when it was moved.
 | [`spektr_audio/indic.py`](spektr_audio/indic.md) | new |
 | [`spektr_audio/romanise.py`](spektr_audio/romanise.md) | new |
 | [`spektr_audio/modes/lyric_line.py`](spektr_audio/modes/lyric_line.md) | new |
+| [`spektr_audio/modes/lyric_rain.py`](spektr_audio/modes/lyric_rain.md) | new |
 | [`spektr_audio/modes/lyric_gonio.py`](spektr_audio/modes/lyric_gonio.md) | new |
 | [`spektr_audio/modes/bootleg.py`](spektr_audio/modes/bootleg.md) | new |
 | [`spektr_audio/modes/tty.py`](spektr_audio/modes/tty.md) | new |

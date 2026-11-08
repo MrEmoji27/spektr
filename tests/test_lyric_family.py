@@ -12,6 +12,7 @@ from test_lyric_line import PAL, ctx_for
 import spektr_audio.modes as M
 from spektr_audio import lyrics
 from spektr_audio.modes import lyrics as lyric_mode
+import spektr_audio.modes.lyric_rain  # noqa: F401  (not in the catalogue yet)
 from spektr_audio.ui import namecard
 
 FAMILY = sorted(M.LYRIC_MODES)
@@ -20,7 +21,7 @@ LINES = ("Lights go low along the harbour wall", "", "emoji 🎵 and 晴れ and 
 
 
 def test_the_lyric_modes_are_one_family():
-    assert set(FAMILY) == {"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow"}
+    assert set(FAMILY) == {"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain"}
     assert {M.get(n).group for n in FAMILY} == {"lyric"}
     others = [m.name for m in M.MODES if m.group == "lyric" and m.name not in M.LYRIC_MODES]
     assert not others, "every mode in the lyric group needs the lookup"
