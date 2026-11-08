@@ -546,3 +546,12 @@ draw marks above and below it (matras, bindu, the u-hook), so those stayed dim. 
 progress was right (every line of the test song reached 1.0 at its span's end). The clip now reaches
 a line's height above the first line (a quarter into the gap otherwise) and half a line below
 (0.15 for an already sung line above the sweep, so it does not light the next line's marks).
+
+Frozen words (2026-11-08, on the tablet: the words stopped on an old song and turned Lyric Line big
+while the engine drew Lyrics at 90 fps): the task held three MainActivity copies. The capture
+notification's "open" intent had no flags, so each tap stacked a new copy (debug intents did the
+same). `EngineManager.stageInvalidate` is one slot; the copy on screen stopped being nudged and
+Android kept showing its last picture. Fixes: MainActivity is `singleTask`; the notification intent
+adds SINGLE_TOP | CLEAR_TOP; `LyricStage` redraws itself every frame while it has a sheet and takes
+the slot back when its window becomes visible. Checked: two plain launch intents leave the task at
+one activity.

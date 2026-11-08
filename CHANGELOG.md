@@ -28,6 +28,10 @@ screen refresh. Switching mode or theme while drawing directly no longer paints 
 at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
 20 writes to 2.
 
+**Android: words no longer freeze.** Coming back to the app from its notification stacked a second
+copy of it, and the words on screen could stop on an old line. The app is one copy now, and the
+real-text words redraw themselves every frame.
+
 **Android: the sweep lights every mark.** In real text, the sung part of a line in an Indian script
 left its marks above and below the letters dim (the vowel signs, the bindu); they are lit with the
 rest now.

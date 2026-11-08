@@ -89,7 +89,11 @@ class CaptureService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         val openPi = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
+            // Back to the running app, never a second copy of it on top: two MainActivity copies
+            // fought over the one real-text view hook and the one on screen stopped drawing words
+            // (2026-11-08). The manifest's singleTask says the same; this says it at the source.
+            this, 0, Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE
         )
         val notification = Notification.Builder(this, channelId)

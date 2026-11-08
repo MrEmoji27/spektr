@@ -145,6 +145,14 @@ class LyricStage(context: Context) : View(context) {
         EngineManager.stageInvalidate = redraw
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) {
+            EngineManager.stageInvalidate = redraw      // the one on screen is the one the engine nudges
+            invalidate()
+        }
+    }
+
     override fun onDetachedFromWindow() {
         if (EngineManager.stageInvalidate === redraw) EngineManager.stageInvalidate = null
         super.onDetachedFromWindow()
@@ -196,7 +204,10 @@ class LyricStage(context: Context) : View(context) {
             moving = drawList(canvas, sheet, cellH, cellW, dt)
         }
         drawHead(canvas, sheet, cellH)
-        if (moving || fading) postInvalidateOnAnimation()
+        // Draw again at the next screen refresh while there are words, whatever the engine says:
+        // a missed engine nudge (a second activity copy, a return from the background) used to
+        // leave the last picture standing, words frozen on an old song.
+        postInvalidateOnAnimation()
     }
 
     private fun drawMessage(canvas: Canvas, sheet: StageSheet, cellH: Float) {
