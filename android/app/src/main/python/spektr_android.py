@@ -130,7 +130,6 @@ GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
 from spektr_audio import dissolve as _dissolve
 from spektr_audio import lyrics as _lyrics
 from spektr_audio import lyrictext as LT
-from spektr_audio.render import SPACE as _SPACE
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
 from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
@@ -144,6 +143,7 @@ from spektr_audio.motion import (
 from spektr_audio.palette import BUILTIN, Palette
 from spektr_audio.platform.nowplaying import Track
 from spektr_audio.react import Plain, Reaction, beat_only
+from spektr_audio.render import SPACE as _SPACE
 
 WIRE_VERSION = 3
 
