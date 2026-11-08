@@ -348,8 +348,7 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
             ) {
                 ControlBar(palette) {
                     ModeControls(engine, palette, compact) { sheet = it }
-                    Chip(if (compact) "" else "settings", palette, icon = ShellIcons.Settings,
-                        description = "settings") { sheet = Sheet.Settings }
+                    Chip("", palette, icon = ShellIcons.Settings, description = "settings") { sheet = Sheet.Settings }
                     BarDivider(palette)
                     Chip(if (compact) "start" else "start capture", palette, icon = ShellIcons.Play,
                         kind = ChipKind.Accent, onClick = onStart)
@@ -439,8 +438,7 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                                 EngineManager.useSmooth(!EngineManager.smooth)
                             }
                         }
-                        Chip(if (compact) "" else "settings", palette, icon = ShellIcons.Settings,
-                            description = "settings") { sheet = Sheet.Settings }
+                        Chip("", palette, icon = ShellIcons.Settings, description = "settings") { sheet = Sheet.Settings }
                         BarDivider(palette)
                         // While it winds down, a second tap ends it now, and the label says so.
                         Chip(if (stopping) "stop now" else "stop", palette, icon = ShellIcons.Stop,
@@ -520,8 +518,8 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val title = when (sheet) {
-                    Sheet.Mode -> "modes  ${engine.modes.size}"
-                    Sheet.Theme -> "themes  ${EngineManager.themeNames.size}"
+                    Sheet.Mode -> "modes"
+                    Sheet.Theme -> "themes"
                     Sheet.ThemeEditor -> "new theme"
                     Sheet.Font -> "font  ${EngineManager.mode}"
                     Sheet.Settings -> "settings"
@@ -614,33 +612,19 @@ private fun ModeGrid(engine: PyEngine, palette: Palette, onPick: (String) -> Uni
     val home = remember(engine) { sections.indexOfFirst { current in it.second }.coerceAtLeast(0) }
     val grid = rememberLazyGridState(initialFirstVisibleItemIndex = starts.getOrElse(home) { 0 })
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("") }
-    val found = remember(query, sections) {
-        if (query.isBlank()) emptyList()
-        else sections.flatMap { it.second }.filter { it.contains(query.trim(), ignoreCase = true) }
-    }
     val here = starts.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
     Column(Modifier.fillMaxSize()) {
-        SearchField(query, palette, "find a mode") { query = it }
-        if (query.isBlank()) {
-            PanelTabs(sections.map { GROUP_TITLES[it.first] ?: it.first }, here, palette) { i ->
-                scope.launch { grid.animateScrollToItem(starts[i]) }
-            }
+        PanelTabs(sections.map { GROUP_TITLES[it.first] ?: it.first }, here, palette) { i ->
+            scope.launch { grid.animateScrollToItem(starts[i]) }
         }
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(160.dp),
-            state = if (query.isBlank()) grid else rememberLazyGridState(),
+            columns = GridCells.Adaptive(150.dp),
+            state = grid,
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (query.isNotBlank()) {
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("found", found.size, palette) }
-                items(found.size, key = { "f:" + found[it] }) { k ->
-                    val name = found[k]
-                    Tile(name, name == current, palette, fixed = true) { onPick(name) }
-                }
-            } else for ((group, names) in sections) {
+            for ((group, names) in sections) {
                 item(key = "group:$group", span = { GridItemSpan(maxLineSpan) }) {
                     SectionTitle(GROUP_TITLES[group] ?: group, names.size, palette)
                 }
@@ -664,14 +648,13 @@ private fun ThemeGrid(
 ) {
     val current = EngineManager.theme
     val byName = remember(swatches) { swatches.associateBy { it.name } }
-    var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(0) }
     val mine = EngineManager.userThemes
     val filters = if (mine.isEmpty()) listOf("all", "dark", "light") else listOf("all", "dark", "light", "yours")
     // Light by its background's luminance; a theme not measured yet counts as dark.
     fun light(name: String): Boolean = byName[name]?.let { luminance(it.bg) > 0.45f } ?: false
     val shown = themes.filter { name ->
-        (query.isBlank() || name.contains(query.trim(), ignoreCase = true)) && when (filters.getOrNull(filter)) {
+        when (filters.getOrNull(filter)) {
             "dark" -> !light(name)
             "light" -> light(name)
             "yours" -> name in mine
@@ -679,7 +662,6 @@ private fun ThemeGrid(
         }
     }
     Column(Modifier.fillMaxSize()) {
-        SearchField(query, palette, "find a theme") { query = it }
         PanelTabs(filters, filter, palette, extra = {
             Chip("new", palette, icon = ShellIcons.New, description = "new theme") { onNew() }
         }) { filter = it }
@@ -698,7 +680,7 @@ private fun ThemeGrid(
                 Tile(label, name == current, palette, swatch = byName[name]) { onPick(name) }
             }
             if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("no theme by that name", color = Color(palette.fg).copy(alpha = 0.5f), fontSize = 14.sp,
+                Text("none here yet", color = Color(palette.fg).copy(alpha = 0.5f), fontSize = 14.sp,
                     modifier = Modifier.padding(12.dp))
             }
             item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
@@ -934,7 +916,7 @@ private fun Tile(
             .background(if (selected) fg else fg.copy(alpha = 0.06f), shape)
             .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.18f), shape)
             .clickable(onClick = onClick)
-            .then(if (fixed) Modifier.height(64.dp) else Modifier)
+            .then(if (fixed) Modifier.height(52.dp) else Modifier)
             .padding(horizontal = 14.dp, vertical = if (fixed) 0.dp else 14.dp),
         verticalArrangement = if (fixed) Arrangement.Center else Arrangement.spacedBy(8.dp),
     ) {

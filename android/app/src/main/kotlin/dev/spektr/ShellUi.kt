@@ -139,6 +139,9 @@ fun Toggle(on: Boolean, palette: Palette, description: String, onChange: (Boolea
 /** Inside a [ChoiceRow]: chips drop their own box and sit as segments of the row's. */
 val LocalChoiceGroup = staticCompositionLocalOf { false }
 
+/** Inside the [ControlBar]: plain chips drop their box too, so the bar is one surface, not boxes in a box. */
+val LocalInBar = staticCompositionLocalOf { false }
+
 /** Where each panel heading sits in its scrolling list, by title: the settings tabs jump there. */
 val LocalAnchors = staticCompositionLocalOf<MutableMap<String, Int>?> { null }
 
@@ -179,9 +182,11 @@ fun Chip(
     val fg = Color(palette.fg)
     val bg = Color(palette.bg)
     val grouped = LocalChoiceGroup.current
-    val shape = RoundedCornerShape(if (grouped) 11.dp else 12.dp)
+    val inBar = LocalInBar.current
+    val shape = RoundedCornerShape(if (grouped) 11.dp else if (inBar) 14.dp else 12.dp)
     val (fill, edge, ink) = when {
         grouped && kind == ChipKind.Plain -> Triple(Color.Transparent, Color.Transparent, fg.copy(alpha = 0.8f))
+        inBar && kind == ChipKind.Plain -> Triple(Color.Transparent, Color.Transparent, fg)
         kind == ChipKind.Plain -> Triple(fg.copy(alpha = 0.06f), fg.copy(alpha = 0.22f), fg)
         kind == ChipKind.Filled -> Triple(fg, fg, bg)
         else -> Triple(palette.accent(), palette.accent(), bg)
@@ -223,9 +228,10 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
                 onOpen: () -> Unit, onNext: () -> Unit) {
     val fg = Color(palette.fg)
     val shape = RoundedCornerShape(12.dp)
+    val inBar = LocalInBar.current
     Row(
-        Modifier.height(44.dp).clip(shape).background(fg.copy(alpha = 0.06f), shape)
-            .border(1.dp, fg.copy(alpha = 0.22f), shape),
+        Modifier.height(44.dp).clip(shape).background(fg.copy(alpha = if (inBar) 0.07f else 0.06f), shape)
+            .then(if (inBar) Modifier else Modifier.border(1.dp, fg.copy(alpha = 0.22f), shape)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(44.dp).clickable(onClick = onPrev).semantics { contentDescription = "previous mode" },
@@ -254,23 +260,23 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
 @Composable
 fun ControlBar(palette: Palette, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val fg = Color(palette.fg)
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(26.dp)
     Row(
         modifier
             .shadow(18.dp, shape, clip = false)
             .clip(shape)
-            .background(Color(palette.bg).copy(alpha = 0.78f), shape)
-            .border(1.dp, fg.copy(alpha = 0.18f), shape)
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .background(Color(palette.bg).copy(alpha = 0.82f), shape)
+            .border(1.dp, fg.copy(alpha = 0.14f), shape)
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) { content() }
+    ) { CompositionLocalProvider(LocalInBar provides true) { content() } }
 }
 
 /** The thin rule between groups in the bar. */
 @Composable
 fun BarDivider(palette: Palette) {
-    Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(28.dp).background(Color(palette.fg).copy(alpha = 0.18f)))
+    Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(Color(palette.fg).copy(alpha = 0.14f)))
 }
 
 /** A group heading in a panel: small, spaced, quiet. */
