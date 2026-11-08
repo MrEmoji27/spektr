@@ -188,10 +188,12 @@ into a texture one texel a dot; `DOTS_FS` draws that as braille cells, glow and
 all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
 120.
 
-**Start screen.** While Python loads, thirty-two bars rise in the last theme's
-colours, fall into the word, which wipes in under a scanline with glow, and the
-tagline comes up. At least two seconds, then it fades into the home screen; a
-tap skips it once the engine is up.
+**Start screen.** While Python loads: a beam opens across the middle, thirty-two
+bars rise off it in the last theme's colours and jump on three kicks that throw
+sparks, then rush to the middle as "spektr" lands a letter at a time, and the
+tagline types itself in. At least 2.2 seconds; still loading after that, a small
+equaliser keeps dancing. Then the word zooms through into the home screen; a tap
+skips it once the engine is up.
 
 The home screen also has a `what's new` view backed by the repository's
 `CHANGELOG.md`, so the changelog shown in the app is the same one shipped with

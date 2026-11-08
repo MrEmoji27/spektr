@@ -406,13 +406,18 @@ object EngineManager {
     private var debuggable = false
 
     /** Builds the engine once per process. Interpreter + numpy import is ~0.5 s, so the UI shows a loading state meanwhile. */
-    /** The last theme's colours, kept so the start screen can wear them before Python is up. */
+    /** The colours last on screen (a picked or a shuffled theme), kept so the start screen can wear
+     *  them before Python is up. */
     var introRamp: IntArray by mutableStateOf(IntArray(0))
         private set
     var introBg: Int by mutableStateOf(0xFF000000.toInt())
         private set
 
     private fun rememberIntro(p: Palette) {
+        // In memory too: reopening the app often reuses the running process, where start() does not
+        // read the stored colours again, and the intro wore the theme of the process's first launch.
+        introRamp = p.ramp.copyOf()
+        introBg = p.bg
         prefs?.edit()
             ?.putString(KEY_INTRO_RAMP, p.ramp.joinToString(","))
             ?.putInt(KEY_INTRO_BG, p.bg)
@@ -657,7 +662,8 @@ object EngineManager {
             } else {
                 palette = p
                 if (save) prefs?.edit()?.putString(KEY_THEME, name)?.apply()
-                if (save) rememberIntro(p)
+                // The start screen wears whatever was on screen last, a shuffled theme too.
+                rememberIntro(p)
             }
         }
     }
@@ -669,7 +675,7 @@ object EngineManager {
         if (on == oled) return
         oled = on
         scope.launch {
-            e.setOled(on)?.let { palette = it }
+            e.setOled(on)?.let { palette = it; rememberIntro(it) }
             prefs?.edit()?.putBoolean(KEY_OLED, on)?.apply()
         }
     }

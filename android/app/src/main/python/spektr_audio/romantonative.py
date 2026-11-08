@@ -169,6 +169,15 @@ _GUESS_SHARE = 0.4
 #: happen to be in a list are not a song.
 _GUESS_WORDS = 3
 
+# Romanised Japanese: nearly every word is Hepburn syllables (a vowel, or n, at the end of each).
+# On lrclib (2026-11-08) Japanese songs in romaji came out 97-100% such words; Hindi, Urdu and
+# Punjabi songs 59-72% (dil, pyaar, hum, ishq). Short romaji (no, ni, wo, ga, made) is all over
+# the Urdu list, so Lemon in romaji was written half in Urdu letters. At this share or more the
+# song is left alone.
+_HEPBURN = re.compile(r"(?:(?:kk|ss|tt|pp|tch|cch|[kgsztdnhbpmrwfjv]|ch|sh|ts)?y?[aeiou]|n)+")
+_ROMAJI_SHARE = 0.88
+_ROMAJI_WORDS = 12
+
 
 def _lexicon_path(lang: str) -> Path:
     name = f"{lang}_latin_to_native.tsv.gz"
@@ -467,6 +476,14 @@ def _texts(lines) -> list[str]:
     return out
 
 
+def romaji(tokens) -> bool:
+    """Whether lower-case Latin ``tokens`` (English words left out) read as romanised Japanese."""
+    words = [t for t in tokens if t not in _ENGLISH]
+    if len(words) < _ROMAJI_WORDS:
+        return False
+    return sum(1 for t in words if _HEPBURN.fullmatch(t)) / len(words) >= _ROMAJI_SHARE
+
+
 def guess_language(lines) -> str | None:
     """Which word list covers ``lines`` best, as a Dakshina code, or None.
 
@@ -490,6 +507,8 @@ def guess_language(lines) -> str | None:
             tokens.append(lower)
     total = len(tokens)
     if total < _GUESS_WORDS:
+        return None
+    if romaji(tokens):
         return None
     scores = {lang: 0 for lang in LANGS}
     english = 0

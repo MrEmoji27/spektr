@@ -107,3 +107,13 @@ A larger English word list for `guess_language`, so an English line
 made only of loanwords cannot read as a language; a better guess for
 retroflex and aspirate spellings; feminine and oblique forms the
 sampled lists happen to miss; letter rules for Sinhala, Sindhi and Urdu.
+
+## Romaji is not Urdu (2026-11-08)
+
+The user saw Lemon (Kenshi Yonezu) in romaji turned half into Urdu script on the tablet:
+`guess_language` said "ur", because the 110,000-word Urdu list holds most short romaji (no, ni, wo,
+ga, made). `romaji(tokens)` now stops the guess when 88% or more of the non-English words are
+Hepburn syllables (`_HEPBURN`: each word a run of consonant(s)+y?+vowel or n). Measured on lrclib:
+two romaji songs 97% and 100%; six romanised Hindi, Urdu and Punjabi songs 59-72% (their words end
+in consonants: dil, hum, pyaar). Needs at least `_ROMAJI_WORDS` (12) words to judge.
+

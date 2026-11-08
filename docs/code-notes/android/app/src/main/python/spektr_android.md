@@ -587,3 +587,14 @@ sits before the lines. `s1` and `s2` still parse.
 
 `font_preview(key, text)`: a grid font's rendering of a word, rows between newlines, for the font
 panel's tiles (Bootleg, TTY and Lyric Line in grid). "" when the font cannot draw it.
+
+## Rainbow on Android (2026-11-08)
+
+The user found rainbow broken on Android. The desktop turns an animated theme's loop every
+`RAINBOW_SECONDS_PER_CYCLE` (10.7 s) and spreads one turn across the width (`widget._animate_ramp`);
+the bridge did neither, so rainbow was a still stripe of hues by height. Now `render` shifts drawn
+cells' indices by `_rainbow_shift()` plus a per-column spread (`_rainbow`), the same picture as the
+desktop without rebuilding the palette, and `lyric_stage` turns the stage's levels by the same
+shift. `colours()` no longer blackens an animated theme's ramp under true black: a hue loop has no
+dark end, and blackening its bottom quarter put a black band in the loop.
+

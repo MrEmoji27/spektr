@@ -693,3 +693,29 @@ def test_true_black_keeps_the_chrome_text_readable_on_every_theme():
     for name, theme in BUILTIN.items():
         assert contrast_ratio(spektr_android._oled_fg(theme), "#000000") >= 4.5, name
     assert spektr_android._oled_fg(BUILTIN["ruby"]) == BUILTIN["ruby"].fg           # dark themes keep their own
+
+
+def test_rainbow_turns_and_spreads_across_the_width_as_on_the_desktop():
+    codes = np.full((2, 8), ord("#"), dtype=np.int32)
+    codes[1, 3] = spektr_android._SPACE
+    cidx = np.zeros((2, 8), dtype=np.int32)
+    out, _ = spektr_android._rainbow(codes, cidx, None, 5)
+    steps = spektr_android.RAMP_STEPS
+    assert out[0, 0] == 5 and out[0, 4] == (5 + steps // 2) % steps    # half way across, half a turn
+    assert out[1, 3] == 0                                                # empty cells keep theirs
+
+
+def test_rainbow_has_no_black_band_with_true_black(engine):
+    engine.use_theme("rainbow", True)
+    ramp = engine.colours()[2:]
+    assert all(h.lower() != "#000000" for h in ramp)
+
+
+def test_a_rainbow_frame_moves_on_its_own(engine, monkeypatch):
+    engine.use_theme("rainbow", False)
+    clock = [100.0]
+    monkeypatch.setattr(spektr_android.time, "monotonic", lambda: clock[0])
+    engine._rainbow_t0 = 100.0
+    a = engine._rainbow_shift()
+    clock[0] += spektr_android.RAINBOW_SECONDS_PER_CYCLE / 4
+    assert (engine._rainbow_shift() - a) % spektr_android.RAMP_STEPS == spektr_android.RAMP_STEPS // 4

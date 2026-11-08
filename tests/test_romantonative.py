@@ -198,3 +198,15 @@ def test_the_bridge_migrates_the_old_setting(monkeypatch):
     assert eng.set_native_letters("bogus") == "convert"
     assert eng.set_native_letters("off") == "off"
     assert eng._words.native_letters is False
+
+
+def test_romanised_japanese_is_never_guessed_as_an_indian_language():
+    # Made-up romaji lines: short words like no, ni, wo, ga sit in the Urdu list too.
+    lines = ["kimi no koe ga kikoeru yoru ni", "watashi wa mada koko ni iru yo",
+             "sora wo miagete namida ga ochiru", "ashita mo kitto hikari ga aru"]
+    assert R.romaji([w for ln in lines for w in ln.split()])
+    assert R.guess_language(lines) is None
+    # Romanised Hindi has words ending in consonants (dil, hum, pyaar): not romaji.
+    hindi = ["mera dil tera hai yaar", "hum tum ek kamre mein band", "pyaar kiya to darna kya",
+             "dil se dil tak raasta"]
+    assert not R.romaji([w for ln in hindi for w in ln.split()])

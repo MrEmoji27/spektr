@@ -142,7 +142,7 @@ from spektr_audio.motion import (
     Trace,
     spread,
 )
-from spektr_audio.palette import BUILTIN, Palette
+from spektr_audio.palette import BUILTIN, RAMP_STEPS, Palette
 from spektr_audio.platform.nowplaying import Track
 from spektr_audio.react import Plain, Reaction, beat_only
 from spektr_audio.render import SPACE as _SPACE
@@ -734,7 +734,10 @@ class Engine:
         """``[bg, fg, *ramp]`` as Kotlin should draw them, OLED applied."""
         if not self._oled:
             return [self._theme.bg, self._theme.fg, *self._palette.hexes]
-        return ["#000000", _oled_fg(self._theme), *_blacken(list(self._palette.hexes))]
+        # An animated theme (rainbow) is a loop of hues with no dark end: blackening its bottom
+        # quarter put a black band in the loop that every colour then rolled through.
+        ramp = list(self._palette.hexes)
+        return ["#000000", _oled_fg(self._theme), *(ramp if _animated(self._theme) else _blacken(ramp))]
 
     def use_theme(self, name: str, oled: bool = False) -> list[str] | None:
         """Switch theme and hand back every colour Kotlin needs, in one call."""
@@ -844,6 +847,21 @@ class Engine:
         self._second_line = bool(on)
         return self._second_line
 
+    def _stage_levels(self, levels) -> list[int]:
+        """The stage's brightness steps as ramp indices, turned with an animated theme's loop."""
+        if not _animated(getattr(self, "_theme", None)):
+            return list(levels)
+        k = self._rainbow_shift()
+        return [(int(v) + k) % RAMP_STEPS for v in levels]
+
+    def _rainbow_shift(self) -> int:
+        """How far round its loop an animated theme has turned, in ramp steps: one turn every
+        RAINBOW_SECONDS_PER_CYCLE, as on the desktop (ui/widget.py)."""
+        t0 = getattr(self, "_rainbow_t0", None)
+        if t0 is None:
+            t0 = self._rainbow_t0 = time.monotonic()
+        return int(round((time.monotonic() - t0) / RAINBOW_SECONDS_PER_CYCLE * RAMP_STEPS)) % RAMP_STEPS
+
     def lyric_stage(self, known: str = "") -> str:
         """The last frame's words for the app to draw as real text, or "" when the grid has them.
 
@@ -867,7 +885,7 @@ class Engine:
                   f"{st['progress']:.4f}", str(int(st["synced"])), str(int(st["exact"])),
                   str(st["playing"]), f"{st['position']:.3f}", f"{st['duration']:.3f}",
                   f"{st['lead']:.3f}", st["align"][:1], f"{st['gain']:.3f}",
-                  ",".join(map(str, st["levels"])), f"{st.get('kick', 0.0):.3f}",
+                  ",".join(map(str, self._stage_levels(st["levels"]))), f"{st.get('kick', 0.0):.3f}",
                   "=" if same else ",".join(map(str, st.get("repeats", ()))),
                   "=" if same else roman,
                   f"{band[0]:.4f},{band[1]:.4f}" if band else "",
@@ -1252,6 +1270,8 @@ class Engine:
         self._stats_mode += time.thread_time() - m0
         codes, cidx = out[0], out[1]
         bidx = out[2] if len(out) == 3 else None
+        if _animated(self._theme):
+            cidx, bidx = _rainbow(codes, cidx, bidx, self._rainbow_shift())
         if self._field_mode:
             plane, fw, fh = _field(codes, cidx, bidx)
             out_bytes = b"".join((
@@ -1324,6 +1344,27 @@ class Engine:
 FIELD_EMPTY = 255
 
 _BRAILLE_BITS = ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 0), (3, 1))
+
+
+#: One turn of an animated theme's colour loop, in seconds: the desktop's (ui/widget.py).
+RAINBOW_SECONDS_PER_CYCLE = 10.7
+
+
+def _animated(theme) -> bool:
+    return bool(getattr(theme, "animated", False))
+
+
+def _rainbow(codes: np.ndarray, cidx: np.ndarray, bidx, shift: int):
+    """An animated theme on Android as on the desktop (``widget._animate_ramp``): the loop turned by
+    ``shift`` steps and one full turn spread across the width, on drawn cells only. Until
+    2026-11-08 Android did neither, and rainbow was a still stripe of hues by height."""
+    h, w = codes.shape
+    cols = np.rint(np.arange(w, dtype=np.float64) * RAMP_STEPS / max(w, 1)).astype(np.int32) + shift
+    lit = (codes != _SPACE) & (codes != 0)
+    cidx = np.where(lit, (cidx.astype(np.int32) + cols[None, :]) % RAMP_STEPS, cidx)
+    if bidx is not None:
+        bidx = np.where(lit, (bidx.astype(np.int32) + cols[None, :]) % RAMP_STEPS, bidx)
+    return cidx, bidx
 
 
 def _field(codes: np.ndarray, cidx: np.ndarray, bidx: np.ndarray | None) -> tuple[np.ndarray, int, int]:

@@ -104,6 +104,19 @@ class StageSheet(
     }
 }
 
+/** One line of [l] drawn alone, none of its neighbours' marks: the visible text as one run, in
+ *  the layout's paint. Used to put a line's unsung letters back after a lit pass reached into it. */
+internal fun drawLineAlone(canvas: Canvas, l: StaticLayout, line: Int) {
+    val s = l.getLineStart(line)
+    val e = l.getLineVisibleEnd(line)
+    if (e <= s) return
+    val rtl = l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+    // The first letter's edge: its left in a left-to-right line, its right in a right-to-left one.
+    val edge = l.getPrimaryHorizontal(s)
+    val x = if (rtl) edge - l.paint.getRunAdvance(l.text, s, e, s, e, true, e) else edge
+    canvas.drawTextRun(l.text, s, e, s, e, x, l.getLineBaseline(line).toFloat(), rtl, l.paint)
+}
+
 /**
  * Lyrics and Lyric Line drawn as real text, not grid cells.
  *
@@ -508,7 +521,7 @@ class LyricStage(context: Context) : View(context) {
                 if (cr <= cl) continue
                 canvas.save()
                 canvas.clipRect(cl, nTop, cr, bottom)
-                lineRun(canvas, l, next)
+                drawLineAlone(canvas, l, next)
                 canvas.restore()
             }
         } else if (glow > 0f && lo == hi) {
@@ -516,18 +529,6 @@ class LyricStage(context: Context) : View(context) {
         }
         paint.clearShadowLayer()
         canvas.restore()
-    }
-
-    /** One line of [l] drawn alone, none of its neighbours' marks: the visible text as one run. */
-    private fun lineRun(canvas: Canvas, l: StaticLayout, line: Int) {
-        val s = l.getLineStart(line)
-        val e = l.getLineVisibleEnd(line)
-        if (e <= s) return
-        val rtl = l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
-        // The first letter's edge: its left in a left-to-right line, its right in a right-to-left one.
-        val edge = l.getPrimaryHorizontal(s)
-        val x = if (rtl) edge - l.paint.getRunAdvance(l.text, s, e, s, e, true, e) else edge
-        canvas.drawTextRun(l.text, s, e, s, e, x, l.getLineBaseline(line).toFloat(), rtl, l.paint)
     }
 
     /** How much a line glows for coming back: none the first time, more each time, capped. */

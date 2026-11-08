@@ -427,3 +427,16 @@ def test_tty_on_the_stage_leaves_the_words_to_the_app():
     drawn = "".join(chr(c) for c in codes.ravel())
     assert "made-up" not in drawn          # the app draws the words; the grid keeps the terminal
     assert "play " in drawn
+
+
+def test_tty_on_the_stage_draws_no_cursor_of_its_own():
+    from spektr_audio.modes import tty as tty_mode
+
+    v = lyrics.LyricsView("ready", "Song - Artist", lines=("first made-up line", "second made-up line"),
+                          times=(0.0, 4.0), index=1, progress=0.5, synced=True, playing=True)
+    state: dict = {}
+    for k in range(4):                                  # the cursor blinks: look at both phases
+        ctx = ctx_for(v, w=100, h=30, stage={}, state=state)
+        ctx.t = k * 0.25
+        codes, _ = tty_mode.tty(ctx)
+        assert (codes[2:-1] == ord("█")).sum() == 0

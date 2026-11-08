@@ -18,6 +18,11 @@ Greek and Latin, each tile showing a few words in its script, with ten display f
 big lyrics. All are free fonts under the SIL Open Font License; a letter a font lacks falls back to
 the system's.
 
+**Android: a Japanese song in romaji is no longer written in Urdu letters.** With native letters on,
+Lemon in romaji came out half in Urdu script: short romaji words (no, ni, wo, ga, made) are all over
+the Urdu word list. A song whose words are nearly all Japanese syllables (88% or more; romaji songs
+measured 97-100%, Hindi, Urdu and Punjabi 59-72%) is now left as it is.
+
 **Android: native letters.** Many songs in every Indian language are only in Latin letters online,
 so even with the lyric script set to native the words came back in Latin. A new setting,
 **native letters** (off by default, under lyrics script), writes romanised words in their own
@@ -49,6 +54,18 @@ your own, or one picked by the song's language (Japanese in Dela Gothic One). Ja
 Chinese, Russian and Greek go there too, so the font picked applies to them; the panel names its two
 picks, "latin lines" and "lines in another script".
 
+**Android: rainbow moves.** The rainbow theme turns through its colours and spreads them across
+the screen, as it always has on the desktop; on Android it was a still stripe of hues by height,
+with true black cutting a dark band into the bottom of it. The real-text lyrics turn with it.
+
+**Android: a livelier start.** The intro opens with a beam across the middle, CRT style; the bars
+rise off it with a dim reflection, jump on three kicks that throw sparks and punch the picture in;
+then they rush to the middle and "spektr" lands a letter at a time with a bounce, its colours split
+and closing, a ring running out from it. The tagline types itself in. If Python is still loading,
+a small equaliser keeps dancing under it; then the word zooms through into the home screen. It wears
+the theme that was last on screen, a shuffled one too (it used to keep the last one picked by
+hand), across its whole bright range: bars climb the ramp with height, a light runs along the word.
+
 **Android: TTY in real text.** With lyric text on "real" (the default), TTY types the line being sung
 in real monospace type, as big as fits, letter by letter as it is sung, with a block cursor after
 it; the three lines before it dim above. The terminal round it (title bar, prompt, the time and
@@ -64,7 +81,7 @@ the same picture. Its side panel's meters are drawn in one pass instead of one c
 - each word hops up and burns brighter as the sweep reaches it (a character at a time in Japanese
   and Chinese, which have no spaces); settings, "word pop": jump, glow (lights in place) or off;
 - the sweep and the pop light only their own letters: a line that wrapped no longer lit and glowed
-  the top half of the line under it;
+  the top half of the line under it (Bootleg's big lines in another script too);
 - a chorus coming back glows, a little brighter every time;
 - the line being sung swells a touch on each kick;
 - paused for four seconds, the words drift through the whole song on their own;
@@ -93,9 +110,10 @@ made for Japanese (Zen Maru Gothic, Dela Gothic One), Hindi (Mukta, Kalam, Rozha
 (Ramabhadra, Mallanna), Malayalam (Manjari, Gayathri) and Tamil (Mukta Malar, Pavanam), each tile
 showing a few words in its script. All free fonts under the SIL Open Font License.
 
-**Lyric Rain.** The song's lines travel up and down the screen like Matrix rain, over columns of
-falling glyphs, in constant smooth motion; the line being sung burns bright and is swept as it is
-sung. Pausing the song freezes it all. Desktop and Android.
+**Lyric Rain.** The words are the rain: every line of the song falls down the screen in one
+steady stream, spaced by when it is sung, and crosses the middle as it is sung, bright and swept
+letter by letter; earlier lines fall on out below, later ones wait above. Lines sung close together
+are kept two rows apart. Pausing the song stops it. Desktop and Android.
 
 **Lyric Gonio Hollow.** Lyric Gonio turned inside out: the words are hollow, the beam runs round
 their outlines, and Gonio's figure plays big all around them, so the words read as holes cut in the

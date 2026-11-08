@@ -296,7 +296,7 @@ def tty(ctx: Ctx):
             L.warm_next(st, ctx, _font(), w - _X, room, _latin(ctx))
         if staged and index >= 0:
             block = [("plain", "", np.zeros(0))]
-            cursor = False                 # the app draws the cursor after what it has typed
+            # the app draws the cursor after what it has typed (see below)
         elif text:
             block = _block(ctx, text, progress, synced, age, burn, calm, room)
         elif index < 0:
@@ -304,7 +304,7 @@ def tty(ctx: Ctx):
             block = [("plain", "buffering" + dots, np.full(9 + len(dots), 0.5))]
         else:
             block = [("plain", "", np.zeros(0))]
-        cursor = True
+        cursor = not (staged and index >= 0)   # on the stage the app draws it
 
     avail = h - 1
     # The line being sung sits in the middle of the screen; the lines already sung stack up

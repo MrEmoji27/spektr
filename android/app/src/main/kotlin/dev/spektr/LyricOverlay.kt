@@ -123,6 +123,9 @@ class LyricOverlay(context: Context) : View(context) {
         if (sung > 0 && hi != lo) {
             val end = clusterEnd(text, sung)
             paint.color = ramp.getOrElse(hi) { ramp.last() }
+            // What each lit pass covered (left, right, bottom), to undo its reach into the next line.
+            val reach = FloatArray(l.lineCount * 3)
+            var lastLit = -1
             for (line in 0 until l.lineCount) {
                 val start = l.getLineStart(line)
                 val stop = l.getLineEnd(line)
@@ -130,14 +133,39 @@ class LyricOverlay(context: Context) : View(context) {
                 val lh = (l.getLineBottom(line) - l.getLineTop(line)).toFloat()
                 val t = if (line == 0) -lh else l.getLineTop(line) - lh * 0.25f
                 val b = l.getLineBottom(line) + lh * 0.5f
-                canvas.save()
-                if (end >= stop) canvas.clipRect(0f, t, l.width.toFloat(), b)
-                else {
+                var cl = 0f
+                var cr = l.width.toFloat()
+                if (end < stop) {
                     val at = l.getPrimaryHorizontal(end)
-                    if (l.getParagraphDirection(line) == android.text.Layout.DIR_RIGHT_TO_LEFT) canvas.clipRect(at, t, l.width.toFloat(), b)
-                    else canvas.clipRect(0f, t, at, b)
+                    if (l.getParagraphDirection(line) == android.text.Layout.DIR_RIGHT_TO_LEFT) cl = at else cr = at
                 }
+                canvas.save()
+                canvas.clipRect(cl, t, cr, b)
                 l.draw(canvas)
+                canvas.restore()
+                reach[line * 3] = cl; reach[line * 3 + 1] = cr; reach[line * 3 + 2] = b
+                lastLit = line
+            }
+            // The lit pass reaches half a line down for marks below (matras), and so lit the top of
+            // the next line's own letters too (the top half of a big Japanese い, 2026-11-08): put its
+            // unsung letters back in the low colour, drawn alone so the lit line's marks stay lit.
+            paint.color = ramp.getOrElse(lo) { ramp.last() }
+            for (line in 0..lastLit) {
+                val next = line + 1
+                if (next >= l.lineCount || end >= l.getLineEnd(next)) continue
+                val nTop = l.getLineTop(next).toFloat()
+                val bottom = reach[line * 3 + 2]
+                if (bottom <= nTop) continue
+                var cl = reach[line * 3]
+                var cr = reach[line * 3 + 1]
+                if (end > l.getLineStart(next)) {
+                    val at = l.getPrimaryHorizontal(end)
+                    if (l.getParagraphDirection(next) == android.text.Layout.DIR_RIGHT_TO_LEFT) cr = minOf(cr, at) else cl = maxOf(cl, at)
+                }
+                if (cr <= cl) continue
+                canvas.save()
+                canvas.clipRect(cl, nTop, cr, bottom)
+                drawLineAlone(canvas, l, next)
                 canvas.restore()
             }
         }
