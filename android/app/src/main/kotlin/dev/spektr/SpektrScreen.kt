@@ -348,7 +348,8 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
             ) {
                 ControlBar(palette) {
                     ModeControls(engine, palette, compact) { sheet = it }
-                    Chip("", palette, icon = ShellIcons.Settings, description = "settings") { sheet = Sheet.Settings }
+                    Chip(if (EngineManager.deck == "boxed" && !compact) "settings" else "", palette,
+                        icon = ShellIcons.Settings, description = "settings") { sheet = Sheet.Settings }
                     BarDivider(palette)
                     Chip(if (compact) "start" else "start capture", palette, icon = ShellIcons.Play,
                         kind = ChipKind.Accent, onClick = onStart)
@@ -438,7 +439,8 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                                 EngineManager.useSmooth(!EngineManager.smooth)
                             }
                         }
-                        Chip("", palette, icon = ShellIcons.Settings, description = "settings") { sheet = Sheet.Settings }
+                        Chip(if (EngineManager.deck == "boxed" && !compact) "settings" else "", palette,
+                            icon = ShellIcons.Settings, description = "settings") { sheet = Sheet.Settings }
                         BarDivider(palette)
                         // While it winds down, a second tap ends it now, and the label says so.
                         Chip(if (stopping) "stop now" else "stop", palette, icon = ShellIcons.Stop,
@@ -1289,6 +1291,19 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
             ChoiceRow(palette) {
                 for (s in EngineManager.STOP_STYLES) {
                     Chip(s, palette, emphasis = s == EngineManager.stopStyle) { EngineManager.useStopStyle(s) }
+                }
+            }
+        }
+
+        SettingRow(
+            "deck",
+            "How the controls at the bottom look. \"flat\": one surface, the controls bare on it. " +
+                "\"boxed\": each control in its own box, as before.",
+            palette,
+        ) {
+            ChoiceRow(palette) {
+                for (d in EngineManager.DECKS) {
+                    Chip(d, palette, emphasis = d == EngineManager.deck) { EngineManager.useDeck(d) }
                 }
             }
         }

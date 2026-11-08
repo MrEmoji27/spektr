@@ -509,6 +509,7 @@ object EngineManager {
                 stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "glide"
                 secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
                 wordPop = store.getString(KEY_WORD_POP, null)?.takeIf { it in WORD_POPS } ?: "jump"
+                deck = store.getString(KEY_DECK, null)?.takeIf { it in DECKS } ?: "flat"
                 stageFonts = (STAGE_MODES + "Bootleg").associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
                     .filterValues { v -> v in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == v } }
                 ui.launch { restartShuffle() }
@@ -1280,6 +1281,20 @@ object EngineManager {
     private const val KEY_STOP_STYLE = "stop_style"
     private const val KEY_SECOND_LINE = "second_line"
     private const val KEY_WORD_POP = "word_pop"
+    private const val KEY_DECK = "deck"
+
+    /** How the controls at the bottom (the deck) look: "flat", one surface, or "boxed", each
+     *  control in its own box (the look before 2026-11-08). */
+    val DECKS = listOf("flat", "boxed")
+
+    var deck by mutableStateOf("flat")
+        private set
+
+    fun useDeck(name: String) {
+        if (name !in DECKS) return
+        deck = name
+        prefs?.edit()?.putString(KEY_DECK, name)?.apply()
+    }
 
     /** The word the sweep reaches: "jump" (hops up and glows), "glow" (glows in place), "off". */
     val WORD_POPS = listOf("jump", "glow", "off")

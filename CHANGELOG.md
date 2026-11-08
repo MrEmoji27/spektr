@@ -55,7 +55,8 @@ Chinese, Russian and Greek go there too, so the font picked applies to them; the
 picks, "latin lines" and "lines in another script".
 
 **Android: calmer settings and bar.** The bar is one surface: the chips in it have no boxes of their own, settings is an icon,
-and only start (and shuffle when on) is filled. Settings has tabs (lyrics, picture, motion, tablet, about)
+and only start (and shuffle when on) is filled. Settings, "deck", brings back the boxed look:
+each control in its own box, settings labelled. Settings has tabs (lyrics, picture, motion, tablet, about)
 that jump to their section; each setting shows one line about itself, with "more" for the rest;
 choices sit in one joined control and on/off settings are switches. Shuffle reads true at a glance:
 off, or what it changes (picking one turns it on), and how often only while it is on. The bottom bar

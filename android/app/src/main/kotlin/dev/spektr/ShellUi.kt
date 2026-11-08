@@ -260,17 +260,19 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
 @Composable
 fun ControlBar(palette: Palette, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val fg = Color(palette.fg)
-    val shape = RoundedCornerShape(26.dp)
+    // The deck: "flat" is one surface with bare controls on it; "boxed" gives each control its own box.
+    val boxed = EngineManager.deck == "boxed"
+    val shape = RoundedCornerShape(if (boxed) 20.dp else 26.dp)
     Row(
         modifier
             .shadow(18.dp, shape, clip = false)
             .clip(shape)
-            .background(Color(palette.bg).copy(alpha = 0.82f), shape)
-            .border(1.dp, fg.copy(alpha = 0.14f), shape)
-            .padding(horizontal = 8.dp, vertical = 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+            .background(Color(palette.bg).copy(alpha = if (boxed) 0.78f else 0.82f), shape)
+            .border(1.dp, fg.copy(alpha = if (boxed) 0.18f else 0.14f), shape)
+            .then(if (boxed) Modifier.padding(10.dp) else Modifier.padding(horizontal = 8.dp, vertical = 7.dp)),
+        horizontalArrangement = Arrangement.spacedBy(if (boxed) 8.dp else 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) { CompositionLocalProvider(LocalInBar provides true) { content() } }
+    ) { CompositionLocalProvider(LocalInBar provides !boxed) { content() } }
 }
 
 /** The thin rule between groups in the bar. */
