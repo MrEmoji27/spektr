@@ -272,8 +272,14 @@ class LyricStage(context: Context) : View(context) {
                 val start = l.getLineStart(line)
                 val stop = l.getLineEnd(line)
                 if (end <= start) break
-                val top = l.getLineTop(line).toFloat()
-                val bottom = l.getLineBottom(line).toFloat()
+                // Indian scripts draw marks above and below the line box (matras, bindu, the ु hook):
+                // clipped to the box they stayed in the low colour however far the sweep got. The clip
+                // reaches into the gap above (up to the line before, already lit, or the top) and half
+                // a line below, where the next line's own marks rarely reach.
+                val h = (l.getLineBottom(line) - l.getLineTop(line)).toFloat()
+                val top = if (line == 0) -h else l.getLineTop(line).toFloat() - h * 0.25f
+                val below = if (end >= stop && line < l.lineCount - 1 && end > l.getLineStart(line + 1)) 0.15f else 0.5f
+                val bottom = l.getLineBottom(line).toFloat() + h * below
                 canvas.save()
                 if (end >= stop) {
                     canvas.clipRect(0f, top, l.width.toFloat(), bottom)

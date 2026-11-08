@@ -539,3 +539,10 @@ once a second (`songLanguage`); `heroOnStop` (from `CaptureController.home`) set
 `HERO_NAMES` in ShellUi.kt holds the name per language and its font (Japanese always Dela Gothic
 One, the user's pick; Hindi Rozha One; Tamil Mukta Malar; Telugu Ramabhadra; Malayalam Manjari;
 the rest the system's). Taps on the home name or the small capture name toggle it.
+
+Sweep clip fix (2026-11-08, the user: "not all the words/characters are lit up ... only with native
+scripts"): `LyricStage.drawSwept` clipped the lit copy to each layout line's box, and Indian scripts
+draw marks above and below it (matras, bindu, the u-hook), so those stayed dim. The engine's
+progress was right (every line of the test song reached 1.0 at its span's end). The clip now reaches
+a line's height above the first line (a quarter into the gap otherwise) and half a line below
+(0.15 for an already sung line above the sweep, so it does not light the next line's marks).
