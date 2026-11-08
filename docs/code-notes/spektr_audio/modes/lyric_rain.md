@@ -1,70 +1,40 @@
 # `spektr_audio/modes/lyric_rain.py`
 
-Written for this project (see [the index](../../README.md)). Added after Lyric Gonio.
+Written for this project (see [the index](../../README.md)). Added after Lyric Gonio; rebuilt
+2026-11-08.
+
+## Why it was rebuilt
+
+The first version (a worker's, merged 2026-11-08) was Matrix glyph rain with the lyric lines riding
+in it, even lines falling and odd ones rising. The user called it Matrix rain mashed with lyrics:
+they wanted the text itself to travel, lines moving in constant smooth motion. So the glyphs went,
+and the lines became the rain.
 
 ## What it draws
 
-Matrix + Rain + Lyrics in one picture. The song's lyric lines travel
-vertically in streams: even lyric lines fall, odd ones rise (direction
-alternates **by line** — each lyric line is a stream, so the brightest stream
-is the line being sung). Behind the words, dim glyph columns fall like
-Matrix's rain (digits + katakana + symbols, no Latin letters, so a word cell
-is never confused with the rain). The rain is cleared behind each line, a cell
-either side, so the words read on dark.
+One column: every line of the song, top to bottom in reverse order of singing, falling at
+`_speed(h)` rows a second (a fourteenth of the screen, at least 2). A line's place in the stream is
+its start time times that speed, so a line crosses the now row (`_NOW`, 0.58 down) as it is sung.
+Lines sung close together would crowd: each keeps its rows plus `_GAP` (2) empty rows after the one
+before it, and only there the stream runs faster (`_layout`, `_offset`: linear between the lines'
+(time, place) knots, the plain speed outside them).
 
-- **The current line stands out**: brightest stream, swept as it is sung
-  (`progress`, `synced`) like Lyric Line — sung characters lit, the rest
-  behind at 0.40. Past lines dim as they leave (`_lit` by distance, past
-  ×0.85, like Lyrics), the next lines fade in. Unsynced lyrics are lit
-  whole. The block fades at the screen's top and bottom edges.
-- **Motion is seconds-based**: a single `off` accumulator (seconds) advances
-  by `ctx.dt`, never per frame. Word positions are
-  `(phase + off * _WORD_SPEED * direction)` modulo the screen period, so
-  the same seconds at 30 and 120 fps land in the same place. Sub-cell
-  smoothness rides on the glyph heads' fractional brightness (the head and
-  tail cells fade by fraction) and on each line's lead-in: the row a line is
-  mostly in draws at full light (no pulsing), and the row it is moving into
-  lights faintly once the line is past `_CROSS_MIN` (0.3) of the way, up to
-  `_LEAD` (0.45) at half way, so a line glides into its next row rather than
-  stepping. (The worker's first cut drew a dim copy of the line one row behind
-  it; at a glance it read as every line written twice. Replaced on merge,
-  2026-11-08.)
-- **Paused** (`playing is False`): `off` does not advance — words and rain
-  freeze in place — and everything dims to `_PAUSED_DIM`.
-- **Beat**: a kick (`gonio_beat._kicks`, onsets without a hits reading,
-  hits otherwise) flashes the glyph heads and lifts the word gain for
-  `_GLOW_TAU` (0.12 s), then fades. Beat first, detail second: no speed
-  nudge, just light. Frozen while paused.
-- **No song / searching / no lyrics**: the sentence the other lyric modes
-  show (`lyrics._MESSAGES`), centred, with the glyph rain still falling
-  behind it. With no view object at all the rain holds still, as Lyrics'
-  off message does.
-- Scripts go through `lyrics.safe_text(text, _latin(ctx))`; wide characters
-  take two cells (`lyrictext`). Every progress, position and `dt` goes
-  through `_finite`, so a NaN from the player never reaches the ramp.
+- **The line being sung** is swept as in Lyric Line (sung letters lit, the rest at 0.40); untimed,
+  lit whole. Others dim with distance from the now row, past ones a little more. Rows near the top
+  and bottom edge dim, so lines come out of and go back into the dark.
+- **The clock** is the mode's own, on `ctx.dt`, pulled toward the song time from the view (the line
+  being sung plus its sweep) at rate `1 + 0.8 * error`, solved exactly over each `dt` so 30 and
+  120 fps agree, and clamped to within `_NUDGE` (15%) of real time: the fall never stops or lurches
+  between the player's coarse updates. More than `_JUMP_S` (3 s) off, it jumps (a seek).
+- **Between rows**: the row a line is mostly in draws at full light; the row it is moving into
+  shows a faint lead-in past `_CROSS_MIN` (0.3), up to `_LEAD` (0.45). No trail: a dim copy of the
+  line above it read as the line written three times.
+- **Beat**: a kick lifts the words' light for `_GLOW_TAU` (0.12 s). Paused: the clock stops and the
+  light dims to `_PAUSED_DIM`.
+- **Untimed words, or times that say nothing** (all equal): spaced as if each line took `_STEP_S`
+  (3 s), the clock driven by the line index and sweep.
+- **No song / searching / no lyrics / a script it cannot draw**: Lyrics' own sentence (`_say`),
+  lit across the row and swelling on the beat, so the audit's "moves with the music" and ramp
+  checks hold without the old glyph rain.
 
-## Constants
-
-| Name | What it is |
-|---|---|
-| `_WORD_SPEED` | rows a second the words travel, constant |
-| `_SLOT` | rows per stream slot; phases are spaced this far |
-| `_COL_MAX` | widest lyric column, centred on screen |
-| `_ROWS` | a line wraps to at most this many rows in its stream |
-| `_HALF` | lyric lines shown either side of the sung one |
-| `_BG_DIM` | glyph rain brightness against the words |
-| `_PAUSED_DIM` | how far everything dims while paused |
-| `_CROSS_MIN` | how far into the next row a line is before that row shows a lead-in |
-| `_LEAD` | the lead-in's brightness at half way |
-| `_GLOW_TAU` | a kick flash's fade time |
-
-## Why it is shaped this way
-
-One seconds accumulator instead of per-column accumulation keeps 30 vs
-120 fps bit-identical at the same total seconds (no per-frame random churn,
-no per-frame increments): spawning glyph columns once per size in scratch,
-advancing them all from `off`, means a glyph column's head is a pure
-function of elapsed seconds. The glyph pool carries no Latin letters, so
-the words draw on top of the rain without a collision to avoid. A line's
-phase comes from its absolute index, so changing the sung line brightens a
-new stream without moving the others.
+Cost: about 0.45 ms a frame at 190x50.

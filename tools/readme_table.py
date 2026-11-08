@@ -17,7 +17,7 @@ NEW = {
     "JP LED Wall": "a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes",
     "Band": "a little band playing what the onset detector hears: every kick, snare and hat lands on the kit",
     "Gonio Beat": "Gonio on the beat: kicks punch the trace and ripple echoes of its shape outward",
-    "Lyric Rain": "the song's lines fall and rise like Matrix rain over falling glyphs, the one being sung bright and swept; frozen while paused",
+    "Lyric Rain": "the song's lines fall down the screen in one steady stream, each crossing the middle bright and swept as it is sung; frozen while paused",
     "Lyric Gonio Hollow": "Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays all around",
     "Lyric Gonio": "the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, a kick echoes the words",
 }

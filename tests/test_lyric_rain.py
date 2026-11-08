@@ -1,4 +1,4 @@
-"""Lyric Rain: lyric lines falling and rising like rain, the sung line brightest."""
+"""Lyric Rain: the song's lines falling in one steady stream, the sung line brightest."""
 
 from __future__ import annotations
 
@@ -55,14 +55,35 @@ def test_registered_in_the_lyric_family_after_lyric_gonio():
     assert namecard.MODE_FONTS["Lyric Rain"] == namecard.MODE_FONTS["Lyric Line"]
 
 
-def test_moves_every_frame_while_playing():
+def test_falls_while_playing():
+    """The column falls a steady couple of rows a second: over a second it has moved."""
     state: dict = {}
-    shots = []
-    for k in range(8):
-        shots.append(frame(view(playing=True), state, dt=1 / 60, t=k / 60))
-    for a, b in zip(shots, shots[1:]):
-        assert not np.array_equal(a[0], b[0]) or not np.array_equal(a[1], b[1]), \
-            "a playing frame must differ from the one before it"
+    first = frame(view(playing=True), state, dt=0.0, t=0.0)
+    for k in range(60):
+        out = frame(view(playing=True), state, dt=1 / 60, t=k / 60)
+    assert not np.array_equal(first[0], out[0])
+
+    def top_of(codes, ch):
+        ys = np.nonzero(codes == ord(ch))[0]
+        return int(ys.min()) if ys.size else None
+
+    lines = ("aaaa", "bbbb", "cccc", "dddd", "eeee")
+    st2: dict = {}
+    before = top_of(frame(view(lines=lines), st2, dt=0.0, w=80, h=40)[0], "d")
+    for k in range(60):
+        frame(view(lines=lines), st2, dt=1 / 60, w=80, h=40)
+    after = top_of(frame(view(lines=lines), st2, dt=0.0, w=80, h=40)[0], "d")
+    assert before is not None and after is not None and after > before, (before, after)
+
+
+def test_the_line_being_sung_crosses_the_middle():
+    lines = ("aaaa", "bbbb", "cccc", "dddd", "eeee")
+    codes, _ = frame(view(lines=lines, index=2, progress=0.0), {}, dt=0.0, w=80, h=40)
+    ys = np.nonzero(codes == ord("c"))[0]
+    now = round(40 * lyric_rain._NOW)
+    assert ys.size and abs(int(ys.max()) - now) <= 1
+    # Later lines wait above it, earlier ones have fallen below.
+    assert np.nonzero(codes == ord("d"))[0].max() < now < np.nonzero(codes == ord("b"))[0].min()
 
 
 def test_frozen_when_paused():
@@ -119,17 +140,12 @@ def test_sweep_lights_the_sung_letters():
     assert int(late.sum()) > int(early.sum())
 
 
-def test_message_shown_with_no_song_and_rain_still_moves():
+def test_message_shown_with_no_song():
     for state, words in (("off", "off"), ("waiting", "Waiting"),
                          ("searching", "Looking"), ("none", "No lyrics")):
         v = lyrics.LyricsView(state, None)
         out = frame(v, {}, w=100, h=24)
         assert words in text_of(out), (state, words)
-    # searching with a player behind it: the rain behind the sentence keeps falling
-    v = lyrics.LyricsView("searching", "Song - Artist", playing=True)
-    state: dict = {}
-    a, b = frame(v, state, dt=1 / 60, t=0.0), frame(v, state, dt=1 / 60, t=1 / 60)
-    assert not np.array_equal(a[0], b[0]) or not np.array_equal(a[1], b[1])
 
 
 def test_any_size_from_20x6_to_400x100_draws():

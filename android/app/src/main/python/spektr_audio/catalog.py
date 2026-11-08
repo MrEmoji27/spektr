@@ -53,7 +53,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('TTY', 'lyric', 'the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style', False, 'tty'),
     ('Lyric Gonio', 'lyric', "the goniometer's beam writes the line being sung, shaking with the music; a kick echoes the words", False, 'lyric_gonio'),
     ('Lyric Gonio Hollow', 'lyric', 'Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays around', False, 'lyric_gonio'),
-    ('Lyric Rain', 'lyric', "the song's lines falling and rising like rain, the one being sung brightest", False, 'lyric_rain'),
+    ('Lyric Rain', 'lyric', "the song's lines falling down the screen in one steady stream, each crossing the middle as it is sung", False, 'lyric_rain'),
     ('Spectro', 'fields', 'scrolling waterfall — frequency up, time across', False, 'field_spectral'),
     ('Plasma', 'fields', 'solid colour field, warped by the spectrum', False, 'field_spectral'),
     ('Plasma (o)', 'fields', 'the same field at eight samples a cell instead of two — needs Unicode 16 octants', True, 'field_spectral'),
