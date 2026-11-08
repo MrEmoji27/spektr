@@ -22,6 +22,11 @@ behind them, dimmed, with its kick echoes. A ring of one empty cell keeps the tr
 letter. A kick lifts the words a little and lets them settle. Desktop only until it has been
 seen live.
 
+**Android: detail follows the screen.** "auto" is the new default for detail: rows come from the
+screen's height and turn with it, 40 across and 72 upright on the 10-inch tablet, and as many rows
+of that size as any other screen holds. A fixed count still overrides it. The real-text lyrics no
+longer change size with the rows.
+
 **Android: the controls moved to the bottom.** One floating bar at the bottom of the screen, where a
 thumb reaches, instead of a row across the top: the mode with its family, the theme with a swatch,
 shuffle, smooth, settings, and stop or start in the theme's accent. Chips are taller and carry

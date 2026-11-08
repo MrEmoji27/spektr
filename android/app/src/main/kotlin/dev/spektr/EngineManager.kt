@@ -73,7 +73,9 @@ object EngineManager {
         "Dither", "Dither Storm", "Dither Storm Extreme", "Valentine", "Locket",
         "Locket Beat", "Maelstrom", "Swell",
     )
-    private const val KEY_ROWS = "rows"
+    // "rows2", not "rows": auto came in as the new default (2026-11-08), so a row count saved
+    // before it is not carried over; a count picked since is.
+    private const val KEY_ROWS = "rows2"
     private const val KEY_LYRIC_SCRIPT = "lyric_script"
     private const val KEY_LYRIC_DELAY = "lyric_delay_ms"
     private const val KEY_LYRIC_ALIGN = "lyric_align"
@@ -298,8 +300,42 @@ object EngineManager {
      */
     val ROW_CHOICES = listOf(24, 32, 40, 56, 72)
 
-    var targetRows by mutableStateOf(40)
+    /** [targetRows] value for "auto": rows from the screen's height and orientation ([autoRowsFor]). */
+    const val AUTO_ROWS = 0
+
+    var targetRows by mutableStateOf(AUTO_ROWS)
         private set
+
+    /** What auto came to on this screen as it is held now; shown in settings. */
+    var autoRows by mutableStateOf(40)
+        private set
+
+    /**
+     * One row's height in dp, by orientation, taken from the tablet the app is tuned on (Lenovo
+     * TB132FU, 2x density): landscape 768 dp / 40 rows, portrait 1280 dp / 72 rows. Any other
+     * screen gets as many rows of that height as its own height holds, so a phone in portrait gets
+     * fewer, a bigger tablet more, and each looks as fine-grained as the tablet does.
+     */
+    private const val ROW_DP_LANDSCAPE = 768f / 40f
+    private const val ROW_DP_PORTRAIT = 1280f / 72f
+
+    /** The auto row count for a view [wPx] x [hPx] at [density] pixels per dp. */
+    fun autoRowsFor(wPx: Int, hPx: Int, density: Float): Int {
+        if (wPx <= 0 || hPx <= 0 || density <= 0f) return 40
+        val hDp = hPx / density
+        val row = if (hPx > wPx) ROW_DP_PORTRAIT else ROW_DP_LANDSCAPE
+        return Math.round(hDp / row).coerceIn(16, 120)
+    }
+
+    /** The grid's own report of what auto came to; a change is a new shape for the render loop. */
+    fun noteAutoRows(rows: Int) {
+        if (rows == autoRows) return
+        autoRows = rows
+        if (targetRows == AUTO_ROWS) {
+            fieldScale = 2
+            renderEma = 0.0
+        }
+    }
 
     /**
      * Cells the field path may ask a mode for, whatever the screen. A ceiling
@@ -429,8 +465,8 @@ object EngineManager {
                 fps = store.getInt(KEY_FPS, DEFAULT_FPS).takeIf { it in FPS_CHOICES } ?: DEFAULT_FPS
                 glow = store.getString(KEY_GLOW, null)?.takeIf { it in GLOW_CHOICES } ?: DEFAULT_GLOW
                 fullScreen = store.getBoolean(KEY_FULL_SCREEN, true)
-                targetRows = store.getInt(KEY_ROWS, 40).let { r ->
-                    if (r in ROW_CHOICES) r else 40
+                targetRows = store.getInt(KEY_ROWS, AUTO_ROWS).let { r ->
+                    if (r in ROW_CHOICES) r else AUTO_ROWS
                 }
                 shuffleScope = store.getString(KEY_SHUFFLE_SCOPE, null)?.takeIf { it in SHUFFLE_SCOPES } ?: "modes"
                 shuffleSeconds = store.getInt(KEY_SHUFFLE_SECONDS, 15).takeIf { it in SHUFFLE_SECONDS } ?: 15
@@ -662,7 +698,7 @@ object EngineManager {
     }
 
     fun useRows(rows: Int) {
-        if (rows == targetRows || rows !in ROW_CHOICES) return
+        if (rows == targetRows || (rows != AUTO_ROWS && rows !in ROW_CHOICES)) return
         targetRows = rows
         // The grid is about to change shape, so whatever the control loop had
         // learned about render cost at the old one is no longer about this.

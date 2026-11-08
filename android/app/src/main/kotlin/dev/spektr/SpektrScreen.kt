@@ -980,13 +980,18 @@ private fun SettingsList(palette: Palette) {
         }
 
         SettingRow(
-            "detail  ${EngineManager.targetRows} rows",
-            "How many rows of cells fit on the screen — the app's resolution. Modes that " +
-                "draw at cell resolution rather than into braille dots (Needle's dial, VU) " +
-                "look coarse at low row counts, because one cell is a very large pixel.",
+            "detail  " + (if (EngineManager.targetRows == EngineManager.AUTO_ROWS)
+                "auto · ${EngineManager.autoRows} rows" else "${EngineManager.targetRows} rows"),
+            "How many rows of cells fit on the screen: the app's resolution. \"auto\" follows the " +
+                "screen and the way it is held (on this tablet 40 rows across, 72 upright). Modes " +
+                "that draw at cell resolution (Needle's dial, VU) look coarse at low counts. The " +
+                "real-text lyrics size themselves to the screen; rows do not change them.",
             palette,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("auto", palette, emphasis = EngineManager.targetRows == EngineManager.AUTO_ROWS) {
+                    EngineManager.useRows(EngineManager.AUTO_ROWS)
+                }
                 for (r in EngineManager.ROW_CHOICES) {
                     Chip("$r", palette, emphasis = r == EngineManager.targetRows) {
                         EngineManager.useRows(r)
@@ -1339,7 +1344,11 @@ fun GridView(palette: Palette) {
     // cell metrics are the measured glyph box. U+2588 (full block) is
     // measured: it is the widest glyph the modes emit, so nothing ever
     // overflows a cell.
-    val rows = EngineManager.targetRows
+    // Auto: as many rows as the screen holds at the tablet's row height for this orientation;
+    // a rotation is a new view size, so the count follows the way the screen is held.
+    val rows = if (EngineManager.targetRows == EngineManager.AUTO_ROWS)
+        EngineManager.autoRowsFor(viewW, viewH, density.density) else EngineManager.targetRows
+    SideEffect { if (viewH > 0) EngineManager.noteAutoRows(EngineManager.autoRowsFor(viewW, viewH, density.density)) }
     val cell = remember(viewH, density, rows) {
         if (viewH <= 0) null
         else {

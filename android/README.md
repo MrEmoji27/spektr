@@ -80,7 +80,9 @@ the cell's centre instead (`BoxArt.kt`), so frames join.
 The settings panel: **full screen** (hides the status and gesture bars, on by default); **shuffle** (modes, themes or both, every 8 to 60 seconds);
 **song titles**; **true black** (background `#000000`, the ramp's floor fades into
 it, an OLED pixel switches off); **smooth**; **frame rate**; **glow**; **detail**
-(how many rows of cells fit on the screen); **bars**, **motion** and
+(how many rows of cells fit on the screen; "auto", the default, follows the screen's height and
+the way it is held: 40 rows across and 72 upright on a 10-inch tablet, as many rows of that size as
+any other screen holds; the real-text lyrics ignore it); **bars**, **motion** and
 **sensitivity**, as on the desktop.
 
 **Smooth** draws the field a mode computes as a picture instead of typesetting

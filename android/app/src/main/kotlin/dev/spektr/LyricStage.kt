@@ -182,8 +182,10 @@ class LyricStage(context: Context) : View(context) {
         val bright = CaptureController.brightness(now)
         if (alpha != bright) alpha = bright
         val fading = bright != CaptureController.brightness(now + 16_000_000L)
-        val cellH = if (EngineManager.cellH > 0f) EngineManager.cellH else height / 30f
-        val cellW = if (EngineManager.cellW > 0f) EngineManager.cellW else width / 80f
+        // Sized by the screen, never by the grid's rows: one "row" here is the auto row for this
+        // screen and orientation (EngineManager.autoRowsFor), whatever detail the grid is set to.
+        val cellH = height / EngineManager.autoRows.coerceAtLeast(1).toFloat()
+        val cellW = cellH / 2f
         var moving = false
         useFaces(sheet.kind)
         if (sheet.message.isNotEmpty()) {
