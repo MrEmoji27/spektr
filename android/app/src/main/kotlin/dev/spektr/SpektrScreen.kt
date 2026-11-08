@@ -595,8 +595,8 @@ private val GROUP_TITLES = mapOf(
 )
 
 /**
- * Every mode in tiles, one section per family, opened at the family of the mode in use. A search box
- * filters by name across families; the family tabs jump to a section and light as it scrolls past.
+ * Every mode in tiles, one section per family, opened at the family of the mode in use. Kept bare on
+ * purpose (the user, 2026-11-08): no search, no tabs, just the families.
  */
 @Composable
 private fun ModeGrid(engine: PyEngine, palette: Palette, onPick: (String) -> Unit) {
@@ -610,31 +610,24 @@ private fun ModeGrid(engine: PyEngine, palette: Palette, onPick: (String) -> Uni
         sections.map { (_, names) -> at.also { at += 1 + names.size } }
     }
     val home = remember(engine) { sections.indexOfFirst { current in it.second }.coerceAtLeast(0) }
-    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = starts.getOrElse(home) { 0 })
-    val scope = rememberCoroutineScope()
-    val here = starts.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
-    Column(Modifier.fillMaxSize()) {
-        PanelTabs(sections.map { GROUP_TITLES[it.first] ?: it.first }, here, palette) { i ->
-            scope.launch { grid.animateScrollToItem(starts[i]) }
-        }
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(150.dp),
-            state = grid,
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for ((group, names) in sections) {
-                item(key = "group:$group", span = { GridItemSpan(maxLineSpan) }) {
-                    SectionTitle(GROUP_TITLES[group] ?: group, names.size, palette)
-                }
-                items(names.size, key = { names[it] }) { k ->
-                    val name = names[k]
-                    Tile(name, name == current, palette, fixed = true) { onPick(name) }
-                }
+    // Opens at the family of the mode in use; nothing above the grid, nothing that reads the scroll.
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(150.dp),
+        state = rememberLazyGridState(initialFirstVisibleItemIndex = starts.getOrElse(home) { 0 }),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((group, names) in sections) {
+            item(key = "group:$group", span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle(GROUP_TITLES[group] ?: group, names.size, palette)
             }
-            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+            items(names.size, key = { names[it] }) { k ->
+                val name = names[k]
+                Tile(name, name == current, palette, fixed = true) { onPick(name) }
+            }
         }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
     }
 }
 
