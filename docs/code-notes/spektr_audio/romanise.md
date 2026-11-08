@@ -22,12 +22,15 @@ everything except the Indian scripts, which are in [`indic`](indic.md).
   consonant (ch becomes tch), ー repeats the vowel (koohii), ん is n' before a vowel or y, は and へ
   are wa and e only as a word of their own, and こんにちは and こんばんは are spelt out as words.
   Long vowels are doubled, not macroned (arigatou), which is how lyrics are usually romanised.
-  **A line with kanji in it is left whole**: half romaji and half kanji would be worse than either.
+  **A line with kanji in it is left whole** unless the caller passes `kanji=True` (lyrics in Latin
+  letters, and the Android second line): then [`kanji`](kanji.md) reads the kanji first, and a line
+  with a kanji it does not know is still left whole. Half romaji and half kanji is worse than either.
 
 ## What is not, and why
 
-- **Chinese characters and Japanese kanji** need a dictionary to be read. `pypinyin` and `pykakasi`
-  would do it, as an optional install; not built. They stay native, and spektr draws them.
+- **Chinese characters** need a dictionary to be read. `pypinyin` would do it; not built. They stay
+  native, and spektr draws them. Japanese kanji have a word list now ([`kanji`](kanji.md));
+  `pykakasi` was passed over because it is GPL and spektr is MIT.
 - **Arabic, Hebrew and Thai** leave their vowels out (or, for Thai, need word breaking and a lexicon),
   so rules cannot read them. They keep the "cannot draw yet" message.
 

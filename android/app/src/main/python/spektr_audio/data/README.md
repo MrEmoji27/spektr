@@ -1,5 +1,10 @@
 # Data files
 
+`ja_kanji_readings.tsv.gz` reads Japanese kanji for `spektr_audio/kanji.py`: words, verb and
+adjective stems, and single kanji, with their readings in hiragana. It is built by
+`tools/build_kanji_readings.py` from JMdict and KANJIDIC2, see "Kanji readings" below.
+
+
 `<lang>_latin_to_native.tsv.gz` are word lists for twelve languages:
 `bn_latin_to_native.tsv.gz` (Bengali), `gu_latin_to_native.tsv.gz`
 (Gujarati), `hi_latin_to_native.tsv.gz` (Hindi), `kn_latin_to_native.tsv.gz`
@@ -63,3 +68,13 @@ keeps it in memory. A word found here is used as it stands. A word
 not found goes through the spelling variants and then, for the Indian
 scripts with letter rules, the letter rules. Sinhala, Sindhi and Urdu
 have no letter rules here: an unknown word stays in Latin.
+
+## Kanji readings
+
+`ja_kanji_readings.tsv.gz` is derived from JMdict and KANJIDIC2, the property of the Electronic
+Dictionary Research and Development Group (EDRDG), used in conformance with the Group's licence
+(`https://www.edrdg.org/edrdg/licence.html`): Creative Commons Attribution-ShareAlike 4.0. The
+JSON used was jmdict-simplified 3.6.2 (dictionary of 2026-11-02,
+`https://github.com/scriptin/jmdict-simplified`). Kept: each common word's written form and its
+first common reading, the stems of its verbs and adjectives, and each kanji's first on and kun
+reading. This derived table is shared under the same licence, CC BY-SA 4.0.

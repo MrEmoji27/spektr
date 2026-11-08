@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 
+from .. import kanji, romanise
 from .. import lyrictext as LT
 from . import Ctx, empty, mode
 
@@ -252,7 +253,8 @@ def stage_sheet(ctx: Ctx, kind: str, boost: float = 0.0) -> None:
         st["lines"] = tuple(LT.native_text(t) if native else safe_text(t, latin) for t in lines)
         st["id"] = f"{abs(hash(key)):x}"
         st["repeats"] = _repeats(st["lines"])
-        st["roman"] = tuple(_reading(t) for t in st["lines"])
+        ja = LT.language(st["lines"]) == "ja"
+        st["roman"] = tuple(_reading(t, ja) for t in st["lines"])
     message = ""
     if state != "ready":
         message = _MESSAGES.get(state, _MESSAGES["off"])
@@ -292,12 +294,15 @@ def _repeats(lines) -> tuple:
     return tuple(out)
 
 
-def _reading(text: str) -> str:
-    """The line in Latin letters, for the app's optional second line under a native one: kana,
-    Hangul, Cyrillic, Greek and the Indian scripts romanised. "" when the line is Latin already, or
-    when it stays mostly in its own letters (Chinese characters and kanji have no reading here)."""
+def _reading(text: str, ja: bool = False) -> str:
+    """The line in Latin letters, for the app's optional second line under a native one: kana and
+    kanji, Hangul, Cyrillic, Greek and the Indian scripts romanised. "" when the line is Latin
+    already, or when it stays mostly in its own letters (Chinese has no reading here). ``ja``: the
+    song is Japanese, so a line of kanji alone is read as Japanese too."""
     if not LT.has_native(text) and LT.own_script_share([text]) == 0.0:
         return ""
+    if ja and kanji.has_kanji(text) and not romanise.has_kana(text):
+        text = kanji.to_kana(text) or text
     out = LT.normalise(text, True)
     if not out.strip() or out == text or LT.own_script_share([out]) > 0.3 or "?" in out:
         return ""

@@ -95,8 +95,8 @@ def normalise(text: str, latin: bool = False) -> str:
     """The text composed (NFC), with only characters that take one cell, or a wide one that takes two.
 
     The Indian scripts become Latin letters (Hindi as Hinglish), always, because they cannot be drawn
-    as they are. With ``latin`` set, Russian, Greek, Korean and Japanese kana do too (see
-    :mod:`romanise`). Control and bidi characters go, accents that did not compose go, runs of spaces
+    as they are. With ``latin`` set, Russian, Greek, Korean and Japanese do too, kanji read from a
+    word list when the line has kana (see :mod:`romanise` and :mod:`kanji`). Control and bidi characters go, accents that did not compose go, runs of spaces
     become one (an ideographic space is a space), wide symbols such as emoji go, and a letter in a
     script spektr cannot draw becomes ``?``.
     """
@@ -105,7 +105,7 @@ def normalise(text: str, latin: bool = False) -> str:
 
 @lru_cache(maxsize=4096)
 def _normalise(text: str, latin: bool) -> str:
-    text = romanise.to_latin(unicodedata.normalize("NFC", text), native=not latin)
+    text = romanise.to_latin(unicodedata.normalize("NFC", text), native=not latin, kanji=latin)
     return " ".join("".join(_tidy(ch) for ch in text).split())
 
 

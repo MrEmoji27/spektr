@@ -206,10 +206,17 @@ def _kana_run(run: str, alone: bool) -> str:
     return "".join(out)
 
 
-def kana(text: str) -> str:
-    """Hiragana and katakana as Hepburn romaji. Kanji are left, and a line with any is left whole."""
+def kana(text: str, kanji: bool = False) -> str:
+    """Hiragana and katakana as Hepburn romaji. A line with kanji is left whole, unless ``kanji``
+    asks for them to be read too (:mod:`kanji`); one it cannot read is still left whole."""
     if _HAN.search(text):
-        return text
+        if not kanji:
+            return text
+        from . import kanji as _kanji
+        read = _kanji.to_kana(text)
+        if read is None:
+            return text
+        text = read
     parts = []
     last = 0
     for m in _KANA_RUN.finditer(text):
@@ -230,11 +237,16 @@ _HANGUL_ANY = re.compile("[ᄀ-ᇿ㄰-㆏가-힯]")
 _KANA_ANY = re.compile("[ぁ-ゖァ-ヶ]")
 
 
-def to_latin(text: str, native: bool = True) -> str:
+def has_kana(text: str) -> bool:
+    return bool(_KANA_ANY.search(text or ""))
+
+
+def to_latin(text: str, native: bool = True, kanji: bool = False) -> str:
     """``text`` with its scripts written in Latin letters.
 
     The Indian scripts always are, because they cannot be drawn as they are. With ``native``
-    off, Cyrillic, Greek, Korean and Japanese kana are too.
+    off, Cyrillic, Greek, Korean and Japanese kana are too, and with ``kanji`` also a Japanese
+    line's kanji (a line with kana in it; kanji alone could be Chinese).
     """
     if not text:
         return ""
@@ -249,5 +261,5 @@ def to_latin(text: str, native: bool = True) -> str:
     if _HANGUL_ANY.search(text):
         text = hangul(text)
     if _KANA_ANY.search(text):
-        text = kana(text)
+        text = kana(text, kanji)
     return text
