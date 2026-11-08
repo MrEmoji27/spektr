@@ -97,7 +97,7 @@ def _spawn(w: int, h: int) -> dict:
 
 def _background(ctx: Ctx, st: dict, off: float, gain: float, glow: float, codes, cidx) -> None:
     """Dim glyph columns falling down, fractional heads, into `codes`/`cidx`."""
-    w, h = ctx.w, ctx.h
+    h = ctx.h
     length = st["len"]
     # A column travels from fully above (head = -len) to fully below
     # (head = h + len), so it must wrap over h + 2*len.
