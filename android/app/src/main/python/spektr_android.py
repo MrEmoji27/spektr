@@ -129,6 +129,7 @@ from spektr_audio.modes import scenes as _scenes
 GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
 from spektr_audio import dissolve as _dissolve
 from spektr_audio import lyrics as _lyrics
+from spektr_audio import lyrictext as LT
 from spektr_audio.render import SPACE as _SPACE
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
 from spektr_audio.motion import (
@@ -886,6 +887,18 @@ class Engine:
             else:
                 os.environ.pop(env, None)
         return key
+
+    def song_language(self) -> str:
+        """The playing song's language by its letters ("ja", "hi", "ml", "ru"...), "" for Latin:
+        the words found, else the title (``lyrictext.language``). For the home screen's name."""
+        words = self._words
+        found = words.found
+        key = (id(found), words.song.title if words.song is not None else "")
+        if getattr(self, "_lang_key", None) != key:
+            lines = [line for _w, line in found.lines] if found is not None else []
+            self._lang_key = key
+            self._lang = LT.language(lines, key[1])
+        return self._lang
 
     def lyrics_state(self) -> str:
         """``waiting``, ``searching``, ``ready`` or ``none``, for the app to say why there are no words."""

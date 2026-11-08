@@ -234,6 +234,45 @@ fun PanelHeading(title: String, palette: Palette, count: Int? = null) {
  * blurred copies of the word, breathing in and out every few seconds. Blur needs Android 12;
  * older phones get the word without the glow.
  */
+/** "spektr" in the song's language, and the font for it (a file in the script fonts, or the system's). */
+val HERO_NAMES: Map<String, Pair<String, String?>> = mapOf(
+    "ja" to ("スペクトル" to "DelaGothicOne-Regular.ttf"),
+    "zh" to ("光谱" to null),
+    "ko" to ("스펙트르" to null),
+    "hi" to ("स्पेक्ट्र" to "RozhaOne-Regular.ttf"),
+    "bn" to ("স্পেক্ট্র" to null),
+    "pa" to ("ਸਪੈਕਟਰ" to null),
+    "gu" to ("સ્પેક્ટ્ર" to null),
+    "ta" to ("ஸ்பெக்ட்ர்" to "MuktaMalar-Bold.ttf"),
+    "te" to ("స్పెక్ట్ర్" to "Ramabhadra-Regular.ttf"),
+    "kn" to ("ಸ್ಪೆಕ್ಟ್ರ್" to null),
+    "ml" to ("സ്പെക്ട്ര്" to "Manjari-Bold.ttf"),
+    "th" to ("สเปกตร์" to null),
+    "ar" to ("سبكتر" to null),
+    "he" to ("ספקטר" to null),
+    "ru" to ("спектр" to null),
+    "el" to ("σπέκτρ" to null),
+)
+
+/** The name now, and its font family: the song's language when [EngineManager.heroLocal] says so. */
+@Composable
+fun heroName(): Pair<String, FontFamily> {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lang = EngineManager.songLanguage
+    val local = EngineManager.heroLocal && lang in HERO_NAMES
+    return androidx.compose.runtime.remember(local, lang) {
+        val named = if (local) HERO_NAMES[lang] else null
+        if (named == null) {
+            "spektr" to FontFamily(Font(R.font.dejavu_sans_bold))
+        } else {
+            val file = named.second
+            val face = if (file != null) EngineManager.typefaceFor(context, "asset:$file", android.graphics.Typeface.BOLD)
+            else android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            named.first to FontFamily(androidx.compose.ui.text.font.Typeface(face))
+        }
+    }
+}
+
 @Composable
 fun HeroWordmark(palette: Palette, size: Float = 56f) {
     val r = palette.ramp
@@ -245,22 +284,28 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glow",
     )
-    val style = TextStyle(brush = brush, fontFamily = FontFamily(Font(R.font.dejavu_sans_bold)), fontSize = size.sp)
-    Box(contentAlignment = Alignment.Center) {
+    val (name, family) = heroName()
+    val style = TextStyle(brush = brush, fontFamily = family, fontSize = size.sp)
+    // A tap swaps the name between spektr and the song's language, when the song has one.
+    val tap = Modifier.clickable(
+        interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+        indication = null,
+    ) { if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal }
+    Box(tap, contentAlignment = Alignment.Center) {
         // The wide, faint halo, then the tight bright one, then the word itself.
         // Padding inside the layer: a layer is cut at its own bounds, and a word-sized one showed
         // the blur as a box around the word.
-        Text("spektr", style = style, modifier = Modifier
+        Text(name, style = style, modifier = Modifier
             .overflowCentred()
             .graphicsLayer { alpha = breath * 0.55f }
             .blur(34.dp, BlurredEdgeTreatment.Unbounded)
             .padding(64.dp))
-        Text("spektr", style = style, modifier = Modifier
+        Text(name, style = style, modifier = Modifier
             .overflowCentred()
             .graphicsLayer { alpha = breath }
             .blur(12.dp, BlurredEdgeTreatment.Unbounded)
             .padding(64.dp))
-        Text("spektr", style = style)
+        Text(name, style = style)
     }
 }
 

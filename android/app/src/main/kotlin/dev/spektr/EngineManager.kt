@@ -768,6 +768,21 @@ object EngineManager {
         }
     }
 
+    /**
+     * The easter egg: the playing song's language by its letters ("" for Latin), and whether the
+     * name shows in it. On stop, home's "spektr" comes up in the song's language; a tap on the name
+     * (home's big one, or the small one at the top left while capturing) swaps it back and forth.
+     */
+    var songLanguage by mutableStateOf("")
+        private set
+    var heroLocal by mutableStateOf(false)
+    private var langTick = 0
+
+    /** Called as capture ends: the name speaks the song's language, if it has one. */
+    fun heroOnStop() {
+        heroLocal = songLanguage.isNotEmpty()
+    }
+
     /** "real": Lyrics and Lyric Line drawn as real text by [LyricStage]; "grid": by the engine. */
     var lyricText by mutableStateOf("real")
         private set
@@ -1357,6 +1372,10 @@ object EngineManager {
                     // never leave the Python side, and on a tablet logcat is
                     // the only way to read them. Once a second, debug builds
                     // only — a release build should not narrate itself.
+                    // The song's language, for the home screen's name (HeroWordmark): any mode.
+                    if (++langTick % 60 == 0) {
+                        runCatching { e.songLanguage() }.onSuccess { if (it != songLanguage) songLanguage = it }
+                    }
                     if (mode in LYRIC_MODES && ++lyricTick % 30 == 0) {
                         runCatching { e.lyricsState() }.onSuccess {
                             if (debuggable && it != lyricsState) Log.i("spektr", "lyrics: $it")

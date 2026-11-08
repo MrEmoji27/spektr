@@ -384,8 +384,18 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
             exit = fadeOut(tween(320)),
             modifier = Modifier.align(Alignment.TopStart),
         ) {
-            Text("spektr", color = fg.copy(alpha = 0.45f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = 0.7.sp, modifier = Modifier.padding(start = 28.dp, top = 22.dp))
+            val (name, family) = heroName()
+            Text(name, color = fg.copy(alpha = 0.45f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                fontFamily = family, letterSpacing = 0.7.sp,
+                modifier = Modifier.padding(start = 16.dp, top = 10.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        poke++
+                        if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal
+                    }
+                    .padding(12.dp))
         }
         Column(
             Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp, start = 12.dp, end = 12.dp),

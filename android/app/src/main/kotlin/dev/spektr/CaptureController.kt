@@ -68,6 +68,7 @@ object CaptureController {
      * a cut it settles quickly from wherever it was, no jump.
      */
     private fun home() {
+        EngineManager.heroOnStop()
         val wasMorph = stopKind == StopKind.Morph
         when {
             wasMorph -> {

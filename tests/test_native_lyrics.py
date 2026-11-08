@@ -379,3 +379,17 @@ def test_stop_morph_clears_the_frame_and_the_entrance_brings_it_back():
     eng._exit = (_time.monotonic() - 2.0, 1.0)
     out = eng._transit(mode, with_bg)
     assert len(out) == 3 and int((out[2] != 255).sum()) == 0      # no background left either
+
+
+def test_bridge_names_the_songs_language_for_the_home_screen():
+    import spektr_android as B
+
+    eng = B.Engine.__new__(B.Engine)
+    eng._words = B._Words()
+    assert eng.song_language() == ""                                   # nothing playing
+    eng._words.song = B.Track("夜の歌", "Someone", 10.0, 200.0, True, 0.0)
+    assert eng.song_language() == "ja"                                 # no words yet: the title
+    eng._words.found = lyrics.Lyrics([(1.0, "made up words"), (2.0, "in latin letters")], True, 200.0)
+    assert eng.song_language() == ""                                   # the words decide
+    eng._words.found = lyrics.Lyrics([(1.0, "പാട്ടിന്റെ വരികൾ")], True, 200.0)
+    assert eng.song_language() == "ml"

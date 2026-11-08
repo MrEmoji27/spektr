@@ -247,3 +247,17 @@ def test_centre_puts_the_text_in_the_middle():
     codes, cidx = _grid(1, 20)
     L.centre(codes, cidx, 0, "あい", np.ones(4))
     assert chr(codes[0, 8]) == "あ" and chr(codes[0, 10]) == "い"
+
+
+def test_language_reads_the_songs_letters():
+    from spektr_audio.lyrictext import language
+
+    assert language(["こんにちは 世界", "夜に"]) == "ja"
+    assert language(["你好 世界", "夜晚"]) == "zh"
+    assert language(["मेरे सपनों की", "रात"]) == "hi"
+    assert language(["പാട്ടിന്റെ വരികൾ"]) == "ml"
+    assert language(["привет мир"]) == "ru"
+    assert language(["hello there", "made up line"]) == ""
+    assert language(["kyon na bole"]) == ""                      # romanised: Latin letters
+    assert language([], "夜に駆ける") == "ja"                      # no words yet: the title
+    assert language(["hello there"], "夜に駆ける") == ""          # the words decide

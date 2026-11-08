@@ -531,3 +531,11 @@ Script fonts (2026-11-08, the user asked for Japanese, Hindi, Telugu, Malayalam 
 caches them (a system family otherwise). The picker lists them after the system faces, grouped by
 script, each tile naming the font and showing a few words in its script. Minikin falls back to the
 system fonts for any letter a font lacks (Latin in a Telugu font, say). About 9 MB of APK.
+
+The name's easter egg (2026-11-08, the user asked): `Engine.song_language` gives the playing
+song's language by its letters (`lyrictext.language`: the words found, else the title; "" for
+Latin, so a romanised song stays "spektr"), cached per found lyrics. `EngineManager` polls it
+once a second (`songLanguage`); `heroOnStop` (from `CaptureController.home`) sets `heroLocal`;
+`HERO_NAMES` in ShellUi.kt holds the name per language and its font (Japanese always Dela Gothic
+One, the user's pick; Hindi Rozha One; Tamil Mukta Malar; Telugu Ramabhadra; Malayalam Manjari;
+the rest the system's). Taps on the home name or the small capture name toggle it.

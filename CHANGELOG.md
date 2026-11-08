@@ -17,6 +17,11 @@ screen refresh. Switching mode or theme while drawing directly no longer paints 
 at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
 20 writes to 2.
 
+**Android: the name speaks the song's language.** An easter egg: stop during a song whose words are
+in another script and the home screen's "spektr" comes up in that language, スペクトル for a Japanese
+song in Dela Gothic One, спектр for a Russian one, स्पेक्ट्र for Hindi, and so on. A tap on the name
+swaps it back and forth; while capturing, so does a tap on the small name at the top left.
+
 **Android: fonts for the songs' own scripts.** The real-text lyrics' font picker now offers fonts
 made for Japanese (Zen Maru Gothic, Dela Gothic One), Hindi (Mukta, Kalam, Rozha One), Telugu
 (Ramabhadra, Mallanna), Malayalam (Manjari, Gayathri) and Tamil (Mukta Malar, Pavanam), each tile

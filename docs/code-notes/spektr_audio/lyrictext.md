@@ -90,3 +90,11 @@ ties on; Android's `LyricOverlay.clusterEnd` cuts by the same rule, so the sweep
 lands on the same letter. A ZWNJ does not pull the next letter in (Persian). `native_width`
 (`NATIVE_CELLS` 1.6 a cluster, an estimate the renderer corrects), `native_wrap`, `native_progress`.
 `own_script_share`: letters not Latin, for the lookup's "the song's own script" (kana count).
+
+## `language` (2026-11-08)
+
+The song's language by its letters, a short code ("ja", "zh", "ko", "hi", "ta", "te", "ml", "ru",
+"el", "ar", "he", "th"...) or "" for Latin. Counts letters per Unicode block over the words; the
+title only when the words have no letters at all. Kanji with any kana is Japanese. Latin wins
+when there are more than twice as many Latin letters as any other kind, so a romanised song is "".
+Used by the Android app's name easter egg.

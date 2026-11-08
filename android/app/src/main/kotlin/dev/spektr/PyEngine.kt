@@ -232,6 +232,10 @@ class PyEngine private constructor(
         engine.callAttr("home_entrance")
     }
 
+    /** The playing song's language by its letters, "" for Latin (spektr_android.Engine.song_language). */
+    fun songLanguage(): String =
+        engine.callAttr("song_language").toString()
+
     fun setLyricText(name: String): String =
         engine.callAttr("set_lyric_text", name).toString()
 

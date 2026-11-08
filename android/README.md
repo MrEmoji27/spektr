@@ -49,7 +49,9 @@ touch (the thin line under it counts down); an open panel keeps it up. On a narr
 chips keep their icons and drop their words.
 
 The home screen's "spektr" is set in the theme's own ramp, its glow breathing behind it
-(`HeroWordmark`; the glow needs Android 12).
+(`HeroWordmark`; the glow needs Android 12). An easter egg: stop during a song in another script
+and the name comes up in that language (スペクトル in Dela Gothic One for Japanese, спектр, स्पेक्ट्र...);
+a tap on the name, or on the small one at the top left while capturing, swaps it back and forth.
 
 Modes and themes open in a panel on the right, grouped by family. Picking one
 keeps the panel open, so you judge it live behind the panel. It closes on the

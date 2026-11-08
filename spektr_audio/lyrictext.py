@@ -336,3 +336,57 @@ def native_progress(text: str, frac: float) -> int:
     """How many clusters of ``text`` are sung at ``frac`` of the way through it, whole ones only."""
     n = len(clusters(text))
     return int(np.floor(min(1.0, max(0.0, float(frac))) * n + 1e-9))
+
+
+#: Unicode blocks by the language spektr names a song for (``language``). Japanese is kana; a
+#: song of kanji alone is Chinese. Order matters only for ties.
+_BLOCKS = (
+    ("ja", ((0x3040, 0x30FF), (0x31F0, 0x31FF), (0xFF66, 0xFF9F))),
+    ("ko", ((0xAC00, 0xD7AF), (0x1100, 0x11FF), (0x3130, 0x318F))),
+    ("zh", ((0x4E00, 0x9FFF), (0x3400, 0x4DBF))),
+    ("hi", ((0x0900, 0x097F),)),
+    ("bn", ((0x0980, 0x09FF),)),
+    ("pa", ((0x0A00, 0x0A7F),)),
+    ("gu", ((0x0A80, 0x0AFF),)),
+    ("ta", ((0x0B80, 0x0BFF),)),
+    ("te", ((0x0C00, 0x0C7F),)),
+    ("kn", ((0x0C80, 0x0CFF),)),
+    ("ml", ((0x0D00, 0x0D7F),)),
+    ("th", ((0x0E00, 0x0E7F),)),
+    ("ar", ((0x0600, 0x06FF), (0x0750, 0x077F))),
+    ("he", ((0x0590, 0x05FF),)),
+    ("ru", ((0x0400, 0x04FF),)),
+    ("el", ((0x0370, 0x03FF),)),
+)
+
+
+def language(lines, title: str = "") -> str:
+    """The song's language as its letters tell it, a short code ("ja", "hi", "ml", "ru"...), or ""
+    for Latin letters (English, or a song written romanised). The words decide; the title only when
+    the words say nothing (no lyrics yet). A kanji song with any kana is Japanese."""
+    def count(texts) -> dict:
+        seen: dict = {}
+        latin = 0
+        for text in texts:
+            for ch in text or "":
+                cp = ord(ch)
+                if ch.isascii():
+                    latin += ch.isalpha()
+                    continue
+                for code, ranges in _BLOCKS:
+                    if any(lo <= cp <= hi for lo, hi in ranges):
+                        seen[code] = seen.get(code, 0) + 1
+                        break
+        return seen, latin
+
+    for texts in (list(lines or ()), [title]):
+        seen, latin = count(texts)
+        own = sum(seen.values())
+        if own == 0 and latin == 0:
+            continue                      # nothing to read here: ask the title
+        if own == 0 or own < latin * 0.5:
+            return ""
+        if seen.get("ja") and seen.get("zh"):
+            return "ja"
+        return max(seen, key=seen.get)
+    return ""
