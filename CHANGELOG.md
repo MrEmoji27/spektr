@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: more fonts for the songs' own scripts, and for Latin.** The real-text lyrics' font picker
+now offers script fonts across Japanese, Korean, Chinese (Simplified), Hindi, Bengali, Punjabi,
+Gujarati, Kannada, Odia, Sinhala, Tamil, Telugu, Malayalam, Arabic and Urdu, Hebrew, Thai, Cyrillic,
+Greek and Latin, each tile showing a few words in its script, with ten display faces for Latin for
+big lyrics. All are free fonts under the SIL Open Font License; a letter a font lacks falls back to
+the system's.
+
 **Android: native letters.** Many songs in every Indian language are only in Latin letters online,
 so even with the lyric script set to native the words came back in Latin. A new setting,
 **native letters** (off by default, under lyrics script), writes romanised words in their own
@@ -23,7 +30,9 @@ It only works with native, English words in the line stay in Latin, a song that 
 own script is left alone, and timings are untouched. A stored **hindi letters** value is carried
 into the new setting. Measured on real native/Latin pairs from lrclib (tools/native_bench.py):
 about two thirds of the Hindi words come back exactly right, seven in ten counting the nukta and
-the nasal as the same; the other languages sit in the same bench beside it. Desktop only in
+the nasal as the same; the other languages are barely measured yet: lrclib rarely has a native and a Latin copy of
+the same song outside Hindi, and the four Punjabi pairs found (English-heavy pop) came out at
+about one word in five. Desktop only in
 Latin, as before: a terminal cannot draw these scripts.
 
 **Less tearing and flicker in Windows Terminal.** Each Textual frame now reaches the terminal as one

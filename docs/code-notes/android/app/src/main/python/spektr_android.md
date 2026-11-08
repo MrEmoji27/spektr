@@ -532,6 +532,14 @@ caches them (a system family otherwise). The picker lists them after the system 
 script, each tile naming the font and showing a few words in its script. Minikin falls back to the
 system fonts for any letter a font lacks (Latin in a Telugu font, say). About 9 MB of APK.
 
+More script fonts (2026-11-08, the user asked for all supported native scripts and Latin): 43 more
+Google Fonts families, OFL, in the same `fonts/script` asset folder, grouped by script in
+`EngineManager.SCRIPT_FONTS` (Japanese, Korean, Chinese, Hindi, Bengali, Punjabi, Gujarati, Kannada,
+Odia, Sinhala, Tamil, Telugu, Malayalam, Arabic with Urdu, Hebrew, Thai, Cyrillic, Greek, Latin).
+Each script has two or three with different character; CJK faces are the smallest good ones (Yuji Syuku
+skipped at 8.4 MB). `HERO_NAMES` now names a shipped font for every language there (Japanese still
+Dela Gothic One). See FONTS_REPORT.md at the repo root for the per-font list and APK sizes.
+
 The name's easter egg (2026-11-08, the user asked): `Engine.song_language` gives the playing
 song's language by its letters (`lyrictext.language`: the words found, else the title; "" for
 Latin, so a romanised song stays "spektr"), cached per found lyrics. `EngineManager` polls it

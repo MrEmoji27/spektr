@@ -237,21 +237,21 @@ fun PanelHeading(title: String, palette: Palette, count: Int? = null) {
 /** "spektr" in the song's language, and the font for it (a file in the script fonts, or the system's). */
 val HERO_NAMES: Map<String, Pair<String, String?>> = mapOf(
     "ja" to ("スペクトル" to "DelaGothicOne-Regular.ttf"),
-    "zh" to ("光谱" to null),
-    "ko" to ("스펙트르" to null),
+    "zh" to ("光谱" to "MaShanZheng-Regular.ttf"),
+    "ko" to ("스펙트르" to "BlackHanSans-Regular.ttf"),
     "hi" to ("स्पेक्ट्र" to "RozhaOne-Regular.ttf"),
-    "bn" to ("স্পেক্ট্র" to null),
-    "pa" to ("ਸਪੈਕਟਰ" to null),
-    "gu" to ("સ્પેક્ટ્ર" to null),
+    "bn" to ("স্পেক্ট্র" to "BalooDa2-Regular.ttf"),
+    "pa" to ("ਸਪੈਕਟਰ" to "BalooPaaji2-Regular.ttf"),
+    "gu" to ("સ્પેક્ટ્ર" to "BalooBhai2-Regular.ttf"),
     "ta" to ("ஸ்பெக்ட்ர்" to "MuktaMalar-Bold.ttf"),
     "te" to ("స్పెక్ట్ర్" to "Ramabhadra-Regular.ttf"),
-    "kn" to ("ಸ್ಪೆಕ್ಟ್ರ್" to null),
+    "kn" to ("ಸ್ಪೆಕ್ಟ್ರ್" to "BalooTamma2-Regular.ttf"),
     "ml" to ("സ്പെക്ട്ര്" to "Manjari-Bold.ttf"),
-    "th" to ("สเปกตร์" to null),
-    "ar" to ("سبكتر" to null),
-    "he" to ("ספקטר" to null),
-    "ru" to ("спектр" to null),
-    "el" to ("σπέκτρ" to null),
+    "th" to ("สเปกตร์" to "Prompt-Bold.ttf"),
+    "ar" to ("سبكتر" to "Cairo-Regular.ttf"),
+    "he" to ("ספקטר" to "SecularOne-Regular.ttf"),
+    "ru" to ("спектр" to "RussoOne-Regular.ttf"),
+    "el" to ("σπέκτρ" to "Comfortaa-Regular.ttf"),
 )
 
 /** The name now, and its font family: the song's language when [EngineManager.heroLocal] says so. */

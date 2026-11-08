@@ -85,10 +85,11 @@ settings gains a "classic lyrics" row (real or grid; grid brings back the Lyric 
 The **font** chip shows only with a lyric mode on screen. In real text (Lyrics, Lyric Line) it lists
 the system's own faces, each tile set in its face: sans in four weights, condensed, small caps,
 serif, monospace, serif monospace, casual and cursive, remembered per mode; then fonts for the songs'
-own scripts, each tile showing a few words in its script: Japanese (Zen Maru Gothic, Dela Gothic
-One), Hindi (Mukta, Kalam, Rozha One), Telugu (Ramabhadra, Mallanna), Malayalam (Manjari,
-Gayathri) and Tamil (Mukta Malar, Pavanam). They ship in the app's `fonts/script` asset folder under the SIL Open
-Font License (`LICENSES-OFL.txt` beside them); a letter a font lacks falls back to the system's.
+own scripts, each tile showing a few words in its script, across Japanese, Korean, Chinese,
+Hindi, Bengali, Punjabi, Gujarati, Kannada, Odia, Sinhala, Tamil, Telugu, Malayalam, Arabic (with
+Urdu), Hebrew, Thai, Cyrillic, Greek and Latin. They ship in the app's `fonts/script` asset folder
+under the SIL Open Font License (`LICENSES-OFL.txt` beside them); a letter a font lacks falls back
+to the system's.
 In grid, Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
 of them is on screen, and the panel lists those of the 51 that fit this screen (for TTY, a long line too), plus the mode's own.
 
