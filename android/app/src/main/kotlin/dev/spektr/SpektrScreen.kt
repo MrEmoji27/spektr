@@ -214,7 +214,9 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
             engine == null || palette == null -> if (introDone) LoadingView() else Unit
             // The controls cross over in a moment instead of swapping in one frame; only the
             // controls, the picture under them is the one GridView above and never moves.
-            else -> Crossfade(targetState = capturing, animationSpec = tween(300), label = "controls") { live ->
+            // A glide stop shows home while the picture is still settling, over a slower cross.
+            else -> Crossfade(targetState = capturing && !CaptureController.gliding,
+                animationSpec = tween(if (CaptureController.gliding) 900 else 300), label = "controls") { live ->
                 if (live) CaptureView(engine, palette, onStopCapture) else IdleView(engine, palette, onStartCapture)
             }
         }
@@ -1177,7 +1179,8 @@ private fun SettingsList(palette: Palette) {
 
         SettingRow(
             "stop",
-            "How the picture leaves when you tap stop. \"morph\" dissolves it out the way a mode " +
+            "How the picture leaves when you tap stop. \"glide\" fades the music out and lets the " +
+                "picture settle into the home screen in one motion. \"morph\" dissolves it out the way a mode " +
                 "change does, then the home screen morphs it back in. \"fade\" lets the mode play " +
                 "on while it slowly fades to black, like the end of a film. Tap stop twice to end at once.",
             palette,

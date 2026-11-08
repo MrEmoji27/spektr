@@ -151,6 +151,12 @@ class MainActivity : ComponentActivity() {
      * starts, draws, and shows a picture of silence with nothing to say why.
      */
     private fun onStartCaptureClicked() {
+        // Start while a stop is still leaving: the service never ended, so call the stop off.
+        if (CaptureController.state == CaptureController.State.Stopping) {
+            graceHandler.removeCallbacks(finishStopWhole)
+            CaptureController.resume()
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -192,10 +198,15 @@ class MainActivity : ComponentActivity() {
      */
     private fun stopCapture() {
         if (CaptureController.state == CaptureController.State.Capturing) {
-            val morph = EngineManager.stopStyle == "morph" && EngineManager.canMorphOut
-            val ms = CaptureController.beginStop(
-                if (morph) CaptureController.StopKind.Morph else CaptureController.StopKind.Fade)
-            if (morph) EngineManager.stopMorph(ms)
+            val kind = when {
+                EngineManager.stopStyle == "glide" -> CaptureController.StopKind.Glide
+                EngineManager.stopStyle == "morph" && EngineManager.canMorphOut -> CaptureController.StopKind.Morph
+                else -> CaptureController.StopKind.Fade
+            }
+            if (kind == CaptureController.StopKind.Glide) EngineManager.heroOnStop()
+            val ms = CaptureController.beginStop(kind)
+            if (kind == CaptureController.StopKind.Morph) EngineManager.stopMorph(ms)
+            if (kind == CaptureController.StopKind.Glide) EngineManager.windDown(ms)
             graceHandler.postDelayed(finishStopWhole, ms)
         } else {
             graceHandler.removeCallbacks(finishStopWhole)

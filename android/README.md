@@ -297,7 +297,14 @@ Stop does not cut, and the mode plays on while it leaves: the audio keeps flowin
 service ends. Settings, "stop", picks how (`EngineManager.stopStyle`, `MainActivity.stopCapture`,
 `CaptureController.beginStop`):
 
-- **morph** (default): the engine dissolves the picture out (`Engine.stop_morph`,
+- **glide** (default, 2026-11-08): stop and home in one motion. The engine turns the music the
+  analyser hears down to silence over `GLIDE_STOP_MS` (2.2 s), evenly in decibels (`Engine.wind_down`,
+  `WIND_DB` 60), so the mode settles the way it does when a song fades out; the light eases from full
+  to `IDLE_DIM` on a smootherstep over the same time; the home screen (name, bar) crosses in over
+  0.9 s at the start. When the service ends the picture is already the home picture: nothing jumps.
+  Start tapped during the glide calls the stop off (`CaptureController.resume`); capture starting
+  puts the music back at full volume (`wind_clear`).
+- **morph**: the engine dissolves the picture out (`Engine.stop_morph`,
   `_transit`: `dissolve.blend` from the live frame to an empty one, the mode family's morph
   entrance) at full light over `MORPH_STOP_MS` (1.2 s). Home then snaps the light to `IDLE_DIM`
   on the empty screen and the engine morphs the mode back in (`home_entrance`). A mode that is not a

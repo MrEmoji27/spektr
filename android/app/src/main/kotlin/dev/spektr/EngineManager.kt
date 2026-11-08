@@ -506,7 +506,7 @@ object EngineManager {
                     }
                 }
                 modeFonts = picked
-                stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "morph"
+                stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "glide"
                 secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
                 wordPop = store.getString(KEY_WORD_POP, null)?.takeIf { it in WORD_POPS } ?: "jump"
                 stageFonts = (STAGE_MODES + "Bootleg").associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
@@ -1308,12 +1308,13 @@ object EngineManager {
         }
     }
 
-    /** How stop leaves: "morph" (the picture dissolves out, then morphs back in at home) or
-     *  "fade" (a slow cinematic fade to black, the mode playing on). */
-    var stopStyle by mutableStateOf("morph")
+    /** How stop leaves: "glide" (the music fades out and the picture settles into the home screen,
+     *  one motion), "morph" (the picture dissolves out, then morphs back in at home) or "fade" (a
+     *  slow cinematic fade to black, the mode playing on). */
+    var stopStyle by mutableStateOf("glide")
         private set
 
-    val STOP_STYLES = listOf("morph", "fade")
+    val STOP_STYLES = listOf("glide", "morph", "fade")
 
     fun useStopStyle(name: String) {
         if (name !in STOP_STYLES) return
@@ -1325,6 +1326,16 @@ object EngineManager {
      *  dots and the real-text lyrics are not grid frames, so they fade instead. */
     val canMorphOut: Boolean
         get() = mode !in scenes && !(gpuDotsOn && mode in GPU_DOT_MODES) && !onStage
+
+    fun windDown(ms: Long) {
+        val e = engine ?: return
+        scope.launch { runCatching { e.windDown(ms / 1000.0) } }
+    }
+
+    fun windClear() {
+        val e = engine ?: return
+        scope.launch { runCatching { e.windClear() } }
+    }
 
     fun stopMorph(ms: Long) {
         val e = engine ?: return

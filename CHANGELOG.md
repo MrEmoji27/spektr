@@ -54,6 +54,12 @@ your own, or one picked by the song's language (Japanese in Dela Gothic One). Ja
 Chinese, Russian and Greek go there too, so the font picked applies to them; the panel names its two
 picks, "latin lines" and "lines in another script".
 
+**Android: stop glides into home.** A new stop style, **glide**, now the default: tapping stop
+fades the music out as a song's ending would, the picture settles and dims to the home screen's
+light in one motion, and the home screen comes in over it, so there is no empty screen or black
+between the end of a session and home. Tap start during it to change your mind. Morph and fade are
+still in settings.
+
 **Android: rainbow moves.** The rainbow theme turns through its colours and spreads them across
 the screen, as it always has on the desktop; on Android it was a still stripe of hues by height,
 with true black cutting a dark band into the bottom of it. The real-text lyrics turn with it.

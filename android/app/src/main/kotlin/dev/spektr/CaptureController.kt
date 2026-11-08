@@ -12,10 +12,13 @@ object CaptureController {
      * once. [StopKind.Morph]: the picture dissolves out like a mode change played backwards, at full
      * light, over [MORPH_STOP_MS]; home then morphs the mode back in at the home screen's level.
      * [StopKind.Fade]: a slow cinematic fade to black over [FADE_STOP_MS]; home then rises in.
+     * [StopKind.Glide]: one motion into home over [GLIDE_STOP_MS]: the engine turns the music down
+     * to silence (Engine.wind_down) while the light eases to [IDLE_DIM], and the home screen's name
+     * and bar come in over it; when the service ends the picture is already home's.
      */
     enum class State { Idle, Capturing, Stopping }
 
-    enum class StopKind { Morph, Fade }
+    enum class StopKind { Glide, Morph, Fade }
 
     /** How the stop running now (or the last one) leaves. Set by [beginStop]. */
     @Volatile var stopKind = StopKind.Fade
@@ -29,7 +32,11 @@ object CaptureController {
         stopKind = kind
         completed = false
         state = State.Stopping
-        return if (kind == StopKind.Morph) MORPH_STOP_MS else FADE_STOP_MS
+        return when (kind) {
+            StopKind.Morph -> MORPH_STOP_MS
+            StopKind.Glide -> GLIDE_STOP_MS
+            StopKind.Fade -> FADE_STOP_MS
+        }
     }
 
     /** The stop ran its course; the service is about to end. */
@@ -46,15 +53,39 @@ object CaptureController {
             if (v == _state) return
             _state = v
             when (v) {
-                State.Capturing -> fadeTo(1f, RISE_MS)
-                // Morph: full light while the picture dissolves; fade: slowly down to black.
-                State.Stopping -> if (stopKind == StopKind.Morph) fadeTo(1f, 0L) else fadeTo(0f, FADE_STOP_MS, slow = true)
+                State.Capturing -> {
+                    EngineManager.windClear()
+                    fadeTo(1f, RISE_MS)
+                }
+                // Morph: full light while the picture dissolves; glide: down to home's level as the
+                // music fades; fade: slowly down to black.
+                State.Stopping -> when (stopKind) {
+                    StopKind.Morph -> fadeTo(1f, 0L)
+                    StopKind.Glide -> fadeTo(IDLE_DIM, GLIDE_STOP_MS, slow = true)
+                    StopKind.Fade -> fadeTo(0f, FADE_STOP_MS, slow = true)
+                }
                 State.Idle -> home()
             }
         }
 
     /** The morph stop: as long as the dissolve takes to clear the screen. */
     const val MORPH_STOP_MS = 1200L
+
+    /** The glide: a song's fade-out, quick. */
+    const val GLIDE_STOP_MS = 2200L
+
+    /** Whether the stop running now is a glide: the home screen shows during it. */
+    val gliding: Boolean get() = state == State.Stopping && stopKind == StopKind.Glide
+
+    /** Called off mid-stop (start tapped while the picture was leaving): back to capturing. */
+    fun resume() {
+        if (state != State.Stopping) return
+        val wasMorph = stopKind == StopKind.Morph
+        completed = false
+        stopKind = StopKind.Fade
+        state = State.Capturing
+        if (wasMorph) EngineManager.homeEntrance()
+    }
 
     /** The cinematic fade: long enough to feel like an ending, short enough to wait for. */
     const val FADE_STOP_MS = 4000L
@@ -75,6 +106,8 @@ object CaptureController {
                 fadeTo(IDLE_DIM, 0L)
                 EngineManager.homeEntrance()
             }
+            // A glide ends where home starts: whatever is left of the ease runs on, no jump.
+            stopKind == StopKind.Glide -> fadeTo(IDLE_DIM, if (completed) 0L else SETTLE_MS)
             completed -> fadeTo(IDLE_DIM, HOME_RISE_MS)
             else -> fadeTo(IDLE_DIM, SETTLE_MS)
         }

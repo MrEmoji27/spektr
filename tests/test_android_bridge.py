@@ -719,3 +719,25 @@ def test_a_rainbow_frame_moves_on_its_own(engine, monkeypatch):
     a = engine._rainbow_shift()
     clock[0] += spektr_android.RAINBOW_SECONDS_PER_CYCLE / 4
     assert (engine._rainbow_shift() - a) % spektr_android.RAMP_STEPS == spektr_android.RAMP_STEPS // 4
+
+
+def test_glide_stop_turns_the_music_down_to_silence(engine, monkeypatch):
+    seen = []
+    class Ring:
+        def push(self, block):
+            seen.append(float(np.abs(block).max()))
+
+    monkeypatch.setattr(engine, "_ring", Ring())
+    clock = [50.0]
+    monkeypatch.setattr(spektr_android.time, "monotonic", lambda: clock[0])
+    loud = np.full(256, 0.5, dtype="<f4").tobytes()
+    engine.push(loud)
+    engine.wind_down(2.0)
+    for step in (0.5, 0.5, 0.5, 0.6):
+        clock[0] += step
+        engine.push(loud)
+    assert seen[0] == 0.5
+    assert seen[1] > seen[2] > seen[3] > seen[4] == 0.0          # down, evenly, to silence
+    engine.wind_clear()
+    engine.push(loud)
+    assert seen[-1] == 0.5                                         # capture again: full volume

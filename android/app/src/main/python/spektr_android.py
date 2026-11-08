@@ -642,7 +642,15 @@ class Engine:
             self._stats_sample_peak = max(
                 self._stats_sample_peak, float(np.abs(buf).max())
             )
-        self._last_push = self._last_real = time.monotonic()
+        now = time.monotonic()
+        wind = getattr(self, "_wind", None)
+        if wind is not None:
+            # The glide stop: the music turned down evenly in decibels, so the picture sinks the
+            # way it does when a song fades out, to silence at the end.
+            p = (now - wind[0]) / wind[1]
+            gain = 0.0 if p >= 1.0 else 10.0 ** (-WIND_DB * (p * p * (3.0 - 2.0 * p)) / 20.0)
+            buf = buf * np.float32(gain)
+        self._last_push = self._last_real = now
         self._ring.push(buf)
 
     def doctor(self, w: int, h: int, mode: str, fps: int) -> list[list[str]]:
@@ -801,6 +809,16 @@ class Engine:
         ms = int(max(-LYRIC_DELAY_MAX_MS, min(LYRIC_DELAY_MAX_MS, int(ms))))
         self._words.delay = ms / 1000.0
         return ms
+
+    def wind_down(self, seconds: float) -> None:
+        """Stop, the glide way: from now the music the analyser hears is turned down to silence over
+        ``seconds``, evenly in decibels, so the mode settles as if the song faded out. The app dims
+        the picture to the home screen's level meanwhile; at the end the picture is home's."""
+        self._wind = (time.monotonic(), max(0.1, float(seconds)))
+
+    def wind_clear(self) -> None:
+        """The music at full volume again: capture started (or a glide was called off)."""
+        self._wind = None
 
     def stop_morph(self, seconds: float) -> None:
         """Stop, the morph way: from now the picture dissolves into nothing over ``seconds``, the
@@ -1345,6 +1363,9 @@ FIELD_EMPTY = 255
 
 _BRAILLE_BITS = ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 0), (3, 1))
 
+
+#: How far down the glide stop turns the music, in decibels, before it cuts to silence.
+WIND_DB = 60.0
 
 #: One turn of an animated theme's colour loop, in seconds: the desktop's (ui/widget.py).
 RAINBOW_SECONDS_PER_CYCLE = 10.7

@@ -229,6 +229,16 @@ class PyEngine private constructor(
         engine.callAttr("overlay").toString()
 
     /** "real" (Lyrics and Lyric Line drawn by [LyricStage]) or "grid" (the engine draws them). */
+    /** Stop, the glide way: the music turned down to silence over [seconds] (Engine.wind_down). */
+    fun windDown(seconds: Double) {
+        engine.callAttr("wind_down", seconds)
+    }
+
+    /** The music at full volume again (Engine.wind_clear). */
+    fun windClear() {
+        engine.callAttr("wind_clear")
+    }
+
     /** Stop, the morph way: the picture dissolves out over [seconds] (spektr_android.Engine.stop_morph). */
     fun stopMorph(seconds: Double) {
         engine.callAttr("stop_morph", seconds)
