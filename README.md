@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-80-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-81-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-75-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Eighty render modes. Seventy-five themes. 60 fps, or your display's.**
+**Eighty-one render modes. Seventy-five themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. See [spektr on Android](#spektr-on-android).
@@ -118,12 +118,12 @@ column and then the right.
 
 | | | | |
 |---|---|---|---|
-| **Bars** | the classic, bars with peak markers | **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop |
-| **Bricks** | chunky, no partial cells | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
-| **Columns** | gapless, interpolated across the full width | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
-| **Ladder** | segmented LED stack | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot |
-| **Mirror** | grows out from the centre line | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |
-| **Readout** | scrolling numeric ticker, band levels as plain digits | **Lyric Gonio** | the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, a kick echoes the words |
+| **Bars** | the classic, bars with peak markers | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist |
+| **Bricks** | chunky, no partial cells | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
+| **Columns** | gapless, interpolated across the full width | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot |
+| **Ladder** | segmented LED stack | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |
+| **Mirror** | grows out from the centre line | **Lyric Gonio** | the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, a kick echoes the words |
+| **Readout** | scrolling numeric ticker, band levels as plain digits | **Lyric Gonio Hollow** | Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays all around |
 | **Stereo** | per-band L/R meters, mirrored from centre | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Wave** | smoothed waveform | **Plasma** | solid colour field, warped by the spectrum |
 | **Scope** | trigger-synced oscilloscope, the trace holds still | **Chladni** | vibrating-plate figure that snaps between real resonances |
@@ -158,6 +158,7 @@ column and then the right.
 | **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
 | **Warp** | starfield, accelerating with the music | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Matrix** | digital rain, falling faster when it's loud | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
+| **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop |  |  |
 
 The eight **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,
@@ -205,8 +206,8 @@ shared reactivity budget. Each one maps real band data into its geometry,
 so what the music changes is what the object is doing, not just how bright
 the picture is.
 
-An eighty-first entry, **None**, is registered as the off switch, it draws nothing.
-That is why the test output counts 81 against the eighty listed here, and 93
+An eighty-second entry, **None**, is registered as the off switch, it draws nothing.
+That is why the test output counts 82 against the eighty-one listed here, and 94
 in total, because the twelve subcell variants below are registered whether or not
 the setting that offers them is on.
 

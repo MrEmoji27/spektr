@@ -57,6 +57,8 @@ SELF_ANIMATING = {
     "Matrix", "Spectro", "Plasma", "Gonio",
     # Gonio's phosphor, so its trail settles frame by frame on a steady input
     "Gonio Beat",
+    # its big figure keeps Gonio's phosphor, settling frame by frame
+    "Lyric Gonio Hollow",
     # scroll (ECG and its octant variant), standing-wave phase (Strings), ring
     # breathing and angular
     # spin (Arcs), travelling particles (Bubbles), curtain billow (Auroras),
@@ -135,7 +137,7 @@ SELF_ANIMATING = {
 }
 
 #: Modes driven by the waveform rather than the band levels.
-WAVEFORM_DRIVEN = {"Wave", "Scope", "Gonio", "Gonio Beat", "Lyric Gonio", "ECG", "Scope (o)", "ECG (o)"}
+WAVEFORM_DRIVEN = {"Wave", "Scope", "Gonio", "Gonio Beat", "Lyric Gonio", "Lyric Gonio Hollow", "ECG", "Scope (o)", "ECG (o)"}
 
 
 def ctx_for(w, h, frame, state, t, bands=None, silent=False, stereo=None, dt=1 / 60):

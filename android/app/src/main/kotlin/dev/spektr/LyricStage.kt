@@ -112,8 +112,8 @@ class LyricStage(context: Context) : View(context) {
             listPaint.typeface = Typeface.create(Typeface.DEFAULT, 500, false)
             bigPaint.typeface = Typeface.create(Typeface.DEFAULT, 800, false)
         } else {
-            listPaint.typeface = Typeface.create(family, Typeface.NORMAL)
-            bigPaint.typeface = Typeface.create(family, Typeface.BOLD)
+            listPaint.typeface = EngineManager.typefaceFor(context, family, Typeface.NORMAL)
+            bigPaint.typeface = EngineManager.typefaceFor(context, family, Typeface.BOLD)
         }
         cacheKey = ""                  // lay the lines out again in the new face
         leaving = null

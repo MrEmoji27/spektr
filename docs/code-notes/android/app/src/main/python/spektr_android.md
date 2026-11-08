@@ -524,3 +524,10 @@ Hidden since the same day (user: keep the grid ones as a hidden feature): the ro
 lyrics", shown only after seven taps on "made by zemo" on the home screen
 (`EngineManager.unlockClassicLyrics`, pref `classic_lyrics`). Locked, the app always starts in
 "real", whatever was saved.
+
+Script fonts (2026-11-08, the user asked for Japanese, Hindi, Telugu, Malayalam and Tamil):
+`EngineManager.SCRIPT_FONTS`, files in the app's `fonts/script` asset folder (Google Fonts, OFL, licences in
+`LICENSES-OFL.txt`), keyed `asset:<file>` in `stageFonts`; `EngineManager.typefaceFor` loads and
+caches them (a system family otherwise). The picker lists them after the system faces, grouped by
+script, each tile naming the font and showing a few words in its script. Minikin falls back to the
+system fonts for any letter a font lacks (Latin in a Telugu font, say). About 9 MB of APK.

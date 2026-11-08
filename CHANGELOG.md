@@ -17,6 +17,15 @@ screen refresh. Switching mode or theme while drawing directly no longer paints 
 at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
 20 writes to 2.
 
+**Android: fonts for the songs' own scripts.** The real-text lyrics' font picker now offers fonts
+made for Japanese (Zen Maru Gothic, Dela Gothic One), Hindi (Mukta, Kalam, Rozha One), Telugu
+(Ramabhadra, Mallanna), Malayalam (Manjari, Gayathri) and Tamil (Mukta Malar, Pavanam), each tile
+showing a few words in its script. All free fonts under the SIL Open Font License.
+
+**Lyric Gonio Hollow.** Lyric Gonio turned inside out: the words are hollow, the beam runs round
+their outlines, and Gonio's figure plays big all around them, so the words read as holes cut in the
+light. Desktop and Android.
+
 **Lyric Gonio, a fifth lyric mode.** The goniometer writes the words. Gonio is an XY scope, and
 here its beam is steered along the letters of the line being sung, carrying the music's own
 wobble, so the words shimmer like the trace does. A new line pulls the figure into the letters;

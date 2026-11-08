@@ -494,7 +494,7 @@ object EngineManager {
                 modeFonts = picked
                 stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "morph"
                 stageFonts = STAGE_MODES.associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
-                    .filterValues { it in STAGE_FONT_CHOICES }
+                    .filterValues { v -> v in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == v } }
                 ui.launch { restartShuffle() }
                 e
             } catch (t: Throwable) {
@@ -1124,6 +1124,45 @@ object EngineManager {
         "sans-serif-condensed", "sans-serif-smallcaps", "serif", "monospace", "serif-monospace",
         "casual", "cursive",
     )
+    /**
+     * Fonts for the songs' own scripts, shipped in assets/fonts/script (SIL Open Font License,
+     * LICENSES-OFL.txt beside them), offered for the real-text lyrics next to the system's faces.
+     * Keyed "asset:<file>". Each has a sample word in its script for the picker.
+     */
+    class ScriptFont(val file: String, val name: String, val script: String, val sample: String) {
+        val key: String get() = "asset:$file"
+    }
+
+    val SCRIPT_FONTS = listOf(
+        ScriptFont("ZenMaruGothic-Bold.ttf", "Zen Maru Gothic", "Japanese", "歌のことば"),
+        ScriptFont("DelaGothicOne-Regular.ttf", "Dela Gothic One", "Japanese", "歌のことば"),
+        ScriptFont("Mukta-Bold.ttf", "Mukta", "Hindi", "गीत के बोल"),
+        ScriptFont("Kalam-Bold.ttf", "Kalam", "Hindi", "गीत के बोल"),
+        ScriptFont("RozhaOne-Regular.ttf", "Rozha One", "Hindi", "गीत के बोल"),
+        ScriptFont("Ramabhadra-Regular.ttf", "Ramabhadra", "Telugu", "పాట మాటలు"),
+        ScriptFont("Mallanna-Regular.ttf", "Mallanna", "Telugu", "పాట మాటలు"),
+        ScriptFont("Manjari-Bold.ttf", "Manjari", "Malayalam", "പാട്ടിന്റെ വരികൾ"),
+        ScriptFont("Gayathri-Bold.ttf", "Gayathri", "Malayalam", "പാട്ടിന്റെ വരികൾ"),
+        ScriptFont("MuktaMalar-Bold.ttf", "Mukta Malar", "Tamil", "பாடல் வரிகள்"),
+        ScriptFont("Pavanam-Regular.ttf", "Pavanam", "Tamil", "பாடல் வரிகள்"),
+    )
+
+    private val faces = HashMap<String, android.graphics.Typeface>()
+
+    /** The typeface for a stage font key: a system family, or a script font from the assets. */
+    fun typefaceFor(context: android.content.Context, key: String, style: Int): android.graphics.Typeface =
+        if (key.startsWith("asset:")) {
+            synchronized(faces) {
+                faces.getOrPut(key) {
+                    runCatching {
+                        android.graphics.Typeface.createFromAsset(context.assets, "fonts/script/" + key.removePrefix("asset:"))
+                    }.getOrDefault(android.graphics.Typeface.DEFAULT)
+                }
+            }
+        } else {
+            android.graphics.Typeface.create(key, style)
+        }
+
     private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
     private const val KEY_STOP_STYLE = "stop_style"
 
@@ -1161,7 +1200,8 @@ object EngineManager {
     /** The real-text font for the mode on screen; "" is the stage's default. */
     fun useStageFont(key: String) {
         val m = mode
-        if (m !in STAGE_MODES || (key.isNotEmpty() && key !in STAGE_FONT_CHOICES)) return
+        if (m !in STAGE_MODES || (key.isNotEmpty() && key !in STAGE_FONT_CHOICES &&
+                SCRIPT_FONTS.none { it.key == key })) return
         stageFonts = if (key.isEmpty()) stageFonts - m else stageFonts + (m to key)
         prefs?.edit()?.putString(KEY_STAGE_FONT_PREFIX + m, key)?.apply()
         stageInvalidate?.invoke()
@@ -1186,7 +1226,7 @@ object EngineManager {
     }
 
     /** The modes that draw the song's words, and so need [NowPlaying]. */
-    val LYRIC_MODES = setOf("Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio")
+    val LYRIC_MODES = setOf("Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow")
 
     /** What the lyric lookup is doing, polled while a lyric mode is on screen. */
     var lyricsState by mutableStateOf("waiting")

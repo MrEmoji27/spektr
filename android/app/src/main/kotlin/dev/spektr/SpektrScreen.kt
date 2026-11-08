@@ -605,11 +605,12 @@ private fun ThemeGrid(
     }
 }
 
-/** Real-text faces for the stage modes, each tile named in its own face. */
+/** Real-text faces for the stage modes, each tile named in its own face; then the script fonts. */
 @Composable
 private fun StageFontGrid(palette: Palette) {
     val current = EngineManager.stageFonts[EngineManager.mode].orEmpty()
     val choices = listOf("") + EngineManager.STAGE_FONT_CHOICES
+    val context = LocalContext.current
     LazyVerticalGrid(
         columns = GridCells.Adaptive(190.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -625,6 +626,22 @@ private fun StageFontGrid(palette: Palette) {
             Tile(if (key.isEmpty()) "default" else key.removePrefix("sans-serif-").replace("-", " "),
                 key == current, palette, fontFamily = face) {
                 EngineManager.useStageFont(key)
+            }
+        }
+        // The songs' own scripts: each tile says its name and a few words in its script, set in it.
+        for ((script, fonts) in EngineManager.SCRIPT_FONTS.groupBy { it.script }) {
+            item(key = "script:$script", span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle(script, fonts.size, palette)
+            }
+            items(fonts.size, key = { fonts[it].key }) { k ->
+                val f = fonts[k]
+                val face = remember(f.key) {
+                    FontFamily(androidx.compose.ui.text.font.Typeface(
+                        EngineManager.typefaceFor(context, f.key, android.graphics.Typeface.NORMAL)))
+                }
+                Tile("${f.name}   ${f.sample}", f.key == current, palette, fontFamily = face) {
+                    EngineManager.useStageFont(f.key)
+                }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }

@@ -48,6 +48,7 @@
   Bootleg                 a netrunner's terminal: the line cut out of a live log, the word being said on fire, the spectrum on the side
   TTY                     the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style
   Lyric Gonio             the goniometer's beam writes the line being sung, shaking with the music; a kick echoes the words
+  Lyric Gonio Hollow      Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays around
   Spectro                 scrolling waterfall — frequency up, time across
   Plasma                  solid colour field, warped by the spectrum
   Plasma (o)              the same field at eight samples a cell instead of two — needs Unicode 16 octants  (opt-in: settings, or --mode)

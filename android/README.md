@@ -30,7 +30,7 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 76 of the engine's 93 modes, and the theme
+dialog first. The mode picker offers 77 of the engine's 94 modes, and the theme
 picker contains all 75 themes, and your own: "+ new theme" opens an editor (a chip and three
 sliders a colour, the picture following, a warning when yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
@@ -55,7 +55,7 @@ Modes and themes open in a panel on the right, grouped by family. Picking one
 keeps the panel open, so you judge it live behind the panel. It closes on the
 close chip, the back gesture or a tap on the picture, never on a scroll.
 
-**The lyric modes** (Lyrics, Lyric Line, Lyric Gonio, Bootleg, TTY) run here too. They need
+**The lyric modes** (Lyrics, Lyric Line, Lyric Gonio, Lyric Gonio Hollow, Bootleg, TTY) run here too. They need
 to know what is playing, and Android only tells apps with notification access.
 Switch it on once (the app shows a button when a lyric mode is picked, and
 settings has a "song titles" row). spektr reads the title, artist, length and
@@ -72,7 +72,11 @@ settings gains a "classic lyrics" row (real or grid; grid brings back the Lyric 
 
 The **font** chip shows only with a lyric mode on screen. In real text (Lyrics, Lyric Line) it lists
 the system's own faces, each tile set in its face: sans in four weights, condensed, small caps,
-serif, monospace, serif monospace, casual and cursive, remembered per mode.
+serif, monospace, serif monospace, casual and cursive, remembered per mode; then fonts for the songs'
+own scripts, each tile showing a few words in its script: Japanese (Zen Maru Gothic, Dela Gothic
+One), Hindi (Mukta, Kalam, Rozha One), Telugu (Ramabhadra, Mallanna), Malayalam (Manjari,
+Gayathri) and Tamil (Mukta Malar, Pavanam). They ship in the app's `fonts/script` asset folder under the SIL Open
+Font License (`LICENSES-OFL.txt` beside them); a letter a font lacks falls back to the system's.
 In grid, Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
 of them is on screen, and the panel lists those of the 51 that fit this screen (for TTY, a long line too), plus the mode's own.
 

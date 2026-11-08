@@ -48,3 +48,23 @@ text), not in `FONT_MODES`. Name card: marquee in alligator2, the family's font.
 `tests/test_lyric_gonio.py`: every font letter has strokes, the lit dots lie on the path, the
 figure plays with no line and forms the words over a moment, a kick echoes, another script and the
 messages go at the foot, any size draws.
+
+## Lyric Gonio Hollow (2026-11-08)
+
+The user: "invert the gonio effect so the words will be hollow and the gonio effect will be around
+them but i also like the current one so keep it". A second mode on the same routine
+(`_draw(ctx, hollow=True)`), its own scratch key.
+
+- `_hollow(text, dc, dr, aspect)`: the stroke path's dots grown by `max(1, int(unit * 0.3))` into
+  solid letters (thin enough that neighbours keep a gap), their inside (the solid eroded by one
+  dot) and their outline (solid minus inside). Each outline dot keeps the letter it grew from, for
+  the sweep. Cached.
+- The beam traces the outlines, not the strokes, and comes up as the words form.
+- Gonio's figure plays all the while, `HOLLOW_SCOPE` (1.45) times Gonio's size, at
+  `HOLLOW_FIGURE` (0.55) of the ink: the light around the words.
+- The insides are kept dark (`field[inside] *= 1 - form`): the words are holes in the light.
+- The braille threshold rises only half as far as in Lyric Gonio, so the figure stays visible.
+
+Tests: `test_hollow_*` in `tests/test_lyric_gonio.py` (outline lit, core dark, figure with no
+line). Audit: `SELF_ANIMATING` (the big figure's phosphor settles on steady input) and
+`WAVEFORM_DRIVEN`.

@@ -66,7 +66,7 @@ def test_the_beam_writes_the_words_where_the_path_runs():
     lit = _dots(codes)
     assert lit.sum() > 150
     # Nearly every lit cell sits on, or a wobble away from, the letters' path.
-    xs, ys, _o, _n = LG._path(LG.bigify(LINES[0]), W * 2, H * 4, 1.0)
+    xs, ys, _o, _n, _u = LG._path(LG.bigify(LINES[0]), W * 2, H * 4, 1.0)
     near = np.zeros((H, W), dtype=bool)
     for dx in (-3, -2, -1, 0, 1, 2, 3):
         for dy in (-4, 0, 4):
@@ -117,3 +117,40 @@ def test_any_size_draws():
         st, v = {}, view(LINES, 1, 0.3)
         codes, cidx = M.get("Lyric Gonio").fn(_ctx(v, st, w=w, h=h, hits=_reading()))
         assert codes.shape == (h, w) and cidx.shape == (h, w)
+
+
+# ── Lyric Gonio Hollow: the words cut out of the light ──────────────────────
+
+def _run_hollow(v, frames=40):
+    st, out = {}, None
+    for i in range(frames):
+        out = M.get("Lyric Gonio Hollow").fn(_ctx(v, st, t=i / 60, hits=_reading()))
+    return st, out
+
+
+def test_hollow_is_its_own_lyric_mode_next_to_lyric_gonio():
+    names = [m.name for m in M.MODES]
+    assert names.index("Lyric Gonio Hollow") == names.index("Lyric Gonio") + 1
+    assert "Lyric Gonio Hollow" in M.LYRIC_MODES and "Lyric Gonio Hollow" not in M.DESKTOP_ONLY
+
+
+def test_hollow_letters_are_dark_inside_and_traced_round():
+    _st, (codes, _c) = _run_hollow(view(LINES, 0, 0.5))
+    shape = LG._hollow(LG.bigify(LINES[0]), W * 2, H * 4, 1.0)
+    ex, ey, _o, _n, inside = shape
+    assert inside.any() and ex.size > 100
+    # Braille dots back to a dot grid, then: the insides hold almost nothing, the outlines plenty.
+    dots = np.zeros((H * 4, W * 2), dtype=bool)
+    bits = [(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 0), (3, 1)]
+    braille = (codes >= 0x2800) & (codes <= 0x28FF)
+    for k, (dy, dx) in enumerate(bits):
+        on = braille & (((codes - 0x2800) >> k) & 1).astype(bool)
+        dots[dy::4, dx::2] = on
+    on_edge = dots[ey.astype(int), ex.astype(int)].mean()
+    in_core = dots[inside].mean()
+    assert on_edge > 0.4 and in_core < 0.1
+
+
+def test_hollow_lets_the_figure_play_with_no_line():
+    _st, (codes, _c) = _run_hollow(view(LINES, -1, 0.0))
+    assert ((codes >= 0x2801) & (codes <= 0x28FF)).sum() > 30
