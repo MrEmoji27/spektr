@@ -1616,3 +1616,28 @@ def test_sweep_words_split_by_the_wide_japanese_space():
     text = "あいう　えおか"                      # cells: 6, a wide space 2, 6: 14
     assert lyrics.snap_sweep(text, 2 / 14, "word") == 6 / 14
     assert lyrics.snap_sweep(text, 9 / 14, "word") == 1.0           # in the last word: all of it
+
+
+def test_words_timed_past_the_recording_are_another_cuts_and_go_untimed():
+    # A 200 s recording whose upload times its words from 2:01 to 5:41 (a longer cut's times).
+    late = "[02:01.00]a made up line\n[05:41.00]another made up line"
+    found = lyrics._from_payload({"syncedLyrics": late, "plainLyrics": "a made up line\nanother made up line",
+                                  "duration": 200.0})
+    assert found is not None and not found.synced
+    assert [t for _w, t in found.lines] == ["a made up line", "another made up line"]
+    # Within the length (an outro line a few seconds past is fine), the times stay.
+    fine = lyrics._from_payload({"syncedLyrics": "[00:10.00]one\n[03:25.00]two", "duration": 200.0})
+    assert fine.synced
+    # No length known: nothing to check against.
+    assert lyrics._from_payload({"syncedLyrics": late}).synced
+
+
+def test_the_last_guard_drops_times_past_the_players_length(monkeypatch):
+    lyrics._SESSION_CACHE.clear()
+    timed = lyrics.Lyrics([(121.0, "a made up line"), (341.0, "another made up line")], True, 0.0)
+    monkeypatch.setattr(lyrics, "_request", lambda *a, **k: (timed, False))
+    monkeypatch.setattr(lyrics, "_search", lambda *a, **k: ([], False))
+    monkeypatch.setattr(lyrics, "_ask_catalogues", lambda *a, **k: (None, False))
+    monkeypatch.setattr(lyrics, "_jiosaavn", lambda *a, **k: (None, False))
+    found = lyrics.fetch("Made Up Song", "Nobody", 5.0, 204.0)
+    assert found is not None and not found.synced and len(found.lines) == 2

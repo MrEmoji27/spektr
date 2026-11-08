@@ -167,6 +167,25 @@ def _plain(text: str) -> list[tuple[float, str]]:
     return [(0.0, line.strip()) for line in (text or "").splitlines() if line.strip()]
 
 
+#: Timed words whose last line comes this long after the recording ends were timed for another cut.
+OVERRUN_S = 10.0
+
+
+def _overruns(lines, length: float) -> bool:
+    """Whether timed ``lines`` run past a recording ``length`` seconds long.
+
+    Every lrclib upload of Junko Yagami's "Mizuiro no Ame" (2026-11-09) is 202-204 s long and times
+    its words from 2:01 to 5:41, the 6:12 album cut's times: the app waited two minutes on the
+    dots, then sang the song's first line at its end. Timed like that, the words are not this
+    recording's, and showing them untimed is better than at the wrong time."""
+    return length > 0 and bool(lines) and max(when for when, _t in lines) > length + OVERRUN_S
+
+
+def _untimed(found: Lyrics) -> Lyrics:
+    """``found``'s words with their times dropped."""
+    return Lyrics([(0.0, text) for _w, text in found.lines if text.strip()], False, found.duration)
+
+
 def _from_payload(data) -> Lyrics | None:
     """The best of what the service sent back: timed words, else plain ones."""
     if not isinstance(data, dict):
@@ -175,7 +194,7 @@ def _from_payload(data) -> Lyrics | None:
     if isinstance(synced, str) and synced.strip():
         rows = parse_lrc_marked(synced)
         lines = [(when, line) for when, line, _m in rows]
-        if any(text for _when, text in lines):
+        if any(text for _when, text in lines) and not _overruns(lines, _length(data)):
             return Lyrics(lines, True, _length(data), _marks_of(rows))
     plain = data.get("plainLyrics")
     if isinstance(plain, str) and plain.strip():
@@ -955,6 +974,9 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     found = _drop_header(found, title, artist)
     if speed and found is not None:
         found = _stretched(found, played)
+    # Last guard, on the player's own length: any source's times past the song's end are another cut's.
+    if found is not None and found.synced and _overruns(found.lines, played):
+        found = _untimed(found)
     if found is None and worth_keeping and _whole:
         _note_miss(title, artist, played)
     if worth_keeping:
