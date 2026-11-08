@@ -30,7 +30,7 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 75 of the engine's 93 modes, and the theme
+dialog first. The mode picker offers 76 of the engine's 93 modes, and the theme
 picker contains all 75 themes, and your own: "+ new theme" opens an editor (a chip and three
 sliders a colour, the picture following, a warning when yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
@@ -48,11 +48,14 @@ capturing, a tap on the picture shows the bar and it hides itself four seconds a
 touch (the thin line under it counts down); an open panel keeps it up. On a narrow screen the
 chips keep their icons and drop their words.
 
+The home screen's "spektr" is set in the theme's own ramp, its glow breathing behind it
+(`HeroWordmark`; the glow needs Android 12).
+
 Modes and themes open in a panel on the right, grouped by family. Picking one
 keeps the panel open, so you judge it live behind the panel. It closes on the
 close chip, the back gesture or a tap on the picture, never on a scroll.
 
-**The lyric modes** (Lyrics, Lyric Line, Bootleg, TTY) run here too. They need
+**The lyric modes** (Lyrics, Lyric Line, Lyric Gonio, Bootleg, TTY) run here too. They need
 to know what is playing, and Android only tells apps with notification access.
 Switch it on once (the app shows a button when a lyric mode is picked, and
 settings has a "song titles" row). spektr reads the title, artist, length and
@@ -267,16 +270,24 @@ version sections, is in [`CHANGELOG.md`](../CHANGELOG.md).
 
 ## Grace stop
 
-Stop does not cut. `CaptureController.State.Stopping`: the first tap stops feeding audio to the
-engine (`EngineManager.push` drops it), so every mode falls to rest on silence the way it would in
-a quiet passage; the picture dims from 1 to `IDLE_DIM` (0.35, the home screen's) over `GRACE_MS`
-(2 s); then `MainActivity.finishStop` ends the service and the home screen takes over at the same
-brightness. Rendering and the lyric state stay on through it (`CaptureController.live`). A second
-tap ("stop now"), or the notification's stop, ends it at once.
+Stop does not cut, and the mode plays on while it leaves: the audio keeps flowing until the
+service ends. Settings, "stop", picks how (`EngineManager.stopStyle`, `MainActivity.stopCapture`,
+`CaptureController.beginStop`):
+
+- **morph** (default): the engine dissolves the picture out (`Engine.stop_morph`,
+  `_transit`: `dissolve.blend` from the live frame to an empty one, the mode family's morph
+  entrance) at full light over `MORPH_STOP_MS` (1.2 s). Home then snaps the light to `IDLE_DIM`
+  on the empty screen and the engine morphs the mode back in (`home_entrance`). A mode that is not a
+  grid frame (a GPU scene, the GPU dots, the real-text lyrics) fades instead (`canMorphOut`).
+- **fade**: the picture fades to black over `FADE_STOP_MS` (4 s) on a smootherstep, which lingers
+  at full light and settles into black; home rises back in over `HOME_RISE_MS`.
+
+A second tap ("stop now"), or the notification's stop, ends it at once; the light settles over
+`SETTLE_MS` and a morph that was running is replaced by the home entrance.
 
 Brightness is `CaptureController.brightness()`, a smoothstep fade that is a function of the clock.
-Setting `state` aims it: up to 1 over `RISE_MS` on capture, down over `GRACE_MS` on stop, to
-`IDLE_DIM` over `SETTLE_MS` on idle. `GridRenderer` and `SceneRenderer` read it on the GL thread
+Setting `state` aims it: up to 1 over `RISE_MS` on capture, held or faded on stop (above), and
+home's level on idle. `GridRenderer` and `SceneRenderer` read it on the GL thread
 each frame (`uDim`); no Compose state moves, so nothing recomposes during a fade. There is one
 `GridView` for home and capture, in `SpektrScreen`, under a `Crossfade` of the controls: a view per
 screen meant a new GL surface at the end of every fade.

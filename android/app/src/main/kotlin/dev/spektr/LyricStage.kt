@@ -105,7 +105,7 @@ class LyricStage(context: Context) : View(context) {
     private var faceKey = "\u0000"
 
     private fun useFaces(kind: String) {
-        val family = EngineManager.stageFonts[if (kind == "line") "Lyric Line" else "Lyrics"].orEmpty()
+        val family = EngineManager.stageFonts[EngineManager.mode].orEmpty()
         if (family == faceKey) return
         faceKey = family
         if (family.isEmpty()) {

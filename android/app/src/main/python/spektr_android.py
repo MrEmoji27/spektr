@@ -127,7 +127,9 @@ from spektr_audio.modes import scenes as _scenes
 #: Modes the GPU grid view can draw from numbers (``planes == 6``), and what makes the numbers. Only
 #: while Kotlin says that view is up: the Canvas fallback needs the glyphs.
 GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
+from spektr_audio import dissolve as _dissolve
 from spektr_audio import lyrics as _lyrics
+from spektr_audio.render import SPACE as _SPACE
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
 from spektr_audio.motion import (
     GLIDE_BLEND_TAU,
@@ -145,7 +147,7 @@ from spektr_audio.react import Plain, Reaction, beat_only
 WIRE_VERSION = 3
 
 #: The lyric modes whose words the app can draw as real text (Kotlin LyricStage), setting "lyric text".
-STAGE_MODES = frozenset({"Lyrics", "Lyric Line"})
+STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "Lyric Gonio"})
 
 SCENES = ("Metaball", "Wormhole", "Monolith", "Lattice")
 SCENE_INDEX = {name: i for i, name in enumerate(SCENES)}
@@ -423,6 +425,8 @@ class Engine:
         self._lyric_align = "left"
         self._overlay: list | None = None
         self._stage: dict | None = None
+        self._exit: tuple[float, float] | None = None     # stop morph: (start, seconds)
+        self._enter: tuple[float, float] | None = None    # home entrance: (start, seconds)
         self._lyric_text = "real"
         self._stats_ana = 0.0
         self._stats_hops = 0
@@ -711,6 +715,39 @@ class Engine:
         ms = int(max(-LYRIC_DELAY_MAX_MS, min(LYRIC_DELAY_MAX_MS, int(ms))))
         self._words.delay = ms / 1000.0
         return ms
+
+    def stop_morph(self, seconds: float) -> None:
+        """Stop, the morph way: from now the picture dissolves into nothing over ``seconds``, the
+        mode running and hearing the music all the while, in its family's morph entrance played
+        out. It stays empty after, until ``home_entrance``."""
+        self._exit = (time.monotonic(), max(0.1, float(seconds)))
+        self._enter = None
+
+    def home_entrance(self, seconds: float = _dissolve.SECONDS) -> None:
+        """After a stop: the mode morphs back in from nothing, as on a mode change. Ends any exit."""
+        self._exit = None
+        self._enter = (time.monotonic(), max(0.1, float(seconds)))
+
+    def _transit(self, mode, out: tuple) -> tuple:
+        """The frame through a stop morph or the home entrance, if one is running."""
+        if self._exit is None and self._enter is None:
+            return out
+        codes = out[0]
+        blank = (np.full_like(codes, _SPACE), np.zeros_like(out[1]))
+        if len(out) == 3:
+            blank += (np.full_like(out[2], 255),)          # 255: no background (GridRenderer)
+        style = _dissolve.Style(entrance=_dissolve.ENTRANCES.get(mode.group) or "draw", travel=False)
+        now = time.monotonic()
+        if self._exit is not None:
+            t0, length = self._exit
+            p = (now - t0) / length
+            return blank if p >= 1.0 else _dissolve.blend(out, blank, _dissolve.ease(p), style=style)
+        t0, length = self._enter
+        p = (now - t0) / length
+        if p >= 1.0:
+            self._enter = None
+            return out
+        return _dissolve.blend(blank, out, _dissolve.ease(p), style=style)
 
     def set_lyric_text(self, name: str) -> str:
         """"real" (Lyrics and Lyric Line drawn by the app as real text: ``lyric_stage``) or "grid"
@@ -1082,7 +1119,7 @@ class Engine:
                 return out_bytes
 
         m0 = time.thread_time()
-        out = hit_post(mode, ctx, mode.fn(ctx))
+        out = self._transit(mode, hit_post(mode, ctx, mode.fn(ctx)))
         self._stats_mode += time.thread_time() - m0
         codes, cidx = out[0], out[1]
         bidx = out[2] if len(out) == 3 else None

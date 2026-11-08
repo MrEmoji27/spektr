@@ -17,7 +17,7 @@ NEW = {
     "JP LED Wall": "a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes",
     "Band": "a little band playing what the onset detector hears: every kick, snare and hat lands on the kit",
     "Gonio Beat": "Gonio on the beat: kicks punch the trace and ripple echoes of its shape outward",
-    "Lyric Gonio": "the line being sung in big letters, Gonio Beat's trace and its kick echoes behind it, the words nodding to the kick (desktop only for now)",
+    "Lyric Gonio": "the line being sung in big letters, Gonio Beat's trace and its kick echoes behind it, the words nodding to the kick",
 }
 
 HEAD = "| | | | |\n|---|---|---|---|\n"

@@ -222,6 +222,16 @@ class PyEngine private constructor(
         engine.callAttr("overlay").toString()
 
     /** "real" (Lyrics and Lyric Line drawn by [LyricStage]) or "grid" (the engine draws them). */
+    /** Stop, the morph way: the picture dissolves out over [seconds] (spektr_android.Engine.stop_morph). */
+    fun stopMorph(seconds: Double) {
+        engine.callAttr("stop_morph", seconds)
+    }
+
+    /** The mode morphs back in from nothing (after a stop). */
+    fun homeEntrance() {
+        engine.callAttr("home_entrance")
+    }
+
     fun setLyricText(name: String): String =
         engine.callAttr("set_lyric_text", name).toString()
 

@@ -41,7 +41,11 @@ def lyric_gonio(ctx: Ctx):
     tint = np.asarray(ctx.ramp((np.sqrt(cell_max(layer)) * TRACE_DIM).astype(np.float32)), dtype=cidx.dtype)
     h, w = codes.shape
     back, tint = back[:h, :w], tint[:h, :w]
-    free = ~_halo(codes != SPACE) & (back != SPACE)
+    free = back != SPACE
+    # On Android the app draws the words as real text over the grid (LyricStage): there are no
+    # letters here to keep the trace off, so the whole trace goes in, at the same half light.
+    if getattr(ctx, "stage", None) is None:
+        free &= ~_halo(codes != SPACE)
     codes[free] = back[free]
     cidx[free] = tint[free]
     return codes, cidx

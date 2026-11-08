@@ -123,7 +123,7 @@ column and then the right.
 | **Columns** | gapless, interpolated across the full width | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
 | **Ladder** | segmented LED stack | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot |
 | **Mirror** | grows out from the centre line | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |
-| **Readout** | scrolling numeric ticker, band levels as plain digits | **Lyric Gonio** | the line being sung in big letters, Gonio Beat's trace and its kick echoes behind it, the words nodding to the kick (desktop only for now) |
+| **Readout** | scrolling numeric ticker, band levels as plain digits | **Lyric Gonio** | the line being sung in big letters, Gonio Beat's trace and its kick echoes behind it, the words nodding to the kick |
 | **Stereo** | per-band L/R meters, mirrored from centre | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Wave** | smoothed waveform | **Plasma** | solid colour field, warped by the spectrum |
 | **Scope** | trigger-synced oscilloscope, the trace holds still | **Chladni** | vibrating-plate figure that snaps between real resonances |

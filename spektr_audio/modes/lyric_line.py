@@ -327,7 +327,7 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
         return empty(w, h)
 
     if getattr(ctx, "stage", None) is not None:
-        stage_sheet(ctx, "line")
+        stage_sheet(ctx, "line", boost)
         codes, cidx = empty(w, h)
         if ctx.backdrop == "spectrum":
             _backdrop(ctx, codes, cidx)

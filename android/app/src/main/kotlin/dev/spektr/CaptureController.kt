@@ -7,11 +7,35 @@ import androidx.compose.runtime.setValue
 /** Who owns the screen: nothing, the capture foreground service, or the service on its way out. */
 object CaptureController {
     /**
-     * [Stopping] is the grace stop: stop was tapped, the audio is no longer fed to the engine (so
-     * every mode falls to rest its own way), the picture dims to the home screen's level over
-     * [GRACE_MS], and only then does the service end. Tapping stop again ends it at once.
+     * [Stopping] is the grace stop: stop was tapped, the mode keeps running on the music, and the
+     * picture leaves the way [stopKind] says, then the service ends. Tapping stop again ends it at
+     * once. [StopKind.Morph]: the picture dissolves out like a mode change played backwards, at full
+     * light, over [MORPH_STOP_MS]; home then morphs the mode back in at the home screen's level.
+     * [StopKind.Fade]: a slow cinematic fade to black over [FADE_STOP_MS]; home then rises in.
      */
     enum class State { Idle, Capturing, Stopping }
+
+    enum class StopKind { Morph, Fade }
+
+    /** How the stop running now (or the last one) leaves. Set by [beginStop]. */
+    @Volatile var stopKind = StopKind.Fade
+        private set
+
+    /** Whether the stop ran its whole course (else it was cut: a second tap, the system). */
+    @Volatile private var completed = false
+
+    /** Starts a grace stop of [kind]; returns how long it runs, in ms. */
+    fun beginStop(kind: StopKind): Long {
+        stopKind = kind
+        completed = false
+        state = State.Stopping
+        return if (kind == StopKind.Morph) MORPH_STOP_MS else FADE_STOP_MS
+    }
+
+    /** The stop ran its course; the service is about to end. */
+    fun stopCompleted() {
+        completed = true
+    }
 
     private var _state by mutableStateOf(State.Idle)
 
@@ -23,15 +47,39 @@ object CaptureController {
             _state = v
             when (v) {
                 State.Capturing -> fadeTo(1f, RISE_MS)
-                State.Stopping -> fadeTo(IDLE_DIM, GRACE_MS)
-                // After a grace stop the picture is already there and this moves nothing; after a
-                // cut (second tap, the system ending the projection) it settles quickly, no jump.
-                State.Idle -> fadeTo(IDLE_DIM, SETTLE_MS)
+                // Morph: full light while the picture dissolves; fade: slowly down to black.
+                State.Stopping -> if (stopKind == StopKind.Morph) fadeTo(1f, 0L) else fadeTo(0f, FADE_STOP_MS, slow = true)
+                State.Idle -> home()
             }
         }
 
-    /** How long the picture takes to wind down after stop. */
-    const val GRACE_MS = 2000L
+    /** The morph stop: as long as the dissolve takes to clear the screen. */
+    const val MORPH_STOP_MS = 1200L
+
+    /** The cinematic fade: long enough to feel like an ending, short enough to wait for. */
+    const val FADE_STOP_MS = 4000L
+
+    /** After a fade to black, the home screen's picture rises back in over this. */
+    const val HOME_RISE_MS = 900L
+
+    /**
+     * Back home. After a morph the screen is empty: the light goes straight to the home level and
+     * the engine morphs the mode in. After a whole fade the picture is black and rises back. After
+     * a cut it settles quickly from wherever it was, no jump.
+     */
+    private fun home() {
+        val wasMorph = stopKind == StopKind.Morph
+        when {
+            wasMorph -> {
+                fadeTo(IDLE_DIM, 0L)
+                EngineManager.homeEntrance()
+            }
+            completed -> fadeTo(IDLE_DIM, HOME_RISE_MS)
+            else -> fadeTo(IDLE_DIM, SETTLE_MS)
+        }
+        completed = false
+        stopKind = StopKind.Fade
+    }
 
     /** How long the picture takes to come up to full when capture starts. */
     const val RISE_MS = 450L
@@ -49,14 +97,14 @@ object CaptureController {
     // The first version animated a Compose float: every step recomposed the capture screen, and each
     // recomposition re-submitted the view's last *kind-change* frame, seconds old, so the dimming
     // picture flickered back to an old frame sixty times a second. Here nothing recomposes.
-    private class Fade(val from: Float, val to: Float, val startNs: Long, val lenNs: Long)
+    private class Fade(val from: Float, val to: Float, val startNs: Long, val lenNs: Long, val slow: Boolean = false)
 
     // One object swapped whole, so the GL thread never reads half of a new fade.
     @Volatile private var fade = Fade(IDLE_DIM, IDLE_DIM, 0L, 0L)
 
-    private fun fadeTo(target: Float, ms: Long) {
+    private fun fadeTo(target: Float, ms: Long, slow: Boolean = false) {
         val now = System.nanoTime()
-        fade = Fade(brightness(now), target, now, ms * 1_000_000L)
+        fade = Fade(brightness(now), target, now, ms * 1_000_000L, slow)
     }
 
     /** The picture's brightness now: 1 is full, [IDLE_DIM] is the home screen. Any thread. */
@@ -65,7 +113,9 @@ object CaptureController {
         if (f.lenNs <= 0L) return f.to
         val t = ((now - f.startNs).toFloat() / f.lenNs).coerceIn(0f, 1f)
         // Smoothstep: no kink at either end, so the dim neither jolts in nor lands with a bump.
-        val e = t * t * (3f - 2f * t)
+        // The cinematic fade uses smootherstep, flatter still at both ends: it lingers at full
+        // light, then lets go, and settles into black instead of arriving there.
+        val e = if (f.slow) t * t * t * (t * (t * 6f - 15f) + 10f) else t * t * (3f - 2f * t)
         return f.from + (f.to - f.from) * e
     }
 }

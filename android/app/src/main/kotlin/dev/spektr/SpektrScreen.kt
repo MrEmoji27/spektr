@@ -324,12 +324,7 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                "spektr",
-                color = Color(palette.fg),
-                fontFamily = FontFamily(Font(R.font.dejavu_sans_bold)),
-                fontSize = 56.sp,
-            )
+            HeroWordmark(palette)
             MadeBy(palette)
         }
         Column(
@@ -723,6 +718,9 @@ private fun Tile(
     }
 }
 
+/** A changelog paragraph that opens with a bold headline: the headline, then the rest. */
+private val HEADLINE = Regex("""^\*\*(.+?)\*\*\s*(.*)$""")
+
 /** One `##` section of the changelog: a version, and everything said about it. */
 private class Release(val title: String, val body: List<String>)
 
@@ -761,6 +759,8 @@ private fun ChangelogList(palette: Palette) {
     // changelog is what changed *this* time; the older entries are there to
     // be looked up, not to be scrolled past on the way.
     val open = remember(versions) { mutableStateListOf(*Array(versions.size) { it == 0 }) }
+    // Paragraphs opened by hand, as "release:line"; all start folded.
+    val unfolded = remember(versions) { mutableStateListOf<String>() }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 24.dp),
@@ -801,7 +801,37 @@ private fun ChangelogList(palette: Palette) {
                 }
             }
             if (open[v]) {
-                items(release.body.size) { i -> ChangelogLine(release.body[i], fg) }
+                // A paragraph that opens with a bold headline folds to that headline; a tap opens
+                // it. Everything else (headings, bullets, tables) shows as it is.
+                items(release.body.size) { i ->
+                    val raw = release.body[i]
+                    val m = HEADLINE.matchEntire(raw.trim())
+                    if (m == null) {
+                        ChangelogLine(raw, fg)
+                    } else {
+                        val key = "$v:$i"
+                        val shown = key in unfolded
+                        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { if (shown) unfolded.remove(key) else unfolded.add(key) }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(if (shown) ShellIcons.Down else ShellIcons.Next, null, tint = fg.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(16.dp))
+                                Text(m.groupValues[1].trimEnd('.'), color = fg, fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            }
+                            if (shown && m.groupValues[2].isNotBlank()) {
+                                Text(markdownLine(m.groupValues[2].trim()), color = fg.copy(alpha = 0.85f), fontSize = 14.sp,
+                                    lineHeight = 20.sp, modifier = Modifier.padding(start = 28.dp, bottom = 6.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -963,6 +993,20 @@ private fun SettingsList(palette: Palette) {
                             EngineManager.useShuffleSeconds(sec)
                         }
                     }
+                }
+            }
+        }
+
+        SettingRow(
+            "stop",
+            "How the picture leaves when you tap stop. \"morph\" dissolves it out the way a mode " +
+                "change does, then the home screen morphs it back in. \"fade\" lets the mode play " +
+                "on while it slowly fades to black, like the end of a film. Tap stop twice to end at once.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (s in EngineManager.STOP_STYLES) {
+                    Chip(s, palette, emphasis = s == EngineManager.stopStyle) { EngineManager.useStopStyle(s) }
                 }
             }
         }

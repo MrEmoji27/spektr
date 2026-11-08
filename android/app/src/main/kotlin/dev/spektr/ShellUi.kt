@@ -1,5 +1,11 @@
 package dev.spektr
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +25,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -211,4 +226,47 @@ fun PanelHeading(title: String, palette: Palette, count: Int? = null) {
             letterSpacing = 1.2.sp)
         if (count != null) Text("  $count", color = fg.copy(alpha = 0.4f), fontSize = 12.sp)
     }
+}
+
+/**
+ * The home screen's "spektr": the theme's own ramp across the letters, from its middle up to its
+ * accent, so the word changes with the theme like everything else; and a glow behind it, two
+ * blurred copies of the word, breathing in and out every few seconds. Blur needs Android 12;
+ * older phones get the word without the glow.
+ */
+@Composable
+fun HeroWordmark(palette: Palette, size: Float = 56f) {
+    val r = palette.ramp
+    val colors = if (r.size >= 3) listOf(Color(r[r.size * 3 / 5]), Color(r[r.size * 17 / 20]), Color(r.last()))
+    else listOf(Color(palette.fg), Color(palette.fg))
+    val brush = Brush.linearGradient(colors)
+    val breath by rememberInfiniteTransition(label = "hero").animateFloat(
+        initialValue = 0.35f, targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "glow",
+    )
+    val style = TextStyle(brush = brush, fontFamily = FontFamily(Font(R.font.dejavu_sans_bold)), fontSize = size.sp)
+    Box(contentAlignment = Alignment.Center) {
+        // The wide, faint halo, then the tight bright one, then the word itself.
+        // Padding inside the layer: a layer is cut at its own bounds, and a word-sized one showed
+        // the blur as a box around the word.
+        Text("spektr", style = style, modifier = Modifier
+            .overflowCentred()
+            .graphicsLayer { alpha = breath * 0.55f }
+            .blur(34.dp, BlurredEdgeTreatment.Unbounded)
+            .padding(64.dp))
+        Text("spektr", style = style, modifier = Modifier
+            .overflowCentred()
+            .graphicsLayer { alpha = breath }
+            .blur(12.dp, BlurredEdgeTreatment.Unbounded)
+            .padding(64.dp))
+        Text("spektr", style = style)
+    }
+}
+
+/** Measured as big as it likes, laid out as taking no room, drawn centred on its slot: a glow
+ *  spreads past the word without pushing what is under it. */
+private fun Modifier.overflowCentred(): Modifier = layout { measurable, _ ->
+    val p = measurable.measure(Constraints())
+    layout(0, 0) { p.place(-p.width / 2, -p.height / 2) }
 }

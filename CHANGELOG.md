@@ -17,10 +17,16 @@ screen refresh. Switching mode or theme while drawing directly no longer paints 
 at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
 20 writes to 2.
 
-**Lyric Gonio, a fifth lyric mode (desktop).** Lyric Line's big words in front, Gonio Beat's trace
-behind them, dimmed, with its kick echoes. A ring of one empty cell keeps the trace off every
-letter. A kick lifts the words a little and lets them settle. Desktop only until it has been
-seen live.
+**Lyric Gonio, a fifth lyric mode.** Lyric Line's big words in front, Gonio Beat's trace behind
+them, dimmed, with its kick echoes. A ring of one empty cell keeps the trace off every letter. A
+kick lifts the words a little and lets them settle. On Android the words are real text over the
+trace, in a font you pick.
+
+**Android: stop leaves in style.** Stop no longer cuts the sound and dims. The mode plays on while
+it leaves, one of two ways (settings, "stop"): **morph** dissolves the picture out the way a mode
+change does, then the home screen morphs it back in; **fade** lets it slowly fade to black, like
+the end of a film. Tap stop twice to end at once. The home screen's "spektr" now wears the
+theme's colours, with a glow that breathes behind it.
 
 **Android: detail follows the screen.** "auto" is the new default for detail: rows come from the
 screen's height and turn with it, 40 across and 72 upright on the 10-inch tablet, and as many rows

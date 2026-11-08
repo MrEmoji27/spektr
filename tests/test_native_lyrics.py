@@ -348,3 +348,34 @@ def test_bridge_stage_encoding_sends_the_lines_only_when_they_change():
     assert eng.lyric_stage("ab").split("\x1f")[16] == "="
     eng._lyric_text = "real"
     assert eng.set_lyric_text("grid") == "grid" and eng.set_lyric_text("nonsense") == "grid"
+
+
+# ── the stop morph (Android): the picture dissolves out, then morphs back in at home ──────────
+
+def test_stop_morph_clears_the_frame_and_the_entrance_brings_it_back():
+    import time as _time
+
+    import spektr_android as B
+    from spektr_audio.modes import get as get_mode
+    from spektr_audio.render import SPACE
+
+    eng = B.Engine.__new__(B.Engine)
+    eng._exit = eng._enter = None
+    mode = get_mode("Bars")
+    codes = np.full((10, 20), ord("█"), dtype=np.int32)
+    frame = (codes, np.full((10, 20), 5, dtype=np.int32))
+    assert eng._transit(mode, frame) is frame                      # nothing running: untouched
+    eng.stop_morph(1.0)
+    eng._exit = (_time.monotonic() - 0.5, 1.0)                     # half way out
+    half = eng._transit(mode, frame)
+    assert 0 < int((half[0] != SPACE).sum()) < codes.size
+    eng._exit = (_time.monotonic() - 2.0, 1.0)                     # all the way out: empty
+    assert int((eng._transit(mode, frame)[0] != SPACE).sum()) == 0
+    eng.home_entrance(1.0)
+    assert eng._exit is None
+    eng._enter = (_time.monotonic() - 2.0, 1.0)                    # entrance done: the mode again
+    assert eng._transit(mode, frame) is frame and eng._enter is None
+    with_bg = frame + (np.full((10, 20), 3, dtype=np.uint8),)
+    eng._exit = (_time.monotonic() - 2.0, 1.0)
+    out = eng._transit(mode, with_bg)
+    assert len(out) == 3 and int((out[2] != 255).sum()) == 0      # no background left either

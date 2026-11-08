@@ -492,6 +492,7 @@ object EngineManager {
                     }
                 }
                 modeFonts = picked
+                stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "morph"
                 stageFonts = STAGE_MODES.associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
                     .filterValues { it in STAGE_FONT_CHOICES }
                 ui.launch { restartShuffle() }
@@ -786,7 +787,7 @@ object EngineManager {
     }
 
     /** The modes [LyricStage] can draw (spektr_android.STAGE_MODES). */
-    val STAGE_MODES = setOf("Lyrics", "Lyric Line")
+    val STAGE_MODES = setOf("Lyrics", "Lyric Line", "Lyric Gonio")
 
     fun useLyricText(name: String) {
         val e = engine ?: return
@@ -1124,6 +1125,35 @@ object EngineManager {
         "casual", "cursive",
     )
     private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
+    private const val KEY_STOP_STYLE = "stop_style"
+
+    /** How stop leaves: "morph" (the picture dissolves out, then morphs back in at home) or
+     *  "fade" (a slow cinematic fade to black, the mode playing on). */
+    var stopStyle by mutableStateOf("morph")
+        private set
+
+    val STOP_STYLES = listOf("morph", "fade")
+
+    fun useStopStyle(name: String) {
+        if (name !in STOP_STYLES) return
+        stopStyle = name
+        prefs?.edit()?.putString(KEY_STOP_STYLE, name)?.apply()
+    }
+
+    /** Whether the engine can morph the mode on screen out: grid modes only. A GPU scene, the GPU
+     *  dots and the real-text lyrics are not grid frames, so they fade instead. */
+    val canMorphOut: Boolean
+        get() = mode !in scenes && !(gpuDotsOn && mode in GPU_DOT_MODES) && !onStage
+
+    fun stopMorph(ms: Long) {
+        val e = engine ?: return
+        scope.launch { runCatching { e.stopMorph(ms / 1000.0) } }
+    }
+
+    fun homeEntrance() {
+        val e = engine ?: return
+        scope.launch { runCatching { e.homeEntrance() } }
+    }
 
     var stageFonts: Map<String, String> by mutableStateOf(emptyMap())
         private set
@@ -1156,7 +1186,7 @@ object EngineManager {
     }
 
     /** The modes that draw the song's words, and so need [NowPlaying]. */
-    val LYRIC_MODES = setOf("Lyrics", "Lyric Line", "Bootleg", "TTY")
+    val LYRIC_MODES = setOf("Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio")
 
     /** What the lyric lookup is doing, polled while a lyric mode is on screen. */
     var lyricsState by mutableStateOf("waiting")
@@ -1187,8 +1217,7 @@ object EngineManager {
      * (94 is real time), 60% of a core, half of it on made-up silence with holes in the music.
      */
     fun push(pcm: ByteArray) {
-        // The grace stop: no more sound, so the modes fall to rest on silence while the picture dims.
-        if (CaptureController.state == CaptureController.State.Stopping) return
+        // The grace stop keeps the sound flowing: the mode goes on playing while it leaves.
         val e = engine ?: return
         runCatching { e.push(pcm) }.onFailure { Log.w("spektr", "push failed", it) }
     }

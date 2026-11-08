@@ -20,7 +20,10 @@ No song, no lookup, paused: the trace still runs behind the message.
 
 ## Where it runs
 
-Desktop only for now (`DESKTOP_ONLY`), a trial until the user has seen it. In `LYRIC_MODES`, so it
+On the desktop and on Android since 2026-11-08 (the user asked). On Android it is a stage mode
+(`STAGE_MODES` in the bridge and the app): `draw_line` fills `ctx.stage` with the kick's `boost` in
+the gain, the app draws the words as real text, and the grid keeps the whole trace (no ring: there
+are no letters in the grid to keep it off). In `LYRIC_MODES`, so it
 turns the lookup on and stays out of shuffle like the rest of the family. Name card: marquee in
 alligator2, the family's font.
 

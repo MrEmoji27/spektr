@@ -41,11 +41,11 @@ def _run(frames=30, hits_at=(), v=None):
     return st, out
 
 
-def test_registered_in_the_lyric_family_desktop_only_for_now():
+def test_registered_in_the_lyric_family_and_on_android():
     names = [m.name for m in M.MODES]
     assert names.index("Lyric Gonio") == names.index("TTY") + 1
     assert M.get("Lyric Gonio").group == "lyric"
-    assert "Lyric Gonio" in M.LYRIC_MODES and "Lyric Gonio" in M.DESKTOP_ONLY
+    assert "Lyric Gonio" in M.LYRIC_MODES and "Lyric Gonio" not in M.DESKTOP_ONLY
 
 
 def test_the_words_are_there_and_the_trace_is_behind_them():
@@ -95,3 +95,14 @@ def test_any_size_draws():
         st, v = {}, view(LINES, 1, 0.3)
         codes, cidx = M.get("Lyric Gonio").fn(_ctx(v, st, w=w, h=h, hits=_reading()))
         assert codes.shape == (h, w) and cidx.shape == (h, w)
+
+
+def test_on_the_stage_the_words_leave_and_the_trace_stays():
+    st, v = {}, view(LINES, 0, 0.5)
+    for i in range(30):
+        ctx = _ctx(v, st, t=i / 60, hits=_hit(0, n=1 + (i >= 20)))
+        ctx.stage = {}
+        codes, _c = M.get("Lyric Gonio").fn(ctx)
+    braille = (codes >= 0x2800) & (codes <= 0x28FF)
+    assert braille.sum() > 30 and ((codes != SPACE) & ~braille).sum() == 0
+    assert ctx.stage["kind"] == "line" and ctx.stage["lines"] == tuple(LINES)

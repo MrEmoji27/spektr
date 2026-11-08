@@ -234,7 +234,7 @@ def _overlay(ctx: Ctx, row: int, col: int, cells: int, text: str, lo: float, hi:
 STAGE_LEVELS = 21
 
 
-def stage_sheet(ctx: Ctx, kind: str) -> None:
+def stage_sheet(ctx: Ctx, kind: str, boost: float = 0.0) -> None:
     """Fill ``ctx.stage`` for the app to draw the words as real text (Android): ``kind`` "list"
     (Lyrics) or "line" (Lyric Line). Everything the grid would show of the words, nothing drawn.
 
@@ -271,7 +271,7 @@ def stage_sheet(ctx: Ctx, kind: str) -> None:
         position=_finite(getattr(view, "position", 0.0)),
         duration=_finite(getattr(view, "duration", 0.0) or 0.0),
         lead=_finite(times[0]) if times else 0.0,
-        align=_align(ctx) if kind == "list" else "centre", gain=float(_gain(ctx)),
+        align=_align(ctx) if kind == "list" else "centre", gain=float(_gain(ctx) + boost),
         levels=tuple(int(x) for x in levels),
     )
 

@@ -185,17 +185,27 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * The grace stop: the first tap lets the picture wind down for [CaptureController.GRACE_MS]
-     * before the service ends; a second tap, or one after it, ends it now.
+     * The grace stop: the first tap lets the picture leave the way the "stop" setting says (morph
+     * or fade, [CaptureController.beginStop]) before the service ends; a second tap ends it now.
+     * A mode the engine cannot morph (a GPU scene, real-text lyrics) fades instead, at the fade's
+     * own pace.
      */
     private fun stopCapture() {
         if (CaptureController.state == CaptureController.State.Capturing) {
-            CaptureController.state = CaptureController.State.Stopping
-            graceHandler.postDelayed(finishStop, CaptureController.GRACE_MS)
+            val morph = EngineManager.stopStyle == "morph" && EngineManager.canMorphOut
+            val ms = CaptureController.beginStop(
+                if (morph) CaptureController.StopKind.Morph else CaptureController.StopKind.Fade)
+            if (morph) EngineManager.stopMorph(ms)
+            graceHandler.postDelayed(finishStopWhole, ms)
         } else {
-            graceHandler.removeCallbacks(finishStop)
+            graceHandler.removeCallbacks(finishStopWhole)
             finishStop.run()
         }
+    }
+
+    private val finishStopWhole = Runnable {
+        CaptureController.stopCompleted()
+        finishStop.run()
     }
 
     private val graceHandler = android.os.Handler(android.os.Looper.getMainLooper())
