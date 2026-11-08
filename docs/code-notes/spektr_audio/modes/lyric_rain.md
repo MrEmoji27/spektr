@@ -9,9 +9,8 @@ vertically in streams: even lyric lines fall, odd ones rise (direction
 alternates **by line** — each lyric line is a stream, so the brightest stream
 is the line being sung). Behind the words, dim glyph columns fall like
 Matrix's rain (digits + katakana + symbols, no Latin letters, so a word cell
-is never confused with the rain). A faint trailing row follows each block
-one row behind its motion, one dot of rain-streak smear, so the words read as
-rain and not as a list sliding past.
+is never confused with the rain). The rain is cleared behind each line, a cell
+either side, so the words read on dark.
 
 - **The current line stands out**: brightest stream, swept as it is sung
   (`progress`, `synced`) like Lyric Line — sung characters lit, the rest
@@ -23,9 +22,13 @@ rain and not as a list sliding past.
   `(phase + off * _WORD_SPEED * direction)` modulo the screen period, so
   the same seconds at 30 and 120 fps land in the same place. Sub-cell
   smoothness rides on the glyph heads' fractional brightness (the head and
-  tail cells fade by fraction) and on the trailing row's weight, which
-  varies with the fractional position: the picture changes its colours
-  every frame without waiting for a whole-row step.
+  tail cells fade by fraction) and on each line's lead-in: the row a line is
+  mostly in draws at full light (no pulsing), and the row it is moving into
+  lights faintly once the line is past `_CROSS_MIN` (0.3) of the way, up to
+  `_LEAD` (0.45) at half way, so a line glides into its next row rather than
+  stepping. (The worker's first cut drew a dim copy of the line one row behind
+  it; at a glance it read as every line written twice. Replaced on merge,
+  2026-11-08.)
 - **Paused** (`playing is False`): `off` does not advance — words and rain
   freeze in place — and everything dims to `_PAUSED_DIM`.
 - **Beat**: a kick (`gonio_beat._kicks`, onsets without a hits reading,
@@ -51,7 +54,8 @@ rain and not as a list sliding past.
 | `_HALF` | lyric lines shown either side of the sung one |
 | `_BG_DIM` | glyph rain brightness against the words |
 | `_PAUSED_DIM` | how far everything dims while paused |
-| `_TRAIL` | trailing row weight against the word |
+| `_CROSS_MIN` | how far into the next row a line is before that row shows a lead-in |
+| `_LEAD` | the lead-in's brightness at half way |
 | `_GLOW_TAU` | a kick flash's fade time |
 
 ## Why it is shaped this way

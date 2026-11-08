@@ -1226,7 +1226,7 @@ object EngineManager {
     }
 
     /** The modes that draw the song's words, and so need [NowPlaying]. */
-    val LYRIC_MODES = setOf("Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow")
+    val LYRIC_MODES = setOf("Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain")
 
     /** What the lyric lookup is doing, polled while a lyric mode is on screen. */
     var lyricsState by mutableStateOf("waiting")

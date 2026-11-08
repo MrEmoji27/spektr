@@ -12,7 +12,6 @@ from test_lyric_line import PAL, ctx_for
 import spektr_audio.modes as M
 from spektr_audio import lyrics
 from spektr_audio.modes import lyrics as lyric_mode
-import spektr_audio.modes.lyric_rain  # noqa: F401  (not in the catalogue yet)
 from spektr_audio.ui import namecard
 
 FAMILY = sorted(M.LYRIC_MODES)

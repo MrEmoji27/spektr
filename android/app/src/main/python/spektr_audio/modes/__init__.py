@@ -361,7 +361,7 @@ def listed() -> list[Mode]:
 DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band"})
 
 #: The modes that draw the words of the song, and so need the lookup.
-LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow"})
+LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain"})
 
 
 def android_offered() -> list[Mode]:

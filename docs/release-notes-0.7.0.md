@@ -72,6 +72,7 @@ and breathes with the music in between. It used to sit still for four frames in 
 | **Lyric Line** | only the line being sung, as big as fits, in one of 27 fonts, rising into place and lit as it is sung |
 | **Bootleg** | a netrunner's terminal: the line cut out of a live log, the word being said on fire, the spectrum on the side, its own jack-in boot |
 | **TTY** | the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style |
+| **Lyric Rain** | the song's lines fall and rise like Matrix rain over falling glyphs, the one being sung bright and swept, everything frozen while the song is paused |
 | **Lyric Gonio** | the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, and a kick echoes the words |
 | **JP LED Wall** | a DJ pad grid like a Launchpad: square pads lit together on the beat, in rings, frames, crosses, X's and wipes over a level meter, changing with the part of the song |
 | **Band** | a little band on stage playing what the onset detector hears: a full kit where the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat and the crash flares on the bar; a keyboard lit by the notes being played, a bass amp whose cone pumps, and three lanes along the bottom marking every kick, snare and hat as it lands |

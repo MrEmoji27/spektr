@@ -48,7 +48,7 @@ def test_registered_in_the_lyric_family_after_lyric_gonio():
     assert get_mode("Lyric Rain").group == "lyric"
     assert "Lyric Rain" in modes.LYRIC_MODES
     names = [m.name for m in modes.MODES]
-    assert names.index("Lyric Rain") == names.index("Lyric Gonio") + 1
+    assert names.index("Lyric Rain") == names.index("Lyric Gonio Hollow") + 1
     from spektr_audio.ui import namecard
 
     assert namecard.PICK["Lyric Rain"] == namecard.PICK["Lyric Line"]

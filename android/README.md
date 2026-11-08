@@ -30,7 +30,7 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 77 of the engine's 94 modes, and the theme
+dialog first. The mode picker offers 78 of the engine's 95 modes, and the theme
 picker contains all 75 themes, and your own: "+ new theme" opens an editor (a chip and three
 sliders a colour, the picture following, a warning when yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
@@ -55,7 +55,7 @@ Modes and themes open in a panel on the right, grouped by family. Picking one
 keeps the panel open, so you judge it live behind the panel. It closes on the
 close chip, the back gesture or a tap on the picture, never on a scroll.
 
-**The lyric modes** (Lyrics, Lyric Line, Lyric Gonio, Lyric Gonio Hollow, Bootleg, TTY) run here too. They need
+**The lyric modes** (Lyrics, Lyric Line, Lyric Gonio, Lyric Gonio Hollow, Lyric Rain, Bootleg, TTY) run here too. They need
 to know what is playing, and Android only tells apps with notification access.
 Switch it on once (the app shows a button when a lyric mode is picked, and
 settings has a "song titles" row). spektr reads the title, artist, length and

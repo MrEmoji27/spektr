@@ -8,8 +8,8 @@ lyric lines fall, odd ones rise) so neighbours cross on their way past each
 other. Motion is seconds-based (`off` accumulated from `ctx.dt`), so the
 same seconds at 30 and 120 fps land in the same place; sub-cell motion rides
 on the glyph heads' fractional brightness (the head and tail cells fade by
-fraction, as the brief allows) and on a faint trailing row that follows the
-words. Paused (`playing is False`) the rain freezes and dims a little.
+fraction) and on each line's crossfade between the two rows it straddles: the
+row it leaves fades as the row it reaches lights. Paused (`playing is False`) the rain freezes and dims a little.
 
 No song, searching, or no lyrics shows the same sentence the other lyric
 modes show (`_MESSAGES`), with the glyph rain behind it so the mode keeps
@@ -61,8 +61,11 @@ _BG_DIM = 0.34
 #: How far everything dims while paused.
 _PAUSED_DIM = 0.60
 
-#: Trailing row weight against the word it follows.
-_TRAIL = 0.22
+#: How far into its next row a line is before that row shows a faint lead-in of it.
+_CROSS_MIN = 0.3
+
+#: How bright that lead-in gets, against the line, at the half-way point.
+_LEAD = 0.45
 
 #: Seconds a kick flash takes to fade.
 _GLOW_TAU = 0.12
@@ -130,7 +133,7 @@ def _draw_message(ctx: Ctx, codes, cidx, text: str, gain: float) -> None:
         _put(codes, cidx, top + i, x0, row, ctx.ramp(_fade(row, 0.28, 1.0, gain)))
 
 
-@mode("Lyric Rain", group="lyric", after="Lyric Gonio",
+@mode("Lyric Rain", group="lyric", after="Lyric Gonio Hollow",
       blurb="the song's lines falling and rising like rain, the one being sung brightest")
 def lyric_rain(ctx: Ctx):
     """Lyric lines as Matrix rain: falling and rising streams, the sung line brightest."""
@@ -224,22 +227,9 @@ def lyric_rain(ctx: Ctx):
             done += cells
         blocks.append((i, rows, levels, y_int, frac, direction, current, edge))
 
-    # Trails first (dim, one row behind the motion), mains on top of them.
-    for i, rows, levels, y_int, frac, direction, current, edge in blocks:
-        if not rows:
-            continue
-        if direction == 1:
-            ty, lvl = y_int - 1, levels[0]
-            w_factor = _TRAIL * (0.4 + 0.6 * frac)
-        else:
-            ty, lvl = y_int + len(rows), levels[-1]
-            w_factor = _TRAIL * (0.4 + 0.6 * (1.0 - frac))
-        text_row = rows[0] if direction == 1 else rows[-1]
-        if 0 <= ty < h and lvl.size:
-            x0 = max(0, (w - LT.width(text_row)) // 2)
-            _put(codes, cidx, ty, x0, text_row,
-                 ctx.ramp(np.clip(lvl * w_factor, 0.0, 1.0).astype(np.float32)))
-
+    # Each line sits between two rows: the row it is leaving fades as the one it is reaching lights,
+    # so a line glides instead of stepping a whole row (cells cannot move by less). The rain is
+    # cleared behind the words first, a cell either side, so the words read on dark.
     for i, rows, levels, y_int, frac, direction, current, edge in blocks:
         if not rows:
             if current and 0 <= y_int < h:
@@ -251,14 +241,21 @@ def lyric_rain(ctx: Ctx):
                          ctx.ramp(np.array([min(1.0, lit_v * gain)], dtype=np.float32)))
             continue
         for r, row in enumerate(rows):
-            y = y_int + r
-            if y < 0 or y >= h:
-                continue
-            lvl = levels[r] * (1.0 - 0.10 * frac)
-            if not lvl.size:
+            if not levels[r].size:
                 continue
             x0 = max(0, (w - LT.width(row)) // 2)
-            _put(codes, cidx, y, x0, row,
-                 ctx.ramp(np.clip(lvl, 0.0, 1.0).astype(np.float32)))
+            span = slice(max(0, x0 - 1), min(w, x0 + LT.width(row) + 1))
+            for y, weight in ((y_int + r, 1.0 - frac), (y_int + r + 1, frac)):
+                if 0 <= y < h and weight > 0.0:
+                    codes[y, span] = SPACE
+            # The row the line is mostly in draws at full light, so its brightness never pulses;
+            # the row it is moving into shows a faint lead-in once it is past _CROSS_MIN.
+            near, far = (y_int + r, y_int + r + 1) if frac < 0.5 else (y_int + r + 1, y_int + r)
+            lead = min(frac, 1.0 - frac)
+            if 0 <= near < h:
+                _put(codes, cidx, near, x0, row, ctx.ramp(np.clip(levels[r], 0.0, 1.0).astype(np.float32)))
+            if 0 <= far < h and lead >= _CROSS_MIN:
+                ghost = ((lead - _CROSS_MIN) / (0.5 - _CROSS_MIN)) ** 1.5 * _LEAD
+                _put(codes, cidx, far, x0, row, ctx.ramp(np.clip(levels[r] * ghost, 0.0, 1.0).astype(np.float32)))
 
     return codes, cidx

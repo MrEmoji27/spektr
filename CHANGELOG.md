@@ -22,6 +22,10 @@ made for Japanese (Zen Maru Gothic, Dela Gothic One), Hindi (Mukta, Kalam, Rozha
 (Ramabhadra, Mallanna), Malayalam (Manjari, Gayathri) and Tamil (Mukta Malar, Pavanam), each tile
 showing a few words in its script. All free fonts under the SIL Open Font License.
 
+**Lyric Rain.** The song's lines travel up and down the screen like Matrix rain, over columns of
+falling glyphs, in constant smooth motion; the line being sung burns bright and is swept as it is
+sung. Pausing the song freezes it all. Desktop and Android.
+
 **Lyric Gonio Hollow.** Lyric Gonio turned inside out: the words are hollow, the beam runs round
 their outlines, and Gonio's figure plays big all around them, so the words read as holes cut in the
 light. Desktop and Android.
