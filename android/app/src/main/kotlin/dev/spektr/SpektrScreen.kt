@@ -986,6 +986,19 @@ private fun SettingsList(palette: Palette) {
         }
 
         SettingRow(
+            "second line",
+            "An experiment. Under each line in another script, the same line in Latin letters: " +
+                "romaji under Japanese, Latin under Hindi or Malayalam, and so on, for the real-text " +
+                "lyrics. Chinese characters and kanji have no reading here; their lines go without.",
+            palette,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chip("off", palette, emphasis = !EngineManager.secondLine) { EngineManager.useSecondLine(false) }
+                Chip("reading", palette, emphasis = EngineManager.secondLine) { EngineManager.useSecondLine(true) }
+            }
+        }
+
+        SettingRow(
             "lyrics align",
             "Where the Lyrics mode puts its lines: left, as it always has, centre or right.",
             palette,

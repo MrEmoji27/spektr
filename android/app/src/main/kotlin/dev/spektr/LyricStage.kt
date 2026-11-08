@@ -36,19 +36,44 @@ class StageSheet(
     val gain: Float,
     val levels: IntArray,
     val lines: List<String>,
+    /** A kick's light, 0..1, easing off: the words nod to it. */
+    val kick: Float = 0f,
+    /** Per line, how many times the same words were sung before (0 the first time). */
+    val repeats: IntArray = IntArray(0),
+    /** Per line, its reading in Latin letters for the second line ("" none); empty when off. */
+    val roman: List<String> = emptyList(),
 ) {
+    /** The same sheet with another line as the one being sung, untimed: the paused screensaver. */
+    fun showing(i: Int): StageSheet = StageSheet(kind, id, message, track, i, 0f, false, exact, playing,
+        position, duration, lead, align, gain, levels, lines, 0f, repeats, roman)
+
     companion object {
         private const val FIELD = '\u001f'
         private const val RECORD = '\u001e'
 
         /** The sheet in [text]; its lines from [prev] when the engine sent "=" (same id). */
         fun parse(text: String, prev: StageSheet?): StageSheet? {
-            val f = text.split(FIELD, limit = 17)
-            if (f.size < 17 || f[0] != "s1") return null
+            val v2 = text.startsWith("s2")
+            val n = if (v2) 20 else 17
+            val f = text.split(FIELD, limit = n)
+            if (f.size < n || (f[0] != "s1" && f[0] != "s2")) return null
             val id = f[2]
+            val same = prev != null && prev.id == id
             val lines = when {
-                f[16] != "=" -> if (f[16].isEmpty()) emptyList() else f[16].split(RECORD)
-                prev != null && prev.id == id -> prev.lines
+                f[n - 1] != "=" -> if (f[n - 1].isEmpty()) emptyList() else f[n - 1].split(RECORD)
+                same -> prev!!.lines
+                else -> emptyList()
+            }
+            val repeats = when {
+                !v2 -> IntArray(0)
+                f[17] != "=" -> f[17].split(',').mapNotNull { it.toIntOrNull() }.toIntArray()
+                same -> prev!!.repeats
+                else -> IntArray(0)
+            }
+            val roman = when {
+                !v2 -> emptyList()
+                f[18] != "=" -> if (f[18].isEmpty()) emptyList() else f[18].split(RECORD)
+                same -> prev!!.roman
                 else -> emptyList()
             }
             return StageSheet(
@@ -64,6 +89,9 @@ class StageSheet(
                 gain = f[14].toFloatOrNull() ?: 1f,
                 levels = f[15].split(',').mapNotNull { it.toIntOrNull() }.toIntArray(),
                 lines = lines,
+                kick = if (v2) f[16].toFloatOrNull() ?: 0f else 0f,
+                repeats = repeats,
+                roman = roman,
             )
         }
     }
@@ -135,6 +163,18 @@ class LyricStage(context: Context) : View(context) {
     // Laid-out lines, kept while the words, width, size and alignment hold.
     private var cacheKey = ""
     private var layouts: List<StaticLayout> = emptyList()
+    private var readings: List<StaticLayout?> = emptyList()
+    private val readPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = Typeface.create(Typeface.DEFAULT, 400, false)
+    }
+
+    // The word that pops as the sweep reaches it: which, and since when.
+    private var popKey = ""
+    private var popNs = 0L
+
+    // The paused screensaver: since when the player is paused, and the drift through the song.
+    private var pausedNs = 0L
+    private var drift = 0f
 
     init {
         setWillNotDraw(false)
@@ -196,18 +236,32 @@ class LyricStage(context: Context) : View(context) {
         val cellW = cellH / 2f
         var moving = false
         useFaces(sheet.kind)
+        // Paused a while: the words drift through the song on their own, a screensaver.
+        if (sheet.playing == 0) { if (pausedNs == 0L) pausedNs = now } else { pausedNs = 0L; drift = 0f }
+        val resting = pausedNs != 0L && (now - pausedNs) / 1e9f >= SAVER_AFTER_S && sheet.lines.isNotEmpty()
         if (sheet.message.isNotEmpty()) {
             drawMessage(canvas, sheet, cellH)
         } else if (sheet.kind == "line") {
-            moving = drawLine(canvas, sheet, cellH, now)
+            val shown = if (resting) sheet.showing(saverLine(sheet, now)) else sheet
+            moving = drawLine(canvas, shown, cellH, now)
         } else {
-            moving = drawList(canvas, sheet, cellH, cellW, dt)
+            if (resting) drift += dt * SAVER_LINES_PER_S
+            moving = drawList(canvas, sheet, cellH, cellW, dt, if (resting) drift else -1f)
         }
         drawHead(canvas, sheet, cellH)
         // Draw again at the next screen refresh while there are words, whatever the engine says:
         // a missed engine nudge (a second activity copy, a return from the background) used to
         // leave the last picture standing, words frozen on an old song.
         postInvalidateOnAnimation()
+    }
+
+    /** The screensaver's big line: the next line with words every SAVER_LINE_S seconds, round the song. */
+    private fun saverLine(sheet: StageSheet, now: Long): Int {
+        val words = sheet.lines.indices.filter { sheet.lines[it].isNotBlank() }
+        if (words.isEmpty()) return sheet.index
+        val step = ((now - pausedNs) / 1e9f / SAVER_LINE_S).toInt()
+        val from = words.indexOfFirst { it >= max(0, sheet.index) }.coerceAtLeast(0)
+        return words[(from + step) % words.size]
     }
 
     private fun drawMessage(canvas: Canvas, sheet: StageSheet, cellH: Float) {
@@ -268,12 +322,14 @@ class LyricStage(context: Context) : View(context) {
 
     /** Draw [l] at (x, y): low colour, then high colour clipped to the first [sung] clusters. */
     private fun drawSwept(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float,
-                          lo: Int, hi: Int, sungFrac: Float) {
+                          lo: Int, hi: Int, sungFrac: Float, glow: Float = 0f) {
         val paint = l.paint            // the layout keeps its own paint; colour it there
         canvas.save()
         canvas.translate(x, y)
         paint.color = lo
         l.draw(canvas)
+        // A chorus come back: the lit part glows, brighter each time (the sheet's repeats).
+        if (glow > 0f) paint.setShadowLayer(paint.textSize * 0.28f * glow, 0f, 0f, hi)
         if (sungFrac > 0f && lo != hi) {
             val clusters = LyricOverlay.clusterCount(text)
             val n = floor(sungFrac.coerceIn(0f, 1f) * clusters + 1e-6f).toInt()
@@ -305,28 +361,94 @@ class LyricStage(context: Context) : View(context) {
                 l.draw(canvas)
                 canvas.restore()
             }
+        } else if (glow > 0f && lo == hi) {
+            l.draw(canvas)
         }
+        if (glow > 0f) paint.clearShadowLayer()
         canvas.restore()
     }
 
-    private fun drawList(canvas: Canvas, sheet: StageSheet, cellH: Float, cellW: Float, dt: Float): Boolean {
+    /** How much a line glows for coming back: none the first time, more each time, capped. */
+    private fun chorus(sheet: StageSheet, i: Int): Float =
+        (sheet.repeats.getOrElse(i) { 0 } * 0.45f).coerceAtMost(1f)
+
+    /**
+     * The word the sweep has just reached hops up a little and burns brighter, then settles: drawn
+     * again over the swept line, clipped to that word. Lines without spaces (Japanese, Chinese) pop
+     * a character at a time.
+     */
+    private fun drawPop(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float, hi: Int,
+                        sungFrac: Float, key: String, now: Long) {
+        if (sungFrac <= 0f || sungFrac >= 1f || text.isEmpty()) return
+        val clusters = LyricOverlay.clusterCount(text)
+        val n = floor(sungFrac * clusters + 1e-6f).toInt()
+        val end = LyricOverlay.clusterEnd(text, n).coerceIn(0, text.length)
+        val at = (end - 1).coerceAtLeast(0)
+        val start: Int
+        val stop: Int
+        if (text.contains(' ')) {
+            start = text.lastIndexOf(' ', at).let { if (it < 0) 0 else it + 1 }
+            stop = text.indexOf(' ', at).let { if (it < 0) text.length else it }
+        } else {
+            start = LyricOverlay.clusterEnd(text, max(0, n - 1))
+            stop = end
+        }
+        if (stop <= start) return
+        val k = "$key|$start"
+        if (k != popKey) { popKey = k; popNs = now }
+        val t = ((now - popNs) / 1e9f / POP_S).coerceIn(0f, 1f)
+        if (t >= 1f) return
+        val pop = (1f - t) * (1f - t)
+        val line = l.getLineForOffset(start)
+        val h = (l.getLineBottom(line) - l.getLineTop(line)).toFloat()
+        val a = l.getPrimaryHorizontal(start)
+        val b = if (l.getLineForOffset(stop) == line) l.getPrimaryHorizontal(stop) else l.getLineRight(line)
+        val paint = l.paint
+        canvas.save()
+        canvas.translate(x, y - pop * h * 0.12f)
+        canvas.clipRect(min(a, b) - 2f, l.getLineTop(line) - h, max(a, b) + 2f, l.getLineBottom(line) + h * 0.5f)
+        paint.color = hi
+        paint.setShadowLayer(paint.textSize * 0.2f * pop, 0f, 0f, hi)
+        l.draw(canvas)
+        paint.clearShadowLayer()
+        canvas.restore()
+    }
+
+    /** The reading under a native line, in small dim type, as wide as the line's column. */
+    private fun readingLayout(text: String, width: Int, size: Float, align: Layout.Alignment): StaticLayout? {
+        if (text.isBlank()) return null
+        val own = TextPaint(readPaint).apply { textSize = size }
+        return layout(text, own, width, align)
+    }
+
+    private fun drawList(canvas: Canvas, sheet: StageSheet, cellH: Float, cellW: Float, dt: Float,
+                         saver: Float = -1f): Boolean {
         val lines = sheet.lines
         if (lines.isEmpty()) return false
         val colW = min(width - 6f * cellW, 72f * cellW).coerceAtLeast(width * 0.5f)
         val left = (width - colW) / 2f
         listPaint.textSize = cellH * 0.95f
-        val key = "S|${sheet.id}|${colW.toInt()}|${listPaint.textSize}|${sheet.align}"
+        val key = "S|${sheet.id}|${colW.toInt()}|${listPaint.textSize}|${sheet.align}|${sheet.roman.size}"
         if (key != cacheKey) {
             cacheKey = key
             val a = alignment(sheet.align)
             layouts = lines.map { layout(it, listPaint, colW.toInt(), a) }
+            readings = lines.indices.map { readingLayout(sheet.roman.getOrElse(it) { "" }, colW.toInt(), cellH * 0.55f, a) }
             disp = Float.NaN
         }
         val gap = cellH
         val off = FloatArray(layouts.size + 1)
-        for (i in layouts.indices) off[i + 1] = off[i] + max(cellH, layouts[i].height.toFloat()) + gap
+        for (i in layouts.indices) {
+            val under = readings.getOrNull(i)?.height?.toFloat() ?: 0f
+            off[i + 1] = off[i] + max(cellH, layouts[i].height.toFloat()) + under + gap
+        }
 
-        val target = if (sheet.index < 0) -0.5f else min(sheet.index, layouts.size - 1).toFloat()
+        // Paused a while: the list drifts down the song on its own and wraps round (saver >= 0).
+        val target = when {
+            saver >= 0f -> (sheet.index.coerceAtLeast(0) + saver) % layouts.size
+            sheet.index < 0 -> -0.5f
+            else -> min(sheet.index, layouts.size - 1).toFloat()
+        }
         if (disp.isNaN() || abs(disp - target) > 6f) disp = target
         else disp += (target - disp) * (1f - exp(-dt / SCROLL_TAU_S))
         val moving = abs(target - disp) > 0.002f
@@ -353,13 +475,32 @@ class LyricStage(context: Context) : View(context) {
             val d = abs(i - disp)
             val edge = 1f - 0.35f * max(0f, max((first + 2 * cellH - y) / cellH, (y + h - (last - 2 * cellH)) / cellH))
             val base = max(0.20f, 1f - 0.6f * d) * (if (i < disp) 0.85f else 1f) * max(0.2f, edge)
+            val live = current && saver < 0f
+            if (live) {
+                // The kick: the line being sung swells a touch about its middle, and settles.
+                canvas.save()
+                val s = 1f + KICK_SWELL * sheet.kick
+                canvas.scale(s, s, left + colW / 2f, y + l.height / 2f)
+            }
             when {
-                current && sheet.synced -> drawSwept(canvas, l, lines[i], left, y, lo, hi, sheet.progress)
-                current -> drawSwept(canvas, l, lines[i], left, y, hi, hi, 0f)
+                live && sheet.synced -> {
+                    drawSwept(canvas, l, lines[i], left, y, lo, hi, sheet.progress, chorus(sheet, i))
+                    drawPop(canvas, l, lines[i], left, y, hi, sheet.progress, "${sheet.id}|$i", System.nanoTime())
+                }
+                live -> drawSwept(canvas, l, lines[i], left, y, hi, hi, 0f, chorus(sheet, i))
                 else -> {
-                    val c = colour(sheet, min(1f, base * 0.55f))
+                    val c = colour(sheet, min(1f, base * (if (saver >= 0f) 0.75f else 0.55f)))
                     drawSwept(canvas, l, lines[i], left, y, c, c, 0f)
                 }
+            }
+            if (live) canvas.restore()
+            readings.getOrNull(i)?.let { r ->
+                val rp = r.paint
+                rp.color = colour(sheet, min(1f, (if (live) 0.55f else base * 0.35f) * sheet.gain))
+                canvas.save()
+                canvas.translate(left, y + l.height.toFloat())
+                r.draw(canvas)
+                canvas.restore()
             }
         }
         if (sheet.index < 0 && sheet.lead > 0f) {
@@ -437,10 +578,29 @@ class LyricStage(context: Context) : View(context) {
         val seen = 0.25f + 0.75f * e
         val hi = colour(sheet, min(1f, gain * seen))
         val lo = colour(sheet, min(1f, 0.40f * gain * seen))
-        val top = (height - l.height) / 2f + rise * (1f - e)
+        val reading = sheet.roman.getOrElse(sheet.index) { "" }
+        val under = if (reading.isBlank()) null
+            else readingLayout(reading, (width * 0.92f).toInt(), max(cellH * 0.7f, l.paint.textSize * 0.26f), alignment(sheet.align))
+        val block = l.height + (under?.height ?: 0)
+        val top = (height - block) / 2f + rise * (1f - e)
         val x = (width - l.width) / 2f
-        if (sheet.synced) drawSwept(canvas, l, text, x, top, lo, hi, sheet.progress)
-        else drawSwept(canvas, l, text, x, top, hi, hi, 0f)
+        canvas.save()
+        val s = 1f + KICK_SWELL * 0.7f * sheet.kick
+        canvas.scale(s, s, width / 2f, top + l.height / 2f)
+        if (sheet.synced) {
+            drawSwept(canvas, l, text, x, top, lo, hi, sheet.progress, chorus(sheet, sheet.index))
+            drawPop(canvas, l, text, x, top, hi, sheet.progress, "${sheet.id}|${sheet.index}", now)
+        } else {
+            drawSwept(canvas, l, text, x, top, hi, hi, 0f, chorus(sheet, sheet.index))
+        }
+        canvas.restore()
+        under?.let { r ->
+            r.paint.color = colour(sheet, min(1f, 0.5f * gain * seen))
+            canvas.save()
+            canvas.translate((width - r.width) / 2f, top + l.height + l.paint.textSize * 0.1f)
+            r.draw(canvas)
+            canvas.restore()
+        }
         return e < 1f
     }
 
@@ -453,5 +613,14 @@ class LyricStage(context: Context) : View(context) {
         private const val ANCHOR = 0.40f
         /** How long a new big line takes to rise in, and the old one to rise out. */
         private const val RISE_S = 0.28f
+        /** How long a word's pop takes to settle once the sweep reaches it. */
+        private const val POP_S = 0.32f
+        /** How far a kick swells the line being sung (a share of its size). */
+        private const val KICK_SWELL = 0.035f
+        /** Paused this long, the words start drifting on their own (the screensaver). */
+        private const val SAVER_AFTER_S = 4f
+        /** The drifting list's pace, in lines a second, and the big line's turn. */
+        private const val SAVER_LINES_PER_S = 0.22f
+        private const val SAVER_LINE_S = 4f
     }
 }

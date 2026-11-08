@@ -240,6 +240,10 @@ class PyEngine private constructor(
     fun songLanguage(): String =
         engine.callAttr("song_language").toString()
 
+    /** The reading in Latin letters under each native line (spektr_android.Engine.set_second_line). */
+    fun setSecondLine(on: Boolean): Boolean =
+        engine.callAttr("set_second_line", on).toBoolean()
+
     fun setLyricText(name: String): String =
         engine.callAttr("set_lyric_text", name).toString()
 

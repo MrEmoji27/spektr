@@ -555,3 +555,15 @@ Android kept showing its last picture. Fixes: MainActivity is `singleTask`; the 
 adds SINGLE_TOP | CLEAR_TOP; `LyricStage` redraws itself every frame while it has a sheet and takes
 the slot back when its window becomes visible. Checked: two plain launch intents leave the task at
 one activity.
+
+The lyric stage, second round (2026-11-08, the user asked for all five): the sheet is "s2" now,
+three fields before the lines: `kick` (modes/lyrics.py `_stage_kick`: the hit detector's low band
+or the onsets, easing over 0.2 s), `repeats` (`_repeats`: per line, how often the same words came
+before) and the readings (`_reading`: `lyrictext.normalise(..., latin=True)`, "" for Latin lines
+and for lines that stay in their own letters, sent only with `set_second_line(True)`; the id gains
+an "r" then so the app refetches). Repeats, readings and lines travel only when the id changes.
+LyricStage: `drawPop` (the word the sweep just reached, drawn again 12% of a line higher and
+glowing, fading over POP_S), the chorus glow (`chorus`: a shadow layer on the lit part, 0.45 per
+repeat, capped), the kick swell (KICK_SWELL, about the line's middle), the paused screensaver
+(after SAVER_AFTER_S: the list drifts at SAVER_LINES_PER_S and wraps, the big line turns every
+SAVER_LINE_S), and the reading under a line in small dim type. "s1" sheets still parse.

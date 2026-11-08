@@ -495,6 +495,7 @@ object EngineManager {
                 }
                 modeFonts = picked
                 stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "morph"
+                secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
                 stageFonts = STAGE_MODES.associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
                     .filterValues { v -> v in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == v } }
                 ui.launch { restartShuffle() }
@@ -1197,6 +1198,20 @@ object EngineManager {
 
     private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
     private const val KEY_STOP_STYLE = "stop_style"
+    private const val KEY_SECOND_LINE = "second_line"
+
+    /** Under each line in another script, its reading in Latin letters (romaji, Latin Hindi...): an
+     *  experiment, off by default. */
+    var secondLine by mutableStateOf(false)
+        private set
+
+    fun useSecondLine(on: Boolean) {
+        val e = engine ?: return
+        scope.launch {
+            secondLine = runCatching { e.setSecondLine(on) }.getOrDefault(false)
+            prefs?.edit()?.putBoolean(KEY_SECOND_LINE, secondLine)?.apply()
+        }
+    }
 
     /** How stop leaves: "morph" (the picture dissolves out, then morphs back in at home) or
      *  "fade" (a slow cinematic fade to black, the mode playing on). */

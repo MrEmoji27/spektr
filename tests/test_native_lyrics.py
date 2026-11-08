@@ -341,11 +341,17 @@ def test_bridge_stage_encoding_sends_the_lines_only_when_they_change():
     assert eng.lyric_stage("") == ""
     eng._stage = dict(kind="line", id="ab", lines=("one", "two"), message="", track="Song - A",
                       index=1, progress=0.25, synced=True, exact=False, playing=1, position=3.5,
-                      duration=200.0, lead=1.0, align="centre", gain=1.1, levels=(0, 5, 9))
-    f = eng.lyric_stage("").split("\x1f")
-    assert f[0] == "s1" and f[1] == "line" and f[2] == "ab" and f[5] == "1" and f[13] == "c"
-    assert f[15] == "0,5,9" and f[16].split("\x1e") == ["one", "two"]
-    assert eng.lyric_stage("ab").split("\x1f")[16] == "="
+                      duration=200.0, lead=1.0, align="centre", gain=1.1, levels=(0, 5, 9),
+                      kick=0.5, repeats=(0, 1), roman=("wan", "tsu"))
+    f = eng.lyric_stage("").split("")
+    assert f[0] == "s2" and f[1] == "line" and f[2] == "ab" and f[5] == "1" and f[13] == "c"
+    assert f[15] == "0,5,9" and f[16] == "0.500" and f[17] == "0,1"
+    assert f[18] == "" and f[19].split("") == ["one", "two"]        # readings only when asked
+    same = eng.lyric_stage("ab").split("")
+    assert same[17] == same[18] == same[19] == "="
+    assert eng.set_second_line(True) is True
+    g = eng.lyric_stage("ab").split("")
+    assert g[2] == "abr" and g[18].split("") == ["wan", "tsu"]     # a new id: the readings go
     eng._lyric_text = "real"
     assert eng.set_lyric_text("grid") == "grid" and eng.set_lyric_text("nonsense") == "grid"
 
@@ -393,3 +399,13 @@ def test_bridge_names_the_songs_language_for_the_home_screen():
     assert eng.song_language() == ""                                   # the words decide
     eng._words.found = lyrics.Lyrics([(1.0, "പാട്ടിന്റെ വരികൾ")], True, 200.0)
     assert eng.song_language() == "ml"
+
+
+def test_stage_sheet_counts_repeats_and_reads_native_lines():
+    from spektr_audio.modes.lyrics import _reading, _repeats
+
+    assert _repeats(("la la love", "other words", "La la, love!", "la la love")) == (0, 0, 1, 2)
+    assert _reading("hello there") == ""                              # Latin already
+    assert _reading("ありがとう") != "" and _reading("ありがとう").isascii()
+    assert _reading("привет") == "privet"
+    assert _reading("ഹലോ") != "" and _reading("ഹലോ").isascii()

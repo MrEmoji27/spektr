@@ -251,6 +251,8 @@ def stage_sheet(ctx: Ctx, kind: str, boost: float = 0.0) -> None:
         st["key"] = key
         st["lines"] = tuple(LT.native_text(t) if native else safe_text(t, latin) for t in lines)
         st["id"] = f"{abs(hash(key)):x}"
+        st["repeats"] = _repeats(st["lines"])
+        st["roman"] = tuple(_reading(t) for t in st["lines"])
     message = ""
     if state != "ready":
         message = _MESSAGES.get(state, _MESSAGES["off"])
@@ -273,7 +275,46 @@ def stage_sheet(ctx: Ctx, kind: str, boost: float = 0.0) -> None:
         lead=_finite(times[0]) if times else 0.0,
         align=_align(ctx) if kind == "list" else "centre", gain=float(_gain(ctx) + boost),
         levels=tuple(int(x) for x in levels),
+        kick=_stage_kick(ctx, st), repeats=st["repeats"], roman=st["roman"],
     )
+
+
+def _repeats(lines) -> tuple:
+    """For each line, how many times the same words were sung before it (0 the first time): the
+    app lights a chorus brighter each time it comes back."""
+    seen: dict = {}
+    out = []
+    for t in lines:
+        k = " ".join("".join(ch for ch in t.lower() if ch.isalnum() or ch.isspace()).split())
+        out.append(seen.get(k, 0) if k else 0)
+        if k:
+            seen[k] = seen.get(k, 0) + 1
+    return tuple(out)
+
+
+def _reading(text: str) -> str:
+    """The line in Latin letters, for the app's optional second line under a native one: kana,
+    Hangul, Cyrillic, Greek and the Indian scripts romanised. "" when the line is Latin already, or
+    when it stays mostly in its own letters (Chinese characters and kanji have no reading here)."""
+    if not LT.has_native(text) and LT.own_script_share([text]) == 0.0:
+        return ""
+    out = LT.normalise(text, True)
+    if not out.strip() or out == text or LT.own_script_share([out]) > 0.3 or "?" in out:
+        return ""
+    return out
+
+
+def _stage_kick(ctx: Ctx, st: dict) -> float:
+    """A kick's light for the words to nod to, 0..1, easing off over a fifth of a second: the
+    hit detector's low band when there is one, else the onsets."""
+    dt = max(0.0, float(ctx.dt))
+    k = st.get("kick", 0.0) * float(np.exp(-dt / 0.2))
+    if getattr(ctx, "hits", None) is not None:
+        k = max(k, float(ctx.hit_env()[0]))
+    elif ctx.onsets:
+        k = max(k, float(ctx.onset_strength) or 0.8)
+    st["kick"] = min(1.0, k)
+    return st["kick"]
 
 
 def _offsets(rows: list[list[str]]) -> np.ndarray:

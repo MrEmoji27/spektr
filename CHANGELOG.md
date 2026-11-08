@@ -28,6 +28,15 @@ screen refresh. Switching mode or theme while drawing directly no longer paints 
 at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
 20 writes to 2.
 
+**Android: the real-text lyrics come alive.** In Lyrics and Lyric Line on Android:
+- each word hops up and burns brighter as the sweep reaches it (a character at a time in Japanese
+  and Chinese, which have no spaces);
+- a chorus coming back glows, a little brighter every time;
+- the line being sung swells a touch on each kick;
+- paused for four seconds, the words drift through the whole song on their own;
+- an experiment, off by default (settings, "second line"): under each line in another script, the
+  same line in Latin letters, romaji under Japanese, Latin under Hindi or Malayalam.
+
 **Android: words no longer freeze.** Coming back to the app from its notification stacked a second
 copy of it, and the words on screen could stop on an old line. The app is one copy now, and the
 real-text words redraw themselves every frame.

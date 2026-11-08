@@ -806,24 +806,37 @@ class Engine:
             self._lyric_text = name
         return self._lyric_text
 
+    def set_second_line(self, on: bool) -> bool:
+        """Under each native line, its reading in Latin letters (the stage's ``roman``), or not."""
+        self._second_line = bool(on)
+        return self._second_line
+
     def lyric_stage(self, known: str = "") -> str:
         """The last frame's words for the app to draw as real text, or "" when the grid has them.
 
-        Fields between \x1f: "s1", kind (list, line), id, message, track, index, progress, synced,
+        Fields between \x1f: "s2", kind (list, line), id, message, track, index, progress, synced,
         exact, playing (1, 0, -1 unknown), position, duration, lead, align, gain, levels (ramp
-        indices for 0..1, comma separated), then the lines between \x1e. The lines are sent only
-        when ``id`` differs from ``known`` (the app's copy); else that field is "=" ."""
+        indices for 0..1, comma separated), kick (0..1), repeats (per line, comma separated),
+        readings (Latin under each line, between \x1e, "" when the second line is off), then the
+        lines between \x1e. Repeats, readings and lines go only when ``id`` differs from ``known``
+        (the app's copy); else each of those fields is "=". The id carries the second-line setting,
+        so turning it on sends the readings."""
         st = self._stage
         if not st:
             return ""
-        same = st["id"] == known
-        fields = ("s1", st["kind"], st["id"], st["message"], st["track"], str(st["index"]),
+        second = getattr(self, "_second_line", False)
+        sid = st["id"] + ("r" if second else "")
+        same = sid == known
+        roman = "\x1e".join(st.get("roman", ())) if second else ""
+        fields = ("s2", st["kind"], sid, st["message"], st["track"], str(st["index"]),
                   f"{st['progress']:.4f}", str(int(st["synced"])), str(int(st["exact"])),
                   str(st["playing"]), f"{st['position']:.3f}", f"{st['duration']:.3f}",
                   f"{st['lead']:.3f}", st["align"][:1], f"{st['gain']:.3f}",
-                  ",".join(map(str, st["levels"])),
-                  "=" if same else "".join(st["lines"]))
-        return "".join(f.replace("", " ") for f in fields)
+                  ",".join(map(str, st["levels"])), f"{st.get('kick', 0.0):.3f}",
+                  "=" if same else ",".join(map(str, st.get("repeats", ()))),
+                  "=" if same else roman,
+                  "=" if same else "\x1e".join(st["lines"]))
+        return "\x1f".join(f.replace("\x1f", " ") for f in fields)
 
     def overlay(self) -> str:
         """The last frame's lines of native text, for the app to shape and draw over the grid.
