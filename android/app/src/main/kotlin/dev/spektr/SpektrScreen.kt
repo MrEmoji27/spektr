@@ -2,6 +2,11 @@
 
 package dev.spektr
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -335,15 +340,20 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             LyricAccessHint(palette)
-            ControlBar(palette) {
-                ModeControls(engine, palette, compact) { sheet = it }
-                Chip(if (compact) "" else "settings", palette, icon = ShellIcons.Settings,
-                    description = "settings") { sheet = Sheet.Settings }
-                Chip(if (compact) "" else "what's new", palette, icon = ShellIcons.New,
-                    description = "what's new") { sheet = Sheet.Changelog }
-                BarDivider(palette)
-                Chip(if (compact) "start" else "start capture", palette, icon = ShellIcons.Play,
-                    kind = ChipKind.Accent, onClick = onStart)
+            // Out of the way while a panel is open: the panel covered half of it.
+            AnimatedVisibility(
+                visible = sheet == Sheet.None,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
+                exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 2 },
+            ) {
+                ControlBar(palette) {
+                    ModeControls(engine, palette, compact) { sheet = it }
+                    Chip(if (compact) "" else "settings", palette, icon = ShellIcons.Settings,
+                        description = "settings") { sheet = Sheet.Settings }
+                    BarDivider(palette)
+                    Chip(if (compact) "start" else "start capture", palette, icon = ShellIcons.Play,
+                        kind = ChipKind.Accent, onClick = onStart)
+                }
             }
         }
     }
@@ -408,7 +418,7 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
             // Always shown, bar or not: without access a lyric mode can only say "no song".
             LyricAccessHint(palette)
             AnimatedVisibility(
-                visible = chrome,
+                visible = chrome && sheet == Sheet.None,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
                 exit = fadeOut(tween(320)) + slideOutVertically(tween(320)) { it / 2 },
             ) {
@@ -533,14 +543,47 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                     }
                     Sheet.ThemeEditor -> ThemeEditor(palette) { onSheet(Sheet.Theme) }
                     Sheet.Font -> FontGrid(palette)
-                    Sheet.Settings -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                        SettingsList(palette)
-                    }
+                    Sheet.Settings -> SettingsWithTabs(palette, onSheet)
                     Sheet.Changelog -> ChangelogList(palette)
                     Sheet.None -> Unit
                 }
             }
         }
+        }
+    }
+}
+
+/** The settings' sections, as the tabs name them, and the heading each jumps to. */
+private val SETTING_TABS = listOf(
+    "lyrics" to "song and lyrics", "picture" to "picture", "motion" to "bars and motion",
+    "tablet" to "this tablet", "about" to "about",
+)
+
+/** The settings list under a row of tabs: one per section, lit while that section is on screen. */
+@Composable
+private fun SettingsWithTabs(palette: Palette, onSheet: (Sheet) -> Unit) {
+    val scroll = rememberScrollState()
+    val anchors = remember { mutableStateMapOf<String, Int>() }
+    val scope = rememberCoroutineScope()
+    val here = SETTING_TABS.lastOrNull { (_, heading) -> (anchors[heading] ?: Int.MAX_VALUE) <= scroll.value + 40 }?.first
+        ?: SETTING_TABS.first().first
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
+        ) {
+            ChoiceRow(palette) {
+                for ((tab, heading) in SETTING_TABS) {
+                    Chip(tab, palette, emphasis = tab == here) {
+                        anchors[heading]?.let { y -> scope.launch { scroll.animateScrollTo(y) } }
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(palette.fg).copy(alpha = 0.08f)))
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
+            CompositionLocalProvider(LocalAnchors provides anchors) {
+                SettingsList(palette, onSheet)
+            }
         }
     }
 }
@@ -1020,7 +1063,7 @@ private fun ChangelogLine(raw: String, fg: Color) {
 }
 
 @Composable
-private fun SettingsList(palette: Palette) {
+private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
     val fg = Color(palette.fg)
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         val context = LocalContext.current
@@ -1043,7 +1086,7 @@ private fun SettingsList(palette: Palette) {
         // Native script: an experiment, Android first (LyricOverlay says how it is drawn).
         SettingRow(
             "lyrics script",
-            "\"native\" shows every song's words in its own script, as they are written: " +
+            "Which letters the words are drawn in. \"native\" shows every song's words in its own script, as they are written: " +
                 "Arabic, Persian, Urdu, Thai, Khmer, Burmese, Sinhala, Georgian, Armenian, " +
                 "Amharic, Hindi, Tamil, Malayalam and the rest, joined letters and right to left " +
                 "where the language is. \"latin\" draws only what a terminal can: Indian " +
@@ -1052,7 +1095,7 @@ private fun SettingsList(palette: Palette) {
                 "script in real text; in classic grid lyrics only the Lyrics mode does.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (name in EngineManager.LYRIC_SCRIPTS) {
                     Chip(if (name == "original") "latin" else name, palette,
                         emphasis = name == EngineManager.lyricScript) { EngineManager.useLyricScript(name) }
@@ -1062,14 +1105,14 @@ private fun SettingsList(palette: Palette) {
 
         SettingRow(
             "native letters",
-            "Only with \"native\" above: many songs in every Indian language are only in Latin " +
+            "Writes romanised Indian lyrics in their own script. Only with \"native\" above: many songs in every Indian language are only in Latin " +
                 "letters online, so even in native the words come back in Latin. " +
                 "\"convert\" writes romanised words in their own script instead, from a word list " +
                 "and letter rules. English words in the line stay in Latin, and a song that " +
                 "is already in its own script is left alone. Off by default.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (name in EngineManager.NATIVE_LETTERS) {
                     Chip(name, palette, emphasis = name == EngineManager.nativeLetters) {
                         EngineManager.useNativeLetters(name)
@@ -1085,7 +1128,7 @@ private fun SettingsList(palette: Palette) {
                 "draws them as real text: any script, any size, gliding at the screen's own rate.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (name in listOf("real", "grid")) {
                     Chip(name, palette, emphasis = name == EngineManager.lyricText) { EngineManager.useLyricText(name) }
                 }
@@ -1094,13 +1137,13 @@ private fun SettingsList(palette: Palette) {
 
         SettingRow(
             "second line",
-            "An experiment. Under each line in another script, the same line in Latin letters: " +
+            "A reading in Latin letters under each line in another script. An experiment: " +
                 "romaji under Japanese, Latin under Hindi or Malayalam, and so on, for the real-text " +
                 "lyrics. Kanji are read from a word list, so a rare reading can be wrong; Chinese has " +
                 "no reading here and its lines go without.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 Chip("off", palette, emphasis = !EngineManager.secondLine) { EngineManager.useSecondLine(false) }
                 Chip("reading", palette, emphasis = EngineManager.secondLine) { EngineManager.useSecondLine(true) }
             }
@@ -1113,7 +1156,7 @@ private fun SettingsList(palette: Palette) {
             palette,
         ) {
             var pick by remember { mutableStateOf(EngineManager.wordPop) }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (name in EngineManager.WORD_POPS) {
                     Chip(name, palette, emphasis = name == pick) { EngineManager.useWordPop(name); pick = name }
                 }
@@ -1125,7 +1168,7 @@ private fun SettingsList(palette: Palette) {
             "Where the Lyrics mode puts its lines: left, as it always has, centre or right.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (name in EngineManager.LYRIC_ALIGNS) {
                     Chip(name, palette, emphasis = name == EngineManager.lyricAlign) {
                         EngineManager.useLyricAlign(name)
@@ -1142,7 +1185,7 @@ private fun SettingsList(palette: Palette) {
                 "\"later\" until each line lights as it is sung.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 Chip("earlier", palette) { EngineManager.useLyricDelay(delay - EngineManager.LYRIC_DELAY_STEP_MS) }
                 Chip("0", palette, emphasis = delay == 0) { EngineManager.useLyricDelay(0) }
                 Chip("later", palette) { EngineManager.useLyricDelay(delay + EngineManager.LYRIC_DELAY_STEP_MS) }
@@ -1152,22 +1195,24 @@ private fun SettingsList(palette: Palette) {
         PanelHeading("picture", palette)
         SettingRow(
             "shuffle",
-            "Changes the mode, the theme or both on its own, every few seconds. Picking " +
+            "Changes the mode, the theme or both on its own, every few seconds. Off, or pick what " +
+                "it changes, then how often. Picking " +
                 "something yourself starts the clock again.",
             palette,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip(if (EngineManager.shuffle) "on" else "off", palette, emphasis = EngineManager.shuffle) {
-                        EngineManager.useShuffle(!EngineManager.shuffle)
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // One control: off, or what it shuffles (picking that turns it on).
+                ChoiceRow(palette) {
+                    Chip("off", palette, emphasis = !EngineManager.shuffle) { EngineManager.useShuffle(false) }
                     for (sc in EngineManager.SHUFFLE_SCOPES) {
-                        Chip(sc, palette, emphasis = sc == EngineManager.shuffleScope) {
+                        Chip(sc, palette, emphasis = EngineManager.shuffle && sc == EngineManager.shuffleScope) {
                             EngineManager.useShuffleScope(sc)
+                            if (!EngineManager.shuffle) EngineManager.useShuffle(true)
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // How often: only while it is on.
+                if (EngineManager.shuffle) ChoiceRow(palette) {
                     for (sec in EngineManager.SHUFFLE_SECONDS) {
                         Chip("${sec}s", palette, emphasis = sec == EngineManager.shuffleSeconds) {
                             EngineManager.useShuffleSeconds(sec)
@@ -1185,7 +1230,7 @@ private fun SettingsList(palette: Palette) {
                 "on while it slowly fades to black, like the end of a film. Tap stop twice to end at once.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (s in EngineManager.STOP_STYLES) {
                     Chip(s, palette, emphasis = s == EngineManager.stopStyle) { EngineManager.useStopStyle(s) }
                 }
@@ -1198,11 +1243,8 @@ private fun SettingsList(palette: Palette) {
                 "An OLED pixel showing black is switched off, so on this panel that is " +
                 "not a darker theme — it is less screen.",
             palette,
-        ) {
-            Chip(if (EngineManager.oled) "on" else "off", palette, emphasis = EngineManager.oled) {
-                EngineManager.useOled(!EngineManager.oled)
-            }
-        }
+            trailing = { Toggle(EngineManager.oled, palette, "true black") { EngineManager.useOled(it) } },
+        )
 
         SettingRow(
             "detail  " + (if (EngineManager.targetRows == EngineManager.AUTO_ROWS)
@@ -1213,7 +1255,7 @@ private fun SettingsList(palette: Palette) {
                 "real-text lyrics size themselves to the screen; rows do not change them.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 Chip("auto", palette, emphasis = EngineManager.targetRows == EngineManager.AUTO_ROWS) {
                     EngineManager.useRows(EngineManager.AUTO_ROWS)
                 }
@@ -1227,33 +1269,27 @@ private fun SettingsList(palette: Palette) {
 
         SettingRow(
             "smooth  ${EngineManager.mode}",
-            "For this mode only, and remembered per mode. Smooth draws the picture the mode " +
+            "Draws the picture the mode computes instead of its glyphs, for this mode only. It draws the picture the mode " +
                 "computes instead of glyphs: right for Chladni, Plasma and the Dither family, " +
                 "wrong for modes that lay out digits or meters, like VFD. The field modes start " +
                 "smooth, the rest as cells.",
             palette,
-        ) {
-            Chip(if (EngineManager.smooth) "on" else "off", palette, emphasis = EngineManager.smooth) {
-                EngineManager.useSmooth(!EngineManager.smooth)
-            }
-        }
+            trailing = { Toggle(EngineManager.smooth, palette, "smooth") { EngineManager.useSmooth(it) } },
+        )
 
         SettingRow(
             "full screen",
             "Hides the status bar and the gesture bar. Swipe in from an edge to see them for a moment.",
             palette,
-        ) {
-            Chip(if (EngineManager.fullScreen) "on" else "off", palette, emphasis = EngineManager.fullScreen) {
-                EngineManager.useFullScreen(!EngineManager.fullScreen)
-            }
-        }
+            trailing = { Toggle(EngineManager.fullScreen, palette, "full screen") { EngineManager.useFullScreen(it) } },
+        )
 
         SettingRow(
             "frame rate  ${EngineManager.fps} fps",
             "How often the picture is drawn. This screen can show 120; higher costs battery.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (f in EngineManager.FPS_CHOICES) {
                     Chip("$f", palette, emphasis = f == EngineManager.fps) { EngineManager.useFps(f) }
                 }
@@ -1265,7 +1301,7 @@ private fun SettingsList(palette: Palette) {
             "A soft light around everything lit, drawn by the graphics chip, not the engine.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (g in EngineManager.GLOW_CHOICES) {
                     Chip(g, palette, emphasis = g == EngineManager.glow) { EngineManager.useGlow(g) }
                 }
@@ -1279,16 +1315,13 @@ private fun SettingsList(palette: Palette) {
         PanelHeading("bars and motion", palette)
         SettingRow(
             "bars  " + (if (EngineManager.bands == 0) "auto" else EngineManager.bands),
-            "How many spectrum bars the meter modes draw — Bars, Bricks, Ladder, VU. \"auto\" " +
+            "How many spectrum bars the meter modes draw (Bars, Bricks, Ladder, VU). \"auto\" " +
                 "fits the screen; a fixed number past the analyser's native resolution asks it " +
                 "for real extra bands rather than stretched copies of its neighbours.",
             palette,
         ) {
-            // Seven chips: they wrap rather than run off a narrow sheet.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
+            // Seven short choices: one joined control, as the other rows.
+            ChoiceRow(palette) {
                 for (b in EngineManager.BAND_CHOICES) {
                     Chip(
                         if (b == 0) "auto" else "$b",
@@ -1310,7 +1343,7 @@ private fun SettingsList(palette: Palette) {
                 "the relaxed look people know from cava.",
             palette,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ChoiceRow(palette) {
                 for (m in EngineManager.MOTION_CHOICES) {
                     Chip(m, palette, emphasis = m == EngineManager.motion) {
                         EngineManager.useMotion(m)
@@ -1346,6 +1379,11 @@ private fun SettingsList(palette: Palette) {
 
         PanelHeading("this tablet", palette)
         DoctorSection(palette)
+
+        PanelHeading("about", palette)
+        SettingRow("what's new", "What changed in each version of spektr, newest first.", palette) {
+            Chip("open", palette, icon = ShellIcons.New) { onSheet(Sheet.Changelog) }
+        }
     }
 }
 
@@ -1357,7 +1395,7 @@ private fun DoctorSection(palette: Palette) {
     val clipboard = LocalClipboardManager.current
     SettingRow(
         "doctor",
-        "Checks this tablet the way spektr --doctor checks a computer: how long your mode takes a " +
+        "Measures how spektr runs on this tablet. It checks the way spektr --doctor checks a computer: how long your mode takes a " +
             "frame here, what the music analysis costs, whether sound is arriving, the screen and the " +
             "graphics chip. The picture stutters for two seconds while it measures.",
         palette,
@@ -1410,9 +1448,29 @@ private fun SettingRow(
     title: String,
     explanation: String,
     palette: Palette,
-    control: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+    control: (@Composable () -> Unit)? = null,
 ) {
     val fg = Color(palette.fg)
+    // The first sentence says what it is; the rest is behind "more", so the list reads as a list.
+    var open by remember(title) { mutableStateOf(false) }
+    val cut = remember(explanation) { firstSentence(explanation) }
+    val folded = cut.length < explanation.length
+    val accent = palette.accent()
+    val about: @Composable () -> Unit = {
+        Text(
+            buildAnnotatedString {
+                append(if (open || !folded) explanation else cut)
+                if (folded) withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Medium)) {
+                    append(if (open) "  less" else "  more")
+                }
+            },
+            color = fg.copy(alpha = 0.62f), fontSize = 13.sp, lineHeight = 18.sp,
+            modifier = if (folded) Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null,
+            ) { open = !open } else Modifier,
+        )
+    }
     // Side by side only where there is room. In portrait the sheet is about
     // 420 dp wide and a row of seven chips took all of it: the explanation got
     // a column one letter wide and ran down the sheet (2026-11-07). Narrow, the
@@ -1422,14 +1480,17 @@ private fun SettingRow(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < SETTING_SIDE_BY_SIDE) {
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(explanation, color = fg.copy(alpha = 0.65f), fontSize = 13.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        trailing?.invoke()
+                    }
+                    about()
                 }
-                control()
+                control?.invoke()
             }
         } else {
             Row(
@@ -1439,12 +1500,19 @@ private fun SettingRow(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text(explanation, color = fg.copy(alpha = 0.65f), fontSize = 13.sp)
+                    about()
                 }
-                control()
+                trailing?.invoke()
+                control?.invoke()
             }
         }
     }
+}
+
+/** Up to the first full stop that ends a sentence (not one inside "e.g." or a number). */
+private fun firstSentence(text: String): String {
+    val m = Regex("""[.!?](\s+)(?=[A-Z"(])""").find(text) ?: return text
+    return text.substring(0, m.range.first + 1)
 }
 
 /** Narrower than this, a setting's control goes under its explanation (SettingRow). */

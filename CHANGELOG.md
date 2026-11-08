@@ -54,6 +54,13 @@ your own, or one picked by the song's language (Japanese in Dela Gothic One). Ja
 Chinese, Russian and Greek go there too, so the font picked applies to them; the panel names its two
 picks, "latin lines" and "lines in another script".
 
+**Android: calmer settings and bar.** Settings has tabs (lyrics, picture, motion, tablet, about)
+that jump to their section; each setting shows one line about itself, with "more" for the rest;
+choices sit in one joined control and on/off settings are switches. Shuffle reads true at a glance:
+off, or what it changes (picking one turns it on), and how often only while it is on. The bottom bar
+gets out of the way while a panel is open, the mode name no longer repeats under itself, and
+"what's new" moved into settings (about).
+
 **Android: stop glides into home.** A new stop style, **glide**, now the default: tapping stop
 fades the music out as a song's ending would, the picture settles and dims to the home screen's
 light in one motion, and the home screen comes in over it, so there is no empty screen or black

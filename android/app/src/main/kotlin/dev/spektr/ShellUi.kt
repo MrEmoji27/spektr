@@ -1,5 +1,12 @@
 package dev.spektr
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -105,6 +112,48 @@ object ShellIcons {
 /** The theme's accent: the top of its ramp. */
 fun Palette.accent(): Color = Color(ramp.lastOrNull() ?: fg)
 
+/** An on/off switch: a pill with a knob that slides across, filled when on. */
+@Composable
+fun Toggle(on: Boolean, palette: Palette, description: String, onChange: (Boolean) -> Unit) {
+    val fg = Color(palette.fg)
+    val bg = Color(palette.bg)
+    val x by animateDpAsState(if (on) 24.dp else 3.dp, tween(180), label = "knob")
+    val track by animateColorAsState(if (on) fg else fg.copy(alpha = 0.12f), tween(180), label = "track")
+    val knob by animateColorAsState(if (on) bg else fg.copy(alpha = 0.75f), tween(180), label = "knob colour")
+    Box(
+        Modifier.size(width = 52.dp, height = 31.dp).clip(RoundedCornerShape(16.dp)).background(track)
+            .border(1.dp, fg.copy(alpha = if (on) 1f else 0.22f), RoundedCornerShape(16.dp))
+            .clickable { onChange(!on) }
+            .semantics { contentDescription = "$description: " + if (on) "on" else "off" },
+    ) {
+        Box(Modifier.offset(x = x, y = 3.dp).size(25.dp).clip(RoundedCornerShape(13.dp)).background(knob))
+    }
+}
+
+/** Inside a [ChoiceRow]: chips drop their own box and sit as segments of the row's. */
+val LocalChoiceGroup = staticCompositionLocalOf { false }
+
+/** Where each panel heading sits in its scrolling list, by title: the settings tabs jump there. */
+val LocalAnchors = staticCompositionLocalOf<MutableMap<String, Int>?> { null }
+
+/**
+ * Several choices as one control: a single rounded box, the picked one filled, the rest quiet. The
+ * chips inside are ordinary [Chip]s; they read [LocalChoiceGroup] and drop their own borders.
+ */
+@Composable
+fun ChoiceRow(palette: Palette, content: @Composable () -> Unit) {
+    val fg = Color(palette.fg)
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.clip(shape).background(fg.copy(alpha = 0.05f), shape)
+            .border(1.dp, fg.copy(alpha = 0.16f), shape).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CompositionLocalProvider(LocalChoiceGroup provides true) { content() }
+    }
+}
+
 /**
  * One control. [label] may be empty for an icon alone (then [description] names it for TalkBack).
  * [emphasis] is the old two-state call and maps to [ChipKind.Filled].
@@ -123,15 +172,17 @@ fun Chip(
 ) {
     val fg = Color(palette.fg)
     val bg = Color(palette.bg)
-    val shape = RoundedCornerShape(12.dp)
-    val (fill, edge, ink) = when (kind) {
-        ChipKind.Plain -> Triple(fg.copy(alpha = 0.06f), fg.copy(alpha = 0.22f), fg)
-        ChipKind.Filled -> Triple(fg, fg, bg)
-        ChipKind.Accent -> Triple(palette.accent(), palette.accent(), bg)
+    val grouped = LocalChoiceGroup.current
+    val shape = RoundedCornerShape(if (grouped) 11.dp else 12.dp)
+    val (fill, edge, ink) = when {
+        grouped && kind == ChipKind.Plain -> Triple(Color.Transparent, Color.Transparent, fg.copy(alpha = 0.8f))
+        kind == ChipKind.Plain -> Triple(fg.copy(alpha = 0.06f), fg.copy(alpha = 0.22f), fg)
+        kind == ChipKind.Filled -> Triple(fg, fg, bg)
+        else -> Triple(palette.accent(), palette.accent(), bg)
     }
     Row(
         modifier
-            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+            .defaultMinSize(minWidth = 44.dp, minHeight = if (grouped) 40.dp else 44.dp)
             .clip(shape)
             .background(fill, shape)
             .border(1.dp, edge, shape)
@@ -182,7 +233,7 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
         ) {
             Text(mode, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            if (family.isNotEmpty()) {
+            if (family.isNotEmpty() && !family.equals(mode, ignoreCase = true)) {
                 Text(family, color = fg.copy(alpha = 0.6f), fontSize = 11.sp, maxLines = 1)
             }
         }
@@ -220,7 +271,10 @@ fun BarDivider(palette: Palette) {
 @Composable
 fun PanelHeading(title: String, palette: Palette, count: Int? = null) {
     val fg = Color(palette.fg)
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp),
+    val anchors = LocalAnchors.current
+    Row(Modifier.fillMaxWidth()
+        .then(if (anchors != null) Modifier.onGloballyPositioned { anchors[title] = it.positionInParent().y.toInt() } else Modifier)
+        .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title.uppercase(), color = fg.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp)
