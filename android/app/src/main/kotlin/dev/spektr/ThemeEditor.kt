@@ -170,18 +170,7 @@ private fun colours(hsl: List<FloatArray>, unlocked: Boolean): List<String> =
 
 @Composable
 private fun EditorChip(label: String, emphasis: Boolean, palette: Palette, onClick: () -> Unit) {
-    val fg = Color(palette.fg)
-    Text(
-        label,
-        color = if (emphasis) Color(palette.bg) else fg,
-        fontSize = 14.sp,
-        fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .background(if (emphasis) fg else Color(palette.bg).copy(alpha = 0.7f), RoundedCornerShape(6.dp))
-            .border(1.dp, fg.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
+    Chip(label, palette, emphasis = emphasis, onClick = onClick)
 }
 
 /** A slider over a strip of the colours it reaches, so the choice is seen, not read. */

@@ -1,0 +1,214 @@
+package dev.spektr
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * The shell's own look, one place (2026-11-08, mockup D: "same look, polished" + "cinematic").
+ *
+ * Chips stay text chips, in the theme's own colours, but grow a little: 44 dp tall (a thumb),
+ * 12 dp corners, a faint fill, an icon beside the word. The controls live in one floating bar at
+ * the bottom of the screen, not across the top: a thumb reaches the bottom, and the picture keeps
+ * its head. Panels float in from the right with the same corners and the same chips inside.
+ */
+
+/** How a chip reads: plain, filled (on, chosen, the main action), or the accent (stop, start). */
+enum class ChipKind { Plain, Filled, Accent }
+
+/** Stroke icons on a 24-unit square, drawn in the chip's text colour. */
+object ShellIcons {
+    private fun stroke(vararg paths: String): ImageVector {
+        val b = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+        for (d in paths) {
+            b.addPath(
+                PathParser().parsePathString(d).toNodes(),
+                fill = null, stroke = SolidColor(Color.Black), strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        return b.build()
+    }
+
+    private fun filled(d: String): ImageVector =
+        ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(PathParser().parsePathString(d).toNodes(), fill = SolidColor(Color.Black))
+            .build()
+
+    val Prev = stroke("M15 18l-6-6 6-6")
+    val Next = stroke("M9 6l6 6-6 6")
+    val Down = stroke("M6 9l6 6 6-6")
+    val Shuffle = stroke("M16 3h5v5", "M4 20L21 3", "M21 16v5h-5", "M15 15l6 6", "M4 4l5 5")
+    val Smooth = stroke("M3 12c3-6 6-6 9 0s6 6 9 0")
+    val Settings = stroke(
+        "M4 6h3", "M11 6h9", "M4 12h9", "M17 12h3", "M4 18h2", "M10 18h10",
+        "M7 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M13 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+        "M6 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
+    )
+    val Close = stroke("M18 6L6 18", "M6 6l12 12")
+    val Plus = stroke("M12 5v14", "M5 12h14")
+    val New = stroke("M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "M6 6l2.5 2.5", "M15.5 15.5L18 18",
+        "M6 18l2.5-2.5", "M15.5 8.5L18 6")
+    val Font = stroke("M3 19l5-14 5 14", "M5 14h6", "M17.5 10a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5", "M20 10v9")
+    val Note = stroke("M9 18V5l12-2v13", "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0")
+    val Check = stroke("M5 12l5 5L20 7")
+    val Stop = filled("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z")
+    val Play = filled("M8 5v14l11-7z")
+}
+
+/** The theme's accent: the top of its ramp. */
+fun Palette.accent(): Color = Color(ramp.lastOrNull() ?: fg)
+
+/**
+ * One control. [label] may be empty for an icon alone (then [description] names it for TalkBack).
+ * [emphasis] is the old two-state call and maps to [ChipKind.Filled].
+ */
+@Composable
+fun Chip(
+    label: String,
+    palette: Palette,
+    emphasis: Boolean = false,
+    icon: ImageVector? = null,
+    leading: (@Composable () -> Unit)? = null,
+    kind: ChipKind = if (emphasis) ChipKind.Filled else ChipKind.Plain,
+    description: String? = null,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val fg = Color(palette.fg)
+    val bg = Color(palette.bg)
+    val shape = RoundedCornerShape(12.dp)
+    val (fill, edge, ink) = when (kind) {
+        ChipKind.Plain -> Triple(fg.copy(alpha = 0.06f), fg.copy(alpha = 0.22f), fg)
+        ChipKind.Filled -> Triple(fg, fg, bg)
+        ChipKind.Accent -> Triple(palette.accent(), palette.accent(), bg)
+    }
+    Row(
+        modifier
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+            .clip(shape)
+            .background(fill, shape)
+            .border(1.dp, edge, shape)
+            .clickable(onClick = onClick)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
+            .padding(horizontal = if (label.isEmpty()) 11.dp else 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
+        leading?.invoke()
+        if (label.isNotEmpty()) {
+            Text(
+                label, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (kind == ChipKind.Plain) FontWeight.Medium else FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/** A small swatch of the theme's ramp, for the theme chip. */
+@Composable
+fun ThemeDot(palette: Palette) {
+    val r = palette.ramp
+    val colors = if (r.size >= 2) listOf(Color(r[r.size / 4]), Color(r[r.size / 2]), Color(r.last())) else listOf(Color(palette.fg), Color(palette.fg))
+    Box(Modifier.size(14.dp).clip(RoundedCornerShape(7.dp)).background(Brush.horizontalGradient(colors)))
+}
+
+/** ‹ mode › with the family under the name: one chip, arrows inside it. */
+@Composable
+fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean, onPrev: () -> Unit,
+                onOpen: () -> Unit, onNext: () -> Unit) {
+    val fg = Color(palette.fg)
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.height(44.dp).clip(shape).background(fg.copy(alpha = 0.06f), shape)
+            .border(1.dp, fg.copy(alpha = 0.22f), shape),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).clickable(onClick = onPrev).semantics { contentDescription = "previous mode" },
+            contentAlignment = Alignment.Center) {
+            Icon(ShellIcons.Prev, null, tint = fg, modifier = Modifier.size(18.dp))
+        }
+        Column(
+            Modifier.width(if (compact) 104.dp else 136.dp).clickable(onClick = onOpen)
+                .semantics { contentDescription = "modes: $mode" },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(mode, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            if (family.isNotEmpty()) {
+                Text(family, color = fg.copy(alpha = 0.6f), fontSize = 11.sp, maxLines = 1)
+            }
+        }
+        Box(Modifier.size(44.dp).clickable(onClick = onNext).semantics { contentDescription = "next mode" },
+            contentAlignment = Alignment.Center) {
+            Icon(ShellIcons.Next, null, tint = fg, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** The floating glass bar the controls sit in, at the bottom of the screen. */
+@Composable
+fun ControlBar(palette: Palette, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val fg = Color(palette.fg)
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier
+            .shadow(18.dp, shape, clip = false)
+            .clip(shape)
+            .background(Color(palette.bg).copy(alpha = 0.78f), shape)
+            .border(1.dp, fg.copy(alpha = 0.18f), shape)
+            .padding(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
+}
+
+/** The thin rule between groups in the bar. */
+@Composable
+fun BarDivider(palette: Palette) {
+    Box(Modifier.padding(horizontal = 2.dp).width(1.dp).height(28.dp).background(Color(palette.fg).copy(alpha = 0.18f)))
+}
+
+/** A group heading in a panel: small, spaced, quiet. */
+@Composable
+fun PanelHeading(title: String, palette: Palette, count: Int? = null) {
+    val fg = Color(palette.fg)
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title.uppercase(), color = fg.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp)
+        if (count != null) Text("  $count", color = fg.copy(alpha = 0.4f), fontSize = 12.sp)
+    }
+}

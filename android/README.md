@@ -41,6 +41,13 @@ Thai, Malayalam and the rest, drawn by Android's own text engine over the grid, 
 where the language is. Settings also hold lyrics align (left, centre, right) and lyrics timing
 (50 ms a press, for a Bluetooth headset's delay).
 
+The controls sit in one floating bar at the bottom of the screen, where a thumb reaches:
+the mode with its family and arrows either side, the theme with a swatch, shuffle, font (for the
+lyric modes that take one), smooth, settings, and stop or start in the theme's accent. While
+capturing, a tap on the picture shows the bar and it hides itself four seconds after the last
+touch (the thin line under it counts down); an open panel keeps it up. On a narrow screen the
+chips keep their icons and drop their words.
+
 Modes and themes open in a panel on the right, grouped by family. Picking one
 keeps the panel open, so you judge it live behind the panel. It closes on the
 close chip, the back gesture or a tap on the picture, never on a scroll.

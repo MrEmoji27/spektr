@@ -22,6 +22,13 @@ behind them, dimmed, with its kick echoes. A ring of one empty cell keeps the tr
 letter. A kick lifts the words a little and lets them settle. Desktop only until it has been
 seen live.
 
+**Android: the controls moved to the bottom.** One floating bar at the bottom of the screen, where a
+thumb reaches, instead of a row across the top: the mode with its family, the theme with a swatch,
+shuffle, smooth, settings, and stop or start in the theme's accent. Chips are taller and carry
+icons. While capturing the bar hides itself four seconds after the last touch. Panels float in
+from the right with the same chips; settings come in groups; a ticked tile is the one in use. The
+changelog reads as paragraphs, not as lines broken mid-sentence.
+
 **Android: Lyrics and Lyric Line in real text.** The words are no longer grid cells. Android's own
 text stack sets them: every script shaped, any size, the list gliding up at the screen's rate.
 Lyric Line shows the sung line as big as fits; the old one rises out as the new one rises in. The

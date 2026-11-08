@@ -3,6 +3,20 @@
 package dev.spektr
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -98,9 +112,29 @@ private fun rememberChangelog(): List<String> {
     val context = LocalContext.current
     return remember {
         runCatching {
-            context.assets.open("CHANGELOG.md").bufferedReader().readLines()
+            reflow(context.assets.open("CHANGELOG.md").bufferedReader().readLines())
         }.getOrElse { listOf("The changelog did not ship with this build.") }
     }
+}
+
+/**
+ * The changelog is wrapped at 100 columns in the file; on screen each of those breaks showed as a
+ * line ending mid-sentence. A line that is not blank, not a heading, bullet or table row, joins
+ * the line before it, unless that one is a heading or blank.
+ */
+private fun reflow(lines: List<String>): List<String> {
+    val out = mutableListOf<String>()
+    for (raw in lines) {
+        val line = raw.trimEnd()
+        val starts = line.isBlank() || line.startsWith("#") || line.startsWith("- ") || line.startsWith("|")
+        val prev = out.lastOrNull()
+        if (!starts && prev != null && prev.isNotBlank() && !prev.startsWith("#") && !prev.startsWith("|")) {
+            out[out.size - 1] = prev + " " + line.trim()
+        } else {
+            out += line
+        }
+    }
+    return out
 }
 
 /**
@@ -215,75 +249,104 @@ private fun ErrorView(message: String) {
     }
 }
 
+/** Narrower than this, the bar's chips drop their words and keep their icons. */
+private val COMPACT_BAR = 820.dp
+
+/** The capture controls hide themselves this long after the last touch. */
+private const val HIDE_MS = 4000
+
+/** The family a mode belongs to, as the pickers title it. */
+private fun familyOf(engine: PyEngine, mode: String): String =
+    engine.groups[mode]?.let { GROUP_TITLES[it] ?: it }.orEmpty()
+
+/** Mode, theme, shuffle, font: the same chips at home and while capturing. */
+@Composable
+private fun ModeControls(engine: PyEngine, palette: Palette, compact: Boolean, onSheet: (Sheet) -> Unit) {
+    ModeStepper(
+        palette, EngineManager.mode, familyOf(engine, EngineManager.mode), compact,
+        onPrev = { EngineManager.cycleMode(-1) },
+        onOpen = { onSheet(Sheet.Mode) },
+        onNext = { EngineManager.cycleMode(1) },
+    )
+    Chip(if (compact) "" else EngineManager.theme, palette, leading = { ThemeDot(palette) },
+        description = "theme: ${EngineManager.theme}") { onSheet(Sheet.Theme) }
+    val on = EngineManager.shuffle
+    Chip(if (compact) "" else "shuffle", palette, icon = ShellIcons.Shuffle, emphasis = on,
+        description = if (on) "shuffle on" else "shuffle off") { EngineManager.useShuffle(!on) }
+    if (EngineManager.mode in EngineManager.FONT_MODES &&
+        !(EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES)) {
+        Chip(if (compact) "" else "font", palette, icon = ShellIcons.Font, description = "font") { onSheet(Sheet.Font) }
+    }
+}
+
+/** "made by zemo"; seven taps unlock the classic, grid-drawn lyric modes (a "classic lyrics" row in settings). */
+@Composable
+private fun MadeBy(palette: Palette) {
+    val context = LocalContext.current
+    var taps by remember { mutableStateOf(0) }
+    Text(
+        "made by zemo",
+        color = Color(palette.fg).copy(alpha = 0.55f),
+        fontSize = 13.sp,
+        modifier = Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+        ) {
+            if (EngineManager.classicLyrics) return@clickable
+            taps += 1
+            val left = EngineManager.CLASSIC_TAPS - taps
+            when {
+                left <= 0 -> {
+                    EngineManager.unlockClassicLyrics()
+                    android.widget.Toast.makeText(context, "classic lyrics unlocked: see settings",
+                        android.widget.Toast.LENGTH_SHORT).show()
+                }
+                left <= 3 -> android.widget.Toast.makeText(context, "$left more",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        },
+    )
+}
+
 @Composable
 private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
     var sheet by remember { mutableStateOf(Sheet.None) }
 
-    // The mode draws behind this too (SpektrScreen's GridView), before any consent has been given.
-    //
-    // The engine renders whether or not audio is arriving — silence is just
-    // quiet input — so the home screen can show the mode you are about to
-    // pick instead of describing it by name. Dimmed, because it is a preview
-    // behind the controls and not the thing itself.
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    // The mode draws behind this too (SpektrScreen's GridView), dimmed, before any consent has
+    // been given: home shows the mode you are about to pick instead of describing it by name.
+    // The wordmark sits high, so the mode's own message in the middle stays clear of it; the
+    // controls sit in the bar at the bottom, where a thumb reaches.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < COMPACT_BAR
+        Column(
+            Modifier.align(Alignment.TopCenter).padding(top = maxHeight * 0.2f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             Text(
                 "spektr",
                 color = Color(palette.fg),
                 fontFamily = FontFamily(Font(R.font.dejavu_sans_bold)),
-                fontSize = 40.sp,
+                fontSize = 56.sp,
             )
-            // Choosable before capture starts, not only after: picking a mode
-            // should not cost a trip through the OS consent dialog.
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Chip("‹", palette) { EngineManager.cycleMode(-1) }
-                Chip(EngineManager.mode, palette) { sheet = Sheet.Mode }
-                Chip("›", palette) { EngineManager.cycleMode(1) }
-                Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
-                ShuffleChip(palette)
-                if (EngineManager.mode in EngineManager.FONT_MODES &&
-                    !(EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES)) {
-                    Chip("font", palette) { sheet = Sheet.Font }
-                }
-                Chip("⚙", palette) { sheet = Sheet.Settings }
-            }
-            Chip("start capture", palette, emphasis = true, onClick = onStart)
-            LyricAccessHint(palette)
+            MadeBy(palette)
         }
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 12.dp, end = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Chip("what's new", palette) { sheet = Sheet.Changelog }
-            // Seven taps unlock the classic, grid-drawn lyric modes (a "classic lyrics" row in settings).
-            val context = LocalContext.current
-            var taps by remember { mutableStateOf(0) }
-            Text(
-                "made by zemo",
-                color = Color(palette.fg).copy(alpha = 0.55f),
-                fontSize = 12.sp,
-                modifier = Modifier.clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    if (EngineManager.classicLyrics) return@clickable
-                    taps += 1
-                    val left = EngineManager.CLASSIC_TAPS - taps
-                    when {
-                        left <= 0 -> {
-                            EngineManager.unlockClassicLyrics()
-                            android.widget.Toast.makeText(context, "classic lyrics unlocked: see settings",
-                                android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                        left <= 3 -> android.widget.Toast.makeText(context, "$left more",
-                            android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                },
-            )
+            LyricAccessHint(palette)
+            ControlBar(palette) {
+                ModeControls(engine, palette, compact) { sheet = it }
+                Chip(if (compact) "" else "settings", palette, icon = ShellIcons.Settings,
+                    description = "settings") { sheet = Sheet.Settings }
+                Chip(if (compact) "" else "what's new", palette, icon = ShellIcons.New,
+                    description = "what's new") { sheet = Sheet.Changelog }
+                BarDivider(palette)
+                Chip(if (compact) "start" else "start capture", palette, icon = ShellIcons.Play,
+                    kind = ChipKind.Accent, onClick = onStart)
+            }
         }
     }
     Pickers(engine, palette, sheet) { sheet = it }
@@ -296,8 +359,20 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
     val stopping = CaptureController.state == CaptureController.State.Stopping
     var sheet by remember { mutableStateOf(Sheet.None) }
     var chrome by remember { mutableStateOf(true) }
+    // Any touch on the bar starts its clock again; a panel open, or a stop winding down, keeps it up.
+    var poke by remember { mutableStateOf(0) }
+    val left = remember { Animatable(1f) }
+    LaunchedEffect(chrome, poke, sheet, stopping) {
+        left.snapTo(1f)
+        if (chrome && sheet == Sheet.None && !stopping) {
+            left.animateTo(0f, tween(HIDE_MS, easing = LinearEasing))
+            chrome = false
+        }
+    }
+    val fg = Color(palette.fg)
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxWidth < COMPACT_BAR
         // A tap anywhere on the picture shows or hides the controls. No ripple
         // and no indication: the target is the whole visualiser, and a ripple
         // across it is a flash of grey over the thing being watched.
@@ -305,60 +380,61 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
             Modifier.fillMaxSize().clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-            ) { chrome = !chrome }
+            ) { chrome = !chrome; poke++ }
         )
-        if (chrome) {
-            Row(
-                modifier = Modifier.align(Alignment.TopCenter).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        AnimatedVisibility(
+            visible = chrome,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(320)),
+            modifier = Modifier.align(Alignment.TopStart),
+        ) {
+            Text("spektr", color = fg.copy(alpha = 0.45f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 0.7.sp, modifier = Modifier.padding(start = 28.dp, top = 22.dp))
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp, start = 12.dp, end = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Always shown, bar or not: without access a lyric mode can only say "no song".
+            LyricAccessHint(palette)
+            AnimatedVisibility(
+                visible = chrome,
+                enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
+                exit = fadeOut(tween(320)) + slideOutVertically(tween(320)) { it / 2 },
             ) {
-                Chip("‹", palette) { EngineManager.cycleMode(-1) }
-                Chip(EngineManager.mode, palette) { sheet = Sheet.Mode }
-                Chip("›", palette) { EngineManager.cycleMode(1) }
-                Chip(EngineManager.theme, palette) { sheet = Sheet.Theme }
-                ShuffleChip(palette)
-                if (EngineManager.mode in EngineManager.FONT_MODES &&
-                    !(EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES)) {
-                    Chip("font", palette) { sheet = Sheet.Font }
-                }
-                Chip("⚙", palette) { sheet = Sheet.Settings }
-                if (EngineManager.mode !in EngineManager.scenes) {
-                    Chip("smooth", palette, emphasis = EngineManager.smooth) {
-                        EngineManager.useSmooth(!EngineManager.smooth)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ControlBar(palette, Modifier.pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                poke++
+                            }
+                        }
+                    }) {
+                        ModeControls(engine, palette, compact) { sheet = it }
+                        if (EngineManager.mode !in EngineManager.scenes) {
+                            Chip(if (compact) "" else "smooth", palette, icon = ShellIcons.Smooth,
+                                emphasis = EngineManager.smooth, description = "smooth") {
+                                EngineManager.useSmooth(!EngineManager.smooth)
+                            }
+                        }
+                        Chip(if (compact) "" else "settings", palette, icon = ShellIcons.Settings,
+                            description = "settings") { sheet = Sheet.Settings }
+                        BarDivider(palette)
+                        // While it winds down, a second tap ends it now, and the label says so.
+                        Chip(if (stopping) "stop now" else "stop", palette, icon = ShellIcons.Stop,
+                            kind = ChipKind.Accent, onClick = onStop)
+                    }
+                    // How long until the bar hides itself.
+                    Box(Modifier.width(120.dp).height(3.dp).background(fg.copy(alpha = 0.15f), RoundedCornerShape(2.dp))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(left.value).background(fg.copy(alpha = 0.5f), RoundedCornerShape(2.dp)))
                     }
                 }
-                // While it winds down, a second tap ends it now, and the label says so.
-                Chip(if (stopping) "stop now" else "stop", palette, onClick = onStop)
             }
         }
-        // Always shown, chrome or not: without access a lyric mode can only say "no song".
-        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { LyricAccessHint(palette) }
     }
     Pickers(engine, palette, sheet) { sheet = it }
-}
-
-/**
- * A control drawn in the theme's own colours.
- *
- * Material's Button brings its own palette, which on a themed visualiser means
- * purple furniture over a gruvbox grid. These take their colours from the same
- * place the picture does, so switching theme moves the whole screen.
- */
-@Composable
-private fun Chip(label: String, palette: Palette, emphasis: Boolean = false, onClick: () -> Unit) {
-    val fg = Color(palette.fg)
-    Text(
-        label,
-        color = if (emphasis) Color(palette.bg) else fg,
-        fontSize = 14.sp,
-        fontWeight = if (emphasis) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier
-            .clickable(onClick = onClick)
-            .background(if (emphasis) fg else Color(palette.bg).copy(alpha = 0.7f), RoundedCornerShape(6.dp))
-            .border(1.dp, fg.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-    )
 }
 
 /** For a lyric mode without notification access: why there is no song, and the button that fixes it. */
@@ -366,15 +442,10 @@ private fun Chip(label: String, palette: Palette, emphasis: Boolean = false, onC
 private fun LyricAccessHint(palette: Palette) {
     if (EngineManager.mode !in EngineManager.LYRIC_MODES || NowPlaying.granted) return
     val context = LocalContext.current
-    Chip("lyrics need the song title: allow notification access", palette, emphasis = true) {
+    Chip("lyrics need the song title: allow notification access", palette, icon = ShellIcons.Note,
+        kind = ChipKind.Accent) {
         NowPlaying.openSettings(context)
     }
-}
-
-@Composable
-private fun ShuffleChip(palette: Palette) {
-    val on = EngineManager.shuffle
-    Chip(if (on) "shuffle on" else "shuffle", palette, emphasis = on) { EngineManager.useShuffle(!on) }
 }
 
 /**
@@ -398,21 +469,31 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
     val swallow = remember { MutableInteractionSource() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 700.dp
-        val panelWidth = if (wide) (maxWidth * 0.42f).coerceIn(420.dp, 680.dp) else maxWidth
+        val panelWidth = if (wide) (maxWidth * 0.42f).coerceIn(420.dp, 680.dp) else maxWidth - 16.dp
+        val shape = RoundedCornerShape(20.dp)
+        val shown = remember { MutableTransitionState(false).apply { targetState = true } }
         Box(
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = if (wide) 0.2f else 0.55f))
                 .clickable(interactionSource = quiet, indication = null) { onSheet(Sheet.None) }
         )
+        AnimatedVisibility(
+            visibleState = shown,
+            enter = fadeIn(tween(180)) + slideInHorizontally(tween(260)) { it / 4 },
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) {
         Column(
-            Modifier.align(Alignment.CenterEnd)
+            Modifier
+                .padding(8.dp)
                 .width(panelWidth)
                 .fillMaxHeight()
-                .background(bg.copy(alpha = 0.97f))
-                .border(1.dp, fg.copy(alpha = 0.2f))
+                .shadow(24.dp, shape, clip = false)
+                .clip(shape)
+                .background(bg, shape)            // opaque: the bar under it showed through
+                .border(1.dp, fg.copy(alpha = 0.18f), shape)
                 // Taps on the panel itself must not fall through to the scrim and close it.
                 .clickable(interactionSource = swallow, indication = null) {}
-                .padding(top = 12.dp),
+                .padding(top = 14.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
@@ -428,10 +509,10 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                     Sheet.None -> ""
                 }
                 Text(
-                    title, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                    title, color = fg, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
-                Chip("✕", palette) { onSheet(Sheet.None) }
+                Chip("", palette, icon = ShellIcons.Close, description = "close") { onSheet(Sheet.None) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (sheet) {
@@ -449,6 +530,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                     Sheet.None -> Unit
                 }
             }
+        }
         }
     }
 }
@@ -552,11 +634,12 @@ private fun FontGrid(palette: Palette) {
 private fun SectionTitle(title: String, count: Int, palette: Palette) {
     val fg = Color(palette.fg)
     Row(
-        Modifier.fillMaxWidth().padding(start = 6.dp, top = 14.dp, bottom = 2.dp),
+        Modifier.fillMaxWidth().padding(start = 6.dp, top = 18.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title.uppercase(), color = fg.copy(alpha = 0.8f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text("  $count", color = fg.copy(alpha = 0.45f), fontSize = 13.sp)
+        Text(title.uppercase(), color = fg.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp)
+        Text("  $count", color = fg.copy(alpha = 0.4f), fontSize = 12.sp)
     }
 }
 
@@ -571,27 +654,34 @@ private fun Tile(
 ) {
     val fg = Color(palette.fg)
     val bg = Color(palette.bg)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .background(if (selected) fg else fg.copy(alpha = 0.07f), RoundedCornerShape(8.dp))
-            .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.22f), RoundedCornerShape(8.dp))
+            .clip(shape)
+            .background(if (selected) fg else fg.copy(alpha = 0.06f), shape)
+            .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.18f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            label,
-            color = if (selected) bg else fg,
-            fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 2,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                label,
+                color = if (selected) bg else fg,
+                fontSize = 15.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 2,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) Icon(ShellIcons.Check, null, tint = bg, modifier = Modifier.size(18.dp))
+        }
         if (swatch != null) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(Color(swatch.bg), RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(swatch.bg), RoundedCornerShape(6.dp))
                     .padding(3.dp)
             ) {
                 for (c in swatch.colors) {
@@ -642,7 +732,7 @@ private fun ChangelogList(palette: Palette) {
     val open = remember(versions) { mutableStateListOf(*Array(versions.size) { it == 0 }) }
 
     LazyColumn(
-        Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(horizontal = 24.dp),
+        Modifier.fillMaxSize().padding(horizontal = 24.dp),
     ) {
         items(preamble.size) { i -> ChangelogLine(preamble[i], fg) }
 
@@ -656,7 +746,8 @@ private fun ChangelogList(palette: Palette) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(if (open[v]) "▾" else "▸", color = fg, fontSize = 18.sp)
+                    Icon(if (open[v]) ShellIcons.Down else ShellIcons.Next, null, tint = fg,
+                        modifier = Modifier.size(20.dp))
                     Text(
                         release.title,
                         color = fg,
@@ -738,6 +829,7 @@ private fun SettingsList(palette: Palette) {
     val fg = Color(palette.fg)
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         val context = LocalContext.current
+        PanelHeading("song and lyrics", palette)
         SettingRow(
             "song titles",
             "The lyric modes need to know what is playing. Android only tells apps with " +
@@ -761,8 +853,8 @@ private fun SettingsList(palette: Palette) {
                 "Amharic, Hindi, Tamil, Malayalam and the rest, joined letters and right to left " +
                 "where the language is. \"latin\" draws only what a terminal can: Indian " +
                 "scripts in Latin letters, the others not at all. Latin, Cyrillic, Greek, Chinese, " +
-                "Japanese and Korean look the same either way. For now only the Lyrics mode draws " +
-                "native script.",
+                "Japanese and Korean look the same either way. Lyrics and Lyric Line draw native " +
+                "script in real text; in classic grid lyrics only the Lyrics mode does.",
             palette,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -816,6 +908,7 @@ private fun SettingsList(palette: Palette) {
             }
         }
 
+        PanelHeading("picture", palette)
         SettingRow(
             "shuffle",
             "Changes the mode, the theme or both on its own, every few seconds. Picking " +
@@ -922,6 +1015,7 @@ private fun SettingsList(palette: Palette) {
         // for them, so a high count thins the picture out instead of ruling
         // dark lines between the bars — which is what a fixed one-column
         // gutter per band did once counts could be pushed past the screen.
+        PanelHeading("bars and motion", palette)
         SettingRow(
             "bars  " + (if (EngineManager.bands == 0) "auto" else EngineManager.bands),
             "How many spectrum bars the meter modes draw — Bars, Bricks, Ladder, VU. \"auto\" " +
@@ -989,6 +1083,7 @@ private fun SettingsList(palette: Palette) {
             )
         }
 
+        PanelHeading("this tablet", palette)
         DoctorSection(palette)
     }
 }
@@ -1061,6 +1156,8 @@ private fun SettingRow(
     // 420 dp wide and a row of seven chips took all of it: the explanation got
     // a column one letter wide and ran down the sheet (2026-11-07). Narrow, the
     // explanation goes on top and the control under it.
+    // A hairline between rows, so each setting reads as its own thing.
+    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(1.dp).background(fg.copy(alpha = 0.07f)))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < SETTING_SIDE_BY_SIDE) {
             Column(
