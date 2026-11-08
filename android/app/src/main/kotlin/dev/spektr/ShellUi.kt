@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -351,28 +352,51 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glow",
     )
-    val (name, family) = heroName()
-    val style = TextStyle(brush = brush, fontFamily = family, fontSize = size.sp)
     // A tap swaps the name between spektr and the song's language, when the song has one.
     val tap = Modifier.clickable(
         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
         indication = null,
     ) { if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal }
-    Box(tap, contentAlignment = Alignment.Center) {
-        // The wide, faint halo, then the tight bright one, then the word itself.
-        // Padding inside the layer: a layer is cut at its own bounds, and a word-sized one showed
-        // the blur as a box around the word.
-        Text(name, style = style, modifier = Modifier
-            .overflowCentred()
-            .graphicsLayer { alpha = breath * 0.55f }
-            .blur(34.dp, BlurredEdgeTreatment.Unbounded)
-            .padding(64.dp))
-        Text(name, style = style, modifier = Modifier
-            .overflowCentred()
-            .graphicsLayer { alpha = breath }
-            .blur(12.dp, BlurredEdgeTreatment.Unbounded)
-            .padding(64.dp))
-        Text(name, style = style)
+    // A new name morphs in: the old one swells, melts into blur and fades; the new one comes out of
+    // the blur small and springs to size. Both run at once, so the word seems to turn into the other.
+    androidx.compose.animation.AnimatedContent(
+        targetState = heroName(),
+        modifier = tap,
+        contentKey = { it.first },
+        contentAlignment = Alignment.Center,
+        transitionSpec = {
+            (androidx.compose.animation.fadeIn(tween(380, delayMillis = 90)) +
+                androidx.compose.animation.scaleIn(
+                    androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 260f), initialScale = 0.72f))
+                .togetherWith(
+                    androidx.compose.animation.fadeOut(tween(320)) +
+                        androidx.compose.animation.scaleOut(tween(380, easing = FastOutSlowInEasing), targetScale = 1.25f))
+                .using(androidx.compose.animation.SizeTransform(clip = false))
+        },
+        label = "hero name",
+    ) { (name, family) ->
+        // How far out of focus this copy is: 1 while it comes or goes, 0 settled.
+        val melt by transition.animateFloat(
+            transitionSpec = { tween(420, easing = FastOutSlowInEasing) }, label = "melt",
+        ) { if (it == androidx.compose.animation.EnterExitState.Visible) 0f else 1f }
+        val style = TextStyle(brush = brush, fontFamily = family, fontSize = size.sp)
+        Box(contentAlignment = Alignment.Center) {
+            // The wide, faint halo, then the tight bright one, then the word itself.
+            // Padding inside the layer: a layer is cut at its own bounds, and a word-sized one showed
+            // the blur as a box around the word.
+            Text(name, style = style, modifier = Modifier
+                .overflowCentred()
+                .graphicsLayer { alpha = breath * 0.55f }
+                .blur(34.dp, BlurredEdgeTreatment.Unbounded)
+                .padding(64.dp))
+            Text(name, style = style, modifier = Modifier
+                .overflowCentred()
+                .graphicsLayer { alpha = breath }
+                .blur(12.dp, BlurredEdgeTreatment.Unbounded)
+                .padding(64.dp))
+            Text(name, style = style, modifier = if (melt > 0.01f)
+                Modifier.blur((18f * melt).dp, BlurredEdgeTreatment.Unbounded) else Modifier)
+        }
     }
 }
 

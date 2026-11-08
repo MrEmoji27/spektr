@@ -1580,7 +1580,7 @@ object EngineManager {
                     // the only way to read them. Once a second, debug builds
                     // only — a release build should not narrate itself.
                     // The song's language, for the home screen's name (HeroWordmark): any mode.
-                    if (++langTick % 60 == 0) {
+                    if (++langTick % 20 == 0) {
                         runCatching { e.songLanguage() }.onSuccess {
                             // A song in another language: the name speaks it at once, home or
                             // capturing (until 2026-11-09 only on stop, so a song started from

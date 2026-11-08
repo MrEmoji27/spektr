@@ -158,7 +158,7 @@ rest now.
 
 **Android: the name speaks the song's language.** An easter egg: play a song whose words or title are
 in another script, from home or while capturing, and "spektr" comes up in that language as soon
-as the song is found, スペクトル for a Japanese
+as the song is found (it morphs: the old name melts into blur as the new one springs out of it), スペクトル for a Japanese
 song in Dela Gothic One, спектр for a Russian one, स्पेक्ट्र for Hindi, and so on. A tap on the name
 swaps it back and forth; while capturing, so does a tap on the small name at the top left.
 
