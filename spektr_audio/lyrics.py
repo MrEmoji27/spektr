@@ -1106,7 +1106,9 @@ def snap_sweep(text: str, progress: float, how: str) -> float:
     if how == "line":
         return 1.0
     text = str(text or "")
-    if " " not in text.strip():
+    # Any space splits words, the wide Japanese one (U+3000) too: Japanese lyrics often part their
+    # phrases with it, and a check for " " alone left those lines letter by letter (2026-11-08).
+    if not re.search(r"\s", text.strip()):
         return progress
     total = lyrictext.width(text)
     if total <= 0:

@@ -1610,3 +1610,9 @@ def test_sweep_lights_a_word_whole_or_the_line_at_once():
     assert lyrics.snap_sweep(text, 0.01, "line") == 1.0
     assert lyrics.snap_sweep(text, 0.0, "line") == 0.0              # not begun: dark
     assert lyrics.snap_sweep("こんにちは", 0.4, "word") == 0.4       # no spaces: letter by letter
+
+
+def test_sweep_words_split_by_the_wide_japanese_space():
+    text = "あいう　えおか"                      # cells: 6, a wide space 2, 6: 14
+    assert lyrics.snap_sweep(text, 2 / 14, "word") == 6 / 14
+    assert lyrics.snap_sweep(text, 9 / 14, "word") == 1.0           # in the last word: all of it

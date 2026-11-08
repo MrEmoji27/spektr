@@ -259,17 +259,17 @@ class LyricOverlay(context: Context) : View(context) {
             return when (EngineManager.lyricSweep) {
                 "line" -> if (f > 0f) clusters else 0
                 "word" -> {
-                    if (f <= 0f || f >= 1f || !text.trim().contains(' ')) return n
-                    // Word ends as cluster counts: the cluster count up to each space, and the end.
-                    val ends = mutableListOf(0)
-                    var i = text.indexOf(' ')
-                    while (i >= 0) {
-                        ends.add(clusterCount(text.substring(0, i)))
-                        i = text.indexOf(' ', i + 1)
-                    }
+                    if (f <= 0f || f >= 1f || text.trim().none { it.isWhitespace() }) return n
+                    // Word ends as cluster counts: the count up to each space, and the end.
+                    val ends = mutableListOf<Int>()
+                    for ((i, c) in text.withIndex()) if (c.isWhitespace()) ends.add(clusterCount(text.substring(0, i)))
                     ends.add(clusters)
+                    // The word the sweep is in lights whole at once: the next word end at or past
+                    // the sweep. A share already on a word end (the engine snapped it) counts as on
+                    // it, within a third of a cluster, since the engine counts cells and the app
+                    // clusters. (Nearest end, until 2026-11-08, lit each word only half way through.)
                     val at = f * clusters
-                    ends.minByOrNull { kotlin.math.abs(it - at) } ?: n
+                    ends.firstOrNull { it >= at - 0.34f } ?: clusters
                 }
                 else -> n
             }
