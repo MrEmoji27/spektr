@@ -64,6 +64,19 @@ twelve Indian word lists, about 900,000 words; held as Python dictionaries they 
 of the app's memory. They are packed now (the words in one string, looked up by binary search):
 27 MB, the same answers, and the guess is quicker.
 
+**Android: less memory kept between songs.** Guessing a song's language no longer holds all
+twelve word lists at once: they are scored one at a time and let go as they go, and only the
+guessed language's list stays, so the song can be converted; turning native letters off lets
+that one go too. Measured on the desktop with the same steps before and after (import the
+bridge, make the Engine, render Lyrics, Bars, Bootleg, Chladni, TTY and Lyric Rain 120 frames
+each at 160x40, then a language guess on made-up romanised Hindi lines): what is held after
+the guess went from 54.1 MB to 28.3 MB, and the peak during the guess from 78.3 MB to 56.8 MB.
+The chorus glow and the word pop no longer use the paint's shadow layer, which cached a mask
+per glyph and size (about 28 MB of glow masks on the tablet): the sung words are now drawn a
+second time underneath, faint and a little bigger. The script typefaces the font panel loads
+to show its tiles are let go when the panel closes, instead of staying loaded. The guesses
+are the same as before.
+
 **Android: calmer settings, panels and deck.** Settings has tabs (lyrics, picture, motion,
 device, about) that jump to their section and light while it is on screen; each setting shows one
 line about itself, with "more" for the rest; choices sit in one joined control and on/off settings

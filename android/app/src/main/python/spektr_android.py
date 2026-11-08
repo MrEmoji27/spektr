@@ -122,11 +122,24 @@ def _uclamp(tid: int, floor: int) -> None:
 
 
 from spektr_audio.capture import RingBuffer
-from spektr_audio.modes import scenes as _scenes
 
-#: Modes the GPU grid view can draw from numbers (``planes == 6``), and what makes the numbers. Only
+#: Modes the GPU grid view can draw from numbers (``planes == 6``). Only
 #: while Kotlin says that view is up: the Canvas fallback needs the glyphs.
-GPU_DOTS = {"Crosscurrent": _scenes.crosscurrent_gpu}
+#: The scene-family module is not imported for this at start: that would
+#: load every one of its modes for a mode the user may never pick, so it
+#: comes in on first use (``_gpu_dots_fn``) and stays only while needed.
+GPU_DOT_NAMES = {"Crosscurrent"}
+_gpu_dots_fn_cache = None
+
+
+def _gpu_dots_fn():
+    """The function that makes a GPU dot mode's numbers, loaded on first use."""
+    global _gpu_dots_fn_cache
+    if _gpu_dots_fn_cache is None:
+        from spektr_audio.modes import scenes
+
+        _gpu_dots_fn_cache = scenes.crosscurrent_gpu
+    return _gpu_dots_fn_cache
 from spektr_audio import dissolve as _dissolve
 from spektr_audio import romantonative as _native
 from spektr_audio import indic as _indic
@@ -670,7 +683,7 @@ class Engine:
             # A mode the GPU draws here is timed on its CPU path, which this app does not use.
             for c in rows:
                 base = c.name.replace(" (yours)", "")
-                if c.area == "speed" and base in GPU_DOTS:
+                if c.area == "speed" and base in GPU_DOT_NAMES:
                     c.name += " (CPU path)"
                     c.value += "; the GPU draws it here"
                     c.status = INFO if c.status != OK else c.status
@@ -791,6 +804,11 @@ class Engine:
             self._native_letters = name
             self._hindi_letters = name
             self._words.set_native_letters(name == "convert")
+            if name == "off":
+                # No convert, no word lists: the guessed language's list
+                # from the last song goes too, and the next song on the
+                # convert setting loads only what it needs again.
+                _native.release_lexicons()
             return self._native_letters
         self._native_letters = current
         self._hindi_letters = current
@@ -1278,9 +1296,9 @@ class Engine:
         self._overlay = ctx.overlay
         self._stage = ctx.stage
 
-        if self._gpu_dots and name in GPU_DOTS:
+        if self._gpu_dots and name in GPU_DOT_NAMES:
             m0 = time.thread_time()
-            vals = GPU_DOTS[name](ctx)
+            vals = _gpu_dots_fn()(ctx)
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
                 out_bytes = b"".join((
@@ -1358,7 +1376,7 @@ class Engine:
         self._listening = bool(on)
 
     def set_gpu_dots(self, on: bool) -> None:
-        """Whether [GPU_DOTS] modes may send numbers instead of glyphs: the GPU grid view is up."""
+        """Whether GPU dot modes may send numbers instead of glyphs: the GPU grid view is up."""
         if bool(on) != self._gpu_dots:
             self._gpu_dots = bool(on)
             self._state = {}

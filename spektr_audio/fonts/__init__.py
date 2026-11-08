@@ -786,7 +786,10 @@ def label(key: str) -> str:
     return FONTS.get(key, (key,))[0]
 
 
-@lru_cache(maxsize=None)
+# A handful at a time: the picker previews dozens of fonts and a song uses one or two,
+# and a parsed font is a few hundred kilobytes. Unbounded, every font ever asked for stays
+# for the session; bounded, the ones not in use are re-read from disk on demand.
+@lru_cache(maxsize=8)
 def load(key: str) -> Figlet | TheDraw | None:
     """The font for a setting key, read once; None if the key or the file is unknown."""
     entry = FONTS.get(key) or BANNER_FONTS.get(key)
@@ -824,8 +827,12 @@ def _bare(ch: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", ch) if not unicodedata.combining(c))
 
 
-@lru_cache(maxsize=1024)
+@lru_cache(maxsize=128)
 def render(key: str, text: str) -> Art | None:
-    """``text`` drawn in the font named by ``key``; ``text`` must come from :func:`prepare`."""
+    """``text`` drawn in the font named by ``key``; ``text`` must come from :func:`prepare`.
+
+    Bounded to a song's lines and a panel's probes: the text is the lyric line,
+    which is new every few seconds, so a bigger cache only keeps old songs' art.
+    """
     font = load(key)
     return None if font is None else font.render(text)

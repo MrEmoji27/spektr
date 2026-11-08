@@ -481,6 +481,9 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
     LaunchedEffect(sheet) {
         if (sheet == Sheet.Theme) EngineManager.loadSwatches()
         if (sheet == Sheet.Font && !EngineManager.onStage) EngineManager.loadFontsFor()
+        // The panel that loaded dozens of faces to show its tiles is shut: those faces go too,
+        // except the ones chosen (EngineManager.pruneFaces).
+        if (sheet != Sheet.Font) EngineManager.pruneFaces()
     }
     BackHandler { onSheet(Sheet.None) }
     val fg = Color(palette.fg)

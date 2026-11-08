@@ -476,7 +476,11 @@ def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float
     return Lyrics(lines, True, found.duration, {})
 
 
+#: Words kept for the session only (nothing is written to disk for played songs). Bounded: the
+#: oldest entries are dropped past ``_SESSION_CACHE_MAX`` songs, so a long session does not
+#: hold every song it ever looked up.
 _SESSION_CACHE: dict[str, Lyrics | None] = {}
+_SESSION_CACHE_MAX = 32
 
 
 def _session_key(artist: str, title: str) -> str:
@@ -955,6 +959,8 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
         _note_miss(title, artist, played)
     if worth_keeping:
         _SESSION_CACHE[key] = found
+        while len(_SESSION_CACHE) > _SESSION_CACHE_MAX:
+            _SESSION_CACHE.pop(next(iter(_SESSION_CACHE)))
     return found
 
 
