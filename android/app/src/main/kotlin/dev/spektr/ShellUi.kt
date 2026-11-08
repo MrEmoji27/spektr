@@ -1,5 +1,10 @@
 package dev.spektr
 
+import kotlin.math.pow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.text.BasicTextField
@@ -7,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -357,47 +361,166 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
         indication = null,
     ) { if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal }
-    // A new name morphs in: the old one swells, melts into blur and fades; the new one comes out of
-    // the blur small and springs to size. Both run at once, so the word seems to turn into the other.
-    androidx.compose.animation.AnimatedContent(
-        targetState = heroName(),
-        modifier = tap,
-        contentKey = { it.first },
-        contentAlignment = Alignment.Center,
-        transitionSpec = {
-            (androidx.compose.animation.fadeIn(tween(380, delayMillis = 90)) +
-                androidx.compose.animation.scaleIn(
-                    androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 260f), initialScale = 0.72f))
-                .togetherWith(
-                    androidx.compose.animation.fadeOut(tween(320)) +
-                        androidx.compose.animation.scaleOut(tween(380, easing = FastOutSlowInEasing), targetScale = 1.25f))
-                .using(androidx.compose.animation.SizeTransform(clip = false))
-        },
-        label = "hero name",
-    ) { (name, family) ->
-        // How far out of focus this copy is: 1 while it comes or goes, 0 settled.
-        val melt by transition.animateFloat(
-            transitionSpec = { tween(420, easing = FastOutSlowInEasing) }, label = "melt",
-        ) { if (it == androidx.compose.animation.EnterExitState.Visible) 0f else 1f }
-        val style = TextStyle(brush = brush, fontFamily = family, fontSize = size.sp)
-        Box(contentAlignment = Alignment.Center) {
-            // The wide, faint halo, then the tight bright one, then the word itself.
-            // Padding inside the layer: a layer is cut at its own bounds, and a word-sized one showed
-            // the blur as a box around the word.
-            Text(name, style = style, modifier = Modifier
+
+    // The morph: no scaling, no resizing (that jumped). Both names sit in one place; the old one
+    // melts into blur as the new one comes out of it, and a threshold over the pair turns the blur
+    // into liquid edges, so the letters change shape from the inside.
+    val target = heroName()
+    var shown by remember { mutableStateOf(target) }
+    var leaving by remember { mutableStateOf<Pair<String, FontFamily>?>(null) }
+    val t = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(target.first) {
+        if (target.first == shown.first) {
+            shown = target
+            return@LaunchedEffect
+        }
+        leaving = shown
+        shown = target
+        t.snapTo(0f)
+        t.animateTo(1f, tween(HERO_MORPH_MS, easing = androidx.compose.animation.core.LinearEasing))
+        leaving = null
+    }
+    val gooey = android.os.Build.VERSION.SDK_INT >= 31
+    var word by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    fun style(f: FontFamily) = TextStyle(brush = brush, fontFamily = f, fontSize = size.sp)
+
+    Box(tap, contentAlignment = Alignment.Center) {
+        if (gooey && word != androidx.compose.ui.unit.IntSize.Zero) {
+            LavaGlow(lavaColours(palette), word, breath)
+        } else {
+            Text(shown.first, style = style(shown.second), modifier = Modifier
                 .overflowCentred()
                 .graphicsLayer { alpha = breath * 0.55f }
                 .blur(34.dp, BlurredEdgeTreatment.Unbounded)
                 .padding(64.dp))
-            Text(name, style = style, modifier = Modifier
-                .overflowCentred()
-                .graphicsLayer { alpha = breath }
-                .blur(12.dp, BlurredEdgeTreatment.Unbounded)
-                .padding(64.dp))
-            Text(name, style = style, modifier = if (melt > 0.01f)
-                Modifier.blur((18f * melt).dp, BlurredEdgeTreatment.Unbounded) else Modifier)
+        }
+        // The tight bright halo, of the name arriving.
+        Text(shown.first, style = style(shown.second), modifier = Modifier
+            .overflowCentred()
+            .graphicsLayer { alpha = breath * (if (leaving != null) t.value * t.value else 1f) }
+            .blur(12.dp, BlurredEdgeTreatment.Unbounded)
+            .padding(64.dp))
+        val morphing = leaving != null
+        Box(
+            Modifier
+                .onSizeChanged { word = it }
+                .bleed(40.dp)
+                .graphicsLayer { if (gooey && morphing) renderEffect = heroThreshold() }
+                .padding(40.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // The classic text morph's curves: the blur falls as 1/t, the alpha rises as t^0.4.
+            leaving?.let { (n, f) ->
+                Text(n, style = style(f), modifier = Modifier
+                    .graphicsLayer { alpha = (1f - t.value).coerceIn(0f, 1f).pow(0.4f) }
+                    .blur(melt(1f - t.value).dp, BlurredEdgeTreatment.Unbounded))
+            }
+            Text(shown.first, style = style(shown.second), modifier = if (morphing) Modifier
+                .graphicsLayer { alpha = t.value.coerceIn(0f, 1f).pow(0.4f) }
+                .blur(melt(t.value).dp, BlurredEdgeTreatment.Unbounded) else Modifier)
         }
     }
+}
+
+/** How long the name takes to turn into the other. */
+private const val HERO_MORPH_MS = 1300
+
+/** The blur, in dp, of a name [x] of the way in: none when whole, a cloud when barely there. */
+private fun melt(x: Float): Float = if (x >= 0.999f) 0f else kotlin.math.min(28f, 4f / x.coerceAtLeast(0.01f) - 4f)
+
+/** Alpha cut hard about 40%: blur under it becomes liquid edges (the "gooey" trick). */
+@androidx.annotation.RequiresApi(31)
+private fun gooRenderEffect(): android.graphics.RenderEffect =
+    android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(floatArrayOf(
+        1f, 0f, 0f, 0f, 0f,
+        0f, 1f, 0f, 0f, 0f,
+        0f, 0f, 1f, 0f, 0f,
+        0f, 0f, 0f, 18f, -7f * 255f,
+    )))
+
+private var thresholdCache: androidx.compose.ui.graphics.RenderEffect? = null
+
+private fun heroThreshold(): androidx.compose.ui.graphics.RenderEffect? {
+    if (android.os.Build.VERSION.SDK_INT < 31) return null
+    return thresholdCache ?: gooRenderEffect().asComposeRenderEffect().also { thresholdCache = it }
+}
+
+/** The theme's colours for the lava: four steps up its ramp, low to bright. */
+private fun lavaColours(palette: Palette): List<Color> {
+    val r = palette.ramp
+    if (r.size < 4) return listOf(Color(palette.fg), Color(palette.fg))
+    return listOf(Color(r[r.size * 2 / 5]), Color(r[r.size * 3 / 5]), Color(r[r.size * 4 / 5]), Color(r.last()))
+}
+
+/** Blobs that drift, meet, merge and part, each on its own slow path: x, y and size speeds, phase. */
+private val LAVA = arrayOf(
+    floatArrayOf(0.21f, 0.33f, 0.17f, 0.0f), floatArrayOf(0.17f, 0.27f, 0.23f, 1.3f),
+    floatArrayOf(0.13f, 0.39f, 0.19f, 2.1f), floatArrayOf(0.29f, 0.23f, 0.13f, 3.7f),
+    floatArrayOf(0.11f, 0.31f, 0.29f, 4.4f), floatArrayOf(0.25f, 0.19f, 0.21f, 5.9f),
+    floatArrayOf(0.15f, 0.35f, 0.11f, 0.7f),
+)
+
+/**
+ * The hero's glow as a lava lamp: blobs in the theme's colours wander behind the word, slow, and
+ * where two meet they flow into one (blur, then the alpha cut), and the whole is blurred soft again.
+ * Home only: it is gone while capturing, with the rest of the home screen.
+ */
+@androidx.annotation.RequiresApi(31)
+@Composable
+private fun LavaGlow(colours: List<Color>, word: androidx.compose.ui.unit.IntSize, breath: Float) {
+    var time by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = androidx.compose.runtime.withFrameNanos { it }
+        while (true) androidx.compose.runtime.withFrameNanos { time = (it - start) / 1e9f }
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pad = with(density) { 56.dp.toPx() }
+    val effect = remember(density) {
+        val goo = with(density) { 20.dp.toPx() }
+        val soft = with(density) { 16.dp.toPx() }
+        android.graphics.RenderEffect.createChainEffect(
+            android.graphics.RenderEffect.createBlurEffect(soft, soft, android.graphics.Shader.TileMode.DECAL),
+            android.graphics.RenderEffect.createChainEffect(
+                gooRenderEffect(),
+                android.graphics.RenderEffect.createBlurEffect(goo, goo, android.graphics.Shader.TileMode.DECAL),
+            ),
+        ).asComposeRenderEffect()
+    }
+    val w = with(density) { (word.width + 2 * pad).toDp() }
+    val h = with(density) { (word.height + 2 * pad).toDp() }
+    androidx.compose.foundation.Canvas(
+        Modifier
+            .overflowCentred()
+            .size(w, h)
+            .graphicsLayer {
+                alpha = 0.30f + 0.45f * breath
+                renderEffect = effect
+            }
+    ) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val ww = word.width.toFloat()
+        val wh = word.height.toFloat()
+        for ((i, b) in LAVA.withIndex()) {
+            val x = cx + ww * 0.46f * kotlin.math.sin(time * b[0] + b[3])
+            val y = cy + wh * 0.38f * kotlin.math.sin(time * b[1] + b[3] * 1.7f)
+            val rad = wh * (0.30f + 0.12f * kotlin.math.sin(time * b[2] + b[3] * 0.6f))
+            drawCircle(colours[i % colours.size], rad, androidx.compose.ui.geometry.Offset(x, y))
+        }
+    }
+}
+
+/** Measured [pad] bigger all round than the slot it reports, and drawn centred on it: room for a
+ *  layer's blur to spread without the layer cutting it, and without pushing anything. */
+private fun Modifier.bleed(pad: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val p = pad.roundToPx()
+    val placeable = measurable.measure(Constraints(
+        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * p else Constraints.Infinity,
+        maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight + 2 * p else Constraints.Infinity,
+    ))
+    val w = (placeable.width - 2 * p).coerceAtLeast(0)
+    val h = (placeable.height - 2 * p).coerceAtLeast(0)
+    layout(w, h) { placeable.place(-p, -p) }
 }
 
 /** Measured as big as it likes, laid out as taking no room, drawn centred on its slot: a glow
