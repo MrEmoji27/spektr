@@ -520,8 +520,8 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val title = when (sheet) {
-                    Sheet.Mode -> "modes"
-                    Sheet.Theme -> "themes"
+                    Sheet.Mode -> "modes  ${engine.modes.size}"
+                    Sheet.Theme -> "themes  ${EngineManager.themeNames.size}"
                     Sheet.ThemeEditor -> "new theme"
                     Sheet.Font -> "font  ${EngineManager.mode}"
                     Sheet.Settings -> "settings"
@@ -565,8 +565,9 @@ private fun SettingsWithTabs(palette: Palette, onSheet: (Sheet) -> Unit) {
     val scroll = rememberScrollState()
     val anchors = remember { mutableStateMapOf<String, Int>() }
     val scope = rememberCoroutineScope()
-    val here = SETTING_TABS.lastOrNull { (_, heading) -> (anchors[heading] ?: Int.MAX_VALUE) <= scroll.value + 40 }?.first
-        ?: SETTING_TABS.first().first
+    val here = if (scroll.maxValue > 0 && scroll.value >= scroll.maxValue - 4) SETTING_TABS.last().first
+        else SETTING_TABS.lastOrNull { (_, heading) -> (anchors[heading] ?: Int.MAX_VALUE) <= scroll.value + 40 }?.first
+            ?: SETTING_TABS.first().first
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
@@ -595,39 +596,61 @@ private val GROUP_TITLES = mapOf(
     "jp" to "japan", "lyric" to "lyrics", "off" to "off",
 )
 
-/** Every mode in tiles, one section per family, opened at the family of the mode in use. */
+/**
+ * Every mode in tiles, one section per family, opened at the family of the mode in use. A search box
+ * filters by name across families; the family tabs jump to a section and light as it scrolls past.
+ */
 @Composable
 private fun ModeGrid(engine: PyEngine, palette: Palette, onPick: (String) -> Unit) {
     val current = EngineManager.mode
     val sections = remember(engine) {
         engine.modes.groupBy { engine.groups[it] ?: "other" }.toList()
     }
-    // The flattened index of the current mode's section title: one title per section, then its tiles.
-    val start = remember(engine) {
+    // Each section's title as a flattened index: one title per section, then its tiles.
+    val starts = remember(sections) {
         var at = 0
-        for ((_, names) in sections) {
-            if (current in names) break
-            at += 1 + names.size
-        }
-        at
+        sections.map { (_, names) -> at.also { at += 1 + names.size } }
     }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(160.dp),
-        state = rememberLazyGridState(initialFirstVisibleItemIndex = start),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for ((group, names) in sections) {
-            item(key = "group:$group", span = { GridItemSpan(maxLineSpan) }) {
-                SectionTitle(GROUP_TITLES[group] ?: group, names.size, palette)
-            }
-            items(names.size, key = { names[it] }) { k ->
-                val name = names[k]
-                Tile(name, name == current, palette) { onPick(name) }
+    val home = remember(engine) { sections.indexOfFirst { current in it.second }.coerceAtLeast(0) }
+    val grid = rememberLazyGridState(initialFirstVisibleItemIndex = starts.getOrElse(home) { 0 })
+    val scope = rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    val found = remember(query, sections) {
+        if (query.isBlank()) emptyList()
+        else sections.flatMap { it.second }.filter { it.contains(query.trim(), ignoreCase = true) }
+    }
+    val here = starts.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
+    Column(Modifier.fillMaxSize()) {
+        SearchField(query, palette, "find a mode") { query = it }
+        if (query.isBlank()) {
+            PanelTabs(sections.map { GROUP_TITLES[it.first] ?: it.first }, here, palette) { i ->
+                scope.launch { grid.animateScrollToItem(starts[i]) }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(160.dp),
+            state = if (query.isBlank()) grid else rememberLazyGridState(),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (query.isNotBlank()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("found", found.size, palette) }
+                items(found.size, key = { "f:" + found[it] }) { k ->
+                    val name = found[k]
+                    Tile(name, name == current, palette, fixed = true) { onPick(name) }
+                }
+            } else for ((group, names) in sections) {
+                item(key = "group:$group", span = { GridItemSpan(maxLineSpan) }) {
+                    SectionTitle(GROUP_TITLES[group] ?: group, names.size, palette)
+                }
+                items(names.size, key = { names[it] }) { k ->
+                    val name = names[k]
+                    Tile(name, name == current, palette, fixed = true) { onPick(name) }
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+        }
     }
 }
 
@@ -641,24 +664,55 @@ private fun ThemeGrid(
 ) {
     val current = EngineManager.theme
     val byName = remember(swatches) { swatches.associateBy { it.name } }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(190.dp),
-        state = rememberLazyGridState(
-            initialFirstVisibleItemIndex = themes.indexOf(current).coerceAtLeast(0),
-        ),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // Your own theme, from the one on screen (ThemeEditor).
-        item(key = "+new") { Tile("+ new theme", false, palette) { onNew() } }
-        items(themes.size, key = { themes[it] }) { k ->
-            val name = themes[k]
-            val label = if (name in EngineManager.userThemes) "$name (yours)" else name
-            Tile(label, name == current, palette, swatch = byName[name]) { onPick(name) }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(0) }
+    val mine = EngineManager.userThemes
+    val filters = if (mine.isEmpty()) listOf("all", "dark", "light") else listOf("all", "dark", "light", "yours")
+    // Light by its background's luminance; a theme not measured yet counts as dark.
+    fun light(name: String): Boolean = byName[name]?.let { luminance(it.bg) > 0.45f } ?: false
+    val shown = themes.filter { name ->
+        (query.isBlank() || name.contains(query.trim(), ignoreCase = true)) && when (filters.getOrNull(filter)) {
+            "dark" -> !light(name)
+            "light" -> light(name)
+            "yours" -> name in mine
+            else -> true
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
     }
+    Column(Modifier.fillMaxSize()) {
+        SearchField(query, palette, "find a theme") { query = it }
+        PanelTabs(filters, filter, palette, extra = {
+            Chip("new", palette, icon = ShellIcons.New, description = "new theme") { onNew() }
+        }) { filter = it }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(190.dp),
+            state = rememberLazyGridState(
+                initialFirstVisibleItemIndex = shown.indexOf(current).coerceAtLeast(0),
+            ),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(shown.size, key = { shown[it] }) { k ->
+                val name = shown[k]
+                val label = if (name in mine) "$name (yours)" else name
+                Tile(label, name == current, palette, swatch = byName[name]) { onPick(name) }
+            }
+            if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("no theme by that name", color = Color(palette.fg).copy(alpha = 0.5f), fontSize = 14.sp,
+                    modifier = Modifier.padding(12.dp))
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+        }
+    }
+}
+
+/** Relative luminance of a colour, 0 (black) to 1 (white). */
+private fun luminance(argb: Int): Float {
+    fun ch(v: Int): Float {
+        val c = v / 255f
+        return if (c <= 0.03928f) c / 12.92f else Math.pow(((c + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    }
+    return 0.2126f * ch((argb shr 16) and 0xFF) + 0.7152f * ch((argb shr 8) and 0xFF) + 0.0722f * ch(argb and 0xFF)
 }
 
 /** Real-text faces for the stage modes, each tile named in its own face; then the script fonts. */
@@ -667,9 +721,23 @@ private fun StageFontGrid(palette: Palette) {
     val current = EngineManager.stageFonts[EngineManager.mode].orEmpty()
     val choices = listOf("") + EngineManager.STAGE_FONT_CHOICES
     val context = LocalContext.current
+    val scripts = remember { EngineManager.SCRIPT_FONTS.groupBy { it.script }.toList() }
+    // Where each section starts in the grid: the faces at 0, then a title and its tiles per script.
+    val starts = remember(scripts) {
+        var at = choices.size
+        listOf(0) + scripts.map { (_, fonts) -> at.also { at += 1 + fonts.size } }
+    }
+    val grid = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val here = starts.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
+    Column(Modifier.fillMaxSize()) {
+    PanelTabs(listOf("faces") + scripts.map { it.first.lowercase() }, here, palette) { i ->
+        scope.launch { grid.animateScrollToItem(starts[i]) }
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(190.dp),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        state = grid,
+        modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -685,7 +753,7 @@ private fun StageFontGrid(palette: Palette) {
             }
         }
         // The songs' own scripts: each tile says its name and a few words in its script, set in it.
-        for ((script, fonts) in EngineManager.SCRIPT_FONTS.groupBy { it.script }) {
+        for ((script, fonts) in scripts) {
             item(key = "script:$script", span = { GridItemSpan(maxLineSpan) }) {
                 SectionTitle(script, fonts.size, palette)
             }
@@ -701,6 +769,7 @@ private fun StageFontGrid(palette: Palette) {
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+    }
     }
 }
 
@@ -852,6 +921,7 @@ private fun Tile(
     palette: Palette,
     swatch: ThemeSwatch? = null,
     fontFamily: FontFamily? = null,
+    fixed: Boolean = false,
     onClick: () -> Unit,
 ) {
     val fg = Color(palette.fg)
@@ -864,8 +934,9 @@ private fun Tile(
             .background(if (selected) fg else fg.copy(alpha = 0.06f), shape)
             .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.18f), shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .then(if (fixed) Modifier.height(64.dp) else Modifier)
+            .padding(horizontal = 14.dp, vertical = if (fixed) 0.dp else 14.dp),
+        verticalArrangement = if (fixed) Arrangement.Center else Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -875,6 +946,7 @@ private fun Tile(
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 fontFamily = fontFamily,
                 maxLines = 2,
+                lineHeight = 17.sp,
                 modifier = Modifier.weight(1f),
             )
             if (selected) Icon(ShellIcons.Check, null, tint = bg, modifier = Modifier.size(18.dp))
@@ -931,7 +1003,8 @@ private fun releases(lines: List<String>): Pair<List<String>, List<Release>> {
 private fun ChangelogList(palette: Palette) {
     val lines = rememberChangelog()
     val fg = Color(palette.fg)
-    val (preamble, versions) = remember(lines) { releases(lines) }
+    val (_, versions) = remember(lines) { releases(lines) }
+    var pick by remember { mutableStateOf(0) }
     // The newest is open and the rest are shut. What people want from a
     // changelog is what changed *this* time; the older entries are there to
     // be looked up, not to be scrolled past on the way.
@@ -939,12 +1012,19 @@ private fun ChangelogList(palette: Palette) {
     // Paragraphs opened by hand, as "release:line"; all start folded.
     val unfolded = remember(versions) { mutableStateListOf<String>() }
 
+    // The file's own heading and its note to developers are left out: the panel says what it is.
+    Column(Modifier.fillMaxSize()) {
+    if (versions.size > 1) {
+        // "spektr 0.7.0" is "0.7.0"; "Android v0.5.0 — ships in spektr 0.7.0" is "android 0.5.0".
+        PanelTabs(versions.map {
+            it.title.substringBefore(" —").removePrefix("spektr ").replace("Android v", "android ")
+        }, pick, palette) { pick = it; open[it] = true }
+    }
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 24.dp),
+        Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
     ) {
-        items(preamble.size) { i -> ChangelogLine(preamble[i], fg) }
-
         versions.forEachIndexed { v, release ->
+            if (v != pick) return@forEachIndexed
             item {
                 Row(
                     Modifier
@@ -1013,6 +1093,7 @@ private fun ChangelogList(palette: Palette) {
         }
 
         item { Spacer(Modifier.height(24.dp)) }
+    }
     }
 }
 

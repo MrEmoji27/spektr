@@ -59,7 +59,12 @@ that jump to their section; each setting shows one line about itself, with "more
 choices sit in one joined control and on/off settings are switches. Shuffle reads true at a glance:
 off, or what it changes (picking one turns it on), and how often only while it is on. The bottom bar
 gets out of the way while a panel is open, the mode name no longer repeats under itself, and
-"what's new" moved into settings (about).
+"what's new" moved into settings (about). The other panels match: modes and themes have a search box, modes
+jump by family (the tab in view lights and scrolls into sight) and every tile is one height;
+themes filter by dark, light or yours, with "new" beside them; real-text fonts jump by script;
+what's new shows one version at a time behind version tabs, without the file's note to
+developers; the theme editor shows the colours being made as a strip, picks the colour to move in
+one control, has a switch for its own background and text, and a strong save.
 
 **Android: stop glides into home.** A new stop style, **glide**, now the default: tapping stop
 fades the music out as a song's ending would, the picture settles and dims to the home screen's

@@ -1,5 +1,10 @@
 package dev.spektr
 
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -99,6 +104,7 @@ object ShellIcons {
         "M6 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",
     )
     val Close = stroke("M18 6L6 18", "M6 6l12 12")
+    val Search = stroke("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z", "M20 20l-4.2-4.2")
     val Plus = stroke("M12 5v14", "M5 12h14")
     val New = stroke("M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "M6 6l2.5 2.5", "M15.5 15.5L18 18",
         "M6 18l2.5-2.5", "M15.5 8.5L18 6")
@@ -367,4 +373,69 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
 private fun Modifier.overflowCentred(): Modifier = layout { measurable, _ ->
     val p = measurable.measure(Constraints())
     layout(0, 0) { p.place(-p.width / 2, -p.height / 2) }
+}
+
+
+/**
+ * A panel's section tabs: one joined row that scrolls sideways when it does not fit, the tab in view
+ * filled. [extra] goes after the row (a "+ new" chip, say).
+ */
+@Composable
+fun PanelTabs(labels: List<String>, selected: Int, palette: Palette, extra: (@Composable () -> Unit)? = null,
+              onPick: (Int) -> Unit) {
+    val scroll = rememberScrollState()
+    // Where each tab sits along the row, so the lit one can be scrolled into view.
+    val at = remember(labels) { IntArray(labels.size) }
+    LaunchedEffect(selected) {
+        val x = at.getOrElse(selected) { 0 }
+        scroll.animateScrollTo((x - 120).coerceAtLeast(0))
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(scroll)
+                .padding(horizontal = 20.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChoiceRow(palette) {
+                labels.forEachIndexed { i, label ->
+                    Chip(label, palette, emphasis = i == selected,
+                        modifier = Modifier.onGloballyPositioned { at[i] = it.positionInParent().x.toInt() }) { onPick(i) }
+                }
+            }
+            extra?.invoke()
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(palette.fg).copy(alpha = 0.08f)))
+    }
+}
+
+/** A search box for a panel's list: a magnifier, the words, a clear button once there are words. */
+@Composable
+fun SearchField(query: String, palette: Palette, hint: String, onChange: (String) -> Unit) {
+    val fg = Color(palette.fg)
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().height(44.dp)
+            .clip(shape).background(fg.copy(alpha = 0.05f), shape).border(1.dp, fg.copy(alpha = 0.16f), shape)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(ShellIcons.Search, null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
+        Box(Modifier.weight(1f)) {
+            if (query.isEmpty()) Text(hint, color = fg.copy(alpha = 0.4f), fontSize = 15.sp)
+            BasicTextField(
+                query, onChange, singleLine = true,
+                textStyle = TextStyle(color = fg, fontSize = 15.sp),
+                cursorBrush = SolidColor(fg),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) {
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { onChange("") }
+                .semantics { contentDescription = "clear" }, contentAlignment = Alignment.Center) {
+                Icon(ShellIcons.Close, null, tint = fg.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+            }
+        }
+    }
 }
