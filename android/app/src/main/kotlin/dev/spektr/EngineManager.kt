@@ -787,7 +787,7 @@ object EngineManager {
     }
 
     /** The modes [LyricStage] can draw (spektr_android.STAGE_MODES). */
-    val STAGE_MODES = setOf("Lyrics", "Lyric Line", "Lyric Gonio")
+    val STAGE_MODES = setOf("Lyrics", "Lyric Line")
 
     fun useLyricText(name: String) {
         val e = engine ?: return

@@ -1,4 +1,4 @@
-"""Lyric Gonio: Lyric Line's words in front, Gonio Beat's trace behind, the kick in both."""
+"""Lyric Gonio: the goniometer's beam writes the line being sung."""
 from __future__ import annotations
 
 import sys
@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_gonio_beat import _hit, _reading  # noqa: E402
 from test_lyric_line import view  # noqa: E402
 
+from spektr_audio import lyrics  # noqa: E402
 from spektr_audio import modes as M  # noqa: E402
 from spektr_audio.modes import Ctx  # noqa: E402
 from spektr_audio.modes import lyric_gonio as LG  # noqa: E402
@@ -20,9 +21,10 @@ from spektr_audio.render import SPACE  # noqa: E402
 
 PAL = Palette(BUILTIN["gruvbox"])
 LINES = ["walking on the open road", "under paper skies", "we keep on going"]
+W, H = 120, 34
 
 
-def _ctx(v, state, t=0.0, hits=None, w=100, h=30, quiet=False):
+def _ctx(v, state, t=0.0, hits=None, w=W, h=H, quiet=False):
     n = 512
     a = np.sin(np.linspace(0, 40, n)) * 0.9
     stereo = np.zeros((n, 2)) if quiet else np.stack((a, np.roll(a, 9)), axis=1)
@@ -32,62 +34,82 @@ def _ctx(v, state, t=0.0, hits=None, w=100, h=30, quiet=False):
                lyric=v)
 
 
-def _run(frames=30, hits_at=(), v=None):
+def _run(v, frames=40, hits_at=(), **kw):
     st, out = {}, None
-    v = v or view(LINES, 0, 0.5)
     for i in range(frames):
         hits = _hit(0, n=1 + sum(1 for k in hits_at if k <= i)) if hits_at else _reading()
-        out = M.get("Lyric Gonio").fn(_ctx(v, st, t=i / 60, hits=hits))
+        out = M.get("Lyric Gonio").fn(_ctx(v, st, t=i / 60, hits=hits, **kw))
     return st, out
 
 
-def test_registered_in_the_lyric_family_and_on_android():
+def _dots(codes):
+    return (codes >= 0x2801) & (codes <= 0x28FF)
+
+
+def test_registered_in_the_lyric_family_and_on_android_in_the_grid():
     names = [m.name for m in M.MODES]
     assert names.index("Lyric Gonio") == names.index("TTY") + 1
     assert M.get("Lyric Gonio").group == "lyric"
     assert "Lyric Gonio" in M.LYRIC_MODES and "Lyric Gonio" not in M.DESKTOP_ONLY
 
 
-def test_the_words_are_there_and_the_trace_is_behind_them():
-    _st, (codes, cidx) = _run()
-    braille = (codes >= 0x2800) & (codes <= 0x28FF)
-    words = (codes != SPACE) & ~braille
-    assert words.sum() > 50, "the big words"
-    assert braille.sum() > 30, "the trace"
-    # The trace stays dimmer than the words.
-    assert cidx[braille].max() < cidx[words].max()
+def test_every_letter_of_the_font_has_strokes():
+    from spektr_audio.modes.lyric_line import _GLYPHS
+
+    for ch in _GLYPHS:
+        if ch != " ":
+            assert LG._strokes(ch), ch
 
 
-def test_no_trace_touches_a_letter():
-    _st, (codes, _c) = _run()
-    braille = (codes >= 0x2800) & (codes <= 0x28FF)
-    words = (codes != SPACE) & ~braille
-    near = LG._halo(words) & ~words
-    assert not (near & braille).any()
+def test_the_beam_writes_the_words_where_the_path_runs():
+    _st, (codes, _c) = _run(view(LINES, 0, 0.5))
+    lit = _dots(codes)
+    assert lit.sum() > 150
+    # Nearly every lit cell sits on, or a wobble away from, the letters' path.
+    xs, ys, _o, _n = LG._path(LG.bigify(LINES[0]), W * 2, H * 4, 1.0)
+    near = np.zeros((H, W), dtype=bool)
+    for dx in (-3, -2, -1, 0, 1, 2, 3):
+        for dy in (-4, 0, 4):
+            cx = np.clip(((xs + dx) // 2).astype(int), 0, W - 1)
+            cy = np.clip(((ys + dy) // 4).astype(int), 0, H - 1)
+            near[cy, cx] = True
+    assert (lit & near).sum() > 0.85 * lit.sum()
 
 
-def test_a_kick_lifts_the_words_then_they_settle():
-    st, _ = _run(frames=10, hits_at=(9,))
-    lifted = st[("lyric_gonio_words", 100, 30)]["pulse"]
-    assert lifted > 0.25
-    st2, _ = _run(frames=60, hits_at=(9,))
-    assert st2[("lyric_gonio_words", 100, 30)]["pulse"] < 0.05
+def test_no_line_lets_the_figure_play():
+    _st, (codes, _c) = _run(view(LINES, -1, 0.0))
+    lit = _dots(codes)
+    assert lit.sum() > 30
+    cols = np.where(lit.any(axis=0))[0]
+    assert cols.min() > W * 0.15 and cols.max() < W * 0.85     # the round figure, not a line of text
 
 
-def test_no_song_still_shows_the_trace_and_a_message():
-    v = view(LINES, 0, 0.5, state="off")
-    _st, (codes, _c) = _run(v=v)
-    braille = (codes >= 0x2800) & (codes <= 0x28FF)
-    assert braille.sum() > 30
-    assert ((codes != SPACE) & ~braille).sum() > 5
-
-
-def test_silence_leaves_the_words_alone():
+def test_the_figure_forms_the_words_over_a_moment():
     st, v = {}, view(LINES, 0, 0.5)
+    forms = []
     for i in range(30):
-        codes, _c = M.get("Lyric Gonio").fn(_ctx(v, st, t=i / 60, hits=_reading(), quiet=True))
-    braille = (codes >= 0x2800) & (codes <= 0x28FF) & (codes != 0x2800)
-    assert braille.sum() == 0 and (codes != SPACE).sum() > 50
+        M.get("Lyric Gonio").fn(_ctx(v, st, t=i / 60, hits=_reading()))
+        forms.append(st[("lyric_gonio", W, H)]["form"])
+    assert forms[0] < 0.3 and 0.3 < forms[6] < 0.98 and forms[-1] > 0.98
+
+
+def test_a_kick_sends_out_an_echo():
+    st, _ = _run(view(LINES, 0, 0.5), frames=12, hits_at=(10,))
+    assert st[("lyric_gonio", W, H)]["echoes"]
+
+
+def test_another_script_goes_at_the_foot_in_plain_type():
+    lines = ["Группа крови на рукаве", "второй"]
+    _st, (codes, _c) = _run(view(lines, 0, 0.5))
+    foot = "".join(chr(c) for row in codes[H // 2:] for c in row if c != SPACE)
+    assert "Группа" in foot or "Gruppa" in foot
+
+
+def test_messages_go_at_the_foot():
+    v = lyrics.LyricsView("searching", "Song - Artist")
+    _st, (codes, _c) = _run(v)
+    text = "".join(chr(c) for row in codes[H // 2:] for c in row if c != SPACE)
+    assert "Looking" in text
 
 
 def test_any_size_draws():
@@ -95,14 +117,3 @@ def test_any_size_draws():
         st, v = {}, view(LINES, 1, 0.3)
         codes, cidx = M.get("Lyric Gonio").fn(_ctx(v, st, w=w, h=h, hits=_reading()))
         assert codes.shape == (h, w) and cidx.shape == (h, w)
-
-
-def test_on_the_stage_the_words_leave_and_the_trace_stays():
-    st, v = {}, view(LINES, 0, 0.5)
-    for i in range(30):
-        ctx = _ctx(v, st, t=i / 60, hits=_hit(0, n=1 + (i >= 20)))
-        ctx.stage = {}
-        codes, _c = M.get("Lyric Gonio").fn(ctx)
-    braille = (codes >= 0x2800) & (codes <= 0x28FF)
-    assert braille.sum() > 30 and ((codes != SPACE) & ~braille).sum() == 0
-    assert ctx.stage["kind"] == "line" and ctx.stage["lines"] == tuple(LINES)

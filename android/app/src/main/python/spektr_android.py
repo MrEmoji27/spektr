@@ -147,7 +147,7 @@ from spektr_audio.react import Plain, Reaction, beat_only
 WIRE_VERSION = 3
 
 #: The lyric modes whose words the app can draw as real text (Kotlin LyricStage), setting "lyric text".
-STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "Lyric Gonio"})
+STAGE_MODES = frozenset({"Lyrics", "Lyric Line"})
 
 SCENES = ("Metaball", "Wormhole", "Monolith", "Lattice")
 SCENE_INDEX = {name: i for i, name in enumerate(SCENES)}

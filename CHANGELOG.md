@@ -17,10 +17,11 @@ screen refresh. Switching mode or theme while drawing directly no longer paints 
 at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
 20 writes to 2.
 
-**Lyric Gonio, a fifth lyric mode.** Lyric Line's big words in front, Gonio Beat's trace behind
-them, dimmed, with its kick echoes. A ring of one empty cell keeps the trace off every letter. A
-kick lifts the words a little and lets them settle. On Android the words are real text over the
-trace, in a font you pick.
+**Lyric Gonio, a fifth lyric mode.** The goniometer writes the words. Gonio is an XY scope, and
+here its beam is steered along the letters of the line being sung, carrying the music's own
+wobble, so the words shimmer like the trace does. A new line pulls the figure into the letters;
+between lines the letters melt back into the figure. A kick sends out a ghost of the words. The
+part sung so far burns brighter. Desktop and Android alike.
 
 **Android: stop leaves in style.** Stop no longer cuts the sound and dims. The mode plays on while
 it leaves, one of two ways (settings, "stop"): **morph** dissolves the picture out the way a mode
