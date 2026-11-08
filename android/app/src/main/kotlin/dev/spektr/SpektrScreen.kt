@@ -565,9 +565,15 @@ private fun SettingsWithTabs(palette: Palette, onSheet: (Sheet) -> Unit) {
     val scroll = rememberScrollState()
     val anchors = remember { mutableStateMapOf<String, Int>() }
     val scope = rememberCoroutineScope()
-    val here = if (scroll.maxValue > 0 && scroll.value >= scroll.maxValue - 4) SETTING_TABS.last().first
-        else SETTING_TABS.lastOrNull { (_, heading) -> (anchors[heading] ?: Int.MAX_VALUE) <= scroll.value + 40 }?.first
-            ?: SETTING_TABS.first().first
+    // A tab tapped stays lit until the list is scrolled by hand; else the section at the top is lit.
+    var picked by remember { mutableStateOf<String?>(null) }
+    var jumping by remember { mutableStateOf(false) }
+    LaunchedEffect(scroll.isScrollInProgress) {
+        if (scroll.isScrollInProgress && !jumping) picked = null
+    }
+    val here = picked
+        ?: SETTING_TABS.lastOrNull { (_, heading) -> (anchors[heading] ?: Int.MAX_VALUE) <= scroll.value + 40 }?.first
+        ?: SETTING_TABS.first().first
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
@@ -575,15 +581,29 @@ private fun SettingsWithTabs(palette: Palette, onSheet: (Sheet) -> Unit) {
             ChoiceRow(palette) {
                 for ((tab, heading) in SETTING_TABS) {
                     Chip(tab, palette, emphasis = tab == here) {
-                        anchors[heading]?.let { y -> scope.launch { scroll.animateScrollTo(y) } }
+                        anchors[heading]?.let { y ->
+                            picked = tab
+                            scope.launch {
+                                jumping = true
+                                scroll.animateScrollTo(y)
+                                jumping = false
+                            }
+                        }
                     }
                 }
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(palette.fg).copy(alpha = 0.08f)))
-        Column(Modifier.weight(1f).verticalScroll(scroll)) {
-            CompositionLocalProvider(LocalAnchors provides anchors) {
-                SettingsList(palette, onSheet)
+        // Room under the last section for it to come to the top: the tablet and about sections are
+        // short, and the list stopped at the bottom before "this tablet" reached the top, so its tab
+        // seemed to go nowhere (2026-11-08).
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val room = maxHeight
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                CompositionLocalProvider(LocalAnchors provides anchors) {
+                    SettingsList(palette, onSheet)
+                }
+                Spacer(Modifier.height(room))
             }
         }
     }
