@@ -503,6 +503,7 @@ object EngineManager {
                 modeFonts = picked
                 stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "morph"
                 secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
+                wordPop = store.getString(KEY_WORD_POP, null)?.takeIf { it in WORD_POPS } ?: "jump"
                 stageFonts = (STAGE_MODES + "Bootleg").associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
                     .filterValues { v -> v in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == v } }
                 ui.launch { restartShuffle() }
@@ -1257,6 +1258,21 @@ object EngineManager {
     private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
     private const val KEY_STOP_STYLE = "stop_style"
     private const val KEY_SECOND_LINE = "second_line"
+    private const val KEY_WORD_POP = "word_pop"
+
+    /** The word the sweep reaches: "jump" (hops up and glows), "glow" (glows in place), "off". */
+    val WORD_POPS = listOf("jump", "glow", "off")
+
+    /** Read by LyricStage at every draw; a plain field, no recomposition needed. */
+    @Volatile var wordPop = "jump"
+        private set
+
+    fun useWordPop(name: String) {
+        if (name !in WORD_POPS) return
+        wordPop = name
+        prefs?.edit()?.putString(KEY_WORD_POP, name)?.apply()
+        stageInvalidate?.invoke()
+    }
 
     /** Under each line in another script, its reading in Latin letters (romaji, Latin Hindi...): an
      *  experiment, off by default. */

@@ -308,6 +308,9 @@ song's own script).
 Latin letters, nobody has uploaded its words in its own script; spektr keeps timed words over
 untimed ones, whatever the script.
 
+**A word hops or glows on its own (Android real-text lyrics).** That is the word pop: the word
+the sweep just reached. Settings, word pop: "glow" keeps it still, "off" drops it.
+
 **Lyric Line ignores the font I picked.** It did not ignore it; the line did not fit.
 Lyric Line never cuts a font in half. If the line is too wide or too tall for the
 font in this window, it draws the line in the pixel letters instead, and in plain

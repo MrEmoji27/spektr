@@ -51,7 +51,9 @@ picks, "latin lines" and "lines in another script".
 
 **Android: the real-text lyrics come alive.** In Lyrics and Lyric Line on Android:
 - each word hops up and burns brighter as the sweep reaches it (a character at a time in Japanese
-  and Chinese, which have no spaces);
+  and Chinese, which have no spaces); settings, "word pop": jump, glow (lights in place) or off;
+- the sweep and the pop light only their own letters: a line that wrapped no longer lit and glowed
+  the top half of the line under it;
 - a chorus coming back glows, a little brighter every time;
 - the line being sung swells a touch on each kick;
 - paused for four seconds, the words drift through the whole song on their own;

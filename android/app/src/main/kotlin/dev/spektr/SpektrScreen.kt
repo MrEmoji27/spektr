@@ -387,10 +387,8 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
             val (name, family) = heroName()
             Text(name, color = fg.copy(alpha = 0.45f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 fontFamily = family, letterSpacing = 0.7.sp,
-                // A backing like the bar's: the name sits over the picture, and a mode's own text
-                // (Bootleg's log) would read through it.
+                // Bare text, no backing: the name is quiet and the picture shows round it.
                 modifier = Modifier.padding(start = 16.dp, top = 10.dp)
-                    .background(Color(palette.bg).copy(alpha = 0.78f), RoundedCornerShape(14.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1025,6 +1023,20 @@ private fun SettingsList(palette: Palette) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip("off", palette, emphasis = !EngineManager.secondLine) { EngineManager.useSecondLine(false) }
                 Chip("reading", palette, emphasis = EngineManager.secondLine) { EngineManager.useSecondLine(true) }
+            }
+        }
+
+        SettingRow(
+            "word pop",
+            "The word the sweep reaches in the real-text lyrics: \"jump\" hops it up and lights it, " +
+                "\"glow\" lights it in place, \"off\" leaves the sweep alone.",
+            palette,
+        ) {
+            var pick by remember { mutableStateOf(EngineManager.wordPop) }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (name in EngineManager.WORD_POPS) {
+                    Chip(name, palette, emphasis = name == pick) { EngineManager.useWordPop(name); pick = name }
+                }
             }
         }
 

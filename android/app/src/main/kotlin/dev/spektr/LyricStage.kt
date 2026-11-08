@@ -335,6 +335,9 @@ class LyricStage(context: Context) : View(context) {
             val n = floor(sungFrac.coerceIn(0f, 1f) * clusters + 1e-6f).toInt()
             val end = LyricOverlay.clusterEnd(text, n)
             paint.color = hi
+            // What each lit pass covered: its left, right and bottom edge, per line.
+            val reach = FloatArray(l.lineCount * 3)
+            var lastLit = -1
             for (line in 0 until l.lineCount) {
                 val start = l.getLineStart(line)
                 val stop = l.getLineEnd(line)
@@ -347,25 +350,59 @@ class LyricStage(context: Context) : View(context) {
                 val top = if (line == 0) -h else l.getLineTop(line).toFloat() - h * 0.25f
                 val below = if (end >= stop && line < l.lineCount - 1 && end > l.getLineStart(line + 1)) 0.15f else 0.5f
                 val bottom = l.getLineBottom(line).toFloat() + h * below
-                canvas.save()
-                if (end >= stop) {
-                    canvas.clipRect(0f, top, l.width.toFloat(), bottom)
-                } else {
+                var cl = 0f
+                var cr = l.width.toFloat()
+                if (end < stop) {
                     val at = l.getPrimaryHorizontal(end)
-                    if (l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) {
-                        canvas.clipRect(at, top, l.width.toFloat(), bottom)
-                    } else {
-                        canvas.clipRect(0f, top, at, bottom)
-                    }
+                    if (l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT) cl = at else cr = at
                 }
+                canvas.save()
+                canvas.clipRect(cl, top, cr, bottom)
                 l.draw(canvas)
+                canvas.restore()
+                reach[line * 3] = cl; reach[line * 3 + 1] = cr; reach[line * 3 + 2] = bottom
+                lastLit = line
+            }
+            if (glow > 0f) paint.clearShadowLayer()
+            // A lit pass reaches into the next line's box (for marks below) and lit the top of that
+            // line's own letters too: put its unsung letters back in the low colour, drawn alone so
+            // the lit line's marks stay lit.
+            paint.color = lo
+            for (line in 0..lastLit) {
+                val next = line + 1
+                if (next >= l.lineCount || end >= l.getLineEnd(next)) continue
+                val nTop = l.getLineTop(next).toFloat()
+                val bottom = reach[line * 3 + 2]
+                if (bottom <= nTop) continue
+                var cl = reach[line * 3]
+                var cr = reach[line * 3 + 1]
+                if (end > l.getLineStart(next)) {
+                    val at = l.getPrimaryHorizontal(end)
+                    if (l.getParagraphDirection(next) == Layout.DIR_RIGHT_TO_LEFT) cr = min(cr, at) else cl = max(cl, at)
+                }
+                if (cr <= cl) continue
+                canvas.save()
+                canvas.clipRect(cl, nTop, cr, bottom)
+                lineRun(canvas, l, next)
                 canvas.restore()
             }
         } else if (glow > 0f && lo == hi) {
             l.draw(canvas)
         }
-        if (glow > 0f) paint.clearShadowLayer()
+        paint.clearShadowLayer()
         canvas.restore()
+    }
+
+    /** One line of [l] drawn alone, none of its neighbours' marks: the visible text as one run. */
+    private fun lineRun(canvas: Canvas, l: StaticLayout, line: Int) {
+        val s = l.getLineStart(line)
+        val e = l.getLineVisibleEnd(line)
+        if (e <= s) return
+        val rtl = l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+        // The first letter's edge: its left in a left-to-right line, its right in a right-to-left one.
+        val edge = l.getPrimaryHorizontal(s)
+        val x = if (rtl) edge - l.paint.getRunAdvance(l.text, s, e, s, e, true, e) else edge
+        canvas.drawTextRun(l.text, s, e, s, e, x, l.getLineBaseline(line).toFloat(), rtl, l.paint)
     }
 
     /** How much a line glows for coming back: none the first time, more each time, capped. */
@@ -400,16 +437,30 @@ class LyricStage(context: Context) : View(context) {
         if (t >= 1f) return
         val pop = (1f - t) * (1f - t)
         val line = l.getLineForOffset(start)
+        val ls = l.getLineStart(line)
+        val le = l.getLineEnd(line)
+        val end2 = min(stop, le)
+        if (end2 <= start) return
         val h = (l.getLineBottom(line) - l.getLineTop(line)).toFloat()
         val a = l.getPrimaryHorizontal(start)
         val b = if (l.getLineForOffset(stop) == line) l.getPrimaryHorizontal(stop) else l.getLineRight(line)
+        val left = min(a, b)
+        val right = max(a, b)
+        val rtl = l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+        val jump = if (EngineManager.wordPop == "jump") pop * h * 0.12f else 0f
         val paint = l.paint
+        // The word alone, as one run shaped in its line: no neighbour is drawn again. Its glow stops
+        // halfway into the spaces either side and at the line's own box, so no other letter lights.
+        val pad = if (text.contains(' ')) paint.measureText(" ") * 0.5f else 2f
+        val top = l.getLineTop(line) - (if (line == 0) h * 0.3f else h * 0.1f) - jump
+        val bottom = l.getLineBottom(line) + (if (line == l.lineCount - 1) h * 0.3f else h * 0.05f)
         canvas.save()
-        canvas.translate(x, y - pop * h * 0.12f)
-        canvas.clipRect(min(a, b) - 2f, l.getLineTop(line) - h, max(a, b) + 2f, l.getLineBottom(line) + h * 0.5f)
+        canvas.translate(x, y)
+        canvas.clipRect(left - pad, top, right + pad, bottom)
+        canvas.translate(0f, -jump)
         paint.color = hi
         paint.setShadowLayer(paint.textSize * 0.2f * pop, 0f, 0f, hi)
-        l.draw(canvas)
+        canvas.drawTextRun(l.text, start, end2, ls, le, left, l.getLineBaseline(line).toFloat(), rtl, paint)
         paint.clearShadowLayer()
         canvas.restore()
     }
@@ -485,7 +536,7 @@ class LyricStage(context: Context) : View(context) {
             when {
                 live && sheet.synced -> {
                     drawSwept(canvas, l, lines[i], left, y, lo, hi, sheet.progress, chorus(sheet, i))
-                    drawPop(canvas, l, lines[i], left, y, hi, sheet.progress, "${sheet.id}|$i", System.nanoTime())
+                    if (EngineManager.wordPop != "off") drawPop(canvas, l, lines[i], left, y, hi, sheet.progress, "${sheet.id}|$i", System.nanoTime())
                 }
                 live -> drawSwept(canvas, l, lines[i], left, y, hi, hi, 0f, chorus(sheet, i))
                 else -> {
@@ -589,7 +640,7 @@ class LyricStage(context: Context) : View(context) {
         canvas.scale(s, s, width / 2f, top + l.height / 2f)
         if (sheet.synced) {
             drawSwept(canvas, l, text, x, top, lo, hi, sheet.progress, chorus(sheet, sheet.index))
-            drawPop(canvas, l, text, x, top, hi, sheet.progress, "${sheet.id}|${sheet.index}", now)
+            if (EngineManager.wordPop != "off") drawPop(canvas, l, text, x, top, hi, sheet.progress, "${sheet.id}|${sheet.index}", now)
         } else {
             drawSwept(canvas, l, text, x, top, hi, hi, 0f, chorus(sheet, sheet.index))
         }
