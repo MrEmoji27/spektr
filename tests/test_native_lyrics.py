@@ -362,6 +362,7 @@ def test_stop_morph_clears_the_frame_and_the_entrance_brings_it_back():
     import time as _time
 
     import spektr_android as B
+
     from spektr_audio.modes import get as get_mode
     from spektr_audio.render import SPACE
 

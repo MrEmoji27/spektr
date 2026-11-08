@@ -9,12 +9,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from spektr_audio import lyrics  # noqa: E402
-from spektr_audio.modes import lyric_rain  # noqa: E402
-from spektr_audio.modes import get as get_mode  # noqa: E402
-from spektr_audio.render import SPACE  # noqa: E402
-
 from test_lyric_line import PAL, ctx_for  # noqa: E402
+
+from spektr_audio import lyrics  # noqa: E402
+from spektr_audio.modes import get as get_mode  # noqa: E402
+from spektr_audio.modes import lyric_rain  # noqa: E402
+from spektr_audio.render import SPACE  # noqa: E402
 
 LINES = ("apple rain falls", "brave echo climbs", "calm ember flows",
          "dusk petal hums", "ember sand drifts")

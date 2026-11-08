@@ -1220,8 +1220,6 @@ object EngineManager {
         ScriptFont("NotoSerifMalayalam-Regular.ttf", "Noto Serif Malayalam", "Malayalam", "പാട്ടിന്റെ വരികൾ"),
         ScriptFont("Cairo-Regular.ttf", "Cairo", "Arabic", "كلمات الأغنية"),
         ScriptFont("NotoNastaliqUrdu-Regular.ttf", "Noto Nastaliq Urdu", "Arabic", "كلمات الأغنية"),
-        ScriptFont("SecularOne-Regular.ttf", "Secular One", "Hebrew", "מילים של שיר"),
-        ScriptFont("Heebo-Regular.ttf", "Heebo", "Hebrew", "מילים של שיר"),
         ScriptFont("Prompt-Bold.ttf", "Prompt", "Thai", "เนื้อเพลง"),
         ScriptFont("Sriracha-Regular.ttf", "Sriracha", "Thai", "เนื้อเพลง"),
         ScriptFont("RussoOne-Regular.ttf", "Russo One", "Cyrillic", "слова песни"),

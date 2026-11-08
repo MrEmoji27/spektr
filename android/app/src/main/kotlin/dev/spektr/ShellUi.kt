@@ -249,7 +249,6 @@ val HERO_NAMES: Map<String, Pair<String, String?>> = mapOf(
     "ml" to ("സ്പെക്ട്ര്" to "Manjari-Bold.ttf"),
     "th" to ("สเปกตร์" to "Prompt-Bold.ttf"),
     "ar" to ("سبكتر" to "Cairo-Regular.ttf"),
-    "he" to ("ספקטר" to "SecularOne-Regular.ttf"),
     "ru" to ("спектр" to "RussoOne-Regular.ttf"),
     "el" to ("σπέκτρ" to "Comfortaa-Regular.ttf"),
 )

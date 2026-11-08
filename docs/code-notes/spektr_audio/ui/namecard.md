@@ -20,7 +20,7 @@ list (`_plan`, cached on the list).
 - **Font assignment (2026-10-05):** `MODE_FONTS` (86 modes mapped to 61 unique fonts) groups
   modes by visual behaviour (spiral, scope, particle, chaotic, geometric, liquid, tech, JP,
   energy, organic, abstract, bars, column, misc) and assigns fonts from contextually
-  appropriate ranges within the 353 available BANNER_FONTS. Modes with the same semantic
+  appropriate ranges within the 350 available BANNER_FONTS. Modes with the same semantic
   group may share a font if semantically appropriate (e.g., JP modes get fonts from the JP
   range); modes with different behaviour never do. Lookup: `fonts.load(MODE_FONTS[mode])`.
 - A plugin added later is not in the cached plan; `look_of` hashes its name instead.
