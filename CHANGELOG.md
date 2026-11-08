@@ -28,6 +28,12 @@ screen refresh. Switching mode or theme while drawing directly no longer paints 
 at the wrong detail first. At 190x50 with pixels and glow, the stress test's worst queue went from
 20 writes to 2.
 
+**Android: Bootleg in every script.** With lyrics script set to native, a line in another script no
+longer turns into Latin letters or a refusal in Bootleg: a dark band is cut out of the log and the
+line is set there as real text, big, in a native font, burning as it is sung, the netrunner frame,
+log and panel around it as before. Bootleg's font panel has a section for those lines: a font of
+your own, or one picked by the song's language (Japanese in Dela Gothic One).
+
 **Android: the real-text lyrics come alive.** In Lyrics and Lyric Line on Android:
 - each word hops up and burns brighter as the sweep reaches it (a character at a time in Japanese
   and Chinese, which have no spaces);

@@ -54,7 +54,7 @@ class LyricOverlay(context: Context) : View(context) {
         val ch = EngineManager.cellH
         if (text.isEmpty() || cw <= 0f || ch <= 0f || ramp.isEmpty()) return
         for (record in text.split(RECORD)) {
-            val f = record.split(FIELD, limit = 8)
+            val f = record.split(FIELD, limit = 9)
             if (f.size < 8) continue
             val row = f[0].toIntOrNull() ?: continue
             val col = f[1].toIntOrNull() ?: continue
@@ -63,10 +63,85 @@ class LyricOverlay(context: Context) : View(context) {
             val hi = f[4].toIntOrNull() ?: continue
             val sung = f[5].toIntOrNull() ?: 0
             val align = f[6].firstOrNull() ?: 'l'
+            // Field 8 is the line itself; a 9th number after it is a height in rows: a big block.
             val line = f[7]
+            val rows = f.getOrNull(8)?.toIntOrNull() ?: 1
             if (line.isEmpty()) continue
-            drawLine(canvas, line, col * cw, row * ch, cells * cw, ch, lo, hi, sung, align)
+            if (rows > 1) drawBlock(canvas, line, col * cw, row * ch, cells * cw, rows * ch, lo, hi, sung)
+            else drawLine(canvas, line, col * cw, row * ch, cells * cw, ch, lo, hi, sung, align)
         }
+    }
+
+    // Bootleg's native line: one big block, laid out once per line and size.
+    private var blockKey = ""
+    private var block: android.text.StaticLayout? = null
+
+    /** The font for a big block: the one picked for the mode on screen, else the song's language's. */
+    private fun blockFace(): Typeface {
+        val picked = EngineManager.stageFonts[EngineManager.mode].orEmpty()
+        if (picked.isNotEmpty()) return EngineManager.typefaceFor(context, picked, Typeface.BOLD)
+        val file = HERO_NAMES[EngineManager.songLanguage]?.second
+        return if (file != null) EngineManager.typefaceFor(context, "asset:$file", Typeface.BOLD)
+        else Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+
+    /**
+     * A line in its own script as large as fits [w] x [h] in up to three rows, centred, the first
+     * [sung] clusters in [hi] and the rest in [lo] (a clip per row, reaching past the row's box for
+     * the marks above and below, as LyricStage does).
+     */
+    private fun drawBlock(canvas: Canvas, text: String, left: Float, top: Float, w: Float, h: Float,
+                          lo: Int, hi: Int, sung: Int) {
+        val face = blockFace()
+        val key = "$text|${w.toInt()}|${h.toInt()}|${face.hashCode()}"
+        if (key != blockKey) {
+            blockKey = key
+            val tp = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply { typeface = face }
+            var small = 8f
+            var big = h
+            var best: android.text.StaticLayout? = null
+            repeat(10) {
+                val mid = (small + big) / 2f
+                tp.textSize = mid
+                val l = android.text.StaticLayout.Builder.obtain(text, 0, text.length, tp, w.toInt().coerceAtLeast(1))
+                    .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
+                var widest = 0f
+                for (i in 0 until l.lineCount) widest = maxOf(widest, l.getLineWidth(i))
+                if (l.lineCount <= 3 && l.height <= h * 0.92f && widest <= w) { small = mid; best = l } else big = mid
+            }
+            tp.textSize = small
+            block = best ?: android.text.StaticLayout.Builder.obtain(text, 0, text.length, tp, w.toInt().coerceAtLeast(1))
+                .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
+        }
+        val l = block ?: return
+        val y = top + (h - l.height) / 2f
+        val paint = l.paint
+        canvas.save()
+        canvas.translate(left, y)
+        paint.color = ramp.getOrElse(lo) { ramp.last() }
+        l.draw(canvas)
+        if (sung > 0 && hi != lo) {
+            val end = clusterEnd(text, sung)
+            paint.color = ramp.getOrElse(hi) { ramp.last() }
+            for (line in 0 until l.lineCount) {
+                val start = l.getLineStart(line)
+                val stop = l.getLineEnd(line)
+                if (end <= start) break
+                val lh = (l.getLineBottom(line) - l.getLineTop(line)).toFloat()
+                val t = if (line == 0) -lh else l.getLineTop(line) - lh * 0.25f
+                val b = l.getLineBottom(line) + lh * 0.5f
+                canvas.save()
+                if (end >= stop) canvas.clipRect(0f, t, l.width.toFloat(), b)
+                else {
+                    val at = l.getPrimaryHorizontal(end)
+                    if (l.getParagraphDirection(line) == android.text.Layout.DIR_RIGHT_TO_LEFT) canvas.clipRect(at, t, l.width.toFloat(), b)
+                    else canvas.clipRect(0f, t, at, b)
+                }
+                l.draw(canvas)
+                canvas.restore()
+            }
+        }
+        canvas.restore()
     }
 
     private fun drawLine(

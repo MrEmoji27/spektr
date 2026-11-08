@@ -662,6 +662,7 @@ private fun StageFontGrid(palette: Palette) {
 @Composable
 private fun FontGrid(palette: Palette) {
     if (EngineManager.onStage) return StageFontGrid(palette)
+    val context = LocalContext.current
     val current = EngineManager.modeFonts[EngineManager.mode].orEmpty()
     val fitting = EngineManager.lyricFonts
     val choices = listOf("") + fitting + (if (current.isNotEmpty() && current !in fitting) listOf(current) else emptyList())
@@ -675,6 +676,26 @@ private fun FontGrid(palette: Palette) {
             val key = choices[k]
             Tile(when (key) { "" -> "default"; "plain" -> "terminal text"; else -> key }, key == current, palette) {
                 EngineManager.useFont(key)
+            }
+        }
+        // Bootleg draws a line in another script as real text (lyrics script native): its font here.
+        if (EngineManager.mode == "Bootleg") {
+            val nativeNow = EngineManager.stageFonts["Bootleg"].orEmpty()
+            item(key = "native-title", span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle("lines in another script", EngineManager.SCRIPT_FONTS.size + 1, palette)
+            }
+            item(key = "native:default") {
+                Tile("by the song's language", nativeNow.isEmpty(), palette) { EngineManager.useStageFont("") }
+            }
+            items(EngineManager.SCRIPT_FONTS.size, key = { "native:" + EngineManager.SCRIPT_FONTS[it].key }) { k ->
+                val f = EngineManager.SCRIPT_FONTS[k]
+                val face = remember(f.key) {
+                    FontFamily(androidx.compose.ui.text.font.Typeface(
+                        EngineManager.typefaceFor(context, f.key, android.graphics.Typeface.NORMAL)))
+                }
+                Tile("${f.name}   ${f.sample}", f.key == nativeNow, palette, fontFamily = face) {
+                    EngineManager.useStageFont(f.key)
+                }
             }
         }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }

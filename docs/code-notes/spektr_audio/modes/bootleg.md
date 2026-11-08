@@ -138,3 +138,14 @@ A line that does not fit the chosen font in its band tries `_FALLBACK` (Geist Pi
 big letters and plain type. The Android picker tests fit against the band, not the window.
 Under 18 rows nothing changes: one area, the log behind the words.
 
+
+## Lines in another script (2026-11-08, Android)
+
+With lyrics script "native" and an overlay to fill (the Android bridge), `_note` keeps a line that
+has native letters in its own script (`st["native_line"]`, `LT.native_text`) and skips the
+"cannot draw" refusal. `_native_band` cuts a dark band, `_NATIVE_BAND` (0.62) of the lyric zone's
+height, out of the log and appends one overlay item with a ninth number, its height in rows; the
+app's LyricOverlay draws such an item as one big block (`drawBlock`: as large as fits in up to three
+rows, the sung clusters in the hot colour), in the font picked for Bootleg's native lines
+(`EngineManager.stageFonts["Bootleg"]`) or the song's language's (`HERO_NAMES`). The desktop never
+takes this path (no overlay). Test: `test_a_native_line_goes_to_the_app_as_one_big_block`.

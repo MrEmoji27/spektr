@@ -13,7 +13,19 @@ from ..render import SPACE, pack_braille
 from . import Ctx, empty, mode
 from . import boot as B
 from . import lyric_line as L
-from .lyrics import _MESSAGES, _MIN_H, _MIN_W, _finite, _gain, _latin, _undrawable, safe_text, wrap
+from .lyrics import (
+    _MESSAGES,
+    _MIN_H,
+    _MIN_W,
+    _finite,
+    _gain,
+    _latin,
+    _native,
+    _one,
+    _undrawable,
+    safe_text,
+    wrap,
+)
 
 DIM, TEXT, BRIGHT, HOT = B.DIM, B.TEXT, B.BRIGHT, B.HOT
 
@@ -575,7 +587,8 @@ def _note(ctx: Ctx, st: dict) -> tuple[str | None, str, float, bool, float, bool
     lines = tuple(getattr(view, "lines", ()) or ())
     if not lines:
         return _MESSAGES["none"], "", 0.0, False, 0.0, None
-    refusal = _undrawable(ctx.scratch("bootleg_script", dict), lines)
+    native = _native(ctx)
+    refusal = None if native else _undrawable(ctx.scratch("bootleg_script", dict), lines)
     if refusal:
         return refusal, "", 0.0, False, 0.0, None
     index = int(getattr(view, "index", -1))
@@ -587,13 +600,36 @@ def _note(ctx: Ctx, st: dict) -> tuple[str | None, str, float, bool, float, bool
         if st["index"] is not None:
             st["flash"] = ctx.t
         st["index"] = index
-    text = safe_text(lines[index], _latin(ctx)) if 0 <= index < len(lines) else ""
+    raw = lines[index] if 0 <= index < len(lines) else ""
+    # Native: a line in another script goes to the app as text (``_native_band``), in its own letters.
+    st["native_line"] = bool(native and raw and LT.has_native(raw))
+    text = LT.native_text(raw) if st["native_line"] else (safe_text(raw, _latin(ctx)) if raw else "")
     fill = progress if index >= 0 else 0.0
     if index < 0:
         times = tuple(getattr(view, "times", ()) or ())
         lead = times[0] if times else 0.0
         fill = _finite(getattr(view, "position", 0.0)) / lead if lead > 0 else 1.0
     return None, text, progress, synced, fill, playing
+
+
+def _native_band(ctx: Ctx, lay: dict, codes, lv, text: str, progress: float, synced: bool,
+                 burn: float) -> None:
+    """A line in another script (Android, lyrics script native): a dark band cut out of the log, and
+    the line handed to the app as one big overlay item over it (``rows`` > 1), to be set in a native
+    font and lit as it is sung. The grid cannot shape these scripts; the app can."""
+    ax, ay, aw, ah = lay["ax"], lay["ay"], lay["aw"], lay["ah"]
+    rows = max(3, min(ah - 2, int(round(ah * _NATIVE_BAND))))
+    top = ay + max(0, (ah - rows) // 2)
+    ya, yb = max(ay, top - 1), min(ay + ah, top + rows + 1)
+    codes[ya:yb, ax : ax + aw] = SPACE
+    lv[ya:yb, ax : ax + aw] = 0.0
+    sung = LT.native_progress(text, progress) if synced else len(LT.clusters(text))
+    ctx.overlay.append((top, ax + 2, max(4, aw - 4), text, _one(ctx, 0.32 * burn), _one(ctx, min(1.0, burn)),
+                        sung, "centre", rows))
+
+
+#: Share of the lyric zone's height the native band takes.
+_NATIVE_BAND = 0.62
 
 
 @mode("Bootleg", group="lyric", after="Lyric Line",
@@ -645,6 +681,8 @@ def bootleg(ctx: Ctx):
                    _NOTE_ROWS, True)
         elif not text:
             _loading(ctx, zone, codes, lv, late, fill, calm)
+        elif st.get("native_line"):
+            _native_band(ctx, zone, codes, lv, text, progress, synced, burn)
         else:
             font = _font()
             arts = None

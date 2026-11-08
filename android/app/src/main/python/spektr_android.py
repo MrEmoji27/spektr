@@ -844,8 +844,10 @@ class Engine:
         One line per record (```` between), fields ```` between: row, col, cells, low colour,
         high colour, sung clusters, align (l, c, r), text. Empty when the frame had none."""
         items = self._overlay or ()
-        return "".join("".join((str(r), str(c), str(n), str(lo), str(hi), str(sung), a[:1], text))
-                           for r, c, n, text, lo, hi, sung, a in items)
+        # An item may carry a ninth number, its height in rows (Bootleg's native line: one big block).
+        return "".join("".join((str(it[0]), str(it[1]), str(it[2]), str(it[4]), str(it[5]),
+                                          str(it[6]), it[7][:1], it[3]) + ((str(it[8]),) if len(it) > 8 else ()))
+                            for it in items)
 
     def set_motion(self, name: str) -> str:
         """Switch the motion profile, live — desktop settings' motion row."""

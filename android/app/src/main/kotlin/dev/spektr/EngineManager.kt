@@ -496,7 +496,7 @@ object EngineManager {
                 modeFonts = picked
                 stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "morph"
                 secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
-                stageFonts = STAGE_MODES.associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
+                stageFonts = (STAGE_MODES + "Bootleg").associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
                     .filterValues { v -> v in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == v } }
                 ui.launch { restartShuffle() }
                 e
@@ -1247,7 +1247,7 @@ object EngineManager {
     /** The real-text font for the mode on screen; "" is the stage's default. */
     fun useStageFont(key: String) {
         val m = mode
-        if (m !in STAGE_MODES || (key.isNotEmpty() && key !in STAGE_FONT_CHOICES &&
+        if ((m !in STAGE_MODES && m != "Bootleg") || (key.isNotEmpty() && key !in STAGE_FONT_CHOICES &&
                 SCRIPT_FONTS.none { it.key == key })) return
         stageFonts = if (key.isEmpty()) stageFonts - m else stageFonts + (m to key)
         prefs?.edit()?.putString(KEY_STAGE_FONT_PREFIX + m, key)?.apply()

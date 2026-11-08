@@ -348,3 +348,29 @@ def test_a_small_window_keeps_one_area():
     picture = text_of(run(view(["HELLO WORLD"], progress=0.1), w=80, h=16)[0])
     assert "[ PAYLOAD ]" not in picture and "[ SIGNAL TRACE ]" not in picture
 
+
+
+def test_a_native_line_goes_to_the_app_as_one_big_block():
+    """Android, lyrics script native: a line in another script is handed over whole (rows > 1)."""
+    import numpy as np
+
+    from spektr_audio import lyrics as LY
+    from spektr_audio.modes import Ctx
+    from spektr_audio.modes import get as get_mode
+    from spektr_audio.palette import BUILTIN, Palette
+
+    lines = ("പാട്ടിന്റെ വരികൾ ഇവിടെ", "രണ്ടാമത്തെ വരി")
+    view = LY.LyricsView("ready", "Song - Artist", "", lines[0], lines[1], 0.5, True, lines, 1.0, 0,
+                         (0.0, 4.0), 200.0, True, True)
+    b = np.full(16, 0.4)
+    st: dict = {}
+    for i in range(3):                                   # bare: no jack-in intro first
+        ctx = Ctx(w=120, h=34, bands=b, peaks=b, bands_l=b, bands_r=b, wave=np.zeros(16),
+                  stereo=np.zeros((16, 2)), frame=i, t=i / 30, dt=1 / 30, energy=0.4, silent=False,
+                  palette=Palette(BUILTIN["gruvbox"]), state=st, lyric=view, lyric_script="native",
+                  overlay=[], bare=True)
+        codes, _c = get_mode("Bootleg").fn(ctx)[:2]
+    big = [it for it in ctx.overlay if len(it) > 8]
+    assert big and big[0][3] == lines[0] and big[0][8] >= 3
+    row, col, cells = big[0][0], big[0][1], big[0][2]
+    assert (codes[row:row + big[0][8], col:col + cells] == 0x20).all()       # the band is dark under it
