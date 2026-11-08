@@ -11,6 +11,17 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: Hindi letters.** Many Hindi songs are only in Latin letters online, so even with the
+lyric script set to native the words came back in Latin. A new setting, **hindi letters** (off
+by default, under lyrics script), writes romanised Hindi in Devanagari instead: a word list
+first (derived from Google's Dakshina dataset, CC BY-SA 4.0; see `spektr_audio/data/README.md`),
+then the common Hinglish spellings, then letter rules that are the reverse of the Hindi-to-Latin
+rules. It only works with native, only when the song reads as Hindi, English words in the line
+stay in Latin, and a song that is already in Devanagari is left alone. Timings are untouched.
+Measured on real Devanagari/Latin pairs from lrclib (tools/hindi_bench.py): about two thirds of
+the words come back exactly right, seven in ten counting the nukta and the nasal as the same.
+Desktop only in Latin, as before: a terminal cannot draw Devanagari.
+
 **Less tearing and flicker in Windows Terminal.** Each Textual frame now reaches the terminal as one
 write, like spektr's own frames; it used to go out in three to five pieces that could straddle a
 screen refresh. Switching mode or theme while drawing directly no longer paints one extra frame

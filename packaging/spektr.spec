@@ -80,6 +80,7 @@ for package in (
 # shipped once, because --version and --list-modes read the catalogue and
 # never load a mode at all.
 hiddenimports += collect_submodules("spektr_audio.modes")
+datas += collect_data_files("spektr_audio.data")
 datas += collect_data_files("spektr_audio.fonts")
 datas += collect_data_files("spektr_audio.shaders")
 hiddenimports.append("spektr_audio.render._runs")
