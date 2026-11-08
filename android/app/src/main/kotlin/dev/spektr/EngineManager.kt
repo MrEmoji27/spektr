@@ -1302,8 +1302,11 @@ object EngineManager {
     /** How the lyrics light as they are sung: letter by letter, a word at a time, a line at once. */
     val SWEEPS = listOf("smooth", "word", "line")
 
-    /** Read by LyricStage and LyricOverlay at every draw. */
-    @Volatile var lyricSweep = "smooth"
+    /**
+     * Read by LyricStage and LyricOverlay at every draw. Compose state, so the settings chip lit
+     * follows a tap (a plain var left the old chip lit: "can't switch", 2026-11-08).
+     */
+    var lyricSweep by mutableStateOf("smooth")
         private set
 
     fun useLyricSweep(name: String) {
