@@ -67,6 +67,9 @@ picks the line, how far it is sung and how bright it is; the app only lays it ou
 The old grid look is hidden, not gone: tap "made by zemo" on the home screen seven times and
 settings gains a "classic lyrics" row (real or grid; grid brings back the Lyric Line fonts).
 
+The **font** chip shows only with a lyric mode on screen. In real text (Lyrics, Lyric Line) it lists
+the system's own faces, each tile set in its face: sans in four weights, condensed, small caps,
+serif, monospace, serif monospace, casual and cursive, remembered per mode.
 In grid, Lyric Line, Bootleg and TTY each remember a font you pick: the **font** chip shows when one
 of them is on screen, and the panel lists those of the 51 that fit this screen (for TTY, a long line too), plus the mode's own.
 

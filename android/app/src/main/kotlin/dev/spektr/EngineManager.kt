@@ -456,6 +456,8 @@ object EngineManager {
                     }
                 }
                 modeFonts = picked
+                stageFonts = STAGE_MODES.associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
+                    .filterValues { it in STAGE_FONT_CHOICES }
                 ui.launch { restartShuffle() }
                 e
             } catch (t: Throwable) {
@@ -1074,6 +1076,36 @@ object EngineManager {
             runCatching { e.lyricFonts(m, w, h) }.onSuccess { lyricFonts = it }
         }
     }
+
+    /**
+     * Real-text fonts for Lyrics and Lyric Line ([LyricStage]): the system's own families, which
+     * carry Noto fallbacks for every script. "" is the stage's default (sans, medium for the list,
+     * black for the big line). Per mode, remembered.
+     */
+    val STAGE_FONT_CHOICES = listOf(
+        "sans-serif", "sans-serif-light", "sans-serif-medium", "sans-serif-black",
+        "sans-serif-condensed", "sans-serif-smallcaps", "serif", "monospace", "serif-monospace",
+        "casual", "cursive",
+    )
+    private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
+
+    var stageFonts: Map<String, String> by mutableStateOf(emptyMap())
+        private set
+
+    /** The real-text font for the mode on screen; "" is the stage's default. */
+    fun useStageFont(key: String) {
+        val m = mode
+        if (m !in STAGE_MODES || (key.isNotEmpty() && key !in STAGE_FONT_CHOICES)) return
+        stageFonts = if (key.isEmpty()) stageFonts - m else stageFonts + (m to key)
+        prefs?.edit()?.putString(KEY_STAGE_FONT_PREFIX + m, key)?.apply()
+        stageInvalidate?.invoke()
+    }
+
+    /** Whether the mode on screen draws in real text right now ([LyricStage]). */
+    val onStage: Boolean get() = lyricText == "real" && mode in STAGE_MODES
+
+    /** Whether the font chip shows: a lyric mode with fonts to pick, real-text or grid. */
+    val hasFontChoice: Boolean get() = onStage || mode in FONT_MODES
 
     /** The font for the mode on screen; "" is the mode's own. */
     fun useFont(key: String) {

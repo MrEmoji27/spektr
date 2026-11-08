@@ -273,8 +273,9 @@ private fun ModeControls(engine: PyEngine, palette: Palette, compact: Boolean, o
     val on = EngineManager.shuffle
     Chip(if (compact) "" else "shuffle", palette, icon = ShellIcons.Shuffle, emphasis = on,
         description = if (on) "shuffle on" else "shuffle off") { EngineManager.useShuffle(!on) }
-    if (EngineManager.mode in EngineManager.FONT_MODES &&
-        !(EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES)) {
+    // Only with a lyric mode on screen: real-text faces for Lyrics and Lyric Line, the art fonts
+    // for the grid ones (Bootleg, TTY, classic grid lyrics).
+    if (EngineManager.hasFontChoice) {
         Chip(if (compact) "" else "font", palette, icon = ShellIcons.Font, description = "font") { onSheet(Sheet.Font) }
     }
 }
@@ -413,7 +414,8 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                         }
                     }) {
                         ModeControls(engine, palette, compact) { sheet = it }
-                        if (EngineManager.mode !in EngineManager.scenes) {
+                        // Smooth draws the grid's picture; real text has none to smooth.
+                        if (EngineManager.mode !in EngineManager.scenes && !EngineManager.onStage) {
                             Chip(if (compact) "" else "smooth", palette, icon = ShellIcons.Smooth,
                                 emphasis = EngineManager.smooth, description = "smooth") {
                                 EngineManager.useSmooth(!EngineManager.smooth)
@@ -460,7 +462,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
     if (sheet == Sheet.None) return
     LaunchedEffect(sheet) {
         if (sheet == Sheet.Theme) EngineManager.loadSwatches()
-        if (sheet == Sheet.Font) EngineManager.loadFontsFor()
+        if (sheet == Sheet.Font && !EngineManager.onStage) EngineManager.loadFontsFor()
     }
     BackHandler { onSheet(Sheet.None) }
     val fg = Color(palette.fg)
@@ -608,9 +610,36 @@ private fun ThemeGrid(
     }
 }
 
+/** Real-text faces for the stage modes, each tile named in its own face. */
+@Composable
+private fun StageFontGrid(palette: Palette) {
+    val current = EngineManager.stageFonts[EngineManager.mode].orEmpty()
+    val choices = listOf("") + EngineManager.STAGE_FONT_CHOICES
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(190.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(choices.size, key = { "stage:" + choices[it] }) { k ->
+            val key = choices[k]
+            val face = remember(key) {
+                if (key.isEmpty()) null
+                else FontFamily(androidx.compose.ui.text.font.Typeface(android.graphics.Typeface.create(key, android.graphics.Typeface.NORMAL)))
+            }
+            Tile(if (key.isEmpty()) "default" else key.removePrefix("sans-serif-").replace("-", " "),
+                key == current, palette, fontFamily = face) {
+                EngineManager.useStageFont(key)
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
 /** The fonts the mode on screen can draw its words in; "default" is the mode's own. */
 @Composable
 private fun FontGrid(palette: Palette) {
+    if (EngineManager.onStage) return StageFontGrid(palette)
     val current = EngineManager.modeFonts[EngineManager.mode].orEmpty()
     val fitting = EngineManager.lyricFonts
     val choices = listOf("") + fitting + (if (current.isNotEmpty() && current !in fitting) listOf(current) else emptyList())
@@ -650,6 +679,7 @@ private fun Tile(
     selected: Boolean,
     palette: Palette,
     swatch: ThemeSwatch? = null,
+    fontFamily: FontFamily? = null,
     onClick: () -> Unit,
 ) {
     val fg = Color(palette.fg)
@@ -671,6 +701,7 @@ private fun Tile(
                 color = if (selected) bg else fg,
                 fontSize = 15.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontFamily = fontFamily,
                 maxLines = 2,
                 modifier = Modifier.weight(1f),
             )

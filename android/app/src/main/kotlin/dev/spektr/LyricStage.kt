@@ -101,6 +101,24 @@ class LyricStage(context: Context) : View(context) {
     }
     private val barPaint = Paint()
 
+    // The faces in use, rebuilt when the picked font changes (EngineManager.stageFonts).
+    private var faceKey = "\u0000"
+
+    private fun useFaces(kind: String) {
+        val family = EngineManager.stageFonts[if (kind == "line") "Lyric Line" else "Lyrics"].orEmpty()
+        if (family == faceKey) return
+        faceKey = family
+        if (family.isEmpty()) {
+            listPaint.typeface = Typeface.create(Typeface.DEFAULT, 500, false)
+            bigPaint.typeface = Typeface.create(Typeface.DEFAULT, 800, false)
+        } else {
+            listPaint.typeface = Typeface.create(family, Typeface.NORMAL)
+            bigPaint.typeface = Typeface.create(family, Typeface.BOLD)
+        }
+        cacheKey = ""                  // lay the lines out again in the new face
+        leaving = null
+    }
+
     private val redraw: () -> Unit = { postInvalidateOnAnimation() }
 
     // The list's scroll, eased here at the display rate (the engine's index jumps a whole line).
@@ -167,6 +185,7 @@ class LyricStage(context: Context) : View(context) {
         val cellH = if (EngineManager.cellH > 0f) EngineManager.cellH else height / 30f
         val cellW = if (EngineManager.cellW > 0f) EngineManager.cellW else width / 80f
         var moving = false
+        useFaces(sheet.kind)
         if (sheet.message.isNotEmpty()) {
             drawMessage(canvas, sheet, cellH)
         } else if (sheet.kind == "line") {
