@@ -113,9 +113,12 @@ Box-drawing characters are not typeset. The grid centres every glyph in its cell
 keeps braille on the grid but left a gap either side of a `─`; they are drawn as lines from
 the cell's centre instead (`BoxArt.kt`), so frames join.
 
-The settings panel has tabs (lyrics, picture, motion, device, about) that jump to their section
-and light while it is on screen; each setting shows one line about itself and "more" for the
-rest; choices sit in one joined control and on/off settings are switches. In it: **full screen**
+The settings panel is wide, with a menu down the left (lyrics, picture, motion, device, about;
+the release at its foot) and one page at a time on the right; on a phone the menu is a row of
+tabs. Each setting shows one line about itself and "more" for the rest, its choices to the right
+in one joined control; on/off settings are switches. **About** shows the release, the Android
+app's own version (a DEBUG badge on dev builds), when it was installed and the device, with
+what's new, the font licences and a "copy info" button. In it: **full screen**
 (hides the status and gesture bars, on by default); **shuffle** (off, or modes, themes or both,
 then every 8 to 60 seconds; the interval shows only while it is on); **stop** (glide, morph,
 fade); **deck** (flat or boxed); **lyric size** (normal, large, larger, huge: 1x to 2x, Lyrics mode); **lyric sweep** (smooth, word, line); **word pop** (jump, glow, off); **song titles**; **true black**

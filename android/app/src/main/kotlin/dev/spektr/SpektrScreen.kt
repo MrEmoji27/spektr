@@ -56,6 +56,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,7 +108,7 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 /** Which sheet, if any, is open. */
-private enum class Sheet { None, Mode, Theme, ThemeEditor, Font, Settings, Changelog }
+private enum class Sheet { None, Mode, Theme, ThemeEditor, Font, Settings, Changelog, Licences }
 
 /** The changelog, as shipped in the APK's assets. */
 @Composable
@@ -436,7 +440,12 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
     val swallow = remember { MutableInteractionSource() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 700.dp
-        val panelWidth = if (wide) (maxWidth * 0.42f).coerceIn(420.dp, 680.dp) else maxWidth - 16.dp
+        val panelWidth = when {
+            !wide -> maxWidth - 16.dp
+            sheet == Sheet.Settings -> (maxWidth * 0.64f).coerceIn(560.dp, 900.dp)
+            else -> (maxWidth * 0.42f).coerceIn(420.dp, 680.dp)
+        }
+        val ownHeader = sheet == Sheet.Settings
         val shape = RoundedCornerShape(20.dp)
         val shown = remember { MutableTransitionState(false).apply { targetState = true } }
         Box(
@@ -460,9 +469,9 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                 .border(1.dp, fg.copy(alpha = 0.18f), shape)
                 // Taps on the panel itself must not fall through to the scrim and close it.
                 .clickable(interactionSource = swallow, indication = null) {}
-                .padding(top = 14.dp),
+                .padding(top = if (ownHeader) 0.dp else 14.dp),
         ) {
-            Row(
+            if (!ownHeader) Row(
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -473,6 +482,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                     Sheet.Font -> "font  ${EngineManager.mode}"
                     Sheet.Settings -> "settings"
                     Sheet.Changelog -> "what's new"
+                    Sheet.Licences -> "licences"
                     Sheet.None -> ""
                 }
                 Text(
@@ -490,8 +500,9 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                     }
                     Sheet.ThemeEditor -> ThemeEditor(palette) { onSheet(Sheet.Theme) }
                     Sheet.Font -> FontGrid(palette)
-                    Sheet.Settings -> SettingsWithTabs(palette, onSheet)
+                    Sheet.Settings -> SettingsPages(palette, onSheet)
                     Sheet.Changelog -> ChangelogList(palette)
+                    Sheet.Licences -> LicenceList(palette)
                     Sheet.None -> Unit
                 }
             }
@@ -500,54 +511,203 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
     }
 }
 
-/** The settings' sections, as the tabs name them, and the heading each jumps to. */
-private val SETTING_TABS = listOf(
-    "lyrics" to "song and lyrics", "picture" to "picture", "motion" to "bars and motion",
-    "device" to "this device", "about" to "about",
+/** One page of the settings: its key, its name in the menu, the line under its title, its icon. */
+private data class SettingPage(val key: String, val name: String, val blurb: String, val icon: ImageVector)
+
+private val SETTING_PAGES = listOf(
+    SettingPage("lyrics", "lyrics", "Where the words come from and how they are drawn.", ShellIcons.Lyrics),
+    SettingPage("picture", "picture", "What the screen shows and how it moves between things.", ShellIcons.Picture),
+    SettingPage("motion", "motion", "How the bars move and how hard they answer the music.", ShellIcons.Motion),
+    SettingPage("device", "device", "How spektr runs on this device.", ShellIcons.Device),
+    SettingPage("about", "about", "This build of spektr.", ShellIcons.Info),
 )
 
-/** The settings list under a row of tabs: one per section, lit while that section is on screen. */
+/** The settings, one page at a time: a menu down the left on a wide panel, tabs along the top on a narrow one. */
 @Composable
-private fun SettingsWithTabs(palette: Palette, onSheet: (Sheet) -> Unit) {
-    val scroll = rememberScrollState()
-    val anchors = remember { mutableStateMapOf<String, Int>() }
-    val scope = rememberCoroutineScope()
-    var picked by remember { mutableStateOf<String?>(null) }
-    var jumping by remember { mutableStateOf(false) }
-    LaunchedEffect(scroll.isScrollInProgress) {
-        if (scroll.isScrollInProgress && !jumping) picked = null
-    }
-    val here = picked
-        ?: SETTING_TABS.lastOrNull { (_, heading) -> (anchors[heading] ?: Int.MAX_VALUE) <= scroll.value + 40 }?.first
-        ?: SETTING_TABS.first().first
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp),
-        ) {
-            ChoiceRow(palette) {
-                for ((tab, heading) in SETTING_TABS) {
-                    Chip(tab, palette, emphasis = tab == here) {
-                        anchors[heading]?.let { y ->
-                            picked = tab
-                            scope.launch {
-                                jumping = true
-                                scroll.animateScrollTo(y)
-                                jumping = false
-                            }
-                        }
+private fun SettingsPages(palette: Palette, onSheet: (Sheet) -> Unit) {
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(SETTING_PAGES.first().key) }
+    val fg = Color(palette.fg)
+    val context = LocalContext.current
+    val app = remember { appVersion(context) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= SETTING_MENU_WIDE) {
+            Row(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.width(196.dp).fillMaxHeight().padding(horizontal = 12.dp, vertical = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("settings", color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 16.dp))
+                    for (p in SETTING_PAGES) MenuItem(p, p.key == page, palette) { page = p.key }
+                    Spacer(Modifier.weight(1f))
+                    Text("spektr ${app.release}", color = fg.copy(alpha = 0.45f), fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 12.dp))
+                }
+                Box(Modifier.width(1.dp).fillMaxHeight().background(fg.copy(alpha = 0.08f)))
+                SettingsPage(page, palette, onSheet, Modifier.weight(1f))
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("settings", color = fg, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Chip("", palette, icon = ShellIcons.Close, description = "close") { onSheet(Sheet.None) }
+                }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 6.dp)) {
+                    ChoiceRow(palette) {
+                        for (p in SETTING_PAGES) Chip(p.name, palette, emphasis = p.key == page) { page = p.key }
                     }
+                }
+                SettingsPage(page, palette, onSheet, Modifier.weight(1f), header = false)
+            }
+        }
+    }
+}
+
+/** A page of the settings menu: its icon and name, lit while that page is open. */
+@Composable
+private fun MenuItem(p: SettingPage, on: Boolean, palette: Palette, onClick: () -> Unit) {
+    val fg = Color(palette.fg)
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().height(44.dp).clip(shape)
+            .background(if (on) fg.copy(alpha = 0.10f) else Color.Transparent, shape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = p.name + if (on) ", open" else "" }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(p.icon, contentDescription = null, tint = if (on) palette.accent() else fg.copy(alpha = 0.7f),
+            modifier = Modifier.size(18.dp))
+        Text(p.name, color = if (on) fg else fg.copy(alpha = 0.72f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** One settings page: its title and the line under it, the close button, and its rows, scrolled from the top each time it opens. */
+@Composable
+private fun SettingsPage(page: String, palette: Palette, onSheet: (Sheet) -> Unit, modifier: Modifier, header: Boolean = true) {
+    val fg = Color(palette.fg)
+    val p = SETTING_PAGES.first { it.key == page }
+    Column(modifier.fillMaxHeight()) {
+        if (header) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 18.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(p.name.replaceFirstChar { it.uppercase() }, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(p.blurb, color = fg.copy(alpha = 0.6f), fontSize = 13.sp)
+                }
+                Chip("", palette, icon = ShellIcons.Close, description = "close") { onSheet(Sheet.None) }
+            }
+        }
+        androidx.compose.runtime.key(page) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                SettingsList(palette, onSheet, page)
+            }
+        }
+    }
+}
+
+/** Wider than this, the settings panel shows its pages as a menu down the left. */
+private val SETTING_MENU_WIDE = 640.dp
+
+/** What this build is: the spektr release it belongs to, the Android app's own version, debug or not, when it was installed, and the device. */
+private data class AppVersion(val release: String, val app: String, val debug: Boolean, val updated: String, val device: String) {
+    fun text() = "spektr $release\nAndroid app $app\nupdated $updated\n$device"
+}
+
+private fun appVersion(context: android.content.Context): AppVersion {
+    val info = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+    val release = runCatching {
+        com.chaquo.python.Python.getInstance().getModule("spektr_audio").get("__version__").toString()
+    }.getOrDefault("?")
+    val debug = (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    val updated = info?.lastUpdateTime?.let {
+        java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale.ENGLISH).format(java.util.Date(it))
+    } ?: "?"
+    val maker = android.os.Build.MANUFACTURER.lowercase().replaceFirstChar { it.uppercase() }
+    val model = android.os.Build.MODEL.removePrefix(android.os.Build.MANUFACTURER).removePrefix(maker).trim()
+    val device = "$maker $model · Android ${android.os.Build.VERSION.RELEASE}"
+    return AppVersion(release, info?.versionName ?: "?", debug, updated, device)
+}
+
+/** The about page: the name, the release and whether this is a debug build; the build's facts; what's new, the licences, a copy of the facts; and what spektr keeps. */
+@Composable
+private fun AboutPage(palette: Palette, onSheet: (Sheet) -> Unit) {
+    val fg = Color(palette.fg)
+    val bg = Color(palette.bg)
+    val accent = palette.accent()
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val v = remember { appVersion(context) }
+    val card = RoundedCornerShape(16.dp)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(card).background(fg.copy(alpha = 0.05f), card).padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("spektr", color = accent, fontSize = 26.sp, fontFamily = heroLatin(context))
+                Text("made by zemo", color = fg.copy(alpha = 0.62f), fontSize = 13.5.sp)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(v.release, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                if (v.debug) {
+                    Text("DEBUG", color = bg, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(fg).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(palette.fg).copy(alpha = 0.08f)))
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val room = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                CompositionLocalProvider(LocalAnchors provides anchors) {
-                    SettingsList(palette, onSheet)
+        Column(Modifier.fillMaxWidth().clip(card).background(fg.copy(alpha = 0.05f), card)) {
+            val facts = listOf("spektr" to v.release, "Android app" to v.app, "updated" to v.updated, "device" to v.device)
+            for ((i, f) in facts.withIndex()) {
+                if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(fg.copy(alpha = 0.07f)))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(f.first, color = fg.copy(alpha = 0.72f), fontSize = 14.5.sp, modifier = Modifier.weight(1f))
+                    Text(f.second, color = fg, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                 }
-                Spacer(Modifier.height(room))
             }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("what's new", palette, icon = ShellIcons.New, modifier = Modifier.weight(1f)) { onSheet(Sheet.Changelog) }
+            Chip("licences", palette, icon = ShellIcons.Licence, modifier = Modifier.weight(1f)) { onSheet(Sheet.Licences) }
+            Chip("copy info", palette, icon = ShellIcons.Copy, modifier = Modifier.weight(1f)) {
+                clipboard.setText(AnnotatedString(v.text()))
+            }
+        }
+        Text(
+            "spektr listens only while capture runs. No audio is saved and nothing leaves the device, " +
+                "except song names sent to look up lyrics.",
+            color = fg.copy(alpha = 0.5f), fontSize = 12.5.sp, lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 6.dp),
+        )
+    }
+}
+
+/** The font licences, as shipped beside the fonts in the APK's assets. */
+@Composable
+private fun LicenceList(palette: Palette) {
+    val fg = Color(palette.fg)
+    val context = LocalContext.current
+    val lines = remember {
+        runCatching { context.assets.open("fonts/script/LICENSES-OFL.txt").bufferedReader().readLines() }
+            .getOrElse { listOf("The licences did not ship with this build.") }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+        items(lines) { line ->
+            val head = line.startsWith("=====")
+            Text(
+                if (head) line.trim('=', ' ') else line,
+                color = if (head) fg else fg.copy(alpha = 0.7f),
+                fontSize = if (head) 15.sp else 12.sp,
+                fontWeight = if (head) FontWeight.Bold else FontWeight.Normal,
+                fontFamily = if (head) FontFamily.Default else FontFamily.Monospace,
+                modifier = if (head) Modifier.padding(top = 18.dp, bottom = 4.dp) else Modifier,
+            )
         }
     }
 }
@@ -1042,11 +1202,11 @@ private fun ChangelogLine(raw: String, fg: Color) {
 }
 
 @Composable
-private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
+private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}, page: String) {
     val fg = Color(palette.fg)
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         val context = LocalContext.current
-        PanelHeading("song and lyrics", palette)
+        if (page == "lyrics") {
         SettingRow(
             "song titles",
             "The lyric modes need to know what is playing. Android only tells apps with " +
@@ -1157,7 +1317,7 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
 
         SettingRow(
             "word pop",
-            "The word the sweep reaches in the real-text lyrics: \"jump\" hops it up and lights it, " +
+            "What the word the sweep reaches does. In the real-text lyrics \"jump\" hops it up and lights it, " +
                 "\"glow\" lights it in place, \"off\" leaves the sweep alone. Only \"jump\" moves the words: " +
                 "the line being sung also swells a little on each kick.",
             palette,
@@ -1199,7 +1359,8 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
             }
         }
 
-        PanelHeading("picture", palette)
+        }
+        if (page == "picture") {
         SettingRow(
             "shuffle",
             "Changes the mode, the theme or both on its own, every few seconds. Off, or pick what " +
@@ -1327,7 +1488,8 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
             }
         }
 
-        PanelHeading("bars and motion", palette)
+        }
+        if (page == "motion") {
         SettingRow(
             "bars  " + (if (EngineManager.bands == 0) "auto" else EngineManager.bands),
             "How many spectrum bars the meter modes draw (Bars, Bricks, Ladder, VU). \"auto\" " +
@@ -1384,13 +1546,9 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
             )
         }
 
-        PanelHeading("this device", palette)
-        DoctorSection(palette)
-
-        PanelHeading("about", palette)
-        SettingRow("what's new", "What changed in each version of spektr, newest first.", palette) {
-            Chip("open", palette, icon = ShellIcons.New) { onSheet(Sheet.Changelog) }
         }
+        if (page == "device") DoctorSection(palette)
+        if (page == "about") AboutPage(palette, onSheet)
     }
 }
 
@@ -1517,7 +1675,7 @@ private fun firstSentence(text: String): String {
 }
 
 /** Narrower than this, a setting's control goes under its explanation (SettingRow). */
-private val SETTING_SIDE_BY_SIDE = 600.dp
+private val SETTING_SIDE_BY_SIDE = 460.dp
 
 
 /** Cell geometry: how wide/tall one grid cell is, and how far the glyph has to be squeezed horizontally to fill it. */

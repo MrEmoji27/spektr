@@ -112,6 +112,13 @@ object ShellIcons {
     val Check = stroke("M5 12l5 5L20 7")
     val Stop = filled("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z")
     val Play = filled("M8 5v14l11-7z")
+    val Lyrics = stroke("M4 6h16", "M4 12h10", "M4 18h13")
+    val Picture = stroke("M4 5h16v14H4z", "M4 15l5-5 4 4 3-3 4 4")
+    val Motion = stroke("M3 12h3l3-7 4 14 3-7h5")
+    val Device = stroke("M7 3h10v18H7z", "M11 18h2")
+    val Info = stroke("M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 11v6", "M12 7.5v.5")
+    val Licence = stroke("M6 3h9l3 3v15H6z", "M9 9h6", "M9 13h6", "M9 17h4")
+    val Copy = stroke("M8 8h11v13H8z", "M5 16V3h11")
 }
 
 /** The theme's accent: the top of its ramp. */
@@ -141,8 +148,6 @@ val LocalChoiceGroup = staticCompositionLocalOf { false }
 /** Inside the [ControlBar]: plain chips drop their box too, so the bar is one surface, not boxes in a box. */
 val LocalInBar = staticCompositionLocalOf { false }
 
-/** Where each panel heading sits in its scrolling list, by title: the settings tabs jump there. */
-val LocalAnchors = staticCompositionLocalOf<MutableMap<String, Int>?> { null }
 
 /** Several choices as one control: a single rounded box, the picked one filled, the rest quiet. */
 @Composable
@@ -273,20 +278,6 @@ fun BarDivider(palette: Palette) {
     Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(Color(palette.fg).copy(alpha = 0.14f)))
 }
 
-/** A group heading in a panel: small, spaced, quiet. */
-@Composable
-fun PanelHeading(title: String, palette: Palette, count: Int? = null) {
-    val fg = Color(palette.fg)
-    val anchors = LocalAnchors.current
-    Row(Modifier.fillMaxWidth()
-        .then(if (anchors != null) Modifier.onGloballyPositioned { anchors[title] = it.positionInParent().y.toInt() } else Modifier)
-        .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(title.uppercase(), color = fg.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-            letterSpacing = 1.2.sp)
-        if (count != null) Text("  $count", color = fg.copy(alpha = 0.4f), fontSize = 12.sp)
-    }
-}
 
 /** The home screen's "spektr": the theme's own ramp across the letters, from its middle up to its accent, so the word changes with the theme like everything else; and a glow behind it, two blurred copies of the word, breathing in and out every few seconds. */
 /** "spektr" in the song's language, and the font for it (a file in the script fonts, or the system's). */
@@ -330,7 +321,7 @@ fun heroName(): Pair<String, FontFamily> {
 private var heroLatinFamily: FontFamily? = null
 
 /** "spektr" in Orbitron at weight 800 (a variable font, 400 to 900; OFL, bundled with the script fonts). */
-private fun heroLatin(context: android.content.Context): FontFamily = heroLatinFamily ?: run {
+internal fun heroLatin(context: android.content.Context): FontFamily = heroLatinFamily ?: run {
     val face = runCatching {
         android.graphics.Typeface.Builder(context.assets, "fonts/script/Orbitron-Regular.ttf")
             .setFontVariationSettings("'wght' 800").build()

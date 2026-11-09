@@ -89,13 +89,28 @@ except the ones chosen (EngineManager.pruneFaces).
 
 opaque: the bar under it showed through
 
-## SettingsWithTabs
+## SettingsPages
 
-A tab tapped stays lit until the list is scrolled by hand; else the section at the top is lit.
+Since 2026-11-09 (the user picked mockup B): one page at a time, a menu down the left on a panel
+wider than 640 dp, tabs along the top below that. It replaced one long list with tabs that only
+jumped within it: "about" landed on a nearly black page (a spacer the height of the panel). The
+panel is 64% of the screen for settings (Pickers), 42% for the other sheets, and settings draws
+its own header.
 
-Room under the last section for it to come to the top: the tablet and about sections are
-short, and the list stopped at the bottom before "this device" reached the top, so its tab
-seemed to go nowhere (2026-11-08).
+## SettingsPage
+
+key(page) gives each page its own scroll, so a page opens at its top.
+
+## appVersion
+
+Two versions: the spektr release (the Python package's `__version__`) and the Android app's
+own (gradle.properties spektrAndroidVersion, "-debug" on dev builds). "updated" is the install
+time; the APK carries no build date.
+
+## AboutPage
+
+Mockup "About, reworked" (2026-11-09). Licences opens LicenceList: fonts/script/LICENSES-OFL.txt,
+every bundled OFL font's notice and the licence text.
 
 ## ModeGrid
 

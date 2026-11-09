@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: settings, one page at a time.** The panel is wider, with a menu down the left
+(lyrics, picture, motion, device, about) and only that page's settings on the right, each with
+its choices beside it. Before, the tabs only jumped about one long list, and "about" landed on
+an almost empty page. About now shows the release, the Android app's own version (DEBUG on dev
+builds), when it was installed and the device, with what's new, the font licences and a button
+that copies it all. On a phone the menu is a row of tabs.
+
 **Android: word pop fixed.** The hopping word was drawn over the line without hiding the word
 under it, so it showed twice, one copy up and one copy down. The last word of a line never
 popped, the "line" sweep never popped at all, and under "smooth" the word lit whole for a moment
