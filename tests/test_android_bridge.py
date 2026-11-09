@@ -747,3 +747,14 @@ def test_lyric_sweep_setting(engine):
     assert engine.set_lyric_sweep("word") == "word"
     assert engine.set_lyric_sweep("nonsense") == "word"
     assert engine.set_lyric_sweep("smooth") == "smooth"
+
+
+def test_swatches_follow_true_black(engine):
+    plain = {row[0]: row for row in engine.theme_swatches()}
+    engine.set_oled(True)
+    dark = {row[0]: row for row in engine.theme_swatches()}
+    engine.set_oled(False)
+    assert dark["ruby"][1] == "#000000"
+    assert dark["ruby"][3] != plain["ruby"][3]          # the dark end, blackened
+    assert dark["ruby"][-1] == plain["ruby"][-1]        # the bright end, as it was
+    assert dark["rainbow"][3:] == plain["rainbow"][3:]  # a loop of hues is never blackened

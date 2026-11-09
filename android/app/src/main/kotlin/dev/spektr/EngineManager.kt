@@ -681,6 +681,8 @@ object EngineManager {
         scope.launch {
             e.setOled(on)?.let { palette = it; rememberIntro(it) }
             prefs?.edit()?.putBoolean(KEY_OLED, on)?.apply()
+            // The picker's swatches follow true black: read again if they were read already.
+            if (swatches.isNotEmpty()) runCatching { e.swatches() }.onSuccess { swatches = it }
         }
     }
 

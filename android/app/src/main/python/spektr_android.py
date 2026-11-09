@@ -771,6 +771,8 @@ class Engine:
 
     def set_oled(self, on: bool) -> list[str]:
         """Toggle true black and return the colours that follow from it."""
+        if bool(on) != self._oled:
+            self._swatches = None
         self._oled = bool(on)
         return self.colours()
 
@@ -1152,18 +1154,25 @@ class Engine:
         return True
 
     def theme_swatches(self, n: int = 6) -> list[list[str]]:
-        """``[name, bg, fg, *n ramp colours]`` per theme, for painting the picker."""
+        """``[name, bg, fg, *n ramp colours]`` per theme, for painting the picker. With true black
+        on, as the screen will show them: the ramp's dark end blackened and the background black
+        (until 2026-11-09 the picker showed every theme as if true black were off)."""
         if self._swatches is None:
             rows = []
             themes = self._themes()
             for name in sorted(themes):
                 spec = themes[name]
-                hexes = Palette(spec).hexes
+                hexes = list(Palette(spec).hexes)
+                bg, fg = spec.bg, spec.fg
+                if self._oled:
+                    bg, fg = "#000000", _oled_fg(spec)
+                    if not _animated(spec):
+                        hexes = _blacken(hexes)
                 step = max(1, len(hexes) // n)
                 picked = list(hexes[::step][:n])
                 while len(picked) < n:
                     picked.append(hexes[-1])
-                rows.append([name, spec.bg, spec.fg, *picked])
+                rows.append([name, bg, fg, *picked])
             self._swatches = rows
         return self._swatches
 

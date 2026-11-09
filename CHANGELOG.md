@@ -11,14 +11,19 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: the theme picker shows true black.** With true black on, each theme's swatch now shows
+its colours as the screen will: the dark end blackened, the background black. It showed them as
+if true black were off.
+
 **Five new one-colour themes.** forest, ultramarine, ultraviolet, fuchsia and cerulean, each a
 single hue from dark to bright, like ruby. Of some 500 tried across the colour wheel these are the
 only ones that look like no theme already there, nor each other, with true black on or off.
 
 **Android: the home name glows like a lava lamp, and with the music.** "spektr" is set in
-Orbitron (weight 800). The letters are lit from inside: the theme's brightest colour burns in the
-middle of each stroke against a deeper body, like a neon tube, soft blobs of the theme's colours
-drift through them, and a tight bloom adds light without a halo round the word. With music playing the bloom follows the loudness, brighter and wider,
+Orbitron (weight 800), lit like a neon tube: a thin white-hot line runs down the middle of every
+stroke (the letters cut small), the body is the theme's brightest colours, and a tight bloom adds
+light round the strokes, never a halo round the word. In a theme of several colours, soft blobs of
+them drift through the letters; a one-colour theme (ruby) has none, they never showed there. With music playing the bloom follows the loudness, brighter and wider,
 flares on each hit, and the lava runs faster; quiet, it breathes. Home has no capture running, so
 it listens to the phone's sound output through Android's Visualizer, under the record-audio
 permission the capture already has; only a loudness number is kept, and only while home shows.
