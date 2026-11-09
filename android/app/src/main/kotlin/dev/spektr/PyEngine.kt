@@ -6,17 +6,9 @@ import android.util.Log
 import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 
-/**
- * The colours of one theme, as Android ints.
- *
- * A value class rather than fields on [PyEngine] so that switching theme is a
- * single assignment of a whole consistent set. The renderer reads the ramp and
- * the background on the same frame, and handing it a new ramp against an old
- * background — even for one frame — is a visible flash.
- */
+/** The colours of one theme, as Android ints. */
 data class Palette(val ramp: IntArray, val bg: Int, val fg: Int) {
-    // IntArray gives identity equals/hashCode, which would make every
-    // recomposition see a "new" palette. Compare by content.
+    // IntArray gives identity equals/hashCode, which would make every recomposition see a "new" palette.
     override fun equals(other: Any?): Boolean =
         this === other || (other is Palette && ramp.contentEquals(other.ramp) && bg == other.bg && fg == other.fg)
 
@@ -31,29 +23,13 @@ data class ThemeSwatch(val name: String, val bg: Int, val fg: Int, val colors: I
     override fun hashCode(): Int = 31 * name.hashCode() + colors.contentHashCode()
 }
 
-/**
- * The Kotlin side of the one boundary that matters in this port: a Chaquopy
- * `spektr_android.Engine` plus everything Kotlin reads out of Python.
- *
- * Every call here must run on the single Python thread owned by
- * [EngineManager]; Chaquopy's API is not thread-safe and push, render and a
- * theme switch must serialise against each other.
- *
- * The ramp colours come from Python, not from a hardcoded table: `Palette.hexes`
- * is what the desktop's renderers consume, so the APK draws the same colours
- * by construction.
- */
+/** The Kotlin side of the one boundary that matters in this port: a Chaquopy `spektr_android.Engine` plus everything Kotlin reads out of Python. */
 class PyEngine private constructor(
     private val engine: PyObject,
     /** Every mode the picker may offer. Hidden octant variants are not among them. */
     val modes: List<String>,
     val themes: List<String>,
-    /**
-     * Which of [modes] are scenes rather than modes — the entries Python
-     * answers with parameters instead of a picture, for the GLES view. Read
-     * from the engine rather than listed here, so adding a scene is one edit
-     * on the Python side and not two that can disagree.
-     */
+    /** Which of [modes] are scenes rather than modes — the entries Python answers with parameters instead of a picture, for the GLES view. */
     val scenes: Set<String>,
     /** The family each mode belongs to, for the picker's sections. */
     val groups: Map<String, String>,
@@ -63,24 +39,13 @@ class PyEngine private constructor(
         engine.callAttr("push", pcm)
     }
 
-    /**
-     * One frame of [mode] at this grid size.
-     *
-     * The mode is a per-call argument rather than engine state because that is
-     * how the Python side already works — and because it means switching mode
-     * is not a state change that can fail or race a render. Python drops the
-     * mode's scratch when the name changes, so no mode ever inherits another's
-     * arrays.
-     */
+    /** One frame of [mode] at this grid size. */
     fun render(mode: String, w: Int, h: Int): FrameBuf? {
         val buf = engine.callAttr("render", mode, w, h)
         return FrameBuf.parse(buf.toJava(ByteArray::class.java))
     }
 
-    /**
-     * Every theme's colours, for painting the picker. Costs about 70 ms —
-     * every ramp gets interpolated — so it is fetched once, off a frame.
-     */
+    /** Every theme's colours, for painting the picker. */
     fun swatches(): List<ThemeSwatch> =
         engine.callAttr("theme_swatches").asList().map { row ->
             val cells = row.asList().map { it.toString() }
@@ -92,10 +57,7 @@ class PyEngine private constructor(
             )
         }
 
-    /**
-     * `[fps, dt ms, energy, onsets/s, peak band, peak sample]` since the last
-     * call. Debug builds only — see [EngineManager.startRendering].
-     */
+    /** `[fps, dt ms, energy, onsets/s, peak band, peak sample]` since the last call. */
     fun stats(): DoubleArray {
         val row = engine.callAttr("stats").asList()
         return DoubleArray(row.size) { row[it].toDouble() }
@@ -189,19 +151,11 @@ class PyEngine private constructor(
     fun setSensitivity(value: Float): Float =
         engine.callAttr("set_sensitivity", value).toDouble().toFloat()
 
-    /**
-     * How many bars the meter modes draw; 0 fits the grid. Python clamps and
-     * returns what it took, so the picker can show that instead of the ask.
-     */
+    /** How many bars the meter modes draw; 0 fits the grid. */
     fun setBands(count: Int): Int =
         engine.callAttr("set_bands", count).toInt()
 
-    /**
-     * The motion profile — desktop's settings-panel `motion` row. Python
-     * validates against its own table and returns what it took, so an APK
-     * naming a profile a newer engine dropped cannot wedge anything: the
-     * old profile simply stays.
-     */
+    /** The motion profile — desktop's settings-panel `motion` row. */
     fun setMotion(name: String): String =
         engine.callAttr("set_motion", name).toString()
 
@@ -268,8 +222,7 @@ class PyEngine private constructor(
     fun fontPreview(key: String, text: String): String =
         engine.callAttr("font_preview", key, text).toString()
 
-    /** The last frame's words for [LyricStage], encoded (spektr_android.Engine.lyric_stage); the
-     *  lines only when their id is not [known]. "" when the grid has the words. */
+    /** The last frame's words for [LyricStage], encoded (spektr_android.Engine.lyric_stage); the lines only when their id is not [known]. */
     fun lyricStage(known: String): String =
         engine.callAttr("lyric_stage", known).toString()
 
@@ -292,14 +245,6 @@ class PyEngine private constructor(
             val py = Python.getInstance()
             val engine = py.getModule("spektr_android").callAttr("Engine")
 
-            // Lists, and always via callAttr.
-            //
-            // Chaquopy's `PyObject.get` is *attribute* access, so the previous
-            // version's `BUILTIN.get("gruvbox")` asked a dict for an attribute
-            // named gruvbox, got null, and the `!!` after it threw a
-            // NullPointerException before the first frame. `callAttr` is
-            // unambiguous — always a method call — so the whole class of
-            // mistake is gone rather than fixed once.
             val modes = engine.callAttr("mode_names").asList().map { it.toString() }
             val themes = engine.callAttr("theme_names").asList().map { it.toString() }
             val scenes = engine.callAttr("scene_names").asList().map { it.toString() }.toSet()

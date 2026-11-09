@@ -25,19 +25,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Foreground service doing AudioPlaybackCapture and feeding EngineManager.
- *
- * Flow per the design: MediaProjection consent happens in MainActivity; the
- * result token travels here as extras; on start we enter the foreground FIRST
- * (Android 14 requires a running mediaProjection FGS before
- * getMediaProjection), then build the capture AudioRecord and read float PCM
- * into the engine's ring buffer until the projection dies or Stop is pressed.
- *
- * A blocked source is not an error here: the app captures whatever the
- * system gives it, and silence reaches the engine like any other audio.
- * Naming the blocking app is v3 (notification-listener grant).
- */
+/** Foreground service doing AudioPlaybackCapture and feeding EngineManager. */
 class CaptureService : Service() {
 
     private val running = AtomicBoolean(false)
@@ -89,9 +77,6 @@ class CaptureService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         val openPi = PendingIntent.getActivity(
-            // Back to the running app, never a second copy of it on top: two MainActivity copies
-            // fought over the one real-text view hook and the one on screen stopped drawing words
-            // (2026-11-08). The manifest's singleTask says the same; this says it at the source.
             this, 0, Intent(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE
@@ -190,9 +175,6 @@ class CaptureService : Service() {
         }
         projection = null
         CaptureController.state = CaptureController.State.Idle
-        // Not an unconditional stop: if the app is still on screen it goes on
-        // previewing the mode, and only a backgrounded app with no capture
-        // has nothing left to draw for.
         EngineManager.syncRendering()
         Log.i(TAG, "capture stopped")
         super.onDestroy()

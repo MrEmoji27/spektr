@@ -78,3 +78,97 @@ the onset detector, and resets it on the gate's silence. Every frame carries a c
 is 5.3 ms at 48 kHz but 2.7 ms at 96, where precision fell to 0.61 (0.72 at 48). Now, on acid-7:
 22.05 kHz R 0.99 P 0.77, 44.1 R 0.99 P 0.75, 48 R 0.99 P 0.72 (unchanged), 96 R 0.99 P 0.71.
 Silence: no hits in a 3 s gap, normal at once after it.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### (module)
+
+Hits: every attack in the sound, in five bands, and every change in what it sounds like.
+
+The user (2026-11-07): "a new beat detection that will recognize every beat and change in audio",
+because on acid, with so much in it, the onset detector heard little and the modes did not react.
+
+Why the onset detector (``OnsetDetector``) misses them, and what this does instead:
+
+- It reads the display bands, made from 8192- and 4096-sample windows: 170 and 85 ms at 48 kHz.
+A sixteenth at 128 BPM is 117 ms. A note's rise is smeared over most of its own length before
+the detector sees it. Here: a window of about 21 ms (1024 samples at 48 kHz) of its own.
+- It is one stream with one threshold, a share of the loudest recent rise. A 303 note rises little
+next to a kick, so it never crosses. Here: five bands, each with its own threshold from its own
+recent past, so a note is judged against notes, a hat against hats.
+- A slide or a filter sweep makes nothing louder, so no onset. Here the rise is taken against a
+frame two hops back, spread over the neighbouring mel bands (SuperFlux, Böck & Widmer 2013):
+a new pitch is a rise in a new band. A sweep is a change of tone; ``tone`` and ``motion`` carry
+it, and a big change of the whole sound (a drop, a breakdown) is a ``change``.
+
+Everything is numpy, a few hundred microseconds a hop at most. ``Hits.reading`` is what a frame
+carries; ``tools/acid_bench.py`` scores it on synthetic acid where every hit is known.
+
+kick, sub
+
+bassline, the 303's body
+
+the 303's resonance, claps, stabs, voice
+
+snare crack, squelch
+
+hats, cymbals
+
+### HISTORY_S
+
+...against the loudest of each mel band and its two neighbours (SuperFlux): a pitch moving by
+one band is not a rise, a new note is.
+
+### HitReading
+
+hits so far, any band
+
+the last hit, 0..1
+
+which bands the last hit was in
+
+big changes of the whole sound so far
+
+the last change's size, 0..1
+
+brightness, 0 dark .. 1 bright (spectral centroid, mel scale)
+
+how fast the tone moves, 0..1 (a filter sweep)
+
+hits a second, recent
+
+### _mel_bank
+
+narrower than a bin: take the nearest
+
+### Hits.__init__
+
+Each band's mean over its mel bands, as one small matrix product.
+
+odd: the median is one element
+
+In seconds, not hops: a hop is 5.3 ms at 48 kHz but 2.7 at 96, where a two-hop lag and
+a one-hop peak window found a third more wiggles (precision 0.72 -> 0.61 on the bench).
+
+the last lag+1 log-mel frames
+
+flux, oldest first
+
+### Hits.reset
+
+after silence, the arrangement is learned again
+
+### Hits.feed
+
+SuperFlux: the rise over the loudest of each mel band and its neighbours, a lag back.
+
+### Hits._tone_and_change
+
+A change is the arrangement moving: a band gets louder or quieter, or starts or stops
+hitting. Each band's level (in 10 dB) and hit rate (in 8 a second), over the last half
+second against the last four. The whole spectrum's shape barely moved when the kick
+dropped out: a cosine of log spectra stayed near 0.02 through every change on the bench.
+
+Until there are CHANGE_SLOW_S of sound, the slow side is the mean of all of it, so the
+first seconds are not one long change from the first frame.
+

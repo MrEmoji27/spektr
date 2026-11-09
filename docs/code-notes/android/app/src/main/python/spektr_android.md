@@ -610,3 +610,273 @@ dark end, and blackening its bottom quarter put a black band in the loop.
   check, `_gpu_dots_fn()` imports `spektr_audio.modes.scenes` on the first Crosscurrent frame.
 - `Engine.set_native_letters("off")` calls `romantonative.release_lexicons()`: with convert off no
   word list stays in memory.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### (module)
+
+The analyser steps every 512 samples here, not 256: 94 times a second instead of 187, still above
+the frame rate. On this tablet one step costs about 4 ms of Python, so 256 spent 84% of a core on
+analysis and starved the drawing. Every time constant follows hop_seconds(), and on ten
+hand-tapped songs the beat F-score is the same (0.732 against 0.734). The analyser module binds
+HOP and ANALYSES_PER_SEC when it loads, so both are set on it as well as on rates.
+
+Two Python threads share one core's worth of GIL: the analyser and the render. With the default
+5 ms switch interval the render waited up to 5 ms for every handover, which showed as frame
+spikes of 50-80 ms under load. 1 ms costs a little switching and takes the spikes out.
+
+the terminal's own text, no art letters; then Geist (2026-11-05), real typefaces in braille dots
+
+plain terminal faces (2026-11-05): the console's own Terminus first
+
+### _tune_for_android
+
+The hop and the GIL interval above. Called when an Engine is built, not at import, so that
+importing this module (the tests do) leaves the desktop's analyser as it was.
+
+### _big_cores
+
+The cores with the highest top clock, read once from sysfs; empty if the chip is uniform.
+
+On the tablet (MT8797: four A55 at 2.0 GHz, four A78 at 2.6) nice -8 alone still let the
+scheduler move Python onto an A55 for seconds at a time, and every cost doubled while it sat
+there. ``SPEKTR_PIN=0`` turns the pinning off.
+
+### _uclamp
+
+Ask the kernel to clock this thread's core as if it were at least ``floor``/1024 busy.
+
+schedutil picks the clock from how busy the core looks, and a paced frame loop never looks
+busy: a frame that fits its slot leaves the core idle for the rest. So the big cores sat at
+700 MHz of 2.6 GHz, every frame took four times as long, pacing stepped the rate down, which
+made the core look idler still. sched_setattr with UTIL_CLAMP_MIN is the floor ADPF hint
+sessions set on phones that have them; this tablet has none. Linux arm64 only; anything
+else, or a refusal, leaves the thread as it was.
+
+KEEP_POLICY | KEEP_PARAMS | UTIL_CLAMP_MIN: change the floor and nothing else.
+
+ctypes missing, odd libc: speed only
+
+### _oled_fg
+
+The chrome's text on a true-black background. A light theme's text is near black (the user,
+2026-11-07: "with modus-operandi all the UI text goes black"), so it takes the theme's own pale
+background instead, or a pale tint of its hot colour.
+
+### _Words
+
+The song the tablet is playing and its words: the desktop app's lyrics plumbing, without Textual.
+
+Kotlin reads the media session and calls :meth:`set_track`; the lookup runs on a thread of its
+own, so a slow server never costs a frame; :meth:`view` is what a lyric mode draws, built
+exactly as the desktop's ``_lyrics_words``.
+
+### _Words.__init__
+
+The media session gives the player's own position, exact to the millisecond: no need to
+let the clock wander 0.4 s (lyrics.JITTER_S, for the desktop's coarser sources).
+
+### _Words.hindi_letters
+
+the old name, kept working
+
+### _Words._convert_native
+
+Romanised words in their own script, when the setting asks for it.
+
+Only in the native script, only when the words found are in
+Latin letters and their language is guessed, and never when a
+line is already in its own script. Line times and word times
+are kept: only the text changes.
+
+Arabic and Sinhala are native text too, but indic only knows
+the Indian scripts: any line with a non-Latin letter stays.
+
+### _convert_hindi
+
+The old name, kept working for callers that still use it.
+
+### set_hindi_letters
+
+The old name, kept working for callers that still use it.
+
+The old name, kept working for callers that still use it.
+
+### _Words.view
+
+The words wait ``delay`` behind the player: what it reports is what it decoded, and a
+Bluetooth headset plays that a fifth of a second later.
+
+### Engine.__init__
+
+the last real audio block; _feed_silence moves _last_push
+
+stop morph: (start, seconds)
+
+home entrance: (start, seconds)
+
+Every hit into the bars and the modes' effects, as on the desktop (spektr_audio/react.py).
+
+### Engine._repin
+
+Boost and pin the render thread (this one) and the analyser again, once a second.
+
+Android moves an app between cpusets when it goes to the background and back (the capture
+consent dialog does it), and a cpuset move overwrites every thread's affinity with the
+set's cores. Seen live: after the dialog both threads were back on 0-7, and an analysis
+hop cost 6 ms instead of 1.6.
+
+### Engine.stats
+
+analyser ms per second of wall time
+
+the mode's own share of a render
+
+### Engine.push
+
+The glide stop: the music turned down evenly in decibels, so the picture sinks the
+way it does when a song fades out, to silence at the end.
+
+### Engine.doctor
+
+The doctor's rows, as [area, name, value, status, advice] strings.
+
+The engine half of ``spektr --doctor`` (``checkup.engine_checks``: speed at this grid,
+analysis cost, fonts) and what only this side knows: the cores Python runs on, the
+clock floor, and whether real audio is arriving. The app adds the device's own rows.
+Takes about two seconds; the picture stutters while the modes are timed.
+
+On fast cores is what matters, not on every one: Android keeps some out of an app's
+cpuset (seen: 4, 5, 7 of 4-7).
+
+### Engine.colours
+
+An animated theme (rainbow) is a loop of hues with no dark end: blackening its bottom
+quarter put a black band in the loop that every colour then rolled through.
+
+### Engine.set_lyric_script
+
+"original" (the Indian scripts in Latin letters, as on the desktop) or "native" (their own
+letters, shaped by the app over the grid: ``overlay``).
+
+### Engine.set_native_letters
+
+"off" (romanised words stay in Latin letters) or "convert" (they are written in
+their own script, in the native script only: ``_Words._convert_native``).
+
+Migrate the old stored value: an engine made before the rename
+still carries ``_hindi_letters``.
+
+No convert, no word lists: the guessed language's list
+from the last song goes too, and the next song on the
+convert setting loads only what it needs again.
+
+### Engine.wind_down
+
+Stop, the glide way: from now the music the analyser hears is turned down to silence over
+``seconds``, evenly in decibels, so the mode settles as if the song faded out. The app dims
+the picture to the home screen's level meanwhile; at the end the picture is home's.
+
+### Engine.stop_morph
+
+Stop, the morph way: from now the picture dissolves into nothing over ``seconds``, the
+mode running and hearing the music all the while, in its family's morph entrance played
+out. It stays empty after, until ``home_entrance``.
+
+### Engine._transit
+
+255: no background (GridRenderer)
+
+### Engine.set_lyric_text
+
+"real" (Lyrics and Lyric Line drawn by the app as real text: ``lyric_stage``) or "grid"
+(the engine draws them in the grid, as on the desktop).
+
+### Engine.set_lyric_sweep
+
+How the sweep lights a line: "smooth" (letter by letter), "word" (a word whole as soon as it
+is reached) or "line" (the whole line at once). The app snaps its real text the same way.
+
+### Engine._rainbow_shift
+
+How far round its loop an animated theme has turned, in ramp steps: one turn every
+RAINBOW_SECONDS_PER_CYCLE, as on the desktop (ui/widget.py).
+
+### Engine.lyric_stage
+
+The last frame's words for the app to draw as real text, or "" when the grid has them.
+
+Fields between : "s3", kind (list, line, tty), id, message, track, index, progress,
+synced, exact, playing (1, 0, -1 unknown), position, duration, lead, align, gain, levels
+(ramp indices for 0..1, comma separated), kick (0..1), repeats (per line, comma separated),
+readings (Latin under each line, between
+, "" when the second line is off), band (TTY:
+top and bottom of the words' band as fractions of the height, comma separated; else ""),
+then the lines between
+. Repeats, readings and lines go only when ``id`` differs from ``known``
+(the app's copy); else each of those fields is "=". The id carries the second-line setting,
+so turning it on sends the readings.
+
+### Engine.overlay
+
+The last frame's lines of native text, for the app to shape and draw over the grid.
+
+One line per record (``
+`` between), fields ```` between: row, col, cells, low colour,
+high colour, sung clusters, align (l, c, r), text. Empty when the frame had none.
+
+An item may carry a ninth number, its height in rows (Bootleg's native line: one big block).
+
+### Engine.lyric_fonts
+
+The fonts that draw every test line big in ``mode`` at ``w`` x ``h``; all of them with no size.
+
+A font too wide for a line drops that line to small plain type, mid-song, which reads as the
+font being broken. So the picker offers only the ones that fit this screen.
+
+### Engine.font_preview
+
+``text`` in the grid font ``key`` as the grid draws it, rows between newlines, for the
+font picker's tiles; "" when the font cannot draw it. "plain" is the text itself.
+
+### Engine.song_language
+
+The playing song's language by its letters ("ja", "hi", "ml", "ru"...), "" for Latin:
+the words found, else the title (``lyrictext.language``). For the home screen's name.
+
+### theme_spec
+
+-- the theme editor (Android's ThemeEditor.kt) --------------------------------------------
+
+### Engine.look_alike
+
+The theme these colours look like on screen, or "": compared over the ramp's visible part,
+with true black applied when it is on (it hides the dark end, so more themes meet there).
+
+### Engine.theme_swatches
+
+``[name, bg, fg, *n ramp colours]`` per theme, for painting the picker. With true black
+on, as the screen will show them: the ramp's dark end blackened and the background black
+(until 2026-11-09 the picker showed every theme as if true black were off).
+
+### Engine.render
+
+The same smoothing as the desktop widget's _tick, glide's punch on an accent included.
+
+Modes hear accents and big hits, as on the desktop; the GLES scenes keep the raw onsets.
+
+The accents alone for the beat-only families (react.py), counted apart so a switch
+between a JP mode and any other never hands over a burst.
+
+### Engine.set_listening
+
+Whether capture is on. Off, the lyric modes say so instead of showing the player's words:
+with nothing captured, the home screen's preview sang along to a song spektr was not hearing.
+The words are still looked up, so they are there the moment capture starts.
+
+### _rainbow
+
+An animated theme on Android as on the desktop (``widget._animate_ramp``): the loop turned by
+``shift`` steps and one full turn spread across the width, on drawn cells only. Until
+2026-11-08 Android did neither, and rainbow was a still stripe of hues by height.
+

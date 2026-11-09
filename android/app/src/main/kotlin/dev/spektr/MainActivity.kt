@@ -21,13 +21,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 
-/**
- * Consent -> capture -> grid.
- *
- * The activity owns only the permission dance and the projection consent;
- * mode and theme live in [EngineManager] and are picked from the screen, so
- * nothing about a switch comes back through here.
- */
+/** Consent -> capture -> grid. */
 class MainActivity : ComponentActivity() {
 
     private val consentLauncher = registerForActivityResult(
@@ -41,8 +35,6 @@ class MainActivity : ComponentActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { _ ->
-        // The foreground service runs regardless; the grant only controls
-        // whether its notification is visible. Consent opens either way.
         launchConsent()
     }
 
@@ -51,7 +43,6 @@ class MainActivity : ComponentActivity() {
         CrashReports.install(applicationContext)
         EngineManager.start(applicationContext)
         NowPlaying.refresh(applicationContext)
-        // Draw under the status and gesture bars; [applyFullScreen] hides them.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             LaunchedEffect(Unit) {
@@ -64,8 +55,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // The home screen previews the selected mode, so frames are wanted
-    // whenever this window is up — and only then, unless capture is running.
+    // The home screen previews the selected mode, so frames are wanted whenever this window is up — and only then, unless capture is running.
     override fun onResume() {
         HeroPulse.resume(true)
         super.onResume()
@@ -74,10 +64,7 @@ class MainActivity : ComponentActivity() {
         EngineManager.setUiVisible(true)
     }
 
-    /**
-     * Hides the status bar and the gesture bar, or brings them back. Hidden, a swipe from the
-     * edge shows them for a moment and they go again on their own.
-     */
+    /** Hides the status bar and the gesture bar, or brings them back. */
     private fun applyFullScreen(on: Boolean) {
         val c = WindowCompat.getInsetsController(window, window.decorView)
         if (on) {
@@ -100,10 +87,7 @@ class MainActivity : ComponentActivity() {
         debugPick(intent)
     }
 
-    /**
-     * Debug builds only: `adb shell am start -n dev.spektr.debug/dev.spektr.MainActivity --es mode Chladni
-     * --ei fps 120` picks a mode or a rate without touching the screen, so it can be measured from a desk.
-     */
+    /** Debug builds only: `adb shell am start -n dev.spektr.debug/dev.spektr.MainActivity --es mode Chladni --ei fps 120` picks a mode or a rate without touching the screen, so it can be measured from a desk. */
     private fun debugPick(intent: android.content.Intent?) {
         val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (!debuggable || intent == null) return
@@ -114,7 +98,6 @@ class MainActivity : ComponentActivity() {
         val profile = intent.getIntExtra("profile", 0)
         val title = intent.getStringExtra("title")
         val artist = intent.getStringExtra("artist").orEmpty()
-        // On a cold start the engine is still loading; the pick waits for it.
         lifecycleScope.launch {
             while (EngineManager.engine == null) kotlinx.coroutines.delay(100)
             mode?.let { EngineManager.selectMode(it) }
@@ -136,22 +119,10 @@ class MainActivity : ComponentActivity() {
     private val audioPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        // Not optional, unlike the notification one: denied, AudioRecord
-        // cannot be built at all, so opening the consent dialog would ask for
-        // a screen we are never going to read.
         if (granted) askNotificationsThenConsent() else EngineManager.reportNoAudioPermission()
     }
 
-    /**
-     * RECORD_AUDIO first, then notifications, then the projection consent.
-     *
-     * The audio permission is easy to leave out — the projection token is what
-     * everyone associates with capture, and it genuinely is all you need to
-     * capture the *screen*. Audio is different: an AudioRecord built from an
-     * AudioPlaybackCaptureConfiguration is still an audio record, and the
-     * platform refuses it without RECORD_AUDIO. Leave it out and the app
-     * starts, draws, and shows a picture of silence with nothing to say why.
-     */
+    /** RECORD_AUDIO first, then notifications, then the projection consent. */
     private fun onStartCaptureClicked() {
         // Start while a stop is still leaving: the service never ended, so call the stop off.
         if (CaptureController.state == CaptureController.State.Stopping) {
@@ -192,12 +163,7 @@ class MainActivity : ComponentActivity() {
         ContextCompat.startForegroundService(this, intent)
     }
 
-    /**
-     * The grace stop: the first tap lets the picture leave the way the "stop" setting says (morph
-     * or fade, [CaptureController.beginStop]) before the service ends; a second tap ends it now.
-     * A mode the engine cannot morph (a GPU scene, real-text lyrics) fades instead, at the fade's
-     * own pace.
-     */
+    /** The grace stop: the first tap lets the picture leave the way the "stop" setting says (morph or fade, [CaptureController.beginStop]) before the service ends; a second tap ends it now. */
     private fun stopCapture() {
         if (CaptureController.state == CaptureController.State.Capturing) {
             val kind = when {

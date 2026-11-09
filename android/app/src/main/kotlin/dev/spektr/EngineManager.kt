@@ -20,20 +20,7 @@ import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 
-/**
- * App-scoped owner of the Python engine and the frame pipeline.
- *
- * One thread ("spektr-py") carries every Python call: construction, pushes
- * from the capture thread, the theme switch and one render per frame tick.
- * That serialises the engine's only shared mutable state (its ring buffer,
- * palette and mode scratch) without locks, and it keeps the JNI crossing off
- * the main thread.
- *
- * The render loop is paced at ~30 fps — the design's target rate, half the
- * desktop's, because every frame costs a JNI crossing and the panel is
- * watched from across a room. Frames are produced even while the user has not
- * consented yet, so the first post-consent picture is not a blank grid.
- */
+/** App-scoped owner of the Python engine and the frame pipeline. */
 object EngineManager {
 
     /** What a fresh install starts on. Kaleidoscope is a half-block mode, so it exercises the background plane on day one. */
@@ -62,19 +49,13 @@ object EngineManager {
     val GLOW_CHOICES = listOf("off", "soft", "strong")
     private const val DEFAULT_GLOW = "soft"
 
-    /**
-     * Modes that look right smooth out of the box: the ones that compute a continuous field
-     * (a plate, a plasma, a dither) where more resolution is only a finer picture. Modes that
-     * lay out digits, meters or text for the grid (VFD, Bars, Readout) stay as cells. The
-     * user can flip any mode either way; the choice is kept per mode.
-     */
+    /** Modes that look right smooth out of the box: the ones that compute a continuous field (a plate, a plasma, a dither) where more resolution is only a finer picture. */
     val DEFAULT_SMOOTH = setOf(
         "Chladni", "Chladni Flow", "Chladni Extreme", "Plasma", "Kaleidoscope",
         "Dither", "Dither Storm", "Dither Storm Extreme", "Valentine", "Locket",
         "Locket Beat", "Maelstrom", "Swell",
     )
-    // "rows2", not "rows": auto came in as the new default (2026-11-08), so a row count saved
-    // before it is not carried over; a count picked since is.
+    // "rows2", not "rows": auto came in as the new default (2026-11-08), so a row count saved before it is not carried over; a count picked since is.
     private const val KEY_ROWS = "rows2"
     private const val KEY_LYRIC_SCRIPT = "lyric_script"
     private const val KEY_NATIVE_LETTERS = "native_letters"
@@ -106,24 +87,10 @@ object EngineManager {
     var lastFrame: FrameBuf? by mutableStateOf(null)
         private set
 
-    /**
-     * Set by the GPU grid view: takes a frame straight from the render thread, true if it took it.
-     *
-     * Through [lastFrame] every frame was a Compose state write, a recomposition on the UI thread
-     * and only then a requestRender: 37% of a core spent on bookkeeping. On a tablet capping its
-     * power budget that came out of the Python threads' clock. [lastFrame] still changes when the
-     * kind of frame does (grid or scene), which is what picks the view.
-     */
+    /** Set by the GPU grid view: takes a frame straight from the render thread, true if it took it. */
     @Volatile var frameSink: ((FrameBuf) -> Boolean)? = null
 
-    /**
-     * Set by the GPU grid view: runs a job on its GL thread, false if it cannot.
-     *
-     * MediaTek's FPSGO sets the CPU clock from the work of the thread that hands frames to the
-     * screen. With Python rendering on its own thread the GL thread did a quarter millisecond a
-     * frame, so FPSGO held the big cores at 700 MHz of 2.6 GHz and Python ran four times slow.
-     * Rendering on the GL thread puts the real work where FPSGO looks.
-     */
+    /** Set by the GPU grid view: runs a job on its GL thread, false if it cannot. */
     @Volatile var glRunner: ((Runnable) -> Boolean)? = null
 
     /** Modes the GPU grid view draws from numbers; the bridge's GPU_DOT_NAMES. */
@@ -185,14 +152,7 @@ object EngineManager {
         lastFrame = f
     }
 
-    /**
-     * The selected mode. Read by the render loop every tick and by the chrome,
-     * so it is Compose state rather than a plain field.
-     *
-     * Switching is a pure assignment: Python takes the mode name per render
-     * call and drops the previous mode's scratch itself. Nothing has to be
-     * torn down, so a switch cannot half-apply and cannot race a frame.
-     */
+    /** The selected mode. */
     var mode by mutableStateOf(DEFAULT_MODE)
         private set
 
@@ -203,11 +163,7 @@ object EngineManager {
     var palette: Palette? by mutableStateOf(null)
         private set
 
-    /**
-     * True black. An OLED pixel showing #000000 is off, so this is the
-     * difference between a dark theme and a dark *screen* — and on this panel
-     * it is most of the picture.
-     */
+    /** True black. */
     var oled by mutableStateOf(false)
         private set
 
@@ -215,37 +171,17 @@ object EngineManager {
     var sensitivity by mutableStateOf(1.0f)
         private set
 
-    /**
-     * How many spectrum bars the meter modes draw - desktop's band-count
-     * setting, with 0 meaning "fit the grid". The engine re-resolves its
-     * springs and drops mode scratch on a change, so applying one is a single
-     * frame of new geometry and nothing else.
-     */
+    /** How many spectrum bars the meter modes draw - desktop's band-count setting, with 0 meaning "fit the grid". */
     val BAND_CHOICES = listOf(0, 12, 16, 24, 32, 48, 64)
     var bands by mutableStateOf(DEFAULT_BANDS)
         private set
 
-    /**
-     * The motion profile — desktop's `motion` row.
-     *
-     * The names are Python's (`spektr_audio.motion.PROFILES`); this list only
-     * decides what the settings screen offers, and Python re-validates
-     * whatever it is handed, so a name that drifts out of sync degrades to
-     * "the engine kept the old one" rather than a crash.
-     */
+    /** The motion profile — desktop's `motion` row. */
     val MOTION_CHOICES = listOf("snappy", "glide")
     var motion by mutableStateOf(DEFAULT_MOTION)
         private set
 
-    /**
-     * Draw the picture rather than the glyphs.
-     *
-     * A cell is not a pixel: Chladni computes a smooth nodal field and then
-     * picks one half-block to stand for each cell, which on this screen means
-     * a 118x34 mosaic of a thing that had far more detail in it. With this on
-     * the mode is run at a higher grid and the field it computed is sent
-     * whole, to be blitted and filtered — smooth curves instead of stairs.
-     */
+    /** Draw the picture rather than the glyphs. */
     /** Per mode: which modes draw their field as pixels rather than as glyphs. */
     var smoothModes: Set<String> by mutableStateOf(DEFAULT_SMOOTH)
         private set
@@ -271,35 +207,11 @@ object EngineManager {
     /** What Python was last told, so the loop only calls across when it changes. */
     private var fieldOn = false
 
-    /**
-     * The scene family: entries the picker offers that are not modes at all.
-     *
-     * Python names them, rather than this list being written twice — the
-     * engine is the authority on what it can render, and a hardcoded copy
-     * here is a thing to forget when one is added. Empty until the engine is
-     * up, which is fine: nothing can be selected before then.
-     *
-     * Selecting one costs nothing to set up. A scene needs no grid, no field
-     * scale and no smooth toggle; Python answers with forty floats and the GL
-     * surface draws the frame itself.
-     */
+    /** The scene family: entries the picker offers that are not modes at all. */
     var scenes: Set<String> by mutableStateOf(emptySet())
         private set
 
-    /**
-     * How many rows of cells to fit on the screen — the app's resolution.
-     *
-     * This is the single number that decides how coarse everything looks. At
-     * 40 rows the tablet gets a 118x34 grid, and the modes that draw at cell
-     * resolution rather than into braille dots — Needle's dial and pointer,
-     * VU's meters — are working with 21x42 pixel pixels. Needle's shaft is
-     * about two cells wide whatever the grid, so at 40 rows it is a 42-pixel
-     * bar, and it reads as a broken mode rather than a coarse one.
-     *
-     * More rows means smaller glyphs and a finer picture, at the cost of more
-     * cells to compute and draw. Which trade is right depends on the screen
-     * and on how far away it is, so it is a setting rather than a constant.
-     */
+    /** How many rows of cells to fit on the screen — the app's resolution. */
     val ROW_CHOICES = listOf(24, 32, 40, 56, 72)
 
     /** [targetRows] value for "auto": rows from the screen's height and orientation ([autoRowsFor]). */
@@ -312,12 +224,7 @@ object EngineManager {
     var autoRows by mutableStateOf(40)
         private set
 
-    /**
-     * One row's height in dp, by orientation, taken from the tablet the app is tuned on (Lenovo
-     * TB132FU, 2x density): landscape 768 dp / 40 rows, portrait 1280 dp / 72 rows. Any other
-     * screen gets as many rows of that height as its own height holds, so a phone in portrait gets
-     * fewer, a bigger tablet more, and each looks as fine-grained as the tablet does.
-     */
+    /** One row's height in dp, by orientation, taken from the tablet the app is tuned on (Lenovo TB132FU, 2x density): landscape 768 dp / 40 rows, portrait 1280 dp / 72 rows. */
     private const val ROW_DP_LANDSCAPE = 768f / 40f
     private const val ROW_DP_PORTRAIT = 1280f / 72f
 
@@ -339,28 +246,10 @@ object EngineManager {
         }
     }
 
-    /**
-     * Cells the field path may ask a mode for, whatever the screen. A ceiling
-     * against an enormous display, not the working limit — [fieldScale] is
-     * what actually decides, and it decides by timing the renders.
-     */
+    /** Cells the field path may ask a mode for, whatever the screen. */
     private const val FIELD_CELL_BUDGET = 160_000
 
-    /**
-     * The field multiplier adapts, because the right one is per mode.
-     *
-     * Measured at 4x the tablet's grid: Chladni costs 1.4 ms a frame, Tunnel
-     * In 11.5. Same cell count — the difference is that Chladni's half-blocks
-     * carry two picture rows per cell where braille carries eight, so the
-     * braille modes are filling four times the pixels and doing more work per
-     * pixel to do it. A fixed multiplier is therefore either wasted detail on
-     * one or a dropped frame on the other.
-     *
-     * So it is a control loop on the measured render time instead: climb while
-     * frames are cheap, back off when they are not. The gap between the two
-     * thresholds is hysteresis — without it the scale oscillates every frame
-     * around whatever value happens to sit on the boundary.
-     */
+    /** The field multiplier adapts, because the right one is per mode. */
     // Shares of one frame at the chosen rate: 14 and 6 ms were these at the old 30 fps.
     private const val FIELD_SHARE_HIGH = 0.42
     private const val FIELD_SHARE_LOW = 0.18
@@ -372,13 +261,7 @@ object EngineManager {
     var swatches: List<ThemeSwatch> by mutableStateOf(emptyList())
         private set
 
-    /**
-     * Fetches the picker's colours, once, on the Python thread.
-     *
-     * Called when the theme picker opens rather than at startup: it is 70 ms
-     * of ramp interpolation that most sessions never need, and 70 ms added to
-     * a launch is 70 ms of black screen.
-     */
+    /** Fetches the picker's colours, once, on the Python thread. */
     fun loadSwatches() {
         if (swatches.isNotEmpty()) return
         val e = engine ?: return
@@ -386,8 +269,6 @@ object EngineManager {
             try {
                 swatches = e.swatches()
             } catch (t: Throwable) {
-                // The picker falls back to plain names; it is not worth an
-                // error screen over, and the names still select correctly.
                 Log.w("spektr", "could not read theme swatches", t)
             }
         }
@@ -406,16 +287,13 @@ object EngineManager {
     private var debuggable = false
 
     /** Builds the engine once per process. Interpreter + numpy import is ~0.5 s, so the UI shows a loading state meanwhile. */
-    /** The colours last on screen (a picked or a shuffled theme), kept so the start screen can wear
-     *  them before Python is up. */
+    /** The colours last on screen (a picked or a shuffled theme), kept so the start screen can wear them before Python is up. */
     var introRamp: IntArray by mutableStateOf(IntArray(0))
         private set
     var introBg: Int by mutableStateOf(0xFF000000.toInt())
         private set
 
     private fun rememberIntro(p: Palette) {
-        // In memory too: reopening the app often reuses the running process, where start() does not
-        // read the stored colours again, and the intro wore the theme of the process's first launch.
         introRamp = p.ramp.copyOf()
         introBg = p.bg
         prefs?.edit()
@@ -437,9 +315,6 @@ object EngineManager {
                 val e = PyEngine.create(context)
                 // The render runs on this thread; give it display priority, as the UI thread has.
                 runCatching { e.boostThisThread() }
-                // Nice and pinning choose the core; the hint session sets its clock. Without it
-                // schedutil read two half-busy threads as light load, and the analyser's cost
-                // doubled for seconds at a time on a big core at a third of its top clock.
                 if (Build.VERSION.SDK_INT >= 31) runCatching {
                     val tids = listOf(Process.myTid(), e.analyserTid()).filter { it > 0 }.toIntArray()
                     hint = context.getSystemService(PerformanceHintManager::class.java)
@@ -448,10 +323,6 @@ object EngineManager {
                     if (debuggable) Log.i("spektr", "hint session: ${hint != null} for ${tids.toList()}, uclamp ${e.uclampState()}")
                 }
 
-                // A saved name is not trusted to still exist: modes get
-                // renamed and themes get dropped, and a build that starts on a
-                // name the engine no longer has would fail on the first render
-                // with nothing on screen to explain it.
                 scenes = e.scenes
                 themeNames = e.themes
                 userThemes = e.userThemes()
@@ -520,12 +391,6 @@ object EngineManager {
             } catch (t: Throwable) {
                 Log.e("spektr", "engine failed to start", t)
                 CrashReports.write("engine", "the engine failed to start:\n" + t.stackTraceToString())
-                // The class name and the first frame inside our own code, not
-                // bare `t.message` — which is null for a NullPointerException,
-                // so the screen read "java.lang.NullPointerException" and said
-                // nothing whatever about where. With no device on adb, this
-                // string is the entire diagnosis, so it has to carry its own
-                // location.
                 val here = t.stackTrace.firstOrNull { it.className.startsWith("dev.spektr") }
                 error = buildString {
                     append(t::class.java.name)
@@ -556,9 +421,7 @@ object EngineManager {
         gridH = h
     }
 
-    // `selectMode`/`selectTheme`, not `setMode`/`setTheme`: `var mode` already
-    // compiles to a JVM `setMode(String)`, and a function of the same name is
-    // a platform declaration clash rather than an overload.
+    // `selectMode`/`selectTheme`, not `setMode`/`setTheme`: `var mode` already compiles to a JVM `setMode(String)`, and a function of the same name is a platform declaration clash rather than an overload.
     fun selectMode(name: String) {
         switchMode(name, save = true)
         if (shuffle) restartShuffle()
@@ -568,25 +431,15 @@ object EngineManager {
         val e = engine ?: return
         if (name == mode || name !in e.modes) return
         mode = name
-        // Back to a scale the next mode is certain to afford. Climbing again
-        // takes a few frames; inheriting a cheap mode's 6x into an expensive
-        // one costs a visible stall on the very first frame of the switch.
         fieldScale = 2
         renderEma = 0.0
         paceEma = 0.0
-        paceWarm = PACE_WARMUP - fps   // and a second more, for the governor to clock up to it
+        paceWarm = PACE_WARMUP - fps
         steady = fps
         if (save) prefs?.edit()?.putString(KEY_MODE, name)?.apply()
     }
 
-    /**
-     * Switches theme on the Python thread and adopts its colours.
-     *
-     * [theme] is set optimistically so the chrome names the theme the moment
-     * it is tapped, but [palette] only changes when Python has actually
-     * switched — a tap that fails leaves the old colours and reverts the name
-     * rather than showing a theme the grid is not drawn in.
-     */
+    /** Switches theme on the Python thread and adopts its colours. */
     /** Every theme the picker offers; the user's own included, so it changes when one is saved. */
     var themeNames: List<String> by mutableStateOf(emptyList())
         private set
@@ -622,7 +475,7 @@ object EngineManager {
         scope.launch {
             val saved = e.saveTheme(name, c)
             refreshThemes(e)
-            theme = ""                       // so switchTheme takes it even if the name came back the same
+            theme = ""
             switchTheme(saved, save = true)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { done() }
         }
@@ -666,14 +519,12 @@ object EngineManager {
             } else {
                 palette = p
                 if (save) prefs?.edit()?.putString(KEY_THEME, name)?.apply()
-                // The start screen wears whatever was on screen last, a shuffled theme too.
                 rememberIntro(p)
             }
         }
     }
 
-    // `useOled`/`useSensitivity` for the same reason as `selectMode`: the
-    // properties already compile to JVM setters of those names.
+    // `useOled`/`useSensitivity` for the same reason as `selectMode`: the properties already compile to JVM setters of those names.
     fun useOled(on: Boolean) {
         val e = engine ?: return
         if (on == oled) return
@@ -681,7 +532,6 @@ object EngineManager {
         scope.launch {
             e.setOled(on)?.let { palette = it; rememberIntro(it) }
             prefs?.edit()?.putBoolean(KEY_OLED, on)?.apply()
-            // The picker's swatches follow true black: read again if they were read already.
             if (swatches.isNotEmpty()) runCatching { e.swatches() }.onSuccess { swatches = it }
         }
     }
@@ -694,16 +544,7 @@ object EngineManager {
         return s
     }
 
-    /**
-     * One step of the control loop described on [fieldScale].
-     *
-     * Driven by a running average rather than the last frame. Individual
-     * renders scatter — Chladni at 4x measured 5.7 ms one frame and 10.7 the
-     * next — so a per-frame rule steps up and down constantly, and every step
-     * changes the field's shape and reallocates the bitmap. The average is
-     * cleared after a change because the frames either side of it are
-     * measurements of different things.
-     */
+    /** One step of the control loop described on [fieldScale]. */
     private fun adaptScale(renderMs: Double, w: Int, h: Int) {
         renderEma = if (renderEma <= 0.0) renderMs else renderEma * 0.9 + renderMs * 0.1
         val frameMs = 1000.0 / fps
@@ -711,9 +552,6 @@ object EngineManager {
             fieldScale--
             renderEma = 0.0
         } else if (renderEma < FIELD_SHARE_LOW * frameMs && fieldScale < FIELD_SCALE_MAX) {
-            // Only climb if the next step is actually available on this grid,
-            // or a capped scale reads as "still cheap" forever and the counter
-            // runs away from what is being drawn.
             if (capScale(fieldScale + 1, w, h) > fieldScale) {
                 fieldScale++
                 renderEma = 0.0
@@ -724,8 +562,6 @@ object EngineManager {
     fun useRows(rows: Int) {
         if (rows == targetRows || (rows != AUTO_ROWS && rows !in ROW_CHOICES)) return
         targetRows = rows
-        // The grid is about to change shape, so whatever the control loop had
-        // learned about render cost at the old one is no longer about this.
         fieldScale = 2
         renderEma = 0.0
         prefs?.edit()?.putInt(KEY_ROWS, rows)?.apply()
@@ -791,12 +627,7 @@ object EngineManager {
         }
     }
 
-    /**
-     * The easter egg: the playing song's language by its letters ("" for Latin), and whether the
-     * name shows in it. When a song in another language is found, and again on stop, "spektr"
-     * comes up in the song's language; a tap on the name
-     * (home's big one, or the small one at the top left while capturing) swaps it back and forth.
-     */
+    /** The easter egg: the playing song's language by its letters ("" for Latin), and whether the name shows in it. */
     var songLanguage by mutableStateOf("")
         private set
     var heroLocal by mutableStateOf(false)
@@ -813,8 +644,7 @@ object EngineManager {
 
     val LYRIC_TEXTS = listOf("real", "grid")
 
-    /** The hidden "classic lyrics" row: grid-drawn Lyrics and Lyric Line, as on the desktop.
-     *  Unlocked by tapping "made by zemo" on the home screen [CLASSIC_TAPS] times. */
+    /** The hidden "classic lyrics" row: grid-drawn Lyrics and Lyric Line, as on the desktop. */
     var classicLyrics by mutableStateOf(false)
         private set
 
@@ -949,11 +779,7 @@ object EngineManager {
         }
     }
 
-    /**
-     * The rate the loop actually runs: the chosen [fps], or the highest steady step under it that
-     * this mode can hold. Every step is a whole number of the 120 Hz panel's refreshes, so a mode
-     * that cannot make 60 runs an even 40 rather than lurching between 25 and 60.
-     */
+    /** The rate the loop actually runs: the chosen [fps], or the highest steady step under it that this mode can hold. */
     @Volatile var steady = DEFAULT_FPS
         private set
 
@@ -967,11 +793,7 @@ object EngineManager {
     var doctorBusy by mutableStateOf(false)
         private set
 
-    /**
-     * The desktop's `spektr --doctor`, here: the device's own rows, then the engine's (speed at
-     * this grid, analysis cost, the cores, the audio). The engine half runs off the main thread
-     * and off the render thread; it times modes, so the picture stutters for about two seconds.
-     */
+    /** The desktop's `spektr --doctor`, here: the device's own rows, then the engine's (speed at this grid, analysis cost, the cores, the audio). */
     fun runDoctor(context: Context) {
         val e = engine ?: return
         if (doctorBusy) return
@@ -989,7 +811,6 @@ object EngineManager {
                     "The engine's checks crashed. Fix: copy this report and send it with the bug."))
             }
             withContext(Dispatchers.Main) {
-                // One heading each: the device's audio rows and the engine's sit together.
                 val all = device + rows
                 val order = all.map { it.area }.distinct()
                 doctorRows = all.sortedBy { order.indexOf(it.area) }
@@ -1043,12 +864,7 @@ object EngineManager {
         }
     }
 
-    /**
-     * What [m] held over the last minute: the median of the once-a-second readings, or null with
-     * fewer than five. The doctor used to read the rate at the moment it was asked, and asking
-     * means opening settings and scrolling, which slows frames for a few seconds: a mode that had
-     * held 60 all along came out as "40 of 60".
-     */
+    /** What [m] held over the last minute: the median of the once-a-second readings, or null with fewer than five. */
     private fun heldRate(m: String): Int? = synchronized(held) {
         val mine = held.filter { it.first == m }.map { it.second }.sorted()
         if (mine.size < 5) null else mine[mine.size / 2]
@@ -1095,7 +911,7 @@ object EngineManager {
     private val STEADY_STEPS = intArrayOf(120, 90, 60, 40, 30, 24, 20)
     private var paceEma = 0.0
     private var paceSince = 0L
-    private var paceWarm = -90   // a cold start: 30 frames plus a second and a half
+    private var paceWarm = -90
 
     /** Frames a new mode gets before pacing listens: its first renders build caches and fonts. */
     private val PACE_WARMUP = 30
@@ -1108,9 +924,6 @@ object EngineManager {
             paceWarm++
             return
         }
-        // A slow frame counts as one full slot, no more. Only a run of them can step the rate down:
-        // a stray 27 ms frame (a collection, the analyser holding the lock) costs one frame at 60,
-        // but counted at its size a few of them held a 10 ms mode at an even 40.
         val sample = min(renderMs, 1000.0 / steady)
         paceEma = if (paceEma <= 0.0) sample else paceEma * 0.92 + sample * 0.08
         val now = System.nanoTime()
@@ -1129,13 +942,10 @@ object EngineManager {
             steady = allowed[i - 1]
             paceSince = now
         } else if (i > 0 && now - paceSince > PACE_PROBE_NS) {
-            // Try the next step up anyway. The governor clocks for the rate it sees, so at 40 the
-            // cores slow to fit 40 and the frames never look fast enough for 60. Asked for 60, they
-            // speed up; if that is still not enough, the rule above steps back down at once.
             steady = allowed[i - 1]
             paceSince = now
             paceEma = 0.0
-            paceWarm = PACE_WARMUP - steady   // a second for the governor to raise the clock
+            paceWarm = PACE_WARMUP - steady
         }
     }
 
@@ -1149,7 +959,6 @@ object EngineManager {
     fun profile(hops: Int) {
         val e = engine ?: return
         scope.launch {
-            // Let the replay settle into the music first.
             delay(4000)
             runCatching { e.profile(hops) }
         }
@@ -1193,21 +1002,13 @@ object EngineManager {
         }
     }
 
-    /**
-     * Real-text fonts for Lyrics and Lyric Line ([LyricStage]): the system's own families, which
-     * carry Noto fallbacks for every script. "" is the stage's default (sans, medium for the list,
-     * black for the big line). Per mode, remembered.
-     */
+    /** Real-text fonts for Lyrics and Lyric Line ([LyricStage]): the system's own families, which carry Noto fallbacks for every script. */
     val STAGE_FONT_CHOICES = listOf(
         "sans-serif", "sans-serif-light", "sans-serif-medium", "sans-serif-black",
         "sans-serif-condensed", "sans-serif-smallcaps", "serif", "monospace", "serif-monospace",
         "casual", "cursive",
     )
-    /**
-     * Fonts for the songs' own scripts, shipped in assets/fonts/script (SIL Open Font License,
-     * LICENSES-OFL.txt beside them), offered for the real-text lyrics next to the system's faces.
-     * Keyed "asset:<file>". Each has a sample word in its script for the picker.
-     */
+    /** Fonts for the songs' own scripts, shipped in assets/fonts/script (SIL Open Font License, LICENSES-OFL.txt beside them), offered for the real-text lyrics next to the system's faces. */
     class ScriptFont(val file: String, val name: String, val script: String, val sample: String) {
         val key: String get() = "asset:$file"
     }
@@ -1283,14 +1084,7 @@ object EngineManager {
             android.graphics.Typeface.create(key, style)
         }
 
-    /**
-     * Drop every loaded script typeface except the chosen ones. Opening the font panel loads
-     * dozens of faces to show the tiles in their own type (one per slot held in [faces]),
-     * and they stay for the session; closing the panel ([SpektrScreen] calls this) lets them
-     * go. A face the stage is drawing with is in [stageFonts] and is kept; the home
-     * wordmark's face is held by its own FontFamily until the song changes, so it is kept
-     * there too and simply re-read if asked for again.
-     */
+    /** Drop every loaded script typeface except the chosen ones. */
     fun pruneFaces() {
         val keep = stageFonts.values.filter { it.isNotEmpty() }.toSet()
         synchronized(faces) { faces.keys.retainAll(keep) }
@@ -1323,10 +1117,7 @@ object EngineManager {
     /** How the lyrics light as they are sung: letter by letter, a word at a time, a line at once. */
     val SWEEPS = listOf("smooth", "word", "line")
 
-    /**
-     * Read by LyricStage and LyricOverlay at every draw. Compose state, so the settings chip lit
-     * follows a tap (a plain var left the old chip lit: "can't switch", 2026-11-08).
-     */
+    /** Read by LyricStage and LyricOverlay at every draw. */
     var lyricSweep by mutableStateOf("smooth")
         private set
 
@@ -1339,8 +1130,7 @@ object EngineManager {
         stageInvalidate?.invoke()
     }
 
-    /** How the controls at the bottom (the deck) look: "flat", one surface, or "boxed", each
-     *  control in its own box (the look before 2026-11-08). */
+    /** How the controls at the bottom (the deck) look: "flat", one surface, or "boxed", each control in its own box (the look before 2026-11-08). */
     val DECKS = listOf("flat", "boxed")
 
     var deck by mutableStateOf("flat")
@@ -1366,8 +1156,7 @@ object EngineManager {
         stageInvalidate?.invoke()
     }
 
-    /** Under each line in another script, its reading in Latin letters (romaji, Latin Hindi...): an
-     *  experiment, off by default. */
+    /** Under each line in another script, its reading in Latin letters (romaji, Latin Hindi...): an experiment, off by default. */
     var secondLine by mutableStateOf(false)
         private set
 
@@ -1379,9 +1168,7 @@ object EngineManager {
         }
     }
 
-    /** How stop leaves: "glide" (the music fades out and the picture settles into the home screen,
-     *  one motion), "morph" (the picture dissolves out, then morphs back in at home) or "fade" (a
-     *  slow cinematic fade to black, the mode playing on). */
+    /** How stop leaves: "glide" (the music fades out and the picture settles into the home screen, one motion), "morph" (the picture dissolves out, then morphs back in at home) or "fade" (a slow cinematic fade to black, the mode playing on). */
     var stopStyle by mutableStateOf("glide")
         private set
 
@@ -1393,8 +1180,7 @@ object EngineManager {
         prefs?.edit()?.putString(KEY_STOP_STYLE, name)?.apply()
     }
 
-    /** Whether the engine can morph the mode on screen out: grid modes only. A GPU scene, the GPU
-     *  dots and the real-text lyrics are not grid frames, so they fade instead. */
+    /** Whether the engine can morph the mode on screen out: grid modes only. */
     val canMorphOut: Boolean
         get() = mode !in scenes && !(gpuDotsOn && mode in GPU_DOT_MODES) && !onStage
 
@@ -1472,29 +1258,13 @@ object EngineManager {
         selectMode(e.modes[((at + step) % e.modes.size + e.modes.size) % e.modes.size])
     }
 
-    /**
-     * Called from the capture thread, and pushed right there: the ring has its own lock.
-     *
-     * It used to hop onto the render thread. The frame loop spins out the last of each wait without
-     * suspending, so at a tight rate the hops queued for whole seconds; the engine took the quiet
-     * for silence and wrote 50 ms of zeros a frame. Live, the analyser ran 150 to 370 hops a second
-     * (94 is real time), 60% of a core, half of it on made-up silence with holes in the music.
-     */
+    /** Called from the capture thread, and pushed right there: the ring has its own lock. */
     fun push(pcm: ByteArray) {
-        // The grace stop keeps the sound flowing: the mode goes on playing while it leaves.
         val e = engine ?: return
         runCatching { e.push(pcm) }.onFailure { Log.w("spektr", "push failed", it) }
     }
 
-    /**
-     * Whether the app's own window is on screen.
-     *
-     * The home screen previews the selected mode, so frames are wanted while
-     * the UI is up and not only while capturing — but a loop that ran on
-     * whichever of those started first would also keep running after both had
-     * finished, burning a core in the background for a picture nobody can
-     * see. Both conditions are held here and the loop follows their union.
-     */
+    /** Whether the app's own window is on screen. */
     fun setUiVisible(visible: Boolean) {
         uiVisible = visible
         syncRendering()
@@ -1516,20 +1286,12 @@ object EngineManager {
             var tick = 0
             var lyricTick = 0
             var heldTick = 0
-            // A timetable, not "sleep what is left": frame k is due at start + k periods. Sleeping
-            // the remainder in whole milliseconds rounded 16.67 down to 16 and lost the rest to
-            // wake-up lag, so a 3 ms mode ran at 58. A late frame does not drag the rest with it.
             var due = System.nanoTime()
             while (isActive) {
                 val began = System.nanoTime()
                 val e = engine
                 if (e != null && gridW > 0 && gridH > 0) {
                     try {
-                        // A scene ignores the grid entirely, so it must not
-                        // feed the field-scale control loop either: its render
-                        // is a fraction of a millisecond, which would ratchet
-                        // the multiplier to its ceiling and leave it there for
-                        // whatever mode is picked next.
                         val isScene = mode in scenes
                         val want = smooth
                         if (want != fieldOn) {
@@ -1538,8 +1300,6 @@ object EngineManager {
                             fieldScale = 2
                             renderEma = 0.0
                         }
-                        // A GPU dot mode draws from numbers, at the grid's own size: smooth's finer
-                        // grid would only cost Python time for dots the GPU already finds itself.
                         val listening = CaptureController.live
                         if (listening != listeningOn) {
                             listeningOn = listening
@@ -1555,8 +1315,6 @@ object EngineManager {
                         val gw = gridW * s
                         val gh = gridH * s
                         val m = mode
-                        // Render and hand over inside one job: on the GL thread the draw follows in
-                        // the same pass, and only the Python time counts, not a wait behind a swap.
                         var tookNs = 0L
                         renderOn(runner) {
                             val t0 = System.nanoTime()
@@ -1577,16 +1335,8 @@ object EngineManager {
                     } catch (t: Throwable) {
                         Log.w("spektr", "render failed", t)
                     }
-                    // How the picture is behaving is decided by numbers that
-                    // never leave the Python side, and on a tablet logcat is
-                    // the only way to read them. Once a second, debug builds
-                    // only — a release build should not narrate itself.
-                    // The song's language, for the home screen's name (HeroWordmark): any mode.
                     if (++langTick % 20 == 0) {
                         runCatching { e.songLanguage() }.onSuccess {
-                            // A song in another language: the name speaks it at once, home or
-                            // capturing (until 2026-11-09 only on stop, so a song started from
-                            // home never changed it). A tap still swaps it back.
                             if (it != songLanguage) {
                                 songLanguage = it
                                 heroLocal = it.isNotEmpty()
@@ -1625,10 +1375,9 @@ object EngineManager {
                 val period = 1_000_000_000L / steady
                 due += period
                 val now = System.nanoTime()
-                if (now - due > period) due = now   // more than a frame behind: start the timetable again
+                if (now - due > period) due = now
                 val wait = due - now
                 if (wait > 0) {
-                    // delay() sleeps whole milliseconds; sleep most of it, then spin the last bit.
                     val ms = (wait - 1_500_000L) / 1_000_000L
                     if (ms > 0) delay(ms)
                     while (System.nanoTime() < due) Thread.yield()

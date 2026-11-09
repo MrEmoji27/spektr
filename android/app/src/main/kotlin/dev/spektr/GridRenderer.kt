@@ -16,23 +16,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * The grid, drawn by the graphics chip.
- *
- * The Compose painter typeset every run of same-coloured glyphs with its own drawText call: about
- * 12 ms of the UI thread per frame on a braille mode, which capped a busy mode near 45 fps and made
- * 120 out of the question. Here every glyph a mode uses is drawn once into an atlas texture; each
- * frame uploads one small texture saying, per cell, which glyph and which two colours; and one
- * shader paints the screen in a single draw. The CPU cost of a frame is a loop over the cells.
- *
- * Braille, the block elements and the box-drawing lines are drawn as geometry into the atlas, not
- * typeset, so they fill their cells exactly and join their neighbours. Everything else comes from
- * the grid font, centred in its cell.
- *
- * Smooth frames (one index per pixel) take a second shader that looks the palette up per texel and
- * blends between texels, so a Chladni line is a curve. Glow is a blur of a quarter-size copy of the
- * picture, screen-blended on top: two small textures, three cheap passes.
- */
+/** The grid, drawn by the graphics chip. */
 class GridRenderer(
     private val typeface: Typeface,
     private val fallbackTypeface: Typeface,
@@ -46,7 +30,7 @@ class GridRenderer(
         val cellH: Float,
         val textSize: Float,
         val squeeze: Float,
-        val glow: Float,        // blur radius in px; 0 is off
+        val glow: Float,
         val glowAlpha: Float,
     )
 
@@ -67,8 +51,8 @@ class GridRenderer(
     private var fieldProg = 0
     private var blurProg = 0
     private var copyProg = 0
-    private var xcProg = 0      // Crosscurrent: every dot, into dotTex
-    private var dotsProg = 0    // a dot texture drawn as braille cells
+    private var xcProg = 0
+    private var dotsProg = 0
 
     // A dot mode's own picture, one texel a dot: r lit, g shade.
     private val dotFbo = IntArray(1)
@@ -98,7 +82,7 @@ class GridRenderer(
     private var slotCols = 0
     private var slotCap = 0
     private val slots = HashMap<Int, Int>(512)
-    private var nextSlot = 1               // slot 0 is blank
+    private var nextSlot = 1
     private var atlasKey = ""
     private var slotBitmap: Bitmap? = null
     private var slotPixels = IntArray(0)
@@ -191,17 +175,13 @@ class GridRenderer(
         val bgG = ((bg shr 8) and 0xFF) / 255f
         val bb = (bg and 0xFF) / 255f
 
-        // The picture, to the screen.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, viewW, viewH)
         GLES30.glDisable(GLES30.GL_BLEND)
-        // Brightness is read here, per drawn frame, not carried in with the frame: the start and
-        // stop fades are a function of the clock (CaptureController.brightness).
         val dim = CaptureController.brightness()
         picture(i, field, viewW.toFloat(), viewH.toFloat(), br, bgG, bb, dim)
 
         if (i.glow <= 0f) return
-        // The same picture at a quarter of the size, blurred twice, screened on top.
         ensureGlow()
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, glowFbo[0])
         GLES30.glViewport(0, 0, glowW, glowH)
@@ -213,7 +193,7 @@ class GridRenderer(
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, viewW, viewH)
         GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glBlendFunc(GLES30.GL_ONE_MINUS_DST_COLOR, GLES30.GL_ONE)   // screen: a + b - ab
+        GLES30.glBlendFunc(GLES30.GL_ONE_MINUS_DST_COLOR, GLES30.GL_ONE)
         GLES30.glUseProgram(copyProg)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, glowTex[0])
@@ -419,7 +399,6 @@ class GridRenderer(
             val natural = monoPaint.measureText("M")
             monoPaint.textScaleX = if (natural > 0f) i.cellW / natural else i.squeeze
         }
-        // Clear the whole atlas: a stale glyph in a reused slot would show up as the wrong letter.
         val zero = ByteBuffer.allocateDirect(atlasW * atlasH)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, atlasTex)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
@@ -456,12 +435,7 @@ class GridRenderer(
             }
             val adv = paint.measureText(text)
             paint.getTextBounds(text, 0, text.length, inkBox)
-            // Baseline so ascent..descent sits centred in the cell. At -fontMetrics.top (the
-            // tallest glyph's top, above the ascent) the line sat low and `_`, which hangs under
-            // the baseline, fell off the bottom: figlet letters lost their top and bottom strokes.
             val fm = paint.fontMetrics
-            // Centred by the advance, as a terminal does; but a glyph whose ink would run past the
-            // slot is moved back inside it, or the slot cuts that edge off.
             var x = (w - adv) / 2f
             val inkW = inkBox.width().toFloat()
             if (inkW <= w) {
@@ -540,19 +514,16 @@ class GridRenderer(
                     for (b in 0 until 8) if ((bits shr b) and 1 == 1) c.drawCircle(dotX[b] * w, dotY[b] * h, r, p)
                 }
                 code == 0x2800 -> {}
-                // Round dots as circles: the font's ● sat right of its advance, so the slot cut its
-                // right edge, and the squeeze to a 2:1 cell made it an oval (2026-11-07, Lyrics' dots).
-                code == 0x25CF || code == 0x2B24 -> c.drawCircle(w / 2f, h / 2f, min(w, h) * 0.42f, p)   // ● ⬤
-                code == 0x2022 -> c.drawCircle(w / 2f, h / 2f, min(w, h) * 0.22f, p)                    // •
-                code == 0x2580 -> c.drawRect(0f, 0f, w, h / 2f, p)                      // ▀
-                code in 0x2581..0x2588 -> c.drawRect(0f, h * (1f - (code - 0x2580) / 8f), w, h, p)  // ▁..█
-                code in 0x2589..0x258F -> c.drawRect(0f, 0f, w * (0x2590 - code) / 8f, h, p)       // ▉..▏
-                code == 0x2590 -> c.drawRect(w / 2f, 0f, w, h, p)                       // ▐
-                code in 0x2591..0x2593 -> { p.alpha = 64 * (code - 0x2590); c.drawRect(0f, 0f, w, h, p) }  // ░▒▓
-                code == 0x2594 -> c.drawRect(0f, 0f, w, h / 8f, p)                      // ▔
-                code == 0x2595 -> c.drawRect(w * 7f / 8f, 0f, w, h, p)                  // ▕
+                code == 0x25CF || code == 0x2B24 -> c.drawCircle(w / 2f, h / 2f, min(w, h) * 0.42f, p)
+                code == 0x2022 -> c.drawCircle(w / 2f, h / 2f, min(w, h) * 0.22f, p)
+                code == 0x2580 -> c.drawRect(0f, 0f, w, h / 2f, p)
+                code in 0x2581..0x2588 -> c.drawRect(0f, h * (1f - (code - 0x2580) / 8f), w, h, p)
+                code in 0x2589..0x258F -> c.drawRect(0f, 0f, w * (0x2590 - code) / 8f, h, p)
+                code == 0x2590 -> c.drawRect(w / 2f, 0f, w, h, p)
+                code in 0x2591..0x2593 -> { p.alpha = 64 * (code - 0x2590); c.drawRect(0f, 0f, w, h, p) }
+                code == 0x2594 -> c.drawRect(0f, 0f, w, h / 8f, p)
+                code == 0x2595 -> c.drawRect(w * 7f / 8f, 0f, w, h, p)
                 code in 0x2596..0x259F -> {
-                    // quadrants: bit 0 upper left, 1 upper right, 2 lower left, 3 lower right
                     val q = QUADS[code - 0x2596]
                     if (q and 1 != 0) c.drawRect(0f, 0f, w / 2f, h / 2f, p)
                     if (q and 2 != 0) c.drawRect(w / 2f, 0f, w, h / 2f, p)
@@ -618,11 +589,7 @@ void main() {
         /** Python's scenes.XC_GPU_FLOATS: 24 head, 16 flashes, 16 bands. */
         const val XC_FLOATS = 56
 
-        /**
-         * Crosscurrent, one fragment a dot. The same tests as scenes.crosscurrent asks of index lists
-         * of dots, asked here of each dot alone: on its spoke, in a ring of either stream, in the hole.
-         * The numbers in uP are spektr_audio.modes.scenes.crosscurrent_gpu's; read by index.
-         */
+        /** Crosscurrent, one fragment a dot. */
         private const val XC_FS = """#version 300 es
 precision highp float;
 uniform float uP[56];
@@ -731,11 +698,7 @@ void main() {
     o = vec4(lit ? 1.0 : 0.0, lit ? shade : 0.0, 0.0, 1.0);
 }"""
 
-        /**
-         * A dot texture drawn as the braille cells the terminal would show: each dot a disc where
-         * GridRenderer's braille glyphs put theirs, the cell coloured by its brightest dot through
-         * the contrast walk (uRamp: its two ends on the palette).
-         */
+        /** A dot texture drawn as the braille cells the terminal would show: each dot a disc where GridRenderer's braille glyphs put theirs, the cell coloured by its brightest dot through the contrast walk (uRamp: its two ends on the palette). */
         private const val DOTS_FS = """#version 300 es
 precision highp float;
 uniform sampler2D uDots;

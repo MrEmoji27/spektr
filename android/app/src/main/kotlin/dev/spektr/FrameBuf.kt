@@ -3,27 +3,7 @@ package dev.spektr
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * One rendered frame, parsed from the bridge's wire format.
- *
- * Layout (little-endian, no padding): a 12-byte header ("SPKT", version u16,
- * planes u16, w u16, h u16), then codes as w*h int32 (Unicode codepoints),
- * then cidx as w*h uint8 (foreground ramp index), then bidx as w*h uint8 —
- * only when planes == 3. The plane count must be honoured: dropping the
- * background plane of a half-block mode does not crash, it renders half-wrong.
- *
- * `planes == 1` is the field format: no codes and no glyphs, just w*h ramp
- * indices, one per picture pixel, with [FIELD_EMPTY] for "paint the
- * background". The grid is the terminal's constraint, not the mode's, and
- * this is the same frame with that constraint taken off.
- *
- * `planes == 5` (wire v3) is the scene format, and it is not a picture at
- * all: [SCENE_FLOATS] float32 describing what the music is doing — energy,
- * bands, the beat, an onset envelope — which [SceneRenderer] hands to a
- * fragment shader that draws the whole frame itself. `w` is the float count
- * and `h` is 1. Wire v2's float *height* plane is gone with the height-mapped
- * terrain view it existed for.
- */
+/** One rendered frame, parsed from the bridge's wire format. */
 class FrameBuf(
     val w: Int,
     val h: Int,
@@ -44,21 +24,14 @@ class FrameBuf(
     /** True when this frame is scene parameters rather than anything to draw. */
     val isScene: Boolean get() = planes == 5 && fvals != null
 
-    /**
-     * True when this frame is a dot mode's numbers for [GridRenderer]'s shader (`planes == 6`): the
-     * mode's state as floats, the dots found on the GPU. Crosscurrent is the first.
-     */
+    /** True when this frame is a dot mode's numbers for [GridRenderer]'s shader (`planes == 6`): the mode's state as floats, the dots found on the GPU. */
     val isDots: Boolean get() = planes == 6 && fvals != null
 
     companion object {
         const val MAGIC = "SPKT"
         const val VERSION = 3
 
-        /**
-         * Floats in a scene frame. Python's `SCENE_HEAD + SCENE_BANDS`, and
-         * the two have to move together — the layout is read by index on both
-         * sides, so a mismatch is silently wrong rather than an error.
-         */
+        /** Floats in a scene frame. */
         const val SCENE_FLOATS = 40
         const val SCENE_HEAD = 16
         const val SCENE_BANDS = 24

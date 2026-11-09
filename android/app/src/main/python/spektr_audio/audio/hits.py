@@ -1,24 +1,4 @@
-"""Hits: every attack in the sound, in five bands, and every change in what it sounds like.
-
-The user (2026-11-07): "a new beat detection that will recognize every beat and change in audio",
-because on acid, with so much in it, the onset detector heard little and the modes did not react.
-
-Why the onset detector (``OnsetDetector``) misses them, and what this does instead:
-
-- It reads the display bands, made from 8192- and 4096-sample windows: 170 and 85 ms at 48 kHz.
-  A sixteenth at 128 BPM is 117 ms. A note's rise is smeared over most of its own length before
-  the detector sees it. Here: a window of about 21 ms (1024 samples at 48 kHz) of its own.
-- It is one stream with one threshold, a share of the loudest recent rise. A 303 note rises little
-  next to a kick, so it never crosses. Here: five bands, each with its own threshold from its own
-  recent past, so a note is judged against notes, a hat against hats.
-- A slide or a filter sweep makes nothing louder, so no onset. Here the rise is taken against a
-  frame two hops back, spread over the neighbouring mel bands (SuperFlux, Böck & Widmer 2013):
-  a new pitch is a rise in a new band. A sweep is a change of tone; ``tone`` and ``motion`` carry
-  it, and a big change of the whole sound (a drop, a breakdown) is a ``change``.
-
-Everything is numpy, a few hundred microseconds a hop at most. ``Hits.reading`` is what a frame
-carries; ``tools/acid_bench.py`` scores it on synthetic acid where every hit is known.
-"""
+"""Hits: every attack in the sound, in five bands, and every change in what it sounds like."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -27,19 +7,18 @@ import numpy as np
 
 #: (name, low Hz, high Hz): what lives there.
 GROUPS = (
-    ("low", 30.0, 150.0),      # kick, sub
-    ("bass", 150.0, 500.0),    # bassline, the 303's body
-    ("mid", 500.0, 2500.0),    # the 303's resonance, claps, stabs, voice
-    ("high", 2500.0, 7000.0),  # snare crack, squelch
-    ("air", 7000.0, 16000.0),  # hats, cymbals
+    ("low", 30.0, 150.0),
+    ("bass", 150.0, 500.0),
+    ("mid", 500.0, 2500.0),
+    ("high", 2500.0, 7000.0),
+    ("air", 7000.0, 16000.0),
 )
 NAMES = tuple(g[0] for g in GROUPS)
 N_MEL = 40
 WINDOW_S = 0.021      # the analysis window: short, so a sixteenth is sharp
 LAG_S = 0.0107        # the rise is taken against the frame this long ago (2 hops at 48 kHz)
 PEAK_S = 0.0054       # a peak is the highest within this either side (1 hop at 48 kHz)
-# ...against the loudest of each mel band and its two neighbours (SuperFlux): a pitch moving by
-# one band is not a rise, a new note is.
+# ...against the loudest of each mel band and its two neighbours (SuperFlux): a pitch moving by one band is not a rise, a new note is.
 HISTORY_S = 0.5       # each band's threshold comes from this much of its own past
 K_DEV = 1.4           # threshold: median + K_DEV * mean deviation...
 PEAK_FRAC = 0.12      # ...and at least this share of the band's own recent loudest rise
@@ -62,16 +41,16 @@ CHANGE_REARM = 0.17   # and it fires again only after settling below this
 class HitReading:
     """What the hit detector says after one hop."""
 
-    seq: int = 0                    # hits so far, any band
-    strength: float = 0.0           # the last hit, 0..1
-    last_groups: tuple = ()         # which bands the last hit was in
+    seq: int = 0
+    strength: float = 0.0
+    last_groups: tuple = ()
     env: np.ndarray = field(default_factory=lambda: np.zeros(len(GROUPS), dtype=np.float32))
     band_seq: np.ndarray = field(default_factory=lambda: np.zeros(len(GROUPS), dtype=np.int64))
-    change_seq: int = 0             # big changes of the whole sound so far
-    change: float = 0.0             # the last change's size, 0..1
-    tone: float = 0.0               # brightness, 0 dark .. 1 bright (spectral centroid, mel scale)
-    motion: float = 0.0             # how fast the tone moves, 0..1 (a filter sweep)
-    density: float = 0.0            # hits a second, recent
+    change_seq: int = 0
+    change: float = 0.0
+    tone: float = 0.0
+    motion: float = 0.0
+    density: float = 0.0
 
     def group(self, name: str) -> float:
         """One band's light, 0..1: 1 on its hit, dying away."""
@@ -94,7 +73,7 @@ def _mel_bank(rate: float, n_fft: int) -> tuple[np.ndarray, np.ndarray]:
         up = (bins - lo) / max(mid - lo, 1e-9)
         down = (hi - bins) / max(hi - mid, 1e-9)
         bank[i] = np.clip(np.minimum(up, down), 0.0, None)
-        if not bank[i].any():                      # narrower than a bin: take the nearest
+        if not bank[i].any():
             bank[i, int(np.argmin(np.abs(bins - mid)))] = 1.0
     return bank, hz[1:-1]
 
@@ -109,23 +88,20 @@ class Hits:
         self.n_fft = 1 << int(np.ceil(np.log2(max(256.0, WINDOW_S * self.rate))))
         self._win = np.hanning(self.n_fft).astype(np.float64)
         self._bank, centres = _mel_bank(self.rate, self.n_fft)
-        # Each band's mean over its mel bands, as one small matrix product.
         self._group = np.zeros((n_g, N_MEL))
         for g, (_, lo, hi) in enumerate(GROUPS):
             inside = (centres >= lo) & (centres < hi)
             if inside.any():
                 self._group[g, inside] = 1.0 / inside.sum()
         self._mel_pos = np.linspace(0.0, 1.0, N_MEL)
-        n_hist = max(17, int(HISTORY_S * hop_rate)) | 1       # odd: the median is one element
+        n_hist = max(17, int(HISTORY_S * hop_rate)) | 1
         self._hist = np.zeros((n_hist, n_g))
         self._hi = 0
         self._filled = 0
-        # In seconds, not hops: a hop is 5.3 ms at 48 kHz but 2.7 at 96, where a two-hop lag and
-        # a one-hop peak window found a third more wiggles (precision 0.72 -> 0.61 on the bench).
         self._lag = max(1, int(round(LAG_S * hop_rate)))
         self._side = max(1, int(round(PEAK_S * hop_rate)))
-        self._past: list[np.ndarray] = []           # the last lag+1 log-mel frames
-        self._recent = [np.zeros(n_g) for _ in range(2 * self._side + 1)]   # flux, oldest first
+        self._past: list[np.ndarray] = []
+        self._recent = [np.zeros(n_g) for _ in range(2 * self._side + 1)]
         self._peak = np.full(n_g, 1e-6)
         self._peak_decay = 0.5 ** (1.0 / (PEAK_HOLD_S * hop_rate))
         self._decay = np.exp(-1.0 / (np.asarray(DECAY_S) * hop_rate))
@@ -155,7 +131,7 @@ class Hits:
         self._past.clear()
         for row in self._recent:
             row[:] = 0.0
-        self._fast = None          # after silence, the arrangement is learned again
+        self._fast = None
 
     def feed(self, mono: np.ndarray, now: float) -> None:
         r = self.reading
@@ -175,7 +151,6 @@ class Hits:
         self._tone_and_change(logm, mel, now)
         if len(self._past) <= self._lag:
             return
-        # SuperFlux: the rise over the loudest of each mel band and its neighbours, a lag back.
         old = self._past[0]
         ref = old.copy()
         np.maximum(ref[1:], old[:-1], out=ref[1:])
@@ -242,10 +217,6 @@ class Hits:
         r.tone = min(1.0, max(0.0, (self._tone - 0.2) / 0.5))
         r.motion += (min(1.0, moved / 2.0) - r.motion) * self._a_motion
 
-        # A change is the arrangement moving: a band gets louder or quieter, or starts or stops
-        # hitting. Each band's level (in 10 dB) and hit rate (in 8 a second), over the last half
-        # second against the last four. The whole spectrum's shape barely moved when the kick
-        # dropped out: a cosine of log spectra stayed near 0.02 through every change on the bench.
         level = np.log10(self._group @ mel * (1.0 / max(self._level, 1e-12)) + 1e-6)
         np.clip(level, -4.0, 2.0, out=level)
         rate = (r.band_seq - self._seen_seq) * (self.hop_rate / 8.0)
@@ -255,8 +226,6 @@ class Hits:
             self._fast, self._slow = feat.copy(), feat.copy()
             self._heard_s = 0.0
             return
-        # Until there are CHANGE_SLOW_S of sound, the slow side is the mean of all of it, so the
-        # first seconds are not one long change from the first frame.
         self._heard_s += self._dt
         self._fast += (feat - self._fast) * self._a_fast
         a_slow = self._a_slow if self._heard_s >= CHANGE_SLOW_S else \

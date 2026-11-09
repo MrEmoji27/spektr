@@ -6,16 +6,7 @@ import androidx.compose.runtime.setValue
 
 /** Who owns the screen: nothing, the capture foreground service, or the service on its way out. */
 object CaptureController {
-    /**
-     * [Stopping] is the grace stop: stop was tapped, the mode keeps running on the music, and the
-     * picture leaves the way [stopKind] says, then the service ends. Tapping stop again ends it at
-     * once. [StopKind.Morph]: the picture dissolves out like a mode change played backwards, at full
-     * light, over [MORPH_STOP_MS]; home then morphs the mode back in at the home screen's level.
-     * [StopKind.Fade]: a slow cinematic fade to black over [FADE_STOP_MS]; home then rises in.
-     * [StopKind.Glide]: one motion into home over [GLIDE_STOP_MS]: the engine turns the music down
-     * to silence (Engine.wind_down) while the light eases to [IDLE_DIM], and the home screen's name
-     * and bar come in over it; when the service ends the picture is already home's.
-     */
+    /** [Stopping] is the grace stop: stop was tapped, the mode keeps running on the music, and the picture leaves the way [stopKind] says, then the service ends. */
     enum class State { Idle, Capturing, Stopping }
 
     enum class StopKind { Glide, Morph, Fade }
@@ -57,8 +48,6 @@ object CaptureController {
                     EngineManager.windClear()
                     fadeTo(1f, RISE_MS)
                 }
-                // Morph: full light while the picture dissolves; glide: down to home's level as the
-                // music fades; fade: slowly down to black.
                 State.Stopping -> when (stopKind) {
                     StopKind.Morph -> fadeTo(1f, 0L)
                     StopKind.Glide -> fadeTo(IDLE_DIM, GLIDE_STOP_MS, slow = true)
@@ -93,11 +82,7 @@ object CaptureController {
     /** After a fade to black, the home screen's picture rises back in over this. */
     const val HOME_RISE_MS = 900L
 
-    /**
-     * Back home. After a morph the screen is empty: the light goes straight to the home level and
-     * the engine morphs the mode in. After a whole fade the picture is black and rises back. After
-     * a cut it settles quickly from wherever it was, no jump.
-     */
+    /** Back home. */
     private fun home() {
         EngineManager.heroOnStop()
         val wasMorph = stopKind == StopKind.Morph
@@ -106,7 +91,6 @@ object CaptureController {
                 fadeTo(IDLE_DIM, 0L)
                 EngineManager.homeEntrance()
             }
-            // A glide ends where home starts: whatever is left of the ease runs on, no jump.
             stopKind == StopKind.Glide -> fadeTo(IDLE_DIM, if (completed) 0L else SETTLE_MS)
             completed -> fadeTo(IDLE_DIM, HOME_RISE_MS)
             else -> fadeTo(IDLE_DIM, SETTLE_MS)
@@ -128,9 +112,6 @@ object CaptureController {
     val live: Boolean get() = state != State.Idle
 
     // The fade is a pure function of the clock, read by the renderers on the GL thread every frame.
-    // The first version animated a Compose float: every step recomposed the capture screen, and each
-    // recomposition re-submitted the view's last *kind-change* frame, seconds old, so the dimming
-    // picture flickered back to an old frame sixty times a second. Here nothing recomposes.
     private class Fade(val from: Float, val to: Float, val startNs: Long, val lenNs: Long, val slow: Boolean = false)
 
     // One object swapped whole, so the GL thread never reads half of a new fade.
@@ -146,9 +127,6 @@ object CaptureController {
         val f = fade
         if (f.lenNs <= 0L) return f.to
         val t = ((now - f.startNs).toFloat() / f.lenNs).coerceIn(0f, 1f)
-        // Smoothstep: no kink at either end, so the dim neither jolts in nor lands with a bump.
-        // The cinematic fade uses smootherstep, flatter still at both ends: it lingers at full
-        // light, then lets go, and settles into black instead of arriving there.
         val e = if (f.slow) t * t * t * (t * (t * 6f - 15f) + 10f) else t * t * (3f - 2f * t)
         return f.from + (f.to - f.from) * e
     }

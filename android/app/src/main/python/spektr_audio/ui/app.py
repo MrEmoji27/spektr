@@ -107,10 +107,7 @@ def lyric_fonts() -> tuple:
 
 
 def _safe_filters(app: App) -> None:
-    """Textual's ``Monochrome`` filter (on when ``NO_COLOR`` is set, on a truecolor terminal) reads
-    ``style.color`` of every segment, and a segment can have no style: a blank line does. On the
-    first full repaint (a resize, going full screen) it raised and took spektr down (2026-11-07).
-    Its sibling ``NoColor`` already passes unstyled segments through; this does the same."""
+    """Textual's ``Monochrome`` filter (on when ``NO_COLOR`` is set, on a truecolor terminal) reads ``style.color`` of every segment, and a segment can have no style: a blank line does."""
     from rich.style import Style
     from textual.filter import Monochrome
 
@@ -127,17 +124,7 @@ def _safe_filters(app: App) -> None:
 
 
 def _coalesce_sync_frames(app: App | None = None) -> None:
-    """One Textual frame, one queue entry: hold begin..end together through the writer queue.
-
-    ``App._display`` brackets each repaint in synchronized-output markers, but
-    writes the markers as separate queue entries from the chunks between them
-    (on Windows the payload is also split into 8 KiB chunks). The direct and
-    sixel writers already send each frame as one write. Merge the bracketed
-    runs at the queue so a Textual frame is one entry like the others: the byte
-    stream is unchanged, only the queue accounting and the atomicity improve.
-    Patches ``WriterThread.write`` once for the run, like the other Textual
-    patches; a single write is already one entry and passes straight through.
-    """
+    """One Textual frame, one queue entry: hold begin..end together through the writer queue."""
     from textual._ansi_sequences import SYNC_END, SYNC_START
     from textual.drivers._writer_thread import WriterThread
 
@@ -176,19 +163,7 @@ _late_reply_app = None
 
 
 def _swallow_late_replies(app: App) -> None:
-    """Keep spektr's own terminal answers from becoming key presses, for the whole run.
-
-    ``termcaps`` asks the terminal two questions at start (``CSI 16 t`` for the cell
-    size, ``CSI c`` for DA1) and stops listening after 0.25 s. An answer that
-    comes later (SSH, a slow first start) reaches Textual, whose parser does not
-    know either reply and, after its escape timeout, replays it as keys --
-    ``[``, ``6``, ``;``, ``2``, ``0``, ``;``, ``1``, ``0``, ``t`` -- which hit
-    spektr's bindings. Both Windows and Linux drivers turn bytes into events
-    through ``XTermParser``, so the filter patches that class, the way
-    ``_safe_filters`` patches Textual's filters. Only the two answers are
-    swallowed (a cell-size answer also updates ``app.termcaps.cell_px``); the
-    sync-mode answer, in-band resize, keys, mouse and paste pass through.
-    """
+    """Keep spektr's own terminal answers from becoming key presses, for the whole run."""
     global _late_reply_app
     _late_reply_app = app
     import dataclasses
@@ -234,7 +209,7 @@ def _swallow_late_replies(app: App) -> None:
     def _feed(self, data: str):
         if not data and not getattr(self, "_spektr_buf", ""):
             return orig_feed(self, data)
-        if not data:  # end of input with a held fragment: hand it over, then close
+        if not data:
             held = self._spektr_buf
             self._spektr_buf, self._spektr_buf_at = "", None
             tokens = list(orig_feed(self, held))
@@ -243,7 +218,7 @@ def _swallow_late_replies(app: App) -> None:
         combined = getattr(self, "_spektr_buf", "") + data
         out, i, in_paste = [], 0, bool(getattr(self, "_spektr_in_paste", False))
         while i < len(combined):
-            if in_paste:  # paste passes untouched until its end marker
+            if in_paste:
                 end = combined.find("\x1b[201~", i)
                 if end == -1:
                     out.append(combined[i:])
@@ -273,8 +248,6 @@ def _swallow_late_replies(app: App) -> None:
                 i += match.end()
                 continue
             if _could_be_target(rest):
-                # Held here, not handed to the parser: the rest may complete the
-                # answer on the next feed, and must never reach the parser.
                 self._spektr_buf = rest
                 self._spektr_buf_at = time.monotonic()
                 self._spektr_in_paste = in_paste
@@ -462,7 +435,7 @@ class Spektr(App):
         from pathlib import Path
 
         lyrics.MISS_LOG = Path(config_dir or config.config_dir()) / "lyrics-misses.txt"
-        self._glow_said: str | None = None     # the terminal's glow, read when settings open
+        self._glow_said: str | None = None
         self.settings = (settings or config.load(config_dir)).clamp()
         self._overlay = None
         self._shuffle_timer = None
@@ -519,11 +492,7 @@ class Spektr(App):
         return self.query_one(AudioVisualizer)
 
     def _guard(self, callback):
-        """A timer's callback that does nothing once the picture is gone.
-
-        Timers can fire while the app shuts down, after the visualiser has been unmounted: the
-        status banner's 3.5 s timer did, and ``self.viz`` raised NoMatches, which Textual treats
-        as a crash. A callback that finds no visualiser has nothing left to do."""
+        """A timer's callback that does nothing once the picture is gone."""
         if callback is None:
             return None
         import inspect
@@ -625,8 +594,7 @@ class Spektr(App):
         self._open_overlay(WelcomePanel(self.settings.theme), self._answer_preset)
 
     def _answer_preset(self, yes: bool) -> None:
-        """Yes: the maker's setup, through the same setters the settings panel uses. No: the
-        defaults. Saved either way, with the random theme, so it is never asked again."""
+        """Yes: the maker's setup, through the same setters the settings panel uses."""
         self.settings._first_run = False
         if yes:
             self._apply_preset()
@@ -668,7 +636,6 @@ class Spektr(App):
         for key, value in presets.differs(self.settings).items():
             fn = setters.get(key)
             if fn is None:
-                # shuffle and glow: off in the preset, as they are by default; nothing to start.
                 setattr(self.settings, key, value)
             else:
                 fn(value)
@@ -688,15 +655,14 @@ class Spektr(App):
             return
         spot = self._tip_spot()
         if spot is None:
-            return                      # no footer, or no room beside its keys: no tip, not a worse one
+            return
         text = self._tip_picker.next(self)
         self._tip_at = time.monotonic() + random.uniform(*tips_mod.GAP_S)
         if text:
             board.run(text, *spot)
 
     def _tip_spot(self):
-        """Where a tip can go: the empty right end of the footer, past its last key, in the
-        footer's own colours. (x, width, text colour, background), or None if there is no room."""
+        """Where a tip can go: the empty right end of the footer, past its last key, in the footer's own colours."""
         from textual.widgets._footer import FooterKey
 
         try:
@@ -756,17 +722,14 @@ class Spektr(App):
             pass
 
     def on_resize(self, event) -> None:
-        """The cell count changed: maybe the font size did too (zoom, ctrl+scroll), and the cell size
-        in pixels was asked only at start (termcaps.py). Ask again once the resizing settles."""
+        """The cell count changed: maybe the font size did too (zoom, ctrl+scroll), and the cell size in pixels was asked only at start (termcaps.py)."""
         timer = getattr(self, "_cell_ask_timer", None)
         if timer is not None:
             timer.stop()
         self._cell_ask_timer = self.set_timer(CELL_ASK_S, self._ask_cell_size)
 
     def _ask_cell_size(self) -> None:
-        """``CSI 16 t`` again. The answer comes in through Textual's input, where the late-answer
-        filter takes it out and sets ``termcaps.cell_px``; sixel and the round modes read that every
-        frame. Only where the terminal answered at start: one that did not would not now either."""
+        """``CSI 16 t`` again."""
         self._cell_ask_timer = None
         caps = getattr(self, "termcaps", None)
         driver = getattr(self, "_driver", None)
@@ -1109,11 +1072,7 @@ class Spektr(App):
             self.notify("shuffle off", timeout=2)
 
     def action_shuffle_now(self) -> None:
-        """One shuffle step right now, the way shuffle would take it, whether or not shuffle is on.
-
-        It does not turn shuffle on or off and does not touch the saved mode and theme. With
-        shuffle on, its clock starts over, so the next step does not come straight after.
-        """
+        """One shuffle step right now, the way shuffle would take it, whether or not shuffle is on."""
         self._shuffle_now()
         if self.settings.shuffle:
             self._stop_shuffle()
@@ -1369,14 +1328,7 @@ class Spektr(App):
         self._follow_song(track)
         self._update_subtitle()
 
-    # ── the Lyrics mode ────────────────────────────────────────────────────
-    #
-    # The clock follows the media session's own position when it reports one
-    # (Windows and Linux players mostly do), read once a second while Lyrics
-    # is on screen, and pauses when the player pauses. When a player reports
-    # none, the clock starts when we hear about the song, half a poll back to
-    # pay for the delay, and the [ and ] keys correct it by hand. The rest is
-    # in docs/code-notes/spektr_audio/lyrics.md.
+    # ── the Lyrics mode ──────────────────────────────────────────────────── The clock follows the media session's own position when it reports one (Windows and Linux players mostly do), read once a second while Lyrics is on screen, and pauses when the player pauses.
 
     async def _poll_lyrics(self) -> None:
         """A faster look at the player, only while the words are on screen."""
@@ -1426,7 +1378,7 @@ class Spektr(App):
         except RuntimeError:
             return
         task = asyncio.create_task(self._fetch_lyrics(track))
-        self._lyric_tasks.add(task)              # the loop holds tasks weakly; keep this one alive
+        self._lyric_tasks.add(task)
         task.add_done_callback(self._lyric_tasks.discard)
 
     async def _fetch_lyrics(self, track) -> None:
@@ -1441,9 +1393,7 @@ class Spektr(App):
         self._lyrics_state = "ready" if got is not None else "none"
 
     def _lyric_rows(self, found, span: float):
-        """The song's words, their times, and both as pairs, built once per song (and length), not once a frame.
-
-        A new tuple every frame also defeated every cache in the lyric modes keyed on it."""
+        """The song's words, their times, and both as pairs, built once per song (and length), not once a frame."""
         key = (id(found), span)
         cached = getattr(self, "_lyric_rows_cache", None)
         if cached is not None and cached[0] == key and cached[1] is found:
@@ -1677,8 +1627,7 @@ class Spektr(App):
         self._glow_said = glow.state()
 
     def _show_status_after_splash(self) -> None:
-        """The start-up status, once the splash is gone: drawn during it, its build (about 40 ms)
-        landed on the glint as a late frame, since the splash grew to about 1.8 s."""
+        """The start-up status, once the splash is gone: drawn during it, its build (about 40 ms) landed on the glint as a late frame, since the splash grew to about 1.8 s."""
         if self.splash_up:
             self.set_timer(0.1, self._show_status_after_splash)
             return
@@ -1686,9 +1635,6 @@ class Spektr(App):
 
     def _apply_glow_on_start(self) -> None:
         """Take out a glow a crashed spektr left behind, then put it back if it is wanted."""
-        # Changing the shader makes the terminal reload its settings and compile the shader; it
-        # stalls a moment. Done during the splash, that stall lands on the animation.
-        # Wait until the splash is gone.
         if self.splash_up:
             self.set_timer(0.1, self._apply_glow_on_start)
             return

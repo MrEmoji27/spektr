@@ -139,3 +139,206 @@ tablet, where before they were read once a session. It runs on the lyrics thread
 words, not the picture.
 
 `release_lexicons()` drops them all; the bridge calls it when native letters are turned off.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### (module)
+
+Romanised lyrics in their own script, for every Dakshina language.
+
+Many songs in Indian languages are only in Latin letters online: lrclib,
+Kuwo and JioSaavn all carry them romanised, so in the "native" lyric
+script the user still reads Latin. This turns a Latin line into the
+song's own script.
+
+First a word list (``data/<lang>_latin_to_native.tsv.gz``, from
+Google's Dakshina dataset; see the README beside it): a known word is
+used exactly as the list spells it. Then the common spelling variants
+of that list are tried against it. Only an unknown word goes through
+the letter rules, which are the reverse of :mod:`spektr_audio.indic`
+(the Indian scripts to Latin), shifted from Devanagari to each
+script's block. Sinhala, Sindhi and Urdu have no letter rules here:
+lexicon and variants only, and an unknown word stays in Latin.
+
+English words lyrics mix in (``the``, ``love``, ``baby``...) and
+anything that is not a Latin word at all pass through unchanged. The
+terminal cannot draw these scripts, so this is only used on Android,
+in the native lyric path, and only when :func:`guess_language` says
+which language the song is.
+
+:func:`to_devanagari` and :func:`looks_hindi` are thin wrappers kept
+for code that still uses them.
+
+### _HEPBURN
+
+Romanised Japanese: nearly every word is Hepburn syllables (a vowel, or n, at the end of each).
+On lrclib (2026-11-08) Japanese songs in romaji came out 97-100% such words; Hindi, Urdu and
+Punjabi songs 59-72% (dil, pyaar, hum, ishq). Short romaji (no, ni, wo, ga, made) is all over
+the Urdu list, so Lemon in romaji was written half in Urdu letters. At this share or more the
+song is left alone.
+
+### _lexicon_path
+
+The pre-global file: Hindi only, before the rename. Kept working
+so an unmigrated checkout still converts Hindi.
+
+### _Book
+
+A word list packed small: the Latin words in one string, the native spellings in another, and
+where each starts, looked up by binary search over the sorted Latin words.
+
+It was a dict until 2026-11-08: guessing a song's language loads all twelve lists, about 900,000
+words, and as a dict of Python strings that was 136 MB (most of the app's memory on the tablet).
+Packed, the same lists take about a fifth of that, and a lookup is some twenty string compares.
+
+### _lexicon
+
+The word list: lower-case Latin word to its commonest native spelling.
+
+Callers that need fewer than all twelve lists in memory at once must
+call :func:`release_lexicons` between languages (``guess_language``
+does, so the full twelve are never resident at once).
+
+A word given twice keeps its first spelling, as the dict did with its last: there are none.
+
+### release_lexicons
+
+Drop every word list.
+
+The twelve packed lists are about 27 MB together. Only the guessed
+language's list is needed to convert a song, and nothing else needs
+them at all: turn the convert setting off and they all go. For
+``None``, no winner is resident either.
+
+### _variants
+
+The common spellings of ``word`` to try in the word list.
+
+One transformation at a time, so a word that is only a spelling
+away comes back quickly and a word far away does not come back as
+something else. Vowel length is the big one: the list writes a
+long vowel as ``aa``/``ee``/``oo`` and lyrics often write it short.
+
+Doubled letters written single (``mohabbat`` is in the list as
+``mohabat`` by some writers). Vowels are already above.
+
+And the other way: an aspiration the list writes (``kuchh``).
+
+``hum`` for ``ham`` (the list writes the ``a`` of हम as ``a``).
+
+Last, long vowels written out where lyrics write them short
+(``hun`` for ``hoon``).
+
+### short
+
+Long vowels written short, all together and one at a time.
+
+### _rule_devanagari
+
+One unknown word in Devanagari, by the letter rules alone.
+
+The reverse of :mod:`spektr_audio.indic`: a consonant takes its
+vowel sign, a consonant with no vowel stands bare, and so on.
+See the code notes for what is guessed.
+
+a letter with no rule (should not happen for a-z)
+
+An ``n``/``m`` between a vowel and another consonant is a
+nasal on the vowel, not a letter of its own: ``sambhal``.
+Not before ``y`` (``kanya``: a ``n`` joined to ``y``) or
+``h`` (``anhoni``), and not doubled (``kanna``).
+
+``lagaun``: the ``au`` is ``a`` + ``u`` (लगाऊँ),
+not the diphthong (लगौन).
+
+A final ``i``/``u`` in Latin is usually a long vowel in
+Devanagari: ``meri``, ``tu``. The word list has the
+exceptions (``kavi``, ``guru``).
+
+A final ``a`` is a long vowel too: ``laga`` is लगा,
+not लग. A silent ``a`` is written with no letter
+for it (``dil``).
+
+A halant in the middle when the consonant is doubled,
+at the start of a cluster, or half of a known conjunct.
+At the end of a word the letter stands bare, as the
+word list writes it (``dil``, ``tum``, ``kaam``).
+
+A verb's ``aun`` is a nasalised vowel (लगाऊँ), not an
+anusvara: the chandrabindu.
+
+### aun_tail
+
+A nasal at the end written as part of the vowel: ``mein``,
+``baatein`` (``ein``), the oblique plural ``baaton`` (``on``).
+Any other final ``n``/``m`` is a consonant (``din``, ``kaam``).
+A verb ending in ``aun`` is ``aa`` + ``u`` + nasal (``lagaun`` is
+लगाऊँ, not लगौन): split in the loop below. Short words are
+nouns (``kaun``, ``maun``) and keep the diphthong.
+
+### _shift
+
+Devanagari ``text`` in ``lang``'s script, by the block offset.
+
+The Indian blocks are laid out the same way as Devanagari (that is
+how Unicode took them from ISCII; see :mod:`spektr_audio.indic`),
+so a letter is its offset from the block start. Tamil has no
+letters for aspirates and voiced stops: they map to the plain
+letter (``kh`` and ``gh`` to ``ka``), and its nukta and
+chandrabindu have no letters at all, so the nukta is dropped and
+the chandrabindu is the anusvara. Malayalam's nukta slot is its
+circular virama, so a nukta is dropped there too. Bengali has no
+separate ``va`` letter, so ``va`` is ``ba``.
+
+### to_native
+
+One lyric line in its own script, from romanised words.
+
+``lang`` is a Dakshina code (``hi``, ``ta``, ``ur``...). Punctuation,
+numbers, spaces and English words stay as they are. A word already
+in its script stays as it is. An unknown language, or an unknown
+word in Sinhala, Sindhi and Urdu (letter rules only in the other
+scripts), stays in Latin.
+
+### guess_language
+
+Which word list covers ``lines`` best, as a Dakshina code, or None.
+
+Words in a word list count for that language, English words count
+against all of them, and words that are both (``hi``, ``do``,
+``to``...) count for neither. A song is a language when its list
+covers a good share of its words and beats English. Hindi and Urdu
+share most romanised words, and Hindi with Marathi and Punjabi the
+same way, so Hindi wins a close call: another language must beat
+it clearly (at least two more words and half as many again)
+before it is picked instead.
+
+The lists are scored one at a time and released as they go, so the
+guess never has all twelve (about 27 MB packed) in memory at once;
+only the winner's list stays, for the convert that follows.
+
+One list at a time: all twelve packed are about 27 MB together, and
+the counts for each language are independent, so score then release.
+The winner is reloaded at the end, so the convert that follows does
+not reload it line by line. Same counts as loading them all.
+
+Hindi and Urdu, Marathi and Punjabi share most romanised
+words, and a larger list covers more of the shared words, so
+Hindi wins unless the other clearly wins: half as many again.
+
+An exact tie the other way: the first in the order wins.
+
+An exact tie the other way: the first in the order wins.
+
+Keep only the winner's list: the eleven losers are not needed to
+convert the song, and holding them costs another 25 MB.
+
+### to_devanagari
+
+── the old Hindi names, kept working ─────────────────────────────────────
+
+One lyric line in Devanagari letters, from romanised Hindi.
+
+Punctuation, numbers, spaces and English words stay as they are.
+A word already in Devanagari stays as it is.
+

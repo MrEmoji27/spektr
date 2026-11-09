@@ -41,18 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/**
- * The theme editor, made for a touch screen: the desktop's editor (settings, theme editor) nudges
- * HSL a key press at a time; here each colour is a chip and three sliders, and the picture behind
- * follows as you drag.
- *
- * A theme is six colours: the ramp's low, mid and high, the accent, and the background and text,
- * which follow from the ramp (palette.derive_bg / derive_fg) until "set background and text"
- * unlocks them. The engine holds the colours ([EngineManager.previewTheme]), so the picture is
- * drawn by the same code as a saved theme; while you edit, it also says which theme yours looks
- * like ([EngineManager.lookAlike]), true black taken into account, because two themes that look
- * the same on the screen are one theme with two names.
- */
+/** The theme editor, made for a touch screen: the desktop's editor (settings, theme editor) nudges HSL a key press at a time; here each colour is a chip and three sliders, and the picture behind follows as you drag. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
@@ -71,9 +60,8 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
         hsl.clear()
         spec.forEach { hsl.add(hexToHsl(it)) }
         name = EngineManager.theme + "-mine"
-        version++                            // preview and look-alike at once, not on the first drag
+        version++
     }
-    // Leaving any way but save (cancel, the sheet's ✕, back) puts the theme on screen back.
     var saved by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose { if (!saved) EngineManager.cancelThemeEdit() }
@@ -99,14 +87,12 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
             "Starts from the theme on screen. Pick a colour, drag its sliders; the picture follows.",
             color = fg.copy(alpha = 0.65f), fontSize = 13.sp,
         )
-        // The theme as it stands: low to high, the way the picture climbs it.
         Box(
             Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(10.dp))
                 .background(Brush.horizontalGradient((0..2).map { Color(hslToArgb(hsl[it])) }))
                 .border(1.dp, fg.copy(alpha = 0.18f), RoundedCornerShape(10.dp)),
         )
         val labels = if (unlocked) SLOTS else SLOTS.take(4)
-        // Which colour the sliders move: one joined control, each choice with its swatch.
         Row(Modifier.horizontalScroll(rememberScrollState())) {
             ChoiceRow(palette) {
                 labels.forEachIndexed { i, label ->
@@ -127,7 +113,6 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
             Color.Black, Color(hslToArgb(floatArrayOf(cur[0], cur[1], 0.5f))), Color.White,
         )), fg) { v -> hsl[s] = floatArrayOf(cur[0], cur[1], v); version++ }
 
-        // A switch, not a chip: the background and text either follow the colours or are picked here.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("own background and text", color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -141,7 +126,6 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
             }
         }
         if (like.isNotEmpty()) {
-            // A note, not a heading: it is advice about the colours, quiet beside them.
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(fg.copy(alpha = 0.06f))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -159,11 +143,10 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(fg.copy(alpha = 0.05f))
                 .border(1.dp, fg.copy(alpha = 0.16f), RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
         )
-        // Save is the theme's accent, the one strong button; the rest quiet, delete last.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
             if (EngineManager.theme in EngineManager.userThemes) {
                 EditorChip("delete ${EngineManager.theme}", false, palette) {
-                    saved = true                 // deleting switches theme itself
+                    saved = true
                     EngineManager.deleteTheme(EngineManager.theme)
                     onClose()
                 }

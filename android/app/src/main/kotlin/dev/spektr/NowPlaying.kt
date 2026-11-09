@@ -17,19 +17,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/**
- * Android only lets an app read other apps' media sessions if it is a notification listener the
- * user has switched on. This service does nothing else: it exists so [NowPlaying] may ask.
- */
+/** Android only lets an app read other apps' media sessions if it is a notification listener the user has switched on. */
 class MediaAccessService : NotificationListenerService()
 
-/**
- * What the tablet is playing, for the lyric modes: title, artist, length, and where the song is.
- *
- * The desktop asks Windows; this asks Android's media sessions. Position comes with the time it was
- * read (`lastPositionUpdateTime`), so the engine places the words by the player's own clock rather
- * than by guessing.
- */
+/** What the tablet is playing, for the lyric modes: title, artist, length, and where the song is. */
 object NowPlaying {
     /** Whether the user has given spektr notification access. Without it there is no song. */
     var granted by mutableStateOf(false)
@@ -112,7 +103,6 @@ object NowPlaying {
         val state = c?.playbackState
         val playing = state?.state == PlaybackState.STATE_PLAYING
         val position = if (state != null && state.position >= 0) state.position / 1000.0 else -1.0
-        // How long ago the player read that position, on the same clock it used.
         val age = if (state != null && state.lastPositionUpdateTime > 0) {
             (SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) / 1000.0 * (if (playing) state.playbackSpeed.toDouble() else 0.0)
         } else 0.0

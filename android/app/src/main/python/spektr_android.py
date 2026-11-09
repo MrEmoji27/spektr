@@ -11,24 +11,15 @@ import time
 
 import numpy as np
 
-# The analyser steps every 512 samples here, not 256: 94 times a second instead of 187, still above
-# the frame rate. On this tablet one step costs about 4 ms of Python, so 256 spent 84% of a core on
-# analysis and starved the drawing. Every time constant follows hop_seconds(), and on ten
-# hand-tapped songs the beat F-score is the same (0.732 against 0.734). The analyser module binds
-# HOP and ANALYSES_PER_SEC when it loads, so both are set on it as well as on rates.
 import spektr_audio.audio.analysis as _analysis_mod  # noqa: E402
 
-# Two Python threads share one core's worth of GIL: the analyser and the render. With the default
-# 5 ms switch interval the render waited up to 5 ms for every handover, which showed as frame
-# spikes of 50-80 ms under load. 1 ms costs a little switching and takes the spikes out.
 import spektr_audio.audio.rates as _rates  # noqa: E402
 
 ANDROID_HOP = 512
 
 
 def _tune_for_android() -> None:
-    """The hop and the GIL interval above. Called when an Engine is built, not at import, so that
-    importing this module (the tests do) leaves the desktop's analyser as it was."""
+    """The hop and the GIL interval above."""
     sys.setswitchinterval(float(os.environ.get("SPEKTR_SWITCH_S", "0.001")))
     _rates.HOP = _analysis_mod.HOP = ANDROID_HOP
     _analysis_mod.ANALYSES_PER_SEC = _rates.analyses_per_sec()
@@ -53,11 +44,7 @@ _BIG: set[int] | None = None
 
 
 def _big_cores() -> set[int]:
-    """The cores with the highest top clock, read once from sysfs; empty if the chip is uniform.
-
-    On the tablet (MT8797: four A55 at 2.0 GHz, four A78 at 2.6) nice -8 alone still let the
-    scheduler move Python onto an A55 for seconds at a time, and every cost doubled while it sat
-    there. ``SPEKTR_PIN=0`` turns the pinning off."""
+    """The cores with the highest top clock, read once from sysfs; empty if the chip is uniform."""
     global _BIG
     if _BIG is None:
         _BIG = set()
@@ -81,14 +68,7 @@ UCLAMP_STATE = "not tried"
 
 
 def _uclamp(tid: int, floor: int) -> None:
-    """Ask the kernel to clock this thread's core as if it were at least ``floor``/1024 busy.
-
-    schedutil picks the clock from how busy the core looks, and a paced frame loop never looks
-    busy: a frame that fits its slot leaves the core idle for the rest. So the big cores sat at
-    700 MHz of 2.6 GHz, every frame took four times as long, pacing stepped the rate down, which
-    made the core look idler still. sched_setattr with UTIL_CLAMP_MIN is the floor ADPF hint
-    sessions set on phones that have them; this tablet has none. Linux arm64 only; anything
-    else, or a refusal, leaves the thread as it was."""
+    """Ask the kernel to clock this thread's core as if it were at least ``floor``/1024 busy."""
     global UCLAMP_STATE
     if floor <= 0:
         UCLAMP_STATE = "off"
@@ -110,14 +90,13 @@ def _uclamp(tid: int, floor: int) -> None:
                 ("util_min", ctypes.c_uint32), ("util_max", ctypes.c_uint32),
             ]
 
-        # KEEP_POLICY | KEEP_PARAMS | UTIL_CLAMP_MIN: change the floor and nothing else.
         attr = _Attr(size=ctypes.sizeof(_Attr), flags=0x08 | 0x10 | 0x20, util_min=min(1024, floor))
         libc = ctypes.CDLL(None, use_errno=True)
         if libc.syscall(nr, int(tid), ctypes.byref(attr), 0) == 0:
             UCLAMP_STATE = f"floor {floor}/1024"
         else:
             UCLAMP_STATE = f"refused, errno {ctypes.get_errno()}"
-    except Exception as exc:  # ctypes missing, odd libc: speed only
+    except Exception as exc:
         UCLAMP_STATE = f"failed: {exc}"
 
 
@@ -186,9 +165,7 @@ def _to_srgb(c: np.ndarray) -> np.ndarray:
 
 
 def _oled_fg(theme) -> str:
-    """The chrome's text on a true-black background. A light theme's text is near black (the user,
-    2026-11-07: "with modus-operandi all the UI text goes black"), so it takes the theme's own pale
-    background instead, or a pale tint of its hot colour."""
+    """The chrome's text on a true-black background."""
     from spektr_audio.render.palette import contrast_ratio, derive_fg
 
     if contrast_ratio(theme.fg, "#000000") >= 7.0:
@@ -258,10 +235,8 @@ def _clamp_bars(n: int) -> int:
 #: Fonts the lyric modes may be drawn in, picked on the tablet per mode. Every one renders a line;
 #: one too tall for the screen falls back to the mode's own smaller type, as on the desktop.
 LYRIC_FONTS = (
-    # the terminal's own text, no art letters; then Geist (2026-11-05), real typefaces in braille dots
     "plain", "geist-pixel", "geist-pixel-large", "geist", "geist-mono",
     "alphabet", "standard", "slant", "small", "smslant", "mini",
-    # plain terminal faces (2026-11-05): the console's own Terminus first
     "terminus", "mono9", "digital", "thin", "contessa", "cybersmall", "straight", "basic", "rounded",
     "bulbhead", "smallcaps", "lean",
     "smshadow", "shadow", "big", "doom",
@@ -290,15 +265,9 @@ LYRIC_DELAY_MAX_MS = 1500
 
 
 class _Words:
-    """The song the tablet is playing and its words: the desktop app's lyrics plumbing, without Textual.
-
-    Kotlin reads the media session and calls :meth:`set_track`; the lookup runs on a thread of its
-    own, so a slow server never costs a frame; :meth:`view` is what a lyric mode draws, built
-    exactly as the desktop's ``_lyrics_words``."""
+    """The song the tablet is playing and its words: the desktop app's lyrics plumbing, without Textual."""
 
     def __init__(self) -> None:
-        # The media session gives the player's own position, exact to the millisecond: no need to
-        # let the clock wander 0.4 s (lyrics.JITTER_S, for the desktop's coarser sources).
         self.clock = _lyrics.LyricsClock(jitter=LYRIC_JITTER_S)
         self.native = False
         self.native_letters = False
@@ -310,7 +279,7 @@ class _Words:
         self._rows = None
 
     @property
-    def hindi_letters(self) -> bool:  # the old name, kept working
+    def hindi_letters(self) -> bool:
         return self.native_letters
 
     @hindi_letters.setter
@@ -349,20 +318,12 @@ class _Words:
         self.state = "ready" if got is not None else "none"
 
     def _convert_native(self, got):
-        """Romanised words in their own script, when the setting asks for it.
-
-        Only in the native script, only when the words found are in
-        Latin letters and their language is guessed, and never when a
-        line is already in its own script. Line times and word times
-        are kept: only the text changes.
-        """
+        """Romanised words in their own script, when the setting asks for it."""
         if got is None or not self.native_letters or not self.native:
             return got
         texts = [line for _when, line in got.lines]
         if any(_indic.has_indic(text) for text in texts):
             return got
-        # Arabic and Sinhala are native text too, but indic only knows
-        # the Indian scripts: any line with a non-Latin letter stays.
         if any(any(not ch.isspace() and not ch.isascii() and ch.isalpha() for ch in text)
                for text in texts):
             return got
@@ -434,8 +395,6 @@ class _Words:
         if self.state != "ready" or found is None:
             return _lyrics.LyricsView(self.state, track)
         clock = self.clock
-        # The words wait ``delay`` behind the player: what it reports is what it decoded, and a
-        # Bluetooth headset plays that a fifth of a second later.
         position = clock.position - self.delay
         span = song.duration if song is not None and song.duration else 0.0
         words, times, pairs = self._lines(found, span)
@@ -495,7 +454,7 @@ class Engine:
         self._stats_render_max = 0.0
 
         self._last_push = self._t0
-        self._last_real = 0.0          # the last real audio block; _feed_silence moves _last_push
+        self._last_real = 0.0
         self._words = _Words()
         # Songs that ended with no words, noted in the app's own files (HOME under Chaquopy), never sent.
         _lyrics.MISS_LOG = os.path.join(os.environ.get("HOME") or ".", "lyrics-misses.txt")
@@ -504,8 +463,8 @@ class Engine:
         self._lyric_align = "left"
         self._overlay: list | None = None
         self._stage: dict | None = None
-        self._exit: tuple[float, float] | None = None     # stop morph: (start, seconds)
-        self._enter: tuple[float, float] | None = None    # home entrance: (start, seconds)
+        self._exit: tuple[float, float] | None = None
+        self._enter: tuple[float, float] | None = None
         self._lyric_text = "real"
         self._stats_ana = 0.0
         self._stats_hops = 0
@@ -550,7 +509,6 @@ class Engine:
         self._last_seq = -1
         self._last_onset_seq = 0
         self._last_accent_seq = 0
-        # Every hit into the bars and the modes' effects, as on the desktop (spektr_audio/react.py).
         self._reaction = Reaction()
         self._plain = Plain()
         self.react_hits = True
@@ -589,12 +547,7 @@ class Engine:
     _pinned_at = 0.0
 
     def _repin(self, now: float) -> None:
-        """Boost and pin the render thread (this one) and the analyser again, once a second.
-
-        Android moves an app between cpusets when it goes to the background and back (the capture
-        consent dialog does it), and a cpuset move overwrites every thread's affinity with the
-        set's cores. Seen live: after the dialog both threads were back on 0-7, and an analysis
-        hop cost 6 ms instead of 1.6."""
+        """Boost and pin the render thread (this one) and the analyser again, once a second."""
         self._pinned_at = now
         self._boost(threading.get_native_id())
         self._boost(getattr(self._analyser._thread, "native_id", None))
@@ -617,9 +570,9 @@ class Engine:
             self._stats_sample_peak,
             self._stats_render / n * 1000.0,
             self._stats_render_max * 1000.0,
-            self._stats_ana / span * 1000.0,       # analyser ms per second of wall time
+            self._stats_ana / span * 1000.0,
             self._stats_hops / span,
-            self._stats_mode / n * 1000.0,         # the mode's own share of a render
+            self._stats_mode / n * 1000.0,
         ]
         self._stats_ana = 0.0
         self._stats_hops = 0
@@ -660,8 +613,6 @@ class Engine:
         now = time.monotonic()
         wind = getattr(self, "_wind", None)
         if wind is not None:
-            # The glide stop: the music turned down evenly in decibels, so the picture sinks the
-            # way it does when a song fades out, to silence at the end.
             p = (now - wind[0]) / wind[1]
             gain = 0.0 if p >= 1.0 else 10.0 ** (-WIND_DB * (p * p * (3.0 - 2.0 * p)) / 20.0)
             buf = buf * np.float32(gain)
@@ -669,12 +620,7 @@ class Engine:
         self._ring.push(buf)
 
     def doctor(self, w: int, h: int, mode: str, fps: int) -> list[list[str]]:
-        """The doctor's rows, as [area, name, value, status, advice] strings.
-
-        The engine half of ``spektr --doctor`` (``checkup.engine_checks``: speed at this grid,
-        analysis cost, fonts) and what only this side knows: the cores Python runs on, the
-        clock floor, and whether real audio is arriving. The app adds the device's own rows.
-        Takes about two seconds; the picture stutters while the modes are timed."""
+        """The doctor's rows, as [area, name, value, status, advice] strings."""
         from spektr_audio import checkup
         from spektr_audio.doctor import INFO, OK, WARN, Check
 
@@ -693,8 +639,6 @@ class Engine:
             now_on = sorted(os.sched_getaffinity(int(tid))) if tid and hasattr(os, "sched_getaffinity") else []
         except OSError:
             now_on = []
-        # On fast cores is what matters, not on every one: Android keeps some out of an app's
-        # cpuset (seen: 4, 5, 7 of 4-7).
         pinned = bool(big) and bool(now_on) and set(now_on) <= set(big)
         rows.append(Check("engine", "fast cores", f"{big or 'unknown'}, analysis on {now_on or 'unknown'}",
                           OK if pinned or not big else INFO,
@@ -757,8 +701,6 @@ class Engine:
         """``[bg, fg, *ramp]`` as Kotlin should draw them, OLED applied."""
         if not self._oled:
             return [self._theme.bg, self._theme.fg, *self._palette.hexes]
-        # An animated theme (rainbow) is a loop of hues with no dark end: blackening its bottom
-        # quarter put a black band in the loop that every colour then rolled through.
         ramp = list(self._palette.hexes)
         return ["#000000", _oled_fg(self._theme), *(ramp if _animated(self._theme) else _blacken(ramp))]
 
@@ -789,27 +731,20 @@ class Engine:
         return v
 
     def set_lyric_script(self, name: str) -> str:
-        """"original" (the Indian scripts in Latin letters, as on the desktop) or "native" (their own
-        letters, shaped by the app over the grid: ``overlay``)."""
+        """"original" (the Indian scripts in Latin letters, as on the desktop) or "native" (their own letters, shaped by the app over the grid: ``overlay``)."""
         if name in ("original", "native"):
             self._lyric_script = name
             self._words.set_native(name == "native")
         return self._lyric_script
 
     def set_native_letters(self, name: str) -> str:
-        """"off" (romanised words stay in Latin letters) or "convert" (they are written in
-        their own script, in the native script only: ``_Words._convert_native``)."""
-        # Migrate the old stored value: an engine made before the rename
-        # still carries ``_hindi_letters``.
+        """"off" (romanised words stay in Latin letters) or "convert" (they are written in their own script, in the native script only: ``_Words._convert_native``)."""
         current = getattr(self, "_native_letters", getattr(self, "_hindi_letters", "off"))
         if name in ("off", "convert"):
             self._native_letters = name
             self._hindi_letters = name
             self._words.set_native_letters(name == "convert")
             if name == "off":
-                # No convert, no word lists: the guessed language's list
-                # from the last song goes too, and the next song on the
-                # convert setting loads only what it needs again.
                 _native.release_lexicons()
             return self._native_letters
         self._native_letters = current
@@ -833,9 +768,7 @@ class Engine:
         return ms
 
     def wind_down(self, seconds: float) -> None:
-        """Stop, the glide way: from now the music the analyser hears is turned down to silence over
-        ``seconds``, evenly in decibels, so the mode settles as if the song faded out. The app dims
-        the picture to the home screen's level meanwhile; at the end the picture is home's."""
+        """Stop, the glide way: from now the music the analyser hears is turned down to silence over ``seconds``, evenly in decibels, so the mode settles as if the song faded out."""
         self._wind = (time.monotonic(), max(0.1, float(seconds)))
 
     def wind_clear(self) -> None:
@@ -843,9 +776,7 @@ class Engine:
         self._wind = None
 
     def stop_morph(self, seconds: float) -> None:
-        """Stop, the morph way: from now the picture dissolves into nothing over ``seconds``, the
-        mode running and hearing the music all the while, in its family's morph entrance played
-        out. It stays empty after, until ``home_entrance``."""
+        """Stop, the morph way: from now the picture dissolves into nothing over ``seconds``, the mode running and hearing the music all the while, in its family's morph entrance played out."""
         self._exit = (time.monotonic(), max(0.1, float(seconds)))
         self._enter = None
 
@@ -861,7 +792,7 @@ class Engine:
         codes = out[0]
         blank = (np.full_like(codes, _SPACE), np.zeros_like(out[1]))
         if len(out) == 3:
-            blank += (np.full_like(out[2], 255),)          # 255: no background (GridRenderer)
+            blank += (np.full_like(out[2], 255),)
         style = _dissolve.Style(entrance=_dissolve.ENTRANCES.get(mode.group) or "draw", travel=False)
         now = time.monotonic()
         if self._exit is not None:
@@ -876,15 +807,13 @@ class Engine:
         return _dissolve.blend(blank, out, _dissolve.ease(p), style=style)
 
     def set_lyric_text(self, name: str) -> str:
-        """"real" (Lyrics and Lyric Line drawn by the app as real text: ``lyric_stage``) or "grid"
-        (the engine draws them in the grid, as on the desktop)."""
+        """"real" (Lyrics and Lyric Line drawn by the app as real text: ``lyric_stage``) or "grid" (the engine draws them in the grid, as on the desktop)."""
         if name in ("real", "grid"):
             self._lyric_text = name
         return self._lyric_text
 
     def set_lyric_sweep(self, name: str) -> str:
-        """How the sweep lights a line: "smooth" (letter by letter), "word" (a word whole as soon as it
-        is reached) or "line" (the whole line at once). The app snaps its real text the same way."""
+        """How the sweep lights a line: "smooth" (letter by letter), "word" (a word whole as soon as it is reached) or "line" (the whole line at once)."""
         if name in _lyrics.SWEEPS:
             self._words.sweep = name
         return getattr(self._words, "sweep", "smooth")
@@ -902,24 +831,14 @@ class Engine:
         return [(int(v) + k) % RAMP_STEPS for v in levels]
 
     def _rainbow_shift(self) -> int:
-        """How far round its loop an animated theme has turned, in ramp steps: one turn every
-        RAINBOW_SECONDS_PER_CYCLE, as on the desktop (ui/widget.py)."""
+        """How far round its loop an animated theme has turned, in ramp steps: one turn every RAINBOW_SECONDS_PER_CYCLE, as on the desktop (ui/widget.py)."""
         t0 = getattr(self, "_rainbow_t0", None)
         if t0 is None:
             t0 = self._rainbow_t0 = time.monotonic()
         return int(round((time.monotonic() - t0) / RAINBOW_SECONDS_PER_CYCLE * RAMP_STEPS)) % RAMP_STEPS
 
     def lyric_stage(self, known: str = "") -> str:
-        """The last frame's words for the app to draw as real text, or "" when the grid has them.
-
-        Fields between \x1f: "s3", kind (list, line, tty), id, message, track, index, progress,
-        synced, exact, playing (1, 0, -1 unknown), position, duration, lead, align, gain, levels
-        (ramp indices for 0..1, comma separated), kick (0..1), repeats (per line, comma separated),
-        readings (Latin under each line, between \x1e, "" when the second line is off), band (TTY:
-        top and bottom of the words' band as fractions of the height, comma separated; else ""),
-        then the lines between \x1e. Repeats, readings and lines go only when ``id`` differs from ``known``
-        (the app's copy); else each of those fields is "=". The id carries the second-line setting,
-        so turning it on sends the readings."""
+        """The last frame's words for the app to draw as real text, or "" when the grid has them."""
         st = self._stage
         if not st:
             return ""
@@ -940,12 +859,8 @@ class Engine:
         return "\x1f".join(f.replace("\x1f", " ") for f in fields)
 
     def overlay(self) -> str:
-        """The last frame's lines of native text, for the app to shape and draw over the grid.
-
-        One line per record (```` between), fields ```` between: row, col, cells, low colour,
-        high colour, sung clusters, align (l, c, r), text. Empty when the frame had none."""
+        """The last frame's lines of native text, for the app to shape and draw over the grid."""
         items = self._overlay or ()
-        # An item may carry a ninth number, its height in rows (Bootleg's native line: one big block).
         return "".join("".join((str(it[0]), str(it[1]), str(it[2]), str(it[4]), str(it[5]),
                                           str(it[6]), it[7][:1], it[3]) + ((str(it[8]),) if len(it) > 8 else ()))
                             for it in items)
@@ -1017,10 +932,7 @@ class Engine:
         return True
 
     def lyric_fonts(self, mode: str = "", w: int = 0, h: int = 0) -> list[str]:
-        """The fonts that draw every test line big in ``mode`` at ``w`` x ``h``; all of them with no size.
-
-        A font too wide for a line drops that line to small plain type, mid-song, which reads as the
-        font being broken. So the picker offers only the ones that fit this screen."""
+        """The fonts that draw every test line big in ``mode`` at ``w`` x ``h``; all of them with no size."""
         if not mode or w <= 0 or h <= 0:
             return list(LYRIC_FONTS)
         key = (mode, int(w), int(h))
@@ -1040,8 +952,7 @@ class Engine:
         return out
 
     def font_preview(self, key: str, text: str = "words") -> str:
-        """``text`` in the grid font ``key`` as the grid draws it, rows between newlines, for the
-        font picker's tiles; "" when the font cannot draw it. "plain" is the text itself."""
+        """``text`` in the grid font ``key`` as the grid draws it, rows between newlines, for the font picker's tiles; "" when the font cannot draw it."""
         from spektr_audio import fonts as _fonts
         if key == "plain":
             return text
@@ -1070,8 +981,7 @@ class Engine:
         return key
 
     def song_language(self) -> str:
-        """The playing song's language by its letters ("ja", "hi", "ml", "ru"...), "" for Latin:
-        the words found, else the title (``lyrictext.language``). For the home screen's name."""
+        """The playing song's language by its letters ("ja", "hi", "ml", "ru"...), "" for Latin: the words found, else the title (``lyrictext.language``)."""
         words = self._words
         found = words.found
         key = (id(found), words.song.title if words.song is not None else "")
@@ -1127,8 +1037,7 @@ class Engine:
         return self.colours()
 
     def look_alike(self, low: str, mid: str, high: str, accent: str, bg: str, fg: str) -> str:
-        """The theme these colours look like on screen, or "": compared over the ramp's visible part,
-        with true black applied when it is on (it hides the dark end, so more themes meet there)."""
+        """The theme these colours look like on screen, or "": compared over the ramp's visible part, with true black applied when it is on (it hides the dark end, so more themes meet there)."""
         return _look_alike(self._draft(low, mid, high, accent, bg, fg), self._themes(), self._oled)
 
     def save_theme(self, name: str, low: str, mid: str, high: str, accent: str, bg: str, fg: str) -> str:
@@ -1154,9 +1063,7 @@ class Engine:
         return True
 
     def theme_swatches(self, n: int = 6) -> list[list[str]]:
-        """``[name, bg, fg, *n ramp colours]`` per theme, for painting the picker. With true black
-        on, as the screen will show them: the ramp's dark end blackened and the background black
-        (until 2026-11-09 the picker showed every theme as if true black were off)."""
+        """``[name, bg, fg, *n ramp colours]`` per theme, for painting the picker."""
         if self._swatches is None:
             rows = []
             themes = self._themes()
@@ -1206,7 +1113,6 @@ class Engine:
             self._stereo_r = Spring(n, **params)
             self._state = {}
 
-        # The same smoothing as the desktop widget's _tick, glide's punch on an accent included.
         punch = {}
         if self._motion == "glide":
             if f.accent_seq != self._glide_accent_seq:
@@ -1240,12 +1146,9 @@ class Engine:
 
         onsets = max(0, f.onset_seq - self._last_onset_seq)
         self._last_onset_seq = f.onset_seq
-        # Modes hear accents and big hits, as on the desktop; the GLES scenes keep the raw onsets.
         seq = self._reaction.onset_seq(f)
         accents = max(0, seq - self._last_accent_seq)
         self._last_accent_seq = seq
-        # The accents alone for the beat-only families (react.py), counted apart so a switch
-        # between a JP mode and any other never hands over a burst.
         acc = f.accent_seq
         accent_only = max(0, acc - getattr(self, "_last_accent_only", acc))
         self._last_accent_only = acc
@@ -1379,9 +1282,7 @@ class Engine:
     _listening = True
 
     def set_listening(self, on: bool) -> None:
-        """Whether capture is on. Off, the lyric modes say so instead of showing the player's words:
-        with nothing captured, the home screen's preview sang along to a song spektr was not hearing.
-        The words are still looked up, so they are there the moment capture starts."""
+        """Whether capture is on."""
         self._listening = bool(on)
 
     def set_gpu_dots(self, on: bool) -> None:
@@ -1412,9 +1313,7 @@ def _animated(theme) -> bool:
 
 
 def _rainbow(codes: np.ndarray, cidx: np.ndarray, bidx, shift: int):
-    """An animated theme on Android as on the desktop (``widget._animate_ramp``): the loop turned by
-    ``shift`` steps and one full turn spread across the width, on drawn cells only. Until
-    2026-11-08 Android did neither, and rainbow was a still stripe of hues by height."""
+    """An animated theme on Android as on the desktop (``widget._animate_ramp``): the loop turned by ``shift`` steps and one full turn spread across the width, on drawn cells only."""
     h, w = codes.shape
     cols = np.rint(np.arange(w, dtype=np.float64) * RAMP_STEPS / max(w, 1)).astype(np.int32) + shift
     lit = (codes != _SPACE) & (codes != 0)

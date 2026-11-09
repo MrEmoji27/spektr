@@ -1,26 +1,4 @@
-"""Real pixels: the dot modes as a sixel image instead of braille characters.
-
-A braille cell holds 2 x 4 dots drawn by the font: on most fonts they are small, round-ish and set
-apart unevenly. Sixel lets spektr paint each dot itself, a crisp square of real pixels on an even
-grid, sized from the terminal's own cell size (termcaps.py). Windows Terminal draws sixel since
-1.22; so do xterm (with -ti vt340), WezTerm, foot, mlterm, Konsole, iTerm2, mintty and Contour.
-
-Only frames made of braille dots and blanks go out this way (``image`` says None otherwise):
-text and block characters (readouts, lyrics, meters) cannot be redrawn as pixels without a font,
-so those frames stay on the text writer.
-
-Double detail: a cell is some 10 x 20 real pixels, and braille spends them on 2 x 4 dots. So when
-pixels are on, the widget draws a dot mode on a grid twice as wide and twice as tall (``scale`` 2)
-and each cell of the screen carries 4 x 8 dots. Where such a frame has to go out as text after all
-(a banner over it, the last row), ``halve`` folds it back to one braille cell per cell.
-
-The format, in short: ``ESC P 0;0;0 q``, a raster size, colour registers ``#n;2;r;g;b`` (in
-percent), then the image six pixel rows at a time ("bands"). In a band each colour gets a line:
-``#n`` and one character per column, ``chr(63 + bits)`` where bit k is pixel row k of the six, with
-``!count`` for runs; ``$`` returns to the band's start for the next colour, ``-`` goes to the next
-band. ``ESC \\`` ends it. Register 0 is the background: with P2 = 0 the terminal fills every pixel
-no colour sets with it, so the background is never sent pixel by pixel.
-"""
+"""Real pixels: the dot modes as a sixel image instead of braille characters."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -49,9 +27,7 @@ def registers(hexes: list[str], background: str) -> str:
 
 @lru_cache(maxsize=8)
 def _spans(n: int, cell: int, per_cell: int) -> tuple[np.ndarray, np.ndarray]:
-    """Pixel start and end (exclusive) of each of ``n`` dots along one axis, ``per_cell`` dots to a
-    cell of ``cell`` pixels. The last pixel of a slot is a gap when the slot is 3 pixels or more;
-    smaller dots touch (a 1-pixel dot and a 1-pixel gap reads as noise, not as a dot)."""
+    """Pixel start and end (exclusive) of each of ``n`` dots along one axis, ``per_cell`` dots to a cell of ``cell`` pixels."""
     k = np.arange(n + 1, dtype=np.int64)
     edge = (k * cell) // per_cell
     start, end = edge[:-1], edge[1:]
@@ -64,8 +40,7 @@ _DOT_C = np.array([c for _, c in _DOT], dtype=np.int64)
 
 
 def _lit_dots(codes: np.ndarray, cidx: np.ndarray):
-    """Every lit dot as (dot row, dot column, register); None when a cell holds something other
-    than braille or a blank."""
+    """Every lit dot as (dot row, dot column, register); None when a cell holds something other than braille or a blank."""
     blank = (codes == 32) | (codes == BRAILLE)
     braille = (codes > BRAILLE) & (codes <= BRAILLE + 0xFF)
     if not (blank | braille).all():
@@ -77,8 +52,7 @@ def _lit_dots(codes: np.ndarray, cidx: np.ndarray):
 
 @lru_cache(maxsize=8)
 def _row_bands(n_rows: int, cell: int, per_cell: int):
-    """For each dot row, the sixel bands its pixels fall in and its bits there: two (n_rows, K)
-    arrays, K the most bands one dot row spans, bits 0 where a row spans fewer."""
+    """For each dot row, the sixel bands its pixels fall in and its bits there: two (n_rows, K) arrays, K the most bands one dot row spans, bits 0 where a row spans fewer."""
     y0, y1 = _spans(n_rows, cell, per_cell)
     first, last = y0 // 6, (y1 - 1) // 6
     k = int((last - first).max()) + 1
@@ -103,11 +77,7 @@ _RUN, _LIT, _NUM = 0, 1, 2      # token kinds: a sixel run, plain bytes, "#" and
 
 
 def _bytes(count: np.ndarray, char: np.ndarray, kind: np.ndarray) -> np.ndarray:
-    """Tokens as bytes. A run is ``count`` times ``char``, or ``!count`` and ``char`` past three;
-    a plain token is ``count`` times ``char``, never shortened; a number is ``#count``.
-
-    Every token is first laid down as its last byte repeated to its length (one ``np.repeat``),
-    then the few with a number get their "!" or "#" and digits written over the front."""
+    """Tokens as bytes."""
     nd = _ndigits(count)
     numbered = (kind == _NUM) | ((kind == _RUN) & (count > 3))
     length = np.where(numbered, nd + (kind == _RUN) + 1, count)
@@ -123,7 +93,7 @@ def _bytes(count: np.ndarray, char: np.ndarray, kind: np.ndarray) -> np.ndarray:
     return buf
 
 
-try:  # the encoder in C (render/_sixel.c), 10x and more faster; the numpy one below is the fallback
+try:
     from ._sixel import encode as _c_encode
 except ImportError:  # pragma: no cover - a build without the C extension
     _c_encode = None
@@ -131,8 +101,7 @@ except ImportError:  # pragma: no cover - a build without the C extension
 
 def image(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: str,
           scale: int = 1) -> str | None:
-    """The sixel image of a dot frame, or None when it holds anything but braille and blanks
-    (``image_numpy`` says how; this hands the work to the C encoder when it is built)."""
+    """The sixel image of a dot frame, or None when it holds anything but braille and blanks (``image_numpy`` says how; this hands the work to the C encoder when it is built)."""
     if _c_encode is None:
         return image_numpy(codes, cidx, cell_px, regs, scale)
     if not is_dots(codes):
@@ -148,16 +117,7 @@ def image(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: s
 
 def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: str,
                 scale: int = 1) -> str | None:
-    """The sixel image of a dot frame, or None when it holds anything but braille and blanks.
-
-    ``cell_px`` is the terminal's cell in pixels; ``scale`` 2 means the frame is at double detail,
-    two of its rows and columns to a cell (so both must divide by it). ``regs`` is ``registers``.
-
-    The work follows the lit dots, never the window's pixels, and has no Python loop over them.
-    Within one band every pixel column of a dot is the same, so each lit dot becomes an entry
-    (band, colour, dot column, bits): one sort gathers the entries, touching dot columns with the
-    same bits merge into runs, and the runs, the colour headers and the band breaks become one
-    token stream that ``_bytes`` lays out."""
+    """The sixel image of a dot frame, or None when it holds anything but braille and blanks."""
     rows, cols = codes.shape
     cw, ch = cell_px
     h, w = rows * ch // scale, cols * cw // scale
@@ -185,7 +145,7 @@ def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], r
     key = key[at]
     val = np.add.reduceat(bits, at)                 # dots of one column never share a pixel row
     dcol = key % n_col
-    group = key // n_col                            # band * n_reg + register, sorted
+    group = key // n_col
     px0, px1 = x0[dcol], x1[dcol]
     # A run starts where the group or the bits change, or the pixels do not touch.
     start = np.ones(key.size, dtype=bool)
@@ -198,8 +158,6 @@ def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], r
     prev_end = np.zeros(si.size, dtype=np.int64)
     prev_end[1:] = run1[:-1]
     gap = np.where(new_group, run0, run0 - prev_end)
-    # Each run is up to five tokens: on a new colour line, the band breaks ("-") since the last
-    # line, a "$" if the band already had a line, and "#colour"; then the gap and the run.
     band, colour = rg // n_reg, rg % n_reg
     prev_band = np.zeros(si.size, dtype=np.int64)
     prev_band[1:] = band[:-1]
@@ -222,9 +180,7 @@ def is_dots(codes: np.ndarray) -> bool:
 
 
 def halve(codes: np.ndarray, cidx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """A double-detail dot frame folded to one braille cell per terminal cell, for when it has to
-    go out as text. A dot is lit when any of the four it stands for is; a cell takes the highest
-    colour of its lit quarters (the ramp's bright end is the loud end)."""
+    """A double-detail dot frame folded to one braille cell per terminal cell, for when it has to go out as text."""
     rows, cols = codes.shape[0] // 2, codes.shape[1] // 2
     codes, cidx = codes[:rows * 2, :cols * 2], cidx[:rows * 2, :cols * 2]
     bits = np.where((codes > BRAILLE) & (codes <= BRAILLE + 0xFF), codes - BRAILLE, 0)

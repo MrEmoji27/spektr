@@ -72,3 +72,102 @@ percentile, no errors.
 Live at the benchmark (190 x 50 maximized, double detail, glow, unlimited fps, C encoder,
 2026-11-07): 23-30 images a second per mode; paint median 4-14 ms, p95 5-17 ms; Textual never
 took over the picture. Each paint is one write (sync markers inside), so one queue entry.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### (module)
+
+Real pixels: the dot modes as a sixel image instead of braille characters.
+
+A braille cell holds 2 x 4 dots drawn by the font: on most fonts they are small, round-ish and set
+apart unevenly. Sixel lets spektr paint each dot itself, a crisp square of real pixels on an even
+grid, sized from the terminal's own cell size (termcaps.py). Windows Terminal draws sixel since
+1.22; so do xterm (with -ti vt340), WezTerm, foot, mlterm, Konsole, iTerm2, mintty and Contour.
+
+Only frames made of braille dots and blanks go out this way (``image`` says None otherwise):
+text and block characters (readouts, lyrics, meters) cannot be redrawn as pixels without a font,
+so those frames stay on the text writer.
+
+Double detail: a cell is some 10 x 20 real pixels, and braille spends them on 2 x 4 dots. So when
+pixels are on, the widget draws a dot mode on a grid twice as wide and twice as tall (``scale`` 2)
+and each cell of the screen carries 4 x 8 dots. Where such a frame has to go out as text after all
+(a banner over it, the last row), ``halve`` folds it back to one braille cell per cell.
+
+The format, in short: ``ESC P 0;0;0 q``, a raster size, colour registers ``#n;2;r;g;b`` (in
+percent), then the image six pixel rows at a time ("bands"). In a band each colour gets a line:
+``#n`` and one character per column, ``chr(63 + bits)`` where bit k is pixel row k of the six, with
+``!count`` for runs; ``$`` returns to the band's start for the next colour, ``-`` goes to the next
+band. ``ESC \`` ends it. Register 0 is the background: with P2 = 0 the terminal fills every pixel
+no colour sets with it, so the background is never sent pixel by pixel.
+
+the encoder in C (render/_sixel.c), 10x and more faster; the numpy one below is the fallback
+
+### _DOT
+
+The braille dot each bit lights, as (row, column) in the cell's 4 x 2 grid.
+
+### _spans
+
+Pixel start and end (exclusive) of each of ``n`` dots along one axis, ``per_cell`` dots to a
+cell of ``cell`` pixels. The last pixel of a slot is a gap when the slot is 3 pixels or more;
+smaller dots touch (a 1-pixel dot and a 1-pixel gap reads as noise, not as a dot).
+
+### _lit_dots
+
+Every lit dot as (dot row, dot column, register); None when a cell holds something other
+than braille or a blank.
+
+### _row_bands
+
+For each dot row, the sixel bands its pixels fall in and its bits there: two (n_rows, K)
+arrays, K the most bands one dot row spans, bits 0 where a row spans fewer.
+
+### _bytes
+
+Tokens as bytes. A run is ``count`` times ``char``, or ``!count`` and ``char`` past three;
+a plain token is ``count`` times ``char``, never shortened; a number is ``#count``.
+
+Every token is first laid down as its last byte repeated to its length (one ``np.repeat``),
+then the few with a number get their "!" or "#" and digits written over the front.
+
+### place
+
+The digits, all five places at once; a number's own places are its last ``d``.
+
+### image
+
+The sixel image of a dot frame, or None when it holds anything but braille and blanks
+(``image_numpy`` says how; this hands the work to the C encoder when it is built).
+
+### image_numpy
+
+The sixel image of a dot frame, or None when it holds anything but braille and blanks.
+
+``cell_px`` is the terminal's cell in pixels; ``scale`` 2 means the frame is at double detail,
+two of its rows and columns to a cell (so both must divide by it). ``regs`` is ``registers``.
+
+The work follows the lit dots, never the window's pixels, and has no Python loop over them.
+Within one band every pixel column of a dot is the same, so each lit dot becomes an entry
+(band, colour, dot column, bits): one sort gathers the entries, touching dot columns with the
+same bits merge into runs, and the runs, the colour headers and the band breaks become one
+token stream that ``_bytes`` lays out.
+
+band * n_reg + register, sorted
+
+Each run is up to five tokens: on a new colour line, the band breaks ("-") since the last
+line, a "$" if the band already had a line, and "#colour"; then the gap and the run.
+
+### key
+
+The bits ride in the key's low six: a plain sort, no argsort and gather.
+
+### start
+
+A run starts where the group or the bits change, or the pixels do not touch.
+
+### halve
+
+A double-detail dot frame folded to one braille cell per terminal cell, for when it has to
+go out as text. A dot is lit when any of the four it stands for is; a cell takes the highest
+colour of its lit quarters (the ramp's bright end is the loud end).
+

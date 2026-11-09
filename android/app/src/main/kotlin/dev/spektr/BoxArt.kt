@@ -3,14 +3,7 @@ package dev.spektr
 import android.graphics.Canvas
 import android.graphics.Paint
 
-/**
- * Box-drawing characters drawn as lines, not as font glyphs.
- *
- * The grid pads every glyph out to one cell and centres it, which keeps braille on the grid but
- * leaves a gap either side of a `─`: frames came out as dashes, the joins missing. A terminal draws
- * these edge to edge, so here they are drawn the same way: each character is up to four arms from
- * the cell's centre (left, right, up, down), light, heavy or double.
- */
+/** Box-drawing characters drawn as lines, not as font glyphs. */
 object BoxArt {
     private const val NONE = 0
     private const val LIGHT = 1
@@ -29,7 +22,6 @@ object BoxArt {
         put(0x2550, 3, 3, 0, 0); put(0x2551, 0, 0, 3, 3); put(0x2554, 0, 3, 0, 3); put(0x2557, 3, 0, 0, 3)
         put(0x255A, 0, 3, 3, 0); put(0x255D, 3, 0, 3, 0); put(0x2560, 0, 3, 3, 3); put(0x2563, 3, 0, 3, 3)
         put(0x2566, 3, 3, 0, 3); put(0x2569, 3, 3, 3, 0); put(0x256C, 3, 3, 3, 3)
-        // Rounded corners: drawn square; at this size the curve is a pixel or two.
         put(0x256D, 0, 1, 0, 1); put(0x256E, 1, 0, 0, 1); put(0x256F, 1, 0, 1, 0); put(0x2570, 0, 1, 1, 0)
         put(0x2574, 1, 0, 0, 0); put(0x2575, 0, 0, 1, 0); put(0x2576, 0, 1, 0, 0); put(0x2577, 0, 0, 0, 1)
         put(0x2578, 2, 0, 0, 0); put(0x2579, 0, 0, 2, 0); put(0x257A, 0, 2, 0, 0); put(0x257B, 0, 0, 0, 2)
@@ -37,10 +29,7 @@ object BoxArt {
 
     fun handles(code: Int): Boolean = table.containsKey(code)
 
-    /**
-     * Draws [n] copies of [code] starting at cell ([x], [y]) of size [cw] x [ch].
-     * A run of a pure horizontal line is one rectangle per stroke, not [n].
-     */
+    /** Draws [n] copies of [code] starting at cell ([x], [y]) of size [cw] x [ch]. */
     fun draw(canvas: Canvas, code: Int, n: Int, x: Float, y: Float, cw: Float, ch: Float, paint: Paint) {
         val arms = table[code] ?: return
         val l = arms and 3

@@ -334,3 +334,176 @@ recording ends are not this recording's. Checked twice:
   `_untimed(found)` keeps the words and drops the times. Untimed words scroll; wrong times lie.
 
 The first line coming late is not checked: a long intro is real. Only the end is a sure tell.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### parse_lrc_marked
+
+Every timed line in an LRC lyric, in time order, with each word's time when the file gives one.
+
+The tags at the front of a line are its times. Any later tag, ``<mm:ss.xx>`` or ``[mm:ss.xx]``, times
+the words after it (enhanced LRC); it is cut from the words and kept as that word's time. Words
+before the first such stamp start with the line. A line with no stamps has ``None``.
+``[offset:+ms]`` moves every time: plus is sooner.
+
+### _overruns
+
+Whether timed ``lines`` run past a recording ``length`` seconds long.
+
+Every lrclib upload of Junko Yagami's "Mizuiro no Ame" (2026-11-09) is 202-204 s long and times
+its words from 2:01 to 5:41, the 6:12 album cut's times: the app waited two minutes on the
+dots, then sang the song's first line at its end. Timed like that, the words are not this
+recording's, and showing them untimed is better than at the wrong time.
+
+### _get
+
+GET ``url`` as text. Returns ``(body, whether it is worth remembering)``.
+
+``referer`` is for the music services that only answer a request that seems to come from their
+own web player. It names their own site and nothing about this machine.
+
+### _request
+
+Ask lrclib.net for exactly this song. Returns ``(answer, whether it is worth remembering)``.
+
+With the player's length lrclib matches within two seconds of it. Without, it takes any record of
+that title and artist: a composer's two songs of one name, and the other one's words came back.
+
+### clean_title
+
+The title without the decoration players add: ``(From "Film")``, ``- Remastered 2011``,
+and the Chinese catalogues' ``-《Unnatural》日剧主题曲``.
+
+### _same_song
+
+Whether a catalogue's answer is this song.
+
+A close title, or (with an artist to check) one title made of the other's whole words. Then the
+artist: a shared name, or a close one. An artist written in another script, 米津玄師 for Kenshi
+Yonezu, cannot be compared by letters; then a close title and the same length must do it.
+
+### _script_ok
+
+Whether ``found`` is in the script wanted: in native, the song's own letters, whatever the
+script (``lyrictext.own_script_share``: kana and kanji count as much as Malayalam); else not
+mostly an Indian script, which the grid writes in Latin letters anyway.
+
+### _choose
+
+The best result that really is this song, or None.
+
+``native``: the renderer can shape any script (Android, lyric script "native"), so a copy in
+the song's own letters ranks above a romanised one, not below. First only copies within
+SAME_LENGTH_S of the player's length; when none is, the closest within NEAR_LENGTH_S.
+
+A timed copy a few seconds off beats untimed words of the exact length ("Fantasy",
+Meiko Nakahara: timed at 258 s, untimed at 263-265, the player 265).
+
+### _pick
+
+the same name, another song: every catalogue below checks this too
+
+Timed first, always: untimed words in the song's own script were tried over timed romaji
+(2026-11-07) and read as "plain lyrics" junk. Then the script wanted, then the length.
+
+### _retime
+
+``found``'s lines at the median of every upload's time for them.
+
+Each upload on lrclib is someone tapping along by hand: for Adholokam eight copies in Malayalam
+disagree by 0.1-0.2 s a line, and the one chosen ran up to 0.47 s early (2026-11-07). The median
+over all of them, in any script (a line is matched by time, not text), takes out the one
+uploader's hand. Lines no other upload has near them keep their own time.
+
+A median can swap two close lines: keep them in order.
+
+Word times belong to the old line times: dropped rather than left out of step.
+
+### _marks_of
+
+The word times of the lines that have them, keyed by ``(time, line)``: that key survives credits
+being dropped and lines being sorted, where an index would not.
+
+### _qq
+
+Timed words from QQ Music, for the same song and about the same length.
+
+Its lyric comes back with every bracket, colon and newline written as an HTML entity.
+
+### _ask_catalogues
+
+Kugou, Kuwo, NetEase and QQ Music asked at once; the first in that order with timed words wins.
+
+In a row a miss cost the four waits added up. Together it costs the slowest, and an answer is taken
+as soon as every catalogue ahead of it has answered. Nothing waits past ``deadline``: a catalogue
+that has not answered by then counts as a network miss (not remembered). ``(answer, remember)``.
+
+### _drop_header
+
+Without a heading line at the top ("紅蓮華 (TV Version) - LiSA", "Besame Mucho - Luis
+Miguel") or a credit: any source can carry one, not only the catalogues.
+
+### _catalogue_title
+
+The name the catalogues hear: in "少年期 - Shounenki" only the half in the song's own script.
+They file songs by their own names; the romaji tail makes their search come back empty
+(2026-11-08, the tablet's Doraemon song: plain words only, Kuwo had it timed as 少年期).
+
+### fetch
+
+The words for this song, or ``None``. Never raises, never blocks a frame.
+
+``native``: look for the words in the song's own script, whatever it is, not romanised.
+
+a TV size, an edit, a sped-up copy: no recording is its length
+
+lrclib ignored the length (an old record without one): not trusted
+
+Native and still romaji: the catalogues have songs in their own script, but they are only
+asked when the song's name is itself in one (README: they are asked only when lrclib has no
+timed words; an English song's title is not sent to them for this).
+Several artists: lrclib may file the song under any of them ("Pritam, Arijit Singh, ..."
+is filed under Arijit Singh). One more search each, only when there are others.
+
+Two titles in one: each half on lrclib before the slower catalogues, which could spend the
+whole budget on a name no catalogue knows either (2026-11-07, The Cruel Angel's Thesis).
+
+Last guard, on the player's own length: any source's times past the song's end are another cut's.
+
+### _cells
+
+How long ``text`` is for pacing: cells, or for an Indian script in its own letters, clusters
+(one is about a syllable, and the native overlay sweeps by them).
+
+### paced
+
+How far through the letters of ``text`` the singing is, from how far through its time it is.
+
+With a time for every word (``marks``), the sweep is on each word as it is sung. Without, time is
+shared by syllables, not letters: "a" is quick and "extraordinary" takes its time. Both return a
+fraction of the line's cells, the same measure the modes always swept by.
+
+### line_progress
+
+The sweep's progress through line ``index``: by its word times if it has them, else by syllables.
+Only for timed lyrics; plain ones burn whole and are left alone.
+
+### snap_sweep
+
+``progress`` through ``text`` (a share of its cells) as ``how`` lights it.
+
+"smooth" leaves it. "line" lights the whole line the moment it starts. "word" lights a word whole
+as soon as the sweep reaches it: the share runs on to the end of the word it is in, and holds at
+the end of the last word while the sweep crosses the space after it. A line without spaces
+(Japanese, Chinese) has no words to snap to and goes on letter by letter.
+
+Any space splits words, the wide Japanese one (U+3000) too: Japanese lyrics often part their
+phrases with it, and a check for " " alone left those lines letter by letter (2026-11-08).
+
+### line_at
+
+Which line is being sung at ``position``, and how far through it.
+
+The sweep runs to the next line's start, but never longer than the line takes to sing. A short line
+before a long solo is done in seconds and then waits whole, instead of crawling across the solo.
+

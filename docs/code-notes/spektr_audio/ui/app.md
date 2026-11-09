@@ -713,3 +713,134 @@ frames made the queue look 3 to 5 times fuller, and a frame in pieces can stradd
 by the opencode worker on the user's settings (WT 190x50, sixel, glow, 144 Hz): `tools/term_stress.py`
 queue max went from tour 20, resize 19, pixels 9 (FAIL) to 2 or less everywhere (PASS). Re-run by
 hand on main after the merge: PASS, max 2. Test: `tests/test_sync_coalesce.py`.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### _safe_filters
+
+Textual's ``Monochrome`` filter (on when ``NO_COLOR`` is set, on a truecolor terminal) reads
+``style.color`` of every segment, and a segment can have no style: a blank line does. On the
+first full repaint (a resize, going full screen) it raised and took spektr down (2026-11-07).
+Its sibling ``NoColor`` already passes unstyled segments through; this does the same.
+
+### _coalesce_sync_frames
+
+One Textual frame, one queue entry: hold begin..end together through the writer queue.
+
+``App._display`` brackets each repaint in synchronized-output markers, but
+writes the markers as separate queue entries from the chunks between them
+(on Windows the payload is also split into 8 KiB chunks). The direct and
+sixel writers already send each frame as one write. Merge the bracketed
+runs at the queue so a Textual frame is one entry like the others: the byte
+stream is unchanged, only the queue accounting and the atomicity improve.
+Patches ``WriterThread.write`` once for the run, like the other Textual
+patches; a single write is already one entry and passes straight through.
+
+### CELL_ASK_S
+
+After a resize, this long with no other one before the cell size is asked again (on_resize).
+
+### _swallow_late_replies
+
+Keep spektr's own terminal answers from becoming key presses, for the whole run.
+
+``termcaps`` asks the terminal two questions at start (``CSI 16 t`` for the cell
+size, ``CSI c`` for DA1) and stops listening after 0.25 s. An answer that
+comes later (SSH, a slow first start) reaches Textual, whose parser does not
+know either reply and, after its escape timeout, replays it as keys --
+``[``, ``6``, ``;``, ``2``, ``0``, ``;``, ``1``, ``0``, ``t`` -- which hit
+spektr's bindings. Both Windows and Linux drivers turn bytes into events
+through ``XTermParser``, so the filter patches that class, the way
+``_safe_filters`` patches Textual's filters. Only the two answers are
+swallowed (a cell-size answer also updates ``app.termcaps.cell_px``); the
+sync-mode answer, in-band resize, keys, mouse and paste pass through.
+
+### _swallow_late_replies._feed
+
+end of input with a held fragment: hand it over, then close
+
+paste passes untouched until its end marker
+
+Held here, not handed to the parser: the rest may complete the
+answer on the next feed, and must never reach the parser.
+
+### Spektr.__init__
+
+the terminal's glow, read when settings open
+
+### Spektr._guard
+
+A timer's callback that does nothing once the picture is gone.
+
+Timers can fire while the app shuts down, after the visualiser has been unmounted: the
+status banner's 3.5 s timer did, and ``self.viz`` raised NoMatches, which Textual treats
+as a crash. A callback that finds no visualiser has nothing left to do.
+
+### Spektr._answer_preset
+
+Yes: the maker's setup, through the same setters the settings panel uses. No: the
+defaults. Saved either way, with the random theme, so it is never asked again.
+
+### Spektr._apply_preset
+
+shuffle and glow: off in the preset, as they are by default; nothing to start.
+
+### Spektr._maybe_tip
+
+no footer, or no room beside its keys: no tip, not a worse one
+
+### Spektr._tip_spot
+
+Where a tip can go: the empty right end of the footer, past its last key, in the
+footer's own colours. (x, width, text colour, background), or None if there is no room.
+
+### Spektr.on_resize
+
+The cell count changed: maybe the font size did too (zoom, ctrl+scroll), and the cell size
+in pixels was asked only at start (termcaps.py). Ask again once the resizing settles.
+
+### Spektr._ask_cell_size
+
+``CSI 16 t`` again. The answer comes in through Textual's input, where the late-answer
+filter takes it out and sets ``termcaps.cell_px``; sixel and the round modes read that every
+frame. Only where the terminal answered at start: one that did not would not now either.
+
+### Spektr.action_shuffle_now
+
+One shuffle step right now, the way shuffle would take it, whether or not shuffle is on.
+
+It does not turn shuffle on or off and does not touch the saved mode and theme. With
+shuffle on, its clock starts over, so the next step does not come straight after.
+
+### _poll_lyrics
+
+── the Lyrics mode ────────────────────────────────────────────────────
+
+The clock follows the media session's own position when it reports one
+(Windows and Linux players mostly do), read once a second while Lyrics
+is on screen, and pauses when the player pauses. When a player reports
+none, the clock starts when we hear about the song, half a poll back to
+pay for the delay, and the [ and ] keys correct it by hand. The rest is
+in docs/code-notes/spektr_audio/lyrics.md.
+
+### Spektr._look_up_lyrics
+
+the loop holds tasks weakly; keep this one alive
+
+### Spektr._lyric_rows
+
+The song's words, their times, and both as pairs, built once per song (and length), not once a frame.
+
+A new tuple every frame also defeated every cache in the lyric modes keyed on it.
+
+### Spektr._show_status_after_splash
+
+The start-up status, once the splash is gone: drawn during it, its build (about 40 ms)
+landed on the glint as a late frame, since the splash grew to about 1.8 s.
+
+### Spektr._apply_glow_on_start
+
+Changing the shader makes the terminal reload its settings and compile the shader; it
+stalls a moment. Done during the splash, that stall lands on the animation.
+Wait until the splash is gone.
+

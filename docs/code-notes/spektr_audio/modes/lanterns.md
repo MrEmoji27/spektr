@@ -35,3 +35,56 @@ cached and the shimmer's `sin` replaced by mixing two stored waves.
 - Offline runs of the bridge render faster than real time and measure `dt` by the wall clock:
   pin `ctx.dt` to 1/60 or nothing climbs.
 - In `SELF_ANIMATING` in the audit: water, stars and lanterns move on frozen input.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### (module)
+
+Lanterns: a lake at night, for music with no words.
+
+Mountains in layers against a glowing horizon, a moon, and the water below giving it all back,
+trembling. The music writes itself into the scene instead of into bars:
+
+- The melody (the note rising above whatever has been sounding a while) sends a paper lantern up
+from the shore. Where it starts across the lake is the note, C on the left to B on the right; how
+big and bright it is, how loud it was. Lanterns rise slowly, sway, fade as they climb.
+- The chord under the melody (the bed: what has sounded for a couple of seconds) warms the glow
+along the horizon. A full chord lights the sky behind the mountains; a lone line leaves it dim.
+- A clear beat (lofi) sends a slow swell across the water. Classical, with no pulse, just floats.
+- In silence nothing new rises; the lanterns already up drift off and the lake goes still.
+
+Drawn in braille dots, dithered against fixed noise like Auroras, so the glow is soft and the
+background stays the theme's own.
+
+### still
+
+The still part of the sky, built once: the moon, the far range faintly moonlit, both ridges
+drawn by their lit edge, the land dark. A frame only lifts the glow and twinkles the stars.
+
+### rows
+
+The water's shimmer, sin(a + phase) = sin a cos phase + cos a sin phase, so a frame only
+mixes two stored waves.
+
+The water gives the sky back, upside down, broken into trembling streaks; the swell of a
+beat bends it further.
+
+### lanterns
+
+A new melody note sends a lantern up from the shore, placed by its pitch.
+
+A beat on a sure bar swells the water.
+
+### heat
+
+The sky: the horizon's glow (the chord), the stars, the moon; the land hides them.
+
+### alive
+
+The lanterns, in front of the mountains: a bright core and a soft glow, fading with age.
+
+### cidx
+
+Dot density carries the brightness; the colour starts at 40% of the ramp, so a faint glow is
+still a colour (true black blackens the ramp's bottom third).
+

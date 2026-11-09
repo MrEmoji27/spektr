@@ -1,31 +1,4 @@
-"""Lyric Gonio: the goniometer's own beam writes the line being sung.
-
-Second cut (2026-11-08). The first put Lyric Line's block letters in front of Gonio Beat's trace;
-the user: "what i had in mind was that gonio own effect would form words". A goniometer is an XY
-scope, and an XY scope can write: the beam is steered along the letters' strokes, a vector
-display. So here the trace IS the text.
-
-- The letters are strokes. Lyric Line's 3x5 pixel font, each lit pixel joined to its lit
-  neighbours (across, down, and diagonally where no corner joins them), sampled along its length:
-  one path through the whole line.
-- Every frame the beam runs that path once, and each point of it carries the music's own
-  Lissajous wobble (the stereo sample that drew it, L against R, as in Gonio), so the letters
-  shimmer the way the trace does: crisp in a quiet passage, frayed when it is loud.
-- The phosphor is Gonio Beat's: decay, the afterglow a kick leaves, the kick punch, and the echo,
-  here a ghost of the words swelling outward.
-- The figure forms the words: a new line pulls the points from the Lissajous figure onto the
-  letters over ``FORM_S``; with no line (a gap, the lead-in) they let go and the figure plays.
-- The part sung so far is drawn at full ink, the rest at ``UNSUNG``.
-
-A line the font cannot spell (another script) gets the plain trace and the line in ordinary type
-at the foot. Grid only, desktop and Android alike: the beam is the picture.
-
-Lyric Gonio Hollow (2026-11-08, the user: "invert the gonio effect so the words will be hollow and
-the gonio effect will be around them"): the letters are thickened into solid shapes
-(``_hollow``), the beam runs their outlines instead of their strokes, their insides are kept dark,
-and Gonio's figure plays big all around (``HOLLOW_SCOPE``, ``HOLLOW_FIGURE``). Same kicks, echoes
-and sweep.
-"""
+"""Lyric Gonio: the goniometer's own beam writes the line being sung."""
 from __future__ import annotations
 
 from functools import lru_cache
@@ -85,17 +58,16 @@ def _strokes(ch: str) -> list[tuple[int, int, int, int]]:
                 if not (0 <= ny < h and 0 <= nx < w and lit[ny][nx]):
                     continue
                 if dy and dx and (lit[y][nx] or lit[ny][x]):
-                    continue                    # a corner already joins them: no diagonal
+                    continue
                 segs.append((x, y, nx, ny))
             if alone:
-                segs.append((x, y, x, y))       # a dot on its own: the full stop, the colon
+                segs.append((x, y, x, y))
     return segs
 
 
 @lru_cache(maxsize=32)
 def _path(text: str, dc: int, dr: int, aspect: float) -> tuple | None:
-    """The line as one path of points in dot space, each point's letter index, and the letter
-    count; None if it does not fit at any size. Wrapped to at most three rows, as big as fits."""
+    """The line as one path of points in dot space, each point's letter index, and the letter count; None if it does not fit at any size."""
     words = text.split()
     for unit in (5, 4, 3, 2):
         ux, uy = float(unit), unit / aspect
@@ -125,7 +97,7 @@ def _path(text: str, dc: int, dr: int, aspect: float) -> tuple | None:
                     ys.append(ay + (by - ay) * t)
                     owner.append(np.full(n + 1, k, dtype=np.int32))
                 k += 1
-            k += 1                                  # the space the wrap took
+            k += 1
         if not xs:
             return None
         return (np.concatenate(xs).astype(np.float32), np.concatenate(ys).astype(np.float32),
@@ -143,9 +115,7 @@ def _shift_or(mask: np.ndarray, src: np.ndarray, dy: int, dx: int, op) -> None:
 
 @lru_cache(maxsize=16)
 def _hollow(text: str, dc: int, dr: int, aspect: float) -> tuple | None:
-    """The line as thick letters in dot space: the points of their outline (for the beam), each
-    point's letter, the letter count, and the inside of the letters (kept dark). None if the line
-    does not fit."""
+    """The line as thick letters in dot space: the points of their outline (for the beam), each point's letter, the letter count, and the inside of the letters (kept dark)."""
     path = _path(text, dc, dr, aspect)
     if path is None:
         return None
@@ -156,7 +126,7 @@ def _hollow(text: str, dc: int, dr: int, aspect: float) -> tuple | None:
     core[iy, ix] = True
     whose = np.full((dr, dc), -1, dtype=np.int32)
     whose[iy, ix] = owner
-    rad = max(1, int(unit * 0.3))           # thin enough that neighbours keep a gap
+    rad = max(1, int(unit * 0.3))
     solid = core.copy()
     grown = whose.copy()
     for dy in range(-rad, rad + 1):
@@ -273,12 +243,10 @@ def _draw(ctx: Ctx, hollow: bool):
         gy = np.clip(np.rint(gy).astype(np.int32), 0, dr - 1)
         np.add.at(field, (gy, gx), np.float32(ink_one * HOLLOW_FIGURE))
         bx, by = _beam(ctx, n)
-    # Gonio's own figure: where each point is with no words.
     fx, fy = cx + bx * r, cy - by * (r / da)
     ink = np.full(n, ink_one, dtype=np.float32)
     if keep is not None:
         pxs, pys, owner, chars = keep[:4]
-        # The beam runs the path once a frame, from a phase that creeps on, so no point is favoured.
         st["phase"] = (st["phase"] + dt * 0.37) % 1.0
         pick = ((np.arange(n) / n + st["phase"]) * pxs.size).astype(np.int64) % pxs.size
         wob = (WOBBLE + WOBBLE_LOUD * float(np.clip(ctx.energy, 0.0, 1.0))) * punch
@@ -290,7 +258,7 @@ def _draw(ctx: Ctx, hollow: bool):
         if synced and path is not None:
             ink *= np.where(owner[pick] < progress * chars, 1.0, UNSUNG).astype(np.float32)
         if hollow:
-            ink *= np.float32(ease)        # the outline comes up as the words form
+            ink *= np.float32(ease)
 
     px = np.clip(np.rint(fx).astype(np.int32), 0, dc - 1)
     py = np.clip(np.rint(fy).astype(np.int32), 0, dr - 1)
@@ -299,10 +267,8 @@ def _draw(ctx: Ctx, hollow: bool):
         np.add.at(field, (py, px), ink * np.float32(min(1.5, gain)))
     np.minimum(field, 1.0, out=field)
     if hollow and keep is not None:
-        # Inside the letters stays dark, so the words read as holes cut in the light.
         field[keep[4]] *= np.float32(1.0 - form)
 
-    # A kick, or a change of section, sends out a ghost of what is drawn now, swelling.
     if (kick or changed) and not ctx.silent:
         step = max(1, n // 320)
         st["echoes"].append((t, fx[::step] - cx, fy[::step] - cy, 1.0 if changed else kick,
@@ -326,8 +292,7 @@ def _draw(ctx: Ctx, hollow: bool):
         st["echoes"] = alive
 
     codes, cidx = empty(w, h)
-    # Gonio's own threshold for the free figure; a higher one as the words form, so a stroke is
-    # the line the beam keeps to and not every dot its wobble ever touched.
+    # Gonio's own threshold for the free figure; a higher one as the words form, so a stroke is the line the beam keeps to and not every dot its wobble ever touched.
     packed = pack_braille(layer > (LIT + (LIT_WORDS - LIT) * form * (0.5 if hollow else 1.0)))
     tint = np.asarray(ctx.ramp(np.sqrt(cell_max(layer))), dtype=np.int32)
     hh, ww = min(h, packed.shape[0]), min(w, packed.shape[1])

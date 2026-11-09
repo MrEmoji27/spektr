@@ -68,3 +68,82 @@ them but i also like the current one so keep it". A second mode on the same rout
 Tests: `test_hollow_*` in `tests/test_lyric_gonio.py` (outline lit, core dark, figure with no
 line). Audit: `SELF_ANIMATING` (the big figure's phosphor settles on steady input) and
 `WAVEFORM_DRIVEN`.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### (module)
+
+Lyric Gonio: the goniometer's own beam writes the line being sung.
+
+Second cut (2026-11-08). The first put Lyric Line's block letters in front of Gonio Beat's trace;
+the user: "what i had in mind was that gonio own effect would form words". A goniometer is an XY
+scope, and an XY scope can write: the beam is steered along the letters' strokes, a vector
+display. So here the trace IS the text.
+
+- The letters are strokes. Lyric Line's 3x5 pixel font, each lit pixel joined to its lit
+neighbours (across, down, and diagonally where no corner joins them), sampled along its length:
+one path through the whole line.
+- Every frame the beam runs that path once, and each point of it carries the music's own
+Lissajous wobble (the stereo sample that drew it, L against R, as in Gonio), so the letters
+shimmer the way the trace does: crisp in a quiet passage, frayed when it is loud.
+- The phosphor is Gonio Beat's: decay, the afterglow a kick leaves, the kick punch, and the echo,
+here a ghost of the words swelling outward.
+- The figure forms the words: a new line pulls the points from the Lissajous figure onto the
+letters over ``FORM_S``; with no line (a gap, the lead-in) they let go and the figure plays.
+- The part sung so far is drawn at full ink, the rest at ``UNSUNG``.
+
+A line the font cannot spell (another script) gets the plain trace and the line in ordinary type
+at the foot. Grid only, desktop and Android alike: the beam is the picture.
+
+Lyric Gonio Hollow (2026-11-08, the user: "invert the gonio effect so the words will be hollow and
+the gonio effect will be around them"): the letters are thickened into solid shapes
+(``_hollow``), the beam runs their outlines instead of their strokes, their insides are kept dark,
+and Gonio's figure plays big all around (``HOLLOW_SCOPE``, ``HOLLOW_FIGURE``). Same kicks, echoes
+and sweep.
+
+### _strokes
+
+a corner already joins them: no diagonal
+
+a dot on its own: the full stop, the colon
+
+### _path
+
+The line as one path of points in dot space, each point's letter index, and the letter
+count; None if it does not fit at any size. Wrapped to at most three rows, as big as fits.
+
+the space the wrap took
+
+### _hollow
+
+The line as thick letters in dot space: the points of their outline (for the beam), each
+point's letter, the letter count, and the inside of the letters (kept dark). None if the line
+does not fit.
+
+thin enough that neighbours keep a gap
+
+### top
+
+Four fifths down, not on the last rows: Android's control bar sits over the bottom of the screen.
+
+### target
+
+The figure pulls onto the letters while there is a line, and lets go when there is none.
+
+### _draw
+
+Gonio's own figure: where each point is with no words.
+
+The beam runs the path once a frame, from a phase that creeps on, so no point is favoured.
+
+the outline comes up as the words form
+
+Inside the letters stays dark, so the words read as holes cut in the light.
+
+A kick, or a change of section, sends out a ghost of what is drawn now, swelling.
+
+### packed
+
+Gonio's own threshold for the free figure; a higher one as the words form, so a stroke is
+the line the beam keeps to and not every dot its wobble ever touched.
+

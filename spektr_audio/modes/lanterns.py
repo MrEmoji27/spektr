@@ -1,19 +1,4 @@
-"""Lanterns: a lake at night, for music with no words.
-
-Mountains in layers against a glowing horizon, a moon, and the water below giving it all back,
-trembling. The music writes itself into the scene instead of into bars:
-
-- The melody (the note rising above whatever has been sounding a while) sends a paper lantern up
-  from the shore. Where it starts across the lake is the note, C on the left to B on the right; how
-  big and bright it is, how loud it was. Lanterns rise slowly, sway, fade as they climb.
-- The chord under the melody (the bed: what has sounded for a couple of seconds) warms the glow
-  along the horizon. A full chord lights the sky behind the mountains; a lone line leaves it dim.
-- A clear beat (lofi) sends a slow swell across the water. Classical, with no pulse, just floats.
-- In silence nothing new rises; the lanterns already up drift off and the lake goes still.
-
-Drawn in braille dots, dithered against fixed noise like Auroras, so the glow is soft and the
-background stays the theme's own.
-"""
+"""Lanterns: a lake at night, for music with no words."""
 from __future__ import annotations
 
 import math
@@ -92,16 +77,14 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     moon += np.exp(-np.maximum(d - mr, 0.0) / (mr * 1.6)).astype(np.float32) * 0.22 * (d > mr)
     moon = np.where(land, 0.0, moon).astype(np.float32)
     glow_shape = np.exp(-np.maximum(yh - y, 0.0) / (dr * 0.09)).astype(np.float32) * (y < yh)
-    # The still part of the sky, built once: the moon, the far range faintly moonlit, both ridges
-    # drawn by their lit edge, the land dark. A frame only lifts the glow and twinkles the stars.
+    # The still part of the sky, built once: the moon, the far range faintly moonlit, both ridges drawn by their lit edge, the land dark.
     still = np.where(land, 0.0, moon)
     still = np.where(far_body, 0.015, still)
     still = np.where(rim, 0.85, still)
     still = np.where(near_rim, 0.55, still).astype(np.float32)
     glow = (np.broadcast_to(glow_shape, (dr, dc)) * ~land).astype(np.float32)
     star_at = np.flatnonzero(stars)
-    # The water's shimmer, sin(a + phase) = sin a cos phase + cos a sin phase, so a frame only
-    # mixes two stored waves.
+    # The water's shimmer, sin(a + phase) = sin a cos phase + cos a sin phase, so a frame only mixes two stored waves.
     rows = np.arange(yh, dr, dtype=np.float32)[:, None]
     a = np.arange(dc, dtype=np.float32)[None, :] * np.float32(0.21) + rows * np.float32(1.9)
     return {
@@ -142,7 +125,6 @@ def lanterns(ctx: Ctx):
     note, strength, chord = _hear(ctx, st)
     st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
 
-    # A new melody note sends a lantern up from the shore, placed by its pitch.
     st["since"] += dt
     if note >= 0 and note != st["last"] and st["since"] >= SPAWN_GAP_S:
         st["since"] = 0.0
@@ -157,7 +139,6 @@ def lanterns(ctx: Ctx):
         del st["lights"][:-MAX_LANTERNS]
     st["last"] = note
 
-    # A beat on a sure bar swells the water.
     if ctx.bar_confidence >= BAR_SURE and ctx.beat_in_bar is not None and ctx.beat_in_bar != st["beat"]:
         st["swell"] = 1.0 if ctx.beat_in_bar == 0 else max(st["swell"], 0.55)
     st["beat"] = ctx.beat_in_bar
@@ -195,8 +176,7 @@ def lanterns(ctx: Ctx):
         np.maximum(patch, light.astype(np.float32), out=patch)
     st["lights"] = alive
 
-    # The water gives the sky back, upside down, broken into trembling streaks; the swell of a
-    # beat bends it further.
+    # The water gives the sky back, upside down, broken into trembling streaks; the swell of a beat bends it further.
     rows = np.arange(yh, dr)
     depth = sc["depth"]
     src = np.clip(2 * yh - rows - 1, 0, yh - 1)
@@ -215,7 +195,6 @@ def lanterns(ctx: Ctx):
     lit = sc["grain"] < heat * np.float32(1.7)
     codes = pack_braille(lit)
     shade = np.clip(heat, 0.0, 1.0)
-    # Dot density carries the brightness; the colour starts at 40% of the ramp, so a faint glow is
-    # still a colour (true black blackens the ramp's bottom third).
+    # Dot density carries the brightness; the colour starts at 40% of the ramp, so a faint glow is still a colour (true black blackens the ramp's bottom third).
     cidx = ctx.ramp(0.4 + 0.6 * np.round(cell_max(shade) * 16.0) * (1.0 / 16.0))
     return codes, cidx

@@ -68,14 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * The shell's own look, one place (2026-11-08, mockup D: "same look, polished" + "cinematic").
- *
- * Chips stay text chips, in the theme's own colours, but grow a little: 44 dp tall (a thumb),
- * 12 dp corners, a faint fill, an icon beside the word. The controls live in one floating bar at
- * the bottom of the screen, not across the top: a thumb reaches the bottom, and the picture keeps
- * its head. Panels float in from the right with the same corners and the same chips inside.
- */
+/** The shell's own look, one place (2026-11-08, mockup D: "same look, polished" + "cinematic"). */
 
 /** How a chip reads: plain, filled (on, chosen, the main action), or the accent (stop, start). */
 enum class ChipKind { Plain, Filled, Accent }
@@ -151,10 +144,7 @@ val LocalInBar = staticCompositionLocalOf { false }
 /** Where each panel heading sits in its scrolling list, by title: the settings tabs jump there. */
 val LocalAnchors = staticCompositionLocalOf<MutableMap<String, Int>?> { null }
 
-/**
- * Several choices as one control: a single rounded box, the picked one filled, the rest quiet. The
- * chips inside are ordinary [Chip]s; they read [LocalChoiceGroup] and drop their own borders.
- */
+/** Several choices as one control: a single rounded box, the picked one filled, the rest quiet. */
 @Composable
 fun ChoiceRow(palette: Palette, content: @Composable () -> Unit) {
     val fg = Color(palette.fg)
@@ -169,10 +159,7 @@ fun ChoiceRow(palette: Palette, content: @Composable () -> Unit) {
     }
 }
 
-/**
- * One control. [label] may be empty for an icon alone (then [description] names it for TalkBack).
- * [emphasis] is the old two-state call and maps to [ChipKind.Filled].
- */
+/** One control. */
 @Composable
 fun Chip(
     label: String,
@@ -266,7 +253,6 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
 @Composable
 fun ControlBar(palette: Palette, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val fg = Color(palette.fg)
-    // The deck: "flat" is one surface with bare controls on it; "boxed" gives each control its own box.
     val boxed = EngineManager.deck == "boxed"
     val shape = RoundedCornerShape(if (boxed) 20.dp else 26.dp)
     Row(
@@ -302,12 +288,7 @@ fun PanelHeading(title: String, palette: Palette, count: Int? = null) {
     }
 }
 
-/**
- * The home screen's "spektr": the theme's own ramp across the letters, from its middle up to its
- * accent, so the word changes with the theme like everything else; and a glow behind it, two
- * blurred copies of the word, breathing in and out every few seconds. Blur needs Android 12;
- * older phones get the word without the glow.
- */
+/** The home screen's "spektr": the theme's own ramp across the letters, from its middle up to its accent, so the word changes with the theme like everything else; and a glow behind it, two blurred copies of the word, breathing in and out every few seconds. */
 /** "spektr" in the song's language, and the font for it (a file in the script fonts, or the system's). */
 val HERO_NAMES: Map<String, Pair<String, String?>> = mapOf(
     "ja" to ("スペクトル" to "DelaGothicOne-Regular.ttf"),
@@ -348,8 +329,7 @@ fun heroName(): Pair<String, FontFamily> {
 
 private var heroLatinFamily: FontFamily? = null
 
-/** "spektr" in Orbitron at weight 800 (a variable font, 400 to 900; OFL, bundled with the script
- *  fonts). DejaVu Sans Bold until 2026-11-09, if Orbitron cannot be read. */
+/** "spektr" in Orbitron at weight 800 (a variable font, 400 to 900; OFL, bundled with the script fonts). */
 private fun heroLatin(context: android.content.Context): FontFamily = heroLatinFamily ?: run {
     val face = runCatching {
         android.graphics.Typeface.Builder(context.assets, "fonts/script/Orbitron-Regular.ttf")
@@ -370,21 +350,17 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glow",
     )
-    // A tap swaps the name between spektr and the song's language, when the song has one.
     val tap = Modifier.clickable(
         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
         indication = null,
     ) { if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal }
 
-    // The music playing, while this name is on screen (HeroPulse).
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) {
         HeroPulse.want(context, true)
         onDispose { HeroPulse.want(context, false) }
     }
 
-    // The morph: a soft edge sweeps left to right; behind it the new name, ahead of it the old.
-    // No line marks the edge: the two names simply give way to each other across it.
     val target = heroName()
     var shown by remember { mutableStateOf(target) }
     var leaving by remember { mutableStateOf<Pair<String, FontFamily>?>(null) }
@@ -400,8 +376,6 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         t.animateTo(1f, tween(HERO_MORPH_MS, easing = FastOutSlowInEasing))
         leaving = null
     }
-    // The lava's clock, read only while drawing: the letters redraw, nothing recomposes. Loud
-    // music runs it faster.
     var time by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = androidx.compose.runtime.withFrameNanos { it }
@@ -437,21 +411,17 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         } else {
             val feather = w * 0.22f
             val edge = -feather + (w + 2 * feather) * p
-            // The new name, kept left of the edge, fading out across the feather.
             canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
             drawText(now, brush = brush, topLeft = at(now))
             drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), edge - feather, edge),
                 blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             canvas.restore()
-            // The old name, kept right of it.
             canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
             drawText(old, brush = brush, topLeft = at(old))
             drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), edge - feather, edge),
                 blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             canvas.restore()
         }
-        // The lava, on the letters only: soft blobs of the theme's colours drift through the
-        // strokes, swelling on a hit.
         val ww = w - 2 * padPx
         val wh = h - 2 * padPx
         val swell = 1f + 0.3f * HeroPulse.kick
@@ -470,8 +440,6 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         canvas.restore()
     }
 
-    // The name's slot eases from the old name's size to the new one's: snapped, the line below
-    // jumped when a taller script left. The drawing itself is bigger and spills out centred.
     val slot = Modifier.layout { measurable, _ ->
         val placeable = measurable.measure(Constraints())
         val p = t.value
@@ -482,8 +450,6 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         layout(sw, sh) { placeable.place((sw - placeable.width) / 2, (sh - placeable.height) / 2) }
     }
     Box(slot.then(tap), contentAlignment = Alignment.Center) {
-        // The bloom: the same lit letters, blurred. Quiet, it breathes; with music it follows the
-        // loudness, brighter and wider, and flares on each hit.
         val glow = (0.18f + 0.3f * breath * (1f - HeroPulse.level) + 0.75f * HeroPulse.level + 0.3f * HeroPulse.kick)
             .coerceIn(0f, 1f)
         androidx.compose.foundation.Canvas(
@@ -517,23 +483,18 @@ private val LAVA = arrayOf(
     floatArrayOf(0.15f, 0.35f, 0.11f, 0.7f),
 )
 
-/** Measured as big as it likes, laid out as taking no room, drawn centred on its slot: a glow
- *  spreads past the word without pushing what is under it. */
+/** Measured as big as it likes, laid out as taking no room, drawn centred on its slot: a glow spreads past the word without pushing what is under it. */
 private fun Modifier.overflowCentred(): Modifier = layout { measurable, _ ->
     val p = measurable.measure(Constraints())
     layout(0, 0) { p.place(-p.width / 2, -p.height / 2) }
 }
 
 
-/**
- * A panel's section tabs: one joined row that scrolls sideways when it does not fit, the tab in view
- * filled. [extra] goes after the row (a "+ new" chip, say).
- */
+/** A panel's section tabs: one joined row that scrolls sideways when it does not fit, the tab in view filled. */
 @Composable
 fun PanelTabs(labels: List<String>, selected: Int, palette: Palette, extra: (@Composable () -> Unit)? = null,
               onPick: (Int) -> Unit) {
     val scroll = rememberScrollState()
-    // Where each tab sits along the row, so the lit one can be scrolled into view.
     val at = remember(labels) { IntArray(labels.size) }
     LaunchedEffect(selected) {
         val x = at.getOrElse(selected) { 0 }

@@ -37,6 +37,10 @@ permission the capture already has; only a loudness number is kept, and only whi
 normal, large (1.3x), larger (1.6x) or huge (2x). The readings and the room between lines grow with
 them; the line being sung stays at its place on the screen.
 
+**The Android app's comments moved to `docs/code-notes/`** too, as the desktop's did in 0.6.0, and
+nine Python files that had grown long comments back were trimmed the same way. The code keeps one
+line per function; the rest is on that file's page, word for word. No code changed.
+
 **Lyrics timed for another cut are not trusted.** Some uploads carry the timings of a longer
 version of the song: one 3:24 song had every copy timed from 2:01 to 5:41, so the words waited two
 minutes on the dots and then ran past the end. Timed words whose last line comes more than 10 s

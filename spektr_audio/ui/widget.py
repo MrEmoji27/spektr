@@ -73,10 +73,7 @@ class AudioVisualizer(Widget):
     }
     """
 
-    # A plain value, not a repainting reactive: the picture is painted every
-    # tick either way (directly or through Textual), so Textual's automatic
-    # repaint on change would only add a full single-detail frame over the
-    # direct (double-detail) one on every switch.
+    # A plain value, not a repainting reactive: the picture is painted every tick either way (directly or through Textual), so Textual's automatic repaint on change would only add a full single-detail frame over the direct (double-detail) one on every switch.
     mode_name: reactive[str] = reactive("Bars", repaint=False)
 
     def __init__(
@@ -122,7 +119,6 @@ class AudioVisualizer(Widget):
         self._idle_from: int | None = None
         self._glide_accent_seq = 0
         self._punch_until = -1.0
-        # What the modes' hit effects fire on, and the hits into the bars: react.py.
         self._reaction = Reaction()
         self._plain = Plain()
 
@@ -165,8 +161,6 @@ class AudioVisualizer(Widget):
         self._last_frame: tuple | None = None
         self._last_frame_mode: str | None = None
         self._frozen_old: tuple | None = None
-        # Pixels (render/sixel.py): the modes seen drawing more than dots, which stay at one
-        # braille cell per cell; the ones too slow at double detail, which get pixels at single.
         self._sixel_text: set[str] = set()
         self._sixel_single: set[str] = set()
         self._sixel_up = False
@@ -191,8 +185,6 @@ class AudioVisualizer(Widget):
         except Exception:  # noqa: BLE001 — not mounted yet, on_mount will redo it
             pass
 
-        # Finding the audio devices takes 0.4 s, on this thread (COM, see capture.md). After the
-        # first refresh, so the picture is up first and the sound follows.
         self.call_after_refresh(self._start_capture)
         self.analyser.start()
         self._retime(self.settings.fps, requested=True)
@@ -794,8 +786,6 @@ class AudioVisualizer(Widget):
             self._trace.step(frame.wave, dt)
             self._last_seq = frame.seq
 
-        # A tick that drew nothing (pixels wait for their turn) owes its time to the next picture,
-        # so modes that move by ``ctx.dt`` keep their speed.
         self._dt = min(0.2, dt + self._dt_owed)
         self._dt_owed = 0.0
         self._frame_data = frame
@@ -815,8 +805,6 @@ class AudioVisualizer(Widget):
             elif self._build_ms < budget * 0.35 and self._fps < self._target_fps:
                 self._retime(min(self._fps + 6, self._target_fps))
 
-        # Under the splash nothing shows: keep the springs moving (the splash draws from them)
-        # but build no picture. It cost a whole mode frame a tick for the second it is up.
         if self._under_splash():
             return
 
@@ -856,7 +844,7 @@ class AudioVisualizer(Widget):
         else:
             try:
                 self._retime(min(self._fps, self._target_fps))
-            except RuntimeError:        # the timer needs a running app; on the way out it is gone
+            except RuntimeError:
                 pass
         level = self._gov.level
         if max(level, before) >= eco_governor.ECO:
@@ -991,14 +979,11 @@ class AudioVisualizer(Widget):
         prev = self._mode_ms.get(m.name)
         self._mode_ms[m.name] = ms if prev is None else prev * 0.7 + ms * 0.3
         if self._scale_now == 2 and (len(out) != 2 or not sixel.is_dots(out[0])):
-            # More than dots at double detail: this mode stays text (until pixels change).
             self._sixel_text.add(m.name)
         return out
 
     def _judge_double(self, ms: float) -> None:
-        """A double-detail paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode
-        gets pixels at single detail instead (until pixels change). Not judged mid-morph: two
-        modes are drawing then."""
+        """A double-detail paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode gets pixels at single detail instead (until pixels change)."""
         if self._dissolve_from is not None:
             return
         name = self.mode_name
@@ -1023,10 +1008,7 @@ class AudioVisualizer(Widget):
         return self._render_mode(name, frame, w, h, onsets)
 
     def _picture(self, scale: int = 1) -> tuple:
-        """This frame's arrays: the mode, the morph, and the animated ramp.
-
-        ``scale`` 2 draws it at double detail (pixels, render/sixel.py): twice the columns and
-        twice the rows, so four braille cells to one terminal cell."""
+        """This frame's arrays: the mode, the morph, and the animated ramp."""
         self._scale_now = scale
         w, h = self.size.width * scale, self.size.height * scale
         frame = getattr(self, "_frame_data", None)
@@ -1038,8 +1020,6 @@ class AudioVisualizer(Widget):
         seq = self._reaction.onset_seq(frame)
         onsets = max(0, seq - self._last_onset_seq)
         self._last_onset_seq = seq
-        # The accents alone, counted every frame too, for the beat-only families (react.py): kept
-        # apart, so switching between a JP mode and any other never hands over a burst.
         acc = frame.accent_seq
         self._accent_onsets = max(0, acc - getattr(self, "_last_accent_only", acc))
         self._last_accent_only = acc
@@ -1215,10 +1195,6 @@ class AudioVisualizer(Widget):
             and not getattr(driver, "is_inline", False)
             and getattr(app, "_overlay", None) is None
             and not getattr(app, "_notifications", None)
-            # A sliding banner hands the picture to Textual, which draws it as text: with pixels on
-            # that flipped the whole screen from pixels to braille and back for up to a second at
-            # every mode change (2026-11-07, measured: 20-54 frames). Pixels keep painting; the
-            # banner's cells are left to Textual as always (``_skip``).
             and (not getattr(app, "banners_moving", False) or self._sixel_up)
             and not getattr(app, "splash_up", False)
             and not self.palette.transparent
@@ -1236,8 +1212,6 @@ class AudioVisualizer(Widget):
             self.refresh()
         if not direct:
             if self._terminal_busy(TEXT_BACKLOG):
-                # Through Textual too: its own writes queue the same way, so no new frame onto a
-                # backlog (the stress test saw the queue at 22-29 here, 2026-11-07).
                 self._dt_owed = getattr(self, "_dt", 0.0)
                 return
             self._painted_nothing = False
@@ -1247,16 +1221,9 @@ class AudioVisualizer(Widget):
         pixels = self._sixel_wanted()
         if pixels and self._sixel_up and (time.monotonic() - self._sixel_t < 0.8 / SIXEL_FPS
                                           or self._terminal_busy(SIXEL_BACKLOG)):
-            # Pixels go out at most SIXEL_FPS a second, and never onto a backlog: a frame the
-            # terminal has not taken yet means it is behind, and another would only add lag. This
-            # tick draws nothing and hands its time on.
             self._dt_owed = getattr(self, "_dt", 0.0)
             return
         if self._terminal_busy(TEXT_BACKLOG):
-            # A direct frame waits the same way, before it is built: at unlimited fps on a slow
-            # terminal the writer queue grew without end, and lag with it. Pixels on or off: a
-            # text mode with pixels on writes text too. This tick draws nothing and hands its
-            # time on, exactly as the sixel branch above does.
             self._dt_owed = getattr(self, "_dt", 0.0)
             return
         started = time.perf_counter()
@@ -1270,16 +1237,12 @@ class AudioVisualizer(Widget):
                     self._judge_double((time.perf_counter() - started) * 1000.0)
                 return
         if scale == 2:
-            # A double-detail frame that goes out as text after all. Dots fold to one cell per
-            # cell; anything else (a mode just found to draw text) is drawn again at single.
             if bidx is None and sixel.is_dots(codes):
                 codes, cidx = sixel.halve(codes, cidx)
                 clear = None
             else:
                 codes, cidx, bidx, clear = self._rows(region, 1, self._picture(1))
         if self._sixel_up:
-            # Back from pixels to text: the writer's record of the screen is the text before the
-            # image, so forget it and write every cell, which also covers the image.
             self._screen.forget()
             self._sixel_up = False
         frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
@@ -1288,8 +1251,6 @@ class AudioVisualizer(Widget):
         if not frame:
             return
         app = self.app
-        # One write, so one queue entry: begin/payload/end were three, and the queue
-        # filled three times per paint while the terminal drew (queue max 7-8).
         payload = frame
         if getattr(app, "_sync_available", False):
             payload = "\x1b[?2026h" + frame + "\x1b[?2026l"
@@ -1297,11 +1258,7 @@ class AudioVisualizer(Widget):
         app._driver.flush()
 
     def _sixel_wanted(self) -> bool:
-        """Pixels asked for, and the terminal said it draws sixel and how big a cell is.
-
-        False inside screen or zellij, where sixel does not reach the real terminal
-        even when DA1 still says sixel. tmux answers DA1 for itself, so there the
-        terminal's own answer is trusted."""
+        """Pixels asked for, and the terminal said it draws sixel and how big a cell is."""
         if self.settings.pixels != "sixel":
             return False
         if termcaps.multiplexer() in ("screen", "zellij"):
@@ -1310,9 +1267,7 @@ class AudioVisualizer(Widget):
         return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
 
     def _terminal_busy(self, limit: int = SIXEL_BACKLOG) -> bool:
-        """Whether writes are still queued for the terminal (Textual's writer thread) past ``limit``:
-        with sixel frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second
-        (2026-11-07)."""
+        """Whether writes are still queued for the terminal (Textual's writer thread) past ``limit``: with sixel frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second (2026-11-07)."""
         writer = getattr(getattr(self.app, "_driver", None), "_writer_thread", None)
         queue = getattr(writer, "_queue", None)
         try:
@@ -1334,21 +1289,7 @@ class AudioVisualizer(Widget):
         return tuple(None if a is None else a[rows] for a in picture)
 
     def _paint_sixel(self, region, codes, cidx, scale: int = 1, skip=None) -> bool:
-        """The frame as sixel (render/sixel.py), if it is made of dots; False to use text.
-
-        ``scale`` 2: the frame is at double detail, two rows and columns to a cell. ``_paint``
-        keeps this to ``SIXEL_FPS`` a second: a sixel frame costs the terminal far more than a
-        text one.
-
-        Banners (``skip``) are cut around, not given whole rows: rows with the same banner cells
-        form a group, and each run of free columns in a group is one image, so the picture runs
-        right up to the banner's edge. The terminal's last row goes as text (a sixel image ending
-        there leaves the cursor below it and the screen scrolls).
-
-        Each image goes onto cells first blanked in the theme's background, with that background
-        the current colour: Windows Terminal fills a sixel's unset pixels, and any cell the image
-        leaves alone, with the current background, not with colour register 0. Without it the
-        picture had black bands wherever the last text written left the colour at default."""
+        """The frame as sixel (render/sixel.py), if it is made of dots; False to use text."""
         if not sixel.is_dots(codes):
             return False
         now = time.monotonic()
@@ -1369,7 +1310,6 @@ class AudioVisualizer(Widget):
         parts = [self._sixel_bg]
         cell_px = self.app.termcaps.cell_px
         if skip is None:
-            # No banner: one image, no row grouping. Same bytes as the loop below.
             r1 = h - 1 if bottom else h
             if r1 <= 0:
                 return False
@@ -1401,7 +1341,6 @@ class AudioVisualizer(Widget):
                     parts.append(direct.MOVE.format(region.y + r0 + 1, region.x + c0 + 1) + picture)
                 r0 = r1
         data = "".join(parts)
-        # Whatever text the writer had sent is under the images now.
         self._screen.forget()
         tail = ""
         if bottom:
@@ -1460,16 +1399,7 @@ class AudioVisualizer(Widget):
             self._screen.forget()
 
     def _refresh_unless_direct(self) -> None:
-        """Ask Textual to repaint, unless the direct writer already owns the screen.
-
-        A mode/theme change while writing directly must not also repaint
-        through Textual: the compositor would draw the picture at single
-        detail over the direct (double-detail sixel) one for a frame, then
-        the direct full repaint overwrites it. Invalidating alone is enough
-        then (the next direct frame is full); when Textual owns the screen
-        (a panel is up, the splash covers, banners are moving, background is
-        transparent) the refresh still goes out.
-        """
+        """Ask Textual to repaint, unless the direct writer already owns the screen."""
         try:
             if self._painting_directly():
                 return

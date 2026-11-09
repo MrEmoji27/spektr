@@ -111,12 +111,7 @@ def parse_lrc(text: str) -> list[tuple[float, str]]:
 
 
 def parse_lrc_marked(text: str) -> list[tuple[float, str, tuple[float, ...] | None]]:
-    """Every timed line in an LRC lyric, in time order, with each word's time when the file gives one.
-
-    The tags at the front of a line are its times. Any later tag, ``<mm:ss.xx>`` or ``[mm:ss.xx]``, times
-    the words after it (enhanced LRC); it is cut from the words and kept as that word's time. Words
-    before the first such stamp start with the line. A line with no stamps has ``None``.
-    ``[offset:+ms]`` moves every time: plus is sooner."""
+    """Every timed line in an LRC lyric, in time order, with each word's time when the file gives one."""
     text = text or ""
     found = _OFFSET.search(text)
     shift = int(found.group(1)) / 1000.0 if found else 0.0
@@ -172,12 +167,7 @@ OVERRUN_S = 10.0
 
 
 def _overruns(lines, length: float) -> bool:
-    """Whether timed ``lines`` run past a recording ``length`` seconds long.
-
-    Every lrclib upload of Junko Yagami's "Mizuiro no Ame" (2026-11-09) is 202-204 s long and times
-    its words from 2:01 to 5:41, the 6:12 album cut's times: the app waited two minutes on the
-    dots, then sang the song's first line at its end. Timed like that, the words are not this
-    recording's, and showing them untimed is better than at the wrong time."""
+    """Whether timed ``lines`` run past a recording ``length`` seconds long."""
     return length > 0 and bool(lines) and max(when for when, _t in lines) > length + OVERRUN_S
 
 
@@ -214,10 +204,7 @@ def _length(data: dict) -> float:
 
 
 def _get(url: str, timeout: float, referer: str | None = None) -> tuple[str | None, bool]:
-    """GET ``url`` as text. Returns ``(body, whether it is worth remembering)``.
-
-    ``referer`` is for the music services that only answer a request that seems to come from their
-    own web player. It names their own site and nothing about this machine."""
+    """GET ``url`` as text."""
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     if referer:
         headers["Referer"] = referer
@@ -262,10 +249,7 @@ def _call(url: str, timeout: float, referer: str | None = None):
 
 
 def _request(title: str, artist: str, timeout: float, duration: float = 0.0) -> tuple[Lyrics | None, bool]:
-    """Ask lrclib.net for exactly this song. Returns ``(answer, whether it is worth remembering)``.
-
-    With the player's length lrclib matches within two seconds of it. Without, it takes any record of
-    that title and artist: a composer's two songs of one name, and the other one's words came back."""
+    """Ask lrclib.net for exactly this song."""
     query = {"track_name": title}
     if artist:
         query["artist_name"] = artist
@@ -308,8 +292,7 @@ MAX_CANDIDATES = 25
 
 
 def clean_title(title: str) -> str:
-    """The title without the decoration players add: ``(From "Film")``, ``- Remastered 2011``,
-    and the Chinese catalogues' ``-《Unnatural》日剧主题曲``."""
+    """The title without the decoration players add: ``(From "Film")``, ``- Remastered 2011``, and the Chinese catalogues' ``-《Unnatural》日剧主题曲``."""
     title = (title or "").strip()
     return _TRAILER.sub("", _BRACKETS.sub("", _DECOR.sub("", title))).strip() or title
 
@@ -346,11 +329,7 @@ def _same_length(rec: dict, duration: float) -> bool:
 
 
 def _same_song(rec, title: str, artist: str, duration: float = 0.0) -> bool:
-    """Whether a catalogue's answer is this song.
-
-    A close title, or (with an artist to check) one title made of the other's whole words. Then the
-    artist: a shared name, or a close one. An artist written in another script, 米津玄師 for Kenshi
-    Yonezu, cannot be compared by letters; then a close title and the same length must do it."""
+    """Whether a catalogue's answer is this song."""
     if not isinstance(rec, dict):
         return False
     name, who = rec.get("trackName"), rec.get("artistName")
@@ -393,9 +372,7 @@ def _search(title: str, artist: str, timeout: float) -> tuple[list, bool]:
 
 
 def _script_ok(found: Lyrics, native: bool) -> bool:
-    """Whether ``found`` is in the script wanted: in native, the song's own letters, whatever the
-    script (``lyrictext.own_script_share``: kana and kanji count as much as Malayalam); else not
-    mostly an Indian script, which the grid writes in Latin letters anyway."""
+    """Whether ``found`` is in the script wanted: in native, the song's own letters, whatever the script (``lyrictext.own_script_share``: kana and kanji count as much as Malayalam); else not mostly an Indian script, which the grid writes in Latin letters anyway."""
     if native:
         return lyrictext.own_script_share([line for _w, line in found.lines]) * 2 > 1
     return not _is_indic(found)
@@ -403,15 +380,9 @@ def _script_ok(found: Lyrics, native: bool) -> bool:
 
 def _choose(cands: list, title: str, artist: str, replacing: Lyrics | None,
             duration: float = 0.0, native: bool = False) -> Lyrics | None:
-    """The best result that really is this song, or None.
-
-    ``native``: the renderer can shape any script (Android, lyric script "native"), so a copy in
-    the song's own letters ranks above a romanised one, not below. First only copies within
-    SAME_LENGTH_S of the player's length; when none is, the closest within NEAR_LENGTH_S."""
+    """The best result that really is this song, or None."""
     best = _pick(cands, title, artist, replacing, duration, native, SAME_LENGTH_S)
     if (best is None or not best.synced) and duration > 0 and replacing is None:
-        # A timed copy a few seconds off beats untimed words of the exact length ("Fantasy",
-        # Meiko Nakahara: timed at 258 s, untimed at 263-265, the player 265).
         near = _pick(cands, title, artist, None, duration, native, NEAR_LENGTH_S)
         if near is not None and (best is None or near.synced):
             best = near
@@ -427,7 +398,7 @@ def _pick(cands: list, title: str, artist: str, replacing: Lyrics | None, durati
             continue
         off = abs(_length(rec) - duration) if _length(rec) > 0 and duration > 0 else 0.0
         if off > slack:
-            continue      # the same name, another song: every catalogue below checks this too
+            continue
         found = _from_payload(rec)
         if found is None:
             continue
@@ -438,8 +409,6 @@ def _pick(cands: list, title: str, artist: str, replacing: Lyrics | None, durati
             if not (replacing.duration and found.duration
                     and abs(found.duration - replacing.duration) <= SAME_LENGTH_S):
                 continue
-        # Timed first, always: untimed words in the song's own script were tried over timed romaji
-        # (2026-11-07) and read as "plain lyrics" junk. Then the script wanted, then the length.
         near = -round(off)
         rank = (found.synced, fits, near, -order)
         if best_rank is None or rank > best_rank:
@@ -454,12 +423,7 @@ CONSENSUS_MIN = 3
 
 
 def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float = 0.0) -> Lyrics:
-    """``found``'s lines at the median of every upload's time for them.
-
-    Each upload on lrclib is someone tapping along by hand: for Adholokam eight copies in Malayalam
-    disagree by 0.1-0.2 s a line, and the one chosen ran up to 0.47 s early (2026-11-07). The median
-    over all of them, in any script (a line is matched by time, not text), takes out the one
-    uploader's hand. Lines no other upload has near them keep their own time."""
+    """``found``'s lines at the median of every upload's time for them."""
     if not found.synced:
         return found
     others = []
@@ -487,11 +451,9 @@ def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float
             if best is not None and abs(best - when) <= CONSENSUS_WINDOW_S:
                 near.append(best)
         lines.append((statistics.median(near) if len(near) >= CONSENSUS_MIN and text.strip() else when, text))
-    # A median can swap two close lines: keep them in order.
     for i in range(1, len(lines)):
         if lines[i][0] < lines[i - 1][0]:
             lines[i] = (lines[i - 1][0], lines[i][1])
-    # Word times belong to the old line times: dropped rather than left out of step.
     return Lyrics(lines, True, found.duration, {})
 
 
@@ -653,8 +615,7 @@ def _timed(text: str, title: str, artist: str, length: float) -> Lyrics | None:
 
 
 def _marks_of(rows) -> dict:
-    """The word times of the lines that have them, keyed by ``(time, line)``: that key survives credits
-    being dropped and lines being sorted, where an index would not."""
+    """The word times of the lines that have them, keyed by ``(time, line)``: that key survives credits being dropped and lines being sorted, where an index would not."""
     return {(when, line): marks for when, line, marks in rows if marks}
 
 
@@ -692,9 +653,7 @@ def _netease(title: str, artist: str, duration: float, timeout: float) -> tuple[
 
 
 def _qq(title: str, artist: str, duration: float, timeout: float) -> tuple[Lyrics | None, bool]:
-    """Timed words from QQ Music, for the same song and about the same length.
-
-    Its lyric comes back with every bracket, colon and newline written as an HTML entity."""
+    """Timed words from QQ Music, for the same song and about the same length."""
     query = " ".join(x for x in (clean_title(title), first_artist(artist)) if x)
     referer = "https://y.qq.com/"
     data, ok = _call(f"{QQ_SEARCH}?" + urlencode({"w": query, "format": "json", "n": 10, "p": 1, "cr": 1}),
@@ -786,11 +745,7 @@ CATALOGUES = ("kugou", "kuwo", "netease", "qq")
 
 def _ask_catalogues(title: str, artist: str, duration: float, timeout: float,
                     deadline: float) -> tuple[Lyrics | None, bool]:
-    """Kugou, Kuwo, NetEase and QQ Music asked at once; the first in that order with timed words wins.
-
-    In a row a miss cost the four waits added up. Together it costs the slowest, and an answer is taken
-    as soon as every catalogue ahead of it has answered. Nothing waits past ``deadline``: a catalogue
-    that has not answered by then counts as a network miss (not remembered). ``(answer, remember)``."""
+    """Kugou, Kuwo, NetEase and QQ Music asked at once; the first in that order with timed words wins."""
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
     sources = {"kugou": _kugou, "kuwo": _kuwo, "netease": _netease, "qq": _qq}
@@ -829,8 +784,7 @@ def _search_as(title: str, who: str, timeout: float) -> tuple[list, bool]:
 
 
 def _drop_header(found: Lyrics | None, title: str, artist: str) -> Lyrics | None:
-    """Without a heading line at the top ("紅蓮華 (TV Version) - LiSA", "Besame Mucho - Luis
-    Miguel") or a credit: any source can carry one, not only the catalogues."""
+    """Without a heading line at the top ("紅蓮華 (TV Version) - LiSA", "Besame Mucho - Luis Miguel") or a credit: any source can carry one, not only the catalogues."""
     if found is None or not found.lines:
         return found
     names = [k for k in (_key(clean_title(title)), *(_key(h) for h in _halves(title, False))) if k]
@@ -885,9 +839,7 @@ def _halves(title: str, native: bool) -> list[str]:
 
 
 def _catalogue_title(title: str) -> str:
-    """The name the catalogues hear: in "少年期 - Shounenki" only the half in the song's own script.
-    They file songs by their own names; the romaji tail makes their search come back empty
-    (2026-11-08, the tablet's Doraemon song: plain words only, Kuwo had it timed as 少年期)."""
+    """The name the catalogues hear: in "少年期 - Shounenki" only the half in the song's own script."""
     parts = _halves(title, True)
     if parts and lyrictext.own_script_share([parts[0]]) > 0.5 and lyrictext.own_script_share([parts[1]]) == 0.0:
         return parts[0]
@@ -896,9 +848,7 @@ def _catalogue_title(title: str) -> str:
 
 def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 0.0,
           native: bool = False, _whole: bool = True) -> Lyrics | None:
-    """The words for this song, or ``None``. Never raises, never blocks a frame.
-
-    ``native``: look for the words in the song's own script, whatever it is, not romanised."""
+    """The words for this song, or ``None``."""
     title = (title or "").strip()
     artist = (artist or "").strip()
     if not title:
@@ -909,7 +859,7 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     played = float(duration or 0.0)
     speed = bool(_SPEED.search(title))
     if _EDIT.search(title) or speed:
-        duration = 0.0          # a TV size, an edit, a sped-up copy: no recording is its length
+        duration = 0.0
     started = time.monotonic()
 
     def left() -> float:
@@ -917,7 +867,7 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
 
     found, worth_keeping = _request(title, artist, timeout, float(duration or 0.0))
     if found is not None and duration and found.duration and abs(found.duration - float(duration)) > SAME_LENGTH_S:
-        found = None      # lrclib ignored the length (an old record without one): not trusted
+        found = None
     # Native: always look at every upload, to time the words by all of them (_retime).
     if found is None or not found.synced or not _script_ok(found, native) or (native and found.synced):
         results, answered = _search(title, artist, max(1.0, left()))
@@ -929,11 +879,6 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
         if native and found is not None:
             found = _retime(found, results, title, artist, float(duration or 0.0))
         worth_keeping = worth_keeping and answered
-    # Native and still romaji: the catalogues have songs in their own script, but they are only
-    # asked when the song's name is itself in one (README: they are asked only when lrclib has no
-    # timed words; an English song's title is not sent to them for this).
-    # Several artists: lrclib may file the song under any of them ("Pritam, Arijit Singh, ..."
-    # is filed under Arijit Singh). One more search each, only when there are others.
     if found is None and _whole:
         others = [p.strip() for p in _ARTISTS.split(artist or "") if p.strip()][1:3]
         for who in others:
@@ -945,8 +890,6 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
                 if native:
                     found = _retime(found, res, title, artist, float(duration or 0.0))
                 break
-    # Two titles in one: each half on lrclib before the slower catalogues, which could spend the
-    # whole budget on a name no catalogue knows either (2026-11-07, The Cruel Angel's Thesis).
     if _whole and (found is None or (native and not _script_ok(found, True))):
         for part in _halves(title, native):
             if left() < 1.0:
@@ -974,7 +917,6 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     found = _drop_header(found, title, artist)
     if speed and found is not None:
         found = _stretched(found, played)
-    # Last guard, on the player's own length: any source's times past the song's end are another cut's.
     if found is not None and found.synced and _overruns(found.lines, played):
         found = _untimed(found)
     if found is None and worth_keeping and _whole:
@@ -1048,8 +990,7 @@ class LyricsClock:
 
 
 def _cells(text: str) -> int:
-    """How long ``text`` is for pacing: cells, or for an Indian script in its own letters, clusters
-    (one is about a syllable, and the native overlay sweeps by them)."""
+    """How long ``text`` is for pacing: cells, or for an Indian script in its own letters, clusters (one is about a syllable, and the native overlay sweeps by them)."""
     if lyrictext.has_native(text):
         return len(lyrictext.clusters(text))
     return lyrictext.width(text)
@@ -1074,11 +1015,7 @@ def _syllables(word: str) -> int:
 
 
 def paced(text: str, progress: float, marks=None, start: float = 0.0, span: float = 0.0) -> float:
-    """How far through the letters of ``text`` the singing is, from how far through its time it is.
-
-    With a time for every word (``marks``), the sweep is on each word as it is sung. Without, time is
-    shared by syllables, not letters: "a" is quick and "extraordinary" takes its time. Both return a
-    fraction of the line's cells, the same measure the modes always swept by."""
+    """How far through the letters of ``text`` the singing is, from how far through its time it is."""
     words = text.split()
     p = min(1.0, max(0.0, float(progress)))
     if not words:
@@ -1108,8 +1045,7 @@ def paced(text: str, progress: float, marks=None, start: float = 0.0, span: floa
 
 
 def line_progress(found: Lyrics, pairs, index: int, progress: float) -> float:
-    """The sweep's progress through line ``index``: by its word times if it has them, else by syllables.
-    Only for timed lyrics; plain ones burn whole and are left alone."""
+    """The sweep's progress through line ``index``: by its word times if it has them, else by syllables."""
     if index < 0 or not found.synced or index >= len(pairs):
         return progress
     when, text = pairs[index][0], pairs[index][1]
@@ -1123,19 +1059,12 @@ _WORD = re.compile(r"\S+")
 
 
 def snap_sweep(text: str, progress: float, how: str) -> float:
-    """``progress`` through ``text`` (a share of its cells) as ``how`` lights it.
-
-    "smooth" leaves it. "line" lights the whole line the moment it starts. "word" lights a word whole
-    as soon as the sweep reaches it: the share runs on to the end of the word it is in, and holds at
-    the end of the last word while the sweep crosses the space after it. A line without spaces
-    (Japanese, Chinese) has no words to snap to and goes on letter by letter."""
+    """``progress`` through ``text`` (a share of its cells) as ``how`` lights it."""
     if how not in ("word", "line") or progress <= 0.0 or progress >= 1.0:
         return progress
     if how == "line":
         return 1.0
     text = str(text or "")
-    # Any space splits words, the wide Japanese one (U+3000) too: Japanese lyrics often part their
-    # phrases with it, and a check for " " alone left those lines letter by letter (2026-11-08).
     if not re.search(r"\s", text.strip()):
         return progress
     total = lyrictext.width(text)
@@ -1162,10 +1091,7 @@ def sweep_span(lines, index: int) -> float:
 
 
 def line_at(lines, position: float) -> tuple[int, float]:
-    """Which line is being sung at ``position``, and how far through it.
-
-    The sweep runs to the next line's start, but never longer than the line takes to sing. A short line
-    before a long solo is done in seconds and then waits whole, instead of crawling across the solo."""
+    """Which line is being sung at ``position``, and how far through it."""
     index = -1
     for i, row in enumerate(lines):
         if float(row[0]) > position:

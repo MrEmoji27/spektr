@@ -41,30 +41,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/**
- * The Android start screen: drawn while Python loads, so it cannot ask the engine for anything.
- *
- * A show in about two seconds, every step timed in seconds, so it plays the same at 60 and 120 Hz:
- *
- * - **Power on** (0 to 0.3 s): a beam opens across the middle from the centre out, CRT style.
- * - **The bars** (0.15 to 1.1 s): thirty-two bars rise off the beam, with a dim reflection under it,
- *   and dance. Three kicks ([KICKS]) jump them, throw sparks off their tops and punch the whole
- *   picture in a little.
- * - **The word** (from 1.05 s): the bars rush to the middle and go, and "spektr" lands a letter at a
- *   time with an overshoot, its colour split in two and coming together as it lands; a ring runs out
- *   from it.
- * - **The tagline** types itself in with a cursor.
- *
- * It lasts at least [MIN_S] and holds until the engine is up; while it waits, a small equaliser under
- * the tagline keeps dancing so it never looks stuck. Then the word zooms through and the screen fades
- * into home. A tap skips it once there is a home screen to skip to.
- */
+/** The Android start screen: drawn while Python loads, so it cannot ask the engine for anything. */
 @Composable
 fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
     var t by remember { mutableFloatStateOf(0f) }
     var leaving by remember { mutableStateOf(-1f) }
-    // The loop below starts once and runs for the whole intro; read through this, or it keeps the
-    // `ready` of the first composition (always false: Python takes seconds) and never leaves.
     val isReady by rememberUpdatedState(ready)
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -75,7 +56,6 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
     val colours = remember(ramp) {
         if (ramp.isEmpty()) listOf(Color(0xFFFF2E63), Color(0xFFFF9A3C)) else ramp.map { Color(it) }
     }
-    // The sparks each kick throws: which bar, which way, how fast. Seeded: the same show every time.
     val sparks = remember {
         val rnd = java.util.Random(65)
         Array(KICKS.size * SPARKS) {
@@ -126,8 +106,6 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
             val h = size.height
             val cx = w / 2f
             val mid = h * 0.5f
-            // The theme's colours along its bright part: the bottom third of a ramp is near the
-            // background (black on most themes) and would draw nothing.
             fun tone(x: Float): Color {
                 val lo = (colours.size - 1) * 0.3f
                 val i = (lo + x.coerceIn(0f, 1f) * (colours.size - 1 - lo)).toInt()
@@ -142,7 +120,6 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
             val punch = 1f + 0.03f * kick + 0.12f * ease(out)
 
             withTransform({ scale(punch, punch, Offset(cx, h * 0.46f)) }) {
-                // Power on: a beam opens from the centre, bright, then settles to a thin line under the bars.
                 val open = ease((t / 0.28f).coerceIn(0f, 1f))
                 val settle = ((t - 0.28f) / 0.5f).coerceIn(0f, 1f)
                 val gone = ease(((t - 1.05f) / 0.35f).coerceIn(0f, 1f))
@@ -153,7 +130,6 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
                     drawRect(hot.copy(alpha = a), Offset(cx - half, mid - thick / 2f), Size(half * 2f, thick))
                 }
 
-                // The bars, off the beam, with a dim reflection under it.
                 val n = 32
                 val gap = w * 0.004f
                 val bw = (w * 0.72f - gap * (n - 1)) / n
@@ -172,14 +148,12 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
                         val bh = level * h * 0.36f
                         val x = x0 + k * (bw + gap)
                         val xs = x + (cx - bw / 2f - x) * pull
-                        // Up the ramp with height, and across it from left to right, drifting.
                         val c = tone(0.2f + 0.55f * level + 0.25f * (0.5f + 0.5f * sin(u * 5f - t * 3f)))
                         drawRect(c.copy(alpha = fade), Offset(xs, mid - bh), Size(bw, bh))
                         drawRect(c.copy(alpha = 0.22f * fade), Offset(xs, mid + 3f), Size(bw, bh * 0.45f))
                     }
                 }
 
-                // Sparks: each kick throws some off the bar tops; they arc and fade in about 0.7 s.
                 for ((ki, k) in KICKS.withIndex()) {
                     val age = t - k
                     if (age < 0f || age > 0.75f) continue
@@ -197,8 +171,6 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
                     }
                 }
 
-                // The word: a letter at a time, each dropping in with an overshoot, its colour split
-                // in two (cool to one side, hot to the other) closing as it lands.
                 val word = "spektr"
                 val wordSize = min(w * 0.16f, h * 0.30f)
                 val style = TextStyle(fontFamily = bold, fontSize = with(density) { wordSize.toSp() })
@@ -224,13 +196,11 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
                             drawText(ch, color = tone(0.15f), topLeft = Offset(lx - split, wy - drop), alpha = 0.7f * a)
                             drawText(ch, color = tone(0.6f), topLeft = Offset(lx + split, wy - drop), alpha = 0.7f * a)
                         }
-                        // A light runs along the word through the theme's colours, round and round.
                         val glint = 0.5f + 0.5f * sin(t * 3.2f - i * 0.9f)
                         drawText(ch, color = tone(0.62f + 0.38f * glint), topLeft = Offset(lx, wy - drop), alpha = a)
                     }
                 }
 
-                // A ring runs out from the word as the last letter lands.
                 val ring = ((t - 1.62f) / 0.7f).coerceIn(0f, 1f)
                 if (ring > 0f && ring < 1f) {
                     val rr = whole.size.width * (0.35f + 0.9f * ease(ring))
@@ -238,7 +208,6 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
                         style = Stroke(width = (1f - ring) * 6f * density.density + 1f))
                 }
 
-                // The tagline types itself in, a cursor at its end.
                 val tagText = "system audio, drawn live"
                 val typed = (((t - 1.75f) / 0.6f).coerceIn(0f, 1f) * tagText.length).toInt()
                 val tagStyle = TextStyle(fontFamily = plain, fontSize = with(density) { max(14f, wordSize * 0.11f).toSp() })
@@ -255,7 +224,6 @@ fun StartScreen(ramp: IntArray, bg: Int, ready: Boolean, onDone: () -> Unit) {
                     }
                 }
 
-                // Still loading after the show: a small equaliser keeps dancing under the tagline.
                 if (t > MIN_S) {
                     val on = ease(((t - MIN_S) / 0.4f).coerceIn(0f, 1f)) * fade
                     val m = 12

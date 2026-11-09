@@ -916,3 +916,135 @@ chrome through CSS, which is meant. Test: `tests/test_direct_refresh.py`.
 
 Not fixed, on purpose: a clean morph at double detail sends 100-160 KB a tick for about 0.3 s.
 `TEXT_BACKLOG` keeps the queue from running away; making it smaller would change the look.
+
+## Comments moved 2026-11-09 (fewer-comments sweep)
+
+### mode_name
+
+A plain value, not a repainting reactive: the picture is painted every
+tick either way (directly or through Textual), so Textual's automatic
+repaint on change would only add a full single-detail frame over the
+direct (double-detail) one on every switch.
+
+### AudioVisualizer.__init__
+
+What the modes' hit effects fire on, and the hits into the bars: react.py.
+
+Pixels (render/sixel.py): the modes seen drawing more than dots, which stay at one
+braille cell per cell; the ones too slow at double detail, which get pixels at single.
+
+### AudioVisualizer.on_mount
+
+Finding the audio devices takes 0.4 s, on this thread (COM, see capture.md). After the
+first refresh, so the picture is up first and the sound follows.
+
+### AudioVisualizer._tick
+
+A tick that drew nothing (pixels wait for their turn) owes its time to the next picture,
+so modes that move by ``ctx.dt`` keep their speed.
+
+Under the splash nothing shows: keep the springs moving (the splash draws from them)
+but build no picture. It cost a whole mode frame a tick for the second it is up.
+
+### AudioVisualizer._apply_governor
+
+the timer needs a running app; on the way out it is gone
+
+### AudioVisualizer._render_mode
+
+More than dots at double detail: this mode stays text (until pixels change).
+
+### AudioVisualizer._judge_double
+
+A double-detail paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode
+gets pixels at single detail instead (until pixels change). Not judged mid-morph: two
+modes are drawing then.
+
+### AudioVisualizer._picture
+
+This frame's arrays: the mode, the morph, and the animated ramp.
+
+``scale`` 2 draws it at double detail (pixels, render/sixel.py): twice the columns and
+twice the rows, so four braille cells to one terminal cell.
+
+The accents alone, counted every frame too, for the beat-only families (react.py): kept
+apart, so switching between a JP mode and any other never hands over a burst.
+
+### AudioVisualizer._painting_directly
+
+A sliding banner hands the picture to Textual, which draws it as text: with pixels on
+that flipped the whole screen from pixels to braille and back for up to a second at
+every mode change (2026-11-07, measured: 20-54 frames). Pixels keep painting; the
+banner's cells are left to Textual as always (``_skip``).
+
+### AudioVisualizer._paint
+
+Through Textual too: its own writes queue the same way, so no new frame onto a
+backlog (the stress test saw the queue at 22-29 here, 2026-11-07).
+
+Pixels go out at most SIXEL_FPS a second, and never onto a backlog: a frame the
+terminal has not taken yet means it is behind, and another would only add lag. This
+tick draws nothing and hands its time on.
+
+A direct frame waits the same way, before it is built: at unlimited fps on a slow
+terminal the writer queue grew without end, and lag with it. Pixels on or off: a
+text mode with pixels on writes text too. This tick draws nothing and hands its
+time on, exactly as the sixel branch above does.
+
+A double-detail frame that goes out as text after all. Dots fold to one cell per
+cell; anything else (a mode just found to draw text) is drawn again at single.
+
+Back from pixels to text: the writer's record of the screen is the text before the
+image, so forget it and write every cell, which also covers the image.
+
+One write, so one queue entry: begin/payload/end were three, and the queue
+filled three times per paint while the terminal drew (queue max 7-8).
+
+### AudioVisualizer._sixel_wanted
+
+Pixels asked for, and the terminal said it draws sixel and how big a cell is.
+
+False inside screen or zellij, where sixel does not reach the real terminal
+even when DA1 still says sixel. tmux answers DA1 for itself, so there the
+terminal's own answer is trusted.
+
+### AudioVisualizer._terminal_busy
+
+Whether writes are still queued for the terminal (Textual's writer thread) past ``limit``:
+with sixel frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second
+(2026-11-07).
+
+### AudioVisualizer._paint_sixel
+
+The frame as sixel (render/sixel.py), if it is made of dots; False to use text.
+
+``scale`` 2: the frame is at double detail, two rows and columns to a cell. ``_paint``
+keeps this to ``SIXEL_FPS`` a second: a sixel frame costs the terminal far more than a
+text one.
+
+Banners (``skip``) are cut around, not given whole rows: rows with the same banner cells
+form a group, and each run of free columns in a group is one image, so the picture runs
+right up to the banner's edge. The terminal's last row goes as text (a sixel image ending
+there leaves the cursor below it and the screen scrolls).
+
+Each image goes onto cells first blanked in the theme's background, with that background
+the current colour: Windows Terminal fills a sixel's unset pixels, and any cell the image
+leaves alone, with the current background, not with colour register 0. Without it the
+picture had black bands wherever the last text written left the colour at default.
+
+No banner: one image, no row grouping. Same bytes as the loop below.
+
+Whatever text the writer had sent is under the images now.
+
+### AudioVisualizer._refresh_unless_direct
+
+Ask Textual to repaint, unless the direct writer already owns the screen.
+
+A mode/theme change while writing directly must not also repaint
+through Textual: the compositor would draw the picture at single
+detail over the direct (double-detail sixel) one for a frame, then
+the direct full repaint overwrites it. Invalidating alone is enough
+then (the next direct frame is full); when Textual owns the screen
+(a panel is up, the splash covers, banners are moving, background is
+transparent) the refresh still goes out.
+
