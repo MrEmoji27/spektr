@@ -58,6 +58,11 @@ spark.
 
 ### The pads move now
 
+**Lanterns** is for music with no words: classical, instrumentals, lofi beats. A lake at
+night under mountains and a moon. Every new melody note sends a paper lantern up from the shore,
+placed by its pitch and as bright as it was loud; the chord warms the horizon, a clear beat swells
+the water.
+
 **JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
 and breathes with the music in between. It used to sit still for four frames in ten.
 

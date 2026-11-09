@@ -1,0 +1,221 @@
+"""Lanterns: a lake at night, for music with no words.
+
+Mountains in layers against a glowing horizon, a moon, and the water below giving it all back,
+trembling. The music writes itself into the scene instead of into bars:
+
+- The melody (the note rising above whatever has been sounding a while) sends a paper lantern up
+  from the shore. Where it starts across the lake is the note, C on the left to B on the right; how
+  big and bright it is, how loud it was. Lanterns rise slowly, sway, fade as they climb.
+- The chord under the melody (the bed: what has sounded for a couple of seconds) warms the glow
+  along the horizon. A full chord lights the sky behind the mountains; a lone line leaves it dim.
+- A clear beat (lofi) sends a slow swell across the water. Classical, with no pulse, just floats.
+- In silence nothing new rises; the lanterns already up drift off and the lake goes still.
+
+Drawn in braille dots, dithered against fixed noise like Auroras, so the glow is soft and the
+background stays the theme's own.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from ..render import cell_max, pack_braille
+from . import Ctx, empty, mode
+
+#: How fast the heard chroma is followed, and the bed (what has sounded a while), in seconds.
+FOLLOW_S = 0.06
+BED_S = 2.5
+#: A melody note rises at least this share of the loudest class above the bed, and is itself at
+#: least MELODY_SHARE of the loudest.
+RISE = 0.12
+MELODY_SHARE = 0.45
+#: No two lanterns closer in time than this, and never more than this many up at once.
+SPAWN_GAP_S = 0.55
+MAX_LANTERNS = 16
+#: A lantern's life, seconds, and its climb, in screen heights a second.
+LIFE_S = 13.0
+CLIMB = 0.04
+#: Where the water starts, as a share of the height.
+HORIZON = 0.64
+#: A beat's swell on the water, how long it takes to settle (seconds).
+SWELL_S = 0.9
+BAR_SURE = 0.5
+
+
+def _hear(ctx: Ctx, st: dict) -> tuple[int, float, float]:
+    """The melody note now (or -1), how strong it is, and how full the chord under it is."""
+    dt = max(ctx.dt, 0.0)
+    k = np.float32(1.0 - math.exp(-dt / FOLLOW_S)) if dt > 0 else np.float32(1.0)
+    heard = np.zeros(12, np.float32) if ctx.silent else np.asarray(ctx.chroma, np.float32)[:12]
+    st["chroma"] += (heard - st["chroma"]) * k
+    loud = 0.0 if ctx.silent else min(1.0, float(ctx.energy) / 0.35)
+    st["loud"] += (loud - st["loud"]) * float(k)
+    c = st["chroma"]
+    top = float(c.max())
+    if ctx.silent or top <= 1e-4:
+        st["bed"] *= np.float32(0.98)
+        return -1, 0.0, 0.0
+    share = c / top
+    kb = np.float32(1.0 - math.exp(-dt / BED_S)) if dt > 0 else np.float32(1.0)
+    st["bed"] += (share - st["bed"]) * kb
+    rise = np.where(share >= MELODY_SHARE, share - st["bed"], 0.0)
+    note = int(np.argmax(rise))
+    strength = float(rise[note])
+    chord = float(np.clip((np.sort(st["bed"])[-3:].sum() - 1.0) / 1.5, 0.0, 1.0))
+    return (note if strength >= RISE else -1), strength, chord
+
+
+def _scenery(dr: int, dc: int, aspect: float) -> dict:
+    """Everything that depends only on the size: ridges, stars, the moon's disc, the noise."""
+    rng = np.random.default_rng(23)
+    x = np.arange(dc, dtype=np.float32)
+    yh = int(dr * HORIZON)
+    u = x / max(1, dc - 1)
+    far = yh - dr * (0.13 + 0.07 * np.sin(u * 7.1 + 1.3) + 0.04 * np.sin(u * 17.0 + 0.4)
+                     + 0.02 * np.sin(u * 41.0))
+    near = yh - dr * np.clip(0.11 * np.sin(u * 4.3 - 0.9) + 0.03 * np.sin(u * 23.0) - 0.02, 0.0, None)
+    y = np.arange(dr, dtype=np.float32)[:, None]
+    behind_far = y >= far[None, :]
+    behind_near = y >= near[None, :]
+    land = (behind_far | behind_near) & (y < yh)
+    rim = (np.abs(y - far[None, :]) < 1.0) & ~behind_near & (y < yh)
+    near_rim = (np.abs(y - near[None, :]) < 1.0) & (near[None, :] < yh - 1) & (y < yh)
+    far_body = behind_far & ~behind_near & (y < yh)
+    stars = (rng.random((dr, dc)) < 0.0035) & (y < far[None, :] - 2)
+    star_phase = rng.random((dr, dc)).astype(np.float32) * np.float32(6.2832)
+    mx, my = dc * 0.77, dr * 0.2
+    mr = max(2.0, dr * 0.075)
+    xx = np.arange(dc, dtype=np.float32)[None, :]
+    d = np.sqrt((xx - mx) ** 2 + ((y - my) * aspect) ** 2)
+    moon = np.clip(mr + 0.5 - d, 0.0, 1.0) * 0.95
+    moon += np.exp(-np.maximum(d - mr, 0.0) / (mr * 1.6)).astype(np.float32) * 0.22 * (d > mr)
+    moon = np.where(land, 0.0, moon).astype(np.float32)
+    glow_shape = np.exp(-np.maximum(yh - y, 0.0) / (dr * 0.09)).astype(np.float32) * (y < yh)
+    # The still part of the sky, built once: the moon, the far range faintly moonlit, both ridges
+    # drawn by their lit edge, the land dark. A frame only lifts the glow and twinkles the stars.
+    still = np.where(land, 0.0, moon)
+    still = np.where(far_body, 0.015, still)
+    still = np.where(rim, 0.85, still)
+    still = np.where(near_rim, 0.55, still).astype(np.float32)
+    glow = (np.broadcast_to(glow_shape, (dr, dc)) * ~land).astype(np.float32)
+    star_at = np.flatnonzero(stars)
+    # The water's shimmer, sin(a + phase) = sin a cos phase + cos a sin phase, so a frame only
+    # mixes two stored waves.
+    rows = np.arange(yh, dr, dtype=np.float32)[:, None]
+    a = np.arange(dc, dtype=np.float32)[None, :] * np.float32(0.21) + rows * np.float32(1.9)
+    return {
+        "yh": yh, "still": still, "glow": glow,
+        "star_at": star_at, "star_phase": star_phase.ravel()[star_at],
+        "wave_s": np.sin(a).astype(np.float32), "wave_c": np.cos(a).astype(np.float32),
+        "depth": ((np.arange(yh, dr) - yh) / max(1, dr - yh)).astype(np.float32),
+        "grain": rng.random((dr, dc)).astype(np.float32),
+    }
+
+
+def _state(ctx: Ctx, dr: int, dc: int) -> dict:
+    st = ctx.state.get("lanterns")
+    if st is None:
+        st = ctx.state["lanterns"] = {
+            "chroma": np.zeros(12, np.float32), "bed": np.zeros(12, np.float32), "loud": 0.0,
+            "lights": [], "last": -1, "since": 9.0, "swell": 0.0, "beat": ctx.beat_in_bar,
+            "glow": 0.0, "size": None, "scene": None,
+        }
+    if st["size"] != (dr, dc):
+        st["size"] = (dr, dc)
+        st["scene"] = _scenery(dr, dc, float(ctx.dot_aspect))
+    return st
+
+
+@mode("Lanterns", group="lofi", after="Ember",
+      blurb="a lake at night: every melody note sends a lantern up from the shore, the chord warms the sky")
+def lanterns(ctx: Ctx):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 24:
+        return empty(ctx.w, ctx.h)
+    st = _state(ctx, dr, dc)
+    sc = st["scene"]
+    dt = max(ctx.dt, 0.0)
+    t = float(ctx.t)
+    yh = sc["yh"]
+
+    note, strength, chord = _hear(ctx, st)
+    st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
+
+    # A new melody note sends a lantern up from the shore, placed by its pitch.
+    st["since"] += dt
+    if note >= 0 and note != st["last"] and st["since"] >= SPAWN_GAP_S:
+        st["since"] = 0.0
+        seed = (ctx.frame * 7919 + note * 104729) % 2147483647
+        jitter = (seed % 1000) / 1000.0 - 0.5
+        margin = dc * 0.08
+        x = margin + (note + 0.5 + jitter * 0.8) / 12.0 * (dc - 2 * margin)
+        size = 2.0 + 1.8 * min(1.0, 0.4 * st["loud"] + strength)
+        st["lights"].append({"x": x, "y": float(yh - 2), "age": 0.0, "size": size,
+                             "bright": 0.75 + 0.25 * st["loud"], "phase": seed % 628 / 100.0,
+                             "climb": CLIMB * (0.8 + 0.4 * ((seed // 1000) % 100) / 100.0)})
+        del st["lights"][:-MAX_LANTERNS]
+    st["last"] = note
+
+    # A beat on a sure bar swells the water.
+    if ctx.bar_confidence >= BAR_SURE and ctx.beat_in_bar is not None and ctx.beat_in_bar != st["beat"]:
+        st["swell"] = 1.0 if ctx.beat_in_bar == 0 else max(st["swell"], 0.55)
+    st["beat"] = ctx.beat_in_bar
+    st["swell"] *= math.exp(-dt / SWELL_S) if dt > 0 else 1.0
+
+    # The sky: the horizon's glow (the chord), the stars, the moon; the land hides them.
+    heat = sc["glow"] * np.float32(0.06 + 0.3 * st["glow"])
+    np.maximum(heat, sc["still"], out=heat)
+    flat = heat.reshape(-1)
+    twinkle = (0.22 + 0.12 * np.sin(sc["star_phase"] + np.float32(t * 1.7))).astype(np.float32)
+    flat[sc["star_at"]] = np.maximum(flat[sc["star_at"]], twinkle)
+
+    # The lanterns, in front of the mountains: a bright core and a soft glow, fading with age.
+    alive = []
+    for lt in st["lights"]:
+        lt["age"] += dt
+        lt["y"] -= lt["climb"] * dr * dt
+        if lt["age"] > LIFE_S or lt["y"] < -4:
+            continue
+        alive.append(lt)
+        fade = min(1.0, lt["age"] * 3.0) * max(0.0, 1.0 - lt["age"] / LIFE_S) ** 0.7
+        cx = lt["x"] + math.sin(t * 0.7 + lt["phase"]) * 2.5 * min(1.0, lt["age"] / 2.0)
+        cy = lt["y"]
+        r = lt["size"]
+        reach = int(r * 4) + 2
+        x0, x1 = max(0, int(cx) - reach), min(dc, int(cx) + reach + 1)
+        y0, y1 = max(0, int(cy) - reach), min(yh, int(cy) + reach + 1)
+        if x0 >= x1 or y0 >= y1:
+            continue
+        gx = np.arange(x0, x1, dtype=np.float32)[None, :] - cx
+        gy = (np.arange(y0, y1, dtype=np.float32)[:, None] - cy) * np.float32(ctx.dot_aspect) * 0.62
+        d = np.sqrt(gx * gx * 1.35 + gy * gy)
+        light = (np.clip(r + 0.5 - d, 0.0, 1.0) + np.exp(-d / (r * 0.9)) * 0.22 * (d > r)) * (lt["bright"] * fade)
+        patch = heat[y0:y1, x0:x1]
+        np.maximum(patch, light.astype(np.float32), out=patch)
+    st["lights"] = alive
+
+    # The water gives the sky back, upside down, broken into trembling streaks; the swell of a
+    # beat bends it further.
+    rows = np.arange(yh, dr)
+    depth = sc["depth"]
+    src = np.clip(2 * yh - rows - 1, 0, yh - 1)
+    amp = (0.4 + 2.5 * depth) * (1.0 + 2.5 * st["swell"])
+    shift = (np.sin(rows * 0.9 + t * 1.3) * amp + np.sin(rows * 0.37 - t * 0.8) * amp * 0.6).astype(np.int32)
+    xi = (np.arange(dc)[None, :] + shift[:, None]) % dc
+    mirror = heat[src[:, None], xi]
+    mirror *= mirror > 0.3
+    ph = t * 0.6
+    streak = sc["wave_s"] * np.float32(0.45 * math.cos(ph)) + sc["wave_c"] * np.float32(0.45 * math.sin(ph))
+    streak += np.float32(0.55)
+    streak *= (0.5 * (1.0 - 0.6 * depth))[:, None]
+    heat[yh:] = mirror * streak
+    heat[yh, :] = np.maximum(heat[yh, :], 0.06 + 0.1 * st["glow"])
+
+    lit = sc["grain"] < heat * np.float32(1.7)
+    codes = pack_braille(lit)
+    shade = np.clip(heat, 0.0, 1.0)
+    # Dot density carries the brightness; the colour starts at 40% of the ramp, so a faint glow is
+    # still a colour (true black blackens the ramp's bottom third).
+    cidx = ctx.ramp(0.4 + 0.6 * np.round(cell_max(shade) * 16.0) * (1.0 / 16.0))
+    return codes, cidx

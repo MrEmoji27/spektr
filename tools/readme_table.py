@@ -10,6 +10,7 @@ README = ROOT / "README.md"
 sys.path.insert(0, str(ROOT))
 
 NEW = {
+    "Lanterns": "a lake at night for music with no words: each melody note sends a lantern up from the shore, the chord warms the sky",
     "Lyrics": "the song's words as they are sung, looked up by title and artist",
     "Lyric Line": "only the line being sung, as big as fits, in a font you pick, lit as it is sung",
     "Bootleg": "a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot",

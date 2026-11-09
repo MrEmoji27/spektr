@@ -82,6 +82,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Rain', 'lofi', "rain on the glass, falling harder when it's loud", False, 'lofi'),
     ('Snow', 'lofi', 'snowfall in three planes, thickening and gusting with the track', False, 'lofi'),
     ('Ember', 'lofi', 'a coal bed burning by band, sparks rising off the hot spots', False, 'lofi'),
+    ('Lanterns', 'lofi', 'a lake at night: every melody note sends a lantern up from the shore, the chord warms the sky', False, 'lanterns'),
     ('Swell', 'terrain', 'an open sea in half-tones — built for the Android terrain view', False, 'terrain'),
     ('Shooting Star', 'cosmos', 'a night sky: meteors with lingering trails, a cluster of them on the big hits', False, 'cosmos'),
     ('Constellations', 'cosmos', 'beats draw lines between fixed stars, then the figures fade', False, 'cosmos'),

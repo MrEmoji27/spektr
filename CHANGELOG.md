@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**New mode: Lanterns, for music with no words.** Classical, instrumentals, lofi beats: a lake at
+night, mountains against a glowing horizon, a moon, the water giving it back. Each new melody note
+(the note rising above what has been sounding a while) sends a paper lantern up from the shore,
+placed by its pitch, C on the left to B on the right, as big and bright as it was loud. The chord
+under it warms the horizon, a clear beat swells the water, silence lets the lanterns drift off. In
+the lofi group, on the desktop and on Android. 2.9 ms a frame at 400x100.
+
 **Android: the theme picker shows true black.** With true black on, each theme's swatch now shows
 its colours as the screen will: the dark end blackened, the background black. It showed them as
 if true black were off.
