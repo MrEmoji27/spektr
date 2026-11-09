@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -362,7 +363,9 @@ private fun heroLatin(context: android.content.Context): FontFamily = heroLatinF
 @Composable
 fun HeroWordmark(palette: Palette, size: Float = 56f) {
     val r = palette.ramp
-    val colors = if (r.size >= 3) listOf(Color(r[r.size * 3 / 5]), Color(r[r.size * 17 / 20]), Color(r.last()))
+    // The letters' body runs a little deeper than the theme's top, so the light inside has room to
+    // shine against it.
+    val colors = if (r.size >= 3) listOf(Color(r[r.size * 2 / 5]), Color(r[r.size * 3 / 5]), Color(r[r.size * 4 / 5]))
     else listOf(Color(palette.fg), Color(palette.fg))
     val brush = Brush.linearGradient(colors)
     val breath by rememberInfiniteTransition(label = "hero").animateFloat(
@@ -422,7 +425,17 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
     val wDp = with(density) { wPx.toDp() }
     val hDp = with(density) { hPx.toDp() }
 
-    val ink: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+    // The light inside the letters: the brightest colour of the theme, a fifth of the way to white.
+    val core = remember(palette) {
+        val top = Color(r.lastOrNull() ?: palette.fg)
+        Color(0.2f + top.red * 0.8f, 0.2f + top.green * 0.8f, 0.2f + top.blue * 0.8f)
+    }
+    val coreBrush = remember(core) { androidx.compose.ui.graphics.SolidColor(core) }
+
+    // The letters, drawn three ways: the body (theme gradient with the lava in it), the core (one
+    // bright colour, to blur into the middle of each stroke) and the bloom (the body, blurred).
+    fun inkOf(lit: Boolean): androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+        val paint = if (lit) coreBrush else brush
         val w = drawContext.size.width
         val h = drawContext.size.height
         val all = androidx.compose.ui.geometry.Rect(0f, 0f, w, h)
@@ -433,19 +446,19 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         val p = t.value
         val old = was
         if (old == null || p >= 1f) {
-            drawText(now, brush = brush, topLeft = at(now))
+            drawText(now, brush = paint, topLeft = at(now))
         } else {
             val feather = w * 0.22f
             val edge = -feather + (w + 2 * feather) * p
             // The new name, kept left of the edge, fading out across the feather.
             canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
-            drawText(now, brush = brush, topLeft = at(now))
+            drawText(now, brush = paint, topLeft = at(now))
             drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), edge - feather, edge),
                 blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             canvas.restore()
             // The old name, kept right of it.
             canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
-            drawText(old, brush = brush, topLeft = at(old))
+            drawText(old, brush = paint, topLeft = at(old))
             drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), edge - feather, edge),
                 blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             canvas.restore()
@@ -455,7 +468,7 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         val ww = w - 2 * padPx
         val wh = h - 2 * padPx
         val swell = 1f + 0.3f * HeroPulse.kick
-        for ((i, b) in LAVA.withIndex()) {
+        if (!lit) for ((i, b) in LAVA.withIndex()) {
             val c = lava[i % lava.size]
             val o = androidx.compose.ui.geometry.Offset(
                 w / 2f + ww * 0.5f * kotlin.math.sin(time * b[0] + b[3]),
@@ -463,7 +476,7 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
             )
             val rad = wh * swell * (0.55f + 0.2f * kotlin.math.sin(time * b[2] + b[3] * 0.6f))
             drawCircle(
-                Brush.radialGradient(listOf(c.copy(alpha = 0.9f), c.copy(alpha = 0f)), o, rad),
+                Brush.radialGradient(listOf(c.copy(alpha = 0.75f), c.copy(alpha = 0f)), o, rad),
                 rad, o, blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
             )
         }
@@ -482,19 +495,48 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         layout(sw, sh) { placeable.place((sw - placeable.width) / 2, (sh - placeable.height) / 2) }
     }
     Box(slot.then(tap), contentAlignment = Alignment.Center) {
-        // The bloom: the same lit letters, blurred. Quiet, it breathes; with music it follows the
-        // loudness, brighter and wider, and flares on each hit.
-        val glow = (0.18f + 0.3f * breath * (1f - HeroPulse.level) + 0.75f * HeroPulse.level + 0.3f * HeroPulse.kick)
+        // How lit the name is: quiet, it breathes; with music it follows the loudness and flares
+        // on each hit.
+        val heat = (0.25f * breath * (1f - HeroPulse.level) + 0.8f * HeroPulse.level + 0.35f * HeroPulse.kick)
             .coerceIn(0f, 1f)
+        val body = remember { inkOf(false) }
+        val lit = remember { inkOf(true) }
+        // The bloom, tight to the letters and added as light (screen), never a halo round them.
         androidx.compose.foundation.Canvas(
             Modifier.size(wDp, hDp)
-                .graphicsLayer { alpha = glow }
-                .blur((6f + 12f * HeroPulse.level + 6f * HeroPulse.kick).dp, BlurredEdgeTreatment.Unbounded),
-            onDraw = ink,
+                .blendLayer(androidx.compose.ui.graphics.BlendMode.Screen) { 0.35f + 0.65f * heat }
+                .blur((4f + 7f * heat).dp, BlurredEdgeTreatment.Unbounded),
+            onDraw = body,
         )
-        androidx.compose.foundation.Canvas(Modifier.size(wDp, hDp), onDraw = ink)
+        // The letters, lit from inside: the core blurred into each stroke and kept to the letters
+        // (src-atop), so the middle of a stroke burns hotter than its edge, like a neon tube.
+        Box(
+            Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen },
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.size(wDp, hDp), onDraw = body)
+            androidx.compose.foundation.Canvas(
+                Modifier.size(wDp, hDp)
+                    .blendLayer(androidx.compose.ui.graphics.BlendMode.SrcAtop) { 0.55f + 0.45f * heat }
+                    .blur(2.dp, BlurredEdgeTreatment.Unbounded),
+                onDraw = lit,
+            )
+        }
     }
 }
+
+/** What is drawn under this modifier (a blurred layer included) put down with [mode] at [alpha]:
+ *  screen adds light, src-atop paints only onto what is already there. */
+private fun Modifier.blendLayer(mode: androidx.compose.ui.graphics.BlendMode, alpha: () -> Float): Modifier =
+    drawWithContent {
+        val paint = androidx.compose.ui.graphics.Paint().apply {
+            blendMode = mode
+            this.alpha = alpha().coerceIn(0f, 1f)
+        }
+        drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size), paint)
+        drawContent()
+        drawContext.canvas.restore()
+    }
 
 /** How long the sweep takes to cross the name. */
 private const val HERO_MORPH_MS = 900
