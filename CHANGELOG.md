@@ -11,8 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
-**Android: the home name glows like a lava lamp.** Inside the letters of "spektr" soft blobs in
-the theme's colours drift, meet and part, and the lit letters bloom; the glow still breathes.
+**Android: the home name glows like a lava lamp, and with the music.** "spektr" is set in
+Orbitron (weight 800). Inside its letters soft blobs in the theme's colours drift, meet and part,
+and the lit letters bloom. With music playing the bloom follows the loudness, brighter and wider,
+flares on each hit, and the lava runs faster; quiet, it breathes. Home has no capture running, so
+it listens to the phone's sound output through Android's Visualizer, under the record-audio
+permission the capture already has; only a loudness number is kept, and only while home shows.
 
 **Android: lyric size.** A setting under song and lyrics makes the Lyrics mode's words bigger:
 normal, large (1.3x), larger (1.6x) or huge (2x). The readings and the room between lines grow with
@@ -161,7 +165,7 @@ rest now.
 
 **Android: the name speaks the song's language.** An easter egg: play a song whose words or title are
 in another script, from home or while capturing, and "spektr" comes up in that language as soon
-as the song is found (it rearranges itself: the letters come apart, fly over and under one another to new places and turn into the new name's letters on the way), スペクトル for a Japanese
+as the song is found (a soft edge sweeps across it, left to right, the new name behind it and the old ahead), スペクトル for a Japanese
 song in Dela Gothic One, спектр for a Russian one, स्पेक्ट्र for Hindi, and so on. A tap on the name
 swaps it back and forth; while capturing, so does a tap on the small name at the top left.
 

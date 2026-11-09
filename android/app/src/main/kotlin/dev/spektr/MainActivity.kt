@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     // The home screen previews the selected mode, so frames are wanted
     // whenever this window is up — and only then, unless capture is running.
     override fun onResume() {
+        HeroPulse.resume(true)
         super.onResume()
         NowPlaying.refresh(applicationContext)
         debugPick(intent)
@@ -127,6 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        HeroPulse.resume(false)
         super.onPause()
         EngineManager.setUiVisible(false)
     }

@@ -336,7 +336,7 @@ fun heroName(): Pair<String, FontFamily> {
     return androidx.compose.runtime.remember(local, lang) {
         val named = if (local) HERO_NAMES[lang] else null
         if (named == null) {
-            "spektr" to FontFamily(Font(R.font.dejavu_sans_bold))
+            "spektr" to heroLatin(context)
         } else {
             val file = named.second
             val face = if (file != null) EngineManager.typefaceFor(context, "asset:$file", android.graphics.Typeface.BOLD)
@@ -344,6 +344,19 @@ fun heroName(): Pair<String, FontFamily> {
             named.first to FontFamily(androidx.compose.ui.text.font.Typeface(face))
         }
     }
+}
+
+private var heroLatinFamily: FontFamily? = null
+
+/** "spektr" in Orbitron at weight 800 (a variable font, 400 to 900; OFL, bundled with the script
+ *  fonts). DejaVu Sans Bold until 2026-11-09, if Orbitron cannot be read. */
+private fun heroLatin(context: android.content.Context): FontFamily = heroLatinFamily ?: run {
+    val face = runCatching {
+        android.graphics.Typeface.Builder(context.assets, "fonts/script/Orbitron-Regular.ttf")
+            .setFontVariationSettings("'wght' 800").build()
+    }.getOrNull()
+    (if (face != null) FontFamily(androidx.compose.ui.text.font.Typeface(face)) else FontFamily(Font(R.font.dejavu_sans_bold)))
+        .also { heroLatinFamily = it }
 }
 
 @Composable
@@ -363,9 +376,15 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         indication = null,
     ) { if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal }
 
-    // The morph: the old name comes apart into its letters, and each flies on an arc, over or under
-    // the others, to a slot of the new name, turning into that slot's letter on the way. The letters
-    // leave one after another; a liquid blur (blur, then a hard alpha cut) peaks mid-flight.
+    // The music playing, while this name is on screen (HeroPulse).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        HeroPulse.want(context, true)
+        onDispose { HeroPulse.want(context, false) }
+    }
+
+    // The morph: a soft edge sweeps left to right; behind it the new name, ahead of it the old.
+    // No line marks the edge: the two names simply give way to each other across it.
     val target = heroName()
     var shown by remember { mutableStateOf(target) }
     var leaving by remember { mutableStateOf<Pair<String, FontFamily>?>(null) }
@@ -378,78 +397,71 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         leaving = shown
         shown = target
         t.snapTo(0f)
-        t.animateTo(1f, tween(HERO_MORPH_MS, easing = androidx.compose.animation.core.LinearEasing))
+        t.animateTo(1f, tween(HERO_MORPH_MS, easing = FastOutSlowInEasing))
         leaving = null
     }
-    // The lava's clock, read only while drawing: the letters redraw, nothing recomposes.
+    // The lava's clock, read only while drawing: the letters redraw, nothing recomposes. Loud
+    // music runs it faster.
     var time by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
-        val start = androidx.compose.runtime.withFrameNanos { it }
-        while (true) androidx.compose.runtime.withFrameNanos { time = (it - start) / 1e9f }
+        var last = androidx.compose.runtime.withFrameNanos { it }
+        while (true) androidx.compose.runtime.withFrameNanos {
+            time += (it - last) / 1e9f * (1f + 4f * HeroPulse.level)
+            last = it
+        }
     }
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 48)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
     fun style(f: FontFamily) = TextStyle(fontFamily = f, fontSize = size.sp)
-    val now = remember(shown.first, shown.second, size) { HeroWord.of(measurer, shown.first, style(shown.second)) }
-    val was = remember(leaving, size) { leaving?.let { HeroWord.of(measurer, it.first, style(it.second)) } }
-    val pieces = remember(was, now) {
-        if (was == null) IntArray(0) else heroShuffle(maxOf(was.glyphs.size, now.glyphs.size), (leaving?.first + shown.first).hashCode())
-    }
+    val now = remember(shown.first, shown.second, size) { measurer.measure(shown.first, style(shown.second)) }
+    val was = remember(leaving, size) { leaving?.let { measurer.measure(it.first, style(it.second)) } }
     val lava = remember(palette) { lavaColours(palette) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val padPx = with(density) { HERO_PAD.toPx() }
-    val meltPx = with(density) { 4.dp.toPx() }
-    val wPx = maxOf(now.full.size.width, was?.full?.size?.width ?: 0) + 2 * padPx
-    val hPx = maxOf(now.full.size.height, was?.full?.size?.height ?: 0) + 2 * padPx
+    val wPx = maxOf(now.size.width, was?.size?.width ?: 0) + 2 * padPx
+    val hPx = maxOf(now.size.height, was?.size?.height ?: 0) + 2 * padPx
     val wDp = with(density) { wPx.toDp() }
     val hDp = with(density) { hPx.toDp() }
 
     val ink: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
         val w = drawContext.size.width
         val h = drawContext.size.height
+        val all = androidx.compose.ui.geometry.Rect(0f, 0f, w, h)
         val canvas = drawContext.canvas
-        canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, w, h), androidx.compose.ui.graphics.Paint())
+        fun at(l: androidx.compose.ui.text.TextLayoutResult) =
+            androidx.compose.ui.geometry.Offset((w - l.size.width) / 2f, (h - l.size.height) / 2f)
+        canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
         val p = t.value
         val old = was
-        if (old == null || p >= 1f || pieces.isEmpty()) {
-            drawText(now.full, brush = brush,
-                topLeft = androidx.compose.ui.geometry.Offset((w - now.full.size.width) / 2f, (h - now.full.size.height) / 2f))
+        if (old == null || p >= 1f) {
+            drawText(now, brush = brush, topLeft = at(now))
         } else {
-            val oLeft = (w - old.full.size.width) / 2f
-            val oBase = (h - old.full.size.height) / 2f + old.full.firstBaseline
-            val nLeft = (w - now.full.size.width) / 2f
-            val nBase = (h - now.full.size.height) / 2f + now.full.firstBaseline
-            val k = pieces.size
-            for (i in 0 until k) {
-                val oi = i % old.glyphs.size
-                val ni = pieces[i] % now.glyphs.size
-                val delay = HERO_STAGGER * i / maxOf(1, k - 1)
-                val q = ((p - delay) / (1f - HERO_STAGGER)).coerceIn(0f, 1f)
-                val e = q * q * (3f - 2f * q)
-                val x = oLeft + old.xs[oi] + (nLeft + now.xs[ni] - oLeft - old.xs[oi]) * e
-                // Every other letter over the top, the rest a shallow dip under: room above the
-                // name, the line "made by zemo" just below it.
-                val lift = kotlin.math.sin(Math.PI.toFloat() * e) * (h - 2 * padPx) * (if (i % 2 == 0) -0.5f else 0.12f)
-                val base = oBase + (nBase - oBase) * e + lift
-                val turn = ((q - 0.3f) / 0.4f).coerceIn(0f, 1f)
-                val fade = turn * turn * (3f - 2f * turn)
-                val og = old.glyphs[oi]
-                val ng = now.glyphs[ni]
-                if (fade < 1f) drawText(og, brush = brush, alpha = 1f - fade,
-                    topLeft = androidx.compose.ui.geometry.Offset(x, base - og.firstBaseline))
-                if (fade > 0f) drawText(ng, brush = brush, alpha = fade,
-                    topLeft = androidx.compose.ui.geometry.Offset(x, base - ng.firstBaseline))
-            }
+            val feather = w * 0.22f
+            val edge = -feather + (w + 2 * feather) * p
+            // The new name, kept left of the edge, fading out across the feather.
+            canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
+            drawText(now, brush = brush, topLeft = at(now))
+            drawRect(Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), edge - feather, edge),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            canvas.restore()
+            // The old name, kept right of it.
+            canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
+            drawText(old, brush = brush, topLeft = at(old))
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), edge - feather, edge),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            canvas.restore()
         }
-        // The lava, on the letters only: soft blobs of the theme's colours drift through the strokes.
+        // The lava, on the letters only: soft blobs of the theme's colours drift through the
+        // strokes, swelling on a hit.
         val ww = w - 2 * padPx
         val wh = h - 2 * padPx
+        val swell = 1f + 0.3f * HeroPulse.kick
         for ((i, b) in LAVA.withIndex()) {
             val c = lava[i % lava.size]
             val o = androidx.compose.ui.geometry.Offset(
                 w / 2f + ww * 0.5f * kotlin.math.sin(time * b[0] + b[3]),
                 h / 2f + wh * 0.45f * kotlin.math.sin(time * b[1] + b[3] * 1.7f),
             )
-            val rad = wh * (0.55f + 0.2f * kotlin.math.sin(time * b[2] + b[3] * 0.6f))
+            val rad = wh * swell * (0.55f + 0.2f * kotlin.math.sin(time * b[2] + b[3] * 0.6f))
             drawCircle(
                 Brush.radialGradient(listOf(c.copy(alpha = 0.9f), c.copy(alpha = 0f)), o, rad),
                 rad, o, blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
@@ -463,106 +475,32 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
     val slot = Modifier.layout { measurable, _ ->
         val placeable = measurable.measure(Constraints())
         val p = t.value
-        val e = p * p * (3f - 2f * p)
-        val from = was?.full?.size
-        val to = now.full.size
-        val sw = if (from != null && p < 1f) (from.width + (to.width - from.width) * e).toInt() else to.width
-        val sh = if (from != null && p < 1f) (from.height + (to.height - from.height) * e).toInt() else to.height
+        val from = was?.size
+        val to = now.size
+        val sw = if (from != null && p < 1f) (from.width + (to.width - from.width) * p).toInt() else to.width
+        val sh = if (from != null && p < 1f) (from.height + (to.height - from.height) * p).toInt() else to.height
         layout(sw, sh) { placeable.place((sw - placeable.width) / 2, (sh - placeable.height) / 2) }
     }
     Box(slot.then(tap), contentAlignment = Alignment.Center) {
-        // The bloom: the same lit letters, blurred a little and breathing; the glow is the letters'.
+        // The bloom: the same lit letters, blurred. Quiet, it breathes; with music it follows the
+        // loudness, brighter and wider, and flares on each hit.
+        val glow = (0.18f + 0.3f * breath * (1f - HeroPulse.level) + 0.75f * HeroPulse.level + 0.3f * HeroPulse.kick)
+            .coerceIn(0f, 1f)
         androidx.compose.foundation.Canvas(
             Modifier.size(wDp, hDp)
-                .graphicsLayer { alpha = 0.25f + 0.6f * breath }
-                .blur(7.dp, BlurredEdgeTreatment.Unbounded),
+                .graphicsLayer { alpha = glow }
+                .blur((6f + 12f * HeroPulse.level + 6f * HeroPulse.kick).dp, BlurredEdgeTreatment.Unbounded),
             onDraw = ink,
         )
-        androidx.compose.foundation.Canvas(
-            Modifier.size(wDp, hDp).graphicsLayer {
-                val p = t.value
-                renderEffect = if (was != null && p < 1f) heroGoo(kotlin.math.sin(Math.PI.toFloat() * p) * meltPx) else null
-            },
-            onDraw = ink,
-        )
+        androidx.compose.foundation.Canvas(Modifier.size(wDp, hDp), onDraw = ink)
     }
 }
 
-/** How long the name takes to turn into the other, and how much of it the letters' start times spread. */
-private const val HERO_MORPH_MS = 1500
-private const val HERO_STAGGER = 0.35f
+/** How long the sweep takes to cross the name. */
+private const val HERO_MORPH_MS = 900
 
-/** Room around the name for its bloom and its letters' arcs. */
+/** Room around the name for its bloom. */
 private val HERO_PAD = 28.dp
-
-/**
- * A name cut into its letters (grapheme clusters, so a kana with its mark stays whole), each laid
- * out alone, and where each sits in the whole name's layout. Drawn whole when still.
- */
-private class HeroWord(
-    val full: androidx.compose.ui.text.TextLayoutResult,
-    val glyphs: List<androidx.compose.ui.text.TextLayoutResult>,
-    val xs: FloatArray,
-) {
-    companion object {
-        fun of(m: androidx.compose.ui.text.TextMeasurer, text: String, style: TextStyle): HeroWord {
-            val full = m.measure(text, style)
-            val cut = java.text.BreakIterator.getCharacterInstance()
-            cut.setText(text)
-            val glyphs = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-            val xs = mutableListOf<Float>()
-            var s = cut.first()
-            var e = cut.next()
-            while (e != java.text.BreakIterator.DONE) {
-                val g = text.substring(s, e)
-                if (g.isNotBlank()) {
-                    glyphs.add(m.measure(g, style))
-                    xs.add(full.getBoundingBox(s).left)
-                }
-                s = e
-                e = cut.next()
-            }
-            if (glyphs.isEmpty()) {
-                glyphs.add(full)
-                xs.add(0f)
-            }
-            return HeroWord(full, glyphs, xs.toFloatArray())
-        }
-    }
-}
-
-/** Where each of [n] letters goes: a shuffle, never all staying put, the same for the same pair. */
-private fun heroShuffle(n: Int, seed: Int): IntArray {
-    val order = IntArray(n) { it }
-    if (n < 2) return order
-    val rnd = java.util.Random(seed.toLong())
-    for (i in n - 1 downTo 1) {
-        val j = rnd.nextInt(i + 1)
-        val tmp = order[i]; order[i] = order[j]; order[j] = tmp
-    }
-    if (order.withIndex().all { (i, v) -> i == v }) return IntArray(n) { (it + 1) % n }
-    return order
-}
-
-/** Alpha cut hard about 40%: blur under it becomes liquid edges (the "gooey" trick). */
-@androidx.annotation.RequiresApi(31)
-private fun gooRenderEffect(): android.graphics.RenderEffect =
-    android.graphics.RenderEffect.createColorFilterEffect(android.graphics.ColorMatrixColorFilter(floatArrayOf(
-        1f, 0f, 0f, 0f, 0f,
-        0f, 1f, 0f, 0f, 0f,
-        0f, 0f, 1f, 0f, 0f,
-        0f, 0f, 0f, 18f, -7f * 255f,
-    )))
-
-/** The liquid blur at [radius] px, or nothing where the system cannot (before Android 12). */
-private fun heroGoo(radius: Float): androidx.compose.ui.graphics.RenderEffect? {
-    if (android.os.Build.VERSION.SDK_INT < 31) return null
-    val r = radius.coerceAtLeast(0.5f)
-    return android.graphics.RenderEffect.createChainEffect(
-        gooRenderEffect(),
-        android.graphics.RenderEffect.createBlurEffect(r, r, android.graphics.Shader.TileMode.DECAL),
-    ).asComposeRenderEffect()
-}
 
 /** The theme's colours for the lava: a deep one, two middles and the brightest, for contrast. */
 private fun lavaColours(palette: Palette): List<Color> {
@@ -578,19 +516,6 @@ private val LAVA = arrayOf(
     floatArrayOf(0.11f, 0.31f, 0.29f, 4.4f), floatArrayOf(0.25f, 0.19f, 0.21f, 5.9f),
     floatArrayOf(0.15f, 0.35f, 0.11f, 0.7f),
 )
-
-/** Measured [pad] bigger all round than the slot it reports, and drawn centred on it: room for a
- *  layer's blur to spread without the layer cutting it, and without pushing anything. */
-private fun Modifier.bleed(pad: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
-    val p = pad.roundToPx()
-    val placeable = measurable.measure(Constraints(
-        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + 2 * p else Constraints.Infinity,
-        maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight + 2 * p else Constraints.Infinity,
-    ))
-    val w = (placeable.width - 2 * p).coerceAtLeast(0)
-    val h = (placeable.height - 2 * p).coerceAtLeast(0)
-    layout(w, h) { placeable.place(-p, -p) }
-}
 
 /** Measured as big as it likes, laid out as taking no room, drawn centred on its slot: a glow
  *  spreads past the word without pushing what is under it. */
