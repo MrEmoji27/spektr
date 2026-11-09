@@ -431,10 +431,12 @@ class LyricStage(context: Context) : View(context) {
 
     /** Draw [l] at (x, y): low colour, then high colour clipped to the first [sung] clusters. */
     private fun drawSwept(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float,
-                          lo: Int, hi: Int, sungFrac: Float, glow: Float = 0f) {
+                          lo: Int, hi: Int, sungFrac: Float, glow: Float = 0f,
+                          holes: List<android.graphics.RectF>? = null) {
         val paint = l.paint
         canvas.save()
         canvas.translate(x, y)
+        holes?.forEach { canvas.clipOutRect(it) }
         paint.color = lo
         l.draw(canvas)
         if (sungFrac > 0f && lo != hi) {
@@ -495,58 +497,112 @@ class LyricStage(context: Context) : View(context) {
     private fun chorus(sheet: StageSheet, i: Int): Float =
         (sheet.repeats.getOrElse(i) { 0 } * 0.45f).coerceAtMost(1f)
 
-    /** The word the sweep has just reached hops up a little and burns brighter, then settles: drawn again over the swept line, clipped to that word. */
-    private fun drawPop(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float, hi: Int,
-                        sungFrac: Float, key: String, now: Long) {
-        if (sungFrac <= 0f || sungFrac >= 1f || text.isEmpty()) return
-        val n = LyricOverlay.litClusters(text, sungFrac)
-        val end = LyricOverlay.clusterEnd(text, n).coerceIn(0, text.length)
-        val at = (end - 1).coerceAtLeast(0)
+    /** One layout line's share of a popping span: its line, its chars, its left and right edges. */
+    private class PopPiece(val line: Int, val start: Int, val stop: Int, val left: Float, val right: Float)
+
+    /** What pops now: the pieces of the word the sweep has reached (the whole line under the "line" sweep) and how far the pop has run, 0 to 1; null when nothing pops. */
+    private fun popNow(l: StaticLayout, text: String, sungFrac: Float, key: String, now: Long): Pair<List<PopPiece>, Float>? {
+        if (EngineManager.wordPop == "off" || sungFrac <= 0f || text.isEmpty()) return null
         val start: Int
         val stop: Int
-        if (text.contains(' ')) {
-            start = text.lastIndexOf(' ', at).let { if (it < 0) 0 else it + 1 }
-            stop = text.indexOf(' ', at).let { if (it < 0) text.length else it }
+        if (EngineManager.lyricSweep == "line") {
+            start = 0
+            stop = text.length
         } else {
-            start = LyricOverlay.clusterEnd(text, max(0, n - 1))
-            stop = end
+            val n = LyricOverlay.litClusters(text, sungFrac)
+            val end = LyricOverlay.clusterEnd(text, n).coerceIn(0, text.length)
+            val at = (end - 1).coerceAtLeast(0)
+            if (text.contains(' ')) {
+                start = text.lastIndexOf(' ', at).let { if (it < 0) 0 else it + 1 }
+                stop = text.indexOf(' ', at).let { if (it < 0) text.length else it }
+            } else {
+                start = LyricOverlay.clusterEnd(text, max(0, n - 1))
+                stop = end
+            }
         }
-        if (stop <= start) return
+        if (stop <= start) return null
         val k = "$key|$start"
         if (k != popKey) { popKey = k; popNs = now }
         val t = ((now - popNs) / 1e9f / POP_S).coerceIn(0f, 1f)
-        if (t >= 1f) return
-        val pop = (1f - t) * (1f - t)
-        val line = l.getLineForOffset(start)
-        val ls = l.getLineStart(line)
-        val le = l.getLineEnd(line)
-        val end2 = min(stop, le)
-        if (end2 <= start) return
-        val h = (l.getLineBottom(line) - l.getLineTop(line)).toFloat()
-        val a = l.getPrimaryHorizontal(start)
-        val b = if (l.getLineForOffset(stop) == line) l.getPrimaryHorizontal(stop) else l.getLineRight(line)
-        val left = min(a, b)
-        val right = max(a, b)
-        val rtl = l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
-        val jump = if (EngineManager.wordPop == "jump") pop * h * 0.12f else 0f
+        if (t >= 1f) return null
+        val pieces = ArrayList<PopPiece>()
+        for (line in l.getLineForOffset(start)..l.getLineForOffset(max(start, stop - 1))) {
+            val s = max(start, l.getLineStart(line))
+            val e = min(stop, l.getLineEnd(line))
+            if (e <= s) continue
+            val rtl = l.getParagraphDirection(line) == Layout.DIR_RIGHT_TO_LEFT
+            val a = l.getPrimaryHorizontal(s)
+            val b = if (e < l.getLineEnd(line) || line == l.lineCount - 1) l.getPrimaryHorizontal(e)
+                else if (rtl) l.getLineLeft(line) else l.getLineRight(line)
+            pieces.add(PopPiece(line, s, e, min(a, b), max(a, b)))
+        }
+        return if (pieces.isEmpty()) null else pieces to t
+    }
+
+    /** Where the popping word sits on the swept line, padded: drawSwept leaves these holes so the word is drawn once, by drawSweptPop, not twice. */
+    private fun popHoles(l: StaticLayout, text: String, pieces: List<PopPiece>): List<android.graphics.RectF> {
+        val pad = if (text.contains(' ')) l.paint.measureText(" ") * 0.5f else 2f
+        return pieces.map { p ->
+            val h = (l.getLineBottom(p.line) - l.getLineTop(p.line)).toFloat()
+            android.graphics.RectF(p.left - pad, l.getLineTop(p.line) - (if (p.line == 0) h * 0.5f else h * 0.1f),
+                p.right + pad, l.getLineBottom(p.line) + (if (p.line == l.lineCount - 1) h * 0.5f else h * 0.05f))
+        }
+    }
+
+    /** The swept line with its word pop: the word the sweep has just reached hops up a little ("jump") and burns brighter, then settles. It is cut out of the line and drawn on its own, sung part lit and the rest dim, so it never shows twice. */
+    private fun drawSweptPop(canvas: Canvas, l: StaticLayout, text: String, x: Float, y: Float, lo: Int, hi: Int,
+                             sungFrac: Float, glow: Float, key: String, now: Long) {
+        val pop = popNow(l, text, sungFrac, key, now)
+        if (pop == null) {
+            drawSwept(canvas, l, text, x, y, lo, hi, sungFrac, glow)
+            return
+        }
+        val (pieces, t) = pop
+        val holes = popHoles(l, text, pieces)
+        drawSwept(canvas, l, text, x, y, lo, hi, sungFrac, glow, holes)
+        val ease = (1f - t) * (1f - t)
+        val end = if (sungFrac >= 1f) text.length
+            else LyricOverlay.clusterEnd(text, LyricOverlay.litClusters(text, sungFrac)).coerceIn(0, text.length)
         val paint = l.paint
-        val pad = if (text.contains(' ')) paint.measureText(" ") * 0.5f else 2f
-        val top = l.getLineTop(line) - (if (line == 0) h * 0.3f else h * 0.1f) - jump
-        val bottom = l.getLineBottom(line) + (if (line == l.lineCount - 1) h * 0.3f else h * 0.05f)
         canvas.save()
         canvas.translate(x, y)
-        canvas.clipRect(left - pad, top, right + pad, bottom)
-        canvas.translate(0f, -jump)
-        paint.color = hi
-        val cx = (left + right) / 2f
-        val baseline = l.getLineBaseline(line).toFloat()
-        canvas.save()
-        canvas.scale(1.06f, 1.06f, cx, baseline)
-        paint.alpha = (140f * pop).toInt().coerceIn(0, 255)
-        canvas.drawTextRun(l.text, start, end2, ls, le, left, baseline, rtl, paint)
-        canvas.restore()
-        paint.alpha = 255
-        canvas.drawTextRun(l.text, start, end2, ls, le, left, baseline, rtl, paint)
+        for ((i, p) in pieces.withIndex()) {
+            val hole = holes[i]
+            val h = (l.getLineBottom(p.line) - l.getLineTop(p.line)).toFloat()
+            val jump = if (EngineManager.wordPop == "jump") ease * h * 0.12f else 0f
+            val ls = l.getLineStart(p.line)
+            val le = l.getLineEnd(p.line)
+            val rtl = l.getParagraphDirection(p.line) == Layout.DIR_RIGHT_TO_LEFT
+            val baseline = l.getLineBaseline(p.line).toFloat() - jump
+            val top = hole.top - jump
+            fun clipSung() {
+                if (end >= p.stop) return
+                val at = l.getPrimaryHorizontal(end)
+                if (rtl) canvas.clipRect(at, top, hole.right, hole.bottom) else canvas.clipRect(hole.left, top, at, hole.bottom)
+            }
+            canvas.save()
+            canvas.clipRect(hole.left, top, hole.right, hole.bottom)
+            if (end > p.start) {
+                // The glow: the sung part again, a little bigger and see-through, fading as the pop settles.
+                canvas.save()
+                clipSung()
+                canvas.scale(1.06f, 1.06f, (p.left + p.right) / 2f, baseline)
+                paint.color = hi
+                paint.alpha = (140f * ease).toInt().coerceIn(0, 255)
+                canvas.drawTextRun(l.text, p.start, p.stop, ls, le, p.left, baseline, rtl, paint)
+                canvas.restore()
+            }
+            paint.color = lo
+            canvas.drawTextRun(l.text, p.start, p.stop, ls, le, p.left, baseline, rtl, paint)
+            if (end > p.start) {
+                canvas.save()
+                clipSung()
+                paint.color = hi
+                canvas.drawTextRun(l.text, p.start, p.stop, ls, le, p.left, baseline, rtl, paint)
+                canvas.restore()
+            }
+            canvas.restore()
+        }
         canvas.restore()
     }
 
@@ -619,8 +675,7 @@ class LyricStage(context: Context) : View(context) {
             }
             when {
                 live && sheet.synced -> {
-                    drawSwept(canvas, l, lines[i], left, y, lo, hi, sheet.progress, chorus(sheet, i))
-                    if (EngineManager.wordPop != "off") drawPop(canvas, l, lines[i], left, y, hi, sheet.progress, "${sheet.id}|$i", System.nanoTime())
+                    drawSweptPop(canvas, l, lines[i], left, y, lo, hi, sheet.progress, chorus(sheet, i), "${sheet.id}|$i", System.nanoTime())
                 }
                 live -> drawSwept(canvas, l, lines[i], left, y, hi, hi, 0f, chorus(sheet, i))
                 else -> {
@@ -720,8 +775,7 @@ class LyricStage(context: Context) : View(context) {
         val s = 1f + KICK_SWELL * 0.7f * sheet.kick
         canvas.scale(s, s, width / 2f, top + l.height / 2f)
         if (sheet.synced) {
-            drawSwept(canvas, l, text, x, top, lo, hi, sheet.progress, chorus(sheet, sheet.index))
-            if (EngineManager.wordPop != "off") drawPop(canvas, l, text, x, top, hi, sheet.progress, "${sheet.id}|${sheet.index}", now)
+            drawSweptPop(canvas, l, text, x, top, lo, hi, sheet.progress, chorus(sheet, sheet.index), "${sheet.id}|${sheet.index}", now)
         } else {
             drawSwept(canvas, l, text, x, top, hi, hi, 0f, chorus(sheet, sheet.index))
         }

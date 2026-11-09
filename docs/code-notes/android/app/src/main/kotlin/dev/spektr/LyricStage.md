@@ -141,11 +141,18 @@ The word's glow without a shadow mask (cached per radius, and the pop eases thro
 twenty): the word again, slightly larger and faint, then the word itself. One short
 run, so scaling about its middle is safe.
 
-## drawPop
+## drawSweptPop
 
-The word the sweep has just reached hops up a little and burns brighter, then settles: drawn
-again over the swept line, clipped to that word. Lines without spaces (Japanese, Chinese) pop
-a character at a time.
+The word the sweep has just reached hops up a little ("jump") or only burns brighter ("glow"),
+then settles in 0.32 s. The word is cut out of the swept line (drawSwept's `holes`, a
+clipOutRect each) and drawn once on its own: dim where not sung yet, lit where sung, with a
+faint larger copy of the sung part for the glow. Before 2026-11-09 it was drawn over the line,
+so a hopping word showed twice, and "smooth" lit the whole word for a moment.
+
+Which word: popNow. Lines without spaces (Japanese, Chinese) pop a character at a time. Under
+the "line" sweep the whole line pops once, as it starts. The pop runs out its time even after
+the line's progress reaches 1: the last word of a line pops too (under "word" the engine jumps
+to 1 the moment the last word is reached).
 
 ## readingLayout
 

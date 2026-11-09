@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: word pop fixed.** The hopping word was drawn over the line without hiding the word
+under it, so it showed twice, one copy up and one copy down. The last word of a line never
+popped, the "line" sweep never popped at all, and under "smooth" the word lit whole for a moment
+before the sweep got there. Now the word is cut out of the line and drawn once, lit only as far
+as it is sung; the last word pops; under "line" the whole line hops as it starts.
+
 **New mode: Lanterns, for music with no words.** Classical, instrumentals, lofi beats: a lake at
 night, mountains against a glowing horizon, a moon, the water giving it back. Each new melody note
 (the note rising above what has been sounding a while) sends a paper lantern up from the shore,
