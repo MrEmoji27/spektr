@@ -65,9 +65,8 @@ screen the controls keep their icons and drop their words.
 
 The home screen's "spektr" is set in Orbitron (weight 800) in the theme's own ramp
 (`HeroWordmark`). Inside its letters soft blobs of the theme's colours drift like a lava lamp, and
-the letters bloom: with music playing the bloom follows the loudness and flares on each hit, quiet
-it breathes. Home has no capture running, so it listens to the phone's sound output through
-Android's Visualizer (`HeroPulse`; see Permissions). The glow needs Android 12.
+the letters breathe a slow bloom. Home listens to nothing: no capture runs there, so the glow
+keeps its own time. The glow needs Android 12.
 
 An easter egg: play a song whose words or title are in another script, from home or while
 capturing, and as soon as the song is found the name turns into that language (スペクトル in Dela
@@ -262,10 +261,7 @@ playback capture produces silence rather than audio that spektr can inspect.
 The capture is consumed by the analyser; spektr does not save or upload the
 audio, and nothing leaves the device.
 
-The home screen's glow listens too, under the same `RECORD_AUDIO` permission (and
-`MODIFY_AUDIO_SETTINGS`, which Android grants without asking): Android's Visualizer on the output
-mix, only while the home name is on screen and the app is in front. It keeps one number, how loud
-it is, and nothing else. Without the permission the glow only breathes.
+Nothing else listens. Until you press capture, spektr does not touch the sound path.
 
 ## Build it
 

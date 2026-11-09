@@ -355,12 +355,6 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         indication = null,
     ) { if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal }
 
-    val context = androidx.compose.ui.platform.LocalContext.current
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        HeroPulse.want(context, true)
-        onDispose { HeroPulse.want(context, false) }
-    }
-
     val target = heroName()
     var shown by remember { mutableStateOf(target) }
     var leaving by remember { mutableStateOf<Pair<String, FontFamily>?>(null) }
@@ -380,7 +374,7 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
     LaunchedEffect(Unit) {
         var last = androidx.compose.runtime.withFrameNanos { it }
         while (true) androidx.compose.runtime.withFrameNanos {
-            time += (it - last) / 1e9f * (1f + 4f * HeroPulse.level)
+            time += (it - last) / 1e9f
             last = it
         }
     }
@@ -424,14 +418,13 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         }
         val ww = w - 2 * padPx
         val wh = h - 2 * padPx
-        val swell = 1f + 0.3f * HeroPulse.kick
         for ((i, b) in LAVA.withIndex()) {
             val c = lava[i % lava.size]
             val o = androidx.compose.ui.geometry.Offset(
                 w / 2f + ww * 0.5f * kotlin.math.sin(time * b[0] + b[3]),
                 h / 2f + wh * 0.45f * kotlin.math.sin(time * b[1] + b[3] * 1.7f),
             )
-            val rad = wh * swell * (0.55f + 0.2f * kotlin.math.sin(time * b[2] + b[3] * 0.6f))
+            val rad = wh * (0.55f + 0.2f * kotlin.math.sin(time * b[2] + b[3] * 0.6f))
             drawCircle(
                 Brush.radialGradient(listOf(c.copy(alpha = 0.9f), c.copy(alpha = 0f)), o, rad),
                 rad, o, blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
@@ -450,12 +443,11 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         layout(sw, sh) { placeable.place((sw - placeable.width) / 2, (sh - placeable.height) / 2) }
     }
     Box(slot.then(tap), contentAlignment = Alignment.Center) {
-        val glow = (0.18f + 0.3f * breath * (1f - HeroPulse.level) + 0.75f * HeroPulse.level + 0.3f * HeroPulse.kick)
-            .coerceIn(0f, 1f)
+        val glow = 0.18f + 0.3f * breath
         androidx.compose.foundation.Canvas(
             Modifier.size(wDp, hDp)
                 .graphicsLayer { alpha = glow }
-                .blur((6f + 12f * HeroPulse.level + 6f * HeroPulse.kick).dp, BlurredEdgeTreatment.Unbounded),
+                .blur(6.dp, BlurredEdgeTreatment.Unbounded),
             onDraw = ink,
         )
         androidx.compose.foundation.Canvas(Modifier.size(wDp, hDp), onDraw = ink)

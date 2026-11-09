@@ -39,8 +39,6 @@ older phones get the word without the glow.
 
 A tap swaps the name between spektr and the song's language, when the song has one.
 
-The music playing, while this name is on screen (HeroPulse).
-
 The morph: a soft edge sweeps left to right; behind it the new name, ahead of it the old.
 No line marks the edge: the two names simply give way to each other across it.
 

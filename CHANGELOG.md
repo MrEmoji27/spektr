@@ -26,12 +26,12 @@ if true black were off.
 single hue from dark to bright, like ruby. Of some 500 tried across the colour wheel these are the
 only ones that look like no theme already there, nor each other, with true black on or off.
 
-**Android: the home name glows like a lava lamp, and with the music.** "spektr" is set in
-Orbitron (weight 800). Inside its letters soft blobs in the theme's colours drift, meet and part,
-and the lit letters bloom. With music playing the bloom follows the loudness, brighter and wider,
-flares on each hit, and the lava runs faster; quiet, it breathes. Home has no capture running, so
-it listens to the phone's sound output through Android's Visualizer, under the record-audio
-permission the capture already has; only a loudness number is kept, and only while home shows.
+**Android: the home name glows like a lava lamp.** "spektr" is set in Orbitron (weight 800).
+Inside its letters soft blobs in the theme's colours drift, meet and part, and the lit letters
+breathe a slow bloom. For a few days the bloom followed the music through Android's Visualizer on
+the output mix (session 0). That hooked spektr into every sound the tablet played, beside Dolby's
+own effect, without the user ever pressing capture, and music came out choppy and mechanical. It
+is gone, and `MODIFY_AUDIO_SETTINGS` with it. Home listens to nothing; only capture does.
 
 **Android: lyric size.** A setting under song and lyrics makes the Lyrics mode's words bigger:
 normal, large (1.3x), larger (1.6x) or huge (2x). The readings and the room between lines grow with

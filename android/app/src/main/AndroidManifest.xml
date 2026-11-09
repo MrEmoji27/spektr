@@ -17,8 +17,6 @@
 
     <!-- The lyric modes look the words up online (lrclib and others), like the desktop. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- The home name's glow listens to the output mix (Visualizer, session 0): normal permission. -->
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
         android:name=".SpektrApp"
