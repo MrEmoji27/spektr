@@ -98,3 +98,8 @@ The song's language by its letters, a short code ("ja", "zh", "ko", "hi", "ta", 
 title only when the words have no letters at all. Kanji with any kana is Japanese. Latin wins
 when there are more than twice as many Latin letters as any other kind, so a romanised song is "".
 Used by the Android app's name easter egg.
+
+## Bounded caches (2026-11-09)
+
+`_normalise` holds 512 entries and `width` 2048, both keyed by a lyric line's text. A song's lines
+fit many times over; a long session no longer keeps every line of every song it ever showed.

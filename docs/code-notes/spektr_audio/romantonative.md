@@ -127,3 +127,15 @@ search over the sorted Latin words. 27 MB kept for all twelve (51 MB peak while 
 0.96 s for the first guess (it was about 3 s), about 80 us a lookup. 9,728 sampled lookups,
 variants included, gave the same answers as the dict.
 
+## One word list at a time (2026-11-09)
+
+The twelve lists packed are about 27 MB together. `guess_language` now scores them one at a time,
+`_lexicon.cache_clear()` after each, and loads only the winner again for the convert that follows:
+Python after a guess went from 54 to 28 MB, its peak from 78 to 57 MB (desktop tracemalloc, the
+lazy-load worker's numbers, checked). Same scores, same winner.
+
+The cost: the lists are read from disk on every song guessed, about 1 s on the desktop, more on the
+tablet, where before they were read once a session. It runs on the lyrics thread, so it delays the
+words, not the picture.
+
+`release_lexicons()` drops them all; the bridge calls it when native letters are turned off.

@@ -138,6 +138,10 @@ remembered as `None` until spektr quits. A network failure, at any of the servic
 remembered: a timeout is a bad day, not a song with no lyrics. That is why each request
 returns a second value, whether the answer is worth keeping; only a 404 or a real answer is.
 
+Capped at 32 songs (`_SESSION_CACHE_MAX`, 2026-11-09): past that the oldest goes, so a day of
+listening does not hold every song's words. The 33rd song evicts the first; playing it again looks
+it up again.
+
 ## LyricsClock
 
 Seconds into the song, two ways.
@@ -313,3 +317,20 @@ length when no timed one exists. Bench: 37/37 timed, Latin and native.
 
 The tablet's own miss log was empty: it only gets a line when a song ends with no words at all.
 Plain words where timed ones exist are not logged. They are the next thing to log.
+
+## Words timed for another cut (2026-11-09)
+
+Every lrclib upload of Junko Yagami's "Mizuiro no Ame" is filed as 202-204 s long, and every one
+times its words from 2:01 to 5:41: the 6:12 album cut's times on the single's record. The player
+said 3:24. The words sat on the waiting dots for two minutes, then ran past the end of the song.
+
+`_overruns(lines, length)`: timed words whose last line comes more than `OVERRUN_S` (10 s) after the
+recording ends are not this recording's. Checked twice:
+
+- In `_from_payload`, against the record's own length: an upload that disagrees with itself falls
+  back to its plain words, so the fetch goes on to ask the other catalogues for timed ones. For
+  this song NetEase/QQ had them, 0:08 to 2:39.
+- At the end of `fetch`, against the player's length (`played`), whatever the source:
+  `_untimed(found)` keeps the words and drops the times. Untimed words scroll; wrong times lie.
+
+The first line coming late is not checked: a long intro is real. Only the end is a sure tell.

@@ -810,6 +810,28 @@ and settles straight into the home screen.
 **The start screen wears the wrong colours.** It wears the theme that was on screen when you
 left, a shuffled one too. Pick the theme, leave and come back.
 
+**The words wait on the dots for minutes, or run past the end.** The upload was timed for another
+cut of the song. Since 2026-11-09 words timed more than 10 s past the song's end are not trusted:
+spektr asks the other catalogues, and failing them shows the words untimed. If it still happens
+the upload's last line falls inside the song; note the title, artist and length.
+
+**The words are too small.** Settings, lyrics, lyric size: up to 2x, Lyrics mode only.
+
+**The home name's glow does not react to the music.** It listens through Android's Visualizer,
+which needs the record-audio permission (granted the first time you capture). Check it is attached
+while home shows:
+
+```text
+adb shell dumpsys media.audio_flinger | grep -A4 "name: Visualizer"
+```
+
+One client means spektr has it. `adb logcat | grep "hero pulse"` shows why it could not attach.
+Some phones refuse the output mix; the glow then only breathes.
+
+**The home name stays "spektr" during a song in another language.** It changes once the language
+is known: from the title at once when the title is in its own script, else after the words are
+found. A Latin title with words only in romaji stays "spektr".
+
 ## Crash reports
 
 When spektr crashes it writes a report and says where: a plain text file in spektr's settings

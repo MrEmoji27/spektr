@@ -123,7 +123,8 @@ follow a seek, a pause or a new song by themselves. The line being sung is brigh
 and lit as far as the song has got, the lines around it fade away, and three dots
 fill through a break with no singing. A thin bar and the time sit at the bottom. If
 your player does not report where it is, spektr says so, and `[` and `]` move the
-words half a second at a time. A lyric file's own `[offset:]` is obeyed. Word-by-word
+words half a second at a time. A lyric file's own `[offset:]` is obeyed. Words timed past the end of the song (an upload timed for
+a longer cut) are not trusted: spektr looks elsewhere, or shows them untimed. Word-by-word
 stamps in a file are read past, never drawn. A short line before a long solo is lit in
 the time it takes to sing, then waits for the next line. A busy lyrics server is asked
 again instead of counted as "no lyrics", and a song is found under a longer catalogue
@@ -429,6 +430,11 @@ Android stop wind-down. If something looks wrong, the debugging guide says what 
   without a cut. Tap stop again ("stop now") to end it at once. Start brings the picture up in
   half a second.
 - **A doctor and crash reports** in settings, so a problem can be described, not guessed at.
+- **The home name** is set in Orbitron, lit from inside by slow blobs of the theme's colours, and
+  its glow follows the music on the home screen (Android's Visualizer, loudness only). During a
+  song in another script it sweeps into that language as soon as the song is found.
+- **Lyric size**: the Lyrics mode's words up to twice as big.
+- **The theme picker shows true black**: with it on, each swatch is what the screen will show.
 
 ### Which file
 

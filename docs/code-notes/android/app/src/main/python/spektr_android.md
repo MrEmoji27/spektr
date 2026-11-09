@@ -347,6 +347,12 @@ whole ramp, and doing that for every theme is worth about a tenth of a
 second. That is nothing on first open and everything at 30 fps, so it
 never happens on a frame.
 
+With true black on (2026-11-09) a swatch is what the screen will show: background black, the text
+colour `_oled_fg` picks, the ramp's dark end blackened (`_blacken`), except for an animated theme,
+which is never blackened. `set_oled` drops the cached swatches when the setting changes, and
+`EngineManager.useOled` reads them again if the picker had them. Until then the picker showed every
+theme as if true black were off, which is not how the user runs it.
+
 *Line 472, above `step = max(1, len(hexes) // n)`:*
 
 Spread across the ramp rather than taking the first n: the
@@ -598,3 +604,9 @@ desktop without rebuilding the palette, and `lyric_stage` turns the stage's leve
 shift. `colours()` no longer blackens an animated theme's ramp under true black: a hue loop has no
 dark end, and blackening its bottom quarter put a black band in the loop.
 
+## Loaded when needed (2026-11-09)
+
+- The scene family is not imported at start for its one GPU-dots mode: `GPU_DOT_NAMES` is the name
+  check, `_gpu_dots_fn()` imports `spektr_audio.modes.scenes` on the first Crosscurrent frame.
+- `Engine.set_native_letters("off")` calls `romantonative.release_lexicons()`: with convert off no
+  word list stays in memory.

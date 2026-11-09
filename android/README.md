@@ -63,10 +63,17 @@ the deck and it hides itself four seconds after the last touch (the thin line un
 down). Any open panel hides it, home or capturing: the panel used to cover half of it. On a narrow
 screen the controls keep their icons and drop their words.
 
-The home screen's "spektr" is set in the theme's own ramp, its glow breathing behind it
-(`HeroWordmark`; the glow needs Android 12). An easter egg: stop during a song in another script
-and the name comes up in that language (スペクトル in Dela Gothic One for Japanese, спектр, स्पेक्ट्र...);
-a tap on the name, or on the small one at the top left while capturing, swaps it back and forth.
+The home screen's "spektr" is set in Orbitron (weight 800) in the theme's own ramp
+(`HeroWordmark`). Inside its letters soft blobs of the theme's colours drift like a lava lamp, and
+the letters bloom: with music playing the bloom follows the loudness and flares on each hit, quiet
+it breathes. Home has no capture running, so it listens to the phone's sound output through
+Android's Visualizer (`HeroPulse`; see Permissions). The glow needs Android 12.
+
+An easter egg: play a song whose words or title are in another script, from home or while
+capturing, and as soon as the song is found the name turns into that language (スペクトル in Dela
+Gothic One for Japanese, спектр, स्पेक्ट्र...): a soft edge sweeps across it, left to right, new name
+behind it. A tap on the name, or on the small one at the top left while capturing, swaps it back
+and forth.
 
 Modes and themes open in a panel on the right. Modes is just the families and their tiles, every
 tile one height, opened at the family of the mode in use. Picking one keeps the panel open, so you
@@ -112,8 +119,9 @@ and light while it is on screen; each setting shows one line about itself and "m
 rest; choices sit in one joined control and on/off settings are switches. In it: **full screen**
 (hides the status and gesture bars, on by default); **shuffle** (off, or modes, themes or both,
 then every 8 to 60 seconds; the interval shows only while it is on); **stop** (glide, morph,
-fade); **deck** (flat or boxed); **lyric sweep** (smooth, word, line); **word pop** (jump, glow, off); **song titles**; **true black**
-(background `#000000`, the ramp's floor fades into it, an OLED pixel switches off); **smooth**;
+fade); **deck** (flat or boxed); **lyric size** (normal, large, larger, huge: 1x to 2x, Lyrics mode); **lyric sweep** (smooth, word, line); **word pop** (jump, glow, off); **song titles**; **true black**
+(background `#000000`, the ramp's floor fades into it, an OLED pixel switches off; the theme
+picker's swatches show it too); **smooth**;
 **frame rate**; **glow**; **detail**
 (how many rows of cells fit on the screen; "auto", the default, follows the screen's height and
 the way it is held: 40 rows across and 72 upright on a 10-inch tablet, as many rows of that size as
@@ -253,6 +261,11 @@ The app captures only what the same device is playing. An app that opts out of
 playback capture produces silence rather than audio that spektr can inspect.
 The capture is consumed by the analyser; spektr does not save or upload the
 audio, and nothing leaves the device.
+
+The home screen's glow listens too, under the same `RECORD_AUDIO` permission (and
+`MODIFY_AUDIO_SETTINGS`, which Android grants without asking): Android's Visualizer on the output
+mix, only while the home name is on screen and the app is in front. It keeps one number, how loud
+it is, and nothing else. Without the permission the glow only breathes.
 
 ## Build it
 

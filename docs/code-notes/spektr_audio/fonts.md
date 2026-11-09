@@ -16,3 +16,9 @@ drawn at its baseline on a whole dot, so the design grid lines up. Sources (npm 
 
 Licence: SIL OFL 1.1, no reserved font name; `OFL-Geist.txt` ships beside the files (package data
 `OFL-*.txt`), and each .flf says so in its comment lines.
+
+## Bounded caches (2026-11-09)
+
+`load` keeps 8 parsed fonts (it kept every one) and `render` 128 drawn lines (was 1024). A song uses
+one or two fonts; the picker's fit probe asks for some sixty, and those are read again from disk
+when wanted. A parsed font is a few hundred kilobytes, so unbounded was megabytes for nothing.
