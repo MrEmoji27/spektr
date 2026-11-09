@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Five new one-colour themes.** forest, ultramarine, ultraviolet, fuchsia and cerulean, each a
+single hue from dark to bright, like ruby. Of some 500 tried across the colour wheel these are the
+only ones that look like no theme already there, nor each other, with true black on or off.
+
 **Android: the home name glows like a lava lamp, and with the music.** "spektr" is set in
 Orbitron (weight 800). Inside its letters soft blobs in the theme's colours drift, meet and part,
 and the lit letters bloom. With music playing the bloom follows the loudness, brighter and wider,

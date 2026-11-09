@@ -431,6 +431,14 @@ BUILTIN: dict[str, Theme] = dict(
         _t("olive", "#373b0f", "#919b27", "#cfd864", "#0d0e04", "#eaebe0", "#b8c431"),
         _t("mocha", "#37251a", "#916146", "#c7a08a", "#0c0806", "#e9e5e2", "#af795a"),
         _t("pearl", "#3d4452", "#b3b9c7", "#dcdfe5", "#08080a", "#e4e5e7", "#b6bcc9"),
+        # 2026-11-09: five more one-colour themes, the only ones of some 500 tried (every hue in
+        # steps of 4, six shades each) that look like no theme above, nor each other, with true
+        # black on or off (the theme editor's look-alike test). The rest of the wheel is taken.
+        _t("forest", "#113617", "#2b6a33", "#86c97a", "#030a04", "#d7ecd2", "#3f8f47"),
+        _t("ultramarine", "#07073c", "#0c0c97", "#3e3eea", "#04040e", "#dedef7", "#0f0fbd"),
+        _t("ultraviolet", "#250038", "#b31aff", "#eeccff", "#0b040e", "#efdef7", "#c042ff"),
+        _t("fuchsia", "#37062a", "#970c72", "#ea3ebc", "#0e040b", "#f7def0", "#bd0f8e"),
+        _t("cerulean", "#062d37", "#0c7b97", "#3ec7ea", "#040c0e", "#def2f7", "#0f9abd"),
         _t(
             "rainbow",
             "#ff0033",

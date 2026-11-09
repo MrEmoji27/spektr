@@ -7,6 +7,7 @@
   bubblegum          #7bf0ff → #ff5ec4
   catppuccin         #a6e3a1 → #f38ba8
   catppuccin-latte   #40a02b → #d20f39
+  cerulean           #062d37 → #3ec7ea
   citrine            #4a2c04 → #ffd447
   classic            #00ff41 → #ff3300
   copper             #3d1f0f → #ffd699
@@ -20,6 +21,8 @@
   everforest         #a7c080 → #e67e80
   everforest-light   #8da101 → #f85552
   flexoki-light      #66800b → #af3029
+  forest             #113617 → #86c97a
+  fuchsia            #37062a → #ea3ebc
   github-light       #1a7f37 → #cf222e
   gotham             #2aa889 → #d26937
   gruvbox            #b8bb26 → #fb4934
@@ -71,6 +74,8 @@
   tokyo-night        #9ece6a → #f7768e
   tokyo-night-day    #587539 → #f52a65
   toxic              #1f4d00 → #e6ff33
+  ultramarine        #07073c → #3e3eea
+  ultraviolet        #250038 → #eeccff
   vantablack         #333333 → #ffffff
   vaporwave          #00f0c0 → #ff2e88
   viridis            #440154 → #fde725

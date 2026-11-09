@@ -211,7 +211,12 @@ light-owl and alabaster, each from its published colours.
 
 **Eight new colours.** lemon, peach, coral, magenta, lavender, olive, mocha and pearl, next to
 ruby and hot-pink. Each one was set beside its nearest theme, true black on and off, and kept only
-if it looks like no other. That makes 75 themes, 16 of them light.
+if it looks like no other.
+
+**Five more, one colour each.** forest, ultramarine, ultraviolet, fuchsia and cerulean: dark to
+bright in a single hue, like ruby. Some 500 were tried, every hue in steps of 4 and six shades of
+each; these five are the only ones that look like no theme already there, nor each other. The rest
+of the wheel is taken. That makes 80 themes, 16 of them light.
 
 **A startup screen.** spektr opens on its name: big, in your theme, the letters filling
 with the music in a sweep, a glint across it, the letters lifting on each beat, and the
