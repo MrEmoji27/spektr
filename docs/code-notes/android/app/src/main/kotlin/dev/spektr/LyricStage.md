@@ -141,6 +141,11 @@ The word's glow without a shadow mask (cached per radius, and the pop eases thro
 twenty): the word again, slightly larger and faint, then the word itself. One short
 run, so scaling about its middle is safe.
 
+## kickSwell
+
+The line being sung swells up to 3.5% on each kick, under word pop "jump" only. Until
+2026-11-09 it swelled under every setting, so "glow" and "off" still looked like popping.
+
 ## drawSweptPop
 
 The word the sweep has just reached hops up a little ("jump") or only burns brighter ("glow"),
@@ -161,7 +166,7 @@ the margins top and bottom stay the grid's.
 
 Paused a while: the list drifts down the song on its own and wraps round (saver >= 0).
 
-The kick: the line being sung swells a touch about its middle, and settles.
+The kick: the line being sung swells a touch about its middle, and settles (word pop "jump" only; see kickSwell).
 
 ## bigLayout
 

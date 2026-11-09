@@ -1158,7 +1158,8 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}) {
         SettingRow(
             "word pop",
             "The word the sweep reaches in the real-text lyrics: \"jump\" hops it up and lights it, " +
-                "\"glow\" lights it in place, \"off\" leaves the sweep alone.",
+                "\"glow\" lights it in place, \"off\" leaves the sweep alone. Only \"jump\" moves the words: " +
+                "the line being sung also swells a little on each kick.",
             palette,
         ) {
             var pick by remember { mutableStateOf(EngineManager.wordPop) }

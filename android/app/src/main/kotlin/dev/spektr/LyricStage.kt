@@ -497,6 +497,9 @@ class LyricStage(context: Context) : View(context) {
     private fun chorus(sheet: StageSheet, i: Int): Float =
         (sheet.repeats.getOrElse(i) { 0 } * 0.45f).coerceAtMost(1f)
 
+    /** How far a kick swells the line being sung: only under word pop "jump"; "glow" and "off" keep the words still. */
+    private fun kickSwell(): Float = if (EngineManager.wordPop == "jump") KICK_SWELL else 0f
+
     /** One layout line's share of a popping span: its line, its chars, its left and right edges. */
     private class PopPiece(val line: Int, val start: Int, val stop: Int, val left: Float, val right: Float)
 
@@ -670,7 +673,7 @@ class LyricStage(context: Context) : View(context) {
             val live = current && saver < 0f
             if (live) {
                 canvas.save()
-                val s = 1f + KICK_SWELL * sheet.kick
+                val s = 1f + kickSwell() * sheet.kick
                 canvas.scale(s, s, left + colW / 2f, y + l.height / 2f)
             }
             when {
@@ -772,7 +775,7 @@ class LyricStage(context: Context) : View(context) {
         val top = (height - block) / 2f + rise * (1f - e)
         val x = (width - l.width) / 2f
         canvas.save()
-        val s = 1f + KICK_SWELL * 0.7f * sheet.kick
+        val s = 1f + kickSwell() * 0.7f * sheet.kick
         canvas.scale(s, s, width / 2f, top + l.height / 2f)
         if (sheet.synced) {
             drawSweptPop(canvas, l, text, x, top, lo, hi, sheet.progress, chorus(sheet, sheet.index), "${sheet.id}|${sheet.index}", now)

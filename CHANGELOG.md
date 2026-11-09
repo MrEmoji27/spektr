@@ -15,7 +15,9 @@ port version that is.
 under it, so it showed twice, one copy up and one copy down. The last word of a line never
 popped, the "line" sweep never popped at all, and under "smooth" the word lit whole for a moment
 before the sweep got there. Now the word is cut out of the line and drawn once, lit only as far
-as it is sung; the last word pops; under "line" the whole line hops as it starts.
+as it is sung; the last word pops; under "line" the whole line hops as it starts. And "glow" and
+"off" now keep the words still: the line being sung used to swell on every kick whatever the
+setting, which read as popping. Only "jump" moves them.
 
 **New mode: Lanterns, for music with no words.** Classical, instrumentals, lofi beats: a lake at
 night, mountains against a glowing horizon, a moon, the water giving it back. Each new melody note
