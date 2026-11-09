@@ -20,10 +20,8 @@ single hue from dark to bright, like ruby. Of some 500 tried across the colour w
 only ones that look like no theme already there, nor each other, with true black on or off.
 
 **Android: the home name glows like a lava lamp, and with the music.** "spektr" is set in
-Orbitron (weight 800), lit like a neon tube: a thin white-hot line runs down the middle of every
-stroke (the letters cut small), the body is the theme's brightest colours, and a tight bloom adds
-light round the strokes, never a halo round the word. In a theme of several colours, soft blobs of
-them drift through the letters; a one-colour theme (ruby) has none, they never showed there. With music playing the bloom follows the loudness, brighter and wider,
+Orbitron (weight 800). Inside its letters soft blobs in the theme's colours drift, meet and part,
+and the lit letters bloom. With music playing the bloom follows the loudness, brighter and wider,
 flares on each hit, and the lava runs faster; quiet, it breathes. Home has no capture running, so
 it listens to the phone's sound output through Android's Visualizer, under the record-audio
 permission the capture already has; only a loudness number is kept, and only while home shows.
