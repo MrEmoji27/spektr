@@ -8,6 +8,7 @@ import numpy as np
 
 from .. import kanji, romanise
 from .. import lyrictext as LT
+from ..render import SPACE as SPACE_CODE
 from . import Ctx, empty, mode
 
 #: Below this there is nowhere to put a sentence, so it draws nothing.
@@ -398,6 +399,84 @@ def _pop(st: dict, line: int, row: int, text: str, head: float, t: float, whole:
 def _lit(distance: float, past: bool) -> float:
     """How bright a line is by how far it is from the one being sung."""
     return max(0.20, 1.0 - 0.6 * distance) * (0.85 if past else 1.0)
+
+
+#: The same two levels as shares of the sweep (0 unsung, 1 sung), for the modes that light by
+#: a share and not by a level: where a sung letter rests, and how far ahead a popped word is lit.
+_SUNG_SHARE = (_SUNG - _UNSUNG) / (1.0 - _UNSUNG)
+_AHEAD_SHARE = _POP_AHEAD / (1.0 - _UNSUNG)
+
+
+def pop_sweep(ctx: Ctx, row: int, chars, sung: np.ndarray, synced: bool = True) -> np.ndarray:
+    """The sweep with the word pop on it, for every lyric mode but Lyrics (which works in cells).
+
+    ``sung``: per letter of this row, how much of it is sung, 0 to 1. ``chars``: the row's letters,
+    one per entry of ``sung``. Back comes the same shape, to light by. With the pop off, or no
+    timing, it is ``sung`` untouched. With it on, a sung letter rests at ``_SUNG_SHARE``; the word
+    the sweep has just reached is at 1, lit a little ahead, and cools over ``_POP_S``."""
+    if not synced or getattr(ctx, "lyric_pop", "off") != "glow" or chars is None or len(chars) != len(sung):
+        return sung
+    st = ctx.scratch("lyric_pop", dict)
+    line, t = int(getattr(ctx.lyric, "index", -1)), float(ctx.t)
+    pops = st.setdefault("pops", {})
+    if st.get("line") != line:
+        st["line"], st["fresh"] = line, t
+        pops.clear()
+    n = len(sung)
+    head = float(np.sum(sung))
+    whole = head >= n and st.get("fresh") == t          # the line lit all at once: every word pops, once
+    spaced = any(str(ch).isspace() for ch in chars)
+    start = None
+    for i in range(n + 1):
+        gap = i == n or str(chars[i]).isspace()
+        if not spaced and i < n:
+            start, gap = i, False
+        if start is not None and (gap or not spaced):
+            end = i if gap else i + 1
+            if (start < head <= end or whole) and (row, start) not in pops:
+                pops[(row, start)] = (end, t)
+            start = None
+        elif start is None and not gap:
+            start = i
+    out = _SUNG_SHARE * np.asarray(sung, dtype=np.float64)
+    for (r, a), (b, seen) in pops.items():
+        k = 1.0 - (t - seen) / _POP_S
+        if r == row and k > 0.0:
+            part = sung[a:b]
+            out[a:b] = np.maximum(out[a:b], np.where(part > 0.0, _SUNG_SHARE + (1.0 - _SUNG_SHARE) * k, _AHEAD_SHARE * k))
+    return out
+
+
+def cells_of(row: str) -> str:
+    """The row a cell at a time: a wide character twice. For ``pop_sweep`` where the sweep counts cells."""
+    return "".join(ch * LT.width(ch) for ch in row)
+
+
+def reading_for(ctx: Ctx, lines, index: int) -> str:
+    """The reading in Latin letters of the line being sung, for the second line under it. "" when
+    the setting is off, the line is drawn in Latin letters anyway, or it has no reading."""
+    if not getattr(ctx, "lyric_reading", False) or not 0 <= index < len(lines) or _latin(ctx):
+        return ""
+    st = ctx.scratch("lyric_said", dict)
+    key = _words_key(lines)
+    if st.get("key") != key:
+        st["key"], st["ja"], st["said"] = key, LT.language(lines) == "ja", {}
+    if index not in st["said"]:
+        said = safe_text(_reading(lines[index], st["ja"]))
+        st["said"][index] = "" if said.strip() == safe_text(lines[index]).strip() else said
+    return st["said"][index]
+
+
+def reading_row(ctx: Ctx, codes, cidx, row: int, text: str, level: float, x0: int = 0, room: int | None = None) -> None:
+    """The reading on one row, centred in ``room`` cells from ``x0``, the row cleared under it."""
+    room = ctx.w - x0 if room is None else room
+    if not text or not 0 <= row < ctx.h or room < 8:
+        return
+    text = LT.clip(text, room - 2)
+    n = LT.width(text)
+    codes[row, x0:x0 + room] = SPACE_CODE
+    _put(codes, cidx, row, x0 + max(0, (room - n) // 2), text,
+         ctx.ramp(np.full(n, min(1.0, max(0.0, level)), dtype=np.float32)))
 
 
 @mode("Lyrics", group="lyric", after="Boot",

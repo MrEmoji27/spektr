@@ -2003,10 +2003,10 @@ class Spektr(App):
                 config.WORD_POPS,
                 lambda v: v,
                 self._set_word_pop,
-                "What the word the sweep reaches does in the Lyrics mode. Glow: it burns at full "
+                "What the word the sweep reaches does, in every lyric mode. Glow: it burns at full "
                 "light, lit a little ahead of the sweep, then cools to the rest of the sung words. "
-                "Off: the sweep alone. Either way a chorus that comes back is lit brighter each "
-                "time. (The Android app can also hop the word up; cells cannot move.)",
+                "Off: the sweep alone. In the Lyrics mode a chorus that comes back is lit brighter "
+                "each time, either way. (The Android app can also hop the word up; cells cannot move.)",
             ),
             Setting(
                 "lyric_reading",
@@ -2014,10 +2014,11 @@ class Spektr(App):
                 (False, True),
                 lambda v: "reading" if v else "off",
                 self._set_lyric_reading,
-                "In the Lyrics mode, a reading in Latin letters under each line in another script: "
-                "romaji under Japanese, Latin under Korean, Russian or Greek. Needs lyrics script "
-                "on Original letters. Kanji are read from a word list, so a rare reading can be "
-                "wrong. Chinese has no reading here and its lines go without.",
+                "A reading in Latin letters under a line in another script: romaji under Japanese, "
+                "Latin under Korean, Russian or Greek. Lyrics shows it under every line; the other "
+                "lyric modes under the line being sung. Needs lyrics script on Original letters. "
+                "Kanji are read from a word list, so a rare reading can be wrong. Chinese has no "
+                "reading here and its lines go without.",
             ),
             Setting(
                 "lyrics_delay",

@@ -189,3 +189,88 @@ def test_the_door_opens_the_page_and_esc_comes_back_to_the_door(tmp_path):
         assert config.load(tmp_path).lyric_sweep == "word"
 
     asyncio.run(run())
+
+
+# ── the pop and the reading, in the other lyric modes ─────────────────────────
+
+OTHERS = ("Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain")
+
+
+def _mode_frames(name, view, frames=6, **kw):
+    from spektr_audio import modes as M
+
+    st: dict = {}
+    out = None
+    for i in range(frames):
+        ctx = dataclasses.replace(ctx_for(view, w=120, h=36, state=st, bare=True, **kw), t=1.0 + i / 60, frame=i)
+        out = M.get(name).fn(ctx)
+    return out
+
+
+def test_pop_sweep_rests_sung_letters_lower_and_lifts_the_word_the_sweep_is_on():
+    chars = "sing along now"
+    sung = np.clip(7.5 - np.arange(len(chars)), 0.0, 1.0)             # the head is inside "along"
+    off = lyric_mode.pop_sweep(ctx_for(_view(), state={}), 0, chars, sung)
+    assert off is sung, "off: untouched"
+    lit = lyric_mode.pop_sweep(ctx_for(_view(), state={}, lyric_pop="glow"), 0, chars, sung)
+    assert np.allclose(lit[0:4], lyric_mode._SUNG_SHARE), "sung letters rest under full"
+    assert lit[5:8].min() == 1.0, "the word under the sweep is at full"
+    assert 0.0 < lit[8] < lit[5] and lit[11:].max() == 0.0, "lit a little ahead, and no further"
+    assert lyric_mode.pop_sweep(ctx_for(_view(), state={}, lyric_pop="glow"), 0, chars, sung, synced=False) is sung
+
+
+def test_pop_sweep_cools_and_a_word_pops_only_once():
+    st: dict = {}
+    chars = "sing along now"
+    sung = np.clip(7.5 - np.arange(len(chars)), 0.0, 1.0)
+
+    def at(t):
+        return lyric_mode.pop_sweep(dataclasses.replace(ctx_for(_view(), state=st, lyric_pop="glow"), t=t), 0, chars, sung)
+
+    assert at(1.0)[5] == 1.0
+    assert lyric_mode._SUNG_SHARE < at(1.0 + lyric_mode._POP_S / 2)[5] < 1.0
+    assert np.isclose(at(2.0)[5], lyric_mode._SUNG_SHARE), "cooled, and not popped again while the sweep sits there"
+
+
+def test_a_row_with_no_spaces_pops_a_letter_at_a_time():
+    chars = "東京の夜"
+    sung = np.clip(1.5 - np.arange(4), 0.0, 1.0)
+    lit = lyric_mode.pop_sweep(ctx_for(_view(), state={}, lyric_pop="glow"), 0, chars, sung)
+    assert lit[1] == 1.0 and np.isclose(lit[0], lyric_mode._SUNG_SHARE) and lit[2] == 0.0
+
+
+def test_every_other_lyric_mode_draws_the_same_with_the_pop_off_and_differently_with_it_on():
+    view = _view(progress=7.5 / 14)
+    for name in OTHERS:
+        off = _mode_frames(name, view)
+        again = _mode_frames(name, view, lyric_pop="off")
+        on = _mode_frames(name, view, lyric_pop="glow")
+        assert (np.asarray(off[1]) == np.asarray(again[1])).all(), name
+        changed = (np.asarray(off[1]) != np.asarray(on[1])) | (off[0] != on[0])
+        assert changed.any(), f"{name}: the pop shows"
+
+
+def test_every_other_lyric_mode_puts_the_reading_under_a_line_in_another_script():
+    words = ["привет мир", "hello world", "спасибо"]
+    for name in ("Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Rain"):
+        off = text_of(_mode_frames(name, _view(index=0, lines=words)))
+        on = text_of(_mode_frames(name, _view(index=0, lines=words), lyric_reading=True))
+        assert "privet mir" not in off, name
+        assert "privet mir" in on, f"{name}: the reading is on screen"
+        latin = text_of(_mode_frames(name, _view(index=1, lines=words), lyric_reading=True))
+        assert "privet" not in latin, f"{name}: a Latin line has nothing to read"
+
+
+def test_no_reading_when_the_words_are_written_in_latin_letters_anyway():
+    words = ["привет мир", "hello world"]
+    with_it = _mode_frames("Lyric Line", _view(index=0, lines=words), lyric_reading=True, lyric_script="english")
+    without = _mode_frames("Lyric Line", _view(index=0, lines=words), lyric_script="english")
+    assert (with_it[0] == without[0]).all(), "the line is its own reading; no second copy under it"
+
+
+def test_in_tty_the_cursor_stays_on_the_line_being_typed_not_on_its_reading():
+    words = ["привет мир", "hello world"]
+    grid = text_of(_mode_frames("TTY", _view(progress=0.5, index=0, lines=words), lyric_reading=True)).split("\n")
+    said = next(i for i, row in enumerate(grid) if "privet mir" in row)
+    assert "█" not in grid[said]
+    assert any("█" in row for row in grid[:said]), "the cursor is above, with the words"

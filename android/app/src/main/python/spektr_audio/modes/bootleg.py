@@ -23,6 +23,8 @@ from .lyrics import (
     _native,
     _one,
     _undrawable,
+    pop_sweep,
+    reading_for,
     safe_text,
     wrap,
 )
@@ -281,6 +283,11 @@ def _sung(rows: list[str], progress: float, synced: bool) -> list[np.ndarray]:
     return out
 
 
+def _lit(ctx: Ctx, rows: list[str], progress: float, synced: bool) -> list[np.ndarray]:
+    """``_sung`` with the word pop on it (lyrics.pop_sweep): what the letters are lit by."""
+    return [pop_sweep(ctx, r, rows[r], part, synced) for r, part in enumerate(_sung(rows, progress, synced))]
+
+
 def _sweep(sung: np.ndarray, burn: float, calm: float, lo: float = None, hi: float = None) -> np.ndarray:
     """Ramp level for each character: unsung dim, sung burning, the edge of the sweep in between."""
     lo = (_UNSUNG if lo is None else lo) * calm
@@ -410,7 +417,7 @@ def _plain(ctx: Ctx, lay: dict, codes, lv, late, text, progress, synced, age, bu
     ax, ay, aw, ah = lay["ax"], lay["ay"], lay["aw"], lay["ah"]
     rows = wrap(text, max(4, aw - 4), limit)
     flags, word = _hot(rows, progress, synced and not note)
-    sung = _sung(rows, progress, synced and not note)
+    sung = _lit(ctx, rows, progress, synced and not note)
     top = ay + max(0, (ah - len(rows)) // 2)
     seen = float(np.clip(age / L._RISE_S, 0.0, 1.0))
     for r, row in enumerate(rows):
@@ -701,13 +708,20 @@ def bootleg(ctx: Ctx):
             if arts:
                 rows = [t for t, _ in arts]
                 flags, word = _hot(rows, progress, synced)
-                _art(ctx, zone, codes, lv, arts, flags, age, burn, calm, _sung(rows, progress, synced))
+                _art(ctx, zone, codes, lv, arts, flags, age, burn, calm, _lit(ctx, rows, progress, synced))
             elif fit:
                 flags, word = _hot(fit[1], progress, synced)
                 _letters(ctx, zone, st, codes, lv, fit[0], fit[1], flags, age, burn, calm,
-                         _sung(fit[1], progress, synced))
+                         _lit(ctx, fit[1], progress, synced))
             else:
                 word = _plain(ctx, zone, codes, lv, late, text, progress, synced, age, burn, calm)
+        said = reading_for(ctx, tuple(getattr(view, "lines", ()) or ()), int(getattr(view, "index", -1))) if text and note is None else ""
+        if said:
+            y = zone["ay"] + zone["ah"] - 1
+            clipped = LT.clip(said, zone["aw"] - 2)
+            x0 = zone["ax"] + max(0, (zone["aw"] - LT.width(clipped)) // 2)
+            _cut(zone, codes, lv, y, x0, LT.width(clipped))
+            late.append((y, x0, clipped, np.full(LT.width(clipped), 0.5 * calm)))
         if lay["box"]:
             _window(ctx, lay, codes, lv, track, word, playing is False)
         if lay["side"]:

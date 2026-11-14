@@ -30,11 +30,15 @@ and it opens a page of its own; esc goes back. On it, new:
 
 - **lyric sweep**: smooth (letter by letter), word (each word whole as it is reached), or line.
   Every lyric mode follows it.
-- **word pop**: in the Lyrics mode the word the sweep reaches burns at full light, lit a little
-  ahead, then cools. Off leaves the sweep alone. The app can hop the word; cells cannot move.
-- **A chorus that comes back is lit brighter** each time, up to three times. No setting.
-- **second line**: a reading in Latin letters under each line in another script. Romaji under
-  Japanese, Latin under Korean, Russian, Greek.
+- **word pop**: the word the sweep reaches burns at full light, lit a little ahead, then cools.
+  In every lyric mode: Lyrics, Lyric Line, Bootleg, TTY, both Lyric Gonios, Lyric Rain. Off
+  leaves the sweep alone. The app can hop the word; cells cannot move.
+- **A chorus that comes back is lit brighter** each time, up to three times, in Lyrics. No setting.
+- **second line**: a reading in Latin letters under a line in another script. Romaji under
+  Japanese, Latin under Korean, Russian, Greek. Lyrics puts it under every line. The other lyric
+  modes put it under the line being sung: two rows below the big line in Lyric Line, in the
+  words' window in Bootleg, after the typed line in TTY (the cursor stays with the words), at
+  the foot in Lyric Gonio and Lyric Rain.
 - **lyrics timing**: moves the words against the music, 50 ms a press, and it is saved. For a
   Bluetooth headset. `[` and `]` still shift one song by half a second.
 

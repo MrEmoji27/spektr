@@ -14,7 +14,17 @@ from . import Ctx, empty, mode
 from . import boot as B
 from . import bootleg as BL
 from . import lyric_line as L
-from .lyrics import _MIN_H, _MIN_W, _finite, _gain, _latin, safe_text, stage_sheet, wrap
+from .lyrics import (
+    _MIN_H,
+    _MIN_W,
+    _finite,
+    _gain,
+    _latin,
+    reading_for,
+    safe_text,
+    stage_sheet,
+    wrap,
+)
 
 _FONT = "geist-pixel"
 _FONT_ENV = "SPEKTR_TTY_FONT"
@@ -168,9 +178,10 @@ def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn:
     if arts:
         rows = [t for t, _ in arts]
         sung = BL._sung(rows, progress, synced)
+        lit = BL._lit(ctx, rows, progress, synced)
         out = []
         for r, (_t, art) in enumerate(arts):
-            level = BL._sweep(sung[r], burn, calm)[art.owner]
+            level = BL._sweep(lit[r], burn, calm)[art.owner]
             # The cursor types the line as it is sung: a letter shows once its singing starts.
             # Plain lyrics have no times to type by, so they come in at once, as before.
             shown = (sung[r] > 0.0)[art.owner] if synced else age >= art.owner * L._STAGGER_S
@@ -178,9 +189,10 @@ def _block(ctx: Ctx, text: str, progress: float, synced: bool, age: float, burn:
         return out
     rows = wrap(text, max(4, w - 2 * _X), 4)
     sung = BL._sung(rows, progress, synced)
+    lit = BL._lit(ctx, rows, progress, synced)
     out = []
     for r, row in enumerate(rows):
-        level = np.repeat(BL._sweep(sung[r], burn, calm), [LT.width(c) for c in row])
+        level = np.repeat(BL._sweep(lit[r], burn, calm), [LT.width(c) for c in row])
         full = LT.width(row)
         if synced:
             row = row[: int((sung[r] > 0.0).sum())]
@@ -299,6 +311,11 @@ def tty(ctx: Ctx):
             # the app draws the cursor after what it has typed (see below)
         elif text:
             block = _block(ctx, text, progress, synced, age, burn, calm, room)
+            said = reading_for(ctx, tuple(getattr(view, "lines", ()) or ()), index)
+            if said:
+                said = LT.clip(said, w - 2 * _X)
+                # After the block, and not where the cursor goes: the cursor stays on the line being typed.
+                block.append(("reading", said, np.full(LT.width(said), 0.5 * calm), LT.width(said)))
         elif index < 0:
             dots = "." * int(round(float(np.clip(fill, 0.0, 1.0)) * _DOTS))
             block = [("plain", "buffering" + dots, np.full(9 + len(dots), 0.5))]
@@ -313,6 +330,9 @@ def tty(ctx: Ctx):
     if block:
         first = top + 1
         bh = sum(_height(i) for i in block) - (1 if block[-1][0] == "art" else 0)
+        if block[-1][0] == "reading" and len(block) > 1 and block[-2][0] != "art":
+            block.insert(-1, ("plain", "", np.zeros(0)))      # a blank row between plain type and its reading
+            bh += 1
         by = max(first, first + (avail - first - bh) // 2)
         placed = [(top, items[0])]
         y_up = by - 1
@@ -349,11 +369,12 @@ def tty(ctx: Ctx):
             level[: LT.width(_USER)] = _PROMPT
             late.append((y, _X, LT.clip(row, w - _X), level))
             end = (y, _X + LT.width(row))
-        elif kind in ("plain", "lyric"):
+        elif kind in ("plain", "lyric", "reading"):
             row = LT.clip(item[1], w - _X)
-            x0 = _centre(w, item[3] if len(item) > 3 else LT.width(row)) if kind == "lyric" else _X
+            x0 = _centre(w, item[3] if len(item) > 3 else LT.width(row)) if kind != "plain" else _X
             late.append((y, x0, row, item[2][: LT.width(row)]))
-            end = (y, x0 + LT.width(row))
+            if kind != "reading" and (item[1] or kind == "lyric"):
+                end = (y, x0 + LT.width(row))
         else:
             _, art, level, shown = item
             x0 = _centre(w, art.width)

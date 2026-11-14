@@ -23,7 +23,18 @@ from .gonio_beat import (
     _kicks,
 )
 from .lyric_line import _GLYPHS, bigify
-from .lyrics import _MESSAGES, _finite, _gain, _latin, _put, safe_text, wrap
+from .lyrics import (
+    _MESSAGES,
+    _finite,
+    _gain,
+    _latin,
+    _put,
+    pop_sweep,
+    reading_for,
+    reading_row,
+    safe_text,
+    wrap,
+)
 
 FORM_S = 0.35         # the figure pulls onto the letters, or lets go, over about this long
 UNSUNG = 0.35         # ink of the letters not sung yet, against the sung ones
@@ -205,12 +216,17 @@ def _beam(ctx: Ctx, n: int) -> tuple[np.ndarray, np.ndarray]:
     return x[idx], y[idx]
 
 
-def _foot(ctx: Ctx, codes, cidx, text: str) -> None:
-    """Up to two rows of plain type low on the screen, the trace cleared behind them."""
+def _foot(ctx: Ctx, codes, cidx, text: str, said: str = "") -> None:
+    """Up to two rows of plain type low on the screen, the trace cleared behind them; ``said``,
+    the line's reading, on a row of its own under them."""
     w, h = ctx.w, ctx.h
     if not text or h < 6:
         return
     rows = wrap(text, max(10, w - 4), 2)
+    if said:
+        reading_row(ctx, codes, cidx, min(h - 1, int(h * 0.78)) + len(rows), said, 0.4)
+        if int(h * 0.78) + len(rows) >= h - 1:
+            rows = rows[:1]
     # Four fifths down, not on the last rows: Android's control bar sits over the bottom of the screen.
     top = min(h - len(rows) - 1, int(h * 0.78))
     for k, row in enumerate(rows):
@@ -305,7 +321,11 @@ def _draw(ctx: Ctx, hollow: bool):
         ly = cy + (pys[pick] - cy) * punch - by * wob / da
         fx = fx + (lx - fx) * ease
         fy = fy + (ly - fy) * ease
-        if synced and path is not None:
+        if synced and path is not None and getattr(ctx, "lyric_pop", "off") == "glow" and len(big) <= chars:
+            # The path counts a letter number for every row's end as well: pad the words to match.
+            lit = pop_sweep(ctx, 0, big.ljust(chars), np.clip(progress * chars - np.arange(chars), 0.0, 1.0))
+            ink *= (UNSUNG + (1.0 - UNSUNG) * lit[np.clip(owner[pick], 0, chars - 1)]).astype(np.float32)
+        elif synced and path is not None:
             ink *= np.where(owner[pick] < progress * chars, 1.0, UNSUNG).astype(np.float32)
         if hollow:
             ink *= np.float32(ease)
@@ -355,7 +375,7 @@ def _draw(ctx: Ctx, hollow: bool):
     elif not lines:
         _foot(ctx, codes, cidx, _MESSAGES["none"])
     elif text and big is None:
-        _foot(ctx, codes, cidx, text)
+        _foot(ctx, codes, cidx, text, reading_for(ctx, lines, index))
     if playing is False and h >= 8:
         tag = "II paused"
         codes[h - 1, :] = SPACE

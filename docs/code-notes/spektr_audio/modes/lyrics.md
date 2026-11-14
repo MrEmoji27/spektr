@@ -109,3 +109,32 @@ The user asked for most of it here. What cells can do is in; what they cannot is
   a song. `_offsets` counts those rows, so the list scrolls right. Drawn under the line, dim,
   never swept. A Latin line has none. Off under the Android overlay: the app draws its own.
 - **Not here:** the hop ("jump"), the kick swell, the lyric size. Cells do not move or scale.
+
+## The pop and the reading, for the other lyric modes (2026-11-14)
+
+The user's word the same day: "add the pop and reading to the other lyric modes too". Two
+helpers here do it, so six modes do not each grow their own.
+
+- **`pop_sweep(ctx, row, chars, sung)`**. Every mode already has `sung`: per letter of a row, 0
+  to 1. This hands back the same shape with the pop on it. A sung letter rests at 0.70 of the
+  sweep (`_SUNG_SHARE`: the 0.82 level, said as a share). The word the head has just reached is
+  at 1, its unsung letters lit to 0.58. It cools in 0.32 s. A word pops once. The mode lights by
+  what comes back, with its own formula. Pop off, or no timing: `sung` comes back untouched, the
+  same object. That is why no golden moved.
+- It keeps its state in `ctx.scratch("lyric_pop")`, keyed by the line's index and the row.
+- A mode that counts in cells, not letters, passes `cells_of(row)`: a wide character twice.
+- Lyric Gonio and Lyric Rain's dot path count one extra letter number for each row's end. They
+  pad the words to match (`big.ljust(chars)`, `" ".join(rows) + " "`).
+- What the modes still use raw `sung` for: TTY's typing (a letter shows once its singing starts)
+  and Bootleg's solid-or-shade glyph. The pop only moves the light.
+
+- **`reading_for(ctx, lines, index)`** is the reading of the line being sung, or "". Empty when
+  the setting is off, when the script setting already writes Latin, or when the reading is the
+  line itself (Indian scripts, which are drawn in Latin anyway). Kept per song.
+- **`reading_row`** puts it on one row, centred, the row cleared.
+- Where each mode puts it: Lyric Line two rows under the last drawn row; Bootleg on the last
+  row of the words' window, on a cut strip; TTY as a `"reading"` item after the block, which
+  the cursor ignores; Lyric Gonio under its foot text; Lyric Rain on the last row.
+- Not in the dot paths (Rain in dots, Gonio writing the line). A row of type in a frame of dots
+  stops it going out as pixels. And a line with a reading is in a script the dot font does not
+  have, so those paths do not draw it anyway.

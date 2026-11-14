@@ -50,6 +50,10 @@ from .lyrics import (
     _put,
     _say,
     _undrawable,
+    cells_of,
+    pop_sweep,
+    reading_for,
+    reading_row,
     safe_text,
     wrap,
 )
@@ -241,7 +245,8 @@ def _rain_dots(ctx: Ctx, lay: dict, clock: float, current: int, progress: float,
             continue
         part = mask[ya - y0:yb - y0, xa - x0:xb - x0]
         if is_now and synced:
-            sung = np.clip(progress * chars - np.arange(chars + 1, dtype=np.float64), 0.0, 1.0)
+            sung = pop_sweep(ctx, 0, " ".join(rows) + " ",
+                             np.clip(progress * chars - np.arange(chars + 1, dtype=np.float64), 0.0, 1.0))
             per = np.clip((0.40 + 0.60 * sung) * gain * edge, 0.0, 1.0).astype(np.float32)
             value = per[np.maximum(who[ya - y0:yb - y0, xa - x0:xb - x0], 0)]
         elif is_now:
@@ -356,7 +361,8 @@ def lyric_rain(ctx: Ctx):
             if cells <= 0:
                 continue
             if is_now and synced:
-                sung = np.clip(progress * total - done - np.arange(cells, dtype=np.float64), 0.0, 1.0)
+                sung = pop_sweep(ctx, r, cells_of(row),
+                                 np.clip(progress * total - done - np.arange(cells, dtype=np.float64), 0.0, 1.0))
                 level = (0.40 + 0.60 * sung) * gain * edge
             elif is_now:
                 level = np.full(cells, gain * edge)
@@ -377,4 +383,6 @@ def lyric_rain(ctx: Ctx):
                 ghost = ((lead - _CROSS_MIN) / (0.5 - _CROSS_MIN)) ** 1.5 * _LEAD
                 _put(codes, cidx, far, x0, row, ctx.ramp(np.clip(level * ghost, 0.0, 1.0).astype(np.float32)))
 
+    # The reading of the line being sung, at the foot: the lines themselves are falling.
+    reading_row(ctx, codes, cidx, h - 1, reading_for(ctx, lines, current), 0.45 * gain)
     return codes, cidx

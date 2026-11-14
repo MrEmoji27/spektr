@@ -23,6 +23,10 @@ from .lyrics import (
     _put,
     _say,
     _undrawable,
+    cells_of,
+    pop_sweep,
+    reading_for,
+    reading_row,
     safe_text,
     stage_sheet,
     wrap,
@@ -203,7 +207,7 @@ def _big(ctx, codes, cidx, scale, rows, progress, synced, age, gain) -> None:
         rise = 1.0 - np.clip((age - index * _STAGGER_S) / _RISE_S, 0.0, 1.0)
         seen = 1.0 - rise
         if synced:
-            sung = np.clip(progress * total - done - index, 0.0, 1.0)
+            sung = pop_sweep(ctx, r, row, np.clip(progress * total - done - index, 0.0, 1.0))
         else:
             sung = np.ones(n)
         level = np.clip((0.40 + 0.60 * sung) * gain * (0.25 + 0.75 * seen), 0.0, 1.0)
@@ -234,7 +238,7 @@ def _plain(ctx, codes, cidx, text, progress, synced, age, gain) -> None:
     for r, row in enumerate(rows):
         n = LT.width(row)
         if synced:
-            sung = np.clip(progress * total - done - np.arange(n), 0.0, 1.0)
+            sung = pop_sweep(ctx, r, cells_of(row), np.clip(progress * total - done - np.arange(n), 0.0, 1.0))
         else:
             sung = np.ones(n)
         level = np.clip((0.40 + 0.60 * sung) * gain * (0.25 + 0.75 * seen), 0.0, 1.0)
@@ -291,11 +295,11 @@ def _art(ctx, codes, cidx, rows, progress, synced, age, gain) -> None:
     y0 = max(0, (h - sum(a.height for _, a in rows) - len(rows) + 1) // 2)
     total = sum(len(t) for t, _ in rows)
     done = 0
-    for text, art in rows:
+    for r, (text, art) in enumerate(rows):
         index = np.arange(len(text))
         rise = 1.0 - np.clip((age - index * _STAGGER_S) / _RISE_S, 0.0, 1.0)
         if synced:
-            sung = np.clip(progress * total - done - index, 0.0, 1.0)
+            sung = pop_sweep(ctx, r, text, np.clip(progress * total - done - index, 0.0, 1.0))
         else:
             sung = np.ones(len(text))
         level = np.clip((0.40 + 0.60 * sung) * gain * (0.25 + 0.75 * (1.0 - rise)), 0.0, 1.0)
@@ -384,6 +388,12 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
             else:
                 _plain(ctx, codes, cidx, text, progress, synced, age, gain)
 
+    # The reading, two rows under whatever the line was drawn in.
+    said = reading_for(ctx, lines, index) if text else ""
+    if said:
+        used = np.flatnonzero((codes != SPACE).any(axis=1))
+        if used.size and used[-1] + 2 < h - 1:
+            reading_row(ctx, codes, cidx, int(used[-1]) + 2, said, 0.5 * gain)
     if ctx.backdrop == "spectrum":
         _backdrop(ctx, codes, cidx)
     if playing is False and h >= 8:
