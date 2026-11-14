@@ -135,7 +135,7 @@ def test_one_dot_lands_where_it_belongs():
     cidx = np.zeros((3, 4), dtype=np.int32)
     data = sixel.image(codes, cidx, (10, 20), REGS)
     bands = data[data.index(REGS) + len(REGS):-2].split("-")
-    assert bands[3] == "#1!20?!4" + chr(63 + 0b111100)
+    assert bands[3] == "#0!40~$#1!20?!4" + chr(63 + 0b111100), "the background run, then the dot"
     ys, xs = np.nonzero(_decode(data))
     assert set(ys.tolist()) == {20, 21, 22, 23} and set(xs.tolist()) == {20, 21, 22, 23}
 
@@ -365,3 +365,21 @@ def test_the_c_encoder_on_edge_frames():
             assert sixel.image(codes, cidx, cell, REGS) == sixel.image_numpy(codes, cidx, cell, REGS)
     text = np.full((3, 3), ord("A"), np.int32)
     assert sixel.image(text, np.zeros((3, 3), np.int32), (10, 20), REGS) is None
+
+
+def test_every_band_is_painted_with_the_background_first_and_the_last_is_cut_to_the_image():
+    """Windows Terminal only builds the image where pixels are drawn: an empty top left the old
+    text frame showing, with a seam that moved with the picture (2026-11-14). So every pixel is drawn."""
+    codes = np.full((3, 4), 0x2800, dtype=np.int32)            # 40 x 60 pixels: ten bands, all whole
+    codes[2, 1] = 0x28FF
+    cidx = np.zeros((3, 4), dtype=np.int32)
+    for make in (sixel.image, sixel.image_numpy):
+        data = make(codes, cidx, (10, 20), REGS)
+        bands = data[data.index(REGS) + len(REGS):-2].split("-")
+        assert len(bands) == 11 and bands[-1] == ""
+        assert all(b.startswith("#0!40~") for b in bands[:10]), "empty bands too"
+    empty = sixel.image_numpy(np.full((3, 4), 0x2800, dtype=np.int32), cidx, (10, 20), REGS)
+    assert empty.count("#0!40~") == 10
+    # 4 cells of 10 x 17 pixels: 51 rows, so the ninth band has 3 rows, not 6
+    tall = sixel.image(np.full((3, 4), 0x2800, dtype=np.int32), cidx, (10, 17), REGS)
+    assert tall[:-2].rstrip("-").endswith("#0!40" + chr(63 + 0b111))

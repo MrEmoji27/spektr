@@ -99,6 +99,26 @@ except ImportError:  # pragma: no cover - a build without the C extension
     _c_encode = None
 
 
+def _filled(body: str, w: int, h: int) -> str:
+    """The image body with the background painted in, band by band, so every pixel of it is drawn.
+
+    Windows Terminal builds the image only from the first band that has a pixel, and only as wide
+    as what is drawn. Outside that the cells stay text cells: they keep the last text frame (a
+    text mode's leftovers under a pixel mode) or the theme's background, while inside the image
+    an unlit pixel came out black, not the background asked for. The seam between the two moved
+    with the picture's top edge, on every beat (seen 2026-11-14, glow making it plain). So each
+    band starts with one run of register 0, the background, its whole width; the picture goes on
+    top. About nine bytes a band. The last band is cut to the rows the image has."""
+    n_bands = (h + 5) // 6
+    last = (1 << (h - 6 * (n_bands - 1))) - 1
+    bands = body.split("-")
+    out = []
+    for k in range(n_bands):
+        rest = bands[k] if k < len(bands) else ""
+        out.append(f"#0!{w}{chr(63 + (last if k == n_bands - 1 else 63))}" + ("$" + rest if rest else ""))
+    return "-".join(out) + "-"            # and the line feed after the last band, as before
+
+
 def image(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: str,
           scale: int = 1) -> str | None:
     """The sixel image of a dot frame, or None when it holds anything but braille and blanks (``image_numpy`` says how; this hands the work to the C encoder when it is built)."""
@@ -112,7 +132,7 @@ def image(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: s
     y0, y1 = _spans(rows * 4, ch, 4 * scale)
     x0, x1 = _spans(cols * 2, cw, 2 * scale)
     body = _c_encode(np.ascontiguousarray(codes), np.ascontiguousarray(cidx), y0, y1, x0, x1, h, w)
-    return f'\x1bP0;0;0q"1;1;{w};{h}' + regs + body.decode("ascii") + "\x1b\\"
+    return f'\x1bP0;0;0q"1;1;{w};{h}' + regs + _filled(body.decode("ascii"), w, h) + "\x1b\\"
 
 
 def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: str,
@@ -128,7 +148,7 @@ def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], r
     head = f'\x1bP0;0;0q"1;1;{w};{h}' + regs
     rr, cc, reg = lit
     if rr.size == 0:
-        return head + "-" * n_bands + "\x1b\\"
+        return head + _filled("", w, h) + "\x1b\\"
     band_of, bits_of = _row_bands(rows * 4, ch, 4 * scale)
     x0, x1 = _spans(cols * 2, cw, 2 * scale)
     k = band_of.shape[1]
@@ -171,7 +191,7 @@ def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], r
     kind = np.broadcast_to(np.array([_LIT, _LIT, _NUM, _RUN, _RUN]), count.shape)
     use = np.where(kind == _NUM, new_group[:, None], count > 0)
     body = _bytes(count[use], char[use], kind[use]).tobytes().decode("ascii")
-    return head + body + "-" * (n_bands - int(band[-1])) + "\x1b\\"
+    return head + _filled(body, w, h) + "\x1b\\"
 
 
 def is_dots(codes: np.ndarray) -> bool:

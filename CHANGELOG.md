@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Pixels: no more split picture after a mode switch (Windows Terminal).** Switch from a text
+mode to a pixel mode and the top of the screen kept the old mode: a red wash, stray dots, a seam
+that moved up and down with the music. Cause: Windows Terminal builds a sixel image only from
+the first row that has a lit pixel. Above that the cells stayed text cells and kept whatever was
+there. Inside the image an unlit pixel came out black, not the theme's background, so even a
+clean screen had a two-tone seam. Now every band of the image starts with a run of the
+background colour, its whole width. Every pixel is drawn, every frame. About nine bytes a band.
+
 **New mode: Boombox, ASCII art that plays.** A boombox drawn in plain characters. Play music and
 it moves: a kick punches the cones, hops the box and sends arcs of sound out of its sides; the
 tape turns, faster when it is loud; four dials follow volume, bass, treble and balance; the

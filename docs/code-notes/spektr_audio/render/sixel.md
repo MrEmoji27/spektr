@@ -171,3 +171,37 @@ A double-detail dot frame folded to one braille cell per terminal cell, for when
 go out as text. A dot is lit when any of the four it stands for is; a cell takes the highest
 colour of its lit quarters (the ramp's bright end is the loud end).
 
+## `_filled`: the background is painted in (2026-11-14)
+
+The user's seventh report of "glitching and tearing" with pixels and glow. Six fixes before it
+went after timing: sync brackets, the blank before the image, Textual's partial repaint. This
+one was not timing. It was in every frame.
+
+**What Windows Terminal does (1.25).** It builds the image only from the first band that has a
+pixel, and only as wide as what is drawn. The raster size in the header does not make it paint
+the rest. Outside the built part the cells stay text cells. Two things follow:
+
+1. A text mode's last frame stays on screen above the new pixel picture. Plasma's red field
+   over the top two thirds, the new mode in the bottom third. The user's screenshot.
+2. Even on a clean screen: text cells are the theme's background, (13, 2, 6) in ruby. An unlit
+   pixel inside the image is (0, 0, 0). A seam. It sits at the picture's top edge, so it jumps
+   on every beat. With glow on it is plain to see.
+
+Before 2026-11-14 every frame sent a blank (ECH) first, which hid number 1 and not number 2.
+`_sixel_wipe` then cut the blank to once per region, for the tear the blank itself caused. That
+left number 1 bare whenever Textual repainted after the first image.
+
+**The fix.** `_filled` puts `#0!{w}~` at the head of every band: register 0, the background,
+the whole width. The picture goes on top. The last band is cut to the rows the image has, or
+it would run into the row below. Both encoders go through it, so they still agree byte for
+byte. Cost: about nine bytes a band, 164 bands at 190x50.
+
+**Proof.** A probe ran the real `m` key through ten modes on the user's own settings, grabbed
+the window 35 times a second, and read the background down three columns. Before: (13, 2, 6)
+above the picture's top edge, (0, 0, 0) below. After: (13, 0, 5) top to bottom (sixel colours
+are in percent, so it is two levels off the text cells; not visible). Blank-row events 46 before
+in 507 grabs, 0 in 875 after. The probe was scratch; `tests/test_sixel.py` holds the bytes.
+
+**Lesson for the next one.** My earlier probes switched modes with `viz.set_mode` and found
+nothing in 3,000 grabs. The fault only showed through `app.action_cycle_mode`, text mode to
+pixel mode, the way the user does it. Probe the user's path, not a shortcut to it.
