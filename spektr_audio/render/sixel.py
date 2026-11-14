@@ -144,7 +144,6 @@ def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], r
     lit = _lit_dots(codes, cidx)
     if lit is None:
         return None
-    n_bands = (h + 5) // 6
     head = f'\x1bP0;0;0q"1;1;{w};{h}' + regs
     rr, cc, reg = lit
     if rr.size == 0:
