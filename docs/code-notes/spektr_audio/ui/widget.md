@@ -1048,3 +1048,22 @@ then (the next direct frame is full); when Textual owns the screen
 (a panel is up, the splash covers, banners are moving, background is
 transparent) the refresh still goes out.
 
+
+## `_sixel_wipe`: blank the cells once, not every frame (2026-11-14)
+
+Every sixel frame used to go out as: erase each row (ECH), then the image. Between the two the
+picture is blank. Synchronized output (2026) is meant to hide that. Windows Terminal gives up on
+it after 100 ms (`Renderer::_synchronizeWithOutput`), and then paints whatever is there.
+
+Windows Terminal does not need the erase. Its sixel parser keeps the image in a buffer and writes
+it to the screen in one go at the end of the sequence. With background fill asked for (P2 = 0, as
+we send) every pixel of the rectangle is set, so the new image replaces the old one whole. The
+image is drawn over the cell's text, so old text under it does not show.
+
+So in Windows Terminal the cells are blanked only for the first image after text, or when the
+region changes. Every other terminal keeps the erase before every image: not read, not tested,
+not changed. Each frame is also about 700 bytes shorter at 190x50.
+
+Honest note: on a steady picture the probe saw no blank from this before the change either
+(0 in 2,000 grabs). It closes a hole seen in the terminal's source, not one caught on screen. The
+band that was caught on screen is the banner one: see `_render_spans_only` in app.md.

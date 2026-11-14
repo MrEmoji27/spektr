@@ -273,6 +273,35 @@ def _swallow_late_replies(app: App) -> None:
     XTermParser._spektr_late_replies = True
 
 
+def _render_spans_only(self, console) -> str:
+    """Textual's ``ChopsUpdate.render_segments``, cut on the left too: Textual writes a chop from its left edge whatever the span, so one banner cell repainted the picture row from column 1 and wiped the pixels there."""
+    from rich.control import Control
+
+    out: list[str] = []
+    move_to = Control.move_to
+    last_y = self.spans[-1][0]
+    for y, x1, x2 in self.spans:
+        for end, (x, strip) in zip(self.chop_ends[y], self.chops[y].items()):
+            if strip is None or x >= x2 or end <= x1:
+                continue
+            left = max(x, x1)
+            if left > x or end > x2:
+                strip = strip.crop(left - x, min(end, x2) - x)
+            out.append(move_to(left, y).segment.text)
+            out.append(strip.render(console))
+        if y != last_y:
+            out.append("\n")
+    return "".join(out)
+
+
+try:
+    from textual._compositor import ChopsUpdate as _ChopsUpdate
+
+    _ChopsUpdate.render_segments = _render_spans_only
+except Exception:  # noqa: BLE001 — a Textual laid out differently: its own repaint stays
+    pass
+
+
 class Spektr(App):
     CSS = """
     Screen { layers: base overlay banners; background: #000000; overflow: hidden hidden; }

@@ -11,6 +11,16 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Pixels: no more torn band under a banner.** With pixels on in Windows Terminal, a strip of the
+picture the height of a banner went blank and came back, over and over, while the banner slid in or
+out. With glow on it showed worst: the glow went out with the strip. Cause: Textual repaints a
+changed cell by writing its whole row from the left edge, and text written over a sixel image
+erases the image. One banner cell moving wiped the row. spektr now cuts that repaint to the cells
+that changed. It also stopped blanking the cells before every image in Windows Terminal: an image
+replaces the one under it whole, and a blank sent every frame is a blank the terminal can show.
+Measured at 190x50, pixels and glow on, banners every 2.5 s: a blank band in every one of 8 runs
+before, none in 3,000 screenshots after.
+
 **Android: settings, one page at a time.** The panel is wider, with a menu down the left
 (lyrics, picture, motion, device, about) and only that page's settings on the right, each with
 its choices beside it. Before, the tabs only jumped about one long list, and "about" landed on

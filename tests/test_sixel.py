@@ -268,12 +268,13 @@ def test_pixels_draw_a_dot_mode_at_double_detail_and_a_text_mode_as_text(tmp_pat
     assert seen["text_again"] == 1, "a text mode is not drawn at double detail twice"
 
 
-def test_a_banner_over_pixels_is_cut_around_and_its_cells_left_alone(tmp_path):
+def test_a_banner_over_pixels_is_cut_around_and_its_cells_left_alone(tmp_path, monkeypatch):
     """A banner at rows 3-4, columns 10-29: the picture goes as four images (above it, left of it,
     right of it, below it), each onto cells blanked in the theme background, and nothing is
     written into the banner's cells."""
     import asyncio
 
+    monkeypatch.delenv("WT_SESSION", raising=False)    # Windows Terminal blanks once (test_sixel_tear.py)
     seen = {}
 
     async def run() -> None:

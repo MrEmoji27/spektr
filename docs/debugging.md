@@ -764,6 +764,11 @@ It was too slow at double detail on this machine (20 ms a frame, half a second r
 dropped to single. Choose pixels again in settings to give it another go, or make the window
 smaller.
 
+A strip of the picture blinks or tears while a banner slides in or out (worst with glow on): fixed
+2026-11-14, update spektr. Text written over a sixel image erases it, and Textual was rewriting
+the whole row for one changed banner cell. Still there? Run `python tools/term_stress.py` and
+report the terminal's name and version.
+
 The picture jumps down a line, or the screen scrolls: the terminal is drawing the image taller
 than the cell size it reported. Report it with the terminal's name and version.
 

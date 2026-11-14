@@ -844,3 +844,29 @@ Changing the shader makes the terminal reload its settings and compile the shade
 stalls a moment. Done during the splash, that stall lands on the animation.
 Wait until the splash is gone.
 
+
+## `_render_spans_only`: Textual's partial repaint, cut on the left (2026-11-14)
+
+The bug: pixels on, Windows Terminal, a banner slides. A strip of the picture as tall as the
+banner goes blank, full width, then comes back. Again and again until the banner stops. With glow
+on the glow dies with the strip, so it reads as tearing.
+
+The cause is in Textual 8.0.2, `ChopsUpdate.render_segments`. A partial repaint has spans (row,
+x1, x2) and chops (one strip per widget piece on that row). For a chop that starts left of the
+span, Textual crops the right end only. It moves to the chop's left edge and writes from there.
+The banner moves one cell. The cell it left belongs to the picture's chop, which starts at column
+0. So Textual writes the picture's row as text from column 1 to the banner. Text over a sixel
+image erases the image in those cells (Windows Terminal, `ImageSlice::EraseCells`). The direct
+writer puts the image back a frame later. That is the blink.
+
+The fix: our own `render_segments`, installed on `ChopsUpdate` when this module loads. Same
+loop, but the strip is cropped on both sides and the cursor goes to `max(x, x1)`. Textual now
+writes only the cells that changed. If Textual moves `ChopsUpdate`, the install fails quietly
+and Textual's own render stays.
+
+Proof: the write log showed `ESC[30;1H` and 130 blank cells for a dirty region starting at
+column 135. Screenshots at about 33 a second, picture fully lit: a 161 px blank band in 8 runs of 8
+before, 0 in 3,015 grabs after. Test: `tests/test_sixel_tear.py`.
+
+Not fixed: the few cells a sliding banner just left show Textual's old text picture until the
+next image, at most 33 ms. Small, beside the banner.

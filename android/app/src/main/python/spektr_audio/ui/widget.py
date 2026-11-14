@@ -10,7 +10,7 @@ from textual.reactive import reactive
 from textual.strip import Strip
 from textual.widget import Widget
 
-from .. import crash, dissolve, termcaps
+from .. import crash, dissolve, glow, termcaps
 from .. import display as display_probe
 from .. import modes as mode_registry
 from ..analysis import ANALYSES_PER_SEC, N_BANDS, Analyser
@@ -1288,6 +1288,16 @@ class AudioVisualizer(Widget):
         rows = slice(top, top + region.height * scale)
         return tuple(None if a is None else a[rows] for a in picture)
 
+    def _sixel_wipe(self, region) -> bool:
+        """Whether the cells are blanked before the image: in Windows Terminal only for the first image over text or in a new region, because a blank sent every frame got shown (the tear with glow on)."""
+        if glow.terminal() != "windows-terminal":
+            return True
+        key = (region.x, region.y, region.width, region.height)
+        if self._sixel_up and getattr(self, "_sixel_wiped", None) == key:
+            return False
+        self._sixel_wiped = key
+        return True
+
     def _paint_sixel(self, region, codes, cidx, scale: int = 1, skip=None) -> bool:
         """The frame as sixel (render/sixel.py), if it is made of dots; False to use text."""
         if not sixel.is_dots(codes):
@@ -1308,6 +1318,7 @@ class AudioVisualizer(Widget):
             self._sixel_bg = f"\x1b[0;48;2;{r};{g};{b}m"
             self._sixel_regs_key = key
         parts = [self._sixel_bg]
+        wipe = self._sixel_wipe(region)
         cell_px = self.app.termcaps.cell_px
         if skip is None:
             r1 = h - 1 if bottom else h
@@ -1317,7 +1328,7 @@ class AudioVisualizer(Widget):
                                   cell_px, self._sixel_regs, scale)
             if picture is None:
                 return False
-            for r in range(r1):
+            for r in range(r1 if wipe else 0):
                 parts.append(direct.MOVE.format(region.y + r + 1, region.x + 1)
                              + f"\x1b[{w}X")
             parts.append(direct.MOVE.format(region.y + 1, region.x + 1) + picture)
@@ -1335,7 +1346,7 @@ class AudioVisualizer(Widget):
                                           cell_px, self._sixel_regs, scale)
                     if picture is None:
                         return False
-                    for r in range(r0, r1):
+                    for r in range(r0, r1 if wipe else r0):
                         parts.append(direct.MOVE.format(region.y + r + 1, region.x + c0 + 1)
                                      + f"\x1b[{c1 - c0}X")
                     parts.append(direct.MOVE.format(region.y + r0 + 1, region.x + c0 + 1) + picture)
