@@ -97,12 +97,12 @@ FPS = 20
 MINI_ROWS = 3
 PICTURE_ROWS = (3, 7)
 MOTION_FPS = 60
-SLIDE_OUT_S = 0.22
-START_CELLS = 60
+FOLD_S = 0.22
+FOLDED = 2
 MAX_SHOWN = 4
 
 ENTRANCE = {"information": (0.28, "out_cubic"), "warning": (0.45, "out_back"), "error": (0.18, "out_expo")}
-SHAKE_S, SHAKE_CELLS = 0.45, 2
+BLINK_S, BLINK_HZ = 0.45, 7.0
 
 REVEAL_S, FLASH_S = 0.35, 0.35
 
@@ -231,7 +231,7 @@ class Banner(Widget):
         self.left_at = 0.0
         self.flash_until = 0.0
         self._motion = None
-        self._place = (START_CELLS, 1.0)
+        self._rows = FOLDED
         self._bar = -1
 
     def _take(self, message: str, title: str, life: float, markup: bool) -> None:
@@ -272,26 +272,32 @@ class Banner(Widget):
         if self._bare():
             self.born -= REVEAL_S
             return
-        self.styles.offset = (START_CELLS, 0)
+        self.styles.max_height = FOLDED
         self._motion = self.set_interval(1 / MOTION_FPS, self._move)
 
+    def _full_rows(self) -> int:
+        """About how tall the banner is when open: its edge, the picture, the text, the bar."""
+        picture = self._picture_rows() if self._pictured() and self._feed() else 0
+        return FOLDED + picture + self.text.count("\n") + 2
+
     def _move(self) -> None:
-        """One step of arriving, shaking or leaving; the timer stops once the banner holds still."""
+        """One step of unfolding or folding; the timer stops once the banner holds still."""
         now = time.monotonic()
         if self.leaving:
-            x, alpha, done = leave_at(now - self.left_at, self.size.width)
+            rows, done = leave_at(now - self.left_at, self._left_rows)
         else:
-            x, alpha, done = arrive_at(self.severity, now - self.arrived)
-        if (x, alpha) != self._place:
-            self._place = (x, alpha)
-            self.styles.offset = (x, 0)
-            self.styles.opacity = alpha
+            rows, done = arrive_at(self.severity, now - self.arrived, self._full_rows())
+        if rows != self._rows:
+            self._rows = rows
+            self.styles.max_height = rows
         if done:
             if self._motion is not None:
                 self._motion.stop()
                 self._motion = None
             if self.leaving:
                 self.remove()
+            else:
+                self.styles.max_height = None
 
     def _feed(self):
         viz = getattr(self.app, "viz", None)
@@ -312,10 +318,13 @@ class Banner(Widget):
     def _dress(self, pulse: float = 0.0) -> None:
         c = self._colours()
         self._edge, self._ink = c["edge"], c["ink"]
-        beat = int(round(max(0.0, min(1.0, pulse)) * BEAT_STEPS))
+        level = int(round(max(0.0, min(1.0, pulse)) * BEAT_STEPS))
+        lit = self.severity == "error" and not self._bare() and blink_at(time.monotonic() - self.arrived)
+        beat = (level, lit)
         if beat != self._beat:
             self._beat = beat
-            self.styles.border = ("round", mix(self._edge, self._ink, 0.45 * beat / BEAT_STEPS))
+            self.styles.border = (("heavy", self._ink) if lit
+                                  else ("round", mix(self._edge, self._ink, 0.45 * level / BEAT_STEPS)))
         viz = getattr(self.app, "viz", None)
         feed_theme = getattr(getattr(viz, "palette", None), "name", "")
         tag = f"{getattr(viz, 'mode_name', '')} · {feed_theme}" if viz is not None and self._pictured() else ""
@@ -354,11 +363,12 @@ class Banner(Widget):
         self.refresh()
 
     def dismiss(self) -> None:
-        """Slide out and fade, then go."""
+        """Fold down, then go."""
         if self.leaving:
             return
         self.leaving = True
         self.left_at = time.monotonic()
+        self._left_rows = max(FOLDED, int(self.region.height)) if self.is_mounted else FOLDED
         if self._bare():
             self.remove()
             return
@@ -421,30 +431,27 @@ def reveal(body: Text, age: float) -> Text:
     return typed
 
 
-def arrive_at(severity: str, age: float) -> tuple[int, float, bool]:
-    """Where a banner is this long after it arrived: (cells right of home, opacity, settled)."""
+def arrive_at(severity: str, age: float, full: int) -> tuple[int, bool]:
+    """How many rows of a banner show this long after it arrived, and whether it is open: it unfolds upward from its bottom edge, each kind at its own pace."""
     seconds, easing = ENTRANCE.get(severity, ENTRANCE["information"])
-    if age < seconds:
-        f = max(0.0, age) / seconds
-        return int(round(START_CELLS * (1.0 - EASING[easing](f)))), min(1.0, 0.35 + f), False
-    if severity == "error" and age <= seconds + SHAKE_S:
-        return shake_at(age), 1.0, False
-    return 0, 1.0, True
+    if age >= seconds:
+        return max(FOLDED, full), not (severity == "error" and age <= seconds + BLINK_S)
+    f = min(1.0, max(0.0, EASING[easing](max(0.0, age) / seconds)))
+    return FOLDED + int(round((max(FOLDED, full) - FOLDED) * f)), False
 
 
-def leave_at(age: float, width: int) -> tuple[int, float, bool]:
-    """Where a leaving banner is: sliding right and fading out; done when gone."""
-    f = min(1.0, max(0.0, age) / SLIDE_OUT_S)
-    return int(round((width + 4) * EASING["in_cubic"](f))), 1.0 - f, f >= 1.0
+def leave_at(age: float, full: int) -> tuple[int, bool]:
+    """How many rows of a leaving banner still show: it folds down to its edge; done when folded."""
+    f = min(1.0, max(0.0, age) / FOLD_S)
+    return max(FOLDED, full - int(round((full - FOLDED) * EASING["in_cubic"](f)))), f >= 1.0
 
 
-def shake_at(age: float) -> int:
-    """How far an error banner is knocked sideways, in cells, this long after it arrived."""
+def blink_at(age: float) -> bool:
+    """Whether an error banner's edge is lit bright, this long after it arrived: it blinks once open, then holds."""
     start = ENTRANCE["error"][0]
-    if age < start or age > start + SHAKE_S:
-        return 0
-    fade = 1.0 - (age - start) / SHAKE_S
-    return int(round(SHAKE_CELLS * np.sin((age - start) * 42.0) * fade))
+    if age < start or age > start + BLINK_S:
+        return False
+    return int((age - start) * BLINK_HZ * 2) % 2 == 0
 
 
 def _body(message: str, markup: bool, ink: str) -> Text:

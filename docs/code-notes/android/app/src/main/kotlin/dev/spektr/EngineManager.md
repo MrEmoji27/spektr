@@ -303,7 +303,7 @@ black for the big line). Per mode, remembered.
 
 ## ScriptFont
 
-Fonts for the songs' own scripts, shipped in assets/fonts/script (SIL Open Font License,
+Fonts for the songs' own scripts, shipped in the app's assets, under fonts/script (SIL Open Font License,
 LICENSES-OFL.txt beside them), offered for the real-text lyrics next to the system's faces.
 Keyed "asset:<file>". Each has a sample word in its script for the picker.
 

@@ -67,11 +67,19 @@ Hovering holds the clock. A click sends the banner away.
 
 ## Motion, and why no two look alike
 
-Each kind arrives its own way (`ENTRANCE`, `arrive_at`): information glides in from
-the right (0.28 s, `out_cubic`), a warning overshoots past its place and settles back
-(0.45 s, `out_back`), an error snaps in (0.18 s, `out_expo`) and then shakes two cells
-side to side for 0.45 s (`shake_at`). It fades up as it comes. It leaves sliding right
-and fading out over 0.22 s (`leave_at`). The text types itself in over 0.35 s
+A banner never moves sideways and never fades (since 2026-11-14). It sits in its place from
+the first frame and unfolds upward from its bottom edge: two rows, then more, then all
+(`arrive_at`, `max-height`). Each kind at its own pace (`ENTRANCE`): information eases open
+(0.28 s, `out_cubic`), a warning takes longer and lands hard (0.45 s, `out_back`, clamped), an
+error snaps open (0.18 s, `out_expo`) and then its edge blinks bright for 0.45 s (`blink_at`).
+It leaves by folding down to its edge over 0.22 s (`leave_at`), then it is gone.
+
+Why: pixels. The old banner slid in from the right and faded. A slide gives cells back to the
+picture every step, and Textual paints those cells as text over the sixel image. A fade blends
+to the background colour, not to the picture under it, so over pixels it was a dark box. Unfolding
+only ever covers cells on the way in. On the way out it gives back one row at a time, and the
+widget sends the picture again at once (`note_textual_paint` clears the sixel rate limit).
+The text types itself in over 0.35 s
 (`reveal`): untyped characters are blanks, newlines kept, so the banner's height never
 jumps while it types. The edge brightens with the beat in four steps.
 
@@ -116,7 +124,7 @@ gives one banner, not ten. At most four (`MAX_SHOWN`); the oldest goes first.
 | `QUICK_S` | 3 s: no notice goes faster; a status flash still has to be read |
 | `READ_CHARS` | long text gets a second more for every this many characters past 160 |
 | `ENTRANCE` | how each kind arrives: (seconds, easing) |
-| `SHAKE_S`, `SHAKE_CELLS` | how long and how far an error shakes after it lands |
+| `BLINK_S`, `BLINK_HZ` | how long and how fast an error's edge blinks once it is open |
 | `REVEAL_S`, `FLASH_S` | how long the text takes to type itself in; how long a replaced notice flashes |
 | `BEAT_STEPS` | the edge brightens with the beat in this many steps |
 | `FAMILY` | which fallback strip each group of modes plays |

@@ -575,10 +575,10 @@ class Spektr(App):
 
     @property
     def banners_moving(self) -> bool:
-        """A banner sliding, shaking or fading: then Textual paints everything, so it blends."""
+        """A banner unfolding or folding: then Textual paints everything (text), or the picture is sent again at once (pixels)."""
         rack = getattr(self, "_banners", None)
         return rack is not None and any(
-            b._motion is not None or b.leaving or b._place[1] < 1.0 for b in rack.query(banner.Banner))
+            b._motion is not None or b.leaving for b in rack.query(banner.Banner))
 
     def banner_regions(self) -> list:
         rack = getattr(self, "_banners", None)

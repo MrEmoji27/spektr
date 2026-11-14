@@ -235,7 +235,7 @@ def test_every_notify_becomes_a_banner_and_a_newer_one_of_the_same_kind_replaces
     assert seen["direct"] is True                            # a settled banner: the direct writer goes round it
 
 
-def test_a_banner_slides_in_counts_down_and_slides_out(tmp_path):
+def test_a_banner_unfolds_counts_down_and_folds_away(tmp_path):
     seen = {}
 
     async def run() -> None:
@@ -248,16 +248,17 @@ def test_a_banner_slides_in_counts_down_and_slides_out(tmp_path):
             app.notify("hello there", timeout=1)
             await pilot.pause(0.06)
             card = next(b for b in _banners(app) if b.text == "hello there")
-            seen["arriving"] = card.region.x
+            seen["arriving"] = (card.region.x, card.region.height)
             await pilot.pause(0.6)
-            seen["arrived"] = card.region.x
+            seen["arrived"] = (card.region.x, card.region.height)
             seen["left"] = card.remaining
             await pilot.pause(3.2)
             seen["gone"] = card not in _banners(app)
             seen["up"] = app.banners_up
 
     asyncio.run(run())
-    assert seen["arriving"] > seen["arrived"]                # it came in from the right
+    assert seen["arriving"][0] == seen["arrived"][0]         # in its place from the first frame
+    assert seen["arriving"][1] < seen["arrived"][1]          # and it unfolded upward
     assert 0 < seen["left"] < banner.QUICK_S
     assert seen["gone"]
 
@@ -358,12 +359,14 @@ def test_each_kind_arrives_its_own_way():
     assert banner.ENTRANCE["warning"][1] == "out_back"            # overshoots, then settles
 
 
-def test_an_error_shakes_once_it_has_landed_and_then_holds_still():
+def test_an_error_blinks_once_it_is_open_and_then_holds_still():
     land = banner.ENTRANCE["error"][0]
-    assert banner.shake_at(0.0) == 0
-    assert any(banner.shake_at(land + i / 100) != 0 for i in range(1, 30))
-    assert banner.shake_at(land + banner.SHAKE_S + 0.01) == 0
-    assert all(abs(banner.shake_at(land + i / 100)) <= banner.SHAKE_CELLS for i in range(60))
+    assert not banner.blink_at(0.0)
+    seen = [banner.blink_at(land + i / 200) for i in range(1, int(banner.BLINK_S * 200))]
+    assert any(seen) and not all(seen)
+    assert not banner.blink_at(land + banner.BLINK_S + 0.01)
+    assert banner.arrive_at("error", land + banner.BLINK_S / 2, 9) == (9, False)   # still moving: it blinks
+    assert banner.arrive_at("error", land + banner.BLINK_S + 0.01, 9) == (9, True)
 
 
 def test_the_text_types_itself_in_without_changing_height():
@@ -381,16 +384,19 @@ def test_the_text_types_itself_in_without_changing_height():
 
 def test_each_entrance_moves_its_own_way():
     def path(kind):
-        return [banner.arrive_at(kind, i / 100)[0] for i in range(120)]
+        return [banner.arrive_at(kind, i / 100, 12)[0] for i in range(120)]
 
     info, warn, err = path("information"), path("warning"), path("error")
-    assert min(info) >= 0 and info[0] == banner.START_CELLS        # glides in from the right
-    assert min(warn) < 0                                           # overshoots past home
-    land = int(banner.ENTRANCE["error"][0] * 100)
-    assert len(set(err[land + 1: land + 40])) > 1                  # shakes after landing
-    assert info[-1] == warn[-1] == err[-1] == 0
-    assert banner.arrive_at("information", 0.0)[1] < 1.0 == banner.arrive_at("information", 5.0)[1]
-    assert banner.leave_at(0.0, 50)[:2] == (0, 1.0) and banner.leave_at(1.0, 50) == (54, 0.0, True)
+    assert info[0] == warn[0] == err[0] == banner.FOLDED            # each starts as its bottom edge
+    assert info[-1] == warn[-1] == err[-1] == 12
+    for rows in (info, warn, err):
+        assert all(b >= a for a, b in zip(rows, rows[1:])), "only ever unfolds: no cell is given back"
+        assert all(banner.FOLDED <= r <= 12 for r in rows)
+    assert len({tuple(info), tuple(warn), tuple(err)}) == 3
+    assert err.index(12) < info.index(12)                           # an error snaps open
+    assert banner.leave_at(0.0, 12) == (12, False) and banner.leave_at(1.0, 12) == (banner.FOLDED, True)
+    down = [banner.leave_at(i / 100, 12)[0] for i in range(30)]
+    assert all(b <= a for a, b in zip(down, down[1:]))
 
 
 def test_entrances_end_where_they_belong_on_screen(tmp_path):
@@ -419,7 +425,7 @@ def test_entrances_end_where_they_belong_on_screen(tmp_path):
     assert all(seen["start"][k] >= seen["end"][k] for k in seen["end"])
 
 
-def test_a_replaced_notice_flashes_and_types_again_and_a_leaving_one_fades(tmp_path):
+def test_a_replaced_notice_flashes_and_types_again_and_a_leaving_one_folds(tmp_path):
     seen = {}
 
     async def run() -> None:
@@ -436,13 +442,16 @@ def test_a_replaced_notice_flashes_and_types_again_and_a_leaving_one_fades(tmp_p
             app.notify("mode — Scope", timeout=30)
             await pilot.pause(0.05)
             seen["flash"] = card.flash_until > card.born and card.born > born
+            seen["open"] = card.region.height
             card.dismiss()
-            await pilot.pause(0.1)
-            seen["opacity"] = float(card.styles.opacity)
+            await pilot.pause(0.15)
+            seen["folding"] = card.region.height
+            seen["x"] = (card.region.x, float(card.styles.opacity))
 
     asyncio.run(run())
     assert seen["flash"]
-    assert seen["opacity"] < 1.0
+    assert seen["folding"] < seen["open"]
+    assert seen["x"] == (100 - 54 - 1, 1.0), "it never slides or fades: nothing for pixels to fight"
 
 
 # ── a mini view of the mode ────────────────────────────────────────────────

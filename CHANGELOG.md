@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Banners unfold.** A banner used to slide in from the right and fade. Now it sits in its place
+from the first frame and unfolds upward from its bottom edge; it leaves by folding back down. An
+error snaps open and its edge blinks; it no longer shakes. Made for pixels: a slide hands cells
+back to the picture on every step and a fade blends to the background, not to the picture. Nothing
+slides and nothing fades now, so text and pixels never fight over a cell.
+
 **Pixels: no more torn band under a banner.** With pixels on in Windows Terminal, a strip of the
 picture the height of a banner went blank and came back, over and over, while the banner slid in or
 out. With glow on it showed worst: the glow went out with the strip. Cause: Textual repaints a
