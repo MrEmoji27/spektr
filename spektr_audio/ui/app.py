@@ -45,6 +45,9 @@ LYRICS_POLL_SECONDS = 1.0
 
 #: How far ``[`` and ``]`` move the words against the music, in seconds.
 LYRICS_NUDGE_S = 0.5
+#: The settings rows that live on the lyrics page, in the order it shows them.
+LYRIC_ROWS = ("lyrics_lookup", "lyrics_script", "lyric_sweep", "word_pop", "lyric_reading",
+              "lyrics_delay", "lyrics_align", "lyric_line_backdrop", "lyric_line_font")
 
 CHROME_IDLE_S = 4.0
 
@@ -1450,11 +1453,13 @@ class Spektr(App):
         if state != "ready" or found is None:
             return lyrics.LyricsView(state, track)
         clock = self._lyrics_clock
-        position = clock.position
+        position = clock.position - self.settings.lyrics_delay_ms / 1000.0
         span = song.duration if song is not None and song.duration else 0.0
         words, times, pairs = self._lyric_rows(found, span)
         index, progress = lyrics.line_at(pairs, position)
         progress = lyrics.line_progress(found, pairs, index, progress)
+        if found.synced and 0 <= index < len(words):
+            progress = lyrics.snap_sweep(words[index], progress, self.settings.lyric_sweep)
         return lyrics.LyricsView(
             "ready", track,
             words[index - 1] if index > 0 else "",
@@ -1615,12 +1620,68 @@ class Spektr(App):
         ]
         return sections
 
-    def action_settings(self) -> None:
-        """The live settings panel."""
+    def action_settings(self, start: str | None = None) -> None:
+        """The live settings panel. ``start``: the row to open on (coming back from a page)."""
         self._glow_said = None
         self._glow_note_text = ""
         rows, values = self._settings_rows(self.viz, self.settings)
-        self._open_overlay(SettingsPanel(rows, values), self._save_settings)
+        main = [r for r in rows if r.key not in LYRIC_ROWS]
+        door = next((i for i, r in enumerate(rows) if r.key in LYRIC_ROWS), len(main))
+        main.insert(door, Setting(
+            "lyrics", "lyrics", [],
+            live=self._lyrics_door,
+            step=lambda delta: self.call_after_refresh(self.action_lyric_settings) if delta > 0 else None,
+            note="Everything about the words, on a page of its own: the lookup, the letters, how "
+            "the words light as they are sung, their timing against the music, the reading under "
+            "a line in another script, and the Lyric Line font. Press → to open it.",
+        ))
+        self._open_overlay(SettingsPanel(main, values, start=start), self._save_settings)
+
+    def _lyrics_door(self) -> str:
+        s = self.settings
+        if not s.lyrics_lookup:
+            return "off  → open"
+        delay = f", {s.lyrics_delay_ms:+d} ms" if s.lyrics_delay_ms else ""
+        return f"{s.lyric_sweep}{delay}  → open"
+
+    def action_lyric_settings(self) -> None:
+        """The lyrics page of the settings: esc goes back to the settings, on the row it came from."""
+        rows, values = self._settings_rows(self.viz, self.settings)
+        mine = [r for r in rows if r.key in LYRIC_ROWS]
+        mine.sort(key=lambda r: LYRIC_ROWS.index(r.key))
+
+        def back() -> None:
+            self._save_settings()
+            self.call_after_refresh(lambda: self.action_settings(start="lyrics"))
+
+        self._open_overlay(
+            SettingsPanel(mine, values, title="settings · lyrics", hint="↑↓ choose · ←→ change · esc back"),
+            back,
+        )
+
+    def _set_lyric_sweep(self, choice: str) -> None:
+        """Letter by letter, word by word, or the line at once."""
+        if choice in config.LYRIC_SWEEPS:
+            self.settings.lyric_sweep = choice
+            self._save_settings()
+
+    def _set_word_pop(self, choice: str) -> None:
+        """What the word the sweep reaches does in the Lyrics mode."""
+        if choice in config.WORD_POPS:
+            self.settings.word_pop = choice
+            self._save_settings()
+
+    def _set_lyric_reading(self, on: bool) -> None:
+        """A reading in Latin letters under each line in another script."""
+        self.settings.lyric_reading = bool(on)
+        self._save_settings()
+
+    def _step_lyrics_delay(self, delta: int) -> None:
+        """Earlier or later by one step, kept between runs."""
+        top = config.LYRICS_DELAY_MAX_MS
+        now = self.settings.lyrics_delay_ms + config.LYRICS_DELAY_STEP_MS * (1 if delta > 0 else -1)
+        self.settings.lyrics_delay_ms = max(-top, min(top, now))
+        self._save_settings()
 
     def _set_eco(self, value: str) -> str:
         """Take the eco choice and apply it at once."""
@@ -1926,6 +1987,50 @@ class Spektr(App):
                 "right. The sweep still runs the way the words are read.",
             ),
             Setting(
+                "lyric_sweep",
+                "lyric sweep",
+                config.LYRIC_SWEEPS,
+                lambda v: v,
+                self._set_lyric_sweep,
+                "How the words light as they are sung, in every lyric mode. Smooth lights them "
+                "letter by letter. Word lights each word whole the moment it is reached. Line "
+                "lights the whole line as soon as it starts. A line with no spaces (Japanese, "
+                "Chinese) stays smooth under word.",
+            ),
+            Setting(
+                "word_pop",
+                "word pop",
+                config.WORD_POPS,
+                lambda v: v,
+                self._set_word_pop,
+                "What the word the sweep reaches does in the Lyrics mode. Glow: it burns at full "
+                "light, lit a little ahead of the sweep, then cools to the rest of the sung words. "
+                "Off: the sweep alone. Either way a chorus that comes back is lit brighter each "
+                "time. (The Android app can also hop the word up; cells cannot move.)",
+            ),
+            Setting(
+                "lyric_reading",
+                "second line",
+                (False, True),
+                lambda v: "reading" if v else "off",
+                self._set_lyric_reading,
+                "In the Lyrics mode, a reading in Latin letters under each line in another script: "
+                "romaji under Japanese, Latin under Korean, Russian or Greek. Needs lyrics script "
+                "on Original letters. Kanji are read from a word list, so a rare reading can be "
+                "wrong. Chinese has no reading here and its lines go without.",
+            ),
+            Setting(
+                "lyrics_delay",
+                "lyrics timing",
+                [],
+                live=lambda: "0 ms" if not s.lyrics_delay_ms else f"{s.lyrics_delay_ms:+d} ms",
+                step=self._step_lyrics_delay,
+                note="Moves the words against the music, 50 ms a press, and remembers it. → is "
+                "later, ← is earlier. The player says where the song is, but what you hear comes "
+                "later through a Bluetooth headset, about 150 to 250 ms: go later until each line "
+                "lights as it is sung. The [ and ] keys still shift one song by half a second.",
+            ),
+            Setting(
                 "lyric_line_backdrop",
                 "lyric line backdrop",
                 config.NOW_LINE_BACKDROPS,
@@ -2052,6 +2157,9 @@ class Spektr(App):
             "lyric_line_font": s.lyric_line_font,
             "lyrics_script": s.lyrics_script,
             "lyrics_align": s.lyrics_align,
+            "lyric_sweep": s.lyric_sweep,
+            "word_pop": s.word_pop,
+            "lyric_reading": s.lyric_reading,
             "eco": s.eco,
             "barebones": s.barebones,
             "banner_style": s.banner_style,

@@ -273,7 +273,7 @@ back are timed, so the mode can show the line being sung and sweep through it.
 
 | It says | What that means |
 |---|---|
-| Lyrics lookup is off | nobody has asked for it yet. Press `c`, find **lyrics lookup**, turn it on |
+| Lyrics lookup is off | nobody has asked for it yet. Press `c`, open the **lyrics** row with →, turn **lyrics lookup** on |
 | Waiting for the song title | the system has not told us what is playing. See [Now playing](#now-playing) |
 | Looking for the lyrics... | we asked lrclib.net (and Kugou, Kuwo, NetEase, QQ Music and JioSaavn, if needed) and they have not answered yet |
 | No lyrics found for this song | none of lrclib.net, Kugou, Kuwo, NetEase, QQ Music and JioSaavn has that title and artist |

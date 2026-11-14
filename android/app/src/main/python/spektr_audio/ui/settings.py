@@ -80,8 +80,12 @@ class SettingsPanel(Widget):
         settings: Sequence[Setting],
         values: dict,
         on_done: Callable[[], None] | None = None,
+        title: str = "settings",
+        hint: str = "↑↓ choose · ←→ change · esc done",
+        start: str | None = None,
     ):
         super().__init__()
+        self._title, self._hint, self._start = title, hint, start
         self._settings = list(settings)
         self._values = dict(values)
         self._on_done = on_done
@@ -90,18 +94,19 @@ class SettingsPanel(Widget):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="panel"):
-            yield Label("settings", id="title")
+            yield Label(self._title, id="title")
             yield OptionList(id="rows")
             yield Static("", id="about")
-            yield Label("↑↓ choose · ←→ change · esc done", id="hint")
+            yield Label(self._hint, id="hint")
 
     def on_mount(self) -> None:
         rows = self.query_one("#rows", OptionList)
         rows.add_options([self._row_text(i) for i in range(len(self._settings))])
         rows.styles.max_height = len(self._settings)
-        rows.highlighted = 0 if self._settings else None
+        at = next((i for i, s in enumerate(self._settings) if s.key == self._start), 0)
+        rows.highlighted = at if self._settings else None
         rows.focus()
-        self._show(0)
+        self._show(at)
         if any(s.live is not None for s in self._settings):
             self.set_interval(1.0, self._repaint)
 

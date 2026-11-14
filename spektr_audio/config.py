@@ -55,6 +55,18 @@ LYRICS_SCRIPT_DEFAULT = "original"
 #: Where the Lyrics mode puts its lines in the column.
 LYRICS_ALIGNS = ("left", "centre", "right")
 LYRICS_ALIGN_DEFAULT = "left"
+#: How the words light as they are sung: letter by letter, a word whole as soon as it is reached,
+#: or the whole line at once. The Android app's "lyric sweep".
+LYRIC_SWEEPS = ("smooth", "word", "line")
+LYRIC_SWEEP_DEFAULT = "smooth"
+#: What the word the sweep reaches does. The app can hop it ("jump"); cells cannot move, so here
+#: it burns brighter and cools, or is left alone.
+WORD_POPS = ("glow", "off")
+WORD_POP_DEFAULT = "glow"
+#: The words run this far behind the player's clock (ms, either way), in steps: a Bluetooth
+#: headset plays 150 to 250 ms late.
+LYRICS_DELAY_STEP_MS = 50
+LYRICS_DELAY_MAX_MS = 3000
 
 NOW_LINE_BACKDROPS = ("black", "spectrum")
 NOW_LINE_BACKDROP_DEFAULT = "black"
@@ -107,6 +119,10 @@ class Settings:
     lyric_line_font: str = LYRIC_LINE_FONT_DEFAULT
     lyrics_script: str = LYRICS_SCRIPT_DEFAULT
     lyrics_align: str = LYRICS_ALIGN_DEFAULT
+    lyric_sweep: str = LYRIC_SWEEP_DEFAULT
+    word_pop: str = WORD_POP_DEFAULT
+    lyric_reading: bool = False     # a line in another script gets its reading in Latin letters under it
+    lyrics_delay_ms: int = 0
     loadout: list[str] = field(default_factory=list)
 
     def clamp(self) -> "Settings":
@@ -148,6 +164,13 @@ class Settings:
             self.lyrics_script = LYRICS_SCRIPT_DEFAULT
         if self.lyrics_align not in LYRICS_ALIGNS:
             self.lyrics_align = LYRICS_ALIGN_DEFAULT
+        if self.lyric_sweep not in LYRIC_SWEEPS:
+            self.lyric_sweep = LYRIC_SWEEP_DEFAULT
+        if self.word_pop not in WORD_POPS:
+            self.word_pop = WORD_POP_DEFAULT
+        self.lyric_reading = self.lyric_reading is True
+        delay = _clamp_number(self.lyrics_delay_ms, -LYRICS_DELAY_MAX_MS, LYRICS_DELAY_MAX_MS, 0)
+        self.lyrics_delay_ms = int(round(delay / LYRICS_DELAY_STEP_MS)) * LYRICS_DELAY_STEP_MS
         if self.lyric_line_backdrop not in NOW_LINE_BACKDROPS:
             self.lyric_line_backdrop = NOW_LINE_BACKDROP_DEFAULT
         font = self.lyric_line_font

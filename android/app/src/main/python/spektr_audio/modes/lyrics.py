@@ -322,10 +322,77 @@ def _stage_kick(ctx: Ctx, st: dict) -> float:
     return st["kick"]
 
 
-def _offsets(rows: list[list[str]]) -> np.ndarray:
-    """Top row of each line if the list started at row 0: a line, then one blank row."""
-    heights = np.array([max(1, len(r)) + 1 for r in rows], dtype=np.float64)
+def _offsets(rows: list[list[str]], reads: list[list[str]] | None = None) -> np.ndarray:
+    """Top row of each line if the list started at row 0: a line, its reading if it has one, then one blank row."""
+    heights = np.array([max(1, len(r)) + (len(reads[i]) if reads else 0) + 1 for i, r in enumerate(rows)],
+                       dtype=np.float64)
     return np.concatenate([[0.0], np.cumsum(heights)])
+
+
+#: The words not sung yet, and the ones sung: the sung ones a step under full light, so the word
+#: the sweep is on (the pop) and a chorus come back have somewhere to go.
+_UNSUNG, _SUNG = 0.40, 0.82
+#: Each time the same words come back they are lit this much brighter, up to three times.
+_CHORUS = 0.06
+#: The word the sweep reaches burns at full light and cools in this long (the app's 0.32 s pop).
+_POP_S = 0.32
+#: How far ahead of the sweep the popped word is lit.
+_POP_AHEAD = 0.35
+
+
+def _song_notes(st: dict, lines, width: int, reading: bool) -> tuple:
+    """Per line, worked out once per song: how often its words came before, and its reading wrapped to the column."""
+    key = (_words_key(lines), width, reading)
+    if st.get("notes_key") != key:
+        st["notes_key"] = key
+        st["reps"] = _repeats(lines)
+        reads = None
+        if reading:
+            ja = LT.language(lines) == "ja"
+            reads = [wrap(safe_text(said), width) if (said := _reading(t, ja)) else [] for t in lines]
+        st["reads"] = reads
+    return st["reps"], st["reads"]
+
+
+def _word_cells(text: str) -> list[tuple[int, int]]:
+    """Each word's first cell and the cell after its last. A row with no spaces: a character at a time."""
+    spans, at, start = [], 0, None
+    spaced = any(ch.isspace() for ch in text.strip())
+    for ch in text:
+        n = LT.width(ch)
+        if ch.isspace():
+            if start is not None:
+                spans.append((start, at))
+                start = None
+        elif not spaced:
+            if n:
+                spans.append((at, at + n))
+        elif start is None:
+            start = at
+        at += n
+    if start is not None:
+        spans.append((start, at))
+    return spans
+
+
+def _pop(st: dict, line: int, row: int, text: str, head: float, t: float, whole: bool) -> list:
+    """The words of this row that are popping, as (first cell, cell after, strength 1..0).
+
+    A word pops once, the moment the sweep's head reaches it, and cools over ``_POP_S``.
+    ``whole``: the line lit all at once (the "line" sweep), so every word pops together, once."""
+    pops = st.setdefault("pops", {})
+    if st.get("pop_line") != line:
+        st["pop_line"] = line
+        pops.clear()
+    for c0, c1 in _word_cells(text):
+        if (c0 < head <= c1 or whole) and (row, c0) not in pops:
+            pops[(row, c0)] = (c1, t)
+    out = []
+    for (r, c0), (c1, seen) in pops.items():
+        k = 1.0 - (t - seen) / _POP_S
+        if r == row and k > 0.0:
+            out.append((c0, c1, min(1.0, k)))
+    return out
 
 
 def _lit(distance: float, past: bool) -> float:
@@ -372,7 +439,9 @@ def lyrics(ctx: Ctx):
     native = _native(ctx)
     rows = _wrapped(st, lines, col_w, _latin(ctx), native)
     marks = st.get("native") or [False] * len(rows)
-    off = _offsets(rows)
+    reps, reads = _song_notes(st, lines, col_w, bool(getattr(ctx, "lyric_reading", False)) and not native)
+    off = _offsets(rows, reads)
+    popping = getattr(ctx, "lyric_pop", "off") == "glow"
 
     target = float(max(index, 0))
     if index < 0:
@@ -399,7 +468,8 @@ def lyrics(ctx: Ctx):
     last = h - 3 if h >= _TRACK_ROW else h - 1
     for i, block in enumerate(rows):
         y = int(round(anchor + off[i] - at))
-        height = max(1, len(block))
+        said = reads[i] if reads else []
+        height = max(1, len(block)) + len(said)
         if y + height <= first or y > last:
             continue
         d = abs(i - disp)
@@ -437,14 +507,32 @@ def lyrics(ctx: Ctx):
             if current and synced:
                 done = sum(LT.width(t) for t in block[:r])
                 n = LT.width(text)
-                sung = np.clip(progress * sum(LT.width(t) for t in block) - done - np.arange(n), 0.0, 1.0)
-                colours = np.clip((0.40 + 0.60 * sung) * gain, 0.0, 1.0)
+                head = progress * sum(LT.width(t) for t in block) - done
+                sung = np.clip(head - np.arange(n), 0.0, 1.0)
+                top = min(1.0, _SUNG + _CHORUS * min(3, reps[i]))
+                colours = _UNSUNG + (top - _UNSUNG) * sung
+                if popping:
+                    whole = progress >= 1.0 and st.get("pop_line") != i
+                    for c0, c1, k in _pop(st, i, r, text, head, float(ctx.t), whole or st.get("pop_whole") == i):
+                        word = slice(c0, min(c1, n))
+                        colours[word] = np.maximum(
+                            colours[word], np.where(sung[word] > 0.0, top + (1.0 - top) * k, _UNSUNG + _POP_AHEAD * k))
+                    if whole:
+                        st["pop_whole"] = i
+                colours = np.clip(colours * gain, 0.0, 1.0)
             elif current:
                 colours = np.full(LT.width(text), min(1.0, gain))
             else:
                 colours = np.full(LT.width(text), min(1.0, base * 0.55))
             _put(codes, cidx, row, _x(align, left, col_w, LT.width(text)), text,
                  ctx.ramp(np.asarray(colours, dtype=np.float32)))
+        # The reading, under the line: dimmer than its line, never swept.
+        for r, text in enumerate(said):
+            row = y + len(block) + r
+            if first <= row <= last:
+                level = min(1.0, (0.50 * gain) if current else base * 0.36)
+                _put(codes, cidx, row, _x(align, left, col_w, LT.width(text)), text,
+                     ctx.ramp(np.full(LT.width(text), level, dtype=np.float32)))
 
     if index < 0 and times:
         lead = times[0]

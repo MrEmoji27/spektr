@@ -136,6 +136,12 @@ def test_pick_it_with_the_keys_see_it_drawn_and_it_is_still_there_after_a_restar
                 await pilot.press("c")
                 await pilot.pause(0.2)
                 panel = app.query_one(SettingsPanel)
+                door = next(i for i, s in enumerate(panel._settings) if s.key == "lyrics")
+                while panel._on != door:
+                    await pilot.press("down" if (panel._on or 0) < door else "up")
+                await pilot.press("right")              # the lyrics page
+                await pilot.pause(0.2)
+                panel = app.query_one(SettingsPanel)
                 row = next(i for i, s in enumerate(panel._settings) if s.key == "lyric_line_font")
                 while panel._on != row:
                     await pilot.press("down" if (panel._on or 0) < row else "up")

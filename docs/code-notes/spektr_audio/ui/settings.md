@@ -70,3 +70,8 @@ waiting on user input to notice.
 *Line 158, above `value = f"‹ {_fit(value, room - 4)} ›"`:*
 
 the row you are on shows it can be changed, left and right
+
+## `SettingsPanel`: title, hint, start (2026-11-14)
+
+Three optional arguments, for a page inside the settings: the title on top, the hint at the
+foot ("esc back"), and `start`, the key of the row to open on.

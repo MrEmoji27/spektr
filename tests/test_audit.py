@@ -53,6 +53,8 @@ SELF_ANIMATING = {
     "Skyline",
     # (and Lighthouse: the lens turns on its own with no bar to follow, the sea runs, the stars twinkle)
     "Lighthouse",
+    # (and Boombox: the tape turns on a steady sound. In silence nothing moves at all; test_boombox.py holds it to that)
+    "Boombox",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
     # time since the last hit, so the grid moves while the level holds still)
     "JP LED Wall",

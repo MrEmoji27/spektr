@@ -870,3 +870,15 @@ before, 0 in 3,015 grabs after. Test: `tests/test_sixel_tear.py`.
 
 Not fixed: the few cells a sliding banner just left show Textual's old text picture until the
 next image, at most 33 ms. Small, beside the banner.
+
+## `Spektr.action_lyric_settings` (2026-11-14)
+
+The lyrics page. `_settings_rows` still builds every row; nothing was moved out of it, so the
+tests that look a row up there keep working. `action_settings` takes the rows named in
+`LYRIC_ROWS` out and puts one door row in their place: key `lyrics`, → opens the page. The page
+is the same `SettingsPanel` with another title. Esc saves and opens the settings again on the
+door (`start="lyrics"`), so it reads as going back, not as starting over.
+
+`_lyrics_words` applies the two settings that are about time: `lyrics_delay_ms` comes off the
+clock's position, and `lyric_sweep` snaps the progress (`lyrics.snap_sweep`, the function the
+Android engine uses). `_step_lyrics_delay` moves the offset 50 ms a press, to 3 s either way.

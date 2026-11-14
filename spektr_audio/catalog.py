@@ -35,6 +35,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Auroras', 'scenes', 'a light ribbon whose lower rim rides the spectrum', False, 'scenes'),
     ('Keys', 'scenes', 'a lit keyboard; struck bands scroll away as falling notes', False, 'scenes'),
     ('Band', 'scenes', 'a little band on stage playing what the onset detector hears: every kick, snare and hat lands on the kit', False, 'band'),
+    ('Boombox', 'scenes', 'ASCII art that plays: a boombox drawn in characters picked by their shape; kicks punch the cones and hop the box, the tape turns, the dials follow the music. No music, and it is a still picture', False, 'boombox'),
     ('Tunnel', 'scenes', 'flying down a pipe, ribbed by the beat', False, 'scenes'),
     ('Tunnel In', 'scenes', 'rings thrown out of the centre on the beat, rushing past you', False, 'scenes'),
     ('Crosscurrent', 'scenes', 'a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat', False, 'scenes'),

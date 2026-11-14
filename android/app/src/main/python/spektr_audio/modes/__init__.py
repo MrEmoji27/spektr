@@ -60,6 +60,10 @@ class Ctx:
     lyric_script: str = "original"
     #: Where the Lyrics mode puts its lines in the column: "left", "centre" or "right".
     lyric_align: str = "left"
+    #: What the word the sweep reaches does in the Lyrics mode: "glow" or "off".
+    lyric_pop: str = "off"
+    #: Lyrics mode: under a line in another script, its reading in Latin letters.
+    lyric_reading: bool = False
     #: Lines for the renderer to shape and draw itself, over cells the mode left empty: a list the
     #: Android bridge hands in when ``lyric_script`` is "native" (modes/lyrics.py ``_overlay``), else
     #: None, and the modes draw everything into the grid as always.
@@ -358,7 +362,7 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
-DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band"})
+DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band", "Boombox"})
 
 #: The modes that draw the words of the song, and so need the lookup.
 LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain"})

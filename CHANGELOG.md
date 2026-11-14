@@ -11,6 +11,37 @@ port version that is.
 
 ## spektr 0.7.0
 
+**New mode: Boombox, ASCII art that plays.** A boombox drawn in plain characters. Play music and
+it moves: a kick punches the cones, hops the box and sends arcs of sound out of its sides; the
+tape turns, faster when it is loud; four dials follow volume, bass, treble and balance; the
+tuner's needle sits on the loudest note; the level display shows the spectrum. Stop the music
+and it is a still picture. Nothing on it moves by the clock, only by the sound. 3 ms a frame at
+190x50. Desktop only for now.
+
+**Under it, a new way to draw: characters picked by their shape** (`render/asciiart.py`). A
+character is not a pixel: `_` is ink at the bottom, `'` at the top, `/` runs corner to corner. A
+cell is cut in six, the picture gives six numbers, and the character whose own six numbers are
+nearest wins. Two contrast passes keep edges sharp. Alex Harri's method ("ASCII characters are
+not pixels"). The shapes were measured from Cascadia Mono by `tools/build_ascii_shapes.py`. Any
+picture can go through it; Boombox is the first.
+
+**The app's lyric settings, on the terminal.** Settings (`c`) has a **lyrics** row now. Press →
+and it opens a page of its own; esc goes back. On it, new:
+
+- **lyric sweep**: smooth (letter by letter), word (each word whole as it is reached), or line.
+  Every lyric mode follows it.
+- **word pop**: in the Lyrics mode the word the sweep reaches burns at full light, lit a little
+  ahead, then cools. Off leaves the sweep alone. The app can hop the word; cells cannot move.
+- **A chorus that comes back is lit brighter** each time, up to three times. No setting.
+- **second line**: a reading in Latin letters under each line in another script. Romaji under
+  Japanese, Latin under Korean, Russian, Greek.
+- **lyrics timing**: moves the words against the music, 50 ms a press, and it is saved. For a
+  Bluetooth headset. `[` and `]` still shift one song by half a second.
+
+The old rows moved there too: lookup, script, align, Lyric Line backdrop and font. Not ported,
+because a terminal cannot do them: the hopping word, the swell on a kick, the lyric size, and
+Indian scripts in their own letters.
+
 **Starts 28 ms sooner.** The network code (http, ssl, email: 1 MB) is loaded on the first lyric
 lookup, not at start. A session with no lyrics never loads it.
 

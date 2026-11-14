@@ -63,6 +63,10 @@ night under mountains and a moon. Every new melody note sends a paper lantern up
 placed by its pitch and as bright as it was loud; the chord warms the horizon, a clear beat swells
 the water.
 
+**Boombox** is ASCII art that plays: a boombox in plain characters, each picked by its shape.
+Kicks punch the cones and hop the box, the tape turns, the dials follow the music. With no
+music it is a still picture.
+
 **Skyline** is the second such scene: a city at night from the road. Melody notes light windows
 by pitch, the beat blinks the tower lamps and shoves the traffic on, the chord warms the sky.
 

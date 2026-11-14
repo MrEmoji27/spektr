@@ -10,6 +10,7 @@ README = ROOT / "README.md"
 sys.path.insert(0, str(ROOT))
 
 NEW = {
+    "Boombox": "ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture",
     "Lighthouse": "a lighthouse over a night sea for music with no words: the beam turns once a bar and flashes on the beat, each melody note puts a ship's light on the horizon",
     "Skyline": "a city at night from the road for music with no words: each melody note lights windows, the beat blinks the tower lights and shoves the traffic on",
     "Lanterns": "a lake at night for music with no words: each melody note sends a lantern up from the shore, the chord warms the sky",

@@ -1,0 +1,191 @@
+"""What the Android app's lyrics page has, on the terminal: the sweep, the word pop, a chorus
+lit brighter, the reading under a line, a saved timing offset, and a settings page of its own."""
+from __future__ import annotations
+
+import dataclasses
+import sys
+from pathlib import Path
+
+import numpy as np
+from test_lyric_line import ctx_for, text_of
+from test_lyrics import _ready, _Song, app_for  # noqa: F401  (app_for is a fixture)
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from spektr_audio import config, lyrics  # noqa: E402
+from spektr_audio.modes import lyrics as lyric_mode  # noqa: E402
+from spektr_audio.ui import app as app_mod  # noqa: E402
+
+SONG = ["hello there", "sing along now", "and again", "sing along now", "the end"]
+
+
+def _view(progress=0.5, index=1, lines=SONG):
+    times = tuple(float(i * 4) for i in range(len(lines)))
+    return lyrics.LyricsView("ready", "Blur - Song 2", "", lines[index], "", progress, True,
+                             tuple(lines), index * 4.0 + progress * 4.0, index, times, 220.0, True, True)
+
+
+def _draw(view, state, t=1.0, **kw):
+    ctx = dataclasses.replace(ctx_for(view, w=100, h=30, state=state, level=0.0, **kw), t=t, energy=0.0)
+    return lyric_mode.lyrics(ctx)
+
+
+def _row(out, words, nth=0):
+    grid = text_of(out).split("\n")
+    r, c = [(r, line.index(words)) for r, line in enumerate(grid) if words in line][nth]
+    return np.asarray(out[1])[r, c:c + len(words)]
+
+
+# ── the sweep ─────────────────────────────────────────────────────────────────
+
+def test_the_view_lights_by_the_sweep_the_setting_names(app_for):  # noqa: F811
+    seen = {}
+    for sweep in config.LYRIC_SWEEPS:
+        app = app_for(lyrics_lookup=True, lyric_sweep=sweep)
+        _ready(app, [(0.0, "one two three four"), (8.0, "next")])
+        app._follow_song(_Song(position=3.0, duration=200.0, playing=True))
+        seen[sweep] = app.lyrics_view().progress
+    assert 0.0 < seen["smooth"] < 1.0
+    assert seen["line"] == 1.0
+    ends = [len("one") / 18, len("one two") / 18, len("one two three") / 18, 1.0]
+    assert any(abs(seen["word"] - e) < 1e-6 for e in ends), "word: stopped at the end of a word"
+    assert seen["word"] >= seen["smooth"]
+
+
+# ── the timing ────────────────────────────────────────────────────────────────
+
+def test_the_saved_offset_holds_the_words_back_and_is_kept(app_for, tmp_path):  # noqa: F811
+    app = app_for(lyrics_lookup=True)
+    app._config_dir = tmp_path
+    _ready(app, [(0.0, "one"), (4.0, "two"), (8.0, "three")])
+    app._follow_song(_Song(position=4.2, duration=200.0, playing=True))
+    assert app.lyrics_view().index == 1
+    for _ in range(6):
+        app._step_lyrics_delay(1)                # later, 300 ms
+    assert app.settings.lyrics_delay_ms == 300
+    assert app.lyrics_view().index == 0, "4.2 s less 0.3 s is still the first line"
+    assert config.load(tmp_path).lyrics_delay_ms == 300
+    for _ in range(200):
+        app._step_lyrics_delay(-1)
+    assert app.settings.lyrics_delay_ms == -config.LYRICS_DELAY_MAX_MS
+
+
+def test_junk_in_the_file_goes_back_to_the_defaults():
+    s = config.Settings(lyric_sweep="sideways", word_pop="jump", lyric_reading="yes", lyrics_delay_ms=123456).clamp()
+    assert (s.lyric_sweep, s.word_pop, s.lyric_reading) == ("smooth", "glow", False)
+    assert s.lyrics_delay_ms == config.LYRICS_DELAY_MAX_MS
+    assert config.Settings(lyrics_delay_ms=130).clamp().lyrics_delay_ms == 150, "kept on the 50 ms step"
+
+
+# ── the word pop and the chorus ───────────────────────────────────────────────
+
+def test_the_word_under_the_sweep_burns_brighter_than_the_words_sung_before_it():
+    out = _draw(_view(progress=9.5 / 14), {}, lyric_pop="glow")      # the head is inside "along"
+    row = _row(out, "sing along now")
+    sing, along, now = row[0:4], row[5:10], row[11:14]
+    assert along[:4].min() > sing.max(), "the popped word is above the sung level"
+    assert along[4] > now.max(), "and lit a little ahead of the sweep"
+    plain = _row(_draw(_view(progress=9.5 / 14), {}, lyric_pop="off"), "sing along now")
+    assert plain[5:9].max() == plain[0:4].max(), "off: the sweep alone"
+
+
+def test_a_popped_word_cools_to_the_rest_once_the_sweep_has_left_it():
+    st: dict = {}
+    _draw(_view(progress=9.5 / 14), st, t=1.0, lyric_pop="glow")
+    hot = _row(_draw(_view(progress=11.5 / 14), st, t=1.05, lyric_pop="glow"), "sing along now")
+    cold = _row(_draw(_view(progress=11.5 / 14), st, t=1.05 + 2 * lyric_mode._POP_S, lyric_pop="glow"), "sing along now")
+    assert hot[5:10].min() > cold[5:10].max()
+    assert cold[5:10].max() == cold[0:4].max()
+
+
+def test_the_line_sweep_pops_the_whole_line_once():
+    st: dict = {}
+    first = _row(_draw(_view(progress=1.0), st, t=1.0, lyric_pop="glow"), "sing along now")
+    later = _row(_draw(_view(progress=1.0), st, t=3.0, lyric_pop="glow"), "sing along now")
+    assert first[[0, 5, 11]].min() > later[[0, 5, 11]].max()
+
+
+def test_a_chorus_come_back_is_lit_brighter_than_the_first_time():
+    assert lyric_mode._repeats(SONG) == (0, 0, 0, 1, 0)
+    once = _row(_draw(_view(progress=1.0, index=1), {}), "sing along now", 0)
+    again = _row(_draw(_view(progress=1.0, index=3), {}), "sing along now", 1)
+    assert again.min() > once.max()
+
+
+# ── the second line ───────────────────────────────────────────────────────────
+
+def test_a_line_in_another_script_gets_its_reading_under_it_and_a_latin_line_does_not():
+    words = ["привет мир", "hello world", "спасибо"]
+    off = text_of(_draw(_view(index=0, lines=words), {})).split("\n")
+    on = text_of(_draw(_view(index=0, lines=words), {}, lyric_reading=True)).split("\n")
+    assert not any("privet" in row for row in off)
+    r = next(i for i, row in enumerate(on) if "привет мир" in row)
+    assert "privet mir" in on[r + 1], "the reading is the next row down"
+    h = next(i for i, row in enumerate(on) if "hello world" in row)
+    assert not on[h + 1].strip(), "a Latin line has nothing to read"
+    assert h == r + 3, "line, reading, one blank row, next line"
+    assert sum("hello world" in row for row in on) == 1
+
+
+def test_the_reading_is_dimmer_than_its_line_and_never_swept():
+    words = ["привет мир", "hello world"]
+    out = _draw(_view(progress=0.5, index=0, lines=words), {}, lyric_reading=True)
+    line, said = _row(out, "привет мир"), _row(out, "privet mir")
+    assert len(set(said.tolist())) == 1 and said[0] < line.max()
+
+
+# ── the page ──────────────────────────────────────────────────────────────────
+
+def test_every_lyric_row_is_on_the_lyrics_page_and_none_is_left_on_the_main_one(app_for):  # noqa: F811
+    from spektr_audio.ui.widget import AudioVisualizer
+
+    app = app_for(lyrics_lookup=True)
+    rows, values = app._settings_rows(AudioVisualizer(settings=app.settings), app.settings)
+    keys = [r.key for r in rows]
+    assert set(app_mod.LYRIC_ROWS) <= set(keys)
+    assert [k for k in keys if "lyric" in k and k not in app_mod.LYRIC_ROWS] == []
+    for key in ("lyric_sweep", "word_pop", "lyric_reading"):
+        row = next(r for r in rows if r.key == key)
+        assert key in values and row.about()
+    timing = next(r for r in rows if r.key == "lyrics_delay")
+    assert timing.live() == "0 ms" and "Bluetooth" in timing.about()
+
+
+def test_the_door_opens_the_page_and_esc_comes_back_to_the_door(tmp_path):
+    import asyncio
+
+    from spektr_audio.app import Spektr
+    from spektr_audio.ui.settings import SettingsPanel
+
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(), config_dir=tmp_path)
+        app.action_show_status = lambda: None
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause(0.3)
+            await pilot.press("c")
+            await pilot.pause(0.2)
+            panel = app.query_one(SettingsPanel)
+            keys = [s.key for s in panel._settings]
+            assert "lyrics" in keys and not set(app_mod.LYRIC_ROWS) & set(keys)
+            door = keys.index("lyrics")
+            while panel._on != door:
+                await pilot.press("down")
+            await pilot.press("right")
+            await pilot.pause(0.2)
+            page = app.query_one(SettingsPanel)
+            assert [s.key for s in page._settings] == list(app_mod.LYRIC_ROWS)
+            sweep = [s.key for s in page._settings].index("lyric_sweep")
+            while page._on != sweep:
+                await pilot.press("down")
+            await pilot.press("right")
+            assert app.settings.lyric_sweep == "word"
+            await pilot.press("escape")
+            await pilot.pause(0.2)
+            back = app.query_one(SettingsPanel)
+            assert back._settings[back._on].key == "lyrics", "back on the row it left from"
+            await pilot.press("escape")
+            await pilot.pause(0.1)
+            assert not app.query(SettingsPanel)
+        assert config.load(tmp_path).lyric_sweep == "word"
+
+    asyncio.run(run())

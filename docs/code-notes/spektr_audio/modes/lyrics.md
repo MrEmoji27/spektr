@@ -88,3 +88,24 @@ sung, align)` and the app shapes it (LyricOverlay.kt): low colour whole, high co
 `ctx.lyric_align` (`_align`, `_x`): left (as always), centre, right, for the lines, the dots and the
 song's name; "II paused" takes the far side. The foot note ("plain lyrics...", "timing
 estimated...") is gone: the user found it noise. The time and the bar stay.
+
+## What the app had and the terminal did not (2026-11-14)
+
+The Android app grew a lyrics page: sweep, word pop, second line, timing, a chorus that glows.
+The user asked for most of it here. What cells can do is in; what they cannot is not.
+
+- **The sweep** is not this file's business. The app snaps `progress` before the mode sees it
+  (`lyrics.snap_sweep`, setting `lyric_sweep`). So every lyric mode follows it for free.
+- **Levels.** Unsung 0.40, sung 0.82 (`_UNSUNG`, `_SUNG`). Sung used to be 1.0. It came down so
+  two things have somewhere to go: the pop and the chorus.
+- **Chorus.** `_repeats` counts how often the same words came before. Each time adds 0.06, three
+  times at most (`_CHORUS`). The fourth chorus is at full light.
+- **Word pop** (`_pop`, `ctx.lyric_pop == "glow"`). A word pops once, the moment the sweep's head
+  reaches it: its sung cells at full light, its unsung cells lit 0.35 ahead. It cools in 0.32 s
+  (`_POP_S`, the app's number). Under the line sweep the whole line pops once. A row with no
+  spaces (Japanese, Chinese) pops a character at a time (`_word_cells`). State is per line:
+  `st["pops"]`, cleared when the line changes.
+- **Second line** (`ctx.lyric_reading`). `_song_notes` wraps `_reading(line)` to the column, once
+  a song. `_offsets` counts those rows, so the list scrolls right. Drawn under the line, dim,
+  never swept. A Latin line has none. Off under the Android overlay: the app draws its own.
+- **Not here:** the hop ("jump"), the kick swell, the lyric size. Cells do not move or scale.
