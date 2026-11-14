@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import gzip
-from array import array
 import re
 import unicodedata
+from array import array
 from functools import lru_cache
 from pathlib import Path
 
@@ -167,7 +167,7 @@ def _lexicon_path(lang: str) -> Path:
 class _Book:
     """A word list packed small: the Latin words in one string, the native spellings in another, and where each starts, looked up by binary search over the sorted Latin words."""
 
-    __slots__ = ("_keys", "_kat", "_vals", "_vat", "_n")
+    __slots__ = ("_kat", "_keys", "_n", "_vals", "_vat")
 
     def __init__(self, pairs: list[tuple[str, str]]):
         pairs.sort()

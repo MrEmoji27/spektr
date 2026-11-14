@@ -1403,6 +1403,8 @@ class AudioVisualizer(Widget):
 
     def note_textual_paint(self, update=None) -> None:
         """Textual has painted: forget the cells it painted, or all of ours when it painted the lot."""
+        if self._sixel_up:
+            self._sixel_t = -1.0
         spans = getattr(update, "spans", None)
         if spans is not None and getattr(update, "chops", None) is not None:
             self._screen.forget_spans(spans)

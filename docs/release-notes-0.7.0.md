@@ -63,6 +63,13 @@ night under mountains and a moon. Every new melody note sends a paper lantern up
 placed by its pitch and as bright as it was loud; the chord warms the horizon, a clear beat swells
 the water.
 
+**Skyline** is the second such scene: a city at night from the road. Melody notes light windows
+by pitch, the beat blinks the tower lamps and shoves the traffic on, the chord warms the sky.
+
+**Lighthouse** is the third: a light on a headland over a night sea. The lens turns once a bar and
+flares at you on the downbeat. Melody notes put ships' lights on the horizon. The downbeat throws
+spray off the rocks.
+
 **JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
 and breathes with the music in between. It used to sit still for four frames in ten.
 

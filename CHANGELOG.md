@@ -11,6 +11,38 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Starts 28 ms sooner.** The network code (http, ssl, email: 1 MB) is loaded on the first lyric
+lookup, not at start. A session with no lyrics never loads it.
+
+**New mode: Lighthouse, a third scene for music with no words.** A light on a headland over a
+night sea. The lens turns once a bar: a beam swings through you on the downbeat and again half
+way, and the lamp flares each time. With no bar to follow it turns once in eight seconds. Every
+melody note puts a ship's light on the horizon, low notes far out and high notes close in, its
+light lying on the water in a trembling line. The downbeat throws spray off the rocks. Loud music
+raises the sea. The chord warms the horizon. All dots, so it goes out as pixels. 3.2 ms a frame
+at double detail.
+
+**New mode: Skyline, a second scene for music with no words.** A city at night, seen from the
+road. (0.4.0 had a Skyline: bars as buildings. This is not that one. This is a scene.) Three rows
+of buildings under a thin moon: a far row of pinprick lights, the towers in the middle, low
+houses in front, with flat, stepped, slanted, domed and spired roofs. Every melody note lights
+windows, low notes on the left of town and high notes on the right. A window keeps every dot
+while it fades; only its colour goes down. A few stay on all night. The beat blinks the lamps on
+the four tallest roofs, the downbeat hardest, and shoves the traffic along the road; loud music
+drives it faster. A plane crosses every fifty seconds. The chord warms the sky behind the roofs.
+All dots, so it goes out as pixels. 2.1 ms a frame at double detail.
+
+**Lyric Rain: the words are dots now, and they glide.** Type can only move a whole row at a time,
+so the stream stepped. The lines are now drawn in a 5x7 dot font and fall one dot at a time, a
+quarter of a row, an eighth with pixels on. Bigger letters, the same size with pixels on or off,
+and the whole frame goes out as pixels. A song in a script the dot font does not have keeps the
+old type.
+
+**Lyric Gonio Hollow: big hollow letters that read.** The words were small, came out half the size
+with pixels on, and W read as H. Now the line is set as big as the screen allows (up to three
+rows), in the new 5x7 font, with rounded hollow letters the beam runs round. The figure dims next
+to a letter so it never drowns the words, and it is drawn as one unbroken line at any detail.
+
 **Banners unfold.** A banner used to slide in from the right and fade. Now it sits in its place
 from the first frame and unfolds upward from its bottom edge; it leaves by folding back down. An
 error snaps open and its edge blinks; it no longer shakes. Made for pixels: a slide hands cells

@@ -5,7 +5,6 @@ import textwrap
 import time
 from functools import lru_cache
 
-import numpy as np
 from rich.console import Group
 from rich.errors import MarkupError
 from rich.style import Style

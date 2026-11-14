@@ -49,6 +49,10 @@ SELF_ANIMATING = {
     "JP Panel", "JP Tracker", "JP Stack", "Locket Beat", "Tetris Wide",
     # (and Lanterns: the water trembles, the stars twinkle and the lanterns climb on their own)
     "Lanterns",
+    # (and Skyline: the traffic rolls, the stars twinkle, the tower lights blink slowly with no beat)
+    "Skyline",
+    # (and Lighthouse: the lens turns on its own with no bar to follow, the sea runs, the stars twinkle)
+    "Lighthouse",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
     # time since the last hit, so the grid moves while the level holds still)
     "JP LED Wall",

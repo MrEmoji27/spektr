@@ -6,7 +6,7 @@ from functools import lru_cache
 import numpy as np
 
 from ..render import SPACE, cell_max, pack_braille
-from . import Ctx, empty, mode
+from . import Ctx, dotfont, empty, mode
 from .gonio_beat import (
     ECHO_GROW,
     ECHO_INK,
@@ -33,6 +33,11 @@ STEP = 0.55           # dots of stroke length between two path samples
 MIN_POINTS = 1200     # the beam draws at least this many points a frame
 HOLLOW_SCOPE = 1.45   # Hollow: the figure plays this much bigger than Gonio's, round the words
 HOLLOW_FIGURE = 0.55  # and at this share of the ink, so the outlines lead
+HOLLOW_WIDE = 0.9     # Hollow: the words take up to this share of the width ...
+HOLLOW_TALL = 0.62    # ... and this share of the height, at the biggest size that fits
+HOLLOW_ROWS = 3       # on at most this many rows
+HALO = 0.9            # how far the figure dims next to a letter, so the words stay readable
+FIGURE_DOTS = 50      # Hollow's figure: one beam point for every this many dots of screen
 LIT_WORDS = 0.2       # a dot lights only where the beam passes often: thin strokes, not a smear
 
 
@@ -113,48 +118,89 @@ def _shift_or(mask: np.ndarray, src: np.ndarray, dy: int, dx: int, op) -> None:
     op(mask[yd, xd], src[ys, xs], out=mask[yd, xd])
 
 
+def _rows_for(text: str, rows: int) -> list[str] | None:
+    """The line on exactly as few columns as ``rows`` rows allow, every word kept; None if it cannot be."""
+    words = text.split()
+    for per_row in range(max(len(w) for w in words), len(text) + 1):
+        got = wrap(text, per_row, rows)
+        if len(" ".join(got).split()) == len(words) and all(len(r) <= per_row for r in got):
+            return got
+    return None
+
+
 @lru_cache(maxsize=16)
 def _hollow(text: str, dc: int, dr: int, aspect: float) -> tuple | None:
-    """The line as thick letters in dot space: the points of their outline (for the beam), each point's letter, the letter count, and the inside of the letters (kept dark)."""
-    path = _path(text, dc, dr, aspect)
-    if path is None:
+    """The line as big hollow letters in dot space, at the biggest size that fits: the points of their outline (for the beam), each point's letter, the letter count, the inside of the letters (kept dark), and the ground round them (where the figure dims)."""
+    if not text.split():
         return None
-    xs, ys, owner, chars, unit = path
-    ix = np.clip(np.rint(xs).astype(np.int32), 0, dc - 1)
-    iy = np.clip(np.rint(ys).astype(np.int32), 0, dr - 1)
-    core = np.zeros((dr, dc), dtype=bool)
-    core[iy, ix] = True
+    best = None
+    for n in range(1, HOLLOW_ROWS + 1):
+        rows = _rows_for(text, n)
+        if rows is None:
+            continue
+        cols = max(len(r) for r in rows)
+        unit = min(int(dc * HOLLOW_WIDE // (cols * dotfont.ADVANCE - 1)),
+                   int(dr * HOLLOW_TALL * aspect // (len(rows) * dotfont.LEADING - 3)))
+        if unit >= 1 and (best is None or unit > best[0]):
+            best = (unit, rows)
+    if best is None:
+        return None
+    unit, rows = best
+    ux, uy = unit, max(1, int(round(unit / aspect)))
+    lit, who, chars = dotfont.raster(tuple(rows), ux, uy)
+    h, w = lit.shape
+    if h > dr or w > dc:
+        return None
+    top, left = (dr - h) // 2, (dc - w) // 2
+    solid = np.zeros((dr, dc), dtype=bool)
+    solid[top:top + h, left:left + w] = lit
     whose = np.full((dr, dc), -1, dtype=np.int32)
-    whose[iy, ix] = owner
-    rad = max(1, int(unit * 0.3))
-    solid = core.copy()
+    whose[top:top + h, left:left + w] = who
+    solid = dotfont.rounded(solid, min(ux, uy))
+    reach = max(1, unit // 3 + 1)
     grown = whose.copy()
-    for dy in range(-rad, rad + 1):
-        for dx in range(-rad, rad + 1):
-            if (dy or dx) and dy * dy + dx * dx <= rad * rad + rad:
-                _shift_or(solid, core, dy, dx, np.logical_or)
+    for dy in (-reach, 0, reach):
+        for dx in (-reach, 0, reach):
+            if dy or dx:
                 _shift_or(grown, whose, dy, dx, np.maximum)
-    inside = solid.copy()
-    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        shifted = np.ones_like(solid)
-        _shift_or(shifted, solid, dy, dx, np.logical_and)
-        inside &= shifted
+    inside = dotfont.shrink(solid, max(1, min(ux, uy) // 4)) if min(ux, uy) >= 3 else np.zeros_like(solid)
     edge = solid & ~inside
     ey, ex = np.nonzero(edge)
-    return ex.astype(np.float32), ey.astype(np.float32), grown[ey, ex], chars, inside
+    if not ex.size:
+        return None
+    halo = dotfont.grow(solid, max(2, unit))
+    return ex.astype(np.float32), ey.astype(np.float32), grown[ey, ex], chars, inside, halo
 
 
-def _beam(ctx: Ctx, n: int) -> tuple[np.ndarray, np.ndarray]:
-    """The music's Lissajous, n points of it, centred on 0, unit size: Gonio's x and y."""
+def _xy(ctx: Ctx) -> tuple[np.ndarray, np.ndarray] | None:
+    """The music's Lissajous as it came: Gonio's x and y, one point a sample; None in silence."""
     ch = ctx.stereo
     if ch is None or not np.size(ch) or ctx.silent:
-        return np.zeros(n, dtype=np.float32), np.zeros(n, dtype=np.float32)
+        return None
     if ch.ndim == 1:
         left = right = np.clip(ch, -1.0, 1.0)
     else:
         left, right = np.clip(ch[:, 0], -1.0, 1.0), np.clip(ch[:, 1], -1.0, 1.0)
-    x = ((right - left) * 0.7071).astype(np.float32)
-    y = ((right + left) * 0.7071).astype(np.float32)
+    return ((right - left) * 0.7071).astype(np.float32), ((right + left) * 0.7071).astype(np.float32)
+
+
+def _beam_drawn(ctx: Ctx, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """The Lissajous as one unbroken line of n points: the beam's path between two samples filled in, so the figure stays a line on a screen with four times the dots."""
+    xy = _xy(ctx)
+    if xy is None or xy[0].size < 2:
+        return np.zeros(n, dtype=np.float32), np.zeros(n, dtype=np.float32)
+    x, y = xy
+    at = np.linspace(0.0, x.size - 1.0, n)
+    base = np.arange(x.size)
+    return np.interp(at, base, x).astype(np.float32), np.interp(at, base, y).astype(np.float32)
+
+
+def _beam(ctx: Ctx, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """The music's Lissajous, n points of it, centred on 0, unit size: Gonio's x and y."""
+    xy = _xy(ctx)
+    if xy is None:
+        return np.zeros(n, dtype=np.float32), np.zeros(n, dtype=np.float32)
+    x, y = xy
     idx = np.arange(n) % max(1, x.size)
     return x[idx], y[idx]
 
@@ -226,6 +272,9 @@ def _draw(ctx: Ctx, hollow: bool):
         st["path"] = path
     form = float(st["form"])
     keep = st.get("path") if form > 0.01 else None
+    if hollow and keep is not None and keep[4].shape != field.shape:
+        keep = None
+    ease = form * form * (3.0 - 2.0 * form)
 
     cx, cy = (dc - 1) / 2.0, (dr - 1) / 2.0
     room = min(cx, cy * da)
@@ -238,11 +287,13 @@ def _draw(ctx: Ctx, hollow: bool):
     if hollow:
         # The figure plays big and stays a figure, around the words; it never forms them.
         big_r = r * HOLLOW_SCOPE
-        gx, gy = cx + bx * big_r, cy - by * (big_r / da)
-        gx = np.clip(np.rint(gx).astype(np.int32), 0, dc - 1)
-        gy = np.clip(np.rint(gy).astype(np.int32), 0, dr - 1)
-        np.add.at(field, (gy, gx), np.float32(ink_one * HOLLOW_FIGURE))
-        bx, by = _beam(ctx, n)
+        hx, hy = _beam_drawn(ctx, max(MIN_POINTS, (dc * dr) // FIGURE_DOTS))
+        gx = np.clip(np.rint(cx + hx * big_r).astype(np.int32), 0, dc - 1)
+        gy = np.clip(np.rint(cy - hy * (big_r / da)).astype(np.int32), 0, dr - 1)
+        drop = np.full(gx.size, ink_one * HOLLOW_FIGURE, dtype=np.float32)
+        if keep is not None:
+            drop *= np.where(keep[5][gy, gx], np.float32(1.0 - HALO * ease), np.float32(1.0))
+        np.add.at(field, (gy, gx), drop)
     fx, fy = cx + bx * r, cy - by * (r / da)
     ink = np.full(n, ink_one, dtype=np.float32)
     if keep is not None:
@@ -252,7 +303,6 @@ def _draw(ctx: Ctx, hollow: bool):
         wob = (WOBBLE + WOBBLE_LOUD * float(np.clip(ctx.energy, 0.0, 1.0))) * punch
         lx = cx + (pxs[pick] - cx) * punch + bx * wob
         ly = cy + (pys[pick] - cy) * punch - by * wob / da
-        ease = form * form * (3.0 - 2.0 * form)
         fx = fx + (lx - fx) * ease
         fy = fy + (ly - fy) * ease
         if synced and path is not None:

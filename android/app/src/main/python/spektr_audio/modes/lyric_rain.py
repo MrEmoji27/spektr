@@ -21,16 +21,24 @@ How it moves:
   ``_LEAD``): it glides instead of stepping.
 
 Untimed words (or times that say nothing) are spaced as if every line took ``_STEP_S``.
+
+Since 2026-11-14 the words are dots, not type, whenever the song is in letters the dot font has
+(``dotfont``, A-Z, digits, common marks; accents dropped). Type can only move a whole row at a
+time. Dots move one dot at a time, a quarter of a row, and with pixels on an eighth: the stream
+glides, and the whole frame goes out as pixels. Other scripts keep the type and its lead-in.
 """
 
 from __future__ import annotations
 
+import unicodedata
+
 import numpy as np
 
 from .. import lyrictext as LT
-from ..render import SPACE
-from . import Ctx, empty, mode
+from ..render import SPACE, cell_max, pack_braille
+from . import Ctx, dotfont, empty, mode
 from .gonio_beat import _kicks
+from .lyric_line import _TWINS
 from .lyrics import (
     _DOT,
     _MESSAGES,
@@ -77,6 +85,16 @@ _LEAD = 0.45
 
 #: Seconds a kick's glow takes to fade.
 _GLOW_TAU = 0.12
+
+#: Dots: a font pixel is one dot for every this many dot rows of screen (2 at 50 rows, 4 with pixels) ...
+_DOTS_PER_UNIT = 100
+#: ... but never so big that a row holds fewer letters than this; under _DOT_MIN_CHARS the type is used.
+_DOT_CHARS = 16
+_DOT_MIN_CHARS = 8
+#: A line goes as dots if at least this share of its letters is in the dot font (the rest are dropped).
+_DOT_SHARE = 0.8
+#: Dots: the share of the width the words may take.
+_DOT_WIDE = 0.9
 
 
 def _speed(h: int) -> float:
@@ -147,6 +165,100 @@ def _offset(lay: dict, clock: float) -> float:
     return float(np.interp(clock, t, p))
 
 
+def _dot_text(line: str) -> str | None:
+    """The line in the dot font's capitals, letters it lacks dropped; None when too much would go."""
+    flat = unicodedata.normalize("NFD", line.translate(_TWINS))
+    flat = "".join(c for c in flat if not unicodedata.combining(c)).upper()
+    letters = sum(1 for c in flat if not c.isspace())
+    kept = " ".join("".join(c if c in dotfont.GLYPHS else " " for c in flat).split())
+    if letters and sum(1 for c in kept if c != " ") < _DOT_SHARE * letters:
+        return None
+    return kept
+
+
+def _dot_layout(st: dict, lines, ctx: Ctx, latin: bool, view) -> dict | None:
+    """The song as dot words: each line's rows, the font pixel's size in dots, and each line's place in the stream (dot rows). None when the song is not in the dot font's letters, or the screen is too narrow."""
+    dc, dr = ctx.dot_cols, ctx.dot_rows
+    aspect = round(float(ctx.dot_aspect), 3)
+    key = (_words_key(lines), dc, dr, aspect, latin, tuple(getattr(view, "times", ()) or ()))
+    if st.get("dots_key") == key:
+        return st["dots"]
+    st["dots_key"], st["dots"] = key, None
+    texts = [_dot_text(safe_text(str(line), latin)) for line in lines]
+    if any(t is None for t in texts) or not any(texts):
+        return None
+    wide = int(dc * _DOT_WIDE)
+    ux = max(1, min(dr // _DOTS_PER_UNIT, wide // (dotfont.ADVANCE * _DOT_CHARS)))
+    per_row = wide // (dotfont.ADVANCE * ux)
+    if per_row < _DOT_MIN_CHARS:
+        return None
+    uy = max(1, int(round(ux / aspect)))
+    rows = [tuple(wrap(t, per_row, _ROWS)) if t else () for t in texts]
+    tall = [dotfont.size(r, ux, uy)[1] if r else dotfont.H * uy for r in rows]
+    times, real = _times(view, len(lines))
+    v = _speed(ctx.h) * 4.0
+    gap = dotfont.LEADING * uy
+    place = np.zeros(len(lines), dtype=np.float64)
+    for i in range(1, len(lines)):
+        place[i] = place[i - 1] + max(tall[i - 1] + gap, (times[i] - times[i - 1]) * v)
+    st["dots"] = {"key": key, "rows": rows, "tall": tall, "ux": ux, "uy": uy, "times": times,
+                  "real": real, "place": place, "speed": v}
+    return st["dots"]
+
+
+def _rain_dots(ctx: Ctx, lay: dict, clock: float, current: int, progress: float, synced: bool,
+               gain: float):
+    """The stream as dot words: every line that is on screen, where the clock puts it, to the dot."""
+    dc, dr = ctx.dot_cols, ctx.dot_rows
+    ux, uy = lay["ux"], lay["uy"]
+    level = np.zeros((dr, dc), dtype=np.float32)
+    now = int(round(dr * _NOW))
+    tops = now + (_offset(lay, clock) - lay["place"])
+    seen = np.nonzero((tops > -np.array(lay["tall"]) - 1) & (tops < dr + 1))[0]
+    for i in seen:
+        rows, tall = lay["rows"][i], lay["tall"][i]
+        y0 = int(round(float(tops[i])))
+        dist = abs(y0 + tall / 2.0 - now) / max(1.0, dr * 0.5)
+        past = y0 > now + tall
+        edge = float(np.clip(min(y0 + tall, dr - y0) / (3.0 * dotfont.H * uy), 0.15, 1.0))
+        is_now = i == current
+        if not rows:
+            if is_now:
+                fill = float(min(1.0, max(0.0, progress)))
+                side = 2 * ux
+                x0 = (dc - 5 * side) // 2
+                for j in range(3):
+                    lit_v = (0.30 + 0.70 * float(fill * 3.0 > j + 0.5)) * gain
+                    ys = slice(max(0, y0), max(0, min(dr, y0 + 2 * uy)))
+                    level[ys, x0 + 2 * j * side:x0 + (2 * j + 1) * side] = min(1.0, lit_v)
+            continue
+        mask, who, chars = dotfont.raster(rows, ux, uy)
+        bh, bw = mask.shape
+        x0 = (dc - bw) // 2
+        ya, yb = max(0, y0), min(dr, y0 + bh)
+        xa, xb = max(0, x0), min(dc, x0 + bw)
+        if ya >= yb or xa >= xb:
+            continue
+        part = mask[ya - y0:yb - y0, xa - x0:xb - x0]
+        if is_now and synced:
+            sung = np.clip(progress * chars - np.arange(chars + 1, dtype=np.float64), 0.0, 1.0)
+            per = np.clip((0.40 + 0.60 * sung) * gain * edge, 0.0, 1.0).astype(np.float32)
+            value = per[np.maximum(who[ya - y0:yb - y0, xa - x0:xb - x0], 0)]
+        elif is_now:
+            value = np.float32(min(1.0, gain * edge))
+        else:
+            value = np.float32(min(1.0, max(0.12, 1.0 - dist) * 0.55 * (0.8 if past else 1.0) * gain * edge))
+        np.maximum(level[ya:yb, xa:xb], np.where(part, value, np.float32(0.0)), out=level[ya:yb, xa:xb])
+
+    codes, cidx = empty(ctx.w, ctx.h)
+    packed = pack_braille(level > 0.0)
+    tint = np.asarray(ctx.ramp(cell_max(level)), dtype=np.int32)
+    hh, ww = min(ctx.h, packed.shape[0]), min(ctx.w, packed.shape[1])
+    codes[:hh, :ww] = packed[:hh, :ww]
+    cidx[:hh, :ww] = tint[:hh, :ww]
+    return codes, cidx
+
+
 @mode("Lyric Rain", group="lyric", after="Lyric Gonio Hollow",
       blurb="the song's lines falling down the screen in one steady stream, each crossing the middle "
             "as it is sung")
@@ -189,7 +301,8 @@ def lyric_rain(ctx: Ctx):
         return _say(ctx, message, getattr(view, "track", None))
 
     latin = _latin(ctx)
-    lay = _layout(st, lines, w, h, latin, view)
+    dots = _dot_layout(st, lines, ctx, latin, view)
+    lay = dots if dots is not None else _layout(st, lines, w, h, latin, view)
     target = _song_time(view, lay["times"], lay["real"], index, progress)
     clock = st["clock"]
     if clock is None or not np.isfinite(clock) or abs(target - clock) > _JUMP_S:
@@ -201,6 +314,9 @@ def lyric_rain(ctx: Ctx):
         after = (e + 1.0 / _PULL) * float(np.exp(-_PULL * dt)) - 1.0 / _PULL
         clock += float(np.clip(e - after, dt * (1.0 - _NUDGE), dt * (1.0 + _NUDGE)))
     st["clock"] = clock
+    if dots is not None:
+        return _rain_dots(ctx, dots, clock, index if 0 <= index < len(lines) else -1,
+                          float(np.clip(progress, 0.0, 1.0)), synced, gain)
 
     now = int(round(h * _NOW))
     offset = _offset(lay, clock)

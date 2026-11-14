@@ -8,6 +8,10 @@ The words of the song, and the clock they are sung on. Pure Python on
 purpose: no Textual, no numpy, the standard library's `urllib` and nothing
 else, so it can be read, tested and reasoned about on its own.
 
+`urllib.request` is loaded on the first lookup, through the module's own `urlopen` and
+`Request`. It drags in http, ssl and email: 28 ms and 1 MB that a session with no lyrics
+never pays. The tests patch `lyrics.urlopen`, so the names stay.
+
 The mode (`modes/lyrics.py`) never imports this. The app hands it one frozen
 `LyricsView` through `Ctx.lyric`, and the mode reads that with `getattr`
 defaults, so a frame drawn by the warmer or by a test with no app behind it

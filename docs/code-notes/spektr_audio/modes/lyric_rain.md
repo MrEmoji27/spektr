@@ -38,3 +38,24 @@ before it, and only there the stream runs faster (`_layout`, `_offset`: linear b
   checks hold without the old glyph rain.
 
 Cost: about 0.45 ms a frame at 190x50.
+
+## The words as dots (2026-11-14)
+
+Type moves a row or it does not move. The old stream stepped, with a faint lead-in row to hide
+it. Dots move one dot: a quarter of a row, an eighth with pixels on.
+
+- `_dot_text`: the line in the dot font's capitals. Accents are dropped, curly quotes
+  straightened, a letter the font lacks becomes a space. If more than a fifth of a line's
+  letters would go, the answer is None and the whole song stays type (`_dot_layout` returns
+  None; the old code below it runs unchanged). So does a screen under 8 letters wide.
+- `_dot_layout`: a font pixel is `dr // 100` dots (2 at 50 rows, 4 at double detail: the same
+  size on screen), less if a row would hold under 16 letters. Lines wrap to two rows. A
+  line's place is in dot rows: its sung time times the speed, never closer to the line before
+  than that line's height plus one row of leading.
+- `_rain_dots`: every line on screen is stamped into a float field at its place, rounded to a
+  dot. The line being sung is lit letter by letter (`who` from `dotfont.raster` names each
+  dot's letter). The rest dim with distance and at the edges, as before. Then
+  `pack_braille`, and the colour from `cell_max`.
+
+The clock, the times and the kick's glow are the old ones. Nothing but dots comes out, so the
+widget sends it as pixels.

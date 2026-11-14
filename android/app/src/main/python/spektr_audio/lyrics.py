@@ -13,12 +13,25 @@ import unicodedata
 from dataclasses import dataclass, field
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
 from . import __version__, lyrictext, romanise
 
 LRCLIB_API = "https://lrclib.net/api/get"
 LRCLIB_SEARCH = "https://lrclib.net/api/search"
+
+
+def urlopen(*args, **kwargs):
+    """``urllib.request.urlopen``, loaded on the first lookup: it pulls in http, ssl and email (28 ms, 1 MB), and a song with no words never needs it."""
+    from urllib.request import urlopen as real
+
+    return real(*args, **kwargs)
+
+
+def Request(*args, **kwargs):  # noqa: N802  (the name the callers and the tests know)
+    from urllib.request import Request as real
+
+    return real(*args, **kwargs)
+
 
 KUGOU_SEARCH = "https://krcs.kugou.com/search"
 KUGOU_DOWNLOAD = "https://lyrics.kugou.com/download"

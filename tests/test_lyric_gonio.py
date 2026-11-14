@@ -137,7 +137,7 @@ def test_hollow_is_its_own_lyric_mode_next_to_lyric_gonio():
 def test_hollow_letters_are_dark_inside_and_traced_round():
     _st, (codes, _c) = _run_hollow(view(LINES, 0, 0.5))
     shape = LG._hollow(LG.bigify(LINES[0]), W * 2, H * 4, 1.0)
-    ex, ey, _o, _n, inside = shape
+    ex, ey, _o, _n, inside, _halo = shape
     assert inside.any() and ex.size > 100
     # Braille dots back to a dot grid, then: the insides hold almost nothing, the outlines plenty.
     dots = np.zeros((H * 4, W * 2), dtype=bool)
@@ -154,3 +154,35 @@ def test_hollow_letters_are_dark_inside_and_traced_round():
 def test_hollow_lets_the_figure_play_with_no_line():
     _st, (codes, _c) = _run_hollow(view(LINES, -1, 0.0))
     assert ((codes >= 0x2801) & (codes <= 0x28FF)).sum() > 30
+
+
+def test_hollow_words_are_as_big_as_the_screen_allows_and_the_same_at_double_detail():
+    """Pixels draw the mode on twice the dots each way: the words must not come out half the size."""
+    text = LG.bigify("under paper skies")
+
+    def span(dc, dr):
+        ex, ey = LG._hollow(text, dc, dr, 1.0)[:2]
+        return (ex.max() - ex.min() + 1) / dc, (ey.max() - ey.min() + 1) / dr
+
+    single, double = span(W * 2, H * 4), span(W * 4, H * 8)
+    assert single[0] > 0.6 or single[1] > 0.4, "the words fill the screen"
+    assert abs(single[0] - double[0]) < 0.06 and abs(single[1] - double[1]) < 0.06
+
+
+def test_hollow_keeps_every_word_and_the_figure_dims_next_to_the_letters():
+    for line in ("go", "under paper skies tonight we run", "a b c d e f g h i j k l m n o p"):
+        text = LG.bigify(line)
+        got = LG._hollow(text, W * 2, H * 4, 1.0)
+        assert got is not None, line
+        assert got[3] >= len(text.replace(" ", "")), "every letter has its own number for the sweep"
+    _ex, _ey, _o, _n, inside, halo = LG._hollow(LG.bigify(LINES[0]), W * 2, H * 4, 1.0)
+    assert halo[inside].all() and halo.sum() > inside.sum() * 2 and not halo.all()
+
+
+def test_the_figure_is_one_line_however_many_points_are_asked_for():
+    ctx = _ctx(view(LINES, -1, 0.0), {})
+    x, y = LG._beam_drawn(ctx, 6000)
+    assert x.size == y.size == 6000
+    assert np.abs(np.diff(x)).max() < 0.05 and np.abs(np.diff(y)).max() < 0.05, "no jumps between samples"
+    quiet = _ctx(view(LINES, -1, 0.0), {}, quiet=True)
+    assert not LG._beam_drawn(quiet, 100)[0].any()

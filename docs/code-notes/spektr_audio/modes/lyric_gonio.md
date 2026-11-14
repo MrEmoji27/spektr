@@ -147,3 +147,31 @@ A kick, or a change of section, sends out a ghost of what is drawn now, swelling
 Gonio's own threshold for the free figure; a higher one as the words form, so a stroke is
 the line the beam keeps to and not every dot its wobble ever touched.
 
+## Hollow, reworked (2026-11-14)
+
+What was wrong, seen in renders at 190x50 and at double detail (pixels):
+
+- The letters came from the 3x5 font's strokes, thickened by a dot. Size was fixed in dots
+  (5 at most). With pixels on the screen has twice the dots each way, so the words were half
+  the size. A long line was two cells tall.
+- 3x5 has no room for W or N. W read as H.
+- The figure ran straight through the words.
+- The figure is `MIN_POINTS` beam points whatever the size. On four times the dots it was a
+  dust of points, not a line.
+
+What it does now:
+
+- `_hollow` sets the line in the 5x7 dot font (`dotfont.py`) on 1, 2 or 3 rows, and keeps the
+  layout that gives the biggest font pixel (`unit`) inside 90% of the width and 62% of the
+  height. `_rows_for` finds the narrowest wrap that keeps every word. Same share of the screen
+  at any detail: the test compares 240x136 dots with 480x272.
+- The letters are solid blocks with the corners rounded (`dotfont.rounded`: a box blur and a
+  threshold of 0.4, low enough that a diagonal's corner joints survive). `inside` is the solid
+  shrunk by a quarter of a font pixel; the outline is what is left. Under 3 dots a font pixel
+  there is no inside: the letters are plain.
+- `halo` is the solid grown by one font pixel. Figure ink that lands there is cut by `HALO`
+  (0.9) times the form. The words win.
+- `_beam_drawn` fills in the beam's path between samples (linear), one point for every
+  `FIGURE_DOTS` (50) dots of screen. A line at any detail.
+
+Cost: 0.7 ms at 190x50, 2.4 ms at 380x100. Lyric Gonio itself is not changed.

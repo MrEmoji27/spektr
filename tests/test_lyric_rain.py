@@ -67,23 +67,23 @@ def test_falls_while_playing():
         ys = np.nonzero(codes == ord(ch))[0]
         return int(ys.min()) if ys.size else None
 
-    lines = ("aaaa", "bbbb", "cccc", "dddd", "eeee")
+    lines = ("αααα", "ββββ", "γγγγ", "δδδδ", "εεεε")
     st2: dict = {}
-    before = top_of(frame(view(lines=lines), st2, dt=0.0, w=80, h=40)[0], "d")
+    before = top_of(frame(view(lines=lines), st2, dt=0.0, w=80, h=40)[0], "δ")
     for k in range(60):
         frame(view(lines=lines), st2, dt=1 / 60, w=80, h=40)
-    after = top_of(frame(view(lines=lines), st2, dt=0.0, w=80, h=40)[0], "d")
+    after = top_of(frame(view(lines=lines), st2, dt=0.0, w=80, h=40)[0], "δ")
     assert before is not None and after is not None and after > before, (before, after)
 
 
 def test_the_line_being_sung_crosses_the_middle():
-    lines = ("aaaa", "bbbb", "cccc", "dddd", "eeee")
+    lines = ("αααα", "ββββ", "γγγγ", "δδδδ", "εεεε")
     codes, _ = frame(view(lines=lines, index=2, progress=0.0), {}, dt=0.0, w=80, h=40)
-    ys = np.nonzero(codes == ord("c"))[0]
+    ys = np.nonzero(codes == ord("γ"))[0]
     now = round(40 * lyric_rain._NOW)
     assert ys.size and abs(int(ys.max()) - now) <= 1
     # Later lines wait above it, earlier ones have fallen below.
-    assert np.nonzero(codes == ord("d"))[0].max() < now < np.nonzero(codes == ord("b"))[0].min()
+    assert np.nonzero(codes == ord("δ"))[0].max() < now < np.nonzero(codes == ord("β"))[0].min()
 
 
 def test_frozen_when_paused():
@@ -113,7 +113,7 @@ def test_frame_rate_independent_over_the_same_seconds():
 
 def test_current_line_is_brighter_than_the_rest():
     # disjoint letter sets per line so a cell names its line unambiguously
-    lines = ("aaabbb", "cccddd", "eeefff")
+    lines = ("αααβββ", "γγγδδδ", "εεεζζζ")
     state: dict = {}
     out = frame(view(lines=lines, index=1, progress=0.8, synced=True), state, w=80, h=30, dt=0.0)
     codes, cidx = out
@@ -123,8 +123,8 @@ def test_current_line_is_brighter_than_the_rest():
         assert mask.any(), f"letter {ch!r} never drawn"
         return float(cidx[mask].mean())
 
-    current = mean_of("c")
-    for ch in "ae":
+    current = mean_of("γ")
+    for ch in "αε":
         mask = codes == ord(ch)
         if mask.any():
             assert current > float(cidx[mask].mean()), (ch, current, float(cidx[mask].mean()))
@@ -183,3 +183,98 @@ def test_wide_characters_are_drawn_and_never_break_the_row():
     codes, cidx = out
     for y, x in zip(*np.nonzero(codes == ord(LT.ZWSP))):
         assert LT.is_wide(chr(codes[y, x - 1])) and cidx[y, x] == cidx[y, x - 1]
+
+
+# ── the words as dots (2026-11-14) ─────────────────────────────────────────
+
+def _rain(st: dict) -> dict:
+    """The mode's own state out of the state dict (kept under its name and the screen size)."""
+    return next(v for k, v in st.items() if k[0] == "lyric_rain")
+
+
+def _bands(codes) -> list[tuple[int, int]]:
+    """(first row, last row) of each run of rows with dots in them: one per line on screen."""
+    lit = ((codes > 0x2800) & (codes <= 0x28FF)).any(axis=1)
+    out, start = [], None
+    for y, on in enumerate(list(lit) + [False]):
+        if on and start is None:
+            start = y
+        if not on and start is not None:
+            out.append((start, y - 1))
+            start = None
+    return out
+
+
+def test_a_song_in_the_dot_fonts_letters_is_all_dots_so_it_can_go_as_pixels():
+    codes, _ = frame(view(), {}, w=120, h=40, dt=0.0)
+    dots = (codes > 0x2800) & (codes <= 0x28FF)
+    assert dots.sum() > 40
+    assert (dots | (codes == SPACE) | (codes == 0x2800)).all(), "nothing but dots: pixels can draw it"
+
+
+def test_dot_words_fall_a_dot_at_a_time_not_a_row_at_a_time():
+    """Type moved a whole row or not at all. Dots take steps smaller than a row."""
+    st: dict = {}
+    frame(view(), st, w=120, h=40, dt=0.0)
+    tops = set()
+    for _ in range(40):
+        frame(view(), st, w=120, h=40, dt=1 / 120)
+        lay = _rain(st)["dots"]
+        tops.add(int(round(lyric_rain._offset(lay, _rain(st)["clock"]))))
+    steps = np.diff(sorted(tops))
+    assert len(tops) > 3 and steps.max() <= 2, "a third of a second moves it by single dots"
+
+
+def test_the_dot_line_being_sung_starts_at_the_middle_with_later_lines_above():
+    lines = ("first line here", "second line here", "third line here", "fourth line here", "fifth one")
+    codes, cidx = frame(view(lines=lines, index=2, progress=0.0, synced=False), {}, w=120, h=40, dt=0.0)
+    now = round(40 * lyric_rain._NOW)
+    bands = _bands(codes)
+    mine = [b for b in bands if b[0] <= now + 1 and b[1] >= now - 1]
+    assert len(mine) == 1, bands
+    assert any(b[1] < mine[0][0] for b in bands) and any(b[0] > mine[0][1] for b in bands)
+    rows = slice(mine[0][0], mine[0][1] + 1)
+    lit = (codes > 0x2800) & (codes <= 0x28FF)
+    here = cidx[rows][lit[rows]].mean()
+    other = np.ones(40, dtype=bool)
+    other[rows] = False
+    assert here > cidx[other][lit[other]].mean(), "the line being sung is the bright one"
+
+
+def test_the_dot_sweep_lights_the_sung_letters_left_to_right():
+    lines = ("filler one", "filler two", "walking on the road", "filler three", "filler four")
+    _, early = frame(view(lines=lines, index=2, progress=0.5), {}, w=120, h=40, dt=0.0)
+    codes, _ = frame(view(lines=lines, index=2, progress=0.5), {}, w=120, h=40, dt=0.0)
+    all_lit = (codes > 0x2800) & (codes <= 0x28FF)
+    band = max(_bands(codes), key=lambda b: early[b[0]:b[1] + 1][all_lit[b[0]:b[1] + 1]].max())
+    rows = slice(band[0], band[1] + 1)
+    lit = all_lit[rows]
+    xs = np.nonzero(lit.any(axis=0))[0]
+    mid = (xs.min() + xs.max()) // 2
+    left = early[rows][:, :mid][lit[:, :mid]].mean()
+    right = early[rows][:, mid + 1:][lit[:, mid + 1:]].mean()
+    assert left > right
+
+
+def test_dot_words_are_the_same_size_on_screen_at_double_detail():
+    """Pixels draw on twice the dots each way; the words keep their size."""
+    def tall(w, h):
+        st: dict = {}
+        frame(view(), st, w=w, h=h, dt=0.0)
+        lay = _rain(st)["dots"]
+        return lay["ux"], max(lay["tall"]) / (h * 4)
+
+    (u1, t1), (u2, t2) = tall(190, 50), tall(380, 100)
+    assert u2 == 2 * u1 and abs(t1 - t2) < 0.01
+
+
+def test_letters_the_dot_font_lacks_send_the_song_back_to_type():
+    assert lyric_rain._dot_text("Café — it's 9:30!") == "CAFE - IT'S 9:30!"
+    assert lyric_rain._dot_text("rock & roll") == "ROCK ROLL"
+    assert lyric_rain._dot_text("こんにちは") is None and lyric_rain._dot_text("") == ""
+    st: dict = {}
+    frame(view(lines=("one", "δύο", "three")), st, w=120, h=40, dt=0.0)
+    assert _rain(st)["dots"] is None
+    st = {}
+    frame(view(), st, w=20, h=8, dt=0.0)
+    assert _rain(st)["dots"] is None, "too narrow for dot words: type"
