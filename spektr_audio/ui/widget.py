@@ -1199,7 +1199,6 @@ class AudioVisualizer(Widget):
             and not getattr(driver, "is_inline", False)
             and getattr(app, "_overlay", None) is None
             and not getattr(app, "_notifications", None)
-            and (not getattr(app, "banners_moving", False) or self._sixel_up)
             and not getattr(app, "splash_up", False)
             and not self.palette.transparent
         )
@@ -1236,6 +1235,7 @@ class AudioVisualizer(Widget):
         skip = self._skip(region)
         if bidx is None and pixels:
             if self._paint_sixel(region, codes, cidx, scale, skip):
+                self._shown = (region, codes, cidx, None, None, scale, True)
                 self._note_build(started)
                 if scale == 2:
                     self._judge_double((time.perf_counter() - started) * 1000.0)
@@ -1250,6 +1250,7 @@ class AudioVisualizer(Widget):
             self._screen.forget()
             self._sixel_up = False
         frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
+        self._shown = (region, codes, cidx, bidx, clear, 1, False)
         self._note_build(started)
         self._painted_nothing = not frame
         if not frame:
@@ -1302,8 +1303,8 @@ class AudioVisualizer(Widget):
         self._sixel_wiped = key
         return True
 
-    def _paint_sixel(self, region, codes, cidx, scale: int = 1, skip=None) -> bool:
-        """The frame as sixel (render/sixel.py), if it is made of dots; False to use text."""
+    def _paint_sixel(self, region, codes, cidx, scale: int = 1, skip=None, rows=None) -> bool:
+        """The frame as sixel (render/sixel.py), if it is made of dots; False to use text. With ``rows`` (first, past the last) only those rows are sent, bare, to ride inside Textual's own write (``ride_along``)."""
         if not sixel.is_dots(codes):
             return False
         now = time.monotonic()
@@ -1314,6 +1315,8 @@ class AudioVisualizer(Widget):
             busy[-1] = True
         if busy.all():
             return False
+        riding = rows is not None
+        top, end = rows if riding else (0, h)
         key = (self.palette.name, tuple(self.palette.hexes[:2]))
         if getattr(self, "_sixel_regs_key", None) != key:
             bg = getattr(getattr(self.palette, "theme", None), "bg", None) or "#000000"
@@ -1324,7 +1327,7 @@ class AudioVisualizer(Widget):
         parts = [self._sixel_bg]
         wipe = self._sixel_wipe(region)
         cell_px = self.app.termcaps.cell_px
-        if skip is None:
+        if skip is None and not riding:
             r1 = h - 1 if bottom else h
             if r1 <= 0:
                 return False
@@ -1337,10 +1340,10 @@ class AudioVisualizer(Widget):
                              + f"\x1b[{w}X")
             parts.append(direct.MOVE.format(region.y + 1, region.x + 1) + picture)
         else:
-            r0 = 0
-            while r0 < h:
+            r0 = top
+            while r0 < end:
                 r1 = r0 + 1
-                while r1 < h and (busy[r1] == busy[r0]).all():
+                while r1 < end and (busy[r1] == busy[r0]).all():
                     r1 += 1
                 free = ~busy[r0]
                 edges = np.flatnonzero(np.diff(np.concatenate(([0], free.astype(np.int8), [0]))))
@@ -1358,7 +1361,7 @@ class AudioVisualizer(Widget):
         data = "".join(parts)
         self._screen.forget()
         tail = ""
-        if bottom:
+        if bottom and end == h:
             last, last_i = codes[-scale:], cidx[-scale:]
             if scale == 2:
                 last, last_i = sixel.halve(last, last_i)
@@ -1370,6 +1373,9 @@ class AudioVisualizer(Widget):
             tail = self._screen.frame(text, text_i, None, self.palette, None, under)
         app = self.app
         payload = data + tail
+        if riding:
+            app._driver.write(payload)
+            return True
         if getattr(app, "_sync_available", False):
             payload = "\x1b[?2026h" + payload + "\x1b[?2026l"
         app._driver.write(payload)
@@ -1414,6 +1420,36 @@ class AudioVisualizer(Widget):
             self._screen.forget_spans(spans)
         else:
             self._screen.forget()
+
+    def ride_along(self, update=None) -> None:
+        """Textual is about to close its write: put our cells back inside it, so the terminal never shows Textual's paint over the picture without ours on top."""
+        sent = self._sixel_t
+        self.note_textual_paint(update)
+        shown = getattr(self, "_shown", None)
+        if shown is None or not self._painting_directly() or self._under_splash():
+            return
+        region, codes, cidx, bidx, clear, scale, pixels = shown
+        if self._direct_region() != region or pixels != self._sixel_up:
+            return
+        h = region.height
+        spans = getattr(update, "spans", None)
+        if spans is not None and getattr(update, "chops", None) is not None:
+            ys = [y - region.y for y, x1, x2 in spans
+                  if 0 <= y - region.y < h and x2 >= region.x and x1 < region.x + region.width]
+            if not ys:
+                self._sixel_t = sent
+                return
+            rows = (min(ys), max(ys) + 1)
+        else:
+            rows = (0, h)
+        skip = self._skip(region)
+        if pixels:
+            if self._paint_sixel(region, codes, cidx, scale, skip, rows):
+                self._sixel_t = sent
+            return
+        frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
+        if frame:
+            self.app._driver.write(frame)
 
     def _refresh_unless_direct(self) -> None:
         """Ask Textual to repaint, unless the direct writer already owns the screen."""

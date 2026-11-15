@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Pixels: Textual's repaint and the picture are one frame now.** When a banner, a toast or a
+panel made the screen repaint, the picture showed for an instant as text before the pixels came
+back. The picture now goes back inside the same frame the repaint is in. Measured on Windows
+Terminal: 12 broken frames in 390 before, none in 400 after. First step of a rework of how the
+picture reaches the terminal.
+
 **Android: a note the first time lyrics are allowed.** When notification access is first on, a
 small pop-up says what spektr reads (the playing song's title, artist and position, nothing else),
 what it sends to find the words (title, artist and length, to the lyric sites it names), and

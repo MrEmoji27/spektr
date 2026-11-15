@@ -1067,3 +1067,67 @@ not changed. Each frame is also about 700 bytes shorter at 190x50.
 Honest note: on a steady picture the probe saw no blank from this before the change either
 (0 in 2,000 grabs). It closes a hole seen in the terminal's source, not one caught on screen. The
 band that was caught on screen is the banner one: see `_render_spans_only` in app.md.
+
+## One write: `ride_along` (2026-11-15, drawing core stage 1)
+
+Seven reports of tearing, six fixes, each a new rule about who may write when. The user: upgrade
+the core, stop patching. The cause under all of them: two writers, two writes. Textual paints over
+picture cells in its write. We put the picture back in ours, a tick later. Between the two the
+terminal shows Textual's copy: text at single detail where pixels were.
+
+Now there is one write. Textual's frame is `begin marker, its bytes, end marker`. `Spektr._end_update`
+runs just before the end marker and calls `ride_along`. That puts the picture's cells back, bare
+(no markers of our own: an inner end marker would close Textual's frame early). The writer queue
+already holds begin to end as one entry (`_coalesce_sync_frames`). So the terminal gets Textual's
+paint and our repair as one frame, and never shows the first without the second.
+
+What goes back comes from `_shown`: the arrays of the last frame we put up. The mode is not run
+again, so its clock does not move.
+
+- Text: Textual's spans were forgotten (`forget_spans`), so `Screen.frame` emits just those cells.
+- Pixels: `_paint_sixel(..., rows=)` encodes one image of the rows Textual touched, first row to
+  last. A full repaint sends all rows. The pixel clock (`_sixel_t`) is left alone: a repair is not
+  a frame.
+- A paint that touched no picture cell (the header, the footer) sends nothing.
+- No ride when the region moved, when Textual owns the screen (panel, splash), or before the
+  first frame. Then the next tick draws, as before.
+
+Proof, live (`tools/tear_probe.py --both`, Windows Terminal 190x50, sixel, the user's settings,
+glow off): a full Textual repaint four times a second over a solid lit picture. Grabs where the
+picture showed as text: 12 of 390 before, 0 of 400 after, two runs each. Tests:
+`tests/test_ride_along.py`.
+
+Not covered by that number: the cells next to a moving banner (the probe's strip stays clear of
+banners). Stage 2 takes banners away from Textual altogether.
+
+## The direct writer stays on while a banner moves (2026-11-15)
+
+`_painting_directly` used to say no while a banner unfolded or folded (text only; pixels stayed).
+Textual then drew the whole screen for those frames, and the picture changed hands twice per
+banner. Every mode switch raises a banner. With `ride_along` the cells a banner leaves go back in
+Textual's own write, so the hand-over has no job left. The clause is gone. `app.banners_moving`
+stays for the tests. Live: `tear_probe.py --text`, 0 bad grabs in 4 runs (about 480 grabs each
+with Textual painting).
+
+## Stage 3 was measured and dropped (2026-11-15)
+
+The plan was a byte budget: frames so big the terminal cannot read them inside its 100 ms
+synchronized-output limit. `tools/term_rate.py` says no. Windows Terminal 1.25, 190x50:
+
+| frame | size | until the terminal has read it |
+|---|---|---|
+| Gonio, pixels | 8 KB | 7.8 ms |
+| Scatter, pixels | 87 KB | 8.5 ms |
+| Dither Storm Extreme, pixels | 134 KB | 10.3 ms |
+| Plasma, text, whole screen | 125 KB | 4.2 ms |
+| Swell, text, whole screen | 285 KB | 7.6 ms |
+
+About 7 ms fixed, then next to nothing per byte. No frame spektr sends comes near 100 ms. (This
+times reading, not drawing: what the terminal's renderer then does with a big image is not seen.)
+
+The mode switch itself, live, 16 real switches (`m` key path, stage 1 in): slowest write 17 ms
+for 311 KB; longest gap between ticks 72 ms against 21 ms usual. The 110-320 ms stall of
+2026-11-14 did not show. What is slow in a switch is our own morph frame: both modes at double
+detail (7-8 ms and 5-8 ms), the blend (7-9 ms), the encode (1-3 ms). 19-24 ms a frame against 3-15
+steady, and the new mode's first frame once took 95 ms headless. If switches still feel heavy,
+the lever is `dissolve.blend` and the first frame, not bytes. Not touched.

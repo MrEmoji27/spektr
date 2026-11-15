@@ -882,3 +882,13 @@ door (`start="lyrics"`), so it reads as going back, not as starting over.
 `_lyrics_words` applies the two settings that are about time: `lyrics_delay_ms` comes off the
 clock's position, and `lyric_sweep` snaps the progress (`lyrics.snap_sweep`, the function the
 Android engine uses). `_step_lyrics_delay` moves the offset 50 ms a press, to 3 s either way.
+
+## `_display` and `_end_update`: the picture rides in Textual's write (2026-11-15)
+
+`_display` used to call Textual, then tell the visualiser to forget what was painted over. The
+repair came a tick later, in another write. Now `_display` leaves the update in `_riding`, and
+`_end_update` (Textual calls it right before its end-of-frame marker) hands it to
+`viz.ride_along`, which writes the picture's cells back inside the same frame. When Textual wrote
+nothing (headless, a batch) `_end_update` never runs, and `_display` does the old forget. See
+widget.md, "One write". Check after a Textual upgrade: `_begin_update` / `_end_update` must still
+bracket the write in `App._display`.

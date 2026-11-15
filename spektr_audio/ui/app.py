@@ -746,12 +746,28 @@ class Spektr(App):
         )
 
     def _display(self, screen, renderable) -> None:
-        """Textual's own paint pass, with one addition: tell the visualiser."""
-        super()._display(screen, renderable)
+        """Textual's own paint pass, with one addition: the visualiser puts its cells back inside the same write (``_end_update``)."""
+        self._riding = (renderable,)
         try:
-            self.viz.note_textual_paint(renderable)
-        except Exception:  # noqa: BLE001 — not mounted yet, or on the way out
-            pass
+            super()._display(screen, renderable)
+        finally:
+            if self._riding is not None:
+                # Textual wrote nothing (headless, a batch, no driver): only forget, as before.
+                self._riding = None
+                try:
+                    self.viz.note_textual_paint(renderable)
+                except Exception:  # noqa: BLE001 — not mounted yet, or on the way out
+                    pass
+
+    def _end_update(self) -> None:
+        """Before Textual's end-of-frame marker: the picture's cells it painted over go back, in the same write."""
+        riding, self._riding = getattr(self, "_riding", None), None
+        if riding is not None:
+            try:
+                self.viz.ride_along(riding[0])
+            except Exception:  # noqa: BLE001 — not mounted yet, or on the way out
+                pass
+        super()._end_update()
 
     def on_resize(self, event) -> None:
         """The cell count changed: maybe the font size did too (zoom, ctrl+scroll), and the cell size in pixels was asked only at start (termcaps.py)."""
