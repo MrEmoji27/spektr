@@ -53,6 +53,8 @@ SELF_ANIMATING = {
     "Skyline",
     # (and Lighthouse: the lens turns on its own with no bar to follow, the sea runs, the stars twinkle)
     "Lighthouse",
+    # (and Breakers: with no bar the rollers come in on their own clock, the moon's path shimmers)
+    "Breakers",
     # (and Boombox: the tape turns on a steady sound. In silence nothing moves at all; test_boombox.py holds it to that)
     "Boombox",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
@@ -104,6 +106,7 @@ SELF_ANIMATING = {
     # their own timers, the radiant drifts, and a meteor already thrown goes
     # on crossing after the beat that threw it (Shooting Star)
     "Shooting Star",
+    "Static Shooting Star",
     # beats draw lines between fixed stars and the figures fade on a clock of
     # their own — a chain already drawn keeps fading after the music stopped
     # (Constellations)
@@ -331,7 +334,7 @@ _RAMP_EXEMPT = ("None", "Dune")
 #: in the unit that applies: they must cover most of that contrast range.
 #: The value is the faint end each one asks ``contrast_ramp`` for.
 _CONTRAST_MAPPED = {
-    "Shooting Star": 1.8, "Constellations": 1.8, "Star Trails": 1.8, "Supernova": 1.8,
+    "Shooting Star": 1.8, "Static Shooting Star": 1.8, "Constellations": 1.8, "Star Trails": 1.8, "Supernova": 1.8,
     "Tunnel": 3.0, "Tunnel In": 3.0, "Crosscurrent": 3.0,
 }
 

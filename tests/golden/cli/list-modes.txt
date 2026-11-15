@@ -82,8 +82,10 @@
   Lanterns                a lake at night: every melody note sends a lantern up from the shore, the chord warms the sky
   Skyline                 a city at night from the road: every melody note lights windows, the beat blinks the tower lights and shoves the traffic on, the chord warms the sky
   Lighthouse              a lighthouse over a night sea: its beam turns once a bar and flashes on the beat, every melody note puts a ship's light on the horizon, the downbeat throws spray off the rocks
+  Static Shooting Star    a night sky over a ridge: every melody note sends a meteor across, the chord glows behind the hills
+  Breakers                a beach at night: rollers come in from the horizon and break on the downbeat, every melody note is a glint on the water, the chord lights the moon's path
   Swell                   an open sea in half-tones — built for the Android terrain view
-  Shooting Star           a night sky over a ridge: a meteor for every melody note, a cluster on the big hits
+  Shooting Star           a night sky: slow meteors with long trails, a cluster of them on the big hits
   Constellations          beats draw lines between fixed stars, then the figures fade
   Star Trails             a long exposure: the sky turns, and the arcs it leaves are the show
   Supernova               a mostly dark sky, waiting for the one hit worth a catastrophe

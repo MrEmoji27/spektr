@@ -64,7 +64,7 @@ def test_faint_sky_is_quieter_than_bright_sky_on_every_theme(theme):
 
 
 @pytest.mark.parametrize("theme", ["gruvbox", "flexoki-light", "ethereal", "sapphire"])
-@pytest.mark.parametrize("name", ["Shooting Star", "Constellations", "Star Trails", "Supernova"])
+@pytest.mark.parametrize("name", ["Shooting Star", "Static Shooting Star", "Constellations", "Star Trails", "Supernova"])
 def test_a_quiet_sky_is_drawn_at_the_quiet_end_of_the_theme(name, theme):
     """The modes must use it: a silent sky is faint things, drawn faint.
 
@@ -89,76 +89,110 @@ def test_a_quiet_sky_is_drawn_at_the_quiet_end_of_the_theme(name, theme):
         f"nearer the loudest colour ({loud:.2f}) than the quietest ({faint:.2f})")
 
 
-# ── Shooting Star ────────────────────────────────────────────────────────────
+# ── Shooting Star (calm, cosmos) and Static Shooting Star (the scene) ─────────
 
-def _meteors(state):
-    return _state(state, "shooting_star")["meteors"] if state else []
+STATIC = "Static Shooting Star"
+BOTH = [("Shooting Star", "shooting_star"), (STATIC, "static_shooting_star")]
 
 
-def test_a_hard_hit_throws_a_cluster_and_a_hat_at_most_one_gentle_star():
+def _meteors(state, key="shooting_star"):
+    return _state(state, key)["meteors"] if state else []
+
+
+def _scene(state):
+    return _meteors(state, "static_shooting_star")
+
+
+@pytest.mark.parametrize("name,key", BOTH)
+def test_a_hard_hit_throws_a_cluster_and_a_hat_at_most_one_gentle_star(name, key):
     """2026-11-07, the user: a cluster on the big hits, a lead and a bunch of small ones following."""
-    fn = M.get("Shooting Star").fn
+    fn = M.get(name).fn
     for trial in range(12):
         state: dict = {}
         t = 0.0
         for f in range(1 + 37 * trial):
             t = f * DT
             fn(_ctx(state, t, energy=0.4))
-        _meteors(state).clear()
+        _meteors(state, key).clear()
         fn(_ctx(state, t + DT, energy=0.4, onset=1, strength=0.35))
-        assert len(_meteors(state)) <= 1, "a hi-hat onset broke a cluster loose"
-        assert all(m["size"] == 1.0 for m in _meteors(state))
-        _meteors(state).clear()
-        fn(_ctx(state, t + 4.0, energy=0.8, onset=1, strength=0.95, drive=0.8))
-        mets = _meteors(state)
+        assert len(_meteors(state, key)) <= 1, "a hi-hat onset broke a cluster loose"
+        assert all(m["size"] == 1.0 for m in _meteors(state, key))
+        _meteors(state, key).clear()
+        fn(_ctx(state, t + 9.0, energy=0.8, onset=1, strength=0.95, drive=0.8))
+        mets = _meteors(state, key)
         assert sum(m["size"] == 1.0 for m in mets) == 1 and len(mets) >= 4, "a hard hit threw no cluster"
 
 
-def test_lofi_throws_one_gentle_star_now_and_then():
-    """Soft hits on quiet music: single slow meteors, no fragments, no more than one in 3.5 s."""
-    fn = M.get("Shooting Star").fn
+@pytest.mark.parametrize("name,key,gap,births_in_30", [
+    ("Shooting Star", "shooting_star", cosmos._CALM_GAPS_S["gentle"], (3, 6)),
+    (STATIC, "static_shooting_star", cosmos._SHOOT_GENTLE_GAP_S, (5, 10)),
+])
+def test_lofi_throws_one_gentle_star_now_and_then(name, key, gap, births_in_30):
+    """Soft hits on quiet music: single slow meteors, no fragments, never closer than the gap."""
+    fn = M.get(name).fn
     state: dict = {}
-    seen, births = 0, []
+    births = []
     for f in range(int(30 / DT)):
         t = f * DT
-        before = len(_meteors(state))
+        before = len(_meteors(state, key))
         fn(_ctx(state, t, energy=0.2, onset=int((t % 0.75) < DT), strength=0.55, drive=0.1))
-        mets = _meteors(state)
+        mets = _meteors(state, key)
         assert all(m["size"] == 1.0 for m in mets), "no clusters on lo-fi"
         if len(mets) > before:
             births.append(t)
-        seen = max(seen, len(mets))
-    assert 5 <= len(births) <= 10
-    assert min(np.diff(births)) >= 3.5 - DT
+    assert births_in_30[0] <= len(births) <= births_in_30[1], len(births)
+    assert min(np.diff(births)) >= gap - DT
 
 
-def test_a_silent_sky_gets_one_now_and_then():
-    fn = M.get("Shooting Star").fn
+@pytest.mark.parametrize("name,key,births", [("Shooting Star", "shooting_star", (2, 5)),
+                                             (STATIC, "static_shooting_star", (3, 8))])
+def test_a_silent_sky_gets_one_now_and_then(name, key, births):
+    fn = M.get(name).fn
     state: dict = {}
-    births, busy = [], 0
+    born, busy = [], 0
     for f in range(int(60 / DT)):
-        before = len(_meteors(state))
+        before = len(_meteors(state, key))
         fn(_ctx(state, f * DT))
-        if len(_meteors(state)) > before:
-            births.append(f * DT)
-        busy += any(m["age"] < m["life"] for m in _meteors(state))
-    assert 3 <= len(births) <= 8, f"{len(births)} meteors in a minute of silence"
+        if len(_meteors(state, key)) > before:
+            born.append(f * DT)
+        busy += any(m["age"] < m["life"] for m in _meteors(state, key))
+    assert births[0] <= len(born) <= births[1], f"{len(born)} meteors in a minute of silence"
     assert busy / (60 / DT) < 0.35, "a silent sky is mostly empty"
 
 
-def test_a_drop_throws_clusters_no_closer_than_the_gap():
-    fn = M.get("Shooting Star").fn
+@pytest.mark.parametrize("name,key,gap,least", [
+    ("Shooting Star", "shooting_star", cosmos._CALM_GAPS_S["cluster"], 3),
+    (STATIC, "static_shooting_star", cosmos._SHOOT_CLUSTER_GAP_S, 6),
+])
+def test_a_drop_throws_clusters_no_closer_than_the_gap(name, key, gap, least):
+    fn = M.get(name).fn
     state: dict = {}
     leads = []
     for f in range(int(20 / DT)):
         t = f * DT
-        n = len(_meteors(state))
+        n = len(_meteors(state, key))
         fn(_ctx(state, t, energy=0.8, onset=int((t % 0.47) < DT), strength=0.92, drive=0.8))
-        new = _meteors(state)[n:] if len(_meteors(state)) > n else []
+        new = _meteors(state, key)[n:] if len(_meteors(state, key)) > n else []
         if len(new) >= 4:
             leads.append(t)
-    assert len(leads) >= 6, "a drop throws clusters"
-    assert min(np.diff(leads)) >= cosmos._SHOOT_CLUSTER_GAP_S - DT
+    assert len(leads) >= least, "a drop throws clusters"
+    assert min(np.diff(leads)) >= gap - DT
+
+
+def test_the_calm_sky_is_slower_and_rarer_than_the_scene():
+    """2026-11-15, the user: the meteors were too fast and too often."""
+    speeds = {}
+    for name, key in BOTH:
+        fn = M.get(name).fn
+        state: dict = {}
+        fn(_ctx(state, 0.0, energy=0.8))
+        fn(_ctx(state, DT, energy=0.8, onset=1, strength=0.95, drive=0.8))
+        lead = next(m for m in _meteors(state, key) if m["size"] == 1.0)
+        speeds[name] = float(np.hypot(lead["vx"], lead["vy"]))
+    assert speeds["Shooting Star"] < 0.6 * speeds[STATIC]
+    assert all(cosmos._CALM_GAPS_S[k] >= 1.7 * g for k, g in (
+        ("gentle", cosmos._SHOOT_GENTLE_GAP_S), ("single", cosmos._SHOOT_SINGLE_GAP_S),
+        ("cluster", cosmos._SHOOT_CLUSTER_GAP_S)))
 
 
 def test_a_trail_outlives_its_head_then_goes():
@@ -167,7 +201,7 @@ def test_a_trail_outlives_its_head_then_goes():
     fn(_ctx(state, 0.0, energy=0.5, onset=1, strength=0.7, drive=0.4))
     lead = _meteors(state)[0]
     t, gone_at, cleared_at = 0.0, None, None
-    while t < 6.0:
+    while t < 12.0:
         t += DT
         fn(_ctx(state, t, energy=0.5))
         flying = lead["age"] < lead["life"] and -6 <= lead["y"] <= 46 * 4 and -6 <= lead["x"] <= 120 * 2 + 6
@@ -189,40 +223,51 @@ def _song(state, t, note, chord=(0, 4, 7)):
     return ctx
 
 
-def test_every_melody_note_sends_a_meteor_and_a_high_note_flies_higher():
-    """2026-11-15, the user: work like the scenes do. A note is a meteor; its pitch is its height."""
+def test_the_cosmos_sky_has_no_ridge_and_does_not_follow_the_melody():
     fn = M.get("Shooting Star").fn
+    state: dict = {}
+    for f in range(int(5 / DT)):
+        t = f * DT
+        codes = fn(_song(state, t, (1, 3, 6, 8, 10)[int(t / 0.3) % 5]))[0]
+    assert not _meteors(state), "the melody threw a meteor in the cosmos sky"
+    lit = (codes != BRAILLE_BASE) & (codes != SPACE)
+    assert lit[-3:].sum() < lit.shape[1] // 2, "a ridge line in the cosmos sky"
+
+
+def test_every_melody_note_sends_a_meteor_and_a_high_note_flies_higher():
+    """2026-11-15: the scene. A note is a meteor; its pitch is its height."""
+    fn = M.get(STATIC).fn
     heights = {}
     for note in (1, 10):
         state: dict = {}
         for f in range(int(3 / DT)):
             fn(_song(state, f * DT, None))
-        assert not _meteors(state), "a held chord alone threw a meteor"
+        assert not _scene(state), "a held chord alone threw a meteor"
         ys = []
         for f in range(int(3 / DT), int(5 / DT)):
             fn(_song(state, f * DT, note))
-            ys += [m["y"] for m in _meteors(state) if m["age"] < m["life"]]
+            ys += [m["y"] for m in _scene(state) if m["age"] < m["life"]]
         assert ys, f"note {note} sent nothing"
         heights[note] = float(np.median(ys))
     assert heights[10] < heights[1], "the high note did not cross above the low one"
 
 
 def test_melody_meteors_keep_their_gap():
-    fn = M.get("Shooting Star").fn
+    fn = M.get(STATIC).fn
     state: dict = {}
     births = []
     for f in range(int(12 / DT)):
         t = f * DT
-        before = len(_meteors(state))
+        before = len(_scene(state))
         fn(_song(state, t, (1, 3, 6, 8, 10)[int(t / 0.3) % 5]))
-        if len(_meteors(state)) > before:
+        if len(_scene(state)) > before:
             births.append(t)
     assert len(births) >= 6
     assert min(np.diff(births)) >= cosmos._SHOOT_NOTE_GAP_S - DT
 
 
 def test_the_chord_glows_behind_a_ridge_that_hides_the_sky():
-    fn = M.get("Shooting Star").fn
+    fn = M.get(STATIC).fn
     quiet: dict = {}
     full: dict = {}
     for f in range(int(6 / DT)):

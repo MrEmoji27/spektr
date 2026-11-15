@@ -1033,10 +1033,21 @@ every 0.7 s; gentle from 0.30, every 3.5 s; an onset under 0.5 (hats) never more
 Silence: a gentle one every 8-12 s. Simulated: a minute of silence 5; 30 s of lo-fi 8 gentle; 30 s
 of a drop 16 clusters and 16 singles.
 
-## Shooting Star is a scene (2026-11-15)
+## Two skies: Shooting Star, calm, and Static Shooting Star, the scene (2026-11-15)
 
-The user: make it work like the scenic modes. So it listens the way Lanterns and Lighthouse do,
-through the same `_hear` (lanterns.py). Nothing was taken out: hits still throw what they threw.
+First cut the same day turned Shooting Star itself into a scene. Wrong reading. The user: the
+trouble was that the meteors were too fast and too often; it should move at a scene's pace, not
+become one. And the scene was good, so keep it under its own name.
+
+So `_shoot(ctx, key, scene)` draws both. `_sky(dr, dc, scene)` picks the numbers.
+
+**Shooting Star** (cosmos): `_CALM_KINDS`, `_CALM_GAPS_S`, `_CALM_IDLE_S`. About half the speed,
+twice the head life (a meteor still crosses), trail fade 0.45-0.55 s against 0.2-0.3, waits of
+6 s gentle, 2.5 s single, 5 s cluster against 3.5, 0.7 and 1.8, silence one every 16-24 s against
+8-12. No ridge, no melody. The rules of who asks for what are unchanged.
+
+**Static Shooting Star** (lofi, after Lighthouse): the fast numbers, plus the scene below. It
+listens the way Lanterns and Lighthouse do, through the same `_hear` (lanterns.py).
 
 - Melody note: one meteor (`note` kind: slow, no fragments), at most every `_SHOOT_NOTE_GAP_S`
   (0.9 s). Pitch is height. `_throw(..., pitch=)` aims the meteor through a point that high in
@@ -1048,7 +1059,7 @@ through the same `_hear` (lanterns.py). Nothing was taken out: hits still throw 
   `_sky`. Stars behind it are dropped. Meteors go down behind it. One faint line marks its top.
 
 Silence is as before, plus the ridge line. Cost 0.45 ms at 110x30, 3.1 ms at 380x96.
-Tests: the last three Shooting Star tests in `tests/test_cosmos_family.py`.
+Tests: `tests/test_cosmos_family.py`, the block for both modes.
 
 ## Star Trails, longer trails (2026-11-07)
 

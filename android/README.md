@@ -30,7 +30,7 @@ for.</sub></td>
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. The mode picker offers 81 of the engine's 99 modes, and the theme
+dialog first. The mode picker offers 83 of the engine's 101 modes, and the theme
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when

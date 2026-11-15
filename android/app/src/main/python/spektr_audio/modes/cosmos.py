@@ -40,9 +40,20 @@ _SHOOT_KINDS = {
 _SHOOT_SOLID = 0.55
 _SHOOT_WIDE = 0.62
 _SHOOT_FRAGMENT_FADE = 0.6    # a fragment's trail fades this much sooner than its lead's
-# The scene (2026-11-15), as Lanterns and Lighthouse listen: a ridge along the bottom, every melody
-# note a meteor that crosses high for a high note and low for a low one, the chord a glow behind
-# the ridge, the beat a swell in that glow and in the stars. Hits still throw what they threw.
+# Shooting Star, calm (2026-11-15). The user: the meteors were too fast and too often; it should
+# move like a scene does, without becoming one. Same sky, same rules, about half the speed, twice
+# the life (so a meteor still crosses), a longer trail, and three to four times the wait.
+_CALM_KINDS = {
+    "gentle": ((0.18, 0.26), (0.45, 0.65), 5.0, 0.55, (0, 0)),
+    "single": ((0.34, 0.44), (0.75, 0.95), 3.6, 0.45, (1, 2)),
+    "cluster": ((0.42, 0.55), (0.95, 1.00), 3.2, 0.45, (3, 8)),
+}
+_CALM_GAPS_S = {"gentle": 6.0, "single": 2.5, "cluster": 5.0}
+_CALM_IDLE_S = (16.0, 24.0)
+# Static Shooting Star (2026-11-15): the scene. As Lanterns and Lighthouse listen: a ridge along the
+# bottom, every melody note a meteor that crosses high for a high note and low for a low one, the
+# chord a glow behind the ridge, the beat a swell in that glow and in the stars. It keeps the fast
+# meteors and the short waits above.
 _SHOOT_NOTE_GAP_S = 0.9       # melody: at most one meteor this often
 _SHOOT_RIDGE = 0.86           # the ridge's base line, as a share of the height
 _SHOOT_SWELL_S = 0.9          # a beat's swell, seconds to settle
@@ -97,7 +108,8 @@ def _blur_merge(acc: np.ndarray, amount: float) -> np.ndarray:
     return acc
 
 
-def _sky(dr: int, dc: int) -> dict:
+def _sky(dr: int, dc: int, scene: bool = False) -> dict:
+    """The sky's state. ``scene``: the ridge and what hears the melody (Static Shooting Star); without it the calm cosmos sky."""
     rng = np.random.default_rng(19)
     n = int(np.clip(dr * dc * _STAR_DENSITY, 40, 2200))
     sy, sx = rng.integers(0, dr, n), rng.integers(0, dc, n)
@@ -112,8 +124,12 @@ def _sky(dr: int, dc: int) -> dict:
     top = max(0, int(ridge.min() - dr * 0.32))
     shape = np.exp(-np.maximum(ridge[None, :] - y[top:], 0.0) / (dr * 0.09)).astype(np.float32)
     shape *= ~land[top:]
-    up = sy < ridge[sx] - 1
+    up = sy < ridge[sx] - 1 if scene else np.ones(n, dtype=bool)
     return {
+        "kinds": _SHOOT_KINDS if scene else _CALM_KINDS,
+        "gaps": ({"gentle": _SHOOT_GENTLE_GAP_S, "single": _SHOOT_SINGLE_GAP_S, "cluster": _SHOOT_CLUSTER_GAP_S}
+                 if scene else _CALM_GAPS_S),
+        "idle": _SHOOT_IDLE_S if scene else _CALM_IDLE_S,
         "sy": sy[up],
         "sx": sx[up],
         "mag": mag[up],
@@ -126,7 +142,7 @@ def _sky(dr: int, dc: int) -> dict:
         "meteors": [],
         "grain": noise((dr, dc), 919),
         "rad": float(rng.uniform(0, 2 * math.pi)),
-        "next_idle": float(rng.uniform(*_SHOOT_IDLE_S)) * 0.5,
+        "next_idle": float(rng.uniform(*(_SHOOT_IDLE_S if scene else _CALM_IDLE_S))) * 0.5,
         "last": {"gentle": -9.0, "single": -9.0, "cluster": -9.0},
         "rng": rng,
     }
@@ -161,7 +177,7 @@ def _throw(st: dict, dr: int, dc: int, kind: str, ask: float, t: float, pitch: f
     sa, ca = math.sin(aim), math.cos(aim)
     ex, ey = _edge_entry(rx, ry, np.array([ca]), np.array([sa]), dr, dc)
     ex, ey = float(ex[0]), float(ey[0])
-    (s0, s1), (b0, b1), life, fade, (f0, f1) = _SHOOT_KINDS[kind]
+    (s0, s1), (b0, b1), life, fade, (f0, f1) = st["kinds"][kind]
     speed = math.hypot(dr, dc) * float(rng.uniform(s0, s1))
     bright = float(rng.uniform(b0, b1))
     if kind == "cluster":
@@ -205,26 +221,39 @@ def _ink_segments(layer: np.ndarray, y0, x0, y1, x1, v) -> None:
 
 
 @mode("Shooting Star", group="cosmos",
-      blurb="a night sky over a ridge: a meteor for every melody note, a cluster on the big hits")
+      blurb="a night sky: slow meteors with long trails, a cluster of them on the big hits")
 def shooting_star(ctx: Ctx):
-    """A sky that is mostly empty, and a beat that puts something across it."""
+    """A sky that is mostly empty, and a beat that puts something across it, unhurried."""
+    return _shoot(ctx, "shooting_star", False)
+
+
+@mode("Static Shooting Star", group="lofi", after="Lighthouse",
+      blurb="a night sky over a ridge: every melody note sends a meteor across, the chord glows behind the hills")
+def static_shooting_star(ctx: Ctx):
+    """The scene: the sky stands over a ridge and the melody throws the meteors."""
+    return _shoot(ctx, "static_shooting_star", True)
+
+
+def _shoot(ctx: Ctx, key: str, scene: bool):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
 
-    st = ctx.scratch("shooting_star", lambda: _sky(dr, dc))
+    st = ctx.scratch(key, lambda: _sky(dr, dc, scene))
     rng = st["rng"]
     dt = max(1e-4, ctx.dt)
     t = ctx.t
 
     # What the scene hears: the melody note, the chord under it, the beat of the bar.
-    note, strength, chord = _hear(ctx, st)
-    st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
-    if ctx.bar_confidence >= BAR_SURE and ctx.beat_in_bar is not None and ctx.beat_in_bar != st["beat"]:
-        st["swell"] = 1.0 if ctx.beat_in_bar == 0 else max(st["swell"], 0.55)
-    st["beat"] = ctx.beat_in_bar
-    st["swell"] *= math.exp(-dt / _SHOOT_SWELL_S)
-    swell = st["swell"] * st["loud"]
+    note, strength, swell = -1, 0.0, 0.0
+    if scene:
+        note, strength, chord = _hear(ctx, st)
+        st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
+        if ctx.bar_confidence >= BAR_SURE and ctx.beat_in_bar is not None and ctx.beat_in_bar != st["beat"]:
+            st["swell"] = 1.0 if ctx.beat_in_bar == 0 else max(st["swell"], 0.55)
+        st["beat"] = ctx.beat_in_bar
+        st["swell"] *= math.exp(-dt / _SHOOT_SWELL_S)
+        swell = st["swell"] * st["loud"]
 
     field = np.zeros((dr, dc), dtype=np.float32)
     lift = min(1.0, _sky_lift(ctx) + 0.2 * swell)
@@ -242,26 +271,27 @@ def shooting_star(ctx: Ctx):
 
     # What asks for a meteor: a hit, by how hard it asks; silence, now and then.
     last = st["last"]
+    gaps = st["gaps"]
     if ctx.onsets:
         ask = _ask(ctx)
         soft = float(ctx.onset_strength) < _SHOOT_HAT
-        if not soft and ask >= _SHOOT_CLUSTER and t - last["cluster"] >= _SHOOT_CLUSTER_GAP_S:
+        if not soft and ask >= _SHOOT_CLUSTER and t - last["cluster"] >= gaps["cluster"]:
             _throw(st, dr, dc, "cluster", ask, t)
             last["cluster"] = last["single"] = last["gentle"] = t
-        elif (not soft and ask >= _SHOOT_SINGLE and t - last["single"] >= _SHOOT_SINGLE_GAP_S
-              and t - last["cluster"] >= _SHOOT_SINGLE_GAP_S):
+        elif (not soft and ask >= _SHOOT_SINGLE and t - last["single"] >= gaps["single"]
+              and t - last["cluster"] >= gaps["single"]):
             _throw(st, dr, dc, "single", ask, t)
             last["single"] = last["gentle"] = t
-        elif ask >= _SHOOT_GENTLE and t - last["gentle"] >= _SHOOT_GENTLE_GAP_S:
+        elif ask >= _SHOOT_GENTLE and t - last["gentle"] >= gaps["gentle"]:
             _throw(st, dr, dc, "gentle", ask, t)
             last["gentle"] = t
     quiet = ctx.silent or ctx.energy < 0.04
     if quiet and t >= st["next_idle"] and not st["meteors"]:
         _throw(st, dr, dc, "gentle", 0.0, t)
         last["gentle"] = t
-        st["next_idle"] = t + float(rng.uniform(*_SHOOT_IDLE_S))
+        st["next_idle"] = t + float(rng.uniform(*st["idle"]))
     elif not quiet:
-        st["next_idle"] = max(st["next_idle"], t + _SHOOT_IDLE_S[0])
+        st["next_idle"] = max(st["next_idle"], t + st["idle"][0])
 
     # Fly, and draw. A head moves and adds where it is to its trail; each trail point fades on
     # the meteor's own time, so the old end goes first; a meteor is gone when its head is spent
@@ -316,19 +346,20 @@ def shooting_star(ctx: Ctx):
         trail[thin] = 0.0
         np.maximum(field, trail, out=field)
 
-    # The ground: the chord's glow behind the ridge, thinning upward; the ridge hides what is
-    # behind it and shows as one faint line.
-    warm = min(1.0, st["glow"] + 0.3 * swell)
-    if warm > 0.02:
-        g = st["grain"]
-        if g.shape != field.shape:
-            g = st["grain"] = noise((dr, dc), 919)
-        top = st["glow_top"]
-        v = st["glow_shape"] * np.float32(0.75 * warm)
-        band = field[top:]
-        np.maximum(band, np.where(g[top:] < v, np.float32(0.1) + 0.5 * v, np.float32(0.0)), out=band)
-    field[st["land"]] = 0.0
-    field[st["rim"]] = 0.2 + 0.35 * warm
+    if scene:
+        # The ground: the chord's glow behind the ridge, thinning upward; the ridge hides what is
+        # behind it and shows as one faint line.
+        warm = min(1.0, st["glow"] + 0.3 * swell)
+        if warm > 0.02:
+            g = st["grain"]
+            if g.shape != field.shape:
+                g = st["grain"] = noise((dr, dc), 919)
+            top = st["glow_top"]
+            v = st["glow_shape"] * np.float32(0.75 * warm)
+            band = field[top:]
+            np.maximum(band, np.where(g[top:] < v, np.float32(0.1) + 0.5 * v, np.float32(0.0)), out=band)
+        field[st["land"]] = 0.0
+        field[st["rim"]] = 0.2 + 0.35 * warm
 
     dots = field > _SHOOT_LIT
     codes = pack_braille(dots)

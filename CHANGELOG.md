@@ -22,10 +22,19 @@ small pop-up says what spektr reads (the playing song's title, artist and positi
 what it sends to find the words (title, artist and length, to the lyric sites it names), and
 where to turn it off. Shown once.
 
-**Shooting Star is a scene now.** It listens like Lanterns and Lighthouse. Every melody note sends
-a meteor across, high notes high and low notes just over the hills. The chord glows behind a ridge
-along the bottom, and the beat swells that glow. Hits still throw what they threw: a cluster on
-the big ones.
+**New scene: Breakers.** A beach at night, the moon half out of the sea, in the lofi group. A
+roller leaves the horizon on every downbeat and takes four bars to reach the sand, so it breaks on
+a downbeat; the foam runs up the sand and slides back. Each melody note is a glint on the water,
+placed by its pitch. The chord lights the moon's path. With no bar the sea comes in on its own.
+
+**New scene: Static Shooting Star.** The Shooting Star sky over a ridge of hills, in the lofi
+group. It listens like Lanterns and Lighthouse. Every melody note sends a meteor across, high
+notes high and low notes just over the hills. The chord glows behind the ridge, and the beat
+swells that glow. Big hits still throw a cluster.
+
+**Shooting Star takes its time.** The meteors were too fast and too many. Now they fly at about
+half the speed, live twice as long so they still cross the sky, leave a longer trail, and wait
+three to four times longer between them. Same sky, still in the cosmos group.
 
 **Pixels: no more split picture after a mode switch (Windows Terminal).** Switch from a text
 mode to a pixel mode and the top of the screen kept the old mode: a red wash, stray dots, a seam
