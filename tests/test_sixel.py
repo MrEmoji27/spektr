@@ -208,6 +208,56 @@ def test_a_mode_survives_flipping_between_single_and_double_detail(name):
         assert out[0].shape == (h, w) and out[1].shape == (h, w)
 
 
+def test_an_image_for_the_last_row_is_whole_bands_with_no_line_feed_after():
+    """Windows Terminal scrolls when a band hangs past the bottom edge, or on the final line feed."""
+    pal = Palette(BUILTIN["ruby"])
+    regs = sixel.registers(pal.hexes, "#000000")
+    codes = np.full((6, 8), 0x28FF, dtype=np.uint32)             # 3 cell rows at double detail: 60 px, ten bands
+    cidx = np.full((6, 8), 3, dtype=np.int32)
+    whole = sixel.image(codes, cidx, (10, 20), regs, 2)
+    assert sixel.on_last_row(whole) == whole[:-3] + "\x1b\\", "60 px is whole bands: only the line feed goes"
+    codes, cidx = codes[:4], cidx[:4]                             # 2 cell rows: 40 px, six bands and four rows over
+    odd = sixel.image(codes, cidx, (10, 20), regs, 2)
+    fit = sixel.on_last_row(odd)
+    assert '"1;1;40;36' in fit and '"1;1;40;40' in odd
+    assert fit.count("-") == 5 and not fit.endswith("-\x1b\\"), "six bands, five line feeds between them"
+    assert sixel.on_last_row("plain text") == "plain text"
+
+
+def test_in_windows_terminal_the_last_row_is_pixels_too(tmp_path, monkeypatch):
+    import asyncio
+
+    seen = {}
+
+    async def run(wt: bool) -> None:
+        if wt:
+            monkeypatch.setenv("WT_SESSION", "x")
+        else:
+            monkeypatch.delenv("WT_SESSION", raising=False)
+        app = _sixel_app(tmp_path, "Scatter")
+        app.settings.chrome = False
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._timer.stop()
+            viz._dissolve_from = None
+            region = viz._direct_region()
+            if region.y + region.height < app.size.height:      # the footer is up: give the picture the last row
+                region = region.__class__(region.x, region.y, region.width, app.size.height - region.y)
+                viz._direct_region = lambda: region
+            sent = []
+            _paint(viz, sent)
+            seen[wt] = ("".join(sent), region.height)
+
+    asyncio.run(run(True))
+    asyncio.run(run(False))
+    data, rows = seen[True]
+    assert _decode_size(data[data.index("\x1bP"):])[1] == rows * 20 // 6 * 6, "not all rows, cut to whole bands"
+    assert not data.rstrip("\x1b[?2026l").endswith("-\x1b\\"), "a line feed after the last band scrolls the screen"
+    other, rows = seen[False]
+    assert _decode_size(other[other.index("\x1bP"):])[1] == (rows - 1) * 20, "elsewhere the last row stays text"
+
+
 def _sixel_app(tmp_path, mode):
     from spektr_audio.app import Spektr
     from spektr_audio.termcaps import TermCaps

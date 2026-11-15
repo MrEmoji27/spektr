@@ -1,6 +1,7 @@
 """Real pixels: the dot modes as a sixel image instead of braille characters."""
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 
 import numpy as np
@@ -117,6 +118,23 @@ def _filled(body: str, w: int, h: int) -> str:
         rest = bands[k] if k < len(bands) else ""
         out.append(f"#0!{w}{chr(63 + (last if k == n_bands - 1 else 63))}" + ("$" + rest if rest else ""))
     return "-".join(out) + "-"            # and the line feed after the last band, as before
+
+
+_RASTER = re.compile(r'"1;1;(\d+);(\d+)')
+
+
+def on_last_row(picture: str) -> str:
+    """An image fit to end on the terminal's last row without scrolling it: whole bands only, and no line feed after the last one (Windows Terminal scrolls when a band hangs past the bottom edge, or on that line feed; seen 2026-11-16). Up to five pixel rows at the very bottom stay background."""
+    found = _RASTER.search(picture)
+    if found is None or not picture.endswith("-\x1b\\"):
+        return picture
+    h = int(found.group(2))
+    bands = picture[:-3].split("-")
+    if h % 6 and len(bands) > 1:
+        bands = bands[:-1]
+        h -= h % 6
+    body = "-".join(bands)
+    return body[:found.start(2)] + str(h) + body[found.end(2):] + "\x1b\\"
 
 
 def image(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], regs: str,

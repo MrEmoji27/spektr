@@ -205,3 +205,28 @@ in 507 grabs, 0 in 875 after. The probe was scratch; `tests/test_sixel.py` holds
 **Lesson for the next one.** My earlier probes switched modes with `viz.set_mode` and found
 nothing in 3,000 grabs. The fault only showed through `app.action_cycle_mode`, text mode to
 pixel mode, the way the user does it. Probe the user's path, not a shortcut to it.
+
+## `on_last_row`: pixels on the terminal's last row (2026-11-16)
+
+The last row used to go out as text, because an image that ended there scrolled the screen. With
+pixels on, that row was braille dots under a picture of real pixels: a dotted strip along the
+bottom. The user sent a screenshot of Ember and asked what it was.
+
+Tested in Windows Terminal 1.25, 190x50, an image over rows 2 to 50 and a mark on row 1:
+
+| image | mark on row 1 | last row |
+|---|---|---|
+| as encoded: 164 bands for 980 pixel rows, line feed at the end | gone (scrolled) | blank |
+| 164 bands, no line feed | gone (scrolled) | blank |
+| 163 bands (978 rows), line feed at the end | gone (scrolled) | blank |
+| 163 bands, no line feed | there | pixels |
+
+So two things scroll it: a band that hangs past the bottom edge (a band is 6 rows, a cell 20, they
+do not divide), and the line feed after the last band. `on_last_row` drops the hanging band, puts
+the new height in the header, and ends without the line feed. At most 5 pixel rows at the very
+bottom stay background; 2 of 20 on a 10x20 cell.
+
+Only in Windows Terminal (`glow.terminal()`), where it was tested. Every other terminal keeps the
+text row. The widget calls it for the image that reaches the last row (`_paint_sixel`, `fit`).
+Live after: Ember to the bottom edge, no scroll; `tear_probe.py` 0 bad grabs; `term_stress.py`
+PASS (resize storm and zoom included). Tests: the two last-row tests in `tests/test_sixel.py`.

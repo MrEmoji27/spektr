@@ -1310,7 +1310,11 @@ class AudioVisualizer(Widget):
         now = time.monotonic()
         h, w = region.height, region.width
         busy = np.zeros((h, w), dtype=bool) if skip is None else skip.copy()
-        bottom = region.y + h >= self.app.size.height
+        # The terminal's last row: text, because an image ending there scrolls the screen. Not in
+        # Windows Terminal, where an image cut to whole bands (sixel.on_last_row) does not.
+        at_bottom = region.y + h >= self.app.size.height
+        fit = at_bottom and glow.terminal() == "windows-terminal"
+        bottom = at_bottom and not fit
         if bottom:
             busy[-1] = True
         if busy.all():
@@ -1335,6 +1339,8 @@ class AudioVisualizer(Widget):
                                   cell_px, self._sixel_regs, scale)
             if picture is None:
                 return False
+            if fit:
+                picture = sixel.on_last_row(picture)
             for r in range(r1 if wipe else 0):
                 parts.append(direct.MOVE.format(region.y + r + 1, region.x + 1)
                              + f"\x1b[{w}X")
@@ -1353,6 +1359,8 @@ class AudioVisualizer(Widget):
                                           cell_px, self._sixel_regs, scale)
                     if picture is None:
                         return False
+                    if fit and r1 == h:
+                        picture = sixel.on_last_row(picture)
                     for r in range(r0, r1 if wipe else r0):
                         parts.append(direct.MOVE.format(region.y + r + 1, region.x + c0 + 1)
                                      + f"\x1b[{c1 - c0}X")

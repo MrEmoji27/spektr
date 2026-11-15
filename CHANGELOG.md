@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Pixels: the dotted strip along the bottom is gone (Windows Terminal).** The terminal's last row
+was drawn as text under a picture of pixels. It is pixels now, like the rest.
+
 **Pixels: Textual's repaint and the picture are one frame now.** When a banner, a toast or a
 panel made the screen repaint, the picture showed for an instant as text before the pixels came
 back. The picture now goes back inside the same frame the repaint is in. Measured on Windows
