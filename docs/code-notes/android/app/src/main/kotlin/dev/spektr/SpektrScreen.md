@@ -415,3 +415,9 @@ hundreds of one-cell runs — draws the cached string directly;
 building a StringBuilder to hold a single character was
 thousands of allocations a frame for nothing.
 
+## `AccessNote` (2026-11-15)
+
+A Compose `Dialog`, 380 dp at most, in the theme's own colours. Three short paragraphs: what is
+read, what is sent and to whom, where to turn it off. One button. Drawn from `SpektrScreen` after
+the intro, so it never sits on the start screen. The site list must match `lyrics.py`: if a
+source is added or dropped there, change the text here and in android/README.md.

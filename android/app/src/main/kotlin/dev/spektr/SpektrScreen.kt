@@ -56,6 +56,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -198,6 +200,7 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
                 if (live) CaptureView(engine, palette, onStopCapture) else IdleView(engine, palette, onStartCapture)
             }
         }
+        if (introDone && palette != null) AccessNote(palette)
         if (!introDone && error == null) {
             StartScreen(
                 ramp = EngineManager.introRamp,
@@ -411,6 +414,42 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
         }
     }
     Pickers(engine, palette, sheet) { sheet = it }
+}
+
+/** Once, the first time notification access is on: what spektr reads, what it sends to find lyrics, and where to turn it off. */
+@Composable
+private fun AccessNote(palette: Palette) {
+    if (!NowPlaying.firstNote) return
+    val fg = Color(palette.fg)
+    val close = { NowPlaying.noteSeen() }
+    Dialog(onDismissRequest = close) {
+        Column(
+            Modifier.widthIn(max = 380.dp)
+                .background(Color(palette.bg), RoundedCornerShape(20.dp))
+                .border(1.dp, fg.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("lyrics are on", color = fg, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text(
+                "spektr can now see the song that is playing: its title, artist and position. " +
+                    "It reads nothing else from your notifications.",
+                color = fg.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
+            )
+            Text(
+                "To find the words it sends the title, artist and length to lyric sites: " +
+                    "lrclib.net, NetEase, QQ Music, Kugou, Kuwo and JioSaavn. No account, no id.",
+                color = fg.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
+            )
+            Text(
+                "Turn it off any time: settings, lyrics, song titles.",
+                color = fg.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Chip("ok", palette, kind = ChipKind.Accent, onClick = close)
+            }
+        }
+    }
 }
 
 /** For a lyric mode without notification access: why there is no song, and the button that fixes it. */

@@ -30,6 +30,20 @@ object NowPlaying {
     var label: String? by mutableStateOf(null)
         private set
 
+    /** Access was just allowed and the user has not yet been told what that means: the one-time note (AccessNote) is up. */
+    var firstNote by mutableStateOf(false)
+        private set
+
+    private const val PREFS = "spektr"
+    private const val KEY_NOTE_SEEN = "access_note_seen"
+
+    private var noteChecked = false
+
+    /** The user closed the note. */
+    fun noteSeen() {
+        firstNote = false
+    }
+
     private var manager: MediaSessionManager? = null
     private var component: ComponentName? = null
     private var controller: MediaController? = null
@@ -60,6 +74,15 @@ object NowPlaying {
         component = name
         val enabled = Settings.Secure.getString(app.contentResolver, "enabled_notification_listeners")
         granted = enabled?.split(":")?.any { ComponentName.unflattenFromString(it) == name } == true
+        if (granted && !noteChecked) {
+            // Marked seen the moment it is shown, not when it is closed: an app killed with the note up must not show it again.
+            noteChecked = true
+            val store = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!store.getBoolean(KEY_NOTE_SEEN, false)) {
+                store.edit().putBoolean(KEY_NOTE_SEEN, true).apply()
+                firstNote = true
+            }
+        }
         if (!granted || manager != null) return
         try {
             val m = app.getSystemService(MediaSessionManager::class.java) ?: return

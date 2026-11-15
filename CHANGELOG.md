@@ -11,6 +11,16 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: a note the first time lyrics are allowed.** When notification access is first on, a
+small pop-up says what spektr reads (the playing song's title, artist and position, nothing else),
+what it sends to find the words (title, artist and length, to the lyric sites it names), and
+where to turn it off. Shown once.
+
+**Shooting Star is a scene now.** It listens like Lanterns and Lighthouse. Every melody note sends
+a meteor across, high notes high and low notes just over the hills. The chord glows behind a ridge
+along the bottom, and the beat swells that glow. Hits still throw what they threw: a cluster on
+the big ones.
+
 **Pixels: no more split picture after a mode switch (Windows Terminal).** Switch from a text
 mode to a pixel mode and the top of the screen kept the old mode: a red wash, stray dots, a seam
 that moved up and down with the music. Cause: Windows Terminal builds a sixel image only from

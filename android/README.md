@@ -266,6 +266,12 @@ audio, and nothing leaves the device.
 
 Nothing else listens. Until you press capture, spektr does not touch the sound path.
 
+The lyric modes are the one thing that goes online, and only if you allow notification access.
+With it spektr reads the playing song's title, artist and position from the player, and no other
+notification. To find the words it sends the title, artist and length to lyric sites: lrclib.net,
+NetEase, QQ Music, Kugou, Kuwo and JioSaavn. No account, no id. The first time access is on, a
+small note says exactly this, once. Turn it off in settings, lyrics, song titles.
+
 ## Build it
 
 From the repository root, build a debug APK with the Gradle wrapper:
