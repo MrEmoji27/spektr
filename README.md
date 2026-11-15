@@ -148,7 +148,7 @@ column and then the right.
 | **Keys** | a lit keyboard; struck bands scroll away as notes | **Skyline** | a city across the water at night for music with no words: each melody note lights windows, the beat blinks the tower lights, the chord warms the sky |
 | **Band** | a little band playing what the onset detector hears: every kick, snare and hat lands on the kit | **Lighthouse** | a lighthouse over a night sea for music with no words: the beam turns once a bar and flashes on the beat, each melody note puts a ship's light on the horizon |
 | **Boombox** | ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture | **Swell** | an open sea, bass drives the swell, hits land ripples |
-| **Tunnel** | flying down a pipe, ribbed by the beat | **Shooting Star** | a night sky: meteors with lingering trails, a cluster of them on the big hits |
+| **Tunnel** | flying down a pipe, ribbed by the beat | **Shooting Star** | a night sky over a ridge: a meteor for every melody note, a cluster on the big hits |
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
 | **Riptide** | two currents of wave lines: the kick drives one, the hats the other, the snare bends them all | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
@@ -190,6 +190,8 @@ still, and the music arrives as events rather than as a level being redrawn.
 The meteors come from a drifting **radiant**, the point a real shower appears
 to diverge from, and each one leaves a trail that lingers and thins out behind it. Silence gets one
 now and then, lo-fi a single gentle one, a hard hit a cluster: a lead and a spray of small ones.
+It is a scene too: hills along the bottom, a meteor for every melody note (high notes cross high),
+and the chord glows behind the ridge.
 It has company now: **Constellations** grows figures by drawing one line per
 beat, **Star Trails** turns slowly round a fixed pole while its arcs build up, each
 ring brightening with its own part of the spectrum, and **Supernova** spends its whole budget on rare, hard hits ,

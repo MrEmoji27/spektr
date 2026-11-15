@@ -8,6 +8,7 @@ import numpy as np
 
 from ..render import cell_max, noise, pack_braille
 from . import Ctx, contrast_ramp, empty, mode
+from .lanterns import BAR_SURE, _hear
 
 _STAR_DENSITY = 1.0 / 260.0
 
@@ -28,6 +29,7 @@ _SHOOT_MAX = 40               # meteors alive at once, fragments included
 _SHOOT_LIT = 0.04             # the trail ends where it is fainter than this
 # kind: (speed in sky diagonals a second, brightness, head life s, trail fade s, fragments)
 _SHOOT_KINDS = {
+    "note": ((0.45, 0.60), (0.50, 0.75), 2.0, 0.28, (0, 0)),
     "gentle": ((0.40, 0.55), (0.45, 0.65), 2.4, 0.30, (0, 0)),
     "single": ((0.80, 1.00), (0.75, 0.95), 1.6, 0.20, (1, 2)),
     "cluster": ((0.95, 1.20), (0.95, 1.00), 1.4, 0.22, (3, 8)),
@@ -38,6 +40,12 @@ _SHOOT_KINDS = {
 _SHOOT_SOLID = 0.55
 _SHOOT_WIDE = 0.62
 _SHOOT_FRAGMENT_FADE = 0.6    # a fragment's trail fades this much sooner than its lead's
+# The scene (2026-11-15), as Lanterns and Lighthouse listen: a ridge along the bottom, every melody
+# note a meteor that crosses high for a high note and low for a low one, the chord a glow behind
+# the ridge, the beat a swell in that glow and in the stars. Hits still throw what they threw.
+_SHOOT_NOTE_GAP_S = 0.9       # melody: at most one meteor this often
+_SHOOT_RIDGE = 0.86           # the ridge's base line, as a share of the height
+_SHOOT_SWELL_S = 0.9          # a beat's swell, seconds to settle
 
 
 def _sky_colour(ctx: Ctx, field: np.ndarray) -> np.ndarray:
@@ -92,11 +100,28 @@ def _blur_merge(acc: np.ndarray, amount: float) -> np.ndarray:
 def _sky(dr: int, dc: int) -> dict:
     rng = np.random.default_rng(19)
     n = int(np.clip(dr * dc * _STAR_DENSITY, 40, 2200))
+    sy, sx = rng.integers(0, dr, n), rng.integers(0, dc, n)
+    mag = rng.uniform(0.10, 1.0, n) ** 2.2
+    # The ridge: two ranges of hills in one line; stars behind it are not there.
+    u = np.arange(dc, dtype=np.float32) / max(1, dc - 1)
+    ridge = dr * (_SHOOT_RIDGE - 0.05 * np.sin(u * 5.3 + 0.8) - 0.03 * np.sin(u * 13.0 + 2.1)
+                  - 0.012 * np.sin(u * 37.0))
+    ridge = np.minimum(ridge, dr - 2.0).astype(np.float32)
+    y = np.arange(dr, dtype=np.float32)[:, None]
+    land = y >= ridge[None, :]
+    top = max(0, int(ridge.min() - dr * 0.32))
+    shape = np.exp(-np.maximum(ridge[None, :] - y[top:], 0.0) / (dr * 0.09)).astype(np.float32)
+    shape *= ~land[top:]
+    up = sy < ridge[sx] - 1
     return {
-        "sy": rng.integers(0, dr, n),
-        "sx": rng.integers(0, dc, n),
-        "mag": rng.uniform(0.10, 1.0, n) ** 2.2,
-        "tw": np.ones(n, dtype=np.float32),
+        "sy": sy[up],
+        "sx": sx[up],
+        "mag": mag[up],
+        "land": land, "glow_top": top, "glow_shape": shape,
+        "rim": (np.clip(np.rint(ridge).astype(np.int64), 0, dr - 1), np.arange(dc)),
+        "chroma": np.zeros(12, np.float32), "bed": np.zeros(12, np.float32), "loud": 0.0,
+        "glow": 0.0, "swell": 0.0, "beat": None, "note": -1, "since": 9.0,
+        "tw": np.ones(int(up.sum()), dtype=np.float32),
         "tw_tick": -1,
         "meteors": [],
         "grain": noise((dr, dc), 919),
@@ -114,8 +139,10 @@ def _ask(ctx: Ctx) -> float:
     return 0.55 * hit + 0.25 * min(1.0, ctx.energy * 1.6) + 0.20 * float(ctx.drive)
 
 
-def _throw(st: dict, dr: int, dc: int, kind: str, ask: float, t: float) -> None:
+def _throw(st: dict, dr: int, dc: int, kind: str, ask: float, t: float, pitch: float | None = None) -> None:
     """Start a meteor (gentle, single) or a cluster, from the drifting radiant's side of the sky.
+
+    With ``pitch`` (0 low .. 1 high, a melody note) it flies through a point that high in the sky.
 
     A meteor is a dict: head position and velocity in dots, brightness, ``size`` (1 a lead, under
     1 a fragment), head ``age`` and ``life``, its trail's ``fade`` time, and ``trail``: where the
@@ -123,7 +150,14 @@ def _throw(st: dict, dr: int, dc: int, kind: str, ask: float, t: float) -> None:
     rng = st["rng"]
     rx = dc * (0.5 + 0.42 * math.cos(st["rad"]))
     ry = dr * (0.5 + 0.42 * math.sin(st["rad"] * 0.7))
-    aim = math.atan2(dr * 0.5 - ry, dc * 0.5 - rx) + float(rng.uniform(-0.5, 0.5))
+    if pitch is None:
+        aim = math.atan2(dr * 0.5 - ry, dc * 0.5 - rx) + float(rng.uniform(-0.5, 0.5))
+    else:
+        sky = dr * _SHOOT_RIDGE
+        ry = min(ry, sky * 0.9)
+        py = sky * (0.82 - 0.72 * pitch)
+        px = dc * float(rng.uniform(0.3, 0.7))
+        aim = math.atan2(py - ry, px - rx) if abs(py - ry) + abs(px - rx) > 4 else float(rng.uniform(-0.4, 0.4))
     sa, ca = math.sin(aim), math.cos(aim)
     ex, ey = _edge_entry(rx, ry, np.array([ca]), np.array([sa]), dr, dc)
     ex, ey = float(ex[0]), float(ey[0])
@@ -171,7 +205,7 @@ def _ink_segments(layer: np.ndarray, y0, x0, y1, x1, v) -> None:
 
 
 @mode("Shooting Star", group="cosmos",
-      blurb="a night sky: meteors with lingering trails, a cluster of them on the big hits")
+      blurb="a night sky over a ridge: a meteor for every melody note, a cluster on the big hits")
 def shooting_star(ctx: Ctx):
     """A sky that is mostly empty, and a beat that puts something across it."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
@@ -183,9 +217,28 @@ def shooting_star(ctx: Ctx):
     dt = max(1e-4, ctx.dt)
     t = ctx.t
 
+    # What the scene hears: the melody note, the chord under it, the beat of the bar.
+    note, strength, chord = _hear(ctx, st)
+    st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
+    if ctx.bar_confidence >= BAR_SURE and ctx.beat_in_bar is not None and ctx.beat_in_bar != st["beat"]:
+        st["swell"] = 1.0 if ctx.beat_in_bar == 0 else max(st["swell"], 0.55)
+    st["beat"] = ctx.beat_in_bar
+    st["swell"] *= math.exp(-dt / _SHOOT_SWELL_S)
+    swell = st["swell"] * st["loud"]
+
     field = np.zeros((dr, dc), dtype=np.float32)
-    field[st["sy"], st["sx"]] = np.clip(st["mag"] * _star_twinkle(st, ctx) * _sky_lift(ctx), 0.0, 1.0)
+    lift = min(1.0, _sky_lift(ctx) + 0.2 * swell)
+    field[st["sy"], st["sx"]] = np.clip(st["mag"] * _star_twinkle(st, ctx) * lift, 0.0, 1.0)
     st["rad"] = (st["rad"] + dt * 0.035) % (2 * math.pi)
+
+    # A melody note is a meteor: a high note crosses high, a low one skims the ridge.
+    st["since"] += dt
+    if note >= 0 and note != st["note"] and st["since"] >= _SHOOT_NOTE_GAP_S:
+        st["since"] = 0.0
+        _throw(st, dr, dc, "note", 0.0, t, pitch=(note + 0.5) / 12.0)
+        st["meteors"][-1]["bright"] *= 0.8 + 0.2 * min(1.0, 0.4 * st["loud"] + strength)
+        st["last"]["gentle"] = t
+    st["note"] = note
 
     # What asks for a meteor: a hit, by how hard it asks; silence, now and then.
     last = st["last"]
@@ -262,6 +315,20 @@ def shooting_star(ctx: Ctx):
         thin = (trail < _SHOOT_SOLID) & (trail < _SHOOT_LIT + (_SHOOT_SOLID - _SHOOT_LIT) * g)
         trail[thin] = 0.0
         np.maximum(field, trail, out=field)
+
+    # The ground: the chord's glow behind the ridge, thinning upward; the ridge hides what is
+    # behind it and shows as one faint line.
+    warm = min(1.0, st["glow"] + 0.3 * swell)
+    if warm > 0.02:
+        g = st["grain"]
+        if g.shape != field.shape:
+            g = st["grain"] = noise((dr, dc), 919)
+        top = st["glow_top"]
+        v = st["glow_shape"] * np.float32(0.75 * warm)
+        band = field[top:]
+        np.maximum(band, np.where(g[top:] < v, np.float32(0.1) + 0.5 * v, np.float32(0.0)), out=band)
+    field[st["land"]] = 0.0
+    field[st["rim"]] = 0.2 + 0.35 * warm
 
     dots = field > _SHOOT_LIT
     codes = pack_braille(dots)

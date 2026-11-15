@@ -179,6 +179,61 @@ def test_a_trail_outlives_its_head_then_goes():
     assert gone_at is not None and cleared_at is not None and cleared_at > gone_at + 0.1
 
 
+def _song(state, t, note, chord=(0, 4, 7)):
+    """Quiet music with a held chord and one melody note on top; no hits."""
+    ctx = _ctx(state, t, energy=0.25)
+    ctx.chroma = np.zeros(12, np.float32)
+    ctx.chroma[list(chord)] = 0.5
+    if note is not None:
+        ctx.chroma[note] = 1.0
+    return ctx
+
+
+def test_every_melody_note_sends_a_meteor_and_a_high_note_flies_higher():
+    """2026-11-15, the user: work like the scenes do. A note is a meteor; its pitch is its height."""
+    fn = M.get("Shooting Star").fn
+    heights = {}
+    for note in (1, 10):
+        state: dict = {}
+        for f in range(int(3 / DT)):
+            fn(_song(state, f * DT, None))
+        assert not _meteors(state), "a held chord alone threw a meteor"
+        ys = []
+        for f in range(int(3 / DT), int(5 / DT)):
+            fn(_song(state, f * DT, note))
+            ys += [m["y"] for m in _meteors(state) if m["age"] < m["life"]]
+        assert ys, f"note {note} sent nothing"
+        heights[note] = float(np.median(ys))
+    assert heights[10] < heights[1], "the high note did not cross above the low one"
+
+
+def test_melody_meteors_keep_their_gap():
+    fn = M.get("Shooting Star").fn
+    state: dict = {}
+    births = []
+    for f in range(int(12 / DT)):
+        t = f * DT
+        before = len(_meteors(state))
+        fn(_song(state, t, (1, 3, 6, 8, 10)[int(t / 0.3) % 5]))
+        if len(_meteors(state)) > before:
+            births.append(t)
+    assert len(births) >= 6
+    assert min(np.diff(births)) >= cosmos._SHOOT_NOTE_GAP_S - DT
+
+
+def test_the_chord_glows_behind_a_ridge_that_hides_the_sky():
+    fn = M.get("Shooting Star").fn
+    quiet: dict = {}
+    full: dict = {}
+    for f in range(int(6 / DT)):
+        a = fn(_ctx(quiet, f * DT))[0]
+        b = fn(_song(full, f * DT, None))[0]
+    low = slice(int(a.shape[0] * 0.55), int(a.shape[0] * 0.8))
+    lit = lambda c: int(((c != BRAILLE_BASE) & (c != SPACE)).sum())  # noqa: E731
+    assert lit(b[low]) > 3 * lit(a[low]) + 20, "a full chord put no glow behind the ridge"
+    assert lit(a[-1:]) == 0 and lit(b[-1:]) == 0, "something showed through the land"
+
+
 # ── Constellations ───────────────────────────────────────────────────────────
 
 def _play_groove(fn, state, secs, t0=0.0):

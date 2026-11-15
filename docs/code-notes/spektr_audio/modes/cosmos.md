@@ -1033,6 +1033,23 @@ every 0.7 s; gentle from 0.30, every 3.5 s; an onset under 0.5 (hats) never more
 Silence: a gentle one every 8-12 s. Simulated: a minute of silence 5; 30 s of lo-fi 8 gentle; 30 s
 of a drop 16 clusters and 16 singles.
 
+## Shooting Star is a scene (2026-11-15)
+
+The user: make it work like the scenic modes. So it listens the way Lanterns and Lighthouse do,
+through the same `_hear` (lanterns.py). Nothing was taken out: hits still throw what they threw.
+
+- Melody note: one meteor (`note` kind: slow, no fragments), at most every `_SHOOT_NOTE_GAP_S`
+  (0.9 s). Pitch is height. `_throw(..., pitch=)` aims the meteor through a point that high in
+  the sky: a high note crosses high, a low one skims the ridge. A note also resets the gentle
+  timer, so soft hits do not pile on top of a melody.
+- Chord: a glow behind the ridge, dithered with the fixed grain, thinning upward.
+- Beat: when the bar is sure, each beat swells the glow and lifts the stars; the downbeat most.
+- Ridge: hills along the bottom (`_SHOOT_RIDGE`, 0.86 of the height), built once per size in
+  `_sky`. Stars behind it are dropped. Meteors go down behind it. One faint line marks its top.
+
+Silence is as before, plus the ridge line. Cost 0.45 ms at 110x30, 3.1 ms at 380x96.
+Tests: the last three Shooting Star tests in `tests/test_cosmos_family.py`.
+
 ## Star Trails, longer trails (2026-11-07)
 
 The user: longer trails, more of the screen filled. `_TRAIL_TAU` 3.2 -> 7.0 s, `_TRAIL_FILL` 0.95 ->
