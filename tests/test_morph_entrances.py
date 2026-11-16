@@ -287,3 +287,64 @@ def test_the_clean_morph_costs_a_fraction_of_the_bent_one():
         return time.perf_counter() - t0
 
     assert cost(travel=False) < cost(travel=True) * 0.5
+
+
+# -- the clean morph on cells (2026-11-16) ------------------------------------
+
+def _reveal_on_dots(old, new, progress, push, style):
+    """The clean braille morph as it was written first, dot by dot: the reference."""
+    from spektr_audio.render import pack_braille
+
+    fade = float(dissolve.ease(min(1.0, progress / dissolve.FADE_BY)))
+    dots_old = dissolve._braille_dots(old[0])
+    dots_new = dissolve._braille_dots(new[0])
+    rank = dissolve._rank(*dots_new.shape)
+    arrived = rank < dissolve._arrival(progress, style, rank.shape, 1.0, push)
+    kept = dots_old & (rank < np.float32(1.0 - fade))
+    showing_new = arrived & dots_new
+    showing_old = ~arrived & kept
+    own = dissolve._dot_count(showing_new) >= dissolve._dot_count(showing_old)
+    return pack_braille(showing_new | showing_old), np.where(own, new[1], old[1])
+
+
+@pytest.mark.parametrize("entrance", [None, *dissolve.ENTRANCE_NAMES])
+@pytest.mark.parametrize("shape", [(100, 380), (24, 80), (7, 13), (2, 3)])
+def test_the_clean_morph_on_cells_is_the_same_picture_dot_for_dot(entrance, shape):
+    """It mixes bytes per cell now, not dots: faster, and not one dot or colour may differ."""
+    rng = np.random.default_rng(len(entrance or '') * 1000 + shape[1])
+    rows, cols = shape
+
+    def frame(fill):
+        codes = (BRAILLE_BASE + ((rng.random((rows, cols, 8)) < fill) * (1 << np.arange(8))).sum(axis=2)).astype(np.int32)
+        codes[rng.random((rows, cols)) < 0.1] = 32
+        return codes, rng.integers(0, 16, (rows, cols)).astype(np.int32)
+
+    old, new = frame(0.4), frame(0.15)
+    for levels in (None, rng.random(48).astype(np.float32)):
+        style = dissolve.Style(travel=False, entrance=entrance, levels=levels)
+        for progress in (0.02, 0.2, 0.41, 0.5, 0.73, 0.97):
+            push = float(rng.uniform(0.0, 0.3))
+            got = dissolve.blend(old, new, progress, push=push, style=style)
+            want = _reveal_on_dots(old, new, progress, push, style)
+            assert got[0].dtype == want[0].dtype
+            assert np.array_equal(got[0], want[0]) and np.array_equal(got[1], want[1]), (entrance, progress)
+
+
+def test_the_clean_morph_at_double_detail_is_cheap():
+    """Pixels draw at 380x100. The morph's own share of a frame there was 5.4 ms; it is about 1."""
+    import time
+
+    rng = np.random.default_rng(5)
+    codes = lambda: (BRAILLE_BASE + rng.integers(0, 256, (100, 380))).astype(np.int32)  # noqa: E731
+    old, new = (codes(), np.zeros((100, 380), np.int32)), (codes(), np.ones((100, 380), np.int32))
+    style = dissolve.Style(travel=False, entrance="burst")
+    ours, ref = [], []
+    for i in range(12):
+        p = 0.1 + 0.06 * i
+        t0 = time.perf_counter()
+        dissolve.blend(old, new, p, style=style)
+        t1 = time.perf_counter()
+        _reveal_on_dots(old, new, p, 0.0, style)
+        ours.append(t1 - t0)
+        ref.append(time.perf_counter() - t1)
+    assert min(ours) < 0.5 * min(ref), (min(ours) * 1000, min(ref) * 1000)

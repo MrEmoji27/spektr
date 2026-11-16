@@ -78,3 +78,8 @@ Block until ``name`` has no warm-up pending. True if it finished.
 *Line 168, above `self._cv.wait_for(lambda: self._stopped, timeout=self.gap)`:*
 
 Leave the render path a breath between two warm-ups.
+
+## `request(..., seen=None)` (2026-11-16)
+
+`seen(name, picture)` is called on the warmer's thread with what the mode drew. The widget uses it
+to learn that a mode is not dots before it is on screen (widget.md, the stutter section).

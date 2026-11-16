@@ -152,3 +152,41 @@ def test_the_morph_mask_is_built_before_the_first_morph():
     assert done.wait(5.0)
     warmer.stop()
     assert ran and ran[0] is not threading.main_thread()
+
+
+def test_with_pixels_the_next_mode_is_warmed_at_double_detail():
+    """Pixels draw a mode at twice the columns and rows. Warmed at the plain size, its first frame
+    on screen built everything again: 111 ms on the frame a morph starts (2026-11-16)."""
+    asked = []
+    viz = AudioVisualizer(settings=Settings())
+    viz.set_mode("Wave")
+    viz.expect("Valentine")
+    viz._warmer.stop()
+    viz._warmer.request = lambda name, state, w, h, palette, seen=None: asked.append((name, w, h))
+    viz._warm_window(W, H)
+    assert ("Valentine", W, H) in asked, "text: the plain size"
+    asked.clear()
+    viz._direct = True
+    viz._sixel_wanted = lambda: True
+    viz._warm_window(W, H)
+    assert ("Valentine", 2 * W, 2 * H) in asked and ("Valentine", W, H) not in asked
+    asked.clear()
+    viz._sixel_single.add("Valentine")              # a mode too slow at double detail is shown at single
+    viz._warm_window(W, H)
+    assert ("Valentine", W, H) in asked
+    asked.clear()
+    viz._sixel_single.clear()
+    viz._mode_state["Valentine"][("x", 2 * W, 2 * H)] = 1
+    viz._warm_window(W, H)
+    assert not [a for a in asked if a[0] == "Valentine"], "already drawn at that size: nothing to warm"
+
+
+def test_a_text_mode_warmed_at_double_detail_is_then_warmed_at_the_plain_size():
+    """Pixels show a mode that is not dots as text at the plain size. The warm frame finds that out, so the frame on screen does not."""
+    viz = AudioVisualizer(settings=Settings())
+    viz._warmed("Dots", (np.full((4, 4), 0x28FF), np.zeros((4, 4), int)))
+    assert "Dots" not in viz._sixel_text
+    viz._warmed("Letters", (np.full((4, 4), ord("A")), np.zeros((4, 4), int)))
+    viz._warmed("Blocks", (np.full((4, 4), 0x28FF), np.zeros((4, 4), int), np.zeros((4, 4), int)))
+    assert {"Letters", "Blocks"} <= viz._sixel_text
+    viz._warmer.stop()

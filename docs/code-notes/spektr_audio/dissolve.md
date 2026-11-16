@@ -696,3 +696,36 @@ another shape, but the morph does not have to die here: the outgoing
 picture is resampled onto the new one's size and carries on, so the
 change finishes as a morph at the size it is now being drawn at,
 rather than cutting to the incoming frame on the frame it resized.
+
+## The clean morph on cells (2026-11-16)
+
+The user: the morph must not lag or break with the glow shader on. The shader runs in the
+terminal and costs us nothing. What lagged was our own frame: at double detail (pixels, 380x100
+cells, 304,000 dots) `_reveal` unpacked both pictures to dots, compared, and packed again.
+5.3 ms a frame.
+
+A braille cell's eight dots are the eight bits of its code. So:
+
+- `_rank8(rows, cols)`: the blue-noise rank per dot, laid out (rows, cols, 8) in bit order.
+  Cached.
+- `_arrival8`: the same numbers `_arrival` gives for the dot grid, in that layout. An entrance
+  that depends on the column alone (`draw`, or none) is worked out per dot column and broadcast.
+  The others take their order from `_order_base8` (cached). The ease runs in two kept buffers
+  (`_buffers`); allocating a megabyte five times a frame was most of its cost.
+- `_bytes`: `rank < arrival` packed to one byte per cell. Flat `packbits`: 0.01 ms. Along axis 2
+  it was 0.6.
+- The mix: `new & arrived | old & ~arrived & kept`. Whose colour: `_POP` (a 256-entry dot count).
+
+Same operations on the same numbers in the same order, so the picture is the same dot for dot.
+`tests/test_morph_entrances.py` holds the old dot-by-dot code as the reference and compares every
+entrance at four sizes.
+
+| entrance | before | now |
+|---|---|---|
+| none | 3.5 ms | 0.8 |
+| draw | 5.7 | 0.7 |
+| burst, ripple, clash | 5.3 | 0.9 |
+| rise | 5.8 | 1.8 |
+
+Not touched: the classic morph (`travel`), 16 ms at this size. It bends both pictures and is the
+user's own choice in settings.

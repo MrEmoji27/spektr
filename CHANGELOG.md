@@ -20,6 +20,12 @@ back. The picture now goes back inside the same frame the repaint is in. Measure
 Terminal: 12 broken frames in 390 before, none in 400 after. First step of a rework of how the
 picture reaches the terminal.
 
+**Pixels: a mode switch no longer stutters.** Two causes, both ours. The morph mixed the two
+pictures dot by dot; it now mixes a byte per cell and is the same picture for a fifth of the
+work. And the next mode was warmed up at the wrong size for pixels, so its first frame on screen
+built everything again. Live in Windows Terminal with the glow on, 16 switches: 11 now run with
+no long frame, 4 did before.
+
 **Android: a note the first time lyrics are allowed.** When notification access is first on, a
 small pop-up says what spektr reads (the playing song's title, artist and position, nothing else),
 what it sends to find the words (title, artist and length, to the lyric sites it names), and

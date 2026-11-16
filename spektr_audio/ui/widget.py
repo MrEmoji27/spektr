@@ -292,12 +292,21 @@ class AudioVisualizer(Widget):
         if w < 2 or h < 1:
             return
         busy = (self.mode_name, self._dissolve_from)
+        # Pixels draw a mode at double detail: warm it at that size, or the warm frame is for a
+        # size it is never shown at and its first real frame pays in full (2026-11-16: 111 ms).
+        double = self._direct and self._sixel_wanted()
         for name, state in self._mode_state.items():
             if name in busy:
                 continue
-            if any(isinstance(k, tuple) and k[1:] == (w, h) for k in state):
+            k = 2 if double and name not in self._sixel_text and name not in self._sixel_single else 1
+            if any(isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
                 continue
-            self._warmer.request(name, state, w, h, self.palette)
+            self._warmer.request(name, state, w * k, h * k, self.palette, self._warmed if k == 2 else None)
+
+    def _warmed(self, name: str, out: tuple) -> None:
+        """A mode's warm frame at double detail: if it is not dots it will be shown as text at the plain size, so say so now and the next pass warms that size. Otherwise its first frame on screen is drawn twice."""
+        if len(out) != 2 or not sixel.is_dots(out[0]):
+            self._sixel_text.add(name)
 
     def expect(self, name: str | None) -> None:
         """Name the mode that is coming next, so its memory is kept and its first frame drawn before it is shown."""

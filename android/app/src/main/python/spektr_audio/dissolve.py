@@ -205,6 +205,83 @@ def _arrival(progress: float, style, shape: tuple[int, int], aspect: float,
     return ease(t / (span * (1.0 - ENTRANCE_FRONT)))
 
 
+# The clean morph between two braille pictures, on cells (2026-11-16). A cell's eight dots are the
+# eight bits of its code, so "which dots have handed over" is one byte per cell, and the mix is
+# three bit operations per cell in place of unpacking both pictures to dots and packing the result.
+# Same picture, dot for dot. At double detail (380x100) it was 5.4 ms a frame; see dissolve.md.
+_BIT_DY, _BIT_DX = (np.array([int(np.argwhere(BRAILLE_BITS == 1 << i)[0][k]) for i in range(8)]) for k in (0, 1))
+_POP = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
+
+
+def _cells8(grid: np.ndarray) -> np.ndarray:
+    """A dot grid as (rows, cols, 8): each cell's dots, in the order of the bits of its braille code."""
+    h, w = grid.shape
+    return np.ascontiguousarray(grid.reshape(h // 4, 4, w // 2, 2)[:, _BIT_DY, :, _BIT_DX].transpose(1, 2, 0))
+
+
+def _cols8(per_column: np.ndarray) -> np.ndarray:
+    """One value per dot column, as (1, cols, 8)."""
+    return per_column.reshape(-1, 2)[:, _BIT_DX][None]
+
+
+@lru_cache(maxsize=4)
+def _rank8(rows: int, cols: int) -> np.ndarray:
+    return _cells8(_rank(rows * 4, cols * 2))
+
+
+@lru_cache(maxsize=16)
+def _order_base8(rows: int, cols: int, entrance: str) -> np.ndarray:
+    return _cells8(_order_base(rows * 4, cols * 2, entrance, 1.0))
+
+
+def _arrival8(progress: float, style, rows: int, cols: int, push: float = 0.0) -> np.ndarray:
+    """``_arrival`` for the dot grid of ``rows`` x ``cols`` cells, laid out per cell."""
+    if style.entrance is None:
+        return _cols8(_handover(progress, style.wavefront,
+                                _sweep(cols * 2, style.levels, style.music), style.handover))
+    lo, hi = style.handover
+    span = hi - lo
+    if style.entrance == "draw":
+        order = _cols8(_sweep(cols * 2, style.levels, style.music))
+    else:
+        order = _order_base8(rows, cols, style.entrance)
+        if style.entrance in ("rise", "fall"):
+            plain = np.arange(cols * 2, dtype=np.float32) / max(1, cols * 2 - 1)
+            lead = _sweep(cols * 2, style.levels, style.music) - plain
+            order = np.clip(order + 0.2 * _cols8(lead), 0.0, 1.0)
+    # ease(t / ...) as in _arrival, the same operations in the same order, but in two buffers that
+    # are kept: allocating a megabyte five times a frame was most of what this cost.
+    p, q = _buffers(order.shape)
+    np.multiply(order, span * ENTRANCE_FRONT, out=p)
+    np.subtract(progress + push * ENTRANCE_PUSH - lo, p, out=p)
+    np.divide(p, span * (1.0 - ENTRANCE_FRONT), out=p)
+    np.clip(p, 0.0, 1.0, out=p)
+    np.multiply(p, p, out=q)
+    np.multiply(p, 2.0, out=p)
+    np.subtract(3.0, p, out=p)
+    return np.multiply(q, p, out=p)
+
+
+_SCRATCH: dict = {}
+
+
+def _buffers(shape: tuple) -> tuple[np.ndarray, np.ndarray]:
+    """Two float32 work arrays of ``shape``. One size at a time: the terminal has one."""
+    if _SCRATCH.get("shape") != shape:
+        _SCRATCH.update(shape=shape, pair=(np.empty(shape, np.float32), np.empty(shape, np.float32)))
+    return _SCRATCH["pair"]
+
+
+def _bytes(dots8: np.ndarray) -> np.ndarray:
+    """(rows, cols, 8) booleans as one byte per cell, bit i from dot i."""
+    return np.packbits(dots8.reshape(-1), bitorder="little").reshape(dots8.shape[:2])
+
+
+def _bits(codes: np.ndarray) -> np.ndarray:
+    """Each cell's dots as a byte; a cell that is not braille has none."""
+    return np.where((codes >= BRAILLE_BASE) & (codes < BRAILLE_BASE + 256), codes - BRAILLE_BASE, 0).astype(np.uint8)
+
+
 def _rank(rows: int, cols: int) -> np.ndarray:
     """Per cell, its place in the reveal order, in ``[0, 1)``."""
     return bluenoise.tile(bluenoise.mask(MASK), rows, cols)
@@ -451,15 +528,14 @@ def _reveal(old: tuple, new: tuple, kind_old: tuple[int, bool],
     """The new picture behind the front; ahead of it, the old one fading."""
     fade = float(ease(min(1.0, progress / FADE_BY)))
     if kind_old == kind_new == (2, True):
-        dots_old = _braille_dots(old[0])
-        dots_new = _braille_dots(new[0])
-        rank = _rank(*dots_new.shape)
-        arrived = rank < _arrival(progress, style, rank.shape, 1.0, push)
-        kept = dots_old & (rank < np.float32(1.0 - fade))
-        showing_new = arrived & dots_new
-        showing_old = ~arrived & kept
-        codes = pack_braille(showing_new | showing_old)
-        own = _dot_count(showing_new) >= _dot_count(showing_old)
+        rows, cols = new[0].shape
+        rank = _rank8(rows, cols)
+        arrived = _bytes(rank < _arrival8(progress, style, rows, cols, push))
+        kept = _bytes(rank < np.float32(1.0 - fade))
+        showing_new = _bits(new[0]) & arrived
+        showing_old = _bits(old[0]) & ~arrived & kept
+        codes = (showing_new | showing_old).astype(np.int32) + BRAILLE_BASE
+        own = _POP[showing_new] >= _POP[showing_old]
         return codes, np.where(own, new[1], old[1])
     rows, cols = new[0].shape
     rank = _rank(rows, cols)

@@ -1131,3 +1131,24 @@ for 311 KB; longest gap between ticks 72 ms against 21 ms usual. The 110-320 ms 
 detail (7-8 ms and 5-8 ms), the blend (7-9 ms), the encode (1-3 ms). 19-24 ms a frame against 3-15
 steady, and the new mode's first frame once took 95 ms headless. If switches still feel heavy,
 the lever is `dissolve.blend` and the first frame, not bytes. Not touched.
+
+## A mode switch under pixels, the stutter (2026-11-16)
+
+The user: accommodate the glow shader, the morph must not break or lag. Measured live first
+(Windows Terminal, 190x50, pixels at double detail, glow on, fps unlimited, 16 switches with the
+`m` key's own action). The slowest paint inside a switch was 21 to 44 ms against 17 usual, tick
+gaps up to 74 ms. The shader was not the cause. Three things of ours were:
+
+1. `dissolve.blend`, 5 to 8 ms a frame. Now about 1 (dissolve.md).
+2. `_warm_window` warmed the next modes at the terminal's size. Pixels draw them at twice that, and
+   a mode's scratch is keyed by size, so the warm frame was thrown away and the first frame on
+   screen built everything again (111 ms once, headless). It now warms at double size when the
+   direct writer is painting pixels and the mode is not known to be text or slow.
+3. A mode that is not dots is found out on its first frame on screen: drawn at double, then drawn
+   again at the plain size. `_warmed` (called by the warmer with the warm frame) now puts such a
+   mode in `_sixel_text` ahead of time; the next `_warm_window` pass warms the plain size.
+
+After: 11 of 16 switches have no tick gap over 24 ms (4 before). p99 tick gap 55 -> 35 ms. Still
+long: Scatter -> Flame -> Pulse (two heavy modes drawn at once, 29-34 ms) and the two text modes
+in the run (Boombox, Tunnel: 150-180 KB of text a frame). A morph frame with the glow on was
+looked at in a screenshot: whole, no tear.

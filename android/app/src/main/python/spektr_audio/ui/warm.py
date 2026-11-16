@@ -41,14 +41,14 @@ class ModeWarmer:
         self._thread: threading.Thread | None = None
         self._stopped = False
 
-    def request(self, name: str, state: dict, w: int, h: int, palette) -> None:
-        """Draw ``name`` once into ``state`` at ``w`` x ``h``, soon."""
+    def request(self, name: str, state: dict, w: int, h: int, palette, seen=None) -> None:
+        """Draw ``name`` once into ``state`` at ``w`` x ``h``, soon. ``seen(name, picture)`` is then called on the warmer's thread."""
         with self._cv:
             if self._stopped or self._running == name:
                 return
             if any(job[0] == name for job in self._queue):
                 return
-            self._queue.append((name, state, w, h, palette))
+            self._queue.append((name, state, w, h, palette, seen))
             self._start()
             self._cv.notify_all()
 
@@ -108,7 +108,7 @@ class ModeWarmer:
                     return
                 task = self._tasks.pop(0) if self._tasks else None
                 if task is None:
-                    name, state, w, h, palette = self._queue.pop(0)
+                    name, state, w, h, palette, seen = self._queue.pop(0)
                     self._running = name
             if task is not None:
                 try:
@@ -117,7 +117,9 @@ class ModeWarmer:
                     pass
                 continue
             try:
-                self._warm(name, state, w, h, palette)
+                out = self._warm(name, state, w, h, palette)
+                if seen is not None and out is not None:
+                    seen(name, out)
             except Exception:
                 pass
             finally:
@@ -127,8 +129,8 @@ class ModeWarmer:
                     self._cv.wait_for(lambda: self._stopped, timeout=self.gap)
 
     @staticmethod
-    def _warm(name: str, state: dict, w: int, h: int, palette) -> None:
+    def _warm(name: str, state: dict, w: int, h: int, palette):
         m = mode_registry.ensure_loaded(name)
         if m is None or m.is_plugin:
-            return
-        m.fn(warm_ctx(w, h, palette, state))
+            return None
+        return m.fn(warm_ctx(w, h, palette, state))
