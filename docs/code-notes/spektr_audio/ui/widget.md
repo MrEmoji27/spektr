@@ -1152,3 +1152,29 @@ After: 11 of 16 switches have no tick gap over 24 ms (4 before). p99 tick gap 55
 long: Scatter -> Flame -> Pulse (two heavy modes drawn at once, 29-34 ms) and the two text modes
 in the run (Boombox, Tunnel: 150-180 KB of text a frame). A morph frame with the glow on was
 looked at in a screenshot: whole, no tear.
+
+## The switches that were still slow (2026-11-16, later)
+
+The user: fix those too. Logged what sat inside each long gap. The finding: a tick longer than the
+timer's interval loses the next slot, so a 26 ms morph frame shows as a 46 ms gap. The cure is a
+shorter tick, not a faster terminal.
+
+- `_outgoing`: a pair of modes over `OUTGOING_FULL_RATE` (half) of a frame draws the old mode
+  every other frame and shows `_old_last` in between. The old picture is dissolving; its half rate
+  does not show. Light pairs are drawn every frame as before.
+- `spent`: from `dissolve.FADE_BY` on, a clean morph does not use the old picture at all (test in
+  `tests/test_eco.py` proves it). `_picture` says so and `_outgoing` hands back the last one
+  without drawing. The last quarter of every clean morph draws one mode, not two.
+- `_mode_state2`: a second scratch per mode for double detail. `Ctx.scratch` keeps one size and
+  rebuilds for another, so a dots mode drawn at 1x in a morph with a text mode and at 2x after
+  rebuilt everything on that frame (Tunnel 33-50 ms). Now each detail keeps its own.
+- `dissolve.prime`: the warmer builds the clean morph's tables for the size on screen
+  (`_primed`), so the first morph does not.
+
+Live, same run as above: 12 of 16 switches with no tick gap over 26 ms (11 after the first pass,
+4 at the start). Worst gap 74 -> 61 ms.
+
+Still long, one frame each, at the very start of the switch: Scatter -> Flame (30 ms tick),
+Flame -> Pulse (26), Retro -> Auroras (18 ms tick, 51 gap), Boombox -> Tunnel (16 ms tick, 46 gap:
+Tunnel's first frame at 1x is cold, only 2x was warmed). The classic morph (16 ms blend) is not
+touched yet.

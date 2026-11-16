@@ -52,6 +52,7 @@ SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for 
 TEXT_BACKLOG = 2        # ... and a direct text frame is not built while more than this many wait
 SIXEL_DOUBLE_MS = 20.0  # a double-detail paint (mode, image, write) slower than this ...
 SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode gets pixels at single detail
+OUTGOING_FULL_RATE = 0.5  # a morph draws the outgoing mode every frame while both modes fit in this share of a frame
 
 
 IDLE_FPS = 15
@@ -123,6 +124,14 @@ class AudioVisualizer(Widget):
         self._plain = Plain()
 
         self._mode_state: dict[str, dict] = {}
+        # The same, for a mode drawn at double detail (pixels). A mode's scratch holds one size
+        # and is rebuilt for another, so one dict for both rebuilt it on every change of detail:
+        # after a morph with a text mode the new mode went 1x -> 2x and paid its first frame again
+        # (Tunnel: 33-50 ms, 2026-11-16).
+        self._mode_state2: dict[str, dict] = {}
+        self._old_last: tuple | None = None       # the outgoing mode's last drawn picture, (name, picture)
+        self._old_rested = False                  # ... and whether the last morph frame reused it
+        self._primed: tuple | None = None         # the size the morph's tables were last built for
         self._recent: list[str] = []
         self._upcoming: str | None = None
         self._warmer = ModeWarmer()
@@ -282,6 +291,7 @@ class AudioVisualizer(Widget):
         previous = self._mode_state
         window = self._mode_window(extra)
         self._mode_state = {name: previous.get(name, {}) for name in window}
+        self._mode_state2 = {name: self._mode_state2.get(name, {}) for name in window}
         for name in window:
             mode_registry.ensure_loaded(name)
         size = self.size
@@ -295,10 +305,15 @@ class AudioVisualizer(Widget):
         # Pixels draw a mode at double detail: warm it at that size, or the warm frame is for a
         # size it is never shown at and its first real frame pays in full (2026-11-16: 111 ms).
         double = self._direct and self._sixel_wanted()
-        for name, state in self._mode_state.items():
+        k = 2 if double else 1
+        if self._primed != (h * k, w * k):
+            self._primed = (h * k, w * k)
+            self._warmer.prime(lambda rows=h * k, cols=w * k: dissolve.prime(rows, cols))
+        for name in self._mode_state:
             if name in busy:
                 continue
             k = 2 if double and name not in self._sixel_text and name not in self._sixel_single else 1
+            state = (self._mode_state2 if k == 2 else self._mode_state)[name]
             if any(isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
                 continue
             self._warmer.request(name, state, w * k, h * k, self.palette, self._warmed if k == 2 else None)
@@ -395,6 +410,7 @@ class AudioVisualizer(Widget):
         self._frozen_old = (
             self._last_frame if self._last_frame_mode == source else None
         )
+        self._old_last = None
 
     def preview_mode(self, name: str) -> None:
         """Show a mode without committing to it — for the picker."""
@@ -641,6 +657,7 @@ class AudioVisualizer(Widget):
         self._spring, self._stereo_l, self._stereo_r = self._new_springs(n)
         self._peaks = Peaks(n)
         self._mode_state.clear()
+        self._mode_state2.clear()
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
 
@@ -653,6 +670,7 @@ class AudioVisualizer(Widget):
         self.settings.bands = 0 if n <= 0 else max(8, min(64, n))
         self.analyser.set_bands(self.settings.bands or N_BANDS)
         self._mode_state.clear()
+        self._mode_state2.clear()
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
         self._refresh_unless_direct()
@@ -923,10 +941,12 @@ class AudioVisualizer(Widget):
             from ..modes import empty
 
             return empty(w, h)
-        state = self._mode_state.get(name)
+        states = self._mode_state2 if self._scale_now == 2 else self._mode_state
+        state = states.get(name)
         if state is None:
             self._refresh_mode_window(self._dissolve_from)
-            state = self._mode_state.get(name, {})
+            states = self._mode_state2 if self._scale_now == 2 else self._mode_state
+            state = states.get(name, {})
         dt = getattr(self, "_dt", 1.0 / self._fps)
         ctx = Ctx(
             w=w,
@@ -1005,18 +1025,33 @@ class AudioVisualizer(Widget):
             self._sixel_single.add(name)
             self._sixel_slow_n = 0
 
-    def _outgoing(self, name: str, frame, w: int, h: int, onsets: int) -> tuple:
-        """The outgoing mode's picture: live if it fits, frozen if it does not."""
+    def _outgoing(self, name: str, frame, w: int, h: int, onsets: int, spent: bool = False) -> tuple:
+        """The outgoing mode's picture: live if it fits, frozen if it does not.
+
+        Between the two (2026-11-16): a pair that takes over half the frame is drawn live every
+        other frame and its last picture shown in between. A tick longer than the timer's interval
+        loses the next slot, so a 26 ms morph frame was a 46 ms gap; the old picture is dissolving
+        and does not show its half rate. ``spent``: the morph no longer shows the old picture at
+        all, so its last one is handed back and nothing is drawn."""
+        last = self._old_last
+        have = (last is not None and last[0] == name
+                and getattr(last[1][0], "shape", None) == (h, w))
+        if spent and have:
+            return last[1]
         budget = 1000.0 / max(1, self._fps)
         pair = self._mode_ms.get(name, 0.0) + self._mode_ms.get(self.mode_name, 0.0)
         frozen = self._frozen_old
-        if self._same_family(name, self.mode_name) and pair <= budget * 2:
-            return self._render_mode(name, frame, w, h, onsets)
-        if pair <= budget or frozen is None:
-            return self._render_mode(name, frame, w, h, onsets)
-        if frozen[0].shape == (h, w):
+        family = self._same_family(name, self.mode_name)
+        if not (family and pair <= budget * 2) and pair > budget and frozen is not None \
+                and frozen[0].shape == (h, w):
             return frozen
-        return self._render_mode(name, frame, w, h, onsets)
+        if pair > budget * OUTGOING_FULL_RATE and have and not self._old_rested:
+            self._old_rested = True
+            return last[1]
+        self._old_rested = False
+        out = self._render_mode(name, frame, w, h, onsets)
+        self._old_last = (name, out)
+        return out
 
     def _picture(self, scale: int = 1) -> tuple:
         """This frame's arrays: the mode, the morph, and the animated ramp."""
@@ -1042,6 +1077,7 @@ class AudioVisualizer(Widget):
             if progress >= 1.0:
                 self._dissolve_from = None
                 self._frozen_old = None
+                self._old_last = None
                 self._refresh_mode_window()
             else:
                 if onsets:
@@ -1049,12 +1085,16 @@ class AudioVisualizer(Widget):
                         dissolve.PUSH_MAX,
                         self._dissolve_push + dissolve.PUSH * min(onsets, 2),
                     )
+                style = self._morph_style(frame, family)
+                eased = dissolve.ease(progress)
+                # A clean morph has let go of the old picture by FADE_BY: stop drawing it.
+                spent = not style.travel and eased >= dissolve.FADE_BY
                 out = dissolve.blend(
-                    self._outgoing(self._dissolve_from, frame, w, h, onsets),
-                    out, dissolve.ease(progress),
+                    self._outgoing(self._dissolve_from, frame, w, h, onsets, spent),
+                    out, eased,
                     gather=0.0 if family else dissolve.GATHER,
                     push=self._dissolve_push,
-                    style=self._morph_style(frame, family),
+                    style=style,
                 )
         self._last_frame = out
         self._last_frame_mode = self.mode_name

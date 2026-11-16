@@ -231,7 +231,15 @@ def _rank8(rows: int, cols: int) -> np.ndarray:
 
 @lru_cache(maxsize=16)
 def _order_base8(rows: int, cols: int, entrance: str) -> np.ndarray:
-    return _cells8(_order_base(rows * 4, cols * 2, entrance, 1.0))
+    return _cells8(_order_base.__wrapped__(rows * 4, cols * 2, entrance, 1.0))
+
+
+def prime(rows: int, cols: int) -> None:
+    """Build what a clean morph of ``rows`` x ``cols`` cells looks up, ahead of the first one. Its first frame was 3 ms dearer without."""
+    _rank8(rows, cols)
+    for entrance in ENTRANCE_NAMES:
+        if entrance != "draw":
+            _order_base8(rows, cols, entrance)
 
 
 def _arrival8(progress: float, style, rows: int, cols: int, push: float = 0.0) -> np.ndarray:

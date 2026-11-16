@@ -90,6 +90,62 @@ def test_an_expensive_switch_across_families_holds_the_last_frame():
     assert viz._outgoing("Chladni Extreme (o)", None, 80, 24, 0) is frozen
 
 
+def _pic(v=0):
+    import numpy as np
+
+    return (np.full((24, 80), v, dtype=np.int32), np.zeros((24, 80), dtype=np.int32))
+
+
+def test_a_heavy_pair_draws_the_outgoing_mode_every_other_frame():
+    """2026-11-16: a tick longer than the timer's interval loses the next slot, so a 26 ms morph
+    frame was a 46 ms gap. Over half a frame for the pair: the old picture is drawn at half rate."""
+    viz = _viz()
+    viz._target_fps = viz._fps = 60                      # a frame is 16.7 ms
+    viz.mode_name = "Bricks"
+    viz._mode_ms.update({"Bars": 6.0, "Bricks": 6.0})    # 12 ms: fits, but over half
+    drawn = []
+    viz._render_mode = lambda name, *a: drawn.append(name) or _pic(len(drawn))
+    shown = [int(viz._outgoing("Bars", None, 80, 24, 0)[0][0, 0]) for _ in range(6)]
+    assert shown == [1, 1, 2, 2, 3, 3] and len(drawn) == 3
+    viz._mode_ms.update({"Bars": 3.0, "Bricks": 3.0})    # a light pair: every frame, as before
+    drawn.clear()
+    for _ in range(4):
+        viz._outgoing("Bars", None, 80, 24, 0)
+    assert len(drawn) == 4
+
+
+def test_the_outgoing_mode_is_not_drawn_once_the_morph_has_let_go_of_it():
+    viz = _viz()
+    viz._target_fps = viz._fps = 60
+    viz.mode_name = "Bricks"
+    viz._mode_ms.update({"Bars": 1.0, "Bricks": 1.0})
+    drawn = []
+    viz._render_mode = lambda name, *a: drawn.append(name) or _pic(len(drawn))
+    first = viz._outgoing("Bars", None, 80, 24, 0, spent=True)
+    assert len(drawn) == 1, "nothing to hand back yet: it is drawn"
+    assert viz._outgoing("Bars", None, 80, 24, 0, spent=True) is first and len(drawn) == 1
+    viz._outgoing("Bars", None, 100, 30, 0, spent=True)
+    assert len(drawn) == 2, "another size: the kept picture is no use"
+
+
+def test_a_clean_morph_does_not_use_the_old_picture_past_fade_by():
+    """What `spent` rests on: from FADE_BY on, the old picture changes nothing in a clean morph."""
+    import numpy as np
+
+    from spektr_audio import dissolve
+    from spektr_audio.render import BRAILLE_BASE
+
+    rng = np.random.default_rng(2)
+    new = ((BRAILLE_BASE + rng.integers(0, 256, (24, 80))).astype(np.int32), rng.integers(0, 16, (24, 80)).astype(np.int32))
+    olds = [((BRAILLE_BASE + rng.integers(0, 256, (24, 80))).astype(np.int32), rng.integers(0, 16, (24, 80)).astype(np.int32))
+            for _ in range(2)]
+    for entrance in (None, *dissolve.ENTRANCE_NAMES):
+        style = dissolve.Style(travel=False, entrance=entrance)
+        for p in (dissolve.FADE_BY, 0.8, 0.95):
+            a, b = (dissolve.blend(old, new, p, style=style) for old in olds)
+            assert all(np.array_equal(x, y) for x, y in zip(a, b)), (entrance, p)
+
+
 # ── eco: auto ────────────────────────────────────────────────────────────────
 
 from spektr_audio.platform import power as power_probe  # noqa: E402

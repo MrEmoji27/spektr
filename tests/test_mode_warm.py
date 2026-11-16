@@ -176,7 +176,7 @@ def test_with_pixels_the_next_mode_is_warmed_at_double_detail():
     assert ("Valentine", W, H) in asked
     asked.clear()
     viz._sixel_single.clear()
-    viz._mode_state["Valentine"][("x", 2 * W, 2 * H)] = 1
+    viz._mode_state2["Valentine"][("x", 2 * W, 2 * H)] = 1
     viz._warm_window(W, H)
     assert not [a for a in asked if a[0] == "Valentine"], "already drawn at that size: nothing to warm"
 
@@ -190,3 +190,43 @@ def test_a_text_mode_warmed_at_double_detail_is_then_warmed_at_the_plain_size():
     viz._warmed("Blocks", (np.full((4, 4), 0x28FF), np.zeros((4, 4), int), np.zeros((4, 4), int)))
     assert {"Letters", "Blocks"} <= viz._sixel_text
     viz._warmer.stop()
+
+
+def test_a_mode_keeps_its_scratch_for_both_details():
+    """A morph with a text mode draws a dots mode at the plain size, then pixels draw it at double.
+    One scratch for both rebuilt it on that frame (Tunnel: 33 ms). Now each detail has its own."""
+    viz = AudioVisualizer(settings=Settings())
+    viz.set_mode("Wave")
+    viz._warmer.stop()
+    frame = None
+    from spektr_audio.analysis import Frame
+
+    viz._scale_now = 2
+    viz._render_mode("Wave", Frame(), 2 * W, 2 * H, 0)
+    double = dict(viz._mode_state2["Wave"])
+    assert double and all(k[1:] == (2 * W, 2 * H) for k in double if isinstance(k, tuple))
+    viz._scale_now = 1
+    viz._render_mode("Wave", Frame(), W, H, 0)
+    assert viz._mode_state["Wave"] and all(k[1:] == (W, H) for k in viz._mode_state["Wave"] if isinstance(k, tuple))
+    assert set(viz._mode_state2["Wave"]) == set(double), "drawing at the plain size threw the double scratch away"
+
+
+def test_the_morph_tables_are_built_for_the_size_on_screen():
+    primed = []
+    viz = AudioVisualizer(settings=Settings())
+    viz.set_mode("Wave")
+    viz._warmer.stop()
+    viz._warmer.prime = lambda task: primed.append(task)
+    viz._warmer.request = lambda *a, **k: None
+    viz._warm_window(W, H)
+    viz._warm_window(W, H)
+    assert len(primed) == 1 and viz._primed == (H, W), "once per size"
+    viz._direct = True
+    viz._sixel_wanted = lambda: True
+    viz._warm_window(W, H)
+    assert len(primed) == 2 and viz._primed == (2 * H, 2 * W)
+    from spektr_audio import dissolve
+
+    dissolve._rank8.cache_clear()
+    primed[-1]()
+    assert dissolve._rank8.cache_info().currsize == 1

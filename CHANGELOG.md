@@ -24,7 +24,8 @@ picture reaches the terminal.
 pictures dot by dot; it now mixes a byte per cell and is the same picture for a fifth of the
 work. And the next mode was warmed up at the wrong size for pixels, so its first frame on screen
 built everything again. Live in Windows Terminal with the glow on, 16 switches: 11 now run with
-no long frame, 4 did before.
+no long frame, 4 did before. After a second pass 12 do: the old picture is drawn at half rate when
+the two modes are heavy, and not at all once the morph has let go of it.
 
 **Android: a note the first time lyrics are allowed.** When notification access is first on, a
 small pop-up says what spektr reads (the playing song's title, artist and position, nothing else),
