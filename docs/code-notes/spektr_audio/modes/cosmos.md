@@ -1061,6 +1061,29 @@ listens the way Lanterns and Lighthouse do, through the same `_hear` (lanterns.p
 Silence is as before, plus the ridge line. Cost 0.45 ms at 110x30, 3.1 ms at 380x96.
 Tests: `tests/test_cosmos_family.py`, the block for both modes.
 
+## The rare meteor (2026-11-16)
+
+The user: a twinkle at the end of a few shooting stars, their trail a bit brighter, "only a very
+few and not all". Both modes, same code.
+
+`_throw` rolls `_SPARK_ODDS` (0.12) for the lead. Fragments never. A winner gets `star` True and a
+cut `life`, so it stops inside the sky instead of leaving it: 40 to 70% of its way across, or near
+the note's point for a melody meteor. No star if the stop would be under a quarter of the diagonal
+away, off the screen, or on the ridge. Measured over 20 minutes of steady hits at 190x50: 12 of 87
+leads twinkled (calm), 12 of 94 (scene).
+
+In `_shoot` a star's head does not dim as it ages (`head` 1.0), its trail values are times
+`_SPARK_TRAIL` (1.35, capped at 1) and `_throw` gave it `_SPARK_FADE` (1.3) times the fade. A
+brighter trail in dots means more of it is two wide and the thin old end is longer.
+
+When the head is spent, `lit` takes the time. If it left the screen first, `star` goes False and
+nothing happens. For `_SPARK_S` (1.3 s) `_twinkle` draws a four-point star at the stop: arms up to
+`_SPARK_REACH` (4%) of the short side, diagonals under half that, swelling and shrinking
+`_SPARK_BLINKS` (3) times inside a half-sine envelope. The meteor is kept alive until the twinkle
+and the trail are both gone.
+
+The roll comes from the sky's own rng, so the golden frames of both modes moved.
+
 ## Star Trails, longer trails (2026-11-07)
 
 The user: longer trails, more of the screen filled. `_TRAIL_TAU` 3.2 -> 7.0 s, `_TRAIL_FILL` 0.95 ->

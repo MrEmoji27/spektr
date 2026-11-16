@@ -39,6 +39,10 @@ swells that glow. Big hits still throw a cluster.
 half the speed, live twice as long so they still cross the sky, leave a longer trail, and wait
 three to four times longer between them. Same sky, still in the cosmos group.
 
+**A rare meteor that twinkles.** In both Shooting Star modes about one meteor in eight is special.
+Its trail is brighter and lasts longer. It does not fly off the screen: it burns out in the sky,
+and where it stops a small four-point star blinks three times and is gone. Fragments never do it.
+
 **Pixels: no more split picture after a mode switch (Windows Terminal).** Switch from a text
 mode to a pixel mode and the top of the screen kept the old mode: a red wash, stray dots, a seam
 that moved up and down with the music. Cause: Windows Terminal builds a sixel image only from

@@ -123,6 +123,71 @@ def test_a_hard_hit_throws_a_cluster_and_a_hat_at_most_one_gentle_star(name, key
         assert sum(m["size"] == 1.0 for m in mets) == 1 and len(mets) >= 4, "a hard hit threw no cluster"
 
 
+def _fly(fn, state, key, monkeypatch, odds, seconds=14.0, w=120, h=40):
+    """One hard hit, then the sky left alone: what was seen of the lead, frame by frame."""
+    monkeypatch.setattr(cosmos, "_SPARK_ODDS", odds)
+    fn(_ctx(state, 0.0, energy=0.4, w=w, h=h))
+    _meteors(state, key).clear()
+    seen = []
+    for f in range(1, int(seconds / DT)):
+        t = f * DT
+        codes, cidx = fn(_ctx(state, t, energy=0.4, onset=int(f == 1), strength=0.6, drive=0.3, w=w, h=h))[:2]
+        lead = next((m for m in _meteors(state, key) if m["size"] == 1.0), None)
+        seen.append((t, dict(lead, trail=len(lead["trail"])) if lead else None, codes, cidx))
+    return seen
+
+
+@pytest.mark.parametrize("name,key", BOTH)
+def test_the_rare_meteor_burns_out_in_the_sky_and_twinkles_there(name, key, monkeypatch):
+    """2026-11-16, the user: a twinkle at the end of a very few, and their trail a bit brighter."""
+    fn = M.get(name).fn
+    seen = _fly(fn, {}, key, monkeypatch, 1.0)
+    stars = [m for _, m, _, _ in seen if m]
+    assert stars and stars[0]["star"], "with the odds at one the lead is the rare one"
+    lit = [(t, m) for t, m, _, _ in seen if m and m["lit"] is not None]
+    assert lit, "it never twinkled"
+    t0, m = lit[0]
+    assert 2 <= m["y"] < 40 * 4 - 2 and 2 <= m["x"] < 120 * 2 - 2, "it stopped off the screen"
+    # the twinkle is a star around the stopping point: more dots there than a lone head, and it blinks
+    y, x = int(round(m["y"])) // 4, int(round(m["x"])) // 2
+    sizes = []
+    for t, mm, codes, _ in seen:
+        if mm and mm["lit"] is not None and t - mm["lit"] < cosmos._SPARK_S:
+            box = codes[max(0, y - 1):y + 2, max(0, x - 2):x + 3]
+            sizes.append(sum(bin(int(c) - BRAILLE_BASE).count("1") for c in box.ravel() if c != SPACE))
+    assert max(sizes) >= 8, "no star was drawn where it stopped"
+    ups = sum(1 for a, b, c in zip(sizes, sizes[1:], sizes[2:]) if b > a and b >= c and b > min(sizes) + 2)
+    assert ups >= 2, "it did not blink"
+    assert seen[-1][1] is None, "it never went away"
+
+
+@pytest.mark.parametrize("name,key", BOTH)
+def test_the_rare_meteor_is_rare_and_the_rest_are_as_they_were(name, key, monkeypatch):
+    assert 0.05 <= cosmos._SPARK_ODDS <= 0.2, "a very few, the user's word"
+    fn = M.get(name).fn
+    plain = _fly(fn, {}, key, monkeypatch, 0.0)
+    assert all(not m["star"] and m["lit"] is None for _, m, _, _ in plain if m)
+    rare = _fly(fn, {}, key, monkeypatch, 1.0)
+    # same throw, same moment: the rare one's trail holds more dots (a brighter trail is a wider, longer one)
+    def trail_dots(seen):
+        t, m, codes, _ = seen[int(0.6 / DT)]
+        y, x = int(round(m["y"])) // 4, int(round(m["x"])) // 2
+        box = codes[max(0, y - 8):y + 9, max(0, x - 16):x + 17]
+        return sum(bin(int(c) - BRAILLE_BASE).count("1") for c in box.ravel() if c != SPACE)
+
+    assert trail_dots(rare) > trail_dots(plain)
+
+
+def test_fragments_never_twinkle(monkeypatch):
+    monkeypatch.setattr(cosmos, "_SPARK_ODDS", 1.0)
+    fn = M.get("Shooting Star").fn
+    state: dict = {}
+    fn(_ctx(state, 0.0, energy=0.4))
+    fn(_ctx(state, 9.0, energy=0.8, onset=1, strength=0.95, drive=0.8))
+    mets = _meteors(state)
+    assert len(mets) >= 4 and [m["star"] for m in mets if m["size"] < 1.0].count(True) == 0
+
+
 @pytest.mark.parametrize("name,key,gap,births_in_30", [
     ("Shooting Star", "shooting_star", cosmos._CALM_GAPS_S["gentle"], (3, 6)),
     (STATIC, "static_shooting_star", cosmos._SHOOT_GENTLE_GAP_S, (5, 10)),

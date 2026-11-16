@@ -54,6 +54,15 @@ _CALM_IDLE_S = (16.0, 24.0)
 # bottom, every melody note a meteor that crosses high for a high note and low for a low one, the
 # chord a glow behind the ridge, the beat a swell in that glow and in the stars. It keeps the fast
 # meteors and the short waits above.
+# The rare one (2026-11-16, the user: a twinkle at the end of a very few, and their trail a bit
+# brighter). About one lead in eight. It does not fly off the screen: it burns out in the sky, at
+# full brightness to the end, and where it stops a four-point star blinks and goes.
+_SPARK_ODDS = 0.12            # a lead meteor is one of these this often; fragments never
+_SPARK_TRAIL = 1.35           # its trail, this much brighter
+_SPARK_FADE = 1.3             # ... and this much longer
+_SPARK_S = 1.3                # the twinkle, seconds
+_SPARK_BLINKS = 3             # ... it swells and shrinks this many times
+_SPARK_REACH = 0.04           # its arms at their longest, as a share of the sky's short side
 _SHOOT_NOTE_GAP_S = 0.9       # melody: at most one meteor this often
 _SHOOT_RIDGE = 0.86           # the ridge's base line, as a share of the height
 _SHOOT_SWELL_S = 0.9          # a beat's swell, seconds to settle
@@ -126,6 +135,7 @@ def _sky(dr: int, dc: int, scene: bool = False) -> dict:
     shape *= ~land[top:]
     up = sy < ridge[sx] - 1 if scene else np.ones(n, dtype=bool)
     return {
+        "scene": scene,
         "kinds": _SHOOT_KINDS if scene else _CALM_KINDS,
         "gaps": ({"gentle": _SHOOT_GENTLE_GAP_S, "single": _SHOOT_SINGLE_GAP_S, "cluster": _SHOOT_CLUSTER_GAP_S}
                  if scene else _CALM_GAPS_S),
@@ -185,12 +195,28 @@ def _throw(st: dict, dr: int, dc: int, kind: str, ask: float, t: float, pitch: f
     else:
         followers = int(rng.integers(f0, f1 + 1))
 
-    def meteor(y, x, a, sp, b, sz, fd, lf):
+    def meteor(y, x, a, sp, b, sz, fd, lf, star=False):
         return {"y": y, "x": x, "vy": math.sin(a) * sp, "vx": math.cos(a) * sp, "bright": b,
-                "size": sz, "age": 0.0, "life": lf, "fade": fd, "trail": [[y, x, t]]}
+                "size": sz, "age": 0.0, "life": lf, "fade": fd, "trail": [[y, x, t]],
+                "star": star, "lit": None}
+
+    # The rare one: its life is cut so it stops inside the sky, where its twinkle can be seen.
+    star = float(rng.random()) < _SPARK_ODDS
+    if star:
+        across = min((dc - 1 - ex) / ca if ca > 1e-6 else (-ex / ca if ca < -1e-6 else math.inf),
+                     (dr - 1 - ey) / sa if sa > 1e-6 else (-ey / sa if sa < -1e-6 else math.inf))
+        if pitch is None:
+            reach = across * float(rng.uniform(0.4, 0.7))
+        else:
+            reach = min(math.hypot(px - ex, py - ey) * float(rng.uniform(0.9, 1.2)), across * 0.85)
+        sy, sx = int(ey + sa * reach), int(ex + ca * reach)
+        star = (math.isfinite(reach) and reach >= 0.25 * math.hypot(dr, dc) and 2 <= sy < dr - 2 and 2 <= sx < dc - 2
+                and not (st["scene"] and st["land"][min(dr - 1, sy + 3), sx]))
+        if star:
+            life, fade = reach / speed, fade * _SPARK_FADE
 
     mets = st["meteors"]
-    mets.append(meteor(ey, ex, aim, speed, bright, 1.0, fade, life))
+    mets.append(meteor(ey, ex, aim, speed, bright, 1.0, fade, life, star))
     # The fragments: just behind the lead and to its sides, a hair off its line, a little slower or
     # faster so the cluster loosens as it flies; smaller, dimmer, shorter trails.
     for _ in range(followers):
@@ -218,6 +244,19 @@ def _ink_segments(layer: np.ndarray, y0, x0, y1, x1, v) -> None:
     ok = (ys >= 0) & (ys < dr) & (xs >= 0) & (xs < dc)
     if ok.any():
         np.maximum.at(layer, (ys[ok], xs[ok]), v[seg][ok].astype(np.float32))
+
+
+def _twinkle(field: np.ndarray, y: int, x: int, u: float) -> None:
+    """The rare meteor's end, ``u`` 0..1 through it: a four-point star that swells and shrinks a few times, smaller each time."""
+    dr, dc = field.shape
+    full = max(2.0, min(dr, dc) * _SPARK_REACH)
+    r = full * math.sin(math.pi * u) ** 0.5 * (0.55 + 0.45 * math.cos(u * 2 * math.pi * _SPARK_BLINKS))
+    n = int(r)
+    for k in range(-n, n + 1):
+        v = 1.0 - 0.7 * abs(k) / max(r, 1.0)
+        for yy, xx, vv in ((y + k, x, v), (y, x + k, v), (y + k, x + k, v * 0.7), (y + k, x - k, v * 0.7)):
+            if 0 <= yy < dr and 0 <= xx < dc and (yy == y or xx == x or abs(k) <= r * 0.45):
+                field[yy, xx] = max(field[yy, xx], vv)
 
 
 @mode("Shooting Star", group="cosmos",
@@ -305,9 +344,16 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
             m["x"] += m["vx"] * dt
             m["age"] += dt
             m["trail"].append([m["y"], m["x"], t])
+        elif m["star"] and m["lit"] is None:
+            if m["age"] >= m["life"]:
+                m["lit"] = t                                      # burnt out in the sky: the twinkle starts
+            else:
+                m["star"] = False                                 # it left the screen instead
         tr = np.asarray(m["trail"], dtype=np.float64)
-        head = max(0.0, 1.0 - m["age"] / m["life"]) ** 0.5
+        head = 1.0 if m["star"] else max(0.0, 1.0 - m["age"] / m["life"]) ** 0.5
         val = m["bright"] * (0.55 + 0.35 * m["size"]) * np.exp(-(t - tr[:, 2]) / m["fade"])
+        if m["star"]:
+            val = np.minimum(val * _SPARK_TRAIL, 1.0)
         live = val > _SHOOT_LIT
         if live.any():
             first = int(np.argmax(live))
@@ -333,7 +379,10 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
                         gy, gx = hy + oy, hx + ox
                         if 0 <= gy < dr and 0 <= gx < dc:
                             field[gy, gx] = max(field[gy, gx], hv * 0.5)
-        if flying or live.any():
+        blinking = m["lit"] is not None and t - m["lit"] < _SPARK_S
+        if blinking:
+            _twinkle(field, int(round(m["y"])), int(round(m["x"])), (t - m["lit"]) / _SPARK_S)
+        if flying or live.any() or blinking:
             keep.append(m)
     st["meteors"] = keep
     if segs:

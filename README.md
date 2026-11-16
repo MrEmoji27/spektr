@@ -192,6 +192,7 @@ The meteors come from a drifting **radiant**, the point a real shower appears
 to diverge from, and each one leaves a trail that lingers and thins out behind it. Silence gets one
 now and then, lo-fi a single gentle one, a hard hit a cluster: a lead and a spray of small ones.
 They take their time: slow heads, long trails, seconds between them.
+About one in eight is the rare one: a brighter trail, and it burns out in the sky with a twinkle.
 It has company now: **Constellations** grows figures by drawing one line per
 beat, **Star Trails** turns slowly round a fixed pole while its arcs build up, each
 ring brightening with its own part of the spectrum, and **Supernova** spends its whole budget on rare, hard hits ,
