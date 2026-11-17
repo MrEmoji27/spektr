@@ -1203,3 +1203,11 @@ the first frame drew the old mode, the new mode and the blend. Three fixes:
 
 Headless numbers. Live ones run about three times these. Auroras is heavy in itself (7-9 ms at
 double), not cold. The probe is scratch; it times `_picture` around `set_mode(dissolve=True)`.
+
+Live, same day (WT 190x50, pixels, glow on, the user's settings, 19 switches from Gonio Beat with
+the `m` key's action): 12-14 of 19 switches with no gap over 26 ms, and HEAD before this change
+gave 14. Within run noise. Our picture got cheaper on the switches it aimed at (Retro -> Auroras
+14.3 -> 10.5 ms, Boombox -> Tunnel 12.1 -> 8.3), but the long gaps that are left are mostly not
+ours: a 15-24 ms tick, then 26-37 ms of nothing we run before the next tick. Not the mode toast
+(same without it), not GC (max 3.6 ms, no gen-2), not the warmer (overlaps one gap of 19). Next
+lead: what Textual's loop does after a heavy tick (writer queue, timer catch-up).
