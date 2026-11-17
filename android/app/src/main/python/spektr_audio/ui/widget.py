@@ -131,6 +131,8 @@ class AudioVisualizer(Widget):
         self._mode_state2: dict[str, dict] = {}
         self._old_last: tuple | None = None       # the outgoing mode's last drawn picture, (name, picture)
         self._old_rested = False                  # ... and whether the last morph frame reused it
+        self._old_fresh = False                   # ... and whether that picture is the one the morph began on
+        self._drawn: set[tuple] = set()           # (mode, rows, cols) each mode has drawn at, warm or live
         self._primed: tuple | None = None         # the size the morph's tables were last built for
         self._recent: list[str] = []
         self._upcoming: str | None = None
@@ -292,6 +294,7 @@ class AudioVisualizer(Widget):
         window = self._mode_window(extra)
         self._mode_state = {name: previous.get(name, {}) for name in window}
         self._mode_state2 = {name: self._mode_state2.get(name, {}) for name in window}
+        self._drawn = {d for d in self._drawn if d[0] in self._mode_state}
         for name in window:
             mode_registry.ensure_loaded(name)
         size = self.size
@@ -309,19 +312,37 @@ class AudioVisualizer(Widget):
         if self._primed != (h * k, w * k):
             self._primed = (h * k, w * k)
             self._warmer.prime(lambda rows=h * k, cols=w * k: dissolve.prime(rows, cols))
+        # A text mode on screen holds the morph at the plain size: the next dots mode is drawn
+        # there first, then at double once the morph ends. Warm both, the plain one first
+        # (2026-11-17: Tunnel's cold first frame at 1x after Boombox, 46 ms gap live).
+        plain_first = double and self._plain_only(self.mode_name)
         for name in self._mode_state:
             if name in busy:
                 continue
-            k = 2 if double and name not in self._sixel_text and name not in self._sixel_single else 1
-            state = (self._mode_state2 if k == 2 else self._mode_state)[name]
-            if any(isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
-                continue
-            self._warmer.request(name, state, w * k, h * k, self.palette, self._warmed if k == 2 else None)
+            dots2 = double and not self._plain_only(name)
+            for k in ((1, 2) if plain_first else (2,)) if dots2 else (1,):
+                state = (self._mode_state2 if k == 2 else self._mode_state)[name]
+                if (name, h * k, w * k) in self._drawn or any(
+                        isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
+                    continue
+                self._warmer.request(name, state, w * k, h * k, self.palette,
+                                     self._warmed if k == 2 else self._warmed_plain)
+
+    def _plain_only(self, name: str | None) -> bool:
+        """Whether pixels show ``name`` at the plain size: it draws text, or is too slow at double."""
+        return name is not None and (name in self._sixel_text or name in self._sixel_single)
 
     def _warmed(self, name: str, out: tuple) -> None:
         """A mode's warm frame at double detail: if it is not dots it will be shown as text at the plain size, so say so now and the next pass warms that size. Otherwise its first frame on screen is drawn twice."""
+        self._warmed_plain(name, out)
         if len(out) != 2 or not sixel.is_dots(out[0]):
             self._sixel_text.add(name)
+
+    def _warmed_plain(self, name: str, out: tuple) -> None:
+        """Note the size a warm frame was drawn at (called on the warmer's thread)."""
+        shape = getattr(out[0], "shape", None)
+        if shape is not None and len(shape) == 2:
+            self._drawn.add((name, *shape))
 
     def expect(self, name: str | None) -> None:
         """Name the mode that is coming next, so its memory is kept and its first frame drawn before it is shown."""
@@ -410,7 +431,11 @@ class AudioVisualizer(Widget):
         self._frozen_old = (
             self._last_frame if self._last_frame_mode == source else None
         )
-        self._old_last = None
+        # The old mode's last picture is this morph's first old frame: the switch's first frame
+        # draws the new mode only (2026-11-17).
+        self._old_last = (source, self._frozen_old) if self._frozen_old is not None else None
+        self._old_rested = False
+        self._old_fresh = self._old_last is not None
 
     def preview_mode(self, name: str) -> None:
         """Show a mode without committing to it — for the picker."""
@@ -658,6 +683,7 @@ class AudioVisualizer(Widget):
         self._peaks = Peaks(n)
         self._mode_state.clear()
         self._mode_state2.clear()
+        self._drawn.clear()
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
 
@@ -671,6 +697,7 @@ class AudioVisualizer(Widget):
         self.analyser.set_bands(self.settings.bands or N_BANDS)
         self._mode_state.clear()
         self._mode_state2.clear()
+        self._drawn.clear()
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
         self._refresh_unless_direct()
@@ -1007,6 +1034,7 @@ class AudioVisualizer(Widget):
             out = empty(w, h)
 
         ms = (time.perf_counter() - t0) * 1000.0
+        self._drawn.add((name, h, w))
         prev = self._mode_ms.get(m.name)
         self._mode_ms[m.name] = ms if prev is None else prev * 0.7 + ms * 0.3
         if self._scale_now == 2 and (len(out) != 2 or not sixel.is_dots(out[0])):
@@ -1032,15 +1060,33 @@ class AudioVisualizer(Widget):
         other frame and its last picture shown in between. A tick longer than the timer's interval
         loses the next slot, so a 26 ms morph frame was a 46 ms gap; the old picture is dissolving
         and does not show its half rate. ``spent``: the morph no longer shows the old picture at
-        all, so its last one is handed back and nothing is drawn."""
+        all, so its last one is handed back and nothing is drawn.
+
+        2026-11-17: the morph's first frame shows the old mode's last picture (``_old_fresh``), so
+        the switch's first frame draws one mode, not two; and a mode never drawn at this detail is
+        warmed off the frame while its last picture stands in."""
         last = self._old_last
         have = (last is not None and last[0] == name
                 and getattr(last[1][0], "shape", None) == (h, w))
         if spent and have:
             return last[1]
+        if have and self._old_fresh:
+            self._old_fresh = False
+            self._old_rested = True
+            return last[1]
+        frozen = self._frozen_old
+        shape = getattr(frozen[0], "shape", None) if frozen is not None else None
+        if shape is not None and shape != (h, w) and (name, h, w) not in self._drawn:
+            # Never drawn at this detail (a dots mode going into a text one: the morph runs at the
+            # plain size). Its first frame there is a cold one (2026-11-17); the warmer pays for
+            # it while the last picture, resampled to this size, stands in.
+            if not self._warmer.busy(name):
+                state = (self._mode_state2 if self._scale_now == 2 else self._mode_state).get(name)
+                if state is not None:
+                    self._warmer.request(name, state, w, h, self.palette, self._warmed_plain)
+            return dissolve._refit(frozen, (h, w))
         budget = 1000.0 / max(1, self._fps)
         pair = self._mode_ms.get(name, 0.0) + self._mode_ms.get(self.mode_name, 0.0)
-        frozen = self._frozen_old
         family = self._same_family(name, self.mode_name)
         if not (family and pair <= budget * 2) and pair > budget and frozen is not None \
                 and frozen[0].shape == (h, w):
@@ -1331,9 +1377,8 @@ class AudioVisualizer(Widget):
 
     def _sixel_scale(self) -> int:
         """Double detail for pixels, unless a mode in the picture draws text or is too slow at it."""
-        for name in (self.mode_name, self._dissolve_from):
-            if name is not None and (name in self._sixel_text or name in self._sixel_single):
-                return 1
+        if self._plain_only(self.mode_name) or self._plain_only(self._dissolve_from):
+            return 1
         return 2
 
     def _rows(self, region, scale: int, picture: tuple) -> tuple:

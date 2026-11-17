@@ -1178,3 +1178,28 @@ Still long, one frame each, at the very start of the switch: Scatter -> Flame (3
 Flame -> Pulse (26), Retro -> Auroras (18 ms tick, 51 gap), Boombox -> Tunnel (16 ms tick, 46 gap:
 Tunnel's first frame at 1x is cold, only 2x was warmed). The classic morph (16 ms blend) is not
 touched yet.
+
+## The first frame of a switch (2026-11-17)
+
+The four switches left above were all slow on their first frame. Headless at 190x48, pixels on,
+the first frame drew the old mode, the new mode and the blend. Three fixes:
+
+- `_start_morph` hands the old mode's last picture (`_last_frame`) to `_old_last` and sets
+  `_old_fresh`. `_outgoing` shows it on the first frame: the switch draws the new mode only.
+- `_warm_window`: when the mode on screen is `_plain_only` (text, or too slow at double), the morph
+  runs at the plain size. A dots mode next in line is warmed at 1x first, then 2x. The warmer now
+  keys its queue by (name, size), so one mode can wait at two sizes.
+- `_drawn` holds every (mode, rows, cols) drawn, live or warm (`_warmed_plain`). A dots mode going
+  into a text one has its morph at 1x, where it never drew. `_outgoing` sees that (the frozen
+  picture is another size and the size is not in `_drawn`), asks the warmer for that frame and
+  shows the last picture resampled (`dissolve._refit`) until it is done.
+
+| switch, first frame | before | after |
+|---|---|---|
+| Scatter -> Flame | 7.8 ms | 3.8 |
+| Flame -> Pulse | 6.8 | 3.5 |
+| Retro -> Auroras | 14.3 | 9.0 |
+| Boombox -> Tunnel | 11.3 | 2.5 |
+
+Headless numbers. Live ones run about three times these. Auroras is heavy in itself (7-9 ms at
+double), not cold. The probe is scratch; it times `_picture` around `set_mode(dissolve=True)`.

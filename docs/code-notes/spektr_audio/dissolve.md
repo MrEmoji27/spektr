@@ -729,3 +729,20 @@ entrance at four sizes.
 
 Not touched: the classic morph (`travel`), 16 ms at this size. It bends both pictures and is the
 user's own choice in settings.
+
+## The classic morph, twice as fast (2026-11-17)
+
+At double detail the classic morph was 27 ms a frame. Three quarters of it was `_warp` and
+`_reached` on the dot grid (384x760). Now:
+
+- `_warp` turns each move into one flat index (row from the column's own move, times the width,
+  plus the column from the move across) and gathers each array once with plain indexing.
+  take_along_axis twice was three times the cost; `take()` with int32 indices was slower too.
+- `_reached`: a rank is in [0, 1), so a cell inside the frame (over <= 0) passes `over <= rank`
+  on its own. One compare replaces the scatter over the cells outside.
+- Work arrays kept per size and type (`_work`). The type is what the old one-line sum came out in:
+  `_grow` hands float64 centres, and computing those in float32 moved 34 of 6240 test frames.
+- `_rank` cached and read only.
+
+27 -> 13 ms. Same picture: `tests/test_classic_morph.py` keeps the old `_warp` and `_reached`
+and compares every kind pair, three sizes, gathers, pushes.

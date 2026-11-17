@@ -422,6 +422,11 @@ than spektr sends frames. spektr now holds a frame back when more than 2 writes 
 lag stops growing; the picture just moves a little less often. If it still lags, lower the frame
 rate in settings (`c`), or leave eco on auto.
 
+**A mode switch hitches?** The modes likeliest next are drawn once in the background so their
+first frame on screen is cheap: the next few in the list and the last one you left. A jump to a
+mode further away was not drawn ahead and can hitch once. The classic morph (settings, "morph") costs more than clean: about 13 ms a
+frame with pixels at double detail, against 1 for clean. On a slow machine pick clean.
+
 ## The frame rate changes by itself
 
 **What it is.** The **eco** setting is on **auto** by default. spektr looks at the

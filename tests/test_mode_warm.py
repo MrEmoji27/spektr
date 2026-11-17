@@ -198,7 +198,6 @@ def test_a_mode_keeps_its_scratch_for_both_details():
     viz = AudioVisualizer(settings=Settings())
     viz.set_mode("Wave")
     viz._warmer.stop()
-    frame = None
     from spektr_audio.analysis import Frame
 
     viz._scale_now = 2
@@ -230,3 +229,33 @@ def test_the_morph_tables_are_built_for_the_size_on_screen():
     dissolve._rank8.cache_clear()
     primed[-1]()
     assert dissolve._rank8.cache_info().currsize == 1
+
+
+def test_with_a_text_mode_on_screen_the_next_dots_mode_is_warmed_at_both_details():
+    """A text mode holds a morph at the plain size, so the next dots mode is drawn there first and
+    at double after. Only double was warmed: Tunnel after Boombox, 8 ms cold (46 ms gap live)."""
+    asked = []
+    viz = AudioVisualizer(settings=Settings())
+    viz.set_mode("Wave")
+    viz.expect("Valentine")
+    viz._warmer.stop()
+    viz._warmer.request = lambda name, state, w, h, palette, seen=None: asked.append((name, w, h))
+    viz._direct = True
+    viz._sixel_wanted = lambda: True
+    viz._sixel_text.add("Wave")
+    viz._warm_window(W, H)
+    mine = [a for a in asked if a[0] == "Valentine"]
+    assert mine == [("Valentine", W, H), ("Valentine", 2 * W, 2 * H)], "plain first, it is needed first"
+    asked.clear()
+    viz._drawn.add(("Valentine", H, W))
+    viz._warm_window(W, H)
+    assert ("Valentine", W, H) not in asked
+
+
+def test_the_warmer_takes_one_mode_at_two_sizes():
+    warmer = ModeWarmer(settle=60.0)
+    warmer.request("Wave", {}, W, H, PAL)
+    warmer.request("Wave", {}, 2 * W, 2 * H, PAL)
+    warmer.request("Wave", {}, W, H, PAL)
+    assert [job[2:4] for job in warmer._queue] == [(W, H), (2 * W, 2 * H)]
+    warmer.stop()

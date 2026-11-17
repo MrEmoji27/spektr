@@ -38,15 +38,16 @@ class ModeWarmer:
         self._queue: list[tuple] = []
         self._tasks: list = []
         self._running: str | None = None
+        self._running_job: tuple | None = None
         self._thread: threading.Thread | None = None
         self._stopped = False
 
     def request(self, name: str, state: dict, w: int, h: int, palette, seen=None) -> None:
         """Draw ``name`` once into ``state`` at ``w`` x ``h``, soon. ``seen(name, picture)`` is then called on the warmer's thread."""
         with self._cv:
-            if self._stopped or self._running == name:
+            if self._stopped or self._running_job == (name, w, h):
                 return
-            if any(job[0] == name for job in self._queue):
+            if any(job[0] == name and job[2:4] == (w, h) for job in self._queue):
                 return
             self._queue.append((name, state, w, h, palette, seen))
             self._start()
@@ -110,6 +111,7 @@ class ModeWarmer:
                 if task is None:
                     name, state, w, h, palette, seen = self._queue.pop(0)
                     self._running = name
+                    self._running_job = (name, w, h)
             if task is not None:
                 try:
                     task()
@@ -125,6 +127,7 @@ class ModeWarmer:
             finally:
                 with self._cv:
                     self._running = None
+                    self._running_job = None
                     self._cv.notify_all()
                     self._cv.wait_for(lambda: self._stopped, timeout=self.gap)
 

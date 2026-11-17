@@ -409,3 +409,44 @@ def test_the_file_keeps_what_the_user_chose_while_eco_has_cut_the_bars(tmp_path)
     config.save(viz.settings, config_dir=tmp_path)
     assert config.load(config_dir=tmp_path).bands == 32
     assert viz.settings.bands == config.ECO_BANDS       # the running program is still in eco
+
+
+def test_the_first_morph_frame_shows_the_old_modes_last_picture():
+    """2026-11-17: the switch's first frame drew both modes, the new one for the first time. The
+    old one's last picture is on hand: that frame draws the new mode only."""
+    viz = _viz()
+    viz._target_fps = viz._fps = 60
+    viz.mode_name = "Bars"
+    viz._last_frame, viz._last_frame_mode = _pic(7), "Bars"
+    viz._start_morph("Bars", quick=False)
+    viz.mode_name = "Bricks"
+    viz._mode_ms.update({"Bars": 1.0, "Bricks": 1.0})     # light: drawn live every frame after
+    drawn = []
+    viz._render_mode = lambda name, *a: drawn.append(name) or _pic(len(drawn))
+    assert int(viz._outgoing("Bars", None, 80, 24, 0)[0][0, 0]) == 7 and not drawn
+    viz._outgoing("Bars", None, 80, 24, 0)
+    assert drawn == ["Bars"]
+
+
+def test_an_outgoing_mode_never_drawn_at_the_morphs_size_is_warmed_not_drawn_cold():
+    """Dots into text under pixels: the morph runs at the plain size, where the old dots mode has
+    never drawn. Its first frame there was a cold one; its last picture, resampled, stands in
+    while the warmer pays for it."""
+    import numpy as np
+
+    viz = _viz()
+    viz._target_fps = viz._fps = 60
+    viz.mode_name = "Bricks"
+    big = (np.arange(48 * 160, dtype=np.int32).reshape(48, 160), np.zeros((48, 160), np.int32))
+    viz._frozen_old = big
+    viz._mode_state["Bars"] = {}
+    asked = []
+    viz._warmer.stop()
+    viz._warmer.request = lambda name, state, w, h, *a: asked.append((name, w, h))
+    viz._render_mode = lambda *a: pytest.fail("drawn cold")
+    out = viz._outgoing("Bars", None, 80, 24, 0)
+    assert out[0].shape == (24, 80) and out[0][1, 1] == big[0][2, 2]
+    assert asked == [("Bars", 80, 24)]
+    viz._drawn.add(("Bars", 24, 80))                      # the warm frame is done
+    viz._render_mode = lambda name, *a: _pic(3)
+    assert int(viz._outgoing("Bars", None, 80, 24, 0)[0][0, 0]) == 3

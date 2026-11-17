@@ -280,6 +280,21 @@ def _buffers(shape: tuple) -> tuple[np.ndarray, np.ndarray]:
     return _SCRATCH["pair"]
 
 
+_WORK: dict[tuple, tuple] = {}
+
+
+def _work(shape: tuple, dtype) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Three work arrays of ``shape`` for the classic morph's moves, kept per size and type: it
+    moves the dot grid and the cell grid every frame, so one size at a time would thrash."""
+    key = (shape, np.dtype(dtype))
+    bufs = _WORK.get(key)
+    if bufs is None:
+        if len(_WORK) >= 6:
+            _WORK.clear()
+        bufs = _WORK[key] = tuple(np.empty(shape, dtype) for _ in range(3))
+    return bufs
+
+
 def _bytes(dots8: np.ndarray) -> np.ndarray:
     """(rows, cols, 8) booleans as one byte per cell, bit i from dot i."""
     return np.packbits(dots8.reshape(-1), bitorder="little").reshape(dots8.shape[:2])
@@ -290,9 +305,12 @@ def _bits(codes: np.ndarray) -> np.ndarray:
     return np.where((codes >= BRAILLE_BASE) & (codes < BRAILLE_BASE + 256), codes - BRAILLE_BASE, 0).astype(np.uint8)
 
 
+@lru_cache(maxsize=8)
 def _rank(rows: int, cols: int) -> np.ndarray:
-    """Per cell, its place in the reveal order, in ``[0, 1)``."""
-    return bluenoise.tile(bluenoise.mask(MASK), rows, cols)
+    """Per cell, its place in the reveal order, in ``[0, 1)``. Cached: read only."""
+    rank = bluenoise.tile(bluenoise.mask(MASK), rows, cols)
+    rank.flags.writeable = False
+    return rank
 
 
 def _braille_dots(codes: np.ndarray) -> np.ndarray:
@@ -395,21 +413,23 @@ def _across(cols: int, centre: float, spread: float,
 
 
 def _reached(src_y: np.ndarray, src_x: np.ndarray | None,
-             rank: np.ndarray | None) -> np.ndarray:
-    """Which cells of a move land on the frame, and which slide off it."""
+             rank: np.ndarray | None, work: tuple | None = None) -> np.ndarray:
+    """Which cells of a move land on the frame, and which slide off it. ``work``: two float32
+    arrays of ``src_y``'s shape to compute in."""
     rows = src_y.shape[0]
-    over = np.maximum(-src_y, src_y - (rows - 1.0)) / max(2.0, EDGE * rows)
+    if work is None:
+        work = (np.empty_like(src_y), np.empty_like(src_y))
+    over = np.subtract(src_y, rows - 1.0, out=work[0])  # src_y's own type, as before
+    np.maximum(over, np.negative(src_y, out=work[1]), out=over)
+    over /= max(2.0, EDGE * rows)
     if src_x is not None:
         cols = src_x.shape[1]
-        over = np.maximum(
-            over, np.maximum(-src_x, src_x - (cols - 1.0)) / max(2.0, EDGE * cols)
+        np.maximum(
+            over, np.maximum(-src_x, src_x - (cols - 1.0)) / max(2.0, EDGE * cols), out=over
         )
-    if rank is None:
-        return over <= 0.0
-    outside = np.flatnonzero((over > 0.0).ravel())
-    keep = np.ones(src_y.shape, dtype=bool)
-    keep.ravel()[outside] = over.ravel()[outside] <= rank.ravel()[outside]
-    return keep
+    # A rank is in [0, 1): a cell inside the frame (over <= 0) passes this test too, so one
+    # compare does what a scatter over the cells outside did (2026-11-17, same cells).
+    return over <= (0.0 if rank is None else rank)
 
 
 def _warp(arrays: tuple, centre: np.ndarray, spread: np.ndarray,
@@ -417,21 +437,24 @@ def _warp(arrays: tuple, centre: np.ndarray, spread: np.ndarray,
           across: np.ndarray | None = None,
           rank: np.ndarray | None = None) -> tuple:
     """Resample each cell so its column's ink sits at ``centre_t``/``spread_t``."""
-    rows = arrays[0].shape[0]
+    rows, cols = arrays[0].shape
     ys = np.arange(rows, dtype=np.float32)[:, None]
-    src = centre + (ys - centre_t) * (spread / spread_t)
-    idx = np.rint(np.clip(src, 0.0, rows - 1.0)).astype(np.int32)
-    near = None
+    # The type the old one-line sum came out in: a float64 centre keeps the sum in float64.
+    work = _work((rows, cols), np.result_type(ys, centre, centre_t, spread, spread_t))
+    src = np.subtract(ys, centre_t, out=work[0])
+    src *= spread / spread_t
+    src += centre
+    keep = _reached(src, across, rank, work[1:])
+    # One flat gather per array: row from the column's own move, then the column from the move
+    # across. Two take_along_axis passes did the same at three times the cost.
+    np.clip(src, 0.0, rows - 1.0, out=src)
+    flat = np.rint(src, out=src).astype(np.int32)
+    flat *= cols
+    flat += np.arange(cols, dtype=np.int32)
     if across is not None:
-        near = np.rint(np.clip(across, 0.0, arrays[0].shape[1] - 1.0)).astype(np.int32)
-    keep = _reached(src, across, rank)
-    moved = []
-    for a in arrays:
-        out = np.take_along_axis(a, idx, axis=0)
-        if near is not None:
-            out = np.take_along_axis(out, near, axis=1)
-        moved.append(out)
-    return tuple(moved), keep
+        near = np.rint(np.clip(across[0], 0.0, cols - 1.0)).astype(np.intp)
+        flat = flat[:, near]
+    return tuple(a.ravel()[flat] for a in arrays), keep  # indexing, not take(): 3x faster here
 
 
 def _morph(old: tuple, new: tuple, lit_old: np.ndarray, lit_new: np.ndarray,
