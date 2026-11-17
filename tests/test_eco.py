@@ -485,6 +485,37 @@ def test_the_pacer_climbs_back_once_a_frame_fits_the_next_step():
     assert _paced(viz, 9.0, 120) == [126]
 
 
+def test_a_held_mode_gets_more_pictures_when_they_fit_and_a_switch_takes_them_back():
+    """Live: the terminal took 90 pictures a second without falling behind; our draw was the
+    limit. So light modes climb toward SIXEL_FPS_HELD once held, heavy ones stay put, and a
+    switch drops to SIXEL_FPS so the morph has the time (2026-11-17)."""
+    from spektr_audio.ui import widget as W
+
+    viz = _viz()
+    viz.set_mode("Wave")
+    viz._sixel_up = True
+    viz._held_from -= W.SIXEL_HOLD_S
+    assert _paced(viz, 4.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS + 6, "ticks untouched, pictures up"
+    for _ in range(10):
+        _paced(viz, 4.0, 144)
+    assert viz._pic_fps == W.SIXEL_FPS_HELD
+    assert viz._pace_budget(144) == pytest.approx(400.0 / W.SIXEL_FPS_HELD)
+    assert _paced(viz, 9.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS_HELD - 6, "pictures down before ticks"
+    viz._pic_fps = W.SIXEL_FPS
+    assert _paced(viz, 12.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS, "a heavy mode stays at the floor"
+    assert _paced(viz, 15.0, 144) == [138], "at the floor and still over: then ticks"
+
+    viz._pic_fps = W.SIXEL_FPS_HELD
+    viz.set_mode("Bars")
+    assert viz._pic_fps == W.SIXEL_FPS
+    _paced(viz, 4.0, 144)
+    assert viz._pic_fps == W.SIXEL_FPS, "not held long enough yet"
+    viz._held_from -= W.SIXEL_HOLD_S
+    viz._dissolve_from = "Wave"
+    _paced(viz, 4.0, 144)
+    assert viz._pic_fps == W.SIXEL_FPS, "not while a morph runs"
+
+
 def test_a_morph_frame_is_not_folded_into_the_pacers_average():
     import time as _t
 

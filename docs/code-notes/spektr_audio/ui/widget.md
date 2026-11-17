@@ -789,7 +789,8 @@ Three things keep it honest:
 - A double-detail paint (mode, image, write) over `SIXEL_DOUBLE_MS` (20) for `SIXEL_SLOW_FRAMES`
   (15) frames running puts the mode in `_sixel_single`: still pixels, single detail. Not judged
   mid-morph.
-- At most `SIXEL_FPS` (30) images a second. A tick that sends nothing hands its time on
+- At most `_pic_fps` images a second: `SIXEL_FPS` (30) through a switch, up to `SIXEL_FPS_HELD`
+  (60) once a mode is held and its picture fits. A tick that sends nothing hands its time on
   (`_dt_owed`), so modes that move by `ctx.dt` keep their speed.
 
 Choosing pixels again clears both sets. A mode that changes size mid-song (pixels on or off, or
@@ -1235,5 +1236,29 @@ Measure painted frames, not ticks: under pixels most ticks paint nothing. Live, 
 the user's settings: switches with no paint gap over 50 ms 10 -> 18, longest 96 -> 56 ms, rate
 held at 108-144 ticks (was 48-66). Steady pictures: about 29 a second. That is SIXEL_FPS doing
 its job: `_sixel_t` is stamped after the mode is drawn, so the 0.8 / SIXEL_FPS gate plus the draw
-plus tick rounding comes to about 1/30 s. Raising it is a choice (more bytes into the terminal and
-its shader), left alone.
+plus tick rounding comes to about 1/30 s.
+
+### The picture rate moves: 30 through a switch, up to 60 once held
+
+30 was a guess from the day pixels went in. Measured live (WT, 190x50, glow on, double detail),
+each cap held 11 modes for 4 s:
+
+| cap | pictures/s mean (worst mode) | main thread mean / max | write lag p95 | backlog skips |
+|---|---|---|---|---|
+| 30 | 28.5 (25.8) | 23% / 37% | 12 ms | 0 |
+| 45 | 38.3 (30.8) | 28% / 46% | 13 | 0 |
+| 60 | 42.5 (34.2) | 30% / 55% | 13 | 0 |
+| 90 | 53.9 (38.8) | 36% / 56% | 14 | 0 |
+
+The terminal took every rate and never backed up (write lag is Textual's writer: queued to
+written). The limit is our draw: Scatter at 10-15 ms and 165 KB a picture. A fixed cap of 60 also
+made the pacer cut ticks under heavy modes (to 54-66), since it judged them against a 6.7 ms
+budget.
+
+So `_pic_fps` moves between `SIXEL_FPS` (30) and `SIXEL_FPS_HELD` (60). `set_mode` drops it to 30
+and stamps `_held_from`. `_pace` steps it up 6 when no morph runs, `SIXEL_HOLD_S` (1.5 s) has
+passed, the ticks are at target, and `_build_ms` fits `PACE_CLIMB` of half the next picture gap.
+Over budget, it comes down before a tick is cut. Ticks are cut only at the floor. Live: light
+modes 48 a second at cap 60 (the 0.8 gate plus tick rounding at 144 ticks makes 60 into ~48),
+Arcs and Radial 36 at cap 42, Scatter, Flame and Pulse 30. Ticks held at 132-144. Switches the
+same as before (17-18 of 19 clean, worst 56 ms).

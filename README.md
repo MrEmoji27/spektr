@@ -616,7 +616,8 @@ Why each of those, and what breaks without them:
 Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm,
 Konsole), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
-at double detail: 4 x 8 dots to a cell, at up to 30 frames a second. spektr asks the terminal for
+at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
+and it can draw that fast. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay
 text, and so do the rows under a banner. A mode too slow to draw at double detail on your machine
 gets pixels at single detail instead. `spektr --pixels sixel`.

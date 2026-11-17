@@ -1855,7 +1855,7 @@ class Spektr(App):
                 lambda v: v,
                 viz.set_pixels,
                 "How the dot modes reach the screen. Text: braille characters, drawn by your font. "
-                "Sixel: real pixels, one crisp square per dot, at up to 30 frames a second; only where "
+                "Sixel: real pixels, one crisp square per dot, at 30 to 60 frames a second; only where"
                 "the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm). Modes "
                 "with text or blocks in them stay text.",
             ),

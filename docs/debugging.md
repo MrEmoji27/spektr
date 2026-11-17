@@ -458,8 +458,11 @@ On a desktop on mains power with processors to spare it does nothing at all.
 
 **Separate from eco, always on:** if a frame takes more than half the time between two frames,
 spektr ticks a little slower (6 fps at a time) and climbs back once frames fit again. With pixels
-the time between two pictures is at least 1/37 s whatever the frame rate, so pixels are judged
-against that. Press `p` to see the frame time and the rate it runs at now.
+pictures have their own rate: 30 a second through a mode switch, climbing toward 60 once a mode
+has held the screen for a second and a half and a picture takes under half the time between two.
+A heavy mode (Scatter, Flame, Pulse) stays near 30; that is the rule working, not a fault. When a
+picture gets too slow, the picture rate comes down first and the ticks only after. Press `p` to
+see the frame time and the rate it runs at now.
 
 ## Installing
 

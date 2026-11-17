@@ -177,6 +177,9 @@ def test_both_modes_render_during_a_dissolve(monkeypatch, tmp_path):
                 return codes, colours
 
             monkeypatch.setattr(viz, "_render_mode", frame)
+            # No picture of Bars yet: with one, the morph's first frame reuses it and draws only
+            # Wave (2026-11-17), and whether a tick drew Bars before this line is timing.
+            viz._last_frame = None
             viz.set_mode("Wave", dissolve=True)
             calls.clear()
             viz._build()
