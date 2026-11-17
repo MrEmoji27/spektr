@@ -1211,3 +1211,29 @@ gave 14. Within run noise. Our picture got cheaper on the switches it aimed at (
 ours: a 15-24 ms tick, then 26-37 ms of nothing we run before the next tick. Not the mode toast
 (same without it), not GC (max 3.6 ms, no gen-2), not the warmer (overlaps one gap of 19). Next
 lead: what Textual's loop does after a heavy tick (writer queue, timer catch-up).
+
+## The Textual gap was our pacer (2026-11-17)
+
+Chasing the 26-37 ms "outside" in each long gap. Sampled the main thread every millisecond: idle,
+in `windows_events._poll`. Logged Textual's timer sleeps: it *asked* for those waits. Logged the
+tick rate: 132-138 fps before the first switch, then 120, 114, 84, 66, 54, 48, and there it stayed.
+24 timers made in one run.
+
+The pacer (`_pace`, every 45 ticks) cut 6 fps when `_build_ms` was over half a tick and climbed
+back only under 35% of it. With pixels a paint (mode, encode, write: 10-15 ms) lands at most every
+`0.8 / SIXEL_FPS` s, but was judged against half a 7 ms tick. It sank until a frame was half a
+tick (about 48 fps) and never climbed, since 35% was under any pixel build. Then pixels, which go
+out on a tick, went out every other 21 ms tick: 24 a second. The morph's double frames (two modes)
+were folded into `_build_ms` too, so every switch pushed it down.
+
+Fixed: `_pace_budget` judges against the picture's own gap when `_sixel_up`; `_note_build`
+skips morph frames; the climb is when a frame fits `PACE_CLIMB` (80%) of the next step's budget.
+Textual's timer skips one slot more than it needs after an overrun (its `count` already points
+at the next slot, then `+ 1`); at 144 ticks that costs 7 ms, not worth owning a timer for.
+
+Measure painted frames, not ticks: under pixels most ticks paint nothing. Live, 19 switches,
+the user's settings: switches with no paint gap over 50 ms 10 -> 18, longest 96 -> 56 ms, rate
+held at 108-144 ticks (was 48-66). Steady pictures: about 29 a second. That is SIXEL_FPS doing
+its job: `_sixel_t` is stamped after the mode is drawn, so the 0.8 / SIXEL_FPS gate plus the draw
+plus tick rounding comes to about 1/30 s. Raising it is a choice (more bytes into the terminal and
+its shader), left alone.

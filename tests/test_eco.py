@@ -450,3 +450,49 @@ def test_an_outgoing_mode_never_drawn_at_the_morphs_size_is_warmed_not_drawn_col
     viz._drawn.add(("Bars", 24, 80))                      # the warm frame is done
     viz._render_mode = lambda name, *a: _pic(3)
     assert int(viz._outgoing("Bars", None, 80, 24, 0)[0][0, 0]) == 3
+
+
+def test_under_pixels_the_pacer_judges_a_build_against_the_picture_rate_not_the_tick():
+    """Pixels go out at most SIXEL_FPS a second. Judged against half a 144 fps tick (3.5 ms), a
+    12 ms pixel build cut the rate to about 48, and pixels then went out every other tick, 24 a
+    second (2026-11-17, live)."""
+    from spektr_audio.ui import widget as W
+
+    viz = _viz()
+    viz._sixel_up = True
+    assert viz._pace_budget(144) == pytest.approx(400.0 / W.SIXEL_FPS)
+    viz._sixel_up = False
+    assert viz._pace_budget(144) == pytest.approx(1000.0 / 144 / 2)
+
+
+def _paced(viz, build_ms, fps, target=144):
+    viz._fps, viz._target_fps, viz._idle_from, viz._build_ms = fps, target, None, build_ms
+    seen = []
+    viz._retime = lambda f, **k: seen.append(f)
+    viz._pace()
+    return seen
+
+
+def test_the_pacer_climbs_back_once_a_frame_fits_the_next_step():
+    """It used to climb only under 35% of the budget: once down, a mode that fit stayed slow."""
+    viz = _viz()
+    viz._sixel_up = False
+    assert _paced(viz, 5.0, 60) == [66]            # 5 ms fits 80% of half a 66 fps frame
+    assert _paced(viz, 7.0, 60) == []              # fits 60, not 66: stays
+    assert _paced(viz, 9.0, 60) == [54]            # over half a 60 fps frame: down
+    viz._sixel_up = True
+    assert _paced(viz, 12.0, 144) == [], "a 12 ms pixel build fits the picture rate"
+    assert _paced(viz, 9.0, 120) == [126]
+
+
+def test_a_morph_frame_is_not_folded_into_the_pacers_average():
+    import time as _t
+
+    viz = _viz()
+    viz._build_ms = 5.0
+    viz._dissolve_from = "Bars"
+    viz._note_build(_t.perf_counter() - 0.030)
+    assert viz._build_ms == 5.0
+    viz._dissolve_from = None
+    viz._note_build(_t.perf_counter() - 0.030)
+    assert viz._build_ms > 5.0

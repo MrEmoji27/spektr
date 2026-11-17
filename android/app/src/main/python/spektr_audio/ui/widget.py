@@ -47,6 +47,7 @@ from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
 
 SLOW_MODE_MS = 11.0
+PACE_CLIMB = 0.8        # the pacer steps the rate up when a frame fits this share of the next step's budget
 SIXEL_FPS = 30          # pixels (render/sixel.py) at most this often: a sixel frame is heavy work
 SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for the terminal
 TEXT_BACKLOG = 2        # ... and a direct text frame is not built while more than this many wait
@@ -852,12 +853,8 @@ class AudioVisualizer(Widget):
         if self.settings.eco == "auto":
             self._govern(now)
 
-        if self._idle_from is None and self._frame % 45 == 0 and self._build_ms is not None:
-            budget = 1000.0 / self._fps * 0.5
-            if self._build_ms > budget and self._fps > 30:
-                self._retime(self._fps - 6)
-            elif self._build_ms < budget * 0.35 and self._fps < self._target_fps:
-                self._retime(min(self._fps + 6, self._target_fps))
+        if self._frame % 45 == 0:
+            self._pace()
 
         if self._under_splash():
             return
@@ -871,6 +868,28 @@ class AudioVisualizer(Widget):
 
         self._paint()
 
+    def _pace(self) -> None:
+        """Step the tick rate down when a frame's build is over its budget, up when it fits the next step's."""
+        if self._idle_from is not None or self._build_ms is None:
+            return
+        if self._build_ms > self._pace_budget(self._fps) and self._fps > 30:
+            self._retime(self._fps - 6)
+        elif (self._fps < self._target_fps
+              and self._build_ms < self._pace_budget(self._fps + 6) * PACE_CLIMB):
+            self._retime(min(self._fps + 6, self._target_fps))
+
+    def _pace_budget(self, fps: int) -> float:
+        """Half the time between two pictures at ``fps``: what a frame's build may take.
+
+        A picture of pixels goes out at most SIXEL_FPS times a second whatever the tick rate, so
+        its build is judged against that gap, not the tick's. Against the tick's it never fit at
+        144 fps: the pacer cut the rate to about 48, and pixels, which only go out on a tick, then
+        went out every other one, 24 a second (2026-11-17)."""
+        frame = 1000.0 / max(1, fps)
+        if self._sixel_up:
+            frame = max(frame, 800.0 / SIXEL_FPS)
+        return frame * 0.5
+
     def _govern(self, now: float) -> None:
         """Every couple of seconds, look at the machine and let the governor decide."""
         span = now - self._gov_at
@@ -879,11 +898,10 @@ class AudioVisualizer(Widget):
         cpu = time.process_time()
         own = (cpu - self._cpu_mark) / span
         self._gov_at, self._cpu_mark = now, cpu
-        budget = 1000.0 / max(1, self._fps) * 0.5
         late = (
             self._idle_from is None
             and self._build_ms is not None
-            and self._build_ms > budget
+            and self._build_ms > self._pace_budget(self._fps)
         )
         seen = eco_governor.Reading(own, self._load.sample(), power_probe.power(), late)
         before = self._gov.level
@@ -1171,7 +1189,10 @@ class AudioVisualizer(Widget):
         return strips
 
     def _note_build(self, started: float) -> None:
-        """Fold this frame's build into the running average the pacer reads."""
+        """Fold this frame's build into the running average the pacer reads. Not a morph's: two
+        modes for under a second, and folded in they cut the rate for the mode after it."""
+        if self._dissolve_from is not None:
+            return
         ms = (time.perf_counter() - started) * 1000.0
         self._build_ms = (
             ms if self._build_ms is None else self._build_ms * 0.85 + ms * 0.15

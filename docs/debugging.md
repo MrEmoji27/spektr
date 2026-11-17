@@ -456,6 +456,11 @@ for you. To keep the motion but drop the banner's picture, set **banner style** 
 yourself is the ceiling: it never draws faster than you asked, only slower when needed.
 On a desktop on mains power with processors to spare it does nothing at all.
 
+**Separate from eco, always on:** if a frame takes more than half the time between two frames,
+spektr ticks a little slower (6 fps at a time) and climbs back once frames fit again. With pixels
+the time between two pictures is at least 1/37 s whatever the frame rate, so pixels are judged
+against that. Press `p` to see the frame time and the rate it runs at now.
+
 ## Installing
 
 `spektr --doctor` cannot help if spektr never starts. These are the ways it does

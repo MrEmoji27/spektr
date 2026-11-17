@@ -30,6 +30,15 @@ frame of a switch draws only the new mode (the old one's last picture is still o
 dots mode next to a text mode is warmed at both sizes, so neither side of that switch starts
 cold. The classic morph is twice as fast at double detail (27 ms a frame to 13), same picture.
 
+**Pixels: the frame rate no longer sinks after a few mode switches.** spektr slows its own
+clock when a frame takes more than half the time between frames. With pixels it measured that
+against the clock's tick, 7 ms at 144 fps, while a picture of pixels only goes out 30-odd times a
+second anyway. So a 12 ms frame looked too slow, the clock fell to about 48 ticks a second and
+never came back, and pixels, which go out on a tick, went out every other one: 24 a second. Now
+pixels are judged against their own pace, a mode change no longer counts against the mode after
+it, and the clock climbs back as soon as a frame fits. Live in Windows Terminal, 19 switches:
+18 with no gap over 50 ms between pictures, 10 before.
+
 **Android: a note the first time lyrics are allowed.** When notification access is first on, a
 small pop-up says what spektr reads (the playing song's title, artist and position, nothing else),
 what it sends to find the words (title, artist and length, to the lyric sites it names), and
