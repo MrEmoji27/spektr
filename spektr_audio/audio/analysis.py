@@ -761,7 +761,9 @@ class Analyser:
         span = min(bins, int(np.maximum(upper, lower).max()) + 1)
         cum = np.zeros((2, span + 1))
         shape = (2, lower.size)
-        return (span, cum, cum[:, 1:], lower, np.minimum(upper + 1, span),
+        # np.intp, not the plan's int64: np.take with out= refuses an int64 index where intp is
+        # 32 bits (WebAssembly, 32-bit ARM), and on 64-bit machines intp is int64 anyway.
+        return (span, cum, cum[:, 1:], lower.astype(np.intp), np.minimum(upper + 1, span).astype(np.intp),
                 np.empty(shape), np.empty(shape), np.empty(shape))
 
     @staticmethod

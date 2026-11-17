@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Analysis runs on 32-bit machines.** The band sums handed `np.take` int64 indices. Where numpy's
+index type is 32 bits (WebAssembly, 32-bit ARM), it refused the cast, every hop failed quietly and
+the bands stayed at zero. The indices are numpy's own index type now. 64-bit machines do the same
+work as before. Found running the engine in a browser.
+
 **Pixels: the dotted strip along the bottom is gone (Windows Terminal).** The terminal's last row
 was drawn as text under a picture of pixels. It is pixels now, like the rest.
 

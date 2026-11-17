@@ -1291,6 +1291,11 @@ analyses a second and three signals, the loop is worth avoiding.
 ``spec`` is one spectrum, or several as rows, summed along the last
 axis either way.
 
+The two gathers use indices of numpy's own index type (`np.intp`), made once in
+`_prepare_sums`. The plan keeps its edges as int64, and `np.take` with `out=` will
+not cast int64 down where `intp` is 32 bits: in WebAssembly and on 32-bit ARM every
+hop raised, `_analyse_hops` swallowed it, and the bands sat at zero.
+
 ## `Analyser._analyse_once`
 
 *Line 1525, above `end = self._ring.written`:*
