@@ -43,10 +43,11 @@ it, and the clock climbs back as soon as a frame fits. Live in Windows Terminal,
 pixels went in. Measured, Windows Terminal took 90 a second with glow on and never fell behind; the
 limit is the time spektr spends drawing a picture. So through a switch pictures stay at 30, giving
 the morph room, and once a mode has held the screen for a second and a half they climb in steps of
-6 while a picture still takes under half the time between two. Light modes (Gonio Beat, Orbit,
-Fireworks, Sonar, Bubbles) go from 29 to about 48 a second; heavy ones (Scatter, Flame, Pulse)
-stay at 30, as before. A picture that gets too slow brings the rate back down before the clock
-is touched.
+6 while a picture still takes under half the time between two. Pictures keep a schedule, so the
+cap is the real rate: light modes (Gonio Beat, Orbit, Fireworks, Sonar, Bubbles, Dune) go from 29
+to 60 a second, Arcs and Radial to about 50, Flame and Pulse about 40, Scatter stays at 30. A
+picture that gets too slow brings the rate back down before the clock is touched. Live, 19
+switches: all 19 with no gap over 50 ms between pictures.
 
 **Android: a note the first time lyrics are allowed.** When notification access is first on, a
 small pop-up says what spektr reads (the playing song's title, artist and position, nothing else),

@@ -460,7 +460,7 @@ def test_under_pixels_the_pacer_judges_a_build_against_the_picture_rate_not_the_
 
     viz = _viz()
     viz._sixel_up = True
-    assert viz._pace_budget(144) == pytest.approx(400.0 / W.SIXEL_FPS)
+    assert viz._pace_budget(144) == pytest.approx(500.0 / W.SIXEL_FPS)
     viz._sixel_up = False
     assert viz._pace_budget(144) == pytest.approx(1000.0 / 144 / 2)
 
@@ -499,11 +499,11 @@ def test_a_held_mode_gets_more_pictures_when_they_fit_and_a_switch_takes_them_ba
     for _ in range(10):
         _paced(viz, 4.0, 144)
     assert viz._pic_fps == W.SIXEL_FPS_HELD
-    assert viz._pace_budget(144) == pytest.approx(400.0 / W.SIXEL_FPS_HELD)
+    assert viz._pace_budget(144) == pytest.approx(500.0 / W.SIXEL_FPS_HELD)
     assert _paced(viz, 9.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS_HELD - 6, "pictures down before ticks"
     viz._pic_fps = W.SIXEL_FPS
-    assert _paced(viz, 12.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS, "a heavy mode stays at the floor"
-    assert _paced(viz, 15.0, 144) == [138], "at the floor and still over: then ticks"
+    assert _paced(viz, 14.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS, "a heavy mode stays at the floor"
+    assert _paced(viz, 18.0, 144) == [138], "at the floor and still over: then ticks"
 
     viz._pic_fps = W.SIXEL_FPS_HELD
     viz.set_mode("Bars")
@@ -514,6 +514,31 @@ def test_a_held_mode_gets_more_pictures_when_they_fit_and_a_switch_takes_them_ba
     viz._dissolve_from = "Wave"
     _paced(viz, 4.0, 144)
     assert viz._pic_fps == W.SIXEL_FPS, "not while a morph runs"
+
+
+def _pictures_in_three_seconds(viz, ticks, pics, late=0.0):
+    viz._fps, viz._pic_fps, viz._sixel_t = ticks, pics, -1.0
+    sent = []
+    for k in range(ticks * 5):
+        t = k / ticks + (late if k % 7 == 3 else 0.0)
+        if not viz._pic_early(t):
+            viz._pic_sent(t)
+            sent.append(t)
+    return [s for s in sent if 1.0 <= s < 4.0]
+
+
+def test_pictures_keep_a_schedule_so_the_cap_is_the_rate():
+    """Timed from the end of the last draw, a cap of 60 at 144 ticks came out at 48 live: each
+    picture waited for the third tick. On a schedule, the cap is the rate (2026-11-17)."""
+    viz = _viz()
+    assert len(_pictures_in_three_seconds(viz, 144, 60)) == 180
+    assert len(_pictures_in_three_seconds(viz, 144, 30)) == 90
+    assert len(_pictures_in_three_seconds(viz, 120, 60)) == 180
+    assert abs(len(_pictures_in_three_seconds(viz, 144, 60, late=0.004)) - 180) <= 1, "a late tick does not lose a slot"
+    assert len(_pictures_in_three_seconds(viz, 30, 60)) == 90, "never more than one a tick"
+    viz._sixel_t = 5.0
+    viz._pic_sent(9.0)
+    assert viz._sixel_t == 9.0, "fell off the schedule: a new one from now, no burst to catch up"
 
 
 def test_a_morph_frame_is_not_folded_into_the_pacers_average():

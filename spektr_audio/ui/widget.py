@@ -903,7 +903,7 @@ class AudioVisualizer(Widget):
         on a tick, then went out every other one, 24 a second (2026-11-17)."""
         frame = 1000.0 / max(1, fps)
         if self._sixel_up:
-            frame = max(frame, 800.0 / (pics or self._pic_fps))
+            frame = max(frame, 1000.0 / (pics or self._pic_fps))
         return frame * 0.5
 
     def _govern(self, now: float) -> None:
@@ -1354,7 +1354,8 @@ class AudioVisualizer(Widget):
             self.refresh()
             return
         pixels = self._sixel_wanted()
-        if pixels and self._sixel_up and (time.monotonic() - self._sixel_t < 0.8 / self._pic_fps
+        self._pic_tick = time.monotonic()
+        if pixels and self._sixel_up and (self._pic_early(self._pic_tick)
                                           or self._terminal_busy(SIXEL_BACKLOG)):
             self._dt_owed = getattr(self, "_dt", 0.0)
             return
@@ -1520,9 +1521,23 @@ class AudioVisualizer(Widget):
         app._driver.write(payload)
         app._driver.flush()
         self._sixel_up = True
-        self._sixel_t = now
+        self._pic_sent(getattr(self, "_pic_tick", now))
         self._painted_nothing = False
         return True
+
+    def _pic_early(self, tick: float) -> bool:
+        """Too soon for the next picture of pixels at this tick.
+
+        Pictures keep a schedule: one every 1/_pic_fps from the last one's slot (``_sixel_t``),
+        taken by the first tick within half a tick of it. Timed from the end of the last draw
+        instead, a cap of 60 at 144 ticks came out at 48 (2026-11-17)."""
+        return tick - self._sixel_t < 1.0 / self._pic_fps - 0.5 / max(1, self._fps)
+
+    def _pic_sent(self, tick: float) -> None:
+        """A picture went out on this tick: the next slot, or a new schedule if it fell off it."""
+        step = 1.0 / self._pic_fps
+        slot = self._sixel_t + step
+        self._sixel_t = slot if abs(tick - slot) < step else tick
 
     def set_pixels(self, name: str) -> str:
         """Text or sixel for the dot modes, live: the settings panel's pixels row."""

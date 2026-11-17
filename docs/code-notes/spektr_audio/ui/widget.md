@@ -1258,7 +1258,16 @@ budget.
 So `_pic_fps` moves between `SIXEL_FPS` (30) and `SIXEL_FPS_HELD` (60). `set_mode` drops it to 30
 and stamps `_held_from`. `_pace` steps it up 6 when no morph runs, `SIXEL_HOLD_S` (1.5 s) has
 passed, the ticks are at target, and `_build_ms` fits `PACE_CLIMB` of half the next picture gap.
-Over budget, it comes down before a tick is cut. Ticks are cut only at the floor. Live: light
-modes 48 a second at cap 60 (the 0.8 gate plus tick rounding at 144 ticks makes 60 into ~48),
-Arcs and Radial 36 at cap 42, Scatter, Flame and Pulse 30. Ticks held at 132-144. Switches the
-same as before (17-18 of 19 clean, worst 56 ms).
+Over budget, it comes down before a tick is cut. Ticks are cut only at the floor.
+
+First cut gave 48 at cap 60: the gate was `0.8 / rate` from `_sixel_t`, stamped after the draw,
+so a 13.3 ms wait from 4 ms into a tick landed on the third 6.9 ms tick: 21 ms. Now a schedule:
+`_pic_early` lets a picture out when the tick is within half a tick of the slot `_sixel_t + 1/rate`,
+and `_pic_sent` moves `_sixel_t` to that slot (or to the tick, if it fell a whole step off: no
+burst to catch up). At 144 ticks, 60 a second is gaps of 14 and 21 ms in turn; that is 60 on a
+144 Hz screen whoever draws it. `_pace_budget` is now half of `1000 / rate`, the real gap.
+
+Live (WT 190x50, glow, user's 144 Hz screen): Gonio Beat, Orbit, Fireworks, Sonar, Bubbles, Dune
+60 a second; Arcs 51, Radial 49, Flame 41, Pulse 41, Scatter 31. Main thread mean 36%, max 46%.
+Ticks 144 throughout. No backlog skips. Switches: 19 of 19 with no picture gap over 50 ms, worst
+54 ms.

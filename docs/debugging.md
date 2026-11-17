@@ -460,7 +460,8 @@ On a desktop on mains power with processors to spare it does nothing at all.
 spektr ticks a little slower (6 fps at a time) and climbs back once frames fit again. With pixels
 pictures have their own rate: 30 a second through a mode switch, climbing toward 60 once a mode
 has held the screen for a second and a half and a picture takes under half the time between two.
-A heavy mode (Scatter, Flame, Pulse) stays near 30; that is the rule working, not a fault. When a
+A heavy mode (Scatter) stays near 30, Flame and Pulse near 40; that is the rule working, not a
+fault. When a
 picture gets too slow, the picture rate comes down first and the ticks only after. Press `p` to
 see the frame time and the rate it runs at now.
 
