@@ -421,7 +421,7 @@ Android stop wind-down. If something looks wrong, the debugging guide says what 
 - **A lyrics lookup could be cut off partway**, and an enormous answer could have been
   read whole. It is held until it finishes and capped at 2 MB.
 - **The 0.6.0 Android app could not be updated over the 0.5.0 one**, because the new
-  engine shipped under the old version number. The app has its own number again, 0.5.0,
+  engine shipped under the old version number. The app has its own number again, 0.6.0,
   so this one installs over either.
 - **The 0.6.0 Windows installer failed on every PC.** Fixed, as above.
 - **Gonio was dimmer or brighter with the frame rate.** Its trail faded by the clock but
@@ -457,7 +457,7 @@ Android stop wind-down. If something looks wrong, the debugging guide says what 
 | Linux or macOS | paste into a terminal: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh \| sh` |
 | Linux, no install | download `spektr`, then `chmod +x spektr` and run it. Needs Ubuntu 18.10, Debian 10, Fedora 29 or newer |
 | Python | `pip install spektr-audio`, or `pipx install spektr-audio` to give it an environment of its own. Then run `spektr` |
-| Android | `spektr-android-0.5.0-arm64-v8a.apk`, Android 10 or newer |
+| Android | `spektr-android-0.6.0-arm64-v8a.apk`, Android 10 or newer |
 
 Windows may warn the first time because the app isn't signed: choose **More
 info**, then **Run anyway**.

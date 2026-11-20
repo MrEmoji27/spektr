@@ -1854,7 +1854,7 @@ The frame budget is 16.7 ms at 60 fps and the whole app has to fit in it.
 * Tagging a release now builds and attaches the Windows exe, the Windows
   installer, the Linux binary and the Android APK from one tag.
 
-## Android v0.5.0 — ships in spektr 0.7.0
+## Android v0.6.0 — ships in spektr 0.7.0
 
 ### The engine, two releases on
 
@@ -1863,14 +1863,15 @@ The port runs spektr's engine unmodified, so it carries everything since the
 rewritten beat tracker, the wild family's own morph, and the package rename to
 `spektr_audio`. Synced again on 2026-10-09, so it also has the Chladni plates that
 hold their figure, Boot's faster meters and the banner fonts. Modes that only make sense
-on a desktop terminal are hidden from the picker: **JP Stack**, **Tetris**, and the whole
-lyric family (**Lyrics**, **Lyric Line**, **Bootleg**, **TTY**), which need the system's
-media session that Android does not give us.
+on a desktop terminal are hidden from the picker: **JP Stack**, **JP LED Wall**, **Tetris**,
+**Tetris Wide**, **Band** and **Boombox**. The lyric family is in, read from Android's own
+media session once notification access is on.
 
 The version moves because the APK's contents did, and this is the fix for a slip:
 spektr 0.6.0 shipped a new engine under the 0.4.0 number, so a phone that had the
 0.5.0 build installed saw the same `versionCode` (400) and would not update over
-it. It is 500 now, so this one installs over either.
+it. It is 600 now (0.5.0 builds went round as dev builds), so this one installs over
+all of them.
 
 Not yet tried on a device: the renamed package and the new beat tracker have run
 in the tests and on a desktop, not on the tablet.

@@ -164,7 +164,7 @@ Paragraphs opened by hand, as "release:line"; all start folded.
 
 The file's own heading and its note to developers are left out: the panel says what it is.
 
-"spektr 0.7.0" is "0.7.0"; "Android v0.5.0 — ships in spektr 0.7.0" is "android 0.5.0".
+"spektr 0.7.0" is "0.7.0"; "Android v0.6.0 — ships in spektr 0.7.0" is "android 0.6.0".
 
 Only when there is a count worth showing: a release
 written as plain paragraphs has no `###` headings, and
