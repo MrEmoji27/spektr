@@ -7,6 +7,9 @@ Body of the GitHub release for v0.7.0. Publishing:
     # the tag also runs publish-pypi.yml: trusted publishing on PyPI is
     # already set up (owner MrEmoji27, repository spektr, workflow
     # publish-pypi.yml)
+    # pictures: every "shots/..." line below is a picture kept out of the repo.
+    # Open the draft on github.com, drag each file onto its line, delete the old
+    # line. The other pictures point at assets/ already.
     # once the exe, installer, Linux binary and APK are attached:
     gh release edit v0.7.0 --draft=false
 -->
@@ -21,6 +24,10 @@ Everything else in this release stands on that: pads, Tetris and lyrics that lan
 on the beat, and an app that looks like one thing from the first frame to the last.
 
 **Beat found on 33 of 40 unheard songs (was 2) · nine new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine · every hit in dense music, kick to hats, on every mode**
+
+![spektr starting in Windows Terminal: the startup screen, the listening banner, then Lanterns](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero.avif)
+
+<sub>Start to picture, real time: the startup screen, the listening banner, Lanterns. Pixels and glow on.</sub>
 
 **Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
 being one. The beat tracker was rebuilt. There are nine new visuals and a rebuilt Boot.
@@ -76,6 +83,29 @@ spray off the rocks.
 
 **JP Sequencer** plays a show on every beat the tracker finds, reacts to soft hits,
 and breathes with the music in between. It used to sit still for four frames in ten.
+
+**Breakers** is the fourth scene: a beach at night, the moon half out of the sea. A roller leaves
+the horizon on every downbeat and takes four bars to reach the sand, so it breaks on a downbeat.
+The foam runs up and slides back. Melody notes are glints on the water; the chord lights the
+moon's path.
+
+**Static Shooting Star** is the fifth: the Shooting Star sky over a ridge of hills. Every melody
+note sends a meteor across, high notes high, low notes just over the hills. The chord glows behind
+the ridge and the beat swells it. Big hits still throw a cluster.
+
+**Shooting Star takes its time.** The meteors were too fast and too many. They fly at half the
+speed now, live twice as long, and wait three to four times longer between them. In both
+Shooting Star modes about one meteor in eight is rare: a brighter, longer trail that burns out in
+the sky, and where it stops a small four-point star blinks three times.
+
+**Star Trails** is fuller and calmer: more stars over the whole sky, longer arcs, every ring lit by
+its own part of the spectrum, bass at the pole and treble at the edge. The beat shows in light now,
+not in spin. With the glow on it is a real long exposure.
+
+shots/desktop-modes-full.mp4
+
+<sub>Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Star Trails, Supernova, JP Bars,
+JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and glow on.</sub>
 
 ### Nine new visuals
 
@@ -141,6 +171,10 @@ the time it takes to sing, then waits for the next line. A busy lyrics server is
 again instead of counted as "no lyrics", and a song is found under a longer catalogue
 title or an artist name in another script (米津玄師 for Kenshi Yonezu).
 
+![Lyrics: a Japanese song in its own script, the line being sung lit](shots/lyrics_lyrics.webp)
+
+<sub>Lyrics, `blade-runner`: a Japanese song in its own letters, the line being sung lit pink.</sub>
+
 It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
 the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
 and nothing else, and only while the mode is on the screen. It is off until you turn it
@@ -155,6 +189,10 @@ Graffiti, the TheDraw colour fonts Acidtronics and Adome, and more), or plain te
 fonts need a big window; a line that does not fit drops to the pixel letters. A second
 setting, **lyric line backdrop**, chooses what is behind the words: plain black (the
 default), or faint bars that move with the music.
+
+![Lyric Line: one line in big pixel letters, swept as it is sung](shots/lyrics_lyric_line.webp)
+
+<sub>Lyric Line, `blade-runner`, pixel letters: the sung part yellow, the rest waiting pink.</sub>
 
 **Bootleg** uses the same lookup and the same setting. It looks like a netrunner's terminal,
 in the spirit of Cyberpunk 2077 and Akira. It jacks in when you pick it, with a start-up screen
@@ -240,9 +278,14 @@ with the music in a sweep, a glint across it, the letters lifting on each beat, 
 audio device named under it. It lasts under two seconds, most of it the time the audio
 takes to open anyway, and any key skips it (the key still does its job). Then it cuts to
 the picture, already drawing under it. Turn it off in settings under **startup screen**.
+It is the first thing in the recording at the top of these notes.
 
 **Every panel reads like settings.** The mode, theme, loadout and help panels lay out one
 line a row, with the highlighted item explained underneath.
+
+![the settings panel opening over JP Sequencer, stepping down its rows](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/settings.avif)
+
+<sub>Settings (`c`) over JP Sequencer, `infrared`: every row changes the picture live and says what it does.</sub>
 
 ### Banners that are postcards
 
@@ -255,18 +298,56 @@ line shows how long it has left. A note stays 4 seconds, a warning 6, an error 1
 under 3, longer when there is a lot to read. Hover to hold one; click to send it away.
 Pressing a key ten times (say `m` through the modes) gives one note that changes, not ten.
 
+![postcard banner: listening, with Skyline drawn small](shots/banner_status_postcard.webp)
+![postcard banner: sensitivity, with Skyline drawn small](shots/banner_info.webp)
+
+<sub>Postcards on Skyline, `blade-runner`: the audio check, and a sensitivity change (`]`).</sub>
+
 If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in a
 block font, moving the mode's own way. Every mode has its own: Maelstrom whirls, Snow snows
 on it, Tetris drops the letters in one by one, ECG draws a heartbeat under it, JP LED Wall
 lights pads around it.
 
+![name banner: Skyline written big with stars around it](shots/banner_status_name.webp)
+
+<sub>The **name** style: Skyline's own name card.</sub>
+
 Warnings and errors never carry a picture: they are there to be read, so they come as plain
 framed letters in the warning or error colour, with a tag column and a dim line saying
 where to read more.
 
+![a warning banner: song titles](shots/banner_warning.webp)
+![an error banner: mode stopped](shots/banner_error.webp)
+
+<sub>A warning and an error, in the theme's warning and error colours.</sub>
+
 Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
 name), **name** (always the animated name) or **minimal** (no picture at all, just the
 framed words and the countdown).
+
+![minimal banner: listening, words only](shots/banner_status_minimal.webp)
+
+<sub>The **minimal** style.</sub>
+
+### Real pixels, and a glow
+
+**Pixels.** Settings (`c`), **pixels**: sixel, or `spektr --pixels sixel`. Where the terminal
+draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm, Konsole), the dot
+modes stop being braille and become real pixels, on a grid twice as wide and twice as tall: four
+times the dots. A moon is a disc, a hill is a line. Through a mode switch pictures go at 30 a
+second so the morph has room; once a mode has held for a second and a half they climb to 60 while
+a picture still fits. Modes made of text or blocks stay text. Off by default.
+
+**Glow.** Settings (`c`), **glow**. Windows Terminal and Ghostty can run a shader over what they
+draw, and spektr ships one for each: bright colours blurred and laid back over the picture, the
+same look as the tablet's. spektr puts the line into the terminal's settings while it runs and
+takes it out when it quits, however it quits, so your shell never glows. The file is backed up
+first. `spektr --glow-off` if anything is ever left behind. The terminal draws it on the GPU, so
+spektr pays nothing.
+
+![Skyline four ways: text, text with glow, sixel, sixel with glow](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/looks.webp)
+
+<sub>Skyline, `blade-runner`. Top: text, without and with glow. Bottom: pixels, without and with glow.</sub>
 
 ### Eco is automatic now
 
@@ -379,13 +460,13 @@ moved with it.
 
 ### What has not been checked
 
-Tested by hand in Windows Terminal and by the test suite (about 2,890 tests) on Windows.
+Tested by hand in Windows Terminal and by the test suite (about 3,950 tests) on Windows.
 Not yet checked: Linux and macOS terminals, the Android app on a real phone, and these new
 things with real music in a real terminal on anything but the author's machine: Tetris
 Wide's merged well, the rebuilt Boot and its control room, JP LED Wall, the reworked wild and
 scene modes, the Lyric Line fonts and your own fonts, the startup screen, the banners' name
-cards and styles, the twelve light themes, every hit and Gonio Beat on real music, and the
-Android stop wind-down. If something looks wrong, the debugging guide says what to send.
+cards and styles, the twelve light themes, every hit and Gonio Beat on real music, the
+Android stop wind-down, and pixels and glow anywhere but Windows Terminal. If something looks wrong, the debugging guide says what to send.
 
 ### Fixes
 
@@ -429,6 +510,10 @@ Android stop wind-down. If something looks wrong, the debugging guide says what 
   any rate now, and at 60 exactly what it was.
 
 ### On Android
+
+![spektr starting on a tablet: the intro, then the home screen](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.webp)
+
+<sub>Cold start on a Lenovo tablet: the intro, then home on Static Shooting Star, `ultraviolet`.</sub>
 
 - **It draws at 60, up to 120**, where it drew 30, with the picture rendered by the graphics
   chip. A GPU glow sits over it. Crosscurrent is drawn by a shader and holds 120.
