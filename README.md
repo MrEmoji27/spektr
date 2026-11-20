@@ -13,8 +13,8 @@
 [![Themes](https://img.shields.io/badge/themes-80-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
-<img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero.gif"
-     alt="spektr cycling through render modes" width="900">
+<img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero.avif"
+     alt="spektr starting in Windows Terminal: the startup screen, the listening banner, then Lanterns" width="900">
 
 </div>
 
@@ -107,10 +107,11 @@ If pip says `from versions: none`, your Python is older than 3.10. If a school o
 
 ## Modes
 
-<img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/modes.gif"
-     alt="Valentine and Auroras drawing to music" width="900">
+<img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/modes.avif"
+     alt="twelve modes in turn, each in its own theme" width="900">
 
-<sub>Valentine and Auroras, on the `citrine` ramp.</sub>
+<sub>Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Star Trails, Supernova, JP Bars,
+JP Pulse, JP LED Wall, JP Stack and JP Sequencer. Pixels and glow on, Windows Terminal.</sub>
 
 Press `v` for a picker that previews each mode live as you arrow through it, and `/` to
 filter. They are listed here in the order the picker cycles them, down the left
@@ -363,6 +364,12 @@ next config reload. If spektr crashes, the next start takes it out, or `spektr -
 custom-shader = /.../spektr_audio/shaders/glow.glsl                                (Ghostty)
 ```
 
+<img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/looks.webp"
+     alt="Skyline four ways: text, text with glow, sixel, sixel with glow" width="900">
+
+<sub>Skyline, `blade-runner`. Top: text cells, without and with glow. Bottom: real pixels
+(sixel, see below), without and with glow.</sub>
+
 Try it on Star Trails: a long exposure of the night sky, every arc softly lit. It is at its
 best on an OLED screen, where the black between the stars is true black, and it looks just as good
 on an ordinary IPS or VA panel. The terminal draws it on the GPU, so spektr pays nothing for it.
@@ -409,6 +416,11 @@ Manage them with `spektr plugins list`, `spektr plugins trust <name>` and
 frame and the mistakes that are easy to make: **[docs/plugins.md](https://github.com/MrEmoji27/spektr/blob/main/docs/plugins.md)**.
 
 ## Keys
+
+<img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/settings.avif"
+     alt="the settings panel opening over JP Sequencer, stepping down its rows" width="900">
+
+<sub>Settings (`c`): every row changes the picture live, and says what it does underneath.</sub>
 
 Press `h` for the guide: what to try first, every key, what each feature does. Now and then a short
 tip drifts through the empty end of the footer; settings (`c`), **tips**, turns it off.

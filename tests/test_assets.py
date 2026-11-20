@@ -23,10 +23,10 @@ ASSETS = ROOT / "assets"
 #: that a README needs when the same file is rendered from a mirror repo.
 _REF = re.compile(r'(?:assets/|/main/assets/)([A-Za-z0-9._-]+)')
 
-#: A GIF nobody scrolls past should not cost more than a small application.
+#: A demo nobody scrolls past should not cost more than a small application.
 #: The hero is allowed more because it is the one that has to autoplay above
-#: the fold; the rest are re-encoded at 10 fps and 640 wide.
-_MAX_MB = {"hero.gif": 5.0}
+#: the fold.
+_MAX_MB = {"hero.avif": 5.0}
 _DEFAULT_MAX_MB = 4.5
 
 
