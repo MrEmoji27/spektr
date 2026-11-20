@@ -29,7 +29,7 @@ The biggest spektr yet. In short:
   your own FIGlet and TheDraw fonts work.
 - **Real pixels and a glow.** On a terminal that draws sixel the dots are real pixels, four times
   as many. Windows Terminal and Ghostty can glow.
-- **New things to watch.** Nine new visuals, a rebuilt Boot, Boombox, and five scenes for music
+- **New things to watch.** Twelve new visuals, a rebuilt Boot, Boombox, and five scenes for music
   with no words: Lanterns, Skyline, Lighthouse, Breakers and Static Shooting Star.
 - **Every hit, on every mode.** Kick, snare and hats each land their own way, and the wild and
   scene modes play the beat.
@@ -40,7 +40,7 @@ The biggest spektr yet. In short:
 - **Android** draws at 60 to 120, runs the lyric modes, and got a focused round of its own.
 
 **Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
-being one. The beat tracker was rebuilt. There are nine new visuals and a rebuilt Boot.
+being one. The beat tracker was rebuilt. There are twelve new visuals and a rebuilt Boot.
 Lyrics came in, in many languages and fonts. Banners, a startup screen, twelve light themes and
 eco mode all landed. Almost every mode was touched. A ".5" tells you "a few things changed".
 This is a different spektr from 0.6.0, so it gets the next minor number. Nothing about how you
@@ -126,7 +126,7 @@ shots/desktop-modes-full.mp4
 <sub>Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Star Trails, Supernova, JP Bars,
 JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and glow on.</sub>
 
-### Nine new visuals
+### Twelve new visuals
 
 | Visual | What you see |
 |---|---|
@@ -139,6 +139,7 @@ JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and
 | **TTY** | the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style |
 | **Lyric Rain** | the song's lines fall and rise like Matrix rain over falling glyphs, the one being sung bright and swept, everything frozen while the song is paused |
 | **Lyric Gonio** | the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, and a kick echoes the words |
+| **Lyric Gonio Hollow** | Lyric Gonio turned inside out: the line in big hollow letters, the beam running round their outlines, the figure playing big all around them |
 | **JP LED Wall** | a DJ pad grid like a Launchpad: square pads lit together on the beat, in rings, frames, crosses, X's and wipes over a level meter, changing with the part of the song |
 | **Band** | a little band on stage playing what the onset detector hears: a full kit where the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat and the crash flares on the bar; a keyboard lit by the notes being played, a bass amp whose cone pumps, and three lanes along the bottom marking every kick, snare and hat as it lands |
 
