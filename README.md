@@ -530,7 +530,7 @@ Why loopback needs `soundcard` rather than `sounddevice`, and how to read `--dia
 ## spektr on Android
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.gif" alt="spektr starting on a tablet: the intro, then the home screen on Static Shooting Star, ultraviolet" width="100%">
+  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.webp" alt="spektr starting on a tablet: the intro, then the home screen on Static Shooting Star, ultraviolet" width="100%">
   <br><sub>Cold start on the tablet: the intro, then home on Static Shooting Star, <code>ultraviolet</code>.
   The picture behind the buttons is the engine running, not a still.</sub>
 </p>
