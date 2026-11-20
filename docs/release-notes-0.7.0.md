@@ -14,36 +14,30 @@ Body of the GitHub release for v0.7.0. Publishing:
     gh release edit v0.7.0 --draft=false
 -->
 
-> **A note from me.** This one is big. spektr has lyric modes now, with real lyric support,
-> and the lyric settings have a page of their own. Your own fonts work. The terminal can glow,
-> and on a terminal that draws sixel the dots are real pixels. The settings panel was reworked
-> and closes with the same key that opens it. The Android port got a whole focused stretch of
-> its own. A lot went in, and a lot did not go as planned, so I took some time off and came back
-> to it until it ran smooth and I was happy with it.
->
-> This is the last spektr of 2026. Python has its limits. It was the right first pick, friendly
-> to a beginner, and I am glad of what it carried. But I want something better, even for a side
-> project I do for the love of it. So in 2027 spektr moves to C++. Rust was on the table; I went
-> with C++ because I am learning it and I have a game project in it too. There will be a few more
-> Python updates, and the C++ spektr should land around mid 2027. Thanks to the AI agents that
-> fixed and debugged the messy code with me. I am proud of this one.
->
-> — zemo
-
-spektr could not hold the beat. It worked the beat out from the gaps between
-the sounds it heard, and on real songs it had never met before, that mostly
-did not work. Now it tracks the beat the way beat trackers do, and counts the
-bars on the same clock. On 40 songs it had never heard, it now misses the
-beat on 7 of them. Before, it missed it on 38.
-
-Everything else in this release stands on that: pads, Tetris and lyrics that land
-on the beat, and an app that looks like one thing from the first frame to the last.
-
-**Beat found on 33 of 40 unheard songs (was 2) · nine new visuals and a rebuilt Boot · wild and scene modes that play the beat · live lyrics in many languages, in your own fonts too · banners that are postcards of the mode · a startup screen · twelve light themes · eco that watches your machine · every hit in dense music, kick to hats, on every mode**
+## What's new in spektr 0.7
 
 ![spektr starting in Windows Terminal: the startup screen, the listening banner, then Lanterns](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero.avif)
 
 <sub>Start to picture, real time: the startup screen, the listening banner, Lanterns. Pixels and glow on.</sub>
+
+The biggest spektr yet. In short:
+
+- **It holds the beat.** On 40 songs it had never heard, it finds the beat on 33. It used to
+  find it on 2. The bars are counted on the same clock.
+- **Lyrics.** Six lyric modes (Lyrics, Lyric Line, Bootleg, TTY, Lyric Rain, Lyric Gonio), in many
+  languages and scripts, timed to your player. The lyric settings have a page of their own, and
+  your own FIGlet and TheDraw fonts work.
+- **Real pixels and a glow.** On a terminal that draws sixel the dots are real pixels, four times
+  as many. Windows Terminal and Ghostty can glow.
+- **New things to watch.** Nine new visuals, a rebuilt Boot, Boombox, and five scenes for music
+  with no words: Lanterns, Skyline, Lighthouse, Breakers and Static Shooting Star.
+- **Every hit, on every mode.** Kick, snare and hats each land their own way, and the wild and
+  scene modes play the beat.
+- **One look.** The whole app wears your theme. Banners are live postcards of the mode, there is a
+  startup screen, and there are 80 themes, 16 of them light.
+- **Settings, reworked.** One row a line, each explained underneath, and `c` closes it as it opens it.
+- **Eco watches your machine** and eases the frame rate on battery or under load.
+- **Android** draws at 60 to 120, runs the lyric modes, and got a focused round of its own.
 
 **Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
 being one. The beat tracker was rebuilt. There are nine new visuals and a rebuilt Boot.
@@ -53,6 +47,15 @@ This is a different spektr from 0.6.0, so it gets the next minor number. Nothing
 install or run it changed. 0.6.5 was never released, so there is no 0.6.5 to skip to or from.
 
 ### It holds the beat
+
+spektr could not hold the beat. It worked the beat out from the gaps between
+the sounds it heard, and on real songs it had never met before, that mostly
+did not work. Now it tracks the beat the way beat trackers do, and counts the
+bars on the same clock. On 40 songs it had never heard, it now misses the
+beat on 7 of them. Before, it missed it on 38.
+
+Everything else in this release stands on that: pads, Tetris and lyrics that land
+on the beat, and an app that looks like one thing from the first frame to the last.
 
 - **It listens for where hits start**, then lines them up against each other,
   the way beat trackers do. Before, it looked at the gaps and guessed.
@@ -562,3 +565,21 @@ Android stop wind-down, and pixels and glow anywhere but Windows Terminal. If so
 
 Windows may warn the first time because the app isn't signed: choose **More
 info**, then **Run anyway**.
+
+---
+
+> **A note from me.** This one is big. spektr has lyric modes now, with real lyric support,
+> and the lyric settings have a page of their own. Your own fonts work. The terminal can glow,
+> and on a terminal that draws sixel the dots are real pixels. The settings panel was reworked
+> and closes with the same key that opens it. The Android port got a whole focused stretch of
+> its own. A lot went in, and a lot did not go as planned, so I took some time off and came back
+> to it until it ran smooth and I was happy with it.
+>
+> This is the last spektr of 2026. Python has its limits. It was the right first pick, friendly
+> to a beginner, and I am glad of what it carried. But I want something better, even for a side
+> project I do for the love of it. So in 2027 spektr moves to C++. Rust was on the table; I went
+> with C++ because I am learning it and I have a game project in it too. There will be a few more
+> Python updates, and the C++ spektr should land around mid 2027. Thanks to the AI agents that
+> fixed and debugged the messy code with me. I am proud of this one.
+>
+> — zemo
