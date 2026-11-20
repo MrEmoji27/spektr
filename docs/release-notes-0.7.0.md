@@ -24,8 +24,8 @@ The biggest spektr yet. In short:
 
 - **It holds the beat.** On 40 songs it had never heard, it finds the beat on 33. It used to
   find it on 2. The bars are counted on the same clock.
-- **Lyrics.** Six lyric modes (Lyrics, Lyric Line, Bootleg, TTY, Lyric Rain, Lyric Gonio), in many
-  languages and scripts, timed to your player. The lyric settings have a page of their own, and
+- **Lyrics.** Seven lyric modes (Lyrics, Lyric Line, Bootleg, TTY, Lyric Rain, Lyric Gonio and
+  Lyric Gonio Hollow), in many languages and scripts, timed to your player. The lyric settings have a page of their own, and
   your own FIGlet and TheDraw fonts work.
 - **Real pixels and a glow.** On a terminal that draws sixel the dots are real pixels, four times
   as many. Windows Terminal and Ghostty can glow.
