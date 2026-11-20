@@ -35,7 +35,8 @@ The biggest spektr yet. In short:
   scene modes play the beat.
 - **One look.** The whole app wears your theme. Banners are live postcards of the mode, there is a
   startup screen, and there are 80 themes, 16 of them light.
-- **Settings, reworked.** One row a line, each explained underneath, and `c` closes it as it opens it.
+- **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
+  closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
 - **Eco watches your machine** and eases the frame rate on battery or under load.
 - **Android** draws at 60 to 120, runs the lyric modes, and got a focused round of its own.
 
@@ -306,6 +307,12 @@ line a row, with the highlighted item explained underneath.
 ![the settings panel opening over JP Sequencer, stepping down its rows](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/settings.avif)
 
 <sub>Settings (`c`) over JP Sequencer, `infrared`: every row changes the picture live and says what it does.</sub>
+
+**Help is a guide now.** `h` opens it in pages, turned with the arrow keys: start here (the keys
+worth knowing and the features worth trying), every key, what things are, the state of things right
+now, and where the files live. And now and then a short tip drifts through the empty end of the
+footer, in the footer's own colours: a setting or a key you have not tried yet, minutes apart. It
+never covers the picture. Settings, **tips**, turns it off.
 
 ### Banners that are postcards
 
