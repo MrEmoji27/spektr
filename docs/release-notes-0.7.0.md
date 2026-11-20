@@ -14,6 +14,22 @@ Body of the GitHub release for v0.7.0. Publishing:
     gh release edit v0.7.0 --draft=false
 -->
 
+> **A note from me.** This one is big. spektr has lyric modes now, with real lyric support,
+> and the lyric settings have a page of their own. Your own fonts work. The terminal can glow,
+> and on a terminal that draws sixel the dots are real pixels. The settings panel was reworked
+> and closes with the same key that opens it. The Android port got a whole focused stretch of
+> its own. A lot went in, and a lot did not go as planned, so I took some time off and came back
+> to it until it ran smooth and I was happy with it.
+>
+> This is the last spektr of 2026. Python has its limits. It was the right first pick, friendly
+> to a beginner, and I am glad of what it carried. But I want something better, even for a side
+> project I do for the love of it. So in 2027 spektr moves to C++. Rust was on the table; I went
+> with C++ because I am learning it and I have a game project in it too. There will be a few more
+> Python updates, and the C++ spektr should land around mid 2027. Thanks to the AI agents that
+> fixed and debugged the messy code with me. I am proud of this one.
+>
+> — zemo
+
 spektr could not hold the beat. It worked the beat out from the gaps between
 the sounds it heard, and on real songs it had never met before, that mostly
 did not work. Now it tracks the beat the way beat trackers do, and counts the
