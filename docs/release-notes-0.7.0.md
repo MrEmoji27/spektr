@@ -363,7 +363,9 @@ draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm, Kons
 modes stop being braille and become real pixels, on a grid twice as wide and twice as tall: four
 times the dots. A moon is a disc, a hill is a line. Through a mode switch pictures go at 30 a
 second so the morph has room; once a mode has held for a second and a half they climb to 60 while
-a picture still fits. Modes made of text or blocks stay text. Off by default.
+a picture still fits. Modes made of text or blocks stay text. Off by default. Inside screen
+and zellij pixels stay off, since sixel does not get through them; inside tmux they are on only
+when tmux itself says it draws sixel (3.4 and later). `spektr --doctor` names the multiplexer.
 
 **Glow.** Settings (`c`), **glow**. Windows Terminal and Ghostty can run a shader over what they
 draw, and spektr ships one for each: bright colours blurred and laid back over the picture, the
@@ -406,6 +408,10 @@ does, `s` turns shuffle on instead.
 A new shuffle timing called **on the bar**: a switch waits for the next bar to start.
 Shuffle also no longer overwrites the mode and theme you saved.
 
+**A first start of its own.** A new install no longer opens on classic: spektr picks one of the
+dark themes at random and keeps it. Then it asks, once, whether to try the maker's setup, the
+settings I run every day. Yes or no, it never asks again, and `c` changes any of it.
+
 ### When something looks wrong
 
 `spektr --doctor` says what this machine is, what works on it, and what to do
@@ -417,6 +423,10 @@ That guide is new.
 spektr runs the quick half of that check before it starts and warns you
 first. Turn it off in settings (**check on start**) or skip it once with
 `--no-check`.
+
+**Crash reports.** If spektr crashes, it writes a plain text report saying why, tells you where,
+and the next start reminds you. `spektr --crash-report` prints the newest, to send with the bug.
+Nothing is sent anywhere on its own.
 
 ### Installing stops failing
 
@@ -532,6 +542,7 @@ Android stop wind-down, and pixels and glow anywhere but Windows Terminal. If so
   engine shipped under the old version number. The app has its own number again, 0.6.0,
   so this one installs over either.
 - **The 0.6.0 Windows installer failed on every PC.** Fixed, as above.
+- **Going full screen with `NO_COLOR` set crashed spektr.** Fixed.
 - **Gonio was dimmer or brighter with the frame rate.** Its trail faded by the clock but
   took its ink by the frame, so with eco at 30 fps it drew dimmer. It is the same at
   any rate now, and at 60 exactly what it was.
