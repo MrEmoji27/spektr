@@ -568,9 +568,9 @@ written for the terminal works on the phone the day it is written.
 
 | | desktop | Android |
 |---|---|---|
-| modes | 60 | the subcell variants are missing, because no Android font has Unicode 16 octants yet |
-| themes | 67 | 67 |
-| frame rate | 60 | 30, and it is watched from across a room |
+| modes | 88 | 83: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, JP Stack and JP LED Wall stay on the desktop |
+| themes | 80 | 80, plus your own from the editor |
+| frame rate | 60, or your display's | 60 by default; 30, 90 or 120 in settings |
 | rendering | terminal cells | cells, or **smooth**, where the field is drawn as a picture instead of typeset as glyphs |
 
 **Smooth** is the one thing a phone can do that a terminal cannot. A cell is not a pixel:

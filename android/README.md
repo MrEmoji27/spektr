@@ -27,7 +27,7 @@ editor (a strip of the colours being made, a joined control to pick which colour
 for it with the picture following, a switch for your own background and text, and a note when
 yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
-Tetris Wide, Band, JP Stack and JP LED Wall stay on the desktop.
+Tetris Wide, Band, Boombox, JP Stack and JP LED Wall stay on the desktop.
 
 Lyrics can come in the song's own script (settings, lyrics script: native): Japanese, Arabic,
 Thai, Malayalam and the rest, drawn by Android's own text engine over the grid, right to left
