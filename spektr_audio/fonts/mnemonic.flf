@@ -1,4 +1,4 @@
-flf2a$ 1 1 12 -1 5 0 0 1797
+flf2a$ 1 1 12 -1 5 0 0 1770
 mnemonic - a FIGfont by John Cowan <cowan@@ccil.org>
 This font uses the mnemonics of RFC1345
 (http://ds.internic.net/rfc/rfc1345.txt) to implement a really large character
@@ -1170,60 +1170,6 @@ z@@
 &G3@@
 0x0491    CYRILLIC SMALL LETTER GHE WITH UPTURN
 &g3@@
-0x05d0    HEBREW LETTER ALEF
-&A+@@
-0x05d1    HEBREW LETTER BET
-&B+@@
-0x05d2    HEBREW LETTER GIMEL
-&G+@@
-0x05d3    HEBREW LETTER DALET
-&D+@@
-0x05d4    HEBREW LETTER HE
-&H+@@
-0x05d5    HEBREW LETTER VAV
-&W+@@
-0x05d6    HEBREW LETTER ZAYIN
-&Z+@@
-0x05d7    HEBREW LETTER HET
-&X+@@
-0x05d8    HEBREW LETTER TET
-&Tj@@
-0x05d9    HEBREW LETTER YOD
-&J+@@
-0x05da    HEBREW LETTER FINAL KAF
-&K%@@
-0x05db    HEBREW LETTER KAF
-&K+@@
-0x05dc    HEBREW LETTER LAMED
-&L+@@
-0x05dd    HEBREW LETTER FINAL MEM
-&M%@@
-0x05de    HEBREW LETTER MEM
-&M+@@
-0x05df    HEBREW LETTER FINAL NUN
-&N%@@
-0x05e0    HEBREW LETTER NUN
-&N+@@
-0x05e1    HEBREW LETTER SAMEKH
-&S+@@
-0x05e2    HEBREW LETTER AYIN
-&E+@@
-0x05e3    HEBREW LETTER FINAL PE
-&P%@@
-0x05e4    HEBREW LETTER PE
-&P+@@
-0x05e5    HEBREW LETTER FINAL TSADI
-&Zj@@
-0x05e6    HEBREW LETTER TSADI
-&ZJ@@
-0x05e7    HEBREW LETTER QOF
-&Q+@@
-0x05e8    HEBREW LETTER RESH
-&R+@@
-0x05e9    HEBREW LETTER SHIN
-&Sh@@
-0x05ea    HEBREW LETTER TAV
-&T+@@
 0x060c    ARABIC COMMA
 &,+@@
 0x061b    ARABIC SEMICOLON
