@@ -32,7 +32,7 @@ terminal.
   INDIC (the nine Indian scripts), OTHER (anything else that is a letter) and NONE. By Unicode
   name, cached.
 - `undrawable(lines)`: the message `UNDRAWABLE` when more than half the letters in a song are
-  OTHER (Arabic, Hebrew, Thai...), else `None`. The Indian scripts are not OTHER: they are
+  OTHER (Arabic, Thai...), else `None`. The Indian scripts are not OTHER: they are
   written in Latin letters. The modes ask once per song.
 - `width(text)`, `layout(text)`, `clip(text, cells)`: display width in cells, the cells (a code
   each, with the partner after a wide character), and the start of a string that fits.
@@ -64,7 +64,6 @@ terminal.
   written in Latin letters instead; Thai shows the message.
 - **Arabic**: not predictable per cell (the terminal shapes and reorders by itself), and probably
   worse still when every character has its own colour. It shows the message.
-- **Hebrew**: the user said no.
 - **Emoji** are dropped.
 - **Linux and macOS terminals** are untested.
 - **The Textual path**: while a panel or a banner is open, or on a transparent theme, the frame
@@ -84,7 +83,7 @@ same colours: the goldens did not move. Lyrics went from about 1.2 to 0.6 ms a f
 ## Native script (2026-11-07)
 
 For a renderer that shapes text itself (Android, lyric script "native"). `has_native`: letters the
-grid cannot draw (Indian scripts and every OTHER script but Hebrew, `_NOT_NATIVE`, the user said no).
+grid cannot draw (Indian scripts and every OTHER script not in `_NOT_NATIVE`).
 `native_text`: NFC, joiners kept. `clusters`: a base, its marks and joiners, and a letter a virama
 ties on; Android's `LyricOverlay.clusterEnd` cuts by the same rule, so the sweep's cluster count
 lands on the same letter. A ZWNJ does not pull the next letter in (Persian). `native_width`

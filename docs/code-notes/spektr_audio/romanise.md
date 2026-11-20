@@ -31,7 +31,7 @@ everything except the Indian scripts, which are in [`indic`](indic.md).
 - **Chinese characters** need a dictionary to be read. `pypinyin` would do it; not built. They stay
   native, and spektr draws them. Japanese kanji have a word list now ([`kanji`](kanji.md));
   `pykakasi` was passed over because it is GPL and spektr is MIT.
-- **Arabic, Hebrew and Thai** leave their vowels out (or, for Thai, need word breaking and a lexicon),
+- **Arabic and Thai**: Arabic leaves its vowels out, Thai needs word breaking and a lexicon,
   so rules cannot read them. They keep the "cannot draw yet" message.
 
 ## `to_latin(text, native)`
