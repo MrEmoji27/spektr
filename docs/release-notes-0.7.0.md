@@ -553,22 +553,55 @@ Android stop wind-down, and pixels and glow anywhere but Windows Terminal. If so
 
 <sub>Cold start on a Lenovo tablet: the intro, then home on Static Shooting Star, `ultraviolet`.</sub>
 
+The port got a focused round of its own. It is version 0.6.0 of the app, and it feels like an
+Android app now, not a terminal on a tablet.
+
+**Look and controls**
+
 - **It draws at 60, up to 120**, where it drew 30, with the picture rendered by the graphics
   chip. A GPU glow sits over it. Crosscurrent is drawn by a shader and holds 120.
+- **The deck.** One floating bar at the bottom, where a thumb reaches: the mode with its family,
+  the theme with a swatch, shuffle, smooth, settings, and start or stop in the theme's accent.
+  While capturing it hides itself four seconds after the last touch.
 - **The pickers are a panel on the right**, grouped by family, themes as swatches, and picking
-  keeps the panel open so you judge the choice live. Shuffle is here.
+  keeps the panel open so you judge the choice live. Shuffle is here (modes, themes or both).
+- **Settings, one page at a time:** a menu down the left (lyrics, picture, motion, device, about)
+  and that page's settings on the right. **About** shows the release, the app's own version, the
+  device, what's new and the font licences, with a button that copies it all.
+- **A livelier start.** A CRT beam, bars that rise and jump on three kicks, then "spektr" lands a
+  letter at a time and zooms through into the home screen, in the theme last on screen.
+- **The home name** is set in Orbitron, lit from inside by slow blobs of the theme's colours.
+  During a song in another script it sweeps into that language as soon as the song is found.
+- **Stop glides into home.** The music fades as a song's ending would, the picture settles and
+  dims, and the home screen comes in over it: no black between a session and home. Tap start to
+  change your mind, tap stop again to end it at once. Morph and fade are still in settings.
+
+**Lyrics**
+
 - **The lyric modes run here too**: allow notification access once and spektr reads the song
-  from the player. Lyric Line, Bootleg and TTY take a font you pick, from 55.
-- **Stop winds down.** The sound stops feeding the picture, the modes settle as they do in a
-  quiet passage, and the picture dims over two seconds to the home screen, which takes over
-  without a cut. Tap stop again ("stop now") to end it at once. Start brings the picture up in
-  half a second.
-- **A doctor and crash reports** in settings, so a problem can be described, not guessed at.
-- **The home name** is set in Orbitron, lit from inside by slow blobs of the theme's colours, and
-  its glow follows the music on the home screen (Android's Visualizer, loudness only). During a
-  song in another script it sweeps into that language as soon as the song is found.
-- **Lyric size**: the Lyrics mode's words up to twice as big.
+  from the player.
+- **Lyrics and Lyric Line are real text**, set by Android itself: every script shaped, any size,
+  the list gliding up at the screen's rate. **Lyric size** makes the words up to twice as big.
+- **Songs in their own script**, with fonts made for Japanese, Hindi, Telugu, Malayalam and
+  Tamil. **Native letters** (off by default) writes Indian songs that are only online in Latin
+  letters back in their own script, for twelve languages. Lyric Line, Bootleg and TTY take a font
+  you pick, from 55.
+
+**Picture and themes**
+
+- **Your own themes.** "+ new theme" opens an editor on the theme on screen, with hue, saturation
+  and lightness for each colour and the picture following as you drag. Saved themes sit in the
+  picker marked (yours), in the same format as the desktop's.
 - **The theme picker shows true black**: with it on, each swatch is what the screen will show.
+- **Detail follows the screen**: rows come from the screen's height and turn with it.
+- **Smooth is kept per mode**, on for the maths modes like Chladni and Plasma. **Gonio Beat**
+  runs here now too.
+
+**Under the hood**
+
+- **About 100 MB less memory** with native letters on: the word lists are packed, same answers,
+  quicker.
+- **A doctor and crash reports** in settings, so a problem can be described, not guessed at.
 
 ### Which file
 
