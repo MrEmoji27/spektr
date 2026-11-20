@@ -860,8 +860,8 @@ script**, chooses for the rest: **Original letters** (the default) draws each la
 own letters, and **English letters** also writes Russian, Greek, Korean and Japanese kana in
 English letters (romanised, not translated). The rules are in `spektr_audio/indic.py` and
 `spektr_audio/romanise.py`: no dictionary and no extra download, so they are good, not perfect.
-Chinese characters, Japanese kanji, Arabic, Hebrew and Thai have no rules to read them by, so
-they stay as they are, and a song in Arabic, Hebrew or Thai says "These lyrics are in a script
+Chinese characters, Japanese kanji, Arabic and Thai have no rules to read them by, so
+they stay as they are, and a song in Arabic or Thai says "These lyrics are in a script
 spektr cannot draw yet." Tested by hand in Windows Terminal; Linux and macOS terminals are untested.
 
 **More sources.** When lrclib.net has no timed words for a song, spektr asks Kugou,

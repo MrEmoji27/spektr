@@ -248,8 +248,9 @@ of the ones people sing in. A new setting, **lyrics script** (press `c`), choose
   drawn in their own letters yet, so they always come out in Latin letters, whichever you
   chose: Hindi as Hinglish ("Tum hi ho, ab tum hi ho"). The spelling comes from rules, not a
   dictionary, so it is good and not perfect: "Kesariya" comes out "Kesriya".
-- **Says so:** Arabic, Hebrew and Thai. A song in one of those shows "These lyrics are in a
-  script spektr cannot draw yet." They leave their vowels out, so no rules can read them.
+- **Says so:** Arabic and Thai. A song in either shows "These lyrics are in a
+  script spektr cannot draw yet." No rules can read them: Arabic leaves its vowels out, and Thai
+  needs a dictionary to break its words.
 - **Tested** in Windows Terminal, by hand and in the test suite. **Linux and macOS
   terminals are untested.** If your terminal draws a Japanese line a little too wide or
   too narrow, it may treat the invisible second cell differently, and I want to hear

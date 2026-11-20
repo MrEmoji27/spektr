@@ -360,7 +360,7 @@ the terminal fills the window. The jack-in plays on every new song, and again af
 as they are written. Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and
 Malayalam come out in Latin letters (Hindi as Hinglish), because they cannot be drawn in their
 own letters yet. Press `c` and set **lyrics script** to **English letters** to also have
-Russian, Greek, Korean and Japanese kana in Latin letters. Arabic, Hebrew and Thai do not draw and say so ("These lyrics
+Russian, Greek, Korean and Japanese kana in Latin letters. Arabic and Thai do not draw and say so ("These lyrics
 are in a script spektr cannot draw yet."). The Latin spelling of the Indian scripts comes from
 rules, so a word can be off ("Kesriya" for Kesariya); when LRCLIB has a Latin version of the
 same recording, spektr uses that instead. If a character shows as a box, your terminal font has
