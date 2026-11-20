@@ -529,24 +529,17 @@ Why loopback needs `soundcard` rather than `sounddevice`, and how to read `--dia
 
 ## spektr on Android
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.gif" alt="spektr starting on a tablet: the intro, then the home screen on Static Shooting Star, ultraviolet" width="100%">
+  <br><sub>Cold start on the tablet: the intro, then home on Static Shooting Star, <code>ultraviolet</code>.
+  The picture behind the buttons is the engine running, not a still.</sub>
+</p>
+
 <details>
 <summary><b>An ambient display for a tablet you already own.</b> Same engine, same modes,
 same themes. Click to expand.</summary>
 
 <br>
-
-<table>
-<tr>
-<td width="50%"><img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-home.jpg"
-     alt="the home screen, with the mode and theme pickers" width="100%"></td>
-<td width="50%"><img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-tablet.jpg"
-     alt="spektr running on a tablet" width="100%"></td>
-</tr>
-<tr>
-<td><sub>The home screen. The preview behind the pickers is the real engine.</sub></td>
-<td><sub>On the tablet it is meant for: Chladni Extreme, <code>ice</code>.</sub></td>
-</tr>
-</table>
 
 **What it is for.** A spare screen that draws your music. It is best on a big one: a tablet
 propped on the desk, an old phone in a stand, anything you look at rather than hold. This
