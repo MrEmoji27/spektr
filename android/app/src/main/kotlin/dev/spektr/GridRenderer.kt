@@ -84,6 +84,9 @@ class GridRenderer(
     /** Star Trails' long exposure, kept on the GPU. */
     private val trails = TrailsGpu()
 
+    /** The particle scenes' path (Snow, Rain, Ember). */
+    private val points = PointsGpu()
+
     // Screen-aware detail for the GPU scenes: how many screen pixels a dot is, per scene, steered by
     // what the scene's pass really costs the GPU (EXT_disjoint_timer_query), read a few frames late.
     private val gpuTimer = IntArray(3)
@@ -154,6 +157,7 @@ class GridRenderer(
             if (timerOk) GLES30.glGenQueries(3, gpuTimer, 0)
             timerScene.fill(-1)
             trails.init()
+            points.init()
             GLES30.glGenTextures(3, skyTex, 0)
             for (tex in skyTex) {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
@@ -350,6 +354,10 @@ class GridRenderer(
         }
         if (f.h == TRAILS_ID) {
             timed(TRAILS_ID) { trails.run(f, w, h, fieldTex, lanFbo[0]) }
+            return
+        }
+        if (f.h in POINTS_IDS) {
+            timed(f.h) { points.run(f, w, h, fieldTex, lanFbo[0]) }
             return
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lanFbo[0])
@@ -1196,6 +1204,10 @@ void main() {
 
         /** Star Trails: not a shader of its own but [TrailsGpu]'s passes. */
         const val TRAILS_ID = 10
+
+        /** The points path's scenes ([PointsGpu]): Snow. */
+        const val SNOW_ID = 11
+        val POINTS_IDS = setOf(SNOW_ID)
 
         /** Constellations, one fragment a dot, at the screen's own detail: each star a round dot on
          *  its design dot (which star from uIds, its light from uWin), the lines between them as

@@ -61,7 +61,9 @@ the screen's detail. Skyline's town is built once at five times the grid and kep
 the windows' light and the moving parts cross each frame. Static Shooting Star's trails are
 thin straight lines now, worked out on the GPU from twelve numbers a meteor; Shooting Star shares
 that. Supernova's flash and shell, Constellations' stars and lines, and Star Trails' long exposure
-(kept by the GPU itself, faded and added to every frame) are drawn at the screen's detail too. The other lo-fi scenes follow the same way.
+(kept by the GPU itself, faded and added to every frame) are drawn at the screen's detail too.
+Snow falls as particles drawn by the GPU: six-armed crystals near, soft flakes behind, dots far
+off, each between dots where it really is, over drifts that lie smooth. The other lo-fi scenes follow the same way.
 
 **Android: GPU scenes fit the screen they are on.** The dot size starts from the screen's pixel
 count and then follows what the scene costs the GPU, timed every frame: finer on a fast GPU, coarser

@@ -456,3 +456,13 @@ Tablet: 60 fps, 3.6 ms of GPU at 1.1 px a dot, engine 0.4 ms.
 `_vinyl_polar`: the record is the shared polar grid, an ellipse filling the screen (a record seen
 at an angle). On a screen taller than wide that stood the record on its edge, so there it is a
 circle as wide as the screen allows. Wide screens use the shared grid, unchanged.
+
+## Snow on the points path (2026-11-24)
+
+`_snow_advance` (wind, new flakes, moves, landings, drifts settling; returns the live flakes and
+their light) and `_snow_heat`. The picture did not move (`tools/mode_speed.py`: 0.000%).
+`snow_gpu` packs a points frame (`_points.points_frame`): every live flake as a point of kind 0,
+1 or 2 by its plane, the drifts (clipped to 6) as the background's numbers; `snow_gpu_bytes` hands
+over the bytes. On the tablet the near plane is a six-armed crystal, the middle a soft flake, the
+far a dot. `tests/test_snow_gpu.py`: the bytes carry exactly Python's flakes and drifts, and the
+drift shader's numpy copy matches Python's drift rows.

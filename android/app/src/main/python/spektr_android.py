@@ -117,11 +117,12 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "Vinyl": (6, "lofi", "vinyl_gpu"), "Shooting Star": (7, "cosmos", "shooting_star_gpu"),
                    "Supernova": (8, "cosmos", "supernova_gpu"),
                    "Constellations": (9, "cosmos", "constellations_gpu"),
-                   "Star Trails": (10, "cosmos", "star_trails_gpu")}
+                   "Star Trails": (10, "cosmos", "star_trails_gpu"),
+                   "Snow": (11, "lofi", "snow_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Constellations": "constellations_gpu_bytes",
-                   "Star Trails": "star_trails_gpu_bytes"}
+                   "Star Trails": "star_trails_gpu_bytes", "Snow": "snow_gpu_bytes"}
 _gpu_dots_fn_cache = None
 
 

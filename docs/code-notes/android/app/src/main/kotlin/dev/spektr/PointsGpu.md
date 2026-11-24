@@ -1,0 +1,20 @@
+# PointsGpu.kt
+
+The points path: scenes of many particles at the screen's own detail. Owned by GridRenderer, run
+from `runGpuField` for the ids in `POINTS_IDS` (Snow 11), timed and steered like any GPU scene.
+
+A frame is `spektr_audio.modes._points.points_frame`: 65 floats (sizes, counts, lit threshold,
+background id, the background's 32 numbers, the colours) and bytes (points as column, row, light,
+kind; lines as two ends; the background's numbers as one texture row).
+
+Passes into an R8 brightness picture: the background (`BG_FS[id]`, full screen), then lines and
+points with `GL_MAX` (the brighter stays, as the terminal's maximum), then `OUT_FS` turns
+brightness into palette indices in the field texture. A point is sized in design dots
+(`POINT_VS`: reach by kind) and shaped by `gl_PointCoord` (`POINT_FS`): 0 a round dot, 1 a soft
+flake, 2 a six-armed crystal with twigs, 3 a splash, 4 a spark. Places are floats, so a particle
+sits between dots where the terminal rounds it to one. Lines are as wide as a design dot where the
+driver allows (`GL_ALIASED_LINE_WIDTH_RANGE`).
+
+Snow: 520 flakes at most, 16 bytes each, plus a depth a column for the drifts (`SNOW_BG_FS` reads
+between columns, so the snow lies smooth). Tablet: 60 fps at one pixel a dot, 2.7 ms of GPU,
+engine 0.9 ms a frame.

@@ -77,7 +77,7 @@ class FrameBuf(
                 return FrameBuf(w, 1, 5, IntArray(0), null, null, floats)
             }
             if (planes == 6 || planes == 7) {
-                if ((planes == 6 && h != 1) || (planes == 7 && h > 16) || w > 1024) return null
+                if ((planes == 6 && h != 1) || (planes == 7 && h > 64) || w > 1024) return null
                 val tail = data.size - (HEADER_SIZE + w * 4)
                 if (tail < 0 || (planes == 6 && tail != 0)) return null
                 val floats = FloatArray(w)

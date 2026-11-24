@@ -1,0 +1,313 @@
+package dev.spektr
+
+import android.opengl.GLES30
+import android.util.Log
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * The points path: scenes of many particles (Snow, Rain, Ember) at the screen's own detail.
+ *
+ * A frame (spektr_audio.modes._points): floats say the sizes, counts, threshold, background id,
+ * the background's 32 numbers and the colours; bytes carry every point (column, row, light,
+ * kind), every line (two ends, each column, row, light) and the background's numbers.
+ *
+ * Passes, into a brightness picture (R8): the scene's background (BG_FS[id], full screen, from its
+ * numbers and a one-row texture), then the lines and the points, each keeping the brighter value
+ * (GL_MAX); then the brightness into palette indices in the field texture (OUT_FS). A point's
+ * shape comes from gl_PointCoord by its kind, sized in design dots, so it is a crisp shape at any
+ * detail.
+ */
+class PointsGpu {
+    private val tex = IntArray(2)
+    private val fbo = IntArray(1)
+    private val vbo = IntArray(2)
+    private var w = 0
+    private var h = 0
+    private var pointProg = 0
+    private var lineProg = 0
+    private var outProg = 0
+    private val bgProgs = HashMap<Int, Int>()
+    private var maxPoint = 64f
+    private var lineRange = floatArrayOf(1f, 1f)
+
+    fun init() {
+        bgProgs.clear()
+        try {
+            pointProg = link(POINT_VS, POINT_FS)
+            lineProg = link(LINE_VS, LINE_FS)
+            outProg = link(GridRenderer.VS, OUT_FS)
+            for ((id, fs) in BG_FS) bgProgs[id] = link(GridRenderer.VS, fs)
+            GLES30.glGenTextures(2, tex, 0)
+            GLES30.glGenFramebuffers(1, fbo, 0)
+            GLES30.glGenBuffers(2, vbo, 0)
+            val r = FloatArray(2)
+            GLES30.glGetFloatv(GLES30.GL_ALIASED_POINT_SIZE_RANGE, r, 0)
+            maxPoint = max(1f, r[1])
+            GLES30.glGetFloatv(GLES30.GL_ALIASED_LINE_WIDTH_RANGE, lineRange, 0)
+            w = 0
+            h = 0
+        } catch (t: Throwable) {
+            Log.e("spektr", "points path failed to build", t)
+            pointProg = 0
+        }
+    }
+
+    /** One frame into [fieldTex] (fw x fh palette indices) through [outFbo]. */
+    fun run(f: FrameBuf, fw: Int, fh: Int, fieldTex: Int, outFbo: Int) {
+        val v = f.fvals ?: return
+        if (pointProg == 0 || v.size < POINTS_FLOATS) return
+        if (fw != w || fh != h) resize(fw, fh)
+        val dc = v[0]
+        val dr = v[1]
+        val nPoints = v[2].toInt()
+        val nLines = v[3].toInt()
+        val nBg = v[4].toInt()
+        val b = f.bytes ?: ByteArray(0)
+        val need = (nPoints * 4 + nLines * 6 + nBg) * 4
+        val all = if (b.size >= need) ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer() else null
+        val dotPx = w / max(1f, dc)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glDisable(GLES30.GL_BLEND)
+
+        // The background, or black.
+        val bg = bgProgs[v[6].toInt()]
+        if (bg != null && all != null) {
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[1])
+            if (nBg > 0) {
+                val row = slice(all, nPoints * 4 + nLines * 6, nBg)
+                GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+                GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, nBg, 1, 0,
+                    GLES30.GL_RED, GLES30.GL_FLOAT, row)
+            }
+            GLES30.glUseProgram(bg)
+            GLES30.glUniform1i(loc(bg, "uBg"), 0)
+            GLES30.glUniform1i(loc(bg, "uBgN"), nBg)
+            GLES30.glUniform4f(loc(bg, "uSize"), dc, dr, w.toFloat(), h.toFloat())
+            GLES30.glUniform1fv(loc(bg, "uB"), 32, v, 16)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        } else {
+            GLES30.glClearColor(0f, 0f, 0f, 0f)
+            GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
+        }
+
+        if (all != null && (nPoints > 0 || nLines > 0)) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendEquation(GLES30.GL_MAX)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE)
+            if (nLines > 0) {
+                GLES30.glUseProgram(lineProg)
+                GLES30.glUniform2f(loc(lineProg, "uDesign"), dc, dr)
+                GLES30.glLineWidth(dotPx.coerceIn(lineRange[0], lineRange[1]))
+                draw(slice(all, nPoints * 4, nLines * 6), vbo[1], GLES30.GL_LINES, nLines * 2, 3)
+                GLES30.glLineWidth(1f)
+            }
+            if (nPoints > 0) {
+                GLES30.glUseProgram(pointProg)
+                GLES30.glUniform2f(loc(pointProg, "uDesign"), dc, dr)
+                GLES30.glUniform2f(loc(pointProg, "uDotPx"), dotPx, maxPoint)
+                draw(slice(all, 0, nPoints * 4), vbo[0], GLES30.GL_POINTS, nPoints, 4)
+            }
+            GLES30.glBlendEquation(GLES30.GL_FUNC_ADD)
+            GLES30.glDisable(GLES30.GL_BLEND)
+        }
+
+        // Brightness into palette indices.
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, outFbo)
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, fieldTex, 0)
+        GLES30.glUseProgram(outProg)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0])
+        GLES30.glUniform1i(loc(outProg, "uV"), 0)
+        GLES30.glUniform1f(loc(outProg, "uLit"), v[5])
+        GLES30.glUniform1fv(loc(outProg, "uLut"), 17, v, 48)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+    }
+
+    private fun slice(all: FloatBuffer, from: Int, n: Int): FloatBuffer {
+        val out = ByteBuffer.allocateDirect(max(1, n) * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        val tmp = FloatArray(n)
+        all.position(from)
+        all.get(tmp)
+        out.put(tmp).position(0)
+        return out
+    }
+
+    /** Streams [data] (vertices of [size] floats) into [buf] and draws them as [mode]. */
+    private fun draw(data: FloatBuffer, buf: Int, mode: Int, count: Int, size: Int) {
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buf)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, count * size * 4, data, GLES30.GL_STREAM_DRAW)
+        GLES30.glEnableVertexAttribArray(0)
+        GLES30.glVertexAttribPointer(0, size, GLES30.GL_FLOAT, false, size * 4, 0)
+        GLES30.glDrawArrays(mode, 0, count)
+        GLES30.glDisableVertexAttribArray(0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+    }
+
+    private fun resize(fw: Int, fh: Int) {
+        w = max(1, fw)
+        h = max(1, fh)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex[0])
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+        for (t in tex) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, t)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, tex[0], 0)
+    }
+
+    private fun loc(prog: Int, name: String) = GLES30.glGetUniformLocation(prog, name)
+
+    private fun link(vs: String, fs: String): Int {
+        fun compile(type: Int, src: String): Int {
+            val sh = GLES30.glCreateShader(type)
+            GLES30.glShaderSource(sh, src)
+            GLES30.glCompileShader(sh)
+            val good = IntArray(1)
+            GLES30.glGetShaderiv(sh, GLES30.GL_COMPILE_STATUS, good, 0)
+            if (good[0] == 0) error("points shader: " + GLES30.glGetShaderInfoLog(sh))
+            return sh
+        }
+        val prog = GLES30.glCreateProgram()
+        val a = compile(GLES30.GL_VERTEX_SHADER, vs)
+        val b = compile(GLES30.GL_FRAGMENT_SHADER, fs)
+        GLES30.glAttachShader(prog, a)
+        GLES30.glAttachShader(prog, b)
+        GLES30.glBindAttribLocation(prog, 0, "aV")
+        GLES30.glLinkProgram(prog)
+        val good = IntArray(1)
+        GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, good, 0)
+        if (good[0] == 0) error("points link: " + GLES30.glGetProgramInfoLog(prog))
+        GLES30.glDeleteShader(a)
+        GLES30.glDeleteShader(b)
+        return prog
+    }
+
+    companion object {
+        /** Floats in a points frame (spektr_audio.modes._points.POINTS_FLOATS). */
+        const val POINTS_FLOATS = 65
+
+        /** A point's reach in design dots, by kind: dot, soft flake, crystal, splash, spark. */
+        const val POINT_VS = """#version 300 es
+precision highp float;
+layout(location = 0) in vec4 aV;
+uniform vec2 uDesign;
+uniform vec2 uDotPx;
+flat out float vLight;
+flat out int vKind;
+flat out float vReach;
+void main() {
+    gl_Position = vec4((aV.x + 0.5) / uDesign.x * 2.0 - 1.0, (aV.y + 0.5) / uDesign.y * 2.0 - 1.0, 0.0, 1.0);
+    int kind = int(aV.w + 0.5);
+    float reach = kind == 0 ? 0.6 : kind == 1 ? 1.0 : kind == 2 ? 1.6 : kind == 3 ? 0.6 : 1.2;
+    gl_PointSize = min(uDotPx.y, max(1.0, ceil(2.0 * reach * uDotPx.x) + 1.0));
+    vLight = aV.z;
+    vKind = kind;
+    vReach = reach;
+}"""
+
+        /** The shape of each kind, in design dots from the point's centre. A six-armed crystal for
+         *  the near snow: thin arms with a twig each, a bright core. */
+        const val POINT_FS = """#version 300 es
+precision highp float;
+flat in float vLight;
+flat in int vKind;
+flat in float vReach;
+out vec4 o;
+float arm(vec2 q, float ang, float len, float width) {
+    vec2 d = vec2(cos(ang), sin(ang));
+    float along = dot(q, d);
+    float across = abs(q.x * d.y - q.y * d.x);
+    return (along > 0.0 && along < len && across < width) ? 1.0 - 0.5 * along / len : 0.0;
+}
+void main() {
+    vec2 q = (gl_PointCoord - 0.5) * 2.0 * vReach;
+    float r = length(q);
+    float s = 0.0;
+    if (vKind == 0 || vKind == 3) {
+        s = r <= 0.45 ? 1.0 : 0.0;
+    } else if (vKind == 1) {
+        s = r <= 0.5 ? 1.0 : r <= 1.0 ? 0.45 * (1.0 - (r - 0.5) / 0.5) : 0.0;
+    } else if (vKind == 2) {
+        s = r <= 0.38 ? 1.0 : 0.0;
+        for (int k = 0; k < 6; k++) {
+            float a = float(k) * 1.0471976 + 0.5235988;
+            s = max(s, arm(q, a, 1.5, 0.13));
+            vec2 tip = vec2(cos(a), sin(a)) * 0.85;
+            s = max(s, 0.7 * arm(q - tip, a + 0.785, 0.45, 0.1));
+            s = max(s, 0.7 * arm(q - tip, a - 0.785, 0.45, 0.1));
+        }
+    } else {
+        s = r <= 0.4 ? 1.0 : r <= 1.2 ? 0.5 * (1.0 - (r - 0.4) / 0.8) : 0.0;
+    }
+    if (s <= 0.0) discard;
+    o = vec4(vLight * s, 0.0, 0.0, 1.0);
+}"""
+
+        const val LINE_VS = """#version 300 es
+precision highp float;
+layout(location = 0) in vec3 aV;
+uniform vec2 uDesign;
+out float vLight;
+void main() {
+    gl_Position = vec4((aV.x + 0.5) / uDesign.x * 2.0 - 1.0, (aV.y + 0.5) / uDesign.y * 2.0 - 1.0, 0.0, 1.0);
+    vLight = aV.z;
+}"""
+
+        const val LINE_FS = """#version 300 es
+precision highp float;
+in float vLight;
+out vec4 o;
+void main() { o = vec4(vLight, 0.0, 0.0, 1.0); }"""
+
+        const val OUT_FS = """#version 300 es
+precision highp float;
+uniform sampler2D uV;
+uniform float uLit;
+uniform float uLut[17];
+out vec4 o;
+void main() {
+    float a = texelFetch(uV, ivec2(gl_FragCoord.xy), 0).r;
+    int q = int(floor(clamp(a, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(a > uLit ? uLut[q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** Snow's drifts: one depth a column, read between columns, so the snow lies smooth. */
+        const val SNOW_BG_FS = """#version 300 es
+precision highp float;
+uniform sampler2D uBg;
+uniform int uBgN;
+uniform vec4 uSize;
+uniform float uB[32];
+out vec4 o;
+void main() {
+    vec2 p = gl_FragCoord.xy;
+    float X = p.x / uSize.z * uSize.x - 0.5;
+    float Y = p.y / uSize.w * uSize.y - 0.5;
+    float c = clamp(X, 0.0, float(uBgN - 1));
+    int i = int(floor(c));
+    float f = c - float(i);
+    float d0 = texelFetch(uBg, ivec2(i, 0), 0).r;
+    float d1 = texelFetch(uBg, ivec2(min(i + 1, uBgN - 1), 0), 0).r;
+    float depth = mix(d0, d1, f);
+    float v = (depth > 0.02 && Y >= uSize.y - depth) ? 0.22 + 0.5 * clamp(depth / 5.0, 0.0, 1.0) : 0.0;
+    o = vec4(v, 0.0, 0.0, 1.0);
+}"""
+
+        /** Every scene's background by the id its frames carry. */
+        val BG_FS: Map<Int, String> = mapOf(1 to SNOW_BG_FS)
+    }
+}

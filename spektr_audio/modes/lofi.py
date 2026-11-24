@@ -329,8 +329,20 @@ def snow(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 16 or dc < 20:
         return empty(ctx.w, ctx.h)
-
     st = ctx.scratch("snow", _snow_state)
+    field = _snow_heat(ctx, st, _snow_advance(ctx, st))
+    dots = field > 0.05
+    codes = pack_braille(dots)
+    cidx = ctx.ramp(cell_max(field))
+    return codes, cidx
+
+
+def _snow_advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the snowfall: the wind, new flakes, every flake moved, the ones
+    that land added to the drifts, the drifts settling. Returns each live flake's place, plane and
+    light. The picture is not touched: the terminal's drawing (``_snow_heat``) and the tablet's GPU
+    (``snow_gpu``) both start from what this returns."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
     rng = st["rng"]
     if st["settle"] is None or st["settle"].size != dc:
         st["settle"] = np.zeros(dc, dtype=np.float64)
@@ -391,19 +403,28 @@ def snow(ctx: Ctx):
             st["settle"][:-2] + st["settle"][2:] - 2.0 * st["settle"][1:-1]
         ) * 0.12
 
+    live = np.flatnonzero(st["y"] >= 0.0)
+    centre = np.zeros(0)
+    if live.size:
+        twinkle = 0.82 + 0.18 * np.sin(ctx.t * st["freq"][live] * 1.7 + st["phase"][live])
+        centre = np.clip(
+            (0.22 + st["plane"][live] * 0.34) * st["shine"][live] * twinkle
+            * (0.60 + ctx.energy * 0.75 + bass * 0.32),
+            0.06, 1.0,
+        )
+    return {"live": live, "centre": centre}
+
+
+def _snow_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: each flake by its plane (a dot, a pair, a cross), then the drifts."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
     field = np.zeros((dr, dc), dtype=np.float64)
 
-    live = np.flatnonzero(st["y"] >= 0.0)
+    live, centre = now["live"], now["centre"]
     if live.size:
         py = np.rint(st["y"][live]).astype(np.int32)
         px = np.rint(st["x"][live]).astype(np.int32)
         plane = st["plane"][live]
-        twinkle = 0.82 + 0.18 * np.sin(ctx.t * st["freq"][live] * 1.7 + st["phase"][live])
-        centre = np.clip(
-            (0.22 + plane * 0.34) * st["shine"][live] * twinkle
-            * (0.60 + ctx.energy * 0.75 + bass * 0.32),
-            0.06, 1.0,
-        )
         for arm_pass in (False, True):
             for p in range(3):
                 sel = plane == p
@@ -429,10 +450,33 @@ def snow(ctx: Ctx):
         np.maximum(field, mask * shade, out=field)
 
     np.clip(field, 0.0, 1.0, out=field)
-    dots = field > 0.05
-    codes = pack_braille(dots)
-    cidx = ctx.ramp(cell_max(field))
-    return codes, cidx
+    return field
+
+
+def snow_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Snow for a GPU (the Android app), on the points path (``_points``): the music advanced exactly
+    as for the dot picture, then every live flake as a point (its plane its kind: a dot, a soft
+    flake, a crystal) and the drifts as the background's numbers, one depth a column.
+    ``snow_gpu_bytes`` hands over the bytes. ``None`` when small."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 20:
+        return None
+    st = ctx.scratch("snow", _snow_state)
+    now = _snow_advance(ctx, st)
+    live = now["live"]
+    pts = np.stack([st["x"][live], st["y"][live], now["centre"], st["plane"][live].astype(np.float64)], axis=1)
+    depth = np.clip(st["settle"], 0.0, 6.0)
+    lut = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.05, 1, (), points=pts, bg=depth)
+    return vals
+
+
+def snow_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``snow_gpu``: this frame's flakes and drifts (every frame; nothing is kept)."""
+    st = ctx.state.get(("snow", ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
 
 
 _EMBER_CAP = 150
