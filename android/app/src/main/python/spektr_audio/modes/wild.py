@@ -42,26 +42,11 @@ _RT_SHOCKS = 6
 _RT_SURGE_S = 0.18
 
 
-@mode("Riptide", group="wild", after="Boot",
-      blurb="two currents of wave lines sweeping across each other: the kick drives one, the hats the other, the snare bends them all")
-def riptide(ctx: Ctx):
-    """Two currents of wave lines running against each other, played by the drums."""
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 8 or dc < 8:
-        return empty(ctx.w, ctx.h)
-    p = _plane(ctx)
+def _riptide_advance(ctx: Ctx, p: dict):
+    """One frame of the drums into the currents: each current's surge and run, the kick, the hat,
+    the downbeat's cross, a snare's shockwave from alternate sides. Returns (state, the conductor's
+    reading). The terminal's drawing and the tablet's GPU (``riptide_gpu``) both start from this."""
     x, y = p["x"], p["y"]
-
-    def build():
-        ca, sa = math.cos(_RT_ANGLE), math.sin(_RT_ANGLE)
-        va, vb = -x * sa + y * ca, x * sa + y * ca
-        return {"ua": x * ca + y * sa, "ub": x * ca - y * sa, "va": va, "vb": vb,
-                "sa": np.sin(va * 3.1), "ca": np.cos(va * 3.1),
-                "sb": np.sin(vb * 2.7), "cb": np.cos(vb * 2.7),
-                "x1": x[0].copy(), "y1": y[:, 0].copy(),
-                "t1": np.empty_like(x), "t2": np.empty_like(x), "t3": np.empty_like(x)}
-
-    geo = ctx.scratch("riptide_geo", build)
     st = ctx.scratch("riptide", lambda: {
         "a": 0.0, "b": 0.0, "va": 0.0, "vb": 0.0, "kick": 0.0, "hat": 0.0, "cross": 0.0,
         "shocks": [], "side": 1.0,
@@ -88,6 +73,63 @@ def riptide(ctx: Ctx):
         amp = 1.5 if m.drop else m.snare * (0.6 + 0.6 * m.intensity)
         st["shocks"] = (st["shocks"] + [(r, ctx.t, amp, ox)])[-_RT_SHOCKS:]
 
+    return st, m
+
+
+#: Floats in a ``riptide_gpu`` frame: the head, _RT_SHOCKS shocks of four, the colour table.
+RIPTIDE_GPU_FLOATS = 16 + 4 * _RT_SHOCKS + 17
+
+
+def riptide_gpu(ctx: Ctx):
+    """Riptide for a GPU (the Android app): the drums advanced exactly as for the dots, then
+    ``RIPTIDE_GPU_FLOATS`` float32; the shader draws both currents' lines and the shocks' bends per
+    pixel at the screen's own detail. Head: design width and height, each current's run, the wave's
+    height, the two waves' phases, the lines' width, the cross, the sixteenth, kick, hat, intensity,
+    pulse, how many shocks, 0. A shock: its centre's x, its front's radius, its bend, 0."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return None
+    p = _plane(ctx)
+    st, m = _riptide_advance(ctx, p)
+    live = []
+    for shock in st["shocks"]:
+        age = ctx.t - shock[1]
+        if age > _RT_SHOCK_LIFE:
+            continue
+        live.append((float(shock[3]) if len(shock) > 3 else 0.0, age * _RT_SHOCK_SPEED,
+                     shock[2] * _RT_SHOCK_BEND * (1.0 - age / _RT_SHOCK_LIFE)))
+    st["shocks"] = [sh for sh in st["shocks"] if ctx.t - sh[1] <= _RT_SHOCK_LIFE]
+    out = np.zeros(RIPTIDE_GPU_FLOATS, dtype=np.float64)
+    out[:15] = (dc, dr, st["a"], st["b"], 0.04 + 0.3 * m.intensity + 0.05 * m.pulse * m.intensity,
+                ctx.t * 1.3, -ctx.t * 1.1, 0.7 * _RT_WIDTH * (0.75 + 0.5 * m.intensity), st["cross"],
+                float(m.sixteenth), st["kick"], st["hat"], float(m.intensity), float(m.pulse), len(live))
+    for k, sh in enumerate(live[:_RT_SHOCKS]):
+        out[16 + 4 * k:19 + 4 * k] = sh
+    out[16 + 4 * _RT_SHOCKS:] = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
+@mode("Riptide", group="wild", after="Boot",
+      blurb="two currents of wave lines sweeping across each other: the kick drives one, the hats the other, the snare bends them all")
+def riptide(ctx: Ctx):
+    """Two currents of wave lines running against each other, played by the drums."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return empty(ctx.w, ctx.h)
+    p = _plane(ctx)
+    x, y = p["x"], p["y"]
+
+    def build():
+        ca, sa = math.cos(_RT_ANGLE), math.sin(_RT_ANGLE)
+        va, vb = -x * sa + y * ca, x * sa + y * ca
+        return {"ua": x * ca + y * sa, "ub": x * ca - y * sa, "va": va, "vb": vb,
+                "sa": np.sin(va * 3.1), "ca": np.cos(va * 3.1),
+                "sb": np.sin(vb * 2.7), "cb": np.cos(vb * 2.7),
+                "x1": x[0].copy(), "y1": y[:, 0].copy(),
+                "t1": np.empty_like(x), "t2": np.empty_like(x), "t3": np.empty_like(x)}
+
+    geo = ctx.scratch("riptide_geo", build)
+    st, m = _riptide_advance(ctx, p)
     wave = np.float32(0.04 + 0.3 * m.intensity + 0.05 * m.pulse * m.intensity)
     bend = np.zeros_like(x)
     live = []
@@ -166,14 +208,12 @@ _TS_DOWN_TRADE = 36
 _TS_FLING_MAX = 3.5
 
 
-@mode("Twin Storms", group="wild", after="Riptide",
-      blurb="two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle")
-def twin_storms(ctx: Ctx):
-    """Two whirlpools spinning against each other, thrown wide and whipped round on every beat."""
+def _storm_advance(ctx: Ctx, p: dict):
+    """One frame of the beat into the storms: the whirl, each eye's spin, a beat's fling and the
+    streams traded across the middle, every particle moved, its light. Returns (state, the
+    particles' side, place in the plane, light and spin). The terminal's drawing (into its trail)
+    and the tablet's GPU (``twin_storms_gpu``) both start from this."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 8 or dc < 8:
-        return empty(ctx.w, ctx.h)
-    p = _plane(ctx)
     aspect = p["aspect"]
 
     def seed():
@@ -233,10 +273,6 @@ def twin_storms(ctx: Ctx):
     px = cx + rad * np.cos(st["th"])
     py = rad * np.sin(st["th"]) * np.float32(0.9)
 
-    st["trail"] *= np.float32(math.exp(-dt / _TS_TRAIL))
-    col = np.round(px * (dr / 2) + dc / 2 - 0.5).astype(np.int32)
-    row = np.round(py * (dr / 2) + dr / 2 - 0.5).astype(np.int32)
-    ok = (row >= 0) & (row < dr) & (col >= 0) & (col < dc)
     flash = st["flash"][side].astype(np.float32)
     loud = 0.0 if ctx.silent else min(1.0, float(ctx.energy) * 1.5)
     heat = np.where(side == 0, 0.22 + 0.2 * loud, 0.45 + 0.2 * loud).astype(np.float32)
@@ -244,6 +280,62 @@ def twin_storms(ctx: Ctx):
     middle = np.abs(px) < 0.12 * aspect
     heat = np.where(middle, np.float32(0.7 + 0.3 * min(1.0, st["middle"])), heat)
     heat += np.float32(0.15) * np.minimum(np.abs(st["rv"]), 1.0)
+    return st, {"side": side, "px": px, "py": py, "heat": heat, "spin": spin}
+
+
+def twin_storms_gpu(ctx: Ctx):
+    """Twin Storms for a GPU (the Android app), on the points path (``_points``): the beat advanced
+    exactly as for the dots, then every particle as a streak back along its orbit (about 0.12 s of
+    it, fading to nothing), the terminal's short trail without keeping a picture.
+    ``twin_storms_gpu_bytes`` hands over the bytes. ``None`` when small."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return None
+    p = _plane(ctx)
+    st, now = _storm_advance(ctx, p)
+    back = 0.12
+    rad, th, side = st["rad"], st["th"], now["side"]
+    th0 = th - back * now["spin"] * 0.35 / (rad + 0.12)
+    rad0 = np.maximum(rad - st["rv"] * back, 0.02)
+    eye = _TS_EYE * p["aspect"]
+    cx = np.where(side == 0, -eye, eye)
+    px0, py0 = cx + rad0 * np.cos(th0), rad0 * np.sin(th0) * 0.9
+    to_col = lambda v: v * (dr / 2) + dc / 2 - 0.5
+    to_row = lambda v: v * (dr / 2) + dr / 2 - 0.5
+    heat = np.minimum(now["heat"], 1.0)
+    lines = np.stack([to_col(now["px"]), to_row(now["py"]), heat, to_col(px0), to_row(py0),
+                      np.zeros(heat.size)], axis=1)
+    pts = np.stack([to_col(now["px"]), to_row(now["py"]), heat, np.zeros(heat.size)], axis=1)
+    lut = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.12, 0, (), points=pts, lines=lines)
+    return vals
+
+
+def twin_storms_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``twin_storms_gpu``: this frame's particles and streaks."""
+    st = ctx.state.get(("twin_storms", ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
+
+
+@mode("Twin Storms", group="wild", after="Riptide",
+      blurb="two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle")
+def twin_storms(ctx: Ctx):
+    """Two whirlpools spinning against each other, thrown wide and whipped round on every beat."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return empty(ctx.w, ctx.h)
+    p = _plane(ctx)
+    aspect = p["aspect"]
+
+    st, now = _storm_advance(ctx, p)
+    side, px, py, heat = now["side"], now["px"], now["py"], now["heat"]
+    dt = max(ctx.dt, 0.0)
+    st["trail"] *= np.float32(math.exp(-dt / _TS_TRAIL))
+    col = np.round(px * (dr / 2) + dc / 2 - 0.5).astype(np.int32)
+    row = np.round(py * (dr / 2) + dr / 2 - 0.5).astype(np.int32)
+    ok = (row >= 0) & (row < dr) & (col >= 0) & (col < dc)
     np.maximum.at(st["trail"], (row[ok], col[ok]), np.minimum(heat[ok], 1.0))
 
     trail = st["trail"]

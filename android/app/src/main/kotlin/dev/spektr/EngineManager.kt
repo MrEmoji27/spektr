@@ -112,7 +112,8 @@ object EngineManager {
         "Shooting Star", "Supernova", "Constellations", "Star Trails",
         "Snow", "Rain", "Ember", "Plasma", "Chladni", "Chladni Flow", "Chladni Extreme",
         "Kaleidoscope", "Valentine", "Locket", "Locket Beat", "Tunnel", "Tunnel In",
-        "Warp", "Auroras", "Retro", "Radial", "Arcs")
+        "Warp", "Auroras", "Retro", "Radial", "Arcs", "Riptide",
+        "Twin Storms")
     private const val GPU_FIELD_SCALE = 2
 
     /** Scenes the GPU draws one texel a dot (Skyline: its town is built at that size): their

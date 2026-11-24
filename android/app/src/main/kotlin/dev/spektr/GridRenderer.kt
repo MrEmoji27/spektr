@@ -1283,7 +1283,8 @@ void main() {
         const val RAIN_ID = 12
         const val EMBER_ID = 13
         const val WARP_ID = 24
-        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID, EMBER_ID, WARP_ID)
+        const val STORMS_ID = 30
+        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID, EMBER_ID, WARP_ID, STORMS_ID)
 
         /** Constellations, one fragment a dot, at the screen's own detail: each star a round dot on
          *  its design dot (which star from uIds, its light from uWin), the lines between them as
@@ -1912,6 +1913,53 @@ void main() {
     o = vec4(heat > 0.06 ? P(64 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Riptide frame (spektr_audio.modes.wild.RIPTIDE_GPU_FLOATS); its id. */
+        const val RIPTIDE_FLOATS = 57
+        const val RIPTIDE_ID = 29
+
+        /** Riptide at the screen's own detail: both currents' wave lines and the shockwaves' bends,
+         *  per pixel. tests/test_riptide_gpu.py runs a numpy copy of this shader. */
+        private const val RIPTIDE_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[57];
+uniform vec2 uOut;
+out vec4 o;
+void main() {
+    float dc = uP[0], dr = uP[1], a = uP[2], b = uP[3], wave = uP[4], pa = uP[5], pb = uP[6];
+    float width = uP[7], cross = uP[8], sixteenth = uP[9], kick = uP[10], hat = uP[11];
+    float intensity = uP[12], pulse = uP[13];
+    int shocks = int(uP[14] + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float half_ = dr * 0.5;
+    float y = (Y - half_ + 0.5) / half_, x = (X - dc * 0.5 + 0.5) / half_;
+    float ca = cos(0.55), sa = sin(0.55);
+    float ua = x * ca + y * sa, ub = x * ca - y * sa;
+    float va = -x * sa + y * ca, vb = x * sa + y * ca;
+    float bend = 0.0;
+    for (int k = 0; k < 6; k++) {
+        if (k >= shocks) break;
+        float r = length(vec2(x - uP[16 + 4 * k], y));
+        bend += uP[18 + 4 * k] * max(0.0, 1.0 - abs(r - uP[17 + 4 * k]) / 0.2);
+    }
+    float spacing = 3.5;
+    float ta = (ua + wave * sin(va * 3.1 + pa) + bend) * spacing - a;
+    float tb = (ub + wave * sin(vb * 2.7 + pb) - bend) * spacing + b;
+    float da = abs(ta - floor(ta + 0.5)), db = abs(tb - floor(tb + 0.5));
+    bool onA = da < width, onB = db < width;
+    if (cross > 0.3) {
+        onA = onA && fract(va * 5.0 + sixteenth * 0.37) > 0.3;
+        onB = onB && fract(vb * 5.0 + sixteenth * 0.61) > 0.3;
+    }
+    float heat = onA ? 0.12 + 0.3 * intensity + 0.35 * kick : 0.0;
+    if (onB) heat = max(heat, 0.38 + 0.25 * intensity + 0.3 * hat + 0.12 * pulse);
+    if (onA && onB) heat = 0.82 + 0.1 * cross + 0.08 * pulse;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(onA || onB ? uP[40 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -1927,7 +1975,7 @@ void main() {
                 LOCKET_BEAT_ID to (LOCKET_FS to LOCKET_FLOATS), TUNNEL_ID to (TUNNEL_FS to TUNNEL_FLOATS),
                 TUNNEL_IN_ID to (TUNNEL_FS to TUNNEL_FLOATS), AURORA_ID to (AURORA_FS to AURORA_FLOATS),
                 RETRO_ID to (RETRO_FS to RETRO_FLOATS), RADIAL_ID to (RADIAL_FS to POLAR_FLOATS),
-                ARCS_ID to (ARCS_FS to POLAR_FLOATS))
+                ARCS_ID to (ARCS_FS to POLAR_FLOATS), RIPTIDE_ID to (RIPTIDE_FS to RIPTIDE_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

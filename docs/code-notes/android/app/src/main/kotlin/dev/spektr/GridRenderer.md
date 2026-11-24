@@ -230,3 +230,6 @@ row of floats in `uTown` via `uploadRow`, up to 32 twinkling stars). Not yet see
 27 Radial (`RADIAL_FS`: spokes by the band at their angle, blended where the terminal steps through
 512) and 28 Arcs (`ARCS_FS`: a ring per band at its peak's radius, brighter by the band at its
 angle); both 81 floats (`POLAR_FLOATS`). Not yet seen on the tablet.
+29 Riptide (`RIPTIDE_FS`: both currents' wave lines and up to 6 shockwave bends per pixel) and 30
+Twin Storms (points path: each of 520 particles a streak back along its orbit, about 0.12 s, the
+terminal's short trail without a kept picture). Not yet seen on the tablet.

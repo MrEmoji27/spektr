@@ -130,7 +130,8 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "Tunnel": (22, "scenes", "tunnel_gpu"), "Tunnel In": (23, "scenes", "tunnel_in_gpu"),
                    "Warp": (24, "scenes", "warp_gpu"), "Auroras": (25, "scenes", "auroras_gpu"),
                    "Retro": (26, "scenes", "retro_gpu"), "Radial": (27, "particles", "radial_gpu"),
-                   "Arcs": (28, "particles", "arcs_gpu")}
+                   "Arcs": (28, "particles", "arcs_gpu"), "Riptide": (29, "wild", "riptide_gpu"),
+                   "Twin Storms": (30, "wild", "twin_storms_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Constellations": "constellations_gpu_bytes",
@@ -138,7 +139,8 @@ GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Constellations": "constellat
                    "Rain": "rain_gpu_bytes", "Ember": "ember_gpu_bytes",
                    "Kaleidoscope": "kaleidoscope_gpu_bytes", "Valentine": "valentine_gpu_bytes",
                    "Locket": "locket_gpu_bytes", "Locket Beat": "locket_beat_gpu_bytes",
-                   "Warp": "warp_gpu_bytes", "Retro": "retro_gpu_bytes"}
+                   "Warp": "warp_gpu_bytes", "Retro": "retro_gpu_bytes",
+                   "Twin Storms": "twin_storms_gpu_bytes"}
 _gpu_dots_fn_cache = None
 
 
