@@ -82,6 +82,10 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: what the GPU needs.** OpenGL ES 3.0, now declared in the manifest. A scene whose
+shader a phone's driver refuses is drawn in cells by the engine, where before it went blank; the
+doctor lists it. Tested on a Mali-G77 MC9; README and android/README say what a weaker GPU gets.
+
 **Android: landscape only.** The app turns with the device between the two landscape ways, never
 upright: the scenes are laid out for a wide screen.
 

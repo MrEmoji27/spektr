@@ -28,6 +28,9 @@ class PointsGpu {
     private var w = 0
     private var h = 0
     private var pointProg = 0
+
+    /** Built: false when this GPU refused a shader, and the points scenes go back to cells. */
+    val ok get() = pointProg != 0
     private var lineProg = 0
     private var outProg = 0
     private val bgProgs = HashMap<Int, Int>()

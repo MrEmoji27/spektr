@@ -611,6 +611,10 @@ Android app now, not a terminal on a tablet.
 - **Detail fits the device**: the app times each scene and picks how fine to draw it to keep the
   frame rate. Settings, picture, **scene detail** fixes it (sharp, balanced, light).
 - **Landscape only**, both ways round: the scenes are laid out wide.
+- **What the GPU needs**: OpenGL ES 3.0. Tested on a Mali-G77 MC9 at 60 fps; a weaker GPU draws
+  coarser dots, and below that pick scene detail **light**. Star Trails wants ES 3.2 or float
+  colour buffers, and auto detail wants the GPU timer; without them, cells and a fixed detail. A
+  mode whose shader a phone's driver refuses falls back to cells, never a blank screen.
 - **Smooth is kept per mode**, on for the maths modes like Chladni and Plasma. **Gonio Beat**
   runs here now too.
 

@@ -773,3 +773,21 @@ def test_lanterns_goes_to_the_gpu_as_numbers_while_the_gpu_view_is_up(engine):
     engine.set_gpu_dots(False)
     buf = engine.render("Lanterns", 113, 34)
     assert spektr_android._HEADER.unpack_from(buf, 0)[2] != 7      # the grid view's own picture
+
+
+def test_a_gpu_scene_the_gpu_could_not_build_is_drawn_in_cells(engine):
+    """GridRenderer sends the ids of the shaders the driver refused; those modes come back as cells,
+    not as a blank screen. 1 is Lanterns."""
+    engine.set_gpu_dots(True)
+    engine.set_gpu_off([1])
+    try:
+        buf = engine.render("Lanterns", 113 * 2, 34 * 2)
+        assert spektr_android._HEADER.unpack_from(buf, 0)[2] != 7
+        assert engine._gpu_off == frozenset({"Lanterns"})
+    finally:
+        engine.set_gpu_off([])
+        engine.set_gpu_dots(False)
+    engine.set_gpu_dots(True)
+    buf = engine.render("Lanterns", 113 * 2, 34 * 2)
+    assert spektr_android._HEADER.unpack_from(buf, 0)[2] == 7
+    engine.set_gpu_dots(False)

@@ -149,9 +149,11 @@ class GridRenderer(
             dotsProg = program(DOTS_FS)
             // Each scene on its own: a shader the driver refuses costs that scene its GPU path, not
             // the whole renderer (2026-11-24: one "half", a reserved word, blanked every mode).
+            val failed = mutableSetOf<Int>()
             for ((id, fs) in GPU_FIELD_SHADERS) {
                 gpuProgs[id] = try { program(fs.first) } catch (t: Throwable) {
                     Log.e("spektr", "GPU scene $id failed to compile", t)
+                    failed += id
                     0
                 }
             }
@@ -161,6 +163,10 @@ class GridRenderer(
             timerScene.fill(-1)
             trails.init()
             points.init()
+            // A scene this GPU cannot build goes back to the engine's cells, not to a blank screen.
+            if (!points.ok) failed += POINTS_IDS
+            if (!TrailsGpu.ok) failed += TRAILS_ID
+            gpuFailed = failed
             GLES30.glGenTextures(3, skyTex, 0)
             for (tex in skyTex) {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
@@ -863,6 +869,10 @@ class GridRenderer(
     companion object {
         /** The GPU and its GL version, read when the surface is made; the doctor shows it. */
         @Volatile var glInfo = ""
+
+        /** GPU scene ids this GPU could not build, set when the surface is made: the engine draws
+         *  those in cells instead. */
+        @Volatile var gpuFailed: Set<Int> = emptySet()
 
         /** The full-screen triangle every field pass draws with (also [TrailsGpu]). */
         const val VS = """#version 300 es

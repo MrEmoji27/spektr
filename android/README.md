@@ -239,6 +239,20 @@ sideload it. The release APK is about 52 MB, targets 64-bit ARM only, and needs
 Android 10 or newer (`minSdk 29`). The first install may require allowing the
 browser or file manager to install an APK.
 
+**GPU.** OpenGL ES 3.0 is required: the app draws with it. Beyond that:
+
+| what | needs | without it |
+|---|---|---|
+| the 31 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
+| Star Trails on the GPU | ES 3.2, or `GL_EXT_color_buffer_float` / `_half_float` | Star Trails in cells |
+| auto detail | `GL_EXT_disjoint_timer_query` | each scene stays at about 2.2 million dots for the screen |
+
+Tested on one GPU only, a Mali-G77 MC9 (MediaTek Kompanio 1300T, 2560x1536): 60 fps at 1 to 1.7
+screen pixels a dot. A weaker GPU steers to coarser dots, up to 3 screen pixels a dot; slower
+still, the frame rate drops, and Settings, picture, scene detail: **light** fixes it. A shader a
+driver refuses costs that mode its GPU path, not the app: GridRenderer tells the engine, which
+draws it in cells.
+
 The APK reports `v0.6.0`, even when downloaded from the spektr 0.7.0 release.
 Those numbers are intentionally separate: the desktop release and the Android
 port do not move at the same pace.

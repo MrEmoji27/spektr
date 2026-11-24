@@ -1337,12 +1337,15 @@ class Engine:
     #: The scene whose textures the GPU holds, as (mode, width, height) in dots.
     _gpu_town = None
 
-    #: GPU scenes this GPU cannot draw (Star Trails without a float picture): drawn here instead.
+    #: GPU scenes this GPU cannot draw (a shader its driver refused; Star Trails without a float
+    #: picture): drawn here, in cells, instead.
     _gpu_off: frozenset = frozenset()
 
-    def set_gpu_off(self, names) -> None:
-        """The GPU scenes this device's GPU cannot draw; the engine draws them itself."""
-        self._gpu_off = frozenset(str(n) for n in names)
+    def set_gpu_off(self, ids) -> None:
+        """The GPU scenes this device's GPU cannot draw, by shader id (names work too); the engine
+        draws them itself."""
+        by_id = {v[0]: k for k, v in GPU_FIELD_NAMES.items()}
+        self._gpu_off = frozenset(n if isinstance(n, str) else by_id.get(int(n), "") for n in ids)
 
     def resend_gpu_static(self) -> None:
         """The GPU's surface is new and holds no textures: send a scene's town with its next frame."""

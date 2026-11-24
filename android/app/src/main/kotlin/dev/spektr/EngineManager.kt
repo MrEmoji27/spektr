@@ -882,6 +882,11 @@ object EngineManager {
                     "Android picks the panel rate; battery saver often holds it at 60." else "")
         }
         out += DoctorRow("device", "graphics", GridRenderer.glInfo.ifEmpty { "not started yet" }, "info", "")
+        val refused = GridRenderer.gpuFailed
+        if (refused.isNotEmpty()) out += DoctorRow("device", "GPU scenes",
+            "${refused.size} drawn in cells (shader ids ${refused.sorted().joinToString(", ")})", "info",
+            "This GPU could not build their shaders, so the engine draws them in cells. They still play; " +
+                "adb logcat -s spektr says why.")
         val now = steady
         val holds = heldRate(mode) ?: now
         val behind = holds < fps * 3 / 4
@@ -1387,7 +1392,7 @@ object EngineManager {
                         if (gpuSurfaceNew) {
                             gpuSurfaceNew = false
                             runCatching { e.resendGpuStatic() }
-                            runCatching { e.setGpuOff(if (TrailsGpu.ok) emptyList() else listOf("Star Trails")) }
+                            runCatching { e.setGpuOff(GridRenderer.gpuFailed) }
                         }
                         if ((runner != null) != gpuDotsOn) {
                             gpuDotsOn = runner != null

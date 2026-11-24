@@ -18,6 +18,9 @@
     <!-- The lyric modes look the words up online (lrclib and others), like the desktop. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Everything is drawn with OpenGL ES 3.0 (GLSL 300 es). -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
     <application
         android:name=".SpektrApp"
         android:allowBackup="false"

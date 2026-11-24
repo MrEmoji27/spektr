@@ -852,6 +852,13 @@ stats line in `adb logcat -s spektr` shows it: `[gpu field 1.53px 5.0 ms]` is 1.
 dot and 5 ms of GPU. A higher frame rate leaves each frame less, so the dots grow. To compare,
 force a size: the debug build's `--ef dotpx 1.0` (native pixels) to `3.0`.
 
+**A GPU-drawn mode shows cells on one phone.** Its shader did not build there, or the GPU lacks
+what it needs: `adb logcat -s spektr` says `GPU scene N failed to compile` with the driver's
+reason, or `points path failed to build`. Star Trails needs ES 3.2 or float colour buffers. The
+doctor's graphics row names the GPU and its GL version, and a GPU scenes row lists the ids
+drawn in cells. A dot size stuck where it started means no
+`GL_EXT_disjoint_timer_query`: pick scene detail by hand.
+
 **The app will not turn upright.** On purpose since 2026-11-24: landscape only, both ways round.
 (A terminal pane taller than wide still works: towers, moons, hills and buildings keep the size a
 3:2 screen gives that width, `scene_height`, and the scene gains sky.)

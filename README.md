@@ -613,8 +613,17 @@ each cell. Android has a canvas and no such limit, so it draws the field it actu
 computed. Curves instead of staircases.
 
 **Getting it.** Download `spektr-android-*-arm64-v8a.apk` from the
-[releases page](https://github.com/MrEmoji27/spektr/releases). It needs Android 10 or newer
-and 64-bit ARM. Sideload it, allowing installs from your browser the first time.
+[releases page](https://github.com/MrEmoji27/spektr/releases). It needs Android 10 or newer,
+64-bit ARM, and a GPU with OpenGL ES 3.0, which every phone of the last several years has.
+Sideload it, allowing installs from your browser the first time.
+
+**The GPU.** The GPU-drawn modes were tested on one GPU: a Mali-G77 MC9 (MediaTek Kompanio
+1300T), where they hold 60 fps at 1 to 1.7 screen pixels a dot. A weaker GPU gets coarser dots,
+down to 3 screen pixels a dot; past that the frame rate drops, and **scene detail: light** is
+the answer. Star Trails wants OpenGL ES 3.2 or float colour buffers; without them it draws in
+cells. Auto detail needs the GPU timer (`GL_EXT_disjoint_timer_query`); without it each scene
+stays at its starting detail. A scene whose shader the driver refuses is drawn in cells too.
+Never a blank screen.
 
 The APK carries its own version number, which is not the one on the release. The port has
 had fewer versions than the desktop app. `CHANGELOG.md` lists them separately, and the app
