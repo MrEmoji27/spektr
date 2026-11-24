@@ -1105,3 +1105,23 @@ The user asked: fill more of the screen, more responsive, slower "shooting stars
 - the "shooting stars" were the beat spinning the sky: kicks added up to 0.5 rad/s and the outer
   stars streaked. Kick, beat and drive terms cut (`_TRAIL_KICK*`, `_TRAIL_BEAT*`): the fastest
   spin at full drive went from 1.34 to under 0.45 rad/s (a test holds it).
+
+## Static Shooting Star split for the GPU (2026-11-24)
+
+`_shoot` is now `_shoot_advance` (hear, twinkle, throw, fly, fade; returns `now`) and
+`_shoot_heat` (every dot's light). Shooting Star uses the same two. Both pictures did not move
+(`tools/mode_speed.py`: 0.000%).
+
+`static_shooting_star_gpu` hands the Android app `GPU_FLOATS` (513): a 16-float head, up to 40
+meteors of 12, the colour table. No trail points cross: a meteor flies straight at one speed,
+so a point `s` dots behind its head was passed `s / speed` seconds ago, and its light is
+`bright * exp(-(since + s / speed) / fade)`. Twelve floats a meteor say it all: head, direction,
+speed, seconds since the head was there, trail length, brightness, fade, head weight, flags, and
+the head's light or how far through its twinkle.
+
+`GridRenderer.STAR_FS` draws it. The ridge, the glow and the stars come from formulas and a hash.
+`tests/test_static_shooting_star_gpu.py` runs a numpy copy of the shader with the Python grain.
+The terminal inks trails by sampling between points, so its lines are a little jagged. The test
+asks that a dot lit on one side has a lit dot at or next to it on the other (0.35% stray; a 1.5x
+fade or a 2-dot shift gives five to thirty times that). Tablet: 60 fps, render 2.3 ms, engine
+1.0 ms a frame.

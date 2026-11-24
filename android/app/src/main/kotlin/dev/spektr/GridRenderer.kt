@@ -785,11 +785,121 @@ void main() {
     o = vec4(lit ? uP[64 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Static Shooting Star frame (spektr_audio.modes.cosmos.GPU_FLOATS); its id. */
+        const val STAR_FLOATS = 513
+        const val STAR_ID = 5
+
+        /** Static Shooting Star, one fragment a dot, at the screen's own detail: the ridge, the
+         *  chord's glow and the stars from formulas and a hash; each meteor's trail as a line whose
+         *  light is the time since its head passed. tests/test_static_shooting_star_gpu.py runs a
+         *  numpy copy of this shader. */
+        private const val STAR_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[129];
+uniform vec2 uOut;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) {
+    return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+    float dc = P(0), dr = P(1), t = P(2), lift = P(3), warm = P(4), top = P(5), drive = P(7);
+    int n = int(P(6));
+    vec2 p = floor(gl_FragCoord.xy);
+    uvec2 pu = uvec2(p);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float row = floor(Y + 0.5), col = floor(X + 0.5);
+    float grain = h01(pu, 9u);
+
+    // The ridge: two ranges of hills in one line.
+    float u = X / max(1.0, dc - 1.0);
+    float ridge = min(dr * (0.86 - 0.05 * sin(u * 5.3 + 0.8) - 0.03 * sin(u * 13.0 + 2.1)
+        - 0.012 * sin(u * 37.0)), dr - 2.0);
+    bool land = Y >= ridge;
+
+    // The stars, a hash; each flashes now and then and settles over a few tenths of a second.
+    float field = 0.0;
+    if (Y < ridge - 1.0 && h01(pu, 1u) < 1.0 / 260.0) {
+        float mag = pow(0.1 + 0.9 * h01(pu, 2u), 2.2);
+        float gain = 1.0, fall = 1.0;
+        uint tick = uint(max(0.0, floor(t * 10.0)));
+        for (uint k = 0u; k < 6u; k++) {
+            if (tick >= k && h01(pu, (tick - k) * 7u + 101u) < 0.055 + 0.06 * drive) {
+                gain = 1.0 + (0.04 + 0.24 * h01(pu, (tick - k) * 7u + 102u)) * fall;
+                break;
+            }
+            fall *= 0.52;
+        }
+        field = clamp(mag * gain * lift, 0.0, 1.0);
+    }
+
+    // The meteors: a trail is a line behind the head, dimmer the longer ago the head was there.
+    float trail = 0.0;
+    for (int k = 0; k < 40; k++) {
+        if (k >= n) break;
+        int b = 16 + 12 * k;
+        float hy = P(b), hx = P(b + 1), uy = P(b + 2), ux = P(b + 3), sp = P(b + 4);
+        float since = P(b + 5), len = P(b + 6), bright = P(b + 7), fade = P(b + 8), hw = P(b + 9);
+        int flags = int(P(b + 10));
+        float last = P(b + 11);
+        float ry = Y - hy, rx = X - hx;
+        if (len > 0.0) {
+            float mx = max(abs(ux), abs(uy));
+            float along = -(rx * ux + ry * uy);
+            float across = ry * ux - rx * uy;
+            if (along * mx >= -0.5 && (along - len) * mx <= 0.5) {
+                float v = bright * exp(-(since + clamp(along, 0.0, len) / sp) / fade);
+                if ((flags & 2) != 0) v = min(v, 1.0);
+                v *= hw;
+                if (abs(across) < 0.5 * mx) trail = max(trail, v);
+                if ((flags & 1) != 0 && v > 0.62 && abs(across - 1.0) < 0.5 * mx) trail = max(trail, 0.9 * v);
+            }
+        }
+        float ky = row - floor(hy + 0.5), kx = col - floor(hx + 0.5);
+        if ((flags & 4) != 0) {
+            if (ky == 0.0 && kx == 0.0) field = max(field, last);
+            if ((flags & 1) != 0 && last > 0.5 && abs(ky) + abs(kx) == 1.0) field = max(field, 0.5 * last);
+        }
+        if ((flags & 8) != 0) {
+            float full = max(2.0, min(dr, dc) * 0.04);
+            float r = full * sqrt(sin(3.14159265 * last)) * (0.55 + 0.45 * cos(last * 6.2831853 * 3.0));
+            float arm = floor(r);
+            float a = max(abs(ky), abs(kx));
+            float tv = 1.0 - 0.7 * a / max(r, 1.0);
+            if (a <= arm) {
+                if (kx == 0.0 || ky == 0.0) field = max(field, tv);
+                else if (abs(ky) == abs(kx) && a <= r * 0.45) field = max(field, 0.7 * tv);
+            }
+        }
+    }
+    if (trail < 0.55 && trail < 0.04 + (0.55 - 0.04) * grain) trail = 0.0;
+    field = max(field, trail);
+
+    // The ground: the chord's glow behind the ridge, thinning upward; the ridge one faint line.
+    if (warm > 0.02 && row >= top && !land) {
+        float v = exp(-max(ridge - Y, 0.0) / (dr * 0.09)) * 0.75 * warm;
+        if (grain < v) field = max(field, 0.1 + 0.5 * v);
+    }
+    if (land) field = 0.0;
+    if (abs(Y - ridge) < 0.5) field = 0.2 + 0.35 * warm;
+    bool lit = field > 0.04;
+    int q = int(floor(clamp(field, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? P(496 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
             mapOf(1 to (LANTERNS_FS to LANTERNS_FLOATS), 2 to (BREAKERS_FS to BREAKERS_FLOATS),
-                3 to (LIGHTHOUSE_FS to LIGHTHOUSE_FLOATS), SKYLINE_ID to (SKYLINE_FS to SKYLINE_FLOATS))
+                3 to (LIGHTHOUSE_FS to LIGHTHOUSE_FLOATS), SKYLINE_ID to (SKYLINE_FS to SKYLINE_FLOATS),
+                STAR_ID to (STAR_FS to STAR_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

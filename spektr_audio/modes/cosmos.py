@@ -277,8 +277,68 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
-
     st = ctx.scratch(key, lambda: _sky(dr, dc, scene))
+    now = _shoot_advance(ctx, st)
+    field = _shoot_heat(ctx, st, now)
+    dots = field > _SHOOT_LIT
+    codes = pack_braille(dots)
+    cidx = _sky_colour(ctx, field)
+    return codes, cidx
+
+
+#: Floats in a ``static_shooting_star_gpu`` frame: the head, up to _SHOOT_MAX meteors of 12, the colour table.
+GPU_HEAD = 16
+GPU_METEOR = 12
+GPU_FLOATS = GPU_HEAD + GPU_METEOR * _SHOOT_MAX + 17
+
+
+def static_shooting_star_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Static Shooting Star for a GPU (the Android app): the music advanced exactly as for the dot
+    picture, then the sky's moving parts as ``GPU_FLOATS`` float32. The shader draws the ridge, the
+    glow and the stars from formulas and a hash, and each trail as a line: a meteor flies straight
+    at one speed, so a point ``s`` dots behind its head was passed ``s / speed`` seconds before it.
+    ``None`` when small.
+
+    Head: design width and height in dots, time, the stars' lift, the ground's warmth, the glow's
+    top row, how many meteors, the drive, then 0s. A meteor: head row and column, the unit
+    direction of travel (down, across), speed in dots a second, seconds since the head was
+    there, the trail's length, its brightness (the rare one's 1.35 in it), its fade, the head's
+    weight on the trail (head ** 0.3), flags (1 a lead, 2 the rare one, 4 flying, 8 twinkling),
+    then the head's light when flying or how far through its twinkle. Then the colour table."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    st = ctx.scratch("static_shooting_star", lambda: _sky(dr, dc, True))
+    now = st["gpu_now"] = _shoot_advance(ctx, st)
+    t = now["t"]
+    out = np.zeros(GPU_FLOATS, dtype=np.float64)
+    drawn = now["drawn"][-_SHOOT_MAX:]
+    out[:9] = (dc, dr, t, now["lift"], now["warm"], st["glow_top"], len(drawn), float(ctx.drive), 0.0)
+    for k, d in enumerate(drawn):
+        m, tr = d["m"], d["tr"]
+        sp = math.hypot(m["vx"], m["vy"]) or 1.0
+        hy, hx, th = tr[-1]
+        length = math.hypot(hy - tr[0, 0], hx - tr[0, 1]) if d["live"] and len(tr) >= 2 else 0.0
+        flags = ((1 if m["size"] >= 1.0 else 0) | (2 if m["star"] else 0) | (4 if d["flying"] else 0)
+                 | (8 if d["blinking"] else 0))
+        last = (min(1.0, m["bright"] * d["head"] * 1.25) if d["flying"]
+                else ((t - m["lit"]) / _SPARK_S if d["blinking"] else 0.0))
+        out[GPU_HEAD + GPU_METEOR * k:GPU_HEAD + GPU_METEOR * (k + 1)] = (
+            m["y"], m["x"], m["vy"] / sp, m["vx"] / sp, sp, t - th, length,
+            m["bright"] * (0.55 + 0.35 * m["size"]) * (_SPARK_TRAIL if m["star"] else 1.0), m["fade"],
+            d["head"] ** 0.3, flags, last)
+    out[GPU_HEAD + GPU_METEOR * _SHOOT_MAX:] = contrast_ramp(ctx.palette, np.arange(17) / 16.0)
+    return out.astype(np.float32)
+
+
+def _shoot_advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the sky: what the scene hears, the stars' twinkle, the meteors
+    thrown, flown and faded. The picture is not touched: the terminal's drawing (``_shoot_heat``)
+    and the tablet's GPU (``static_shooting_star_gpu``) both start from what this returns: the
+    swell, the sky's lift, the ground's warmth, and each meteor still to draw with its head's
+    strength, its trail as points and values, and whether it flies or twinkles."""
+    scene = st["scene"]
+    dr, dc = st["land"].shape
     rng = st["rng"]
     dt = max(1e-4, ctx.dt)
     t = ctx.t
@@ -294,9 +354,8 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
         st["swell"] *= math.exp(-dt / _SHOOT_SWELL_S)
         swell = st["swell"] * st["loud"]
 
-    field = np.zeros((dr, dc), dtype=np.float32)
     lift = min(1.0, _sky_lift(ctx) + 0.2 * swell)
-    field[st["sy"], st["sx"]] = np.clip(st["mag"] * _star_twinkle(st, ctx) * lift, 0.0, 1.0)
+    tw = _star_twinkle(st, ctx)
     st["rad"] = (st["rad"] + dt * 0.035) % (2 * math.pi)
 
     # A melody note is a meteor: a high note crosses high, a low one skims the ridge.
@@ -332,11 +391,10 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
     elif not quiet:
         st["next_idle"] = max(st["next_idle"], t + st["idle"][0])
 
-    # Fly, and draw. A head moves and adds where it is to its trail; each trail point fades on
-    # the meteor's own time, so the old end goes first; a meteor is gone when its head is spent
-    # and its trail has faded.
-    segs = []
-    keep = []
+    # Fly. A head moves and adds where it is to its trail; each trail point fades on the meteor's
+    # own time, so the old end goes first; a meteor is gone when its head is spent and its trail
+    # has faded.
+    keep, drawn = [], []
     for m in st["meteors"]:
         flying = m["age"] < m["life"] and -6 <= m["y"] <= dr + 6 and -6 <= m["x"] <= dc + 6
         if flying:
@@ -359,17 +417,36 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
             first = int(np.argmax(live))
             m["trail"] = m["trail"][max(0, first - 1):]
             tr, val = tr[max(0, first - 1):], val[max(0, first - 1):]
-            if len(tr) >= 2:
-                v = val[1:] * head ** 0.3
-                segs.append((tr[:-1, 0], tr[:-1, 1], tr[1:, 0], tr[1:, 1], v))
-                wide = v > _SHOOT_WIDE
-                if m["size"] >= 1.0 and wide.any():
-                    # the comet's body: the newest stretch again, one dot across
-                    sp = math.hypot(m["vx"], m["vy"]) or 1.0
-                    oy, ox = m["vx"] / sp, -m["vy"] / sp
-                    a, b = tr[:-1][wide], tr[1:][wide]
-                    segs.append((a[:, 0] + oy, a[:, 1] + ox, b[:, 0] + oy, b[:, 1] + ox, v[wide] * 0.9))
-        if flying:
+        blinking = m["lit"] is not None and t - m["lit"] < _SPARK_S
+        if flying or live.any() or blinking:
+            keep.append(m)
+            drawn.append({"m": m, "flying": flying, "head": head, "tr": tr, "val": val,
+                          "live": bool(live.any()), "blinking": blinking})
+    st["meteors"] = keep
+    return {"swell": swell, "lift": lift, "tw": tw, "warm": min(1.0, st["glow"] + 0.3 * swell),
+            "drawn": drawn, "t": t}
+
+
+def _shoot_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: the stars, the meteors' heads, trails and twinkles, the ground."""
+    dr, dc = st["land"].shape
+    t = now["t"]
+    field = np.zeros((dr, dc), dtype=np.float32)
+    field[st["sy"], st["sx"]] = np.clip(st["mag"] * now["tw"] * now["lift"], 0.0, 1.0)
+    segs = []
+    for d in now["drawn"]:
+        m, tr, val, head = d["m"], d["tr"], d["val"], d["head"]
+        if d["live"] and len(tr) >= 2:
+            v = val[1:] * head ** 0.3
+            segs.append((tr[:-1, 0], tr[:-1, 1], tr[1:, 0], tr[1:, 1], v))
+            wide = v > _SHOOT_WIDE
+            if m["size"] >= 1.0 and wide.any():
+                # the comet's body: the newest stretch again, one dot across
+                sp = math.hypot(m["vx"], m["vy"]) or 1.0
+                oy, ox = m["vx"] / sp, -m["vy"] / sp
+                a, b = tr[:-1][wide], tr[1:][wide]
+                segs.append((a[:, 0] + oy, a[:, 1] + ox, b[:, 0] + oy, b[:, 1] + ox, v[wide] * 0.9))
+        if d["flying"]:
             hy, hx = int(round(m["y"])), int(round(m["x"]))
             if 0 <= hy < dr and 0 <= hx < dc:
                 hv = min(1.0, m["bright"] * head * 1.25)
@@ -379,12 +456,8 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
                         gy, gx = hy + oy, hx + ox
                         if 0 <= gy < dr and 0 <= gx < dc:
                             field[gy, gx] = max(field[gy, gx], hv * 0.5)
-        blinking = m["lit"] is not None and t - m["lit"] < _SPARK_S
-        if blinking:
+        if d["blinking"]:
             _twinkle(field, int(round(m["y"])), int(round(m["x"])), (t - m["lit"]) / _SPARK_S)
-        if flying or live.any() or blinking:
-            keep.append(m)
-    st["meteors"] = keep
     if segs:
         trail = np.zeros((dr, dc), dtype=np.float32)
         _ink_segments(trail, *(np.concatenate(c) for c in zip(*segs)))
@@ -395,10 +468,10 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
         trail[thin] = 0.0
         np.maximum(field, trail, out=field)
 
-    if scene:
+    if st["scene"]:
         # The ground: the chord's glow behind the ridge, thinning upward; the ridge hides what is
         # behind it and shows as one faint line.
-        warm = min(1.0, st["glow"] + 0.3 * swell)
+        warm = now["warm"]
         if warm > 0.02:
             g = st["grain"]
             if g.shape != field.shape:
@@ -409,11 +482,7 @@ def _shoot(ctx: Ctx, key: str, scene: bool):
             np.maximum(band, np.where(g[top:] < v, np.float32(0.1) + 0.5 * v, np.float32(0.0)), out=band)
         field[st["land"]] = 0.0
         field[st["rim"]] = 0.2 + 0.35 * warm
-
-    dots = field > _SHOOT_LIT
-    codes = pack_braille(dots)
-    cidx = _sky_colour(ctx, field)
-    return codes, cidx
+    return field
 
 
 _CHART_DENSITY = 1.0 / 200.0

@@ -112,7 +112,8 @@ GPU_DOT_NAMES = {"Crosscurrent"}
 #: the mode's music is advanced here, the scene drawn by GridRenderer's shader. Not for an
 #: animated theme, whose colours turn here, in the picture.
 GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, "breakers", "breakers_gpu"),
-                   "Lighthouse": (3, "lighthouse", "lighthouse_gpu"), "Skyline": (4, "skyline", "skyline_gpu")}
+                   "Lighthouse": (3, "lighthouse", "lighthouse_gpu"), "Skyline": (4, "skyline", "skyline_gpu"),
+                   "Static Shooting Star": (5, "cosmos", "static_shooting_star_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes"}

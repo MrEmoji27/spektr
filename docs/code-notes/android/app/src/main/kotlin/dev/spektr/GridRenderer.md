@@ -146,3 +146,7 @@ a dot. `uploadSkyline` cuts the frame's bytes: the windows' light into an R8 tex
 (every frame), and, when sent, the town into RGBA8 and the window ids into RG8 (16 bits, low byte
 first). Units 3 to 5 (`uTown`, `uIds`, `uWin`). A new GL context has no textures, so
 `onSurfaceCreated` sets `EngineManager.gpuSurfaceNew` and the engine sends the town again.
+
+Static Shooting Star is id 5, 513 floats (`uQ[129]`), drawn at `GPU_DOT_PX` like Lighthouse.
+Trails are lines worked out per fragment for each of up to 40 meteors; the stars flash by a
+hash on the tenth-second tick and settle over the next five.
