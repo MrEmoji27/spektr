@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         val lit = intent.getBooleanExtra("lit", false)
         val theme = intent.getStringExtra("theme")
         intent.getStringExtra("herolang")?.let { EngineManager.debugHeroLanguage(it) }
+        val gpuTest = intent.getBooleanExtra("gputest", false)
         EngineManager.debugDotPx = intent.getFloatExtra("dotpx", 0f)
         lifecycleScope.launch {
             while (EngineManager.engine == null) kotlinx.coroutines.delay(100)
@@ -110,10 +111,12 @@ class MainActivity : ComponentActivity() {
             replay?.let { EngineManager.replay(it) }
             if (profile > 0) EngineManager.profile(profile)
             if (lit) CaptureController.debugLit()
+            if (gpuTest) EngineManager.runGpuTest()
         }
         intent.removeExtra("mode")
         intent.removeExtra("fps")
         intent.removeExtra("theme")
+        intent.removeExtra("gputest")
     }
 
     override fun onPause() {

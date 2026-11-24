@@ -1747,7 +1747,35 @@ private fun DoctorSection(palette: Palette) {
             Chip("copy report", palette) { clipboard.setText(AnnotatedString(crashed)) }
         }
     }
+    SettingRow(
+        "gpu test",
+        "Plays every mode the graphics chip draws, a few seconds each at your frame rate, and measures " +
+            "what each holds and costs it: which keep the rate at full detail, which only coarser, which " +
+            "drop frames, and the scene detail that suits this device. About two minutes; your mode " +
+            "comes back after. Tap again to stop.",
+        palette,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            val at = EngineManager.gpuTestAt
+            Chip(if (at.isEmpty()) "run" else "stop", palette, emphasis = at.isNotEmpty()) { EngineManager.runGpuTest() }
+            if (at.isNotEmpty()) Text(at, color = fg.copy(alpha = 0.7f), fontSize = 13.sp)
+            else if (EngineManager.gpuTestRows != null) {
+                Chip("copy", palette) {
+                    clipboard.setText(AnnotatedString(EngineManager.gpuTestRows.orEmpty()
+                        .joinToString("\n") { "[${it.status}] ${it.name}: ${it.value}" }))
+                }
+            }
+        }
+    }
+    EngineManager.gpuTestRows?.let { DoctorRows(it, palette) }
     val rows = EngineManager.doctorRows ?: return
+    DoctorRows(rows, palette)
+}
+
+/** The doctor's and the GPU test's rows: grouped by area, a mark, the value, the advice under it. */
+@Composable
+private fun DoctorRows(rows: List<EngineManager.DoctorRow>, palette: Palette) {
+    val fg = Color(palette.fg)
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         var area = ""
         for (r in rows) {

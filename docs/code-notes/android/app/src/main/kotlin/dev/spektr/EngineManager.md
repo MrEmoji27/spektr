@@ -419,3 +419,16 @@ CPU. Shots: the moon and hills solid, the glow reads.
 `GPU_FIELD_SCALE` (2, inside the cell budget), for where things go and how big they are, and the
 shader draws at the screen's detail. No scale loop for them: the GPU's cost does not grow with the
 design grid. The debug log tags them `[gpu field]`.
+
+## runGpuTest (2026-11-25)
+
+The GPU test. Plays each of `GPU_FIELD_MODES` the engine has (`switchMode(save = false)`), waits
+`GPU_TEST_SETTLE_MS` (2 s) for the renderer to steer its detail, then samples for
+`GPU_TEST_SAMPLE_MS` (1.5 s), every 100 ms: `GridRenderer.lastGpuMs` (its timer; 0 untimed),
+`lastDotPx`, `steady` (the rate held), and whether the GPU path drew it (`gpuDotsOn`). Verdicts:
+drops (held under 95% of the rate), full detail (up to 1.5 px a dot, or Skyline's own scale), or
+coarser. A drop with the GPU under 60% of its share (`GPU_SHARE`) is blamed on the engine. A
+summary row names the chip and a scene detail. Results in `gpuTestRows` (doctor rows), shown under
+the doctor; `gpuTestAt` is the progress; calling it again cancels, and the mode comes back. Debug:
+`--ez gputest true`, rows logged as `gpu test:`.
+

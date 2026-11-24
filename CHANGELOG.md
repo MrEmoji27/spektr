@@ -82,11 +82,19 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
-**Android: JP Panel, JP Chords and JP Tracker drawn by the GPU.** Their glyphs become shapes at
-the screen's own detail: pads and lamps merge into solid rounded blocks with a bright core, the
-box lines are thin rules with round corners, notes are long rounded bars; the words (TEMPO, the
-key, step numbers, lane names, chords) are drawn over them in the app's own font. All seven JP
-machines are on the GPU now.
+**Android: a GPU test.** Settings, device, gpu test: every GPU mode plays a few seconds, and a
+row each says whether it held the frame rate, at what detail, what it cost the GPU, and, when it
+drops frames, whether the chip or the engine is the limit; then the scene detail that suits the
+device. On the tablet at 60: all 37 hold it. At 120: three coarser, one (JP Drift) dropping, and
+the engine's fault, not the GPU's.
+
+**JP Panel back in cells.** As styled cells it lost its details; it is drawn as the terminal draws
+it again.
+
+**Android: JP Chords and JP Tracker drawn by the GPU.** Their glyphs become shapes at
+the screen's own detail: lamps and blocks merge into solid rounded shapes with a bright core,
+the lines are thin rules, notes are long rounded bars; the words (lane names, chords) are drawn
+over them in the app's own font. Six of the seven JP machines are on the GPU; Panel stays in cells.
 
 **Android: JP Sequencer drawn by the GPU.** Sixty-four rounded pads lit like a controller's:
 full with a bright core, half from the foot, a glowing foot bar, a dim dot; the playhead's lamps

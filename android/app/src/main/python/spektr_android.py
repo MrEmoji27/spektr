@@ -136,7 +136,7 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "JP Bars": (32, "jp", "jp_bars_gpu"), "JP Drift": (33, "jp", "jp_drift_gpu"),
                    "JP Pulse": (34, "jp", "jp_pulse_gpu"),
                    "JP Sequencer": (35, "jp_music", "jp_sequencer_gpu"),
-                   "JP Panel": (36, "jp_music", "jp_panel_gpu"), "JP Chords": (37, "jp_music", "jp_chords_gpu"),
+                   "JP Chords": (37, "jp_music", "jp_chords_gpu"),
                    "JP Tracker": (38, "jp_music", "jp_tracker_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
@@ -148,7 +148,7 @@ GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Constellations": "constellat
                    "Warp": "warp_gpu_bytes", "Retro": "retro_gpu_bytes",
                    "Twin Storms": "twin_storms_gpu_bytes",
                    "JP Bars": "jp_bars_gpu_bytes", "JP Drift": "jp_drift_gpu_bytes",
-                   "JP Panel": "jp_panel_gpu_bytes", "JP Chords": "jp_chords_gpu_bytes",
+                   "JP Chords": "jp_chords_gpu_bytes",
                    "JP Tracker": "jp_tracker_gpu_bytes"}
 _gpu_dots_fn_cache = None
 

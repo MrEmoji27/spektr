@@ -224,7 +224,7 @@ into a texture one texel a dot; `DOTS_FS` draws that as braille cells, glow and
 all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
 120.
 
-**39 modes are drawn by the GPU.** The same split for the nine lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Panel, Chords, Tracker) and Crosscurrent. Python
+**38 modes are drawn by the GPU.** The same split for the nine lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent. Python
 advances the music exactly as for the terminal and hands over its numbers; a shader works out
 every pixel. Each mode's `<name>_gpu` sits beside its terminal drawing, and a numpy copy of
 each shader in `tests/test_<mode>_gpu.py` is checked against the terminal's picture. Four ways:
@@ -267,9 +267,16 @@ browser or file manager to install an APK.
 
 | what | needs | without it |
 |---|---|---|
-| the 39 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
+| the 38 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
 | Star Trails on the GPU | ES 3.2, or `GL_EXT_color_buffer_float` / `_half_float` | Star Trails in cells |
 | auto detail | `GL_EXT_disjoint_timer_query` | each scene stays at about 2.2 million dots for the screen |
+
+**The GPU test.** Settings, device, gpu test: every GPU mode plays a few seconds at your frame
+rate (2 s to let the detail settle, 1.5 s measured), then a row each: holds the rate at full
+detail (up to 1.5 screen pixels a dot), holds it coarser, or drops frames, with the GPU's own
+time and worst time. A drop with the GPU well inside its share is blamed on the engine, not the
+chip. A summary names the graphics chip and the scene detail that suits it. Your mode comes
+back after. On the tablet at 60 fps: all 37 hold it, most at full detail.
 
 Tested on one GPU only, the Mali-G77 MC9 in the Lenovo Tab P11 Pro Gen 2 (11.2", 2560x1536): 60 fps at 1 to 1.7
 screen pixels a dot. A weaker GPU steers to coarser dots, up to 3 screen pixels a dot; slower

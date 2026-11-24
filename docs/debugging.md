@@ -847,7 +847,7 @@ cut of the song. Since 2026-11-09 words timed more than 10 s past the song's end
 spektr asks the other catalogues, and failing them shows the words untimed. If it still happens
 the upload's last line falls inside the song; note the title, artist and length.
 
-**A scene looks coarser on one device than another.** 39 modes are drawn by the GPU (the
+**A scene looks coarser on one device than another.** 38 modes are drawn by the GPU (the
 lo-fi scenes, the cosmos skies, the fields but Dither, the tunnels, Warp, Auroras, Retro, Radial,
 Arcs, Riptide, Twin Storms, Needle, the JP machines, Crosscurrent), and each picks its own detail: it starts at
 about 2.2 million dots for the screen, then the app times what the scene really costs the GPU and
@@ -860,6 +860,11 @@ force a size: the debug build's `--ef dotpx 1.0` (native pixels) to `3.0`.
 `adb logcat -s spektr` says `grid renderer failed: N frames in a row`. Since 2026-11-25 one bad
 frame is skipped (`grid renderer: a frame failed`, once) and only 30 in a row stop it; before,
 one frame did. The stats line losing its `[gpu field ...]` tag on GPU modes is the same sign.
+
+**Which modes can this device's GPU take?** Settings, device, gpu test. Each row: the frame
+rate held, the detail it settled at, the GPU's time (`untimed` with no GPU timer). "drops" with
+"the engine is what falls behind" means Python, not the chip: lower the frame rate. Debug builds:
+`--ez gputest true` starts it, and the rows go to `adb logcat -s spektr` as `gpu test:`.
 
 **A GPU-drawn mode shows cells on one phone.** Its shader did not build there, or the GPU lacks
 what it needs: `adb logcat -s spektr` says `GPU scene N failed to compile` with the driver's

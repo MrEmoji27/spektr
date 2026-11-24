@@ -34,6 +34,10 @@ object EngineManager {
     private const val KEY_THEME = "theme"
     private const val KEY_OLED = "oled"
     private const val KEY_SCREENSAVER = "screensaver"
+
+    /** The GPU test: seconds a mode settles (its detail steered) before it is measured, then measured. */
+    private const val GPU_TEST_SETTLE_MS = 2000L
+    private const val GPU_TEST_SAMPLE_MS = 1500L
     private const val KEY_OLED_SHIFT = "oled_shift"
     private const val KEY_SENSITIVITY = "sensitivity"
     private const val KEY_SMOOTH_MODES = "smooth_modes"
@@ -115,7 +119,7 @@ object EngineManager {
         "Snow", "Rain", "Ember", "Plasma", "Chladni", "Chladni Flow", "Chladni Extreme",
         "Kaleidoscope", "Valentine", "Locket", "Locket Beat", "Tunnel", "Tunnel In",
         "Warp", "Auroras", "Retro", "Radial", "Arcs", "Riptide", "Needle", "JP Bars", "JP Drift", "JP Pulse", "JP Sequencer",
-        "JP Panel", "JP Chords", "JP Tracker",
+        "JP Chords", "JP Tracker",
         "Twin Storms")
     private const val GPU_FIELD_SCALE = 2
 
@@ -900,6 +904,106 @@ object EngineManager {
                 doctorRows = all.sortedBy { order.indexOf(it.area) }
                 doctorBusy = false
             }
+        }
+    }
+
+    /** The GPU test's report, as the doctor's rows; null before the first run. */
+    var gpuTestRows: List<DoctorRow>? by mutableStateOf(null)
+        private set
+
+    /** Running: "Lanterns 3/37" while it plays the modes; "" when idle. */
+    var gpuTestAt by mutableStateOf("")
+        private set
+
+    private var gpuTestJob: kotlinx.coroutines.Job? = null
+
+    /** The GPU test: every mode the GPU draws, played for a few seconds each at the frame rate set,
+     *  while the renderer steers its detail; then what each held (frames a second), what it cost
+     *  the GPU (its own timer), and how fine it settled. Says which hold the rate at full detail,
+     *  which only coarser, which drop frames, and what scene detail suits this device. Your mode
+     *  comes back after. Call again while it runs to stop it. */
+    fun runGpuTest() {
+        val e = engine ?: return
+        gpuTestJob?.let { job ->
+            job.cancel()
+            return
+        }
+        val before = mode
+        val list = GPU_FIELD_MODES.filter { it in e.modes }
+        gpuTestJob = scope.launch(Dispatchers.Main) {
+            val rows = mutableListOf<DoctorRow>()
+            var full = 0
+            var coarse = 0
+            var drops = 0
+            var cells = 0
+            var timed = false
+            try {
+                for ((k, m) in list.withIndex()) {
+                    gpuTestAt = "$m ${k + 1}/${list.size}"
+                    switchMode(m, save = false)
+                    kotlinx.coroutines.delay(GPU_TEST_SETTLE_MS)
+                    var n = 0
+                    var ms = 0.0
+                    var worst = 0.0
+                    var px = 0f
+                    var rate = 0
+                    var gpu = true
+                    val until = System.nanoTime() + GPU_TEST_SAMPLE_MS * 1_000_000L
+                    while (System.nanoTime() < until) {
+                        kotlinx.coroutines.delay(100)
+                        gpu = gpu && gpuDotsOn && GridRenderer.lastDotPx > 0f
+                        ms += GridRenderer.lastGpuMs
+                        worst = maxOf(worst, GridRenderer.lastGpuMs)
+                        px += GridRenderer.lastDotPx
+                        rate += steady
+                        n++
+                    }
+                    val avgMs = ms / n
+                    val avgPx = px / n
+                    val held = rate / n
+                    if (avgMs > 0.0) timed = true
+                    val cost = if (avgMs > 0.0) "%.1f ms (worst %.1f)".format(avgMs, worst) else "untimed"
+                    val (status, verdict) = when {
+                        !gpu -> { cells++; "info" to "drawn in cells (the GPU path is off for it here)" }
+                        held < fps * 0.95 -> { drops++; "warn" to "drops to $held of $fps a second at %.1f px a dot, %s".format(avgPx, cost) }
+                        // Skyline builds its town at a scale of its own, by design; up to 1.5 screen pixels a
+                        // dot is finer than the eye tells apart on a tablet.
+                        m in GPU_OWN_SIZE_MODES || avgPx <= 1.5f ->
+                            { full++; "ok" to "holds $fps at full detail (%.1f px a dot), %s".format(avgPx, cost) }
+                        else -> { coarse++; "info" to "holds $fps at %.1f px a dot, %s".format(avgPx, cost) }
+                    }
+                    // Dropping with the GPU well inside its share: the engine (Python) is what cannot
+                    // keep up at this rate, not the graphics chip.
+                    val budget = GridRenderer.GPU_SHARE * 1000.0 / fps
+                    val advice = if (status == "warn" && avgMs > 0.0 && avgMs < budget * 0.6)
+                        "The GPU has room (%.1f of %.1f ms); the engine is what falls behind at $fps. Fix: a lower frame rate.".format(avgMs, budget)
+                    else if (status == "warn") "The GPU is the limit here. Fix: scene detail light, or a lower frame rate." else ""
+                    rows += DoctorRow("modes", m, verdict, status, advice)
+                }
+            } finally {
+                switchMode(before, save = false)
+                gpuTestAt = ""
+                gpuTestJob = null
+            }
+            val done = full + coarse + drops + cells
+            val pick = when {
+                drops > done / 4 -> "light"
+                drops > 0 || coarse > done / 2 -> "balanced, or auto"
+                else -> "auto (or sharp)"
+            }
+            val summary = mutableListOf(
+                DoctorRow("gpu", "graphics", GridRenderer.glInfo.ifEmpty { "unknown" }, "info", ""),
+                DoctorRow("gpu", "modes", "$full at full detail, $coarse coarser, $drops dropping frames" +
+                    (if (cells > 0) ", $cells in cells" else "") + ", of $done at $fps fps",
+                    if (drops > 0) "warn" else "ok",
+                    if (drops > 0) "Some modes cost this GPU more than a frame allows. Fix: settings, " +
+                        "picture, scene detail: $pick; or a lower frame rate." else ""),
+                DoctorRow("gpu", "scene detail", "suits this device: $pick", "info",
+                    if (!timed) "This GPU has no timer spektr can read, so detail stays where it starts; the " +
+                        "frame rates above are measured all the same." else ""),
+            )
+            gpuTestRows = summary + rows
+            for (r in summary + rows) Log.i("spektr", "gpu test: [${r.status}] ${r.name}: ${r.value}")
         }
     }
 

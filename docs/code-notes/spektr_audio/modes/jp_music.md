@@ -427,7 +427,11 @@ glyphs from it (pictures unchanged); `jp_sequencer_gpu` sends it, 160 floats as 
 filled from the foot, a bar along the foot, a dim dot. `tests/test_jp_sequencer_gpu.py` lays the
 numbers back out as glyphs and asserts they are the terminal's, every frame, hits and silence.
 
-## JP Panel, JP Chords, JP Tracker: styled cells (2026-11-25)
+## JP Chords, JP Tracker: styled cells (2026-11-25)
+
+JP Panel was tried this way and taken back (user: it looked worse and lost its details): it stays
+in cells. `jp_panel_gpu` remains but nothing calls it.
+
 
 They print words, so they are not rewritten for the GPU: `styled_cells` takes the frame the
 glyph function draws and sends each cell as its shape (`CELL_*`, from `_CELL_OF`), its colour,
