@@ -220,11 +220,21 @@ class GridRenderer(
         }
         try {
             draw(input)
+            badFrames = 0
         } catch (t: Throwable) {
-            Log.e("spektr", "grid renderer failed", t)
-            failed = true
+            // One bad frame (a mode switch handing over a frame of another shape) must not end the
+            // renderer for the rest of the session: only a run of them does. 2026-11-25: a single
+            // frame did, and every mode after it lost the GPU until the app restarted.
+            if (badFrames == 0) Log.e("spektr", "grid renderer: a frame failed", t)
+            if (++badFrames >= GIVE_UP_FRAMES) {
+                Log.e("spektr", "grid renderer failed: $badFrames frames in a row", t)
+                failed = true
+            }
         }
     }
+
+    /** Frames in a row that threw; [GIVE_UP_FRAMES] of them and the renderer stops. */
+    private var badFrames = 0
 
     private fun draw(i: Input) {
         val p = i.palette
@@ -667,6 +677,8 @@ class GridRenderer(
     private fun uploadCells(f: FrameBuf, i: Input) {
         ensureAtlas(i)
         val n = f.w * f.h
+        // A frame without cells (a scene's, caught on the way in or out of one) has nothing here.
+        if (f.codes.size < n) return
         val need = n * 4
         if (cellsBuf.capacity() < need) cellsBuf = ByteBuffer.allocateDirect(need).order(ByteOrder.nativeOrder())
         cellsBuf.clear()
@@ -1286,6 +1298,9 @@ void main() {
         const val CHART_ID = 9
 
         /** Star Trails: not a shader of its own but [TrailsGpu]'s passes. */
+        /** Frames in a row that may throw before the renderer gives up for the session. */
+        private const val GIVE_UP_FRAMES = 30
+
         const val TRAILS_ID = 10
 
         /** The points path's scenes ([PointsGpu]): Snow. */

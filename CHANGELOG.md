@@ -82,6 +82,12 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: one bad frame no longer turns the GPU off for the session.** Switching from a
+grid mode to a scene could hand the renderer one frame with no cells; it threw, and the renderer
+stopped for good, so every mode after it fell back to slower drawing until the app restarted.
+That frame is skipped now, and the renderer gives up only after 30 bad frames in a row. Found
+by sweeping all 85 modes at 60 and 120 fps with the theme changing under them.
+
 **Android: the name strikes like a neon sign at launch.** Once the intro hands over, each
 character of "spektr" flickers on in its own turn, slow enough to see, one buzzes, then it holds:
 about three and a half seconds, once a launch. Characters as each script counts them, so the name
