@@ -194,6 +194,60 @@ def pulse(ctx: Ctx):
     return codes, cidx
 
 
+def _arcs_advance(ctx: Ctx):
+    """Arcs' rings follow their bands' peaks, which fall 1.5 a second. Returns (rings, peaks)."""
+    n = int(min(12, max(4, ctx.n_display // 2)))
+    lv = ctx.display_bands(n).astype(np.float32)
+    if ctx.hits is not None:
+        lv = np.minimum(lv + np.float32(0.25) * ctx.hit_env()[hit_band_of(n)], np.float32(1.0))
+    st = ctx.scratch("arcs_peak", lambda: np.zeros(n, dtype=np.float32))
+    if st.shape[0] != n:
+        st = np.zeros(n, dtype=np.float32)
+        ctx.state[("arcs_peak", ctx.w, ctx.h)] = st
+    np.maximum(st - np.float32(1.5 * ctx.dt), lv, out=st)
+    return n, st
+
+
+#: Floats in a ``radial_gpu`` / ``arcs_gpu`` frame: the head, 24 slots, the colour table.
+POLAR_GPU_FLOATS = 16 + 48 + 17
+
+
+def radial_gpu(ctx: Ctx):
+    """Radial for a GPU (the Android app): ``POLAR_GPU_FLOATS`` float32; the shader draws every spoke
+    at the screen's own detail. Head: design width and height, how many bands, the spin, the gain
+    (pulse and the lowest hit), 0s. Then the bands (24 slots), 24 0s, the colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return None
+    n = min(24, max(8, ctx.n_display))
+    gain = 1.0 + 0.12 * ctx.pulse + 0.15 * float(ctx.hit_env()[0])
+    out = np.zeros(POLAR_GPU_FLOATS, dtype=np.float64)
+    out[:5] = (dc, dr, n, (ctx.t * 0.04) % 1.0, gain)
+    out[16:16 + n] = ctx.display_bands(n)
+    out[64:] = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
+def arcs_gpu(ctx: Ctx):
+    """Arcs for a GPU: the peaks advanced exactly as for the dots, then ``POLAR_GPU_FLOATS`` float32.
+    Head: design width and height, how many rings, the spin, how many angular bands, 0s. Then each
+    ring as (radius, width, light) in shares of the radius (up to 12, 36 slots), the angular bands
+    (12 slots), the colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return None
+    n, st = _arcs_advance(ctx)
+    out = np.zeros(POLAR_GPU_FLOATS, dtype=np.float64)
+    out[:5] = (dc, dr, n, (ctx.t * 0.05) % 1.0, min(12, n))
+    for j in range(n):
+        level = float(st[j])
+        out[16 + 3 * j:19 + 3 * j] = (0.12 + 0.84 * level + 0.012 * math.sin(ctx.t * 1.7 + j * 0.8),
+                                      0.010 + 0.028 * level, 0.30 + 0.70 * level)
+    out[52:52 + min(12, n)] = ctx.display_bands(min(12, n))
+    out[64:] = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
 @mode("Arcs", group="particles", blurb="hollow rings, one per band, pushed out by level")
 def arcs(ctx: Ctx):
     """Concentric rings whose radius is a band's level."""
@@ -202,16 +256,7 @@ def arcs(ctx: Ctx):
         return empty(ctx.w, ctx.h)
 
     dist, turn, max_r = _polar(ctx)
-    n = int(min(12, max(4, ctx.n_display // 2)))
-    lv = ctx.display_bands(n).astype(np.float32)
-    if ctx.hits is not None:
-        lv = np.minimum(lv + np.float32(0.25) * ctx.hit_env()[hit_band_of(n)], np.float32(1.0))
-
-    st = ctx.scratch("arcs_peak", lambda: np.zeros(n, dtype=np.float32))
-    if st.shape[0] != n:
-        st = np.zeros(n, dtype=np.float32)
-        ctx.state[("arcs_peak", ctx.w, ctx.h)] = st
-    np.maximum(st - np.float32(1.5 * ctx.dt), lv, out=st)
+    n, st = _arcs_advance(ctx)
 
     steps = 512
     u = np.linspace(0.0, 1.0, steps, endpoint=False, dtype=np.float32)

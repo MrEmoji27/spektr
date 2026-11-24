@@ -227,3 +227,6 @@ profile per pixel from the bands, the sway smooth where the terminal moves whole
 Retro (`RETRO_FS`: sun, perspective floor and smooth scrolling rows, the spectrum's skyline from a
 row of floats in `uTown` via `uploadRow`, up to 32 twinkling stars). Not yet seen on the tablet
 (the user asked it be left alone, 2026-11-25).
+27 Radial (`RADIAL_FS`: spokes by the band at their angle, blended where the terminal steps through
+512) and 28 Arcs (`ARCS_FS`: a ring per band at its peak's radius, brighter by the band at its
+angle); both 81 floats (`POLAR_FLOATS`). Not yet seen on the tablet.

@@ -1834,6 +1834,84 @@ void main() {
     o = vec4(lit ? P(144 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Radial or Arcs frame (spektr_audio.modes.particles.POLAR_GPU_FLOATS). */
+        const val POLAR_FLOATS = 81
+        const val RADIAL_ID = 27
+        const val ARCS_ID = 28
+
+        /** Radial at the screen's own detail: every spoke as long as the band at its angle, blended
+         *  between bands where the terminal steps through 512, round the inner ring.
+         *  tests/test_polar_gpu.py runs a numpy copy of this shader. */
+        private const val RADIAL_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[21];
+uniform vec2 uOut;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+float bandAt(float turn, float spin, int n, int base) {
+    float pos = fract(turn + spin) * float(n);
+    int b0 = int(floor(pos)) % n;
+    float tm = (1.0 - cos(fract(pos) * 3.14159265)) * 0.5;
+    return mix(P(base + b0), P(base + (b0 + 1) % n), tm);
+}
+void main() {
+    float dc = P(0), dr = P(1), spin = P(3), gain = P(4);
+    int n = int(P(2) + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float cx = dc * 0.5, cy = dr * 0.5;
+    float xs = (X - cx) * (cy / max(cx, 1.0)), ys = Y - cy;
+    float dist = sqrt(xs * xs + ys * ys);
+    float turn = fract(atan(ys, xs) / 6.2831853 + 1.0);
+    float maxR = max(1.0, cy - 1.0), inner = maxR * 0.18;
+    float span = (maxR - inner) * bandAt(turn, spin, n, 16) * gain;
+    float wedge = fract(turn * float(n));
+    bool outside = dist >= inner && !(wedge < 0.06 || wedge > 0.94);
+    bool lit = (dist <= inner + span && outside) || abs(dist - inner) < 0.9;
+    float heat = lit ? clamp((dist - inner) / max(span, 1e-6), 0.0, 1.0) : 0.0;
+    int q = int(floor(heat * 16.0 + 0.5));
+    o = vec4(lit ? P(64 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** Arcs at the screen's own detail: a ring per band at its level's radius, brighter by the
+         *  band at its angle. tests/test_polar_gpu.py runs a numpy copy of this shader. */
+        private const val ARCS_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[21];
+uniform vec2 uOut;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+float bandAt(float turn, float spin, int n, int base) {
+    float pos = fract(turn + spin) * float(n);
+    int b0 = int(floor(pos)) % n;
+    float tm = (1.0 - cos(fract(pos) * 3.14159265)) * 0.5;
+    return mix(P(base + b0), P(base + (b0 + 1) % n), tm);
+}
+void main() {
+    float dc = P(0), dr = P(1), spin = P(3);
+    int n = int(P(2) + 0.5), m = int(P(4) + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float cx = dc * 0.5, cy = dr * 0.5;
+    float xs = (X - cx) * (cy / max(cx, 1.0)), ys = Y - cy;
+    float u = sqrt(xs * xs + ys * ys) / max(1.0, cy - 1.0);
+    float turn = fract(atan(ys, xs) / 6.2831853 + 1.0);
+    float ring = 0.0;
+    for (int j = 0; j < 12; j++) {
+        if (j >= n) break;
+        float r = P(16 + 3 * j), w = P(17 + 3 * j), a = P(18 + 3 * j);
+        float near = abs(u - r);
+        if (near < w) ring = max(ring, (1.0 - near / w) * a);
+    }
+    float heat = ring > 0.06 ? ring * (bandAt(turn, spin, m, 52) * 0.45 + 0.55) : 0.0;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(heat > 0.06 ? P(64 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -1848,7 +1926,8 @@ void main() {
                 VAL_ID to (VAL_FS to VAL_FLOATS), LOCKET_ID to (LOCKET_FS to LOCKET_FLOATS),
                 LOCKET_BEAT_ID to (LOCKET_FS to LOCKET_FLOATS), TUNNEL_ID to (TUNNEL_FS to TUNNEL_FLOATS),
                 TUNNEL_IN_ID to (TUNNEL_FS to TUNNEL_FLOATS), AURORA_ID to (AURORA_FS to AURORA_FLOATS),
-                RETRO_ID to (RETRO_FS to RETRO_FLOATS))
+                RETRO_ID to (RETRO_FS to RETRO_FLOATS), RADIAL_ID to (RADIAL_FS to POLAR_FLOATS),
+                ARCS_ID to (ARCS_FS to POLAR_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

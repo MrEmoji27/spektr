@@ -129,7 +129,8 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "Locket Beat": (21, "field_hearts", "locket_beat_gpu"),
                    "Tunnel": (22, "scenes", "tunnel_gpu"), "Tunnel In": (23, "scenes", "tunnel_in_gpu"),
                    "Warp": (24, "scenes", "warp_gpu"), "Auroras": (25, "scenes", "auroras_gpu"),
-                   "Retro": (26, "scenes", "retro_gpu")}
+                   "Retro": (26, "scenes", "retro_gpu"), "Radial": (27, "particles", "radial_gpu"),
+                   "Arcs": (28, "particles", "arcs_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Constellations": "constellations_gpu_bytes",
