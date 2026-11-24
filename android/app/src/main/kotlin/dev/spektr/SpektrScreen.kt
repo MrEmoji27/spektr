@@ -92,6 +92,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -174,6 +175,22 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
         view.keepScreenOn = awake
     }
 
+    // OLED protection: a slow orbit of a few pixels, stepped every two seconds. The renderers read
+    // OledShift themselves; here the controls and the word overlays follow it (GL's y runs up).
+    val shiftDensity = LocalDensity.current
+    val ampPx = remember(shiftDensity) { with(shiftDensity) { OLED_SHIFT_DP.dp.roundToPx() } }
+    var shift by remember { mutableStateOf(androidx.compose.ui.unit.IntOffset.Zero) }
+    val shiftOn = EngineManager.oledShift
+    LaunchedEffect(shiftOn, ampPx) {
+        while (true) {
+            OledShift.step(System.currentTimeMillis(), ampPx, shiftOn)
+            shift = androidx.compose.ui.unit.IntOffset(OledShift.dx, -OledShift.dy)
+            if (!shiftOn) break
+            kotlinx.coroutines.delay(2000)
+        }
+    }
+    val shifted = Modifier.offset { shift }
+
     // Once per process: the app's own start screen, while Python loads and a moment after.
     var introDone by remember { mutableStateOf(false) }
     Surface(color = Color(palette?.bg ?: 0xFF000000.toInt()), modifier = Modifier.fillMaxSize()) {
@@ -183,7 +200,7 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
                 AndroidView(
                     factory = { LyricOverlay(it) },
                     update = { it.ramp = palette.ramp; it.invalidate() },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().then(shifted),
                 )
             }
             // Lyrics and Lyric Line as real text (LyricStage); the grid under them keeps only the backdrop.
@@ -191,14 +208,14 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
                 AndroidView(
                     factory = { LyricStage(it) },
                     update = { it.ramp = palette.ramp; it.invalidate() },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().then(shifted),
                 )
             }
         }
         when {
             error != null -> ErrorView(error)
             engine == null || palette == null -> if (introDone) LoadingView() else Unit
-            else -> Crossfade(targetState = capturing && !CaptureController.gliding,
+            else -> Crossfade(targetState = capturing && !CaptureController.gliding, modifier = shifted,
                 animationSpec = tween(if (CaptureController.gliding) 900 else 300), label = "controls") { live ->
                 if (live) CaptureView(engine, palette, onStopCapture) else IdleView(engine, palette, onStartCapture)
             }
@@ -240,6 +257,9 @@ private val COMPACT_BAR = 820.dp
 
 /** The capture controls hide themselves this long after the last touch. */
 private const val HIDE_MS = 4000
+
+/** How far OLED protection moves everything, each way. */
+private const val OLED_SHIFT_DP = 3
 
 /** Untouched this long on the home screen, it rests as a screensaver. */
 private const val REST_AFTER_MS = 20_000L
@@ -1541,6 +1561,15 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}, page: 
                 }
             }
         }
+
+        SettingRow(
+            "oled protection",
+            "Moves the whole picture, the controls and the words a few pixels in a slow circle, a pixel " +
+                "every several seconds, so nothing stays on the same pixels for hours. Too slow to see. " +
+                "With the screensaver it keeps an OLED from burning in.",
+            palette,
+            trailing = { Toggle(EngineManager.oledShift, palette, "oled protection") { EngineManager.useOledShift(it) } },
+        )
 
         SettingRow(
             "screensaver",

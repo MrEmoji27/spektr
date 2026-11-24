@@ -26,6 +26,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
     private var uRamp = 0
     private var uBg = 0
     private var uDim = 0
+    private var uShift = 0
 
     private val t0 = System.nanoTime()
     private var resW = 1f
@@ -56,6 +57,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
         uRamp = GLES30.glGetUniformLocation(program, "uRamp")
         uBg = GLES30.glGetUniformLocation(program, "uBg")
         uDim = GLES30.glGetUniformLocation(program, "uDim")
+        uShift = GLES30.glGetUniformLocation(program, "uShift")
         rampTex = makeRampTexture()
         uploadRamp()
     }
@@ -83,6 +85,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
         GLES30.glUniform1f(uTime, (System.nanoTime() - t0) / 1_000_000_000f)
         GLES30.glUniform1fv(uParams, FrameBuf.SCENE_FLOATS, p, 0)
         GLES30.glUniform1f(uDim, CaptureController.brightness())
+        GLES30.glUniform2f(uShift, OledShift.dx.toFloat(), OledShift.dy.toFloat())
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, rampTex)
         GLES30.glUniform1i(uRamp, 0)
@@ -188,6 +191,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
 
             out vec4 fragColor;
             uniform vec2 uRes;
+            uniform vec2 uShift;
             uniform float uTime;
             uniform float uP[N_FLOATS];
             uniform sampler2D uRamp;
@@ -352,7 +356,7 @@ class SceneRenderer : GLSurfaceView.Renderer {
                 // Normalised by the short side: the world is sized against the
                 // dimension that is scarce, so a rotation or a different device
                 // shows more of the scene instead of cropping into it.
-                vec2 uv = (2.0 * gl_FragCoord.xy - uRes) / min(uRes.x, uRes.y);
+                vec2 uv = (2.0 * (gl_FragCoord.xy - uShift) - uRes) / min(uRes.x, uRes.y);
 
                 vec3 ro, ta;
                 float far, stepScale;

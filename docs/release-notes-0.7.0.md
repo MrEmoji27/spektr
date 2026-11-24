@@ -597,6 +597,8 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
 - **The home screen is a screensaver.** It keeps the tablet awake, and left alone for 20
   seconds the controls and the name fade away and the mode brightens to fill the screen, so
   nothing burns into an OLED. A touch brings it back. Settings, screensaver turns it off.
+- **OLED protection.** The whole screen drifts a few pixels on a slow circle, too slow to see,
+  so the still parts of a mode (a meter's scale, a skyline) never burn in. On by default.
 - **Stop glides into home.** The music fades as a song's ending would, the picture settles and
   dims, and the home screen comes in over it: no black between a session and home. Tap start to
   change your mind, tap stop again to end it at once. Morph and fade are still in settings.

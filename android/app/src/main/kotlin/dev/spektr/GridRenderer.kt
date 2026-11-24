@@ -254,7 +254,10 @@ class GridRenderer(
         val bb = (bg and 0xFF) / 255f
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        GLES30.glViewport(0, 0, viewW, viewH)
+        // OLED protection: the picture lands a few pixels off, on a slow orbit (OledShift).
+        val sx = OledShift.dx
+        val sy = OledShift.dy
+        GLES30.glViewport(sx, sy, viewW, viewH)
         GLES30.glDisable(GLES30.GL_BLEND)
         val dim = CaptureController.brightness()
         picture(i, field, viewW.toFloat(), viewH.toFloat(), br, bgG, bb, dim)
@@ -269,7 +272,7 @@ class GridRenderer(
         blur(glowTex[0], glowFbo[1], radius, 0f)
         blur(glowTex[1], glowFbo[0], 0f, radius)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        GLES30.glViewport(0, 0, viewW, viewH)
+        GLES30.glViewport(sx, sy, viewW, viewH)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_ONE_MINUS_DST_COLOR, GLES30.GL_ONE)
         GLES30.glUseProgram(copyProg)

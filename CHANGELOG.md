@@ -82,6 +82,13 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: OLED protection.** The picture, the controls and the words drift together a few
+pixels (3 dp) on a slow orbit, a pixel every several seconds, so the still parts of a mode never
+sit on the same pixels for hours. The renderers offset their draw to the screen (the Kotlin
+scenes through a shader offset); Compose moves the deck and the lyric overlays the same amount.
+Measured on the tablet: town and deck moved the same (-2, +4) px in a minute. Settings, oled
+protection, on by default.
+
 **Android: Needle drawn by the GPU.** The meter was typeset from dots, bars and blocks; now a
 shader draws it at the screen's own detail from the same numbers: a thin arc, the red zone
 bolder, the six ticks and finer ones between, a tapered needle, the peak flag, the pivot. The

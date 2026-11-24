@@ -37,7 +37,15 @@ untouched for 20 seconds with no panel open, the name, the deck and the hint fad
 out over a second and the mode rises from 35% to 70% brightness: nothing stays
 still on an OLED for hours. The first touch only wakes it (it presses nothing),
 and home is back. Settings, screensaver: off, and the tablet sleeps on its own
-timeout as before. The mode picker offers 82 of the engine's 101 modes, and the theme
+timeout as before.
+
+**OLED protection.** Everything on screen, the picture, the controls and the words,
+drifts a few pixels (3 dp each way) on a slow orbit, a pixel every several seconds,
+two periods of 431 and 307 seconds so the path does not repeat soon. Nothing sits on
+the same pixels for hours, and it is too slow to see. The GL renderers draw to the
+screen offset (`OledShift`); Compose moves the controls and the lyric overlays by
+the same amount, so the words stay on the grid's cells. Settings, oled protection:
+off holds everything still. The mode picker offers 82 of the engine's 101 modes, and the theme
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when

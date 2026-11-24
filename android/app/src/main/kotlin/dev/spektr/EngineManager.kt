@@ -34,6 +34,7 @@ object EngineManager {
     private const val KEY_THEME = "theme"
     private const val KEY_OLED = "oled"
     private const val KEY_SCREENSAVER = "screensaver"
+    private const val KEY_OLED_SHIFT = "oled_shift"
     private const val KEY_SENSITIVITY = "sensitivity"
     private const val KEY_SMOOTH_MODES = "smooth_modes"
     private const val KEY_FPS = "fps"
@@ -215,6 +216,10 @@ object EngineManager {
     var screensaver by mutableStateOf(true)
         private set
 
+    /** OLED protection: everything drifts a few pixels on a slow orbit (OledShift). On unless off. */
+    var oledShift by mutableStateOf(true)
+        private set
+
     /** Manual trim on the analyser, 0.15..8. Desktop's `[` and `]`. */
     var sensitivity by mutableStateOf(1.0f)
         private set
@@ -377,6 +382,7 @@ object EngineManager {
                 mode = store.getString(KEY_MODE, null)?.takeIf { it in e.modes } ?: DEFAULT_MODE
                 oled = store.getBoolean(KEY_OLED, false)
                 screensaver = store.getBoolean(KEY_SCREENSAVER, true)
+                oledShift = store.getBoolean(KEY_OLED_SHIFT, true)
                 sensitivity = e.setSensitivity(store.getFloat(KEY_SENSITIVITY, 1.0f))
                 bands = e.setBands(store.getInt(KEY_BANDS, DEFAULT_BANDS))
                 motion =
@@ -579,6 +585,11 @@ object EngineManager {
                 rememberIntro(p)
             }
         }
+    }
+
+    fun useOledShift(on: Boolean) {
+        oledShift = on
+        prefs?.edit()?.putBoolean(KEY_OLED_SHIFT, on)?.apply()
     }
 
     fun useScreensaver(on: Boolean) {
