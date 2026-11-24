@@ -82,6 +82,12 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: every mode moves on the home screen.** Before capture there is no sound, and on
+silence 55 of the 82 modes stood still and 22 went blank. The engine now plays itself a soft
+groove while home is up (spektr_idle: 92 bpm lo-fi, eight bars, stereo, made in numpy), never
+aloud; it goes through the analyser like a song, so the modes react as they would to music. It
+stops when capture starts and fades back up after a stop.
+
 **Twin Storms: a fast song makes an infinity loop.** At 124 bpm or more the two storms join
 into one figure-eight, the infinity sign, in about a second, and ride it at the beat's speed: a
 beat still whips it round, a fling still throws it wide. When the tempo falls under 114 the loop

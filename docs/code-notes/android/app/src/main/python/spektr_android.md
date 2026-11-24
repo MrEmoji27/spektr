@@ -890,3 +890,22 @@ colours here, in the picture): `lanterns.lanterns_gpu` instead of the mode, sent
 function is imported on first use, as Crosscurrent's is.
 
 Lighthouse is 3.
+
+## The home groove (2026-11-25)
+
+`_feed_home` runs at the top of `render`, before `_feed_silence`. While capture is off
+(`set_listening(False)`), no debug replay runs and `set_home_music` has not turned it off, it
+pushes the next stretch of `spektr_idle.groove(sr)` into the ring, in real time: the samples owed
+since it began, at most 0.1 s at once (a late frame skips ahead, it does not burst). It fades up
+over `_HOME_FADE`, 2 s, from when it starts, so after a stop's glide it rises out of the silence.
+`_last_real` is not touched: the doctor's "hears" row is about capture only.
+
+`spektr_idle.py` makes the loop once a rate: eight bars at 92 bpm (Twin Storms stays two storms),
+kick on 1 and 3, snare on 2 and 4, swung hats, a sine bass, a pad over Dm7 G7 Cmaj7 Am7 whose
+harmonics open and close, a plucked arpeggio panned side to side; peak 0.32. Measured on the
+desktop bridge: on silence 55 of 82 modes stood still; with the groove only the lyric modes
+(waiting for a song), Dune (grows slowly by design) and None do.
+
+Tests: `test_the_home_screen_plays_its_groove_to_the_modes_until_capture_starts`,
+`test_the_home_groove_can_be_switched_off` in `tests/test_android_bridge.py`.
+

@@ -791,3 +791,44 @@ def test_a_gpu_scene_the_gpu_could_not_build_is_drawn_in_cells(engine):
     buf = engine.render("Lanterns", 113 * 2, 34 * 2)
     assert spektr_android._HEADER.unpack_from(buf, 0)[2] == 7
     engine.set_gpu_dots(False)
+
+
+def test_the_home_screen_plays_its_groove_to_the_modes_until_capture_starts(engine):
+    """Before capture there is no sound, and on silence most modes stand still. On the home screen
+    the engine hears spektr_idle's groove instead, faded up, in real time; capture stops it."""
+    import spektr_idle
+
+    loop = spektr_idle.groove(RATE)
+    assert loop.shape[1] == 2 and abs(float(np.abs(loop).max()) - spektr_idle.LEVEL) < 1e-3
+    assert len(loop) == round(spektr_idle.BARS * 4 * 60 / spektr_idle.BPM * RATE)
+    assert float(np.abs(loop[:, 0] - loop[:, 1]).mean()) > 1e-3      # stereo, for the stereo modes
+
+    engine.set_listening(False)
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 2.6:
+        engine.render("Bars", 113, 34)
+        time.sleep(1 / 60)
+    heard = engine._ring.latest(RATE // 2)
+    assert float(np.abs(heard).max()) > 0.02
+
+    engine.set_listening(True)
+    time.sleep(0.4)
+    for _ in range(20):
+        engine.render("Bars", 113, 34)
+        time.sleep(1 / 60)
+    assert _peak(engine, RATE // 10) == 0.0   # silence fed, groove gone
+
+
+def test_the_home_groove_can_be_switched_off(engine):
+    engine.set_listening(False)
+    engine.set_home_music(False)
+    for _ in range(30):
+        engine.render("Bars", 113, 34)
+        time.sleep(1 / 60)
+    assert _peak(engine, RATE // 4) == 0.0
+
+
+def _peak(engine, n: int) -> float:
+    """The loudest sample in the analyser's last ``n``; 0 when nothing has been written."""
+    got = engine._ring.latest(min(n, engine._ring.written)) if engine._ring.written else None
+    return 0.0 if got is None or not got.size else float(np.abs(got).max())
