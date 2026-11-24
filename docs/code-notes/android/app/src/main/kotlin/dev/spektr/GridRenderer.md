@@ -175,3 +175,10 @@ one), 10 Star Trails ([TrailsGpu]: its own passes, no `GPU_FIELD_SHADERS` entry)
 
 `timed` wraps a pass in a GPU timer. A slot is free only at -1: Skyline's own-size marker is -2,
 and before 2026-11-24 `< 0` took that as free and restarted a query nobody had read.
+
+Seen on the tablet (2026-11-24, 60 fps each): Shooting Star 1.34 px a dot / 5 ms of GPU, Supernova
+1.19 / 4.7, Star Trails 1.0 / 3.6, Constellations 1.68 / 7.5. Constellations first cost 8.8 ms at
+2.9 px: `P(i)` picks a float out of a vec4 by a computed index, slow on Mali, 180 times a pixel.
+Its lines are now two whole vec4s each (`uQ[4 + 2k]`) and a pixel outside a line's box skips it.
+Stars in STAR_FS and NOVA_FS are one per design dot by a hash, a round dot with a soft halo: a hash
+per screen dot made them a pixel each, too small to see at 1.3 px a dot.

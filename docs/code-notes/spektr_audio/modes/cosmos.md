@@ -1138,7 +1138,7 @@ did not move (`tools/mode_speed.py`: 0.000% for all five).
   shell's gaps). `NOVA_FS` draws band, stars and gaps from a hash (id 8).
 - **Constellations**: `_chart_advance` / `_chart_heat`. Lines join real stars, so the stars are
   not a hash: `constellations_gpu_bytes` sends each star's light every frame and, once, which star
-  owns each design dot (16 bits). 213 floats: up to 36 lines of five. `CHART_FS` (id 9) draws each
+  owns each design dot (16 bits). 321 floats: up to 36 lines of eight (two whole vec4s for the shader). `CHART_FS` (id 9) draws each
   star as a round dot on its design dot and the lines as thin strokes.
 - **Star Trails**: `_trails_advance` / `_trails_heat`. The picture is a long exposure, so the GPU
   keeps one (`TrailsGpu`): the stars go once as bytes (radius, angle before any turn, magnitude,

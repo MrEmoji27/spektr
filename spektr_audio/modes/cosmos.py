@@ -632,8 +632,9 @@ def _chart_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
     return field
 
 
-#: Floats in a ``constellations_gpu`` frame: the head, _EDGE_CAP lines of five, the colour table.
-CHART_GPU_FLOATS = 16 + 5 * _EDGE_CAP + 17
+#: Floats in a ``constellations_gpu`` frame: the head, _EDGE_CAP lines of eight (two whole vec4s
+#: for the shader: reading one float of a vec4 by a computed index is slow on Mali), the colours.
+CHART_GPU_FLOATS = 16 + 8 * _EDGE_CAP + 17
 
 
 def constellations_gpu(ctx: Ctx) -> np.ndarray | None:
@@ -643,7 +644,7 @@ def constellations_gpu(ctx: Ctx) -> np.ndarray | None:
     light every frame. ``None`` when small.
 
     Head: design width and height, how many stars, how many lines, 0s. A line: its two ends
-    (column, row) and its weight. Then the colour for each sixteenth of light."""
+    (column, row), its weight, three 0s. Then the colour for each sixteenth of light."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return None
@@ -653,8 +654,8 @@ def constellations_gpu(ctx: Ctx) -> np.ndarray | None:
     lines = now["lines"][-_EDGE_CAP:]
     out[:4] = (dc, dr, st["sy"].size, len(lines))
     for k, line in enumerate(lines):
-        out[16 + 5 * k:21 + 5 * k] = line
-    out[16 + 5 * _EDGE_CAP:] = contrast_ramp(ctx.palette, np.arange(17) / 16.0)
+        out[16 + 8 * k:21 + 8 * k] = line
+    out[16 + 8 * _EDGE_CAP:] = contrast_ramp(ctx.palette, np.arange(17) / 16.0)
     return out.astype(np.float32)
 
 

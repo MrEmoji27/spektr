@@ -974,20 +974,27 @@ void main() {
     if (!scene) ridge = 1e9;
     bool land = Y >= ridge;
 
-    // The stars, a hash; each flashes now and then and settles over a few tenths of a second.
     float field = 0.0;
-    if (Y < ridge - 1.0 && h01(pu, 1u) < 1.0 / 260.0) {
-        float mag = pow(0.1 + 0.9 * h01(pu, 2u), 2.2);
-        float gain = 1.0, fall = 1.0;
-        uint tick = uint(max(0.0, floor(t * 10.0)));
-        for (uint k = 0u; k < 6u; k++) {
-            if (tick >= k && h01(pu, (tick - k) * 7u + 101u) < 0.055 + 0.06 * drive) {
-                gain = 1.0 + (0.04 + 0.24 * h01(pu, (tick - k) * 7u + 102u)) * fall;
-                break;
+    // The stars, one in about 260 design dots: a round dot with a soft halo, so a star is as big
+    // as the terminal's at any detail; each flashes now and then and settles over a few tenths.
+    {
+        uvec2 cell = uvec2(ivec2(col, row) + 8192);
+        if (h01(cell, 1u) < 1.0 / 260.0 && Y < ridge - 1.0) {
+            vec2 at = vec2(col, row) + (vec2(h01(cell, 3u), h01(cell, 4u)) - 0.5) * 0.3;
+            float d = length(vec2(X, Y) - at);
+            float mag = pow(0.1 + 0.9 * h01(cell, 2u), 2.2);
+            float gain = 1.0, fall = 1.0;
+            uint tick = uint(max(0.0, floor(t * 10.0)));
+            for (uint k = 0u; k < 6u; k++) {
+                if (tick >= k && h01(cell, (tick - k) * 7u + 101u) < 0.055 + 0.06 * drive) {
+                    gain = 1.0 + (0.04 + 0.24 * h01(cell, (tick - k) * 7u + 102u)) * fall;
+                    break;
+                }
+                fall *= 0.52;
             }
-            fall *= 0.52;
+            float shape = d <= 0.45 ? 1.0 : 0.35 * smoothstep(1.1, 0.45, d);
+            field = max(field, clamp(mag * gain * lift, 0.0, 1.0) * shape);
         }
-        field = clamp(mag * gain * lift, 0.0, 1.0);
     }
 
     // The meteors: a trail is a line behind the head, dimmer the longer ago the head was there.
@@ -1126,6 +1133,7 @@ void main() {
     uvec2 pu = uvec2(p);
     float X = (p.x + 0.5) / uOut.x * dc - 0.5;
     float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float row = floor(Y + 0.5), col = floor(X + 0.5);
 
     // The galaxy: a faint grainy band across the middle.
     float dperp = abs((X - dc * 0.5) * sin(ang) - (Y - dr * 0.5) * cos(ang));
@@ -1133,19 +1141,26 @@ void main() {
     band = h01(pu, 556u) < 0.18 ? band * (0.35 + 0.65 * h01(pu, 555u)) * 0.11 : 0.0;
     float field = band > 0.04 ? band : 0.0;
 
-    // The stars, a hash; each flashes now and then and settles over a few tenths of a second.
-    if (h01(pu, 1u) < 1.0 / 300.0) {
-        float mag = pow(0.15 + 0.85 * h01(pu, 2u), 2.2);
-        float gain = 1.0, fall = 1.0;
-        uint tick = uint(max(0.0, floor(t * 10.0)));
-        for (uint k = 0u; k < 6u; k++) {
-            if (tick >= k && h01(pu, (tick - k) * 7u + 101u) < 0.055 + 0.06 * drive) {
-                gain = 1.0 + (0.04 + 0.24 * h01(pu, (tick - k) * 7u + 102u)) * fall;
-                break;
+    // The stars, one in about 300 design dots: a round dot with a soft halo, so a star is as big
+    // as the terminal's at any detail; each flashes now and then and settles over a few tenths.
+    {
+        uvec2 cell = uvec2(ivec2(col, row) + 8192);
+        if (h01(cell, 1u) < 1.0 / 300.0) {
+            vec2 at = vec2(col, row) + (vec2(h01(cell, 3u), h01(cell, 4u)) - 0.5) * 0.3;
+            float d = length(vec2(X, Y) - at);
+            float mag = pow(0.15 + 0.85 * h01(cell, 2u), 2.2);
+            float gain = 1.0, fall = 1.0;
+            uint tick = uint(max(0.0, floor(t * 10.0)));
+            for (uint k = 0u; k < 6u; k++) {
+                if (tick >= k && h01(cell, (tick - k) * 7u + 101u) < 0.055 + 0.06 * drive) {
+                    gain = 1.0 + (0.04 + 0.24 * h01(cell, (tick - k) * 7u + 102u)) * fall;
+                    break;
+                }
+                fall *= 0.52;
             }
-            fall *= 0.52;
+            float shape = d <= 0.45 ? 1.0 : 0.35 * smoothstep(1.1, 0.45, d);
+            field = max(field, clamp(mag * gain * lift, 0.0, 1.0) * shape);
         }
-        field = clamp(mag * gain * lift, 0.0, 1.0);
     }
 
     // The event.
@@ -1176,7 +1191,7 @@ void main() {
 }"""
 
         /** Floats in a Constellations frame (spektr_audio.modes.cosmos.CHART_GPU_FLOATS); its id. */
-        const val CHART_FLOATS = 213
+        const val CHART_FLOATS = 321
         const val CHART_ID = 9
 
         /** Star Trails: not a shader of its own but [TrailsGpu]'s passes. */
@@ -1189,7 +1204,7 @@ void main() {
         private const val CHART_FS = """#version 300 es
 precision highp float;
 precision highp int;
-uniform vec4 uQ[54];
+uniform vec4 uQ[81];
 uniform vec2 uOut;
 uniform sampler2D uIds;
 uniform sampler2D uWin;
@@ -1214,8 +1229,11 @@ void main() {
     }
     for (int k = 0; k < 36; k++) {
         if (k >= lines) break;
-        int b = 16 + 5 * k;
-        float x0 = P(b), y0 = P(b + 1), x1 = P(b + 2), y1 = P(b + 3), w = P(b + 4);
+        // A line is two whole vec4s: its ends, then its weight.
+        vec4 e = uQ[4 + 2 * k];
+        float x0 = e.x, y0 = e.y, x1 = e.z, y1 = e.w;
+        if (X < min(x0, x1) - 1.0 || X > max(x0, x1) + 1.0 || Y < min(y0, y1) - 1.0 || Y > max(y0, y1) + 1.0) continue;
+        float w = uQ[5 + 2 * k].x;
         vec2 d = vec2(x1 - x0, y1 - y0);
         float len = length(d);
         if (len > 0.0) {
@@ -1229,7 +1247,7 @@ void main() {
         if ((row == y0 && col == x0) || (row == y1 && col == x1)) field = max(field, min(1.0, w + 0.2));
     }
     int q = int(floor(clamp(field, 0.0, 1.0) * 16.0 + 0.5));
-    o = vec4(field > 0.04 ? P(196 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+    o = vec4(field > 0.04 ? P(304 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
         /** Every GPU field scene's shader and float count, by the id its frames carry

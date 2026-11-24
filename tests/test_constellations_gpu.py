@@ -42,7 +42,7 @@ def _shader_heat(P, shine, ids):
     Y, X = np.mgrid[0:dr, 0:dc].astype(np.float64)
     field = np.where(ids > 0, shine[np.maximum(ids - 1, 0)], 0.0)
     for k in range(lines):
-        x0, y0, x1, y1, w = P[16 + 5 * k:21 + 5 * k]
+        x0, y0, x1, y1, w = P[16 + 8 * k:21 + 8 * k]
         d = np.array([x1 - x0, y1 - y0])
         length = float(np.hypot(*d))
         if length > 0:
@@ -85,5 +85,5 @@ def test_the_shaders_maths_give_the_terminals_light():
 
 def test_the_kotlin_side_agrees_on_the_size_and_slots():
     src = SRC.read_text(encoding="utf-8")
-    assert re.search(r"CHART_FLOATS = 213\b", src) and "uniform vec4 uQ[54];" in src
-    assert "P(196 + q)" in src and "k < 36" in src and CO.CHART_GPU_FLOATS == 213
+    assert re.search(r"CHART_FLOATS = 321\b", src) and "uniform vec4 uQ[81];" in src
+    assert "P(304 + q)" in src and "uQ[4 + 2 * k]" in src and CO.CHART_GPU_FLOATS == 321
