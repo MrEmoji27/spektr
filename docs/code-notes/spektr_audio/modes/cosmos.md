@@ -1125,3 +1125,27 @@ The terminal inks trails by sampling between points, so its lines are a little j
 asks that a dot lit on one side has a lit dot at or next to it on the other (0.35% stray; a 1.5x
 fade or a 2-dot shift gives five to thirty times that). Tablet: 60 fps, render 2.3 ms, engine
 1.0 ms a frame.
+
+## The rest of the family on the GPU (2026-11-24)
+
+Every mode here is now split: music in `_x_advance`, picture in `_x_heat`. The terminal pictures
+did not move (`tools/mode_speed.py`: 0.000% for all five).
+
+- **Shooting Star**: `shooting_star_gpu`, the same 513 floats as Static Shooting Star with head
+  slot 8 at 0; `STAR_FS` then skips the ridge, its glow and its rim (id 7, same shader).
+- **Supernova**: `_nova_advance` / `_nova_heat`; `supernova_gpu`, 33 floats (sizes, time, lift,
+  drive, the galaxy band's angle and width, the event: on, age, strength, centre, the seed of its
+  shell's gaps). `NOVA_FS` draws band, stars and gaps from a hash (id 8).
+- **Constellations**: `_chart_advance` / `_chart_heat`. Lines join real stars, so the stars are
+  not a hash: `constellations_gpu_bytes` sends each star's light every frame and, once, which star
+  owns each design dot (16 bits). 213 floats: up to 36 lines of five. `CHART_FS` (id 9) draws each
+  star as a round dot on its design dot and the lines as thin strokes.
+- **Star Trails**: `_trails_advance` / `_trails_heat`. The picture is a long exposure, so the GPU
+  keeps one (`TrailsGpu`): the stars go once as bytes (radius, angle before any turn, magnitude,
+  band), then 49 floats a frame (how far the sky has turned in all and this frame, blur, fade,
+  lift, flare, the 12 bands, the colours). `st["turned"]` is new: the total turn, so a star's
+  place is its first angle less that. Id 10.
+
+Tests: `tests/test_shooting_star_gpu` lives in `test_static_shooting_star_gpu.py`;
+`test_supernova_gpu.py`, `test_constellations_gpu.py` (fed the real bytes) and
+`test_star_trails_gpu.py` (the vertex maths against Python's star places and light).

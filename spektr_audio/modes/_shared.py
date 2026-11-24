@@ -202,7 +202,6 @@ POST_MIX = {
     "scenes": (0.20, 0.03, 0.5),
     "cosmos": (0.15, 0.30, 0.0),
     "lofi": (0.20, 0.05, 0.4),
-    "terrain": (0.20, 0.03, 0.5),
     "wild": (0.30, 0.05, 0.5),
     "jp": (0.25, 0.0, 1.0),      # beat-first: the kick only, nothing between the beats
 }

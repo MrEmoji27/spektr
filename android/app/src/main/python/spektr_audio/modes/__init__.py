@@ -267,6 +267,7 @@ def mode(name: str, group: str = "spectrum", blurb: str = "",
 
 
 _RENAMED = {
+    "Swell": "Breakers",               # removed 2026-11-24: the other night sea
     "Scope Fine": "Scope (o)",
     "ECG Fine": "ECG (o)",
     "Radial Fine": "Radial (o)",

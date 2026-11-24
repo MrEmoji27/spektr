@@ -114,10 +114,14 @@ GPU_DOT_NAMES = {"Crosscurrent"}
 GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, "breakers", "breakers_gpu"),
                    "Lighthouse": (3, "lighthouse", "lighthouse_gpu"), "Skyline": (4, "skyline", "skyline_gpu"),
                    "Static Shooting Star": (5, "cosmos", "static_shooting_star_gpu"),
-                   "Vinyl": (6, "lofi", "vinyl_gpu")}
+                   "Vinyl": (6, "lofi", "vinyl_gpu"), "Shooting Star": (7, "cosmos", "shooting_star_gpu"),
+                   "Supernova": (8, "cosmos", "supernova_gpu"),
+                   "Constellations": (9, "cosmos", "constellations_gpu"),
+                   "Star Trails": (10, "cosmos", "star_trails_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
-GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes"}
+GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Constellations": "constellations_gpu_bytes",
+                   "Star Trails": "star_trails_gpu_bytes"}
 _gpu_dots_fn_cache = None
 
 
@@ -1202,7 +1206,7 @@ class Engine:
         self._overlay = ctx.overlay
         self._stage = ctx.stage
 
-        if self._gpu_dots and name in GPU_FIELD_NAMES and not _animated(self._theme):
+        if self._gpu_dots and name in GPU_FIELD_NAMES and name not in self._gpu_off and not _animated(self._theme):
             import importlib
 
             shader_id, module, fn = GPU_FIELD_NAMES[name]
@@ -1313,6 +1317,13 @@ class Engine:
 
     #: The scene whose textures the GPU holds, as (mode, width, height) in dots.
     _gpu_town = None
+
+    #: GPU scenes this GPU cannot draw (Star Trails without a float picture): drawn here instead.
+    _gpu_off: frozenset = frozenset()
+
+    def set_gpu_off(self, names) -> None:
+        """The GPU scenes this device's GPU cannot draw; the engine draws them itself."""
+        self._gpu_off = frozenset(str(n) for n in names)
 
     def resend_gpu_static(self) -> None:
         """The GPU's surface is new and holds no textures: send a scene's town with its next frame."""

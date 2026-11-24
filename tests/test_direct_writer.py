@@ -111,7 +111,7 @@ def _slack(palette, ramp) -> int:
     return step * int(palette.rle_budget.max())
 
 
-@pytest.mark.parametrize("mode", ["Bars", "Swell", "Chladni", "Scope"])
+@pytest.mark.parametrize("mode", ["Bars", "Plasma", "Chladni", "Scope"])
 def test_the_writer_draws_the_cells_the_strips_do(mode):
     """Same glyphs and colours, to the tolerances the strips themselves keep.
 

@@ -14,7 +14,7 @@ sixel, no stray keys reached the app.
 
 Which modes use it (`ctx.cell_aspect`, `ctx.dot_aspect` = cell aspect / 2): the ones whose shape
 must be round, not fill the screen: Gonio and Gonio Beat (vertical offsets / dot aspect, radius fit
-both ways), Needle (cells to heights), Swell (the field's width in heights). The polar modes
+both ways), Needle (cells to heights), Swell (removed in 0.7.0; the field's width in heights). The polar modes
 (`polar_grid`) and the hearts stretch to the window on purpose and do not. At 2:1 cells every one is
 bit for bit as before (the goldens). On Windows Terminal with Cascadia Mono the cells are exactly
 2:1, so this matters on other fonts and terminals, not that one.

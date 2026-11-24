@@ -48,7 +48,6 @@ ENTRANCES = {
     "spectrum": "rise",
     "jp": "rise",
     "stereo": "rise",
-    "terrain": "rise",
     "lofi": "fall",
     "scope": "draw",
     "lyric": "draw",

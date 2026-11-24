@@ -138,8 +138,8 @@ def test_settings_made_in_code_never_write_over_a_real_file(tmp_path):
 
 
 def test_settings_made_in_code_may_start_a_fresh_file(tmp_path):
-    config.save(config.Settings(mode="Swell"), tmp_path)
-    assert json.loads(_file(tmp_path).read_text(encoding="utf-8"))["mode"] == "Swell"
+    config.save(config.Settings(mode="Lanterns"), tmp_path)
+    assert json.loads(_file(tmp_path).read_text(encoding="utf-8"))["mode"] == "Lanterns"
 
 
 def test_an_app_started_with_settings_made_in_code_leaves_the_file_alone(tmp_path):
@@ -152,7 +152,7 @@ def test_an_app_started_with_settings_made_in_code_leaves_the_file_alone(tmp_pat
         app = Spektr(settings=config.Settings(mode="Bars", fps=60), config_dir=tmp_path)
         app.notify = lambda *a, **k: None
         async with app.run_test(size=(100, 30)) as pilot:
-            app.viz.set_mode("Swell")
+            app.viz.set_mode("Lanterns")
             app._save_settings()
             await pilot.pause(0.3)
 

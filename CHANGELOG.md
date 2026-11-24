@@ -52,18 +52,27 @@ which a terminal cannot show; now the terminal types it out, letter group by let
 17 scripts and counts the same way now: right on 35 of 39, a cell out on the rest. Hindi lines
 were up to five cells off centre.
 
-**Android: Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star and Vinyl at the screen's own detail.** The tablet drew Lanterns with a third of the
+**Android: Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl and the whole cosmos family at the screen's own detail.** The tablet drew Lanterns with a third of the
 terminal's dots and spent 4 to 7 ms of Python a frame on it. Now the engine only follows the music
 (0.4 ms) and the tablet's GPU draws the lake from the same formulas at two screen pixels a dot:
 crisp ridges, a round moon, small soft lanterns and their trembling reflections, at 60 fps.
 Breakers and Lighthouse too: the rollers, the moon's path, the tower, the beam and the ships at
 the screen's detail. Skyline's town is built once at five times the grid and kept on the GPU; only
 the windows' light and the moving parts cross each frame. Static Shooting Star's trails are
-thin straight lines now, worked out on the GPU from twelve numbers a meteor. The other lo-fi scenes follow the same way.
+thin straight lines now, worked out on the GPU from twelve numbers a meteor; Shooting Star shares
+that. Supernova's flash and shell, Constellations' stars and lines, and Star Trails' long exposure
+(kept by the GPU itself, faded and added to every frame) are drawn at the screen's detail too. The other lo-fi scenes follow the same way.
 
 **Android: GPU scenes fit the screen they are on.** The dot size starts from the screen's pixel
 count and then follows what the scene costs the GPU, timed every frame: finer on a fast GPU, coarser
-on a slow one or at a high frame rate. On a phone held upright the towers, moons, hills and
+on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
+(one pixel a dot), "balanced" and "light" fix it.
+
+**Android: landscape only.** The app turns with the device between the two landscape ways, never
+upright: the scenes are laid out for a wide screen.
+
+**Swell is gone**, from the terminal and the app, and the terrain family with it. A saved Swell
+opens Breakers, the other night sea. On a phone held upright the towers, moons, hills and
 buildings keep their landscape proportions and the scene gains sky, where before they stretched
 out of the picture (the terminal in a tall, narrow pane too). Vinyl's record stays round on a tall screen instead of standing on its edge.
 

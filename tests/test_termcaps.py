@@ -38,7 +38,7 @@ def test_no_terminal_no_question(monkeypatch):
     assert T.probe() == T.UNKNOWN
 
 
-@pytest.mark.parametrize("name", ["Gonio", "Gonio Beat", "Needle", "Swell"])
+@pytest.mark.parametrize("name", ["Gonio", "Gonio Beat", "Needle", "Vinyl"])
 @pytest.mark.parametrize("aspect", [1.6, 2.0, 2.5])
 def test_round_modes_draw_on_any_cell_shape(name, aspect):
     a = np.sin(np.linspace(0, 40, 512)) * 0.6

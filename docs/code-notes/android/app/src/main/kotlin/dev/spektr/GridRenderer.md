@@ -160,7 +160,18 @@ average and every 30 answers makes dots 12% bigger over 40% of a frame at the ch
 (`GPU_SHARE`, 2.5 to 7 ms), 6% smaller under half of it. Sizes are kept per scene until the surface
 changes size. Measured on the tablet at 60 fps: native pixels cost 8 to 10 ms and still held 60;
 2 px cost 3 to 5.6. Steered: Lanterns 1.5 px, Breakers and Lighthouse ~2, Skyline's own size.
-`EngineManager.debugDotPx` (`--ef dotpx`) forces a size. No timer extension: the start size stays.
+`EngineManager.fixedDotPx` forces a size: the debug `--ef dotpx`, else the scene detail setting
+(sharp 1, balanced 1.6, light 2.5; auto steers). No timer extension: the start size stays.
 
 Skyline's design multiplier comes from the screen (`EngineManager.ownScale`): about as many pixels a
 texel as the start size, inside the cell budget.
+
+## The cosmos family (2026-11-24)
+
+Ids 7 Shooting Star (`STAR_FS` again, no ridge), 8 Supernova (`NOVA_FS`), 9 Constellations
+(`CHART_FS`; `uploadStars` puts its star ids and lights in the textures Skyline uses, at the design
+size; the bridge's town key holds the mode's name, so switching between the two sends the right
+one), 10 Star Trails ([TrailsGpu]: its own passes, no `GPU_FIELD_SHADERS` entry).
+
+`timed` wraps a pass in a GPU timer. A slot is free only at -1: Skyline's own-size marker is -2,
+and before 2026-11-24 `< 0` took that as free and restarted a query nobody had read.

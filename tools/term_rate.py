@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 PIXEL_MODES = ("Gonio", "Tunnel", "Rain", "Scatter", "Dither Storm", "Dither Storm Extreme")
-TEXT_MODES = ("Bars", "Spectro", "Plasma", "Swell")
+TEXT_MODES = ("Bars", "Spectro", "Plasma", "Chladni")
 REPEATS = 12
 _CPR = re.compile(r"\x1b\[\d+;\d+R")
 

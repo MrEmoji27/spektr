@@ -234,7 +234,7 @@ def _cells(out) -> np.ndarray:
     All of them, not just the glyphs. A bar mode animates by changing which
     character sits in a cell, but a field mode fills the whole screen with one
     block and animates entirely in the colour index -- so a measure that reads
-    ``codes`` alone calls Plasma, Swell and the Chladni modes perfectly still
+    ``codes`` alone calls Plasma and the Chladni modes perfectly still
     while they are visibly moving.
     """
     return np.concatenate([

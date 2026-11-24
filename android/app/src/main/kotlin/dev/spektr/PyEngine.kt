@@ -118,6 +118,11 @@ class PyEngine private constructor(
         engine.callAttr("resend_gpu_static")
     }
 
+    /** GPU scenes this GPU cannot draw; the engine draws them itself. */
+    fun setGpuOff(names: List<String>) {
+        engine.callAttr("set_gpu_off", names.toTypedArray())
+    }
+
     fun setGpuDots(on: Boolean) {
         engine.callAttr("set_gpu_dots", on)
     }

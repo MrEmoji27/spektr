@@ -33,14 +33,14 @@ def test_importing_the_registry_loads_no_mode_implementation():
 def test_get_loads_only_the_requested_modes_catalogue_module():
     got = _probe(
         "import json, sys; import spektr_audio.modes as modes; "
-        "mode = modes.get('Swell'); "
+        "mode = modes.get('Maelstrom'); "
         "loaded = sorted(m for m in sys.modules if m.startswith('spektr_audio.modes.')); "
         "print(json.dumps({'name': mode.name, 'module': mode.fn.__module__, "
         "'loaded': loaded}))"
     )
-    assert got["name"] == "Swell"
-    assert got["module"] == "spektr_audio.modes.terrain"
-    assert got["loaded"] == ["spektr_audio.modes._shared", "spektr_audio.modes.terrain"]
+    assert got["name"] == "Maelstrom"
+    assert got["module"] == "spektr_audio.modes.maelstrom"
+    assert got["loaded"] == ["spektr_audio.modes._shared", "spektr_audio.modes.maelstrom"]
 
 
 def test_catalogue_metadata_keeps_the_existing_mode_arrangement():

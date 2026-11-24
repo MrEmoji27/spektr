@@ -89,7 +89,6 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Lighthouse', 'lofi', "a lighthouse over a night sea: its beam turns once a bar and flashes on the beat, every melody note puts a ship's light on the horizon, the downbeat throws spray off the rocks", False, 'lighthouse'),
     ('Static Shooting Star', 'lofi', 'a night sky over a ridge: every melody note sends a meteor across, the chord glows behind the hills', False, 'cosmos'),
     ('Breakers', 'lofi', "a beach at night: rollers come in from the horizon and break on the downbeat, every melody note is a glint on the water, the chord lights the moon's path", False, 'breakers'),
-    ('Swell', 'terrain', 'an open sea in half-tones — built for the Android terrain view', False, 'terrain'),
     ('Shooting Star', 'cosmos', 'a night sky: slow meteors with long trails, a cluster of them on the big hits', False, 'cosmos'),
     ('Constellations', 'cosmos', 'beats draw lines between fixed stars, then the figures fade', False, 'cosmos'),
     ('Star Trails', 'cosmos', 'a long exposure: the sky turns, and the arcs it leaves are the show', False, 'cosmos'),

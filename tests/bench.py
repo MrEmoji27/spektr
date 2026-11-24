@@ -103,7 +103,7 @@ REPORT_ONLY_FLAG = "--report-ratchet"
 #: The three below were recorded together, after 0.4.5, and for two different
 #: reasons.
 #:
-#: ``Swell`` is the real one. It is among the heaviest modes in the app — 3.6x the
+#: ``Swell`` (removed in 0.7.0) was the real one. It is among the heaviest modes in the app — 3.6x the
 #: median against a 3.5x ceiling for a mode with no recorded cost — and it
 #: read 21.4, 21.6 and 25.2 ms across three GitHub Windows runs against a dev
 #: box's 13.9. Two output-identical optimisations went in first rather than

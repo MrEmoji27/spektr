@@ -41,6 +41,9 @@ def _shader_heat(P, grain):
     u = X / max(1.0, dc - 1.0)
     ridge = np.minimum(dr * (0.86 - 0.05 * np.sin(u * 5.3 + 0.8) - 0.03 * np.sin(u * 13.0 + 2.1)
                              - 0.012 * np.sin(u * 37.0)), dr - 2.0)
+    scene = P[8] > 0.5
+    if not scene:
+        ridge = np.full_like(X, 1e9)
     land = Y >= ridge
     field = np.zeros_like(X)
     trail = np.zeros_like(X)
@@ -79,22 +82,24 @@ def _shader_heat(P, grain):
             field = np.where(diag, np.maximum(field, 0.7 * tv), field)
     trail = np.where((trail < 0.55) & (trail < 0.04 + (0.55 - 0.04) * grain), 0.0, trail)
     field = np.maximum(field, trail)
-    if warm > 0.02:
+    if scene and warm > 0.02:
         v = np.exp(-np.maximum(ridge - Y, 0.0) / (dr * 0.09)) * 0.75 * warm
         glow = (row >= top) & ~land & (grain < v)
         field = np.where(glow, np.maximum(field, 0.1 + 0.5 * v), field)
     field = np.where(land, 0.0, field)
-    field = np.where(np.abs(Y - ridge) < 0.5, 0.2 + 0.35 * warm, field)
+    if scene:
+        field = np.where(np.abs(Y - ridge) < 0.5, 0.2 + 0.35 * warm, field)
     return field
 
 
-def _frames(n=1800, every=37):
+def _frames(n=1800, every=37, key="static_shooting_star"):
     st = {}
+    gpu = CO.static_shooting_star_gpu if key == "static_shooting_star" else CO.shooting_star_gpu
     for k in range(n):
         ctx = _ctx(st, k)
-        P = CO.static_shooting_star_gpu(ctx)
+        P = gpu(ctx)
         if k % every == every - 1:
-            sky = ctx.scratch("static_shooting_star", lambda: None)
+            sky = ctx.scratch(key, lambda: None)
             heat = CO._shoot_heat(ctx, sky, dict(sky["gpu_now"], lift=0.0))
             yield P, sky["grain"], heat
 
@@ -109,22 +114,32 @@ def _grow(a):
     return b
 
 
-def test_the_shaders_maths_give_the_terminals_light():
+def test_the_shaders_maths_give_the_terminals_light(key="static_shooting_star"):
     """The terminal inks a trail by sampling between its points, so its lines are a little jagged
-    where the shader's are straight: a dot lit on one side must have a lit dot at or next to it on
-    the other. Fading 1.5x slower, or moving the meteors two dots, breaks this five to thirty fold."""
-    trails = rare = stray = lit = 0
-    for P, grain, heat in _frames():
+    where the shader's are straight: a solid dot on one side must have a solid dot at or next to it
+    on the other. A trail's dithered tail lights grain dots by its value, so there a hair of
+    difference moves single dots: the tails must light about as many dots on both sides. Fading
+    1.5x slower, brighter by 1.3, or moving the meteors two dots, breaks these several fold."""
+    trails = rare = stray = solid = 0
+    tail_t = tail_h = 0
+    for P, grain, heat in _frames(key=key):
         twin = _shader_heat(P, grain)
         flags = P[16 + 10:16 + 12 * int(P[6]):12].astype(int)
         trails += int(P[6])
         rare += int(((flags & 8) != 0).sum())
+        s_t, s_h = twin >= 0.55, heat >= 0.55
+        # Slack: a value right on the solid line may sit above it on one side, below on the other.
+        stray += int((s_t & ~_grow(heat >= 0.45)).sum() + (s_h & ~_grow(twin >= 0.45)).sum())
+        solid += int(s_h.sum())
+        tail_t += int(((twin > 0.04) & ~s_t).sum())
+        tail_h += int(((heat > 0.04) & ~s_h).sum())
         lit_t, lit_h = twin > 0.04, heat > 0.04
-        stray += int((lit_t & ~_grow(lit_h)).sum() + (lit_h & ~_grow(lit_t)).sum())
-        lit += int(lit_h.sum())
         both = lit_t & lit_h
-        assert (np.abs(twin - heat)[both] > 0.08).mean() < 0.02
-    assert stray < 0.01 * lit, f"{stray} of {lit} dots lit on one side only"
+        # A head on a half dot rounds one way here and the other there: a dot or two per frame.
+        off = int((np.abs(twin - heat)[both] > 0.08).sum())
+        assert off <= max(3, 0.02 * both.sum())
+    assert stray < 0.02 * solid, f"{stray} of {solid} solid dots on one side only"
+    assert 0.85 < tail_t / max(tail_h, 1) < 1.15, (tail_t, tail_h)
     assert trails >= 20 and rare >= 1
 
 
@@ -163,3 +178,10 @@ def test_a_tall_screen_too(monkeypatch):
     here = sys.modules[__name__]
     monkeypatch.setattr(here, "_ctx", functools.partial(here._ctx, w=60, h=100))
     test_the_shaders_maths_give_the_terminals_light()
+
+
+def test_shooting_star_is_the_same_shader_with_no_ridge():
+    """Shooting Star (cosmos): the same meteors, the whole sky, no ridge and no glow."""
+    test_the_shaders_maths_give_the_terminals_light("shooting_star")
+    P = CO.shooting_star_gpu(_ctx({}, 0))
+    assert P[8] == 0.0 and CO.static_shooting_star_gpu(_ctx({}, 0))[8] == 1.0

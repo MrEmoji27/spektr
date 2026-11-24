@@ -293,14 +293,24 @@ GPU_FLOATS = GPU_HEAD + GPU_METEOR * _SHOOT_MAX + 17
 
 
 def static_shooting_star_gpu(ctx: Ctx) -> np.ndarray | None:
-    """Static Shooting Star for a GPU (the Android app): the music advanced exactly as for the dot
+    """Static Shooting Star for a GPU: see ``_shoot_gpu``."""
+    return _shoot_gpu(ctx, "static_shooting_star", True)
+
+
+def shooting_star_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Shooting Star for a GPU: the same shader with no ridge and no glow (see ``_shoot_gpu``)."""
+    return _shoot_gpu(ctx, "shooting_star", False)
+
+
+def _shoot_gpu(ctx: Ctx, key: str, scene: bool) -> np.ndarray | None:
+    """A meteor sky for a GPU (the Android app): the music advanced exactly as for the dot
     picture, then the sky's moving parts as ``GPU_FLOATS`` float32. The shader draws the ridge, the
     glow and the stars from formulas and a hash, and each trail as a line: a meteor flies straight
     at one speed, so a point ``s`` dots behind its head was passed ``s / speed`` seconds before it.
     ``None`` when small.
 
     Head: design width and height in dots, time, the stars' lift, the ground's warmth, the glow's
-    top row, how many meteors, the drive, then 0s. A meteor: head row and column, the unit
+    top row, how many meteors, the drive, 1 for the scene (a ridge, its glow) or 0, then 0s. A meteor: head row and column, the unit
     direction of travel (down, across), speed in dots a second, seconds since the head was
     there, the trail's length, its brightness (the rare one's 1.35 in it), its fade, the head's
     weight on the trail (head ** 0.3), flags (1 a lead, 2 the rare one, 4 flying, 8 twinkling),
@@ -308,12 +318,12 @@ def static_shooting_star_gpu(ctx: Ctx) -> np.ndarray | None:
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return None
-    st = ctx.scratch("static_shooting_star", lambda: _sky(dr, dc, True))
+    st = ctx.scratch(key, lambda: _sky(dr, dc, scene))
     now = st["gpu_now"] = _shoot_advance(ctx, st)
     t = now["t"]
     out = np.zeros(GPU_FLOATS, dtype=np.float64)
     drawn = now["drawn"][-_SHOOT_MAX:]
-    out[:9] = (dc, dr, t, now["lift"], now["warm"], st["glow_top"], len(drawn), float(ctx.drive), 0.0)
+    out[:9] = (dc, dr, t, now["lift"], now["warm"], st["glow_top"], len(drawn), float(ctx.drive), 1.0 if scene else 0.0)
     for k, d in enumerate(drawn):
         m, tr = d["m"], d["tr"]
         sp = math.hypot(m["vx"], m["vy"]) or 1.0
@@ -527,13 +537,23 @@ def constellations(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
-
     st = ctx.scratch("constellations", lambda: _chart(dr, dc))
-    field = np.zeros((dr, dc), dtype=np.float32)
+    field = _chart_heat(ctx, st, _chart_advance(ctx, st))
+    dots = field > 0.04
+    codes = pack_braille(dots)
+    cidx = _sky_colour(ctx, field)
+    return codes, cidx
 
+
+def _chart_advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the chart: the stars' twinkle and the sky's lift, the lines the
+    beats and the level draw, the old ones dropped. Returns the stars' light and every line still
+    up as (x0, y0, x1, y1, weight). The picture is not touched: the terminal's drawing
+    (``_chart_heat``) and the tablet's GPU (``constellations_gpu``) both start from this."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
     tw = _star_twinkle(st, ctx)
     lift = _sky_lift(ctx)
-    field[st["sy"], st["sx"]] = np.clip(st["mag"] * tw * lift, 0.0, 1.0)
+    shine = np.clip(st["mag"] * tw * lift, 0.0, 1.0)
 
     rate = (_CHART_BASE + _CHART_ENERGY * ctx.energy) * ctx.dt
     st["acc"] += rate
@@ -579,6 +599,7 @@ def constellations(ctx: Ctx):
             st["fig_edges"] = 0
             st["fresh"] = True
 
+    lines = []
     if st["edges"]:
         st["edges"] = [e for e in st["edges"] if ctx.t - e[4] < _EDGE_TAU]
         del st["edges"][:-_EDGE_CAP]
@@ -587,23 +608,70 @@ def constellations(ctx: Ctx):
             w = s * (1.0 - age / _EDGE_TAU) ** 1.3 * 0.85
             if ramp and age < _CHART_RAMP:
                 w *= age / _CHART_RAMP
-            steps = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
-            ts = np.linspace(0.0, 1.0, steps)
-            px = np.rint(x0 + (x1 - x0) * ts).astype(np.int32)
-            py = np.rint(y0 + (y1 - y0) * ts).astype(np.int32)
-            ok = (py >= 0) & (py < dr) & (px >= 0) & (px < dc)
-            if ok.any():
-                sel = (py[ok], px[ok])
-                field[sel] = np.maximum(field[sel], w)
-            for vy, vx in ((y0, x0), (y1, x1)):
-                if 0 <= vy < dr and 0 <= vx < dc:
-                    field[int(vy), int(vx)] = max(
-                        field[int(vy), int(vx)], min(1.0, w + 0.20))
+            lines.append((x0, y0, x1, y1, w))
+    return {"shine": shine, "lines": lines}
 
-    dots = field > 0.04
-    codes = pack_braille(dots)
-    cidx = _sky_colour(ctx, field)
-    return codes, cidx
+
+def _chart_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: the stars, then each line and its two stars a little brighter."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    field = np.zeros((dr, dc), dtype=np.float32)
+    field[st["sy"], st["sx"]] = now["shine"]
+    for x0, y0, x1, y1, w in now["lines"]:
+        steps = int(max(abs(x1 - x0), abs(y1 - y0))) + 1
+        ts = np.linspace(0.0, 1.0, steps)
+        px = np.rint(x0 + (x1 - x0) * ts).astype(np.int32)
+        py = np.rint(y0 + (y1 - y0) * ts).astype(np.int32)
+        ok = (py >= 0) & (py < dr) & (px >= 0) & (px < dc)
+        if ok.any():
+            sel = (py[ok], px[ok])
+            field[sel] = np.maximum(field[sel], w)
+        for vy, vx in ((y0, x0), (y1, x1)):
+            if 0 <= vy < dr and 0 <= vx < dc:
+                field[int(vy), int(vx)] = max(field[int(vy), int(vx)], min(1.0, w + 0.20))
+    return field
+
+
+#: Floats in a ``constellations_gpu`` frame: the head, _EDGE_CAP lines of five, the colour table.
+CHART_GPU_FLOATS = 16 + 5 * _EDGE_CAP + 17
+
+
+def constellations_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Constellations for a GPU (the Android app): the music advanced exactly as for the dot
+    picture, then ``CHART_GPU_FLOATS`` float32. The stars are where the lines meet, so they are not
+    a hash: ``constellations_gpu_bytes`` sends which star owns each design dot once, and each star's
+    light every frame. ``None`` when small.
+
+    Head: design width and height, how many stars, how many lines, 0s. A line: its two ends
+    (column, row) and its weight. Then the colour for each sixteenth of light."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    st = ctx.scratch("constellations", lambda: _chart(dr, dc))
+    now = st["gpu_now"] = _chart_advance(ctx, st)
+    out = np.zeros(CHART_GPU_FLOATS, dtype=np.float64)
+    lines = now["lines"][-_EDGE_CAP:]
+    out[:4] = (dc, dr, st["sy"].size, len(lines))
+    for k, line in enumerate(lines):
+        out[16 + 5 * k:21 + 5 * k] = line
+    out[16 + 5 * _EDGE_CAP:] = contrast_ramp(ctx.palette, np.arange(17) / 16.0)
+    return out.astype(np.float32)
+
+
+def constellations_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``constellations_gpu``: every star's light this frame, a byte each; with ``town``, then
+    which star each design dot holds, row by row from the top, 16 bits little end first (0 for
+    none, else the star's number plus one; two stars on one dot: the later, as the drawing does)."""
+    st = ctx.state.get(("constellations", ctx.w, ctx.h))
+    if st is None or "gpu_now" not in st:
+        return b""
+    shine = np.clip(np.rint(st["gpu_now"]["shine"] * 255.0), 0, 255).astype(np.uint8)
+    if not town:
+        return shine.tobytes()
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    ids = np.zeros(dr * dc, np.uint16)
+    ids[st["sy"] * dc + st["sx"]] = np.arange(1, st["sy"].size + 1, dtype=np.uint16)
+    return shine.tobytes() + ids.astype("<u2").tobytes()
 
 
 #: How long a trail lasts, and how many star gaps (along its ring) it may run. 2026-11-07 the
@@ -690,10 +758,18 @@ def star_trails(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
-
     st = ctx.scratch("star_trails", lambda: _exposure(dr, dc))
-    acc = st["acc"]
+    acc, dots = _trails_heat(ctx, st, _trails_advance(ctx, st))
+    codes = pack_braille(dots)
+    cidx = _sky_colour(ctx, acc)
+    return codes, cidx
 
+
+def _trails_advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the sky's turn: the kick, the flare and the beat, the spin, how
+    far the sky turns this frame, the blur and the exposure's fade, each star's light. The picture
+    (the exposure) is not touched: the terminal's drawing (``_trails_heat``) and the tablet's GPU
+    (``star_trails_gpu``) both start from what this returns."""
     if ctx.onsets:
         st["kick"] = min(_TRAIL_KICK_MAX, st["kick"] + _TRAIL_KICK * float(ctx.onset_strength))
         st["flare"] = min(1.0, st["flare"] + float(ctx.onset_strength))
@@ -706,15 +782,25 @@ def star_trails(ctx: Ctx):
              + _TRAIL_PULSE * ctx.pulse + st["kick"] + st["beat"])
     dth = omega * ctx.dt
     st["th"] -= dth
+    st["turned"] = st.get("turned", 0.0) + dth
 
     blur = min(1.0, (_TRAIL_BLUR_BASE + _TRAIL_BLUR_GAIN
                      * max(0.0, omega - _TRAIL_OMEGA)) * ctx.dt)
-    acc = _blur_merge(acc, blur)
     tau = min(_TRAIL_TAU, _TRAIL_FILL * st["gap"] / max(omega, 1e-6))
     st["tau"] = tau
-    acc *= math.exp(-ctx.dt / tau)
-    np.clip(acc, 0.0, 1.0, out=acc)
     lift = _sky_lift(ctx)
+    level = ctx.display_bands(_TRAIL_BANDS).astype(np.float32)
+    return {"dth": dth, "blur": blur, "tau": tau, "lift": lift, "level": level, "flare": st["flare"]}
+
+
+def _trails_heat(ctx: Ctx, st: dict, now: dict) -> tuple[np.ndarray, np.ndarray]:
+    """The exposure: blurred and faded by this frame, then each star's newest stretch of arc added;
+    the pole a fixed light. Returns the exposure and the dots lit."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    acc = _blur_merge(st["acc"], now["blur"])
+    acc *= math.exp(-ctx.dt / now["tau"])
+    np.clip(acc, 0.0, 1.0, out=acc)
+    lift, dth = now["lift"], now["dth"]
 
     nsub = int(np.clip(math.ceil(dth * st["r_max"]), 1, _TRAIL_SUBSTEPS))
     steps = 1.0 - np.arange(nsub, dtype=np.float32) / nsub
@@ -723,10 +809,10 @@ def star_trails(ctx: Ctx):
     cy = st["pole_y"] + st["r"][None, :] * np.sin(th)
     px = np.rint(cx).astype(np.int32).ravel()
     py = np.rint(cy).astype(np.int32).ravel()
-    level = ctx.display_bands(_TRAIL_BANDS).astype(np.float32)[st["band"]]
+    level = now["level"][st["band"]]
     shine = st["mag"] * ((1.0 - _TRAIL_BAND) * (0.60 + 0.40 * lift) + _TRAIL_BAND * (0.35 + 0.65 * level))
     val = np.broadcast_to(
-        shine + 0.35 * st["flare"] * st["mag"],
+        shine + 0.35 * now["flare"] * st["mag"],
         (nsub, st["mag"].size)).ravel()
     ok = (py >= 0) & (py < dr) & (px >= 0) & (px < dc)
     if ok.any():
@@ -738,10 +824,43 @@ def star_trails(ctx: Ctx):
     if 0 <= iy < dr and 0 <= ix < dc:
         dots[iy, ix] = True
         acc[iy, ix] = max(acc[iy, ix], pole_val)
+    return acc, dots
 
-    codes = pack_braille(dots)
-    cidx = _sky_colour(ctx, acc)
-    return codes, cidx
+
+#: Floats in a ``star_trails_gpu`` frame: the head, the bands, the colour table.
+TRAILS_GPU_HEAD = 16
+TRAILS_GPU_FLOATS = TRAILS_GPU_HEAD + _TRAIL_BANDS + 4 + 17
+
+
+def star_trails_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Star Trails for a GPU (the Android app): the music advanced exactly as for the dot picture,
+    then ``TRAILS_GPU_FLOATS`` float32. The GPU keeps the exposure itself, at the screen's own
+    detail: each frame it fades and blurs it and draws every star's newest stretch of arc into it.
+    The stars go once (``star_trails_gpu_bytes``). ``None`` when small.
+
+    Head: design width and height, the pole's column and row, how far the sky has turned in all,
+    how far this frame, the blur, the fade's time, the frame's length, the lift, the flare, how many
+    stars, 0s. Then the 12 bands, four 0s, and the colour for each sixteenth of light."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    st = ctx.scratch("star_trails", lambda: _exposure(dr, dc))
+    now = st["gpu_now"] = _trails_advance(ctx, st)
+    head = [dc, dr, st["pole_x"], st["pole_y"], st["turned"], now["dth"], now["blur"], now["tau"],
+            max(ctx.dt, 0.0), now["lift"], now["flare"], st["r"].size, 0.0, 0.0, 0.0, 0.0]
+    lut = contrast_ramp(ctx.palette, np.arange(17) / 16.0)
+    return np.concatenate([np.asarray(head, dtype=np.float64), now["level"], np.zeros(4), lut]).astype(np.float32)
+
+
+def star_trails_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``star_trails_gpu``, with ``town``: every star as four float32 (its radius in dots, its
+    angle before any turn, its magnitude, its band), little end first. Nothing on other frames."""
+    st = ctx.state.get(("star_trails", ctx.w, ctx.h))
+    if not town or st is None:
+        return b""
+    th0 = st["th"] + st.get("turned", 0.0)
+    stars = np.stack([st["r"], th0, st["mag"], st["band"].astype(np.float64)], axis=1)
+    return stars.astype("<f4").tobytes()
 
 
 _NOVA_DENSITY = 1.0 / 300.0
@@ -772,7 +891,7 @@ def _night(dr: int, dc: int) -> dict:
         "mag": rng.uniform(0.15, 1.0, n) ** 2.2,
         "tw": np.ones(n, dtype=np.float32),
         "tw_tick": -1,
-        "band": band,
+        "band": band, "band_ang": ang,
         "next": float(rng.uniform(25.0, 40.0)),
         "ev": None,
         "rng": rng,
@@ -786,20 +905,26 @@ def supernova(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
-
     st = ctx.scratch("supernova", lambda: _night(dr, dc))
-    field = np.where(st["band"] > 0.04, st["band"], np.float32(0.0))
+    field = _nova_heat(ctx, st, _nova_advance(ctx, st))
+    dots = field > 0.04
+    codes = pack_braille(dots)
+    cidx = _sky_colour(ctx, field)
+    return codes, cidx
 
+
+def _nova_advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the night: the stars' twinkle, the sky's lift, and the event, which
+    the due time or one hard enough hit starts. The picture is not touched: the terminal's drawing
+    (``_nova_heat``) and the tablet's GPU (``supernova_gpu``) both start from what this returns."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
     tw = _star_twinkle(st, ctx)
     lift = _sky_lift(ctx)
-    field[st["sy"], st["sx"]] = np.clip(st["mag"] * tw * lift, 0.0, 1.0)
-
     ev = st["ev"]
     hard = float(np.clip(ctx.onset_strength, 0.0, 1.0))
     if ev is None:
         due = ctx.t >= st["next"]
-        asked = bool(ctx.onsets) and hard >= _NOVA_STRENGTH \
-            and st["rng"].random() < _NOVA_ODDS
+        asked = bool(ctx.onsets) and hard >= _NOVA_STRENGTH             and st["rng"].random() < _NOVA_ODDS
         if due or asked:
             cy0 = dr * float(st["rng"].uniform(0.18, 0.82))
             cx0 = dc * float(st["rng"].uniform(0.18, 0.82))
@@ -814,42 +939,67 @@ def supernova(ctx: Ctx):
                 "gate": noise((dr, dc), int(ctx.t * 1000.0) & 0xFFFF) < 0.72,
             }
             st["ev"] = ev
-            st["next"] = ctx.t + st["rng"].uniform(25.0, 45.0) \
-                * max(0.35, 1.35 - ctx.drive - 0.35 * ctx.pulse)
+            st["next"] = ctx.t + st["rng"].uniform(25.0, 45.0)                 * max(0.35, 1.35 - ctx.drive - 0.35 * ctx.pulse)
+    if ev is not None and ctx.t - ev["t0"] > _NOVA_LIFE_S:
+        st["ev"] = ev = None
+    return {"tw": tw, "lift": lift, "ev": ev, "t": ctx.t}
 
+
+def _nova_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: the faint band of the galaxy, the stars, and the event: a flash with
+    four spikes, a shell thrown out, the remnant."""
+    field = np.where(st["band"] > 0.04, st["band"], np.float32(0.0))
+    field[st["sy"], st["sx"]] = np.clip(st["mag"] * now["tw"] * now["lift"], 0.0, 1.0)
+    ev = now["ev"]
     if ev is not None:
-        age = ctx.t - ev["t0"]
-        if age > _NOVA_LIFE_S:
-            st["ev"] = None
-        else:
-            s, dist = ev["s"], ev["dist"]
+        age = now["t"] - ev["t0"]
+        s, dist = ev["s"], ev["dist"]
+        f = max(0.0, 1.0 - age / _NOVA_FLASH_S) if age < _NOVA_FLASH_S else 0.0
+        if f > 0.0:
+            core = dist <= 1.5 + 11.0 * (age / _NOVA_FLASH_S)
+            field[core] = np.maximum(field[core], min(1.0, (0.85 + 0.15 * s)))
+            span = ctx.dot_cols * 0.09 * f
+            spike_h = (np.abs(ev["dx"]) < span) & (np.abs(ev["dy"]) < 0.9)
+            spike_v = (np.abs(ev["dy"]) < span) & (np.abs(ev["dx"]) < 0.9)
+            both = spike_h | spike_v
+            field[both] = np.maximum(field[both], 0.70 * f * (0.6 + 0.4 * s))
+            np.minimum(field + 0.10 * f, 1.0, out=field)
+        if age < _NOVA_SHELL_S:
+            frac = age / _NOVA_SHELL_S
+            radius = 0.085 * min(ctx.dot_rows, ctx.dot_cols) * age
+            width = max(1.1, 2.6 * (1.0 - frac))
+            ring = np.abs(dist - radius) <= width
+            val = s * (1.0 - frac) ** 1.4 * 0.95
+            sel = ring & ev["gate"]
+            field[sel] = np.maximum(field[sel], val)
+        glow = 0.9 * math.exp(-age / 6.0) * s
+        if glow > 0.04:
+            remnant = dist <= 2.2
+            field[remnant] = np.maximum(field[remnant], glow)
+    return field
 
-            f = max(0.0, 1.0 - age / _NOVA_FLASH_S) if age < _NOVA_FLASH_S else 0.0
-            if f > 0.0:
-                core = dist <= 1.5 + 11.0 * (age / _NOVA_FLASH_S)
-                field[core] = np.maximum(field[core], min(1.0, (0.85 + 0.15 * s)))
-                span = dc * 0.09 * f
-                spike_h = (np.abs(ev["dx"]) < span) & (np.abs(ev["dy"]) < 0.9)
-                spike_v = (np.abs(ev["dy"]) < span) & (np.abs(ev["dx"]) < 0.9)
-                both = spike_h | spike_v
-                field[both] = np.maximum(field[both], 0.70 * f * (0.6 + 0.4 * s))
-                np.minimum(field + 0.10 * f, 1.0, out=field)
 
-            if age < _NOVA_SHELL_S:
-                frac = age / _NOVA_SHELL_S
-                radius = 0.085 * min(dr, dc) * age
-                width = max(1.1, 2.6 * (1.0 - frac))
-                ring = np.abs(dist - radius) <= width
-                val = s * (1.0 - frac) ** 1.4 * 0.95
-                sel = ring & ev["gate"]
-                field[sel] = np.maximum(field[sel], val)
+#: Floats in a ``supernova_gpu`` frame: the head, the colour table.
+NOVA_GPU_FLOATS = 16 + 17
 
-            glow = 0.9 * math.exp(-age / 6.0) * s
-            if glow > 0.04:
-                remnant = dist <= 2.2
-                field[remnant] = np.maximum(field[remnant], glow)
 
-    dots = field > 0.04
-    codes = pack_braille(dots)
-    cidx = _sky_colour(ctx, field)
-    return codes, cidx
+def supernova_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Supernova for a GPU (the Android app): the music advanced exactly as for the dot picture,
+    then ``NOVA_GPU_FLOATS`` float32; the shader draws the galaxy's band, the stars (a hash), the
+    flash, the shell and the remnant at the screen's own detail. ``None`` when small.
+
+    Head: design width and height, time, the stars' lift, the drive, the band's angle and width,
+    1 while an event runs, its age, strength, column and row, the seed of its shell's gaps, 0s.
+    Then the colour for each sixteenth of light."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    st = ctx.scratch("supernova", lambda: _night(dr, dc))
+    now = st["gpu_now"] = _nova_advance(ctx, st)
+    ev = now["ev"]
+    head = [dc, dr, now["t"], now["lift"], float(ctx.drive), st["band_ang"], 0.055 * min(dr, dc) + 1.5,
+            0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    if ev is not None:
+        head[7:13] = (1.0, now["t"] - ev["t0"], ev["s"], ev["cx"], ev["cy"], float(int(ev["t0"] * 1000.0) & 0xFFFF))
+    lut = contrast_ramp(ctx.palette, np.arange(17) / 16.0)
+    return np.concatenate([np.asarray(head, dtype=np.float64), lut]).astype(np.float32)

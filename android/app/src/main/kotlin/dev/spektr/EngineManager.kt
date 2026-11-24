@@ -61,7 +61,7 @@ object EngineManager {
     val DEFAULT_SMOOTH = setOf(
         "Chladni", "Chladni Flow", "Chladni Extreme", "Plasma", "Kaleidoscope",
         "Dither", "Dither Storm", "Dither Storm Extreme", "Valentine", "Locket",
-        "Locket Beat", "Maelstrom", "Swell",
+        "Locket Beat", "Maelstrom",
     ) + LOFI_SMOOTH
 
     // "rows2", not "rows": auto came in as the new default (2026-11-08), so a row count saved before it is not carried over; a count picked since is.
@@ -108,7 +108,8 @@ object EngineManager {
     /** Modes the GPU draws whole from the engine's numbers at the screen's own detail
      *  (`planes == 7`, [GridRenderer.runGpuField]); the engine works on a design grid at
      *  [GPU_FIELD_SCALE] for where things go and how big they are. */
-    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse", "Skyline", "Static Shooting Star", "Vinyl")
+    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse", "Skyline", "Static Shooting Star", "Vinyl",
+        "Shooting Star", "Supernova", "Constellations", "Star Trails")
     private const val GPU_FIELD_SCALE = 2
 
     /** Scenes the GPU draws one texel a dot (Skyline: its town is built at that size): their
@@ -419,6 +420,7 @@ object EngineManager {
                 }
                 modeFonts = picked
                 stopStyle = store.getString(KEY_STOP_STYLE, null)?.takeIf { it in STOP_STYLES } ?: "glide"
+                sceneDetail = store.getString(KEY_SCENE_DETAIL, null)?.takeIf { it in SCENE_DETAILS } ?: "auto"
                 secondLine = runCatching { e.setSecondLine(store.getBoolean(KEY_SECOND_LINE, false)) }.getOrDefault(false)
                 wordPop = store.getString(KEY_WORD_POP, null)?.takeIf { it in WORD_POPS } ?: "jump"
                 deck = store.getString(KEY_DECK, null)?.takeIf { it in DECKS } ?: "flat"
@@ -1133,6 +1135,7 @@ object EngineManager {
 
     private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
     private const val KEY_STOP_STYLE = "stop_style"
+    private const val KEY_SCENE_DETAIL = "scene_detail"
     private const val KEY_SECOND_LINE = "second_line"
     private const val KEY_WORD_POP = "word_pop"
     private const val KEY_DECK = "deck"
@@ -1208,6 +1211,23 @@ object EngineManager {
             prefs?.edit()?.putBoolean(KEY_SECOND_LINE, secondLine)?.apply()
         }
     }
+
+    /** How fine the GPU scenes draw: "auto" times each scene on the GPU and picks its dot size
+     *  (GridRenderer.steer); the others fix it, in screen pixels a dot ([DETAIL_PX]). */
+    var sceneDetail by mutableStateOf("auto")
+        private set
+
+    val SCENE_DETAILS = listOf("auto", "sharp", "balanced", "light")
+    private val DETAIL_PX = mapOf("sharp" to 1f, "balanced" to 1.6f, "light" to 2.5f)
+
+    fun useSceneDetail(name: String) {
+        if (name !in SCENE_DETAILS) return
+        sceneDetail = name
+        prefs?.edit()?.putString(KEY_SCENE_DETAIL, name)?.apply()
+    }
+
+    /** Screen pixels a dot every GPU scene must use, or 0 to let each steer itself. */
+    val fixedDotPx: Float get() = if (debugDotPx > 0f) debugDotPx else DETAIL_PX[sceneDetail] ?: 0f
 
     /** How stop leaves: "glide" (the music fades out and the picture settles into the home screen, one motion), "morph" (the picture dissolves out, then morphs back in at home) or "fade" (a slow cinematic fade to black, the mode playing on). */
     var stopStyle by mutableStateOf("glide")
@@ -1363,13 +1383,15 @@ object EngineManager {
                         if (gpuSurfaceNew) {
                             gpuSurfaceNew = false
                             runCatching { e.resendGpuStatic() }
+                            runCatching { e.setGpuOff(if (TrailsGpu.ok) emptyList() else listOf("Star Trails")) }
                         }
                         if ((runner != null) != gpuDotsOn) {
                             gpuDotsOn = runner != null
                             runCatching { e.setGpuDots(gpuDotsOn) }
                         }
                         val gpuDots = gpuDotsOn && mode in GPU_DOT_MODES
-                        val gpuField = gpuDotsOn && mode in GPU_FIELD_MODES
+                        val gpuField = gpuDotsOn && mode in GPU_FIELD_MODES &&
+                            (mode != "Star Trails" || TrailsGpu.ok)
                         val s = when {
                             gpuField -> capScale(if (mode in GPU_OWN_SIZE_MODES) ownScale() else GPU_FIELD_SCALE, gridW, gridH)
                             smooth && !isScene && !gpuDots -> capScale(fieldScale, gridW, gridH)

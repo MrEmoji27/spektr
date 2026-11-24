@@ -81,6 +81,9 @@ class GridRenderer(
     // 256 a row): the town comes once per size, the lights every frame.
     private val skyTex = IntArray(3)
 
+    /** Star Trails' long exposure, kept on the GPU. */
+    private val trails = TrailsGpu()
+
     // Screen-aware detail for the GPU scenes: how many screen pixels a dot is, per scene, steered by
     // what the scene's pass really costs the GPU (EXT_disjoint_timer_query), read a few frames late.
     private val gpuTimer = IntArray(3)
@@ -150,6 +153,7 @@ class GridRenderer(
             timerOk = GLES30.glGetString(GLES30.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
             if (timerOk) GLES30.glGenQueries(3, gpuTimer, 0)
             timerScene.fill(-1)
+            trails.init()
             GLES30.glGenTextures(3, skyTex, 0)
             for (tex in skyTex) {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
@@ -336,12 +340,17 @@ class GridRenderer(
         val w = if (own) max(1, v[0].toInt()) else max(1, (viewW / px).roundToInt())
         val h = if (own) max(1, v[1].toInt()) else max(1, (viewH / px).roundToInt())
         if (f.h == SKYLINE_ID) uploadSkyline(f, w, h)
+        if (f.h == CHART_ID) uploadStars(f)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
             fieldH = h
             GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0,
                 GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+        }
+        if (f.h == TRAILS_ID) {
+            timed(TRAILS_ID) { trails.run(f, w, h, fieldTex, lanFbo[0]) }
+            return
         }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lanFbo[0])
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
@@ -365,7 +374,7 @@ class GridRenderer(
             GLES30.glUniform1fv(loc(prog, "uP"), min(v.size, floats), v, 0)
         }
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
-        if (f.h == SKYLINE_ID) {
+        if (f.h == SKYLINE_ID || f.h == CHART_ID) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -373,12 +382,17 @@ class GridRenderer(
             }
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         }
-        val timing = timerOk && timerScene[timerAt] < 0
+        timed(if (own) -2 else id) { GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3) }
+    }
+
+    /** Runs [pass] inside a GPU timer when one is free; its answer steers scene [id] (-2: none). */
+    private inline fun timed(id: Int, pass: () -> Unit) {
+        val timing = timerOk && timerScene[timerAt] == -1
         if (timing) GLES30.glBeginQuery(TIME_ELAPSED, gpuTimer[timerAt])
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        pass()
         if (timing) {
             GLES30.glEndQuery(TIME_ELAPSED)
-            timerScene[timerAt] = if (own) -2 else id
+            timerScene[timerAt] = id
             timerAt = (timerAt + 1) % gpuTimer.size
         }
     }
@@ -386,7 +400,7 @@ class GridRenderer(
     /** Screen pixels a dot for GPU scene [id]: from the screen's pixel count at first (as fine
      *  as [START_PIXELS] fragments allow, never under one pixel), then steered by its cost. */
     private fun dotPxFor(id: Int): Float {
-        val forced = EngineManager.debugDotPx
+        val forced = EngineManager.fixedDotPx
         if (forced > 0f) return forced
         return dotPx.getOrPut(id) {
             sqrt(viewW.toDouble() * viewH / START_PIXELS).toFloat().coerceIn(MIN_DOT_PX, MAX_DOT_PX)
@@ -410,7 +424,7 @@ class GridRenderer(
             if (disjoint[0] != 0) continue
             val ms = (one[0].toLong() and 0xFFFFFFFFL) / 1e6
             lastGpuMs = ms
-            if (id >= 0 && EngineManager.debugDotPx <= 0f) steer(id, ms)
+            if (id >= 0 && EngineManager.fixedDotPx <= 0f) steer(id, ms)
         }
     }
 
@@ -459,6 +473,32 @@ class GridRenderer(
                 GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, ids)
             skyW = w
             skyH = h
+        }
+        if (k > 0 && b.size >= k) {
+            val rows = (k + 255) / 256
+            val lights = ByteBuffer.allocateDirect(rows * 256).order(ByteOrder.nativeOrder())
+            lights.put(b, 0, k).position(0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[2])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, 256, rows, 0,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, lights)
+        }
+    }
+
+    /** Constellations' bytes: every star's light (each frame) into the lights texture, and when it
+     *  comes the star each design dot holds (16 bits) into the ids texture, at the design size. */
+    private fun uploadStars(f: FrameBuf) {
+        val b = f.bytes ?: return
+        val v = f.fvals ?: return
+        val dw = max(1, v[0].toInt())
+        val dh = max(1, v[1].toInt())
+        val k = max(0, v[2].toInt())
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        if (b.size >= k + dw * dh * 2) {
+            val ids = ByteBuffer.allocateDirect(dw * dh * 2).order(ByteOrder.nativeOrder())
+            ids.put(b, k, dw * dh * 2).position(0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[1])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG8, dw, dh, 0,
+                GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, ids)
         }
         if (k > 0 && b.size >= k) {
             val rows = (k + 255) / 256
@@ -743,7 +783,8 @@ class GridRenderer(
         /** The GPU and its GL version, read when the surface is made; the doctor shows it. */
         @Volatile var glInfo = ""
 
-        private const val VS = """#version 300 es
+        /** The full-screen triangle every field pass draws with (also [TrailsGpu]). */
+        const val VS = """#version 300 es
 precision highp float;
 out vec2 vUv;
 void main() {
@@ -893,6 +934,8 @@ void main() {
         /** Floats in a Static Shooting Star frame (spektr_audio.modes.cosmos.GPU_FLOATS); its id. */
         const val STAR_FLOATS = 513
         const val STAR_ID = 5
+        /** Shooting Star: STAR_FS again, its head's scene flag 0 (no ridge, no glow). */
+        const val SHOOT_ID = 7
 
         /** Static Shooting Star, one fragment a dot, at the screen's own detail: the ridge, the
          *  chord's glow and the stars from formulas and a hash; each meteor's trail as a line whose
@@ -916,6 +959,7 @@ float h01(uvec2 p, uint s) {
 void main() {
     float dc = P(0), dr = P(1), t = P(2), lift = P(3), warm = P(4), top = P(5), drive = P(7);
     int n = int(P(6));
+    bool scene = P(8) > 0.5;
     vec2 p = floor(gl_FragCoord.xy);
     uvec2 pu = uvec2(p);
     float X = (p.x + 0.5) / uOut.x * dc - 0.5;
@@ -927,6 +971,7 @@ void main() {
     float u = X / max(1.0, dc - 1.0);
     float ridge = min(dr * (0.86 - 0.05 * sin(u * 5.3 + 0.8) - 0.03 * sin(u * 13.0 + 2.1)
         - 0.012 * sin(u * 37.0)), dr - 2.0);
+    if (!scene) ridge = 1e9;
     bool land = Y >= ridge;
 
     // The stars, a hash; each flashes now and then and settles over a few tenths of a second.
@@ -988,12 +1033,12 @@ void main() {
     field = max(field, trail);
 
     // The ground: the chord's glow behind the ridge, thinning upward; the ridge one faint line.
-    if (warm > 0.02 && row >= top && !land) {
+    if (scene && warm > 0.02 && row >= top && !land) {
         float v = exp(-max(ridge - Y, 0.0) / (dr * 0.09)) * 0.75 * warm;
         if (grain < v) field = max(field, 0.1 + 0.5 * v);
     }
     if (land) field = 0.0;
-    if (abs(Y - ridge) < 0.5) field = 0.2 + 0.35 * warm;
+    if (scene && abs(Y - ridge) < 0.5) field = 0.2 + 0.35 * warm;
     bool lit = field > 0.04;
     int q = int(floor(clamp(field, 0.0, 1.0) * 16.0 + 0.5));
     o = vec4(lit ? P(496 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
@@ -1054,13 +1099,148 @@ void main() {
     o = vec4(heat > 0.03 ? uP[32 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Supernova frame (spektr_audio.modes.cosmos.NOVA_GPU_FLOATS); its id. */
+        const val NOVA_FLOATS = 33
+        const val NOVA_ID = 8
+
+        /** Supernova, one fragment a dot, at the screen's own detail: the galaxy's faint band and the
+         *  stars by a hash, then the event: a flash with four spikes, a shell with gaps, the remnant.
+         *  tests/test_supernova_gpu.py runs a numpy copy of this shader. */
+        private const val NOVA_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[33];
+uniform vec2 uOut;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) {
+    return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], t = uP[2], lift = uP[3], drive = uP[4], ang = uP[5], sigma = uP[6];
+    vec2 p = floor(gl_FragCoord.xy);
+    uvec2 pu = uvec2(p);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+
+    // The galaxy: a faint grainy band across the middle.
+    float dperp = abs((X - dc * 0.5) * sin(ang) - (Y - dr * 0.5) * cos(ang));
+    float band = exp(-(dperp * dperp) / (2.0 * sigma * sigma));
+    band = h01(pu, 556u) < 0.18 ? band * (0.35 + 0.65 * h01(pu, 555u)) * 0.11 : 0.0;
+    float field = band > 0.04 ? band : 0.0;
+
+    // The stars, a hash; each flashes now and then and settles over a few tenths of a second.
+    if (h01(pu, 1u) < 1.0 / 300.0) {
+        float mag = pow(0.15 + 0.85 * h01(pu, 2u), 2.2);
+        float gain = 1.0, fall = 1.0;
+        uint tick = uint(max(0.0, floor(t * 10.0)));
+        for (uint k = 0u; k < 6u; k++) {
+            if (tick >= k && h01(pu, (tick - k) * 7u + 101u) < 0.055 + 0.06 * drive) {
+                gain = 1.0 + (0.04 + 0.24 * h01(pu, (tick - k) * 7u + 102u)) * fall;
+                break;
+            }
+            fall *= 0.52;
+        }
+        field = clamp(mag * gain * lift, 0.0, 1.0);
+    }
+
+    // The event.
+    if (uP[7] > 0.5) {
+        float age = uP[8], s = uP[9];
+        float dx = X - uP[10], dy = Y - uP[11];
+        float dist = sqrt(dx * dx + dy * dy);
+        if (age < 0.3) {
+            float f = 1.0 - age / 0.3;
+            if (dist <= 1.5 + 11.0 * (age / 0.3)) field = max(field, min(1.0, 0.85 + 0.15 * s));
+            float span = dc * 0.09 * f;
+            bool spike = (abs(dx) < span && abs(dy) < 0.9) || (abs(dy) < span && abs(dx) < 0.9);
+            if (spike) field = max(field, 0.7 * f * (0.6 + 0.4 * s));
+            field = min(field + 0.1 * f, 1.0);
+        }
+        if (age < 5.5) {
+            float frac = age / 5.5;
+            float radius = 0.085 * min(dr, dc) * age;
+            float width = max(1.1, 2.6 * (1.0 - frac));
+            if (abs(dist - radius) <= width && h01(pu, uint(uP[12]) + 900u) < 0.72)
+                field = max(field, s * pow(1.0 - frac, 1.4) * 0.95);
+        }
+        float glow = 0.9 * exp(-age / 6.0) * s;
+        if (glow > 0.04 && dist <= 2.2) field = max(field, glow);
+    }
+    int q = int(floor(clamp(field, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(field > 0.04 ? uP[16 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** Floats in a Constellations frame (spektr_audio.modes.cosmos.CHART_GPU_FLOATS); its id. */
+        const val CHART_FLOATS = 213
+        const val CHART_ID = 9
+
+        /** Star Trails: not a shader of its own but [TrailsGpu]'s passes. */
+        const val TRAILS_ID = 10
+
+        /** Constellations, one fragment a dot, at the screen's own detail: each star a round dot on
+         *  its design dot (which star from uIds, its light from uWin), the lines between them as
+         *  thin straight strokes, their ends a little brighter.
+         *  tests/test_constellations_gpu.py runs a numpy copy of this shader. */
+        private const val CHART_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[54];
+uniform vec2 uOut;
+uniform sampler2D uIds;
+uniform sampler2D uWin;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+void main() {
+    float dc = P(0), dr = P(1);
+    int lines = int(P(3));
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float row = floor(Y + 0.5), col = floor(X + 0.5);
+    float field = 0.0;
+    // A star: round, on its own design dot.
+    if (col >= 0.0 && row >= 0.0 && col < dc && row < dr) {
+        vec2 idv = texelFetch(uIds, ivec2(col, row), 0).rg;
+        int id = int(idv.r * 255.0 + 0.5) + 256 * int(idv.g * 255.0 + 0.5);
+        if (id > 0 && length(vec2(X - col, Y - row)) <= 0.5) {
+            int k = id - 1;
+            field = texelFetch(uWin, ivec2(k % 256, k / 256), 0).r;
+        }
+    }
+    for (int k = 0; k < 36; k++) {
+        if (k >= lines) break;
+        int b = 16 + 5 * k;
+        float x0 = P(b), y0 = P(b + 1), x1 = P(b + 2), y1 = P(b + 3), w = P(b + 4);
+        vec2 d = vec2(x1 - x0, y1 - y0);
+        float len = length(d);
+        if (len > 0.0) {
+            vec2 u = d / len;
+            float mx = max(abs(u.x), abs(u.y));
+            float along = (X - x0) * u.x + (Y - y0) * u.y;
+            float across = (Y - y0) * u.x - (X - x0) * u.y;
+            if (along * mx >= -0.5 && (along - len) * mx <= 0.5 && abs(across) < 0.5 * mx) field = max(field, w);
+        }
+        // Its two stars, brighter while it is up.
+        if ((row == y0 && col == x0) || (row == y1 && col == x1)) field = max(field, min(1.0, w + 0.2));
+    }
+    int q = int(floor(clamp(field, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(field > 0.04 ? P(196 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
             mapOf(1 to (LANTERNS_FS to LANTERNS_FLOATS), 2 to (BREAKERS_FS to BREAKERS_FLOATS),
                 3 to (LIGHTHOUSE_FS to LIGHTHOUSE_FLOATS), SKYLINE_ID to (SKYLINE_FS to SKYLINE_FLOATS),
                 STAR_ID to (STAR_FS to STAR_FLOATS),
-                VINYL_ID to (VINYL_FS to VINYL_FLOATS))
+                VINYL_ID to (VINYL_FS to VINYL_FLOATS),
+                SHOOT_ID to (STAR_FS to STAR_FLOATS), NOVA_ID to (NOVA_FS to NOVA_FLOATS),
+                CHART_ID to (CHART_FS to CHART_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

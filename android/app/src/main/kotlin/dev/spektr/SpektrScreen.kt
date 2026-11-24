@@ -754,7 +754,7 @@ private fun LicenceList(palette: Palette) {
 private val GROUP_TITLES = mapOf(
     "scenes" to "scenes", "spectrum" to "spectrum", "stereo" to "stereo",
     "scope" to "scope & wave", "particles" to "particles", "wild" to "wild",
-    "fields" to "fields", "lofi" to "lo-fi", "terrain" to "terrain", "cosmos" to "cosmos",
+    "fields" to "fields", "lofi" to "lo-fi", "cosmos" to "cosmos",
     "jp" to "japan", "lyric" to "lyrics", "off" to "off",
 )
 
@@ -1456,6 +1456,21 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}, page: 
                             EngineManager.useShuffleSeconds(sec)
                         }
                     }
+                }
+            }
+        }
+
+        SettingRow(
+            "scene detail",
+            "How fine the scenes the GPU draws are (the lo-fi scenes and the night skies). \"auto\" " +
+                "times each one on this device and draws it as fine as it can while keeping the frame rate. " +
+                "\"sharp\" is one screen pixel a dot, the finest there is; on a slow device it can cost frames. " +
+                "\"balanced\" and \"light\" are coarser and easier on the battery.",
+            palette,
+        ) {
+            ChoiceRow(palette) {
+                for (s in EngineManager.SCENE_DETAILS) {
+                    Chip(s, palette, emphasis = s == EngineManager.sceneDetail) { EngineManager.useSceneDetail(s) }
                 }
             }
         }
