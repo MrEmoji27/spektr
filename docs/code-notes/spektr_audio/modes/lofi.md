@@ -473,3 +473,13 @@ drift shader's numpy copy matches Python's drift rows.
 `_rain_heat`. The picture did not move. `rain_gpu`: streaks as lines, splashes as points, glows
 as the background's numbers; `tests/test_rain_gpu.py` checks the bytes against Python's drops and
 splashes and the glow shader's numpy copy against Python's glows.
+
+## Ember on the points path (2026-11-24)
+
+`_ember_advance` (each column's heat, sparks born off the hot spots and a burst on a hit, every
+spark risen and aged; returns heat, bed height, sparks) and `_ember_heat`. The picture did not
+move. `ember_gpu`: sparks as points, heat as the background's numbers.
+`tests/test_ember_gpu.py`: the bytes against Python's sparks and heat, the bed shader's numpy copy
+(with Python's grain) against Python's bed and haze.
+
+All nine lo-fi scenes now draw on the tablet's GPU.

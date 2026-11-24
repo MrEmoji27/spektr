@@ -341,7 +341,43 @@ void main() {
     o = vec4(v, 0.0, 0.0, 1.0);
 }"""
 
+        /** Ember's coal bed and the haze over it: one heat a column, read between columns; the bed
+         *  brighter with depth, the haze a grain lit by how high its column's heat reaches. */
+        const val EMBER_BG_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uBg;
+uniform int uBgN;
+uniform vec4 uSize;
+uniform float uB[32];
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+void main() {
+    vec2 p = gl_FragCoord.xy;
+    float X = p.x / uSize.z * uSize.x - 0.5;
+    float Y = p.y / uSize.w * uSize.y - 0.5;
+    float c = clamp(X, 0.0, float(uBgN - 1));
+    int i = int(floor(c));
+    float lv = mix(texelFetch(uBg, ivec2(i, 0), 0).r, texelFetch(uBg, ivec2(min(i + 1, uBgN - 1), 0), 0).r, c - float(i));
+    float top = uB[0], bedH = uB[1];
+    float v = 0.0;
+    if (Y >= top - 0.5) {
+        float depth = clamp((Y - top) / max(bedH - 1.0, 1.0), 0.0, 1.0);
+        v = (0.18 + 0.8 * lv) * (0.55 + 0.45 * depth);
+    } else {
+        float haze = clamp(1.0 - (top - Y) / max(lv * uSize.y * 0.55, 1.0), 0.0, 1.0) * lv;
+        uvec2 q = uvec2(p);
+        float grain = float(pcg(q.x + pcg(q.y + 7u)) & 0xFFFFFFu) / 16777216.0;
+        if (grain < haze * 0.7) v = 0.14 + 0.5 * haze;
+    }
+    o = vec4(v, 0.0, 0.0, 1.0);
+}"""
+
         /** Every scene's background by the id its frames carry. */
-        val BG_FS: Map<Int, String> = mapOf(1 to SNOW_BG_FS, 2 to RAIN_BG_FS)
+        val BG_FS: Map<Int, String> = mapOf(1 to SNOW_BG_FS, 2 to RAIN_BG_FS, 3 to EMBER_BG_FS)
     }
 }

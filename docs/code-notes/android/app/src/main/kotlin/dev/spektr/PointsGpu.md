@@ -26,3 +26,8 @@ engine 1.0 ms.
 
 `OUT_FS` rounds each pixel's brightness up or down by a fine noise before it picks one of the 17
 colours: Rain's glows showed contour rings at screen detail, now they are smooth gradients.
+
+Ember (id 13): each spark a point of kind 4 (a spark with a halo), each column's heat the
+background's numbers, the bed's top row and height its uniforms; `EMBER_BG_FS` draws the bed
+(brighter with depth) and the haze (a grain lit by how high its column's heat reaches). Tablet:
+60 fps at 1.1 px a dot, 3.7 ms of GPU, engine 0.8 ms.

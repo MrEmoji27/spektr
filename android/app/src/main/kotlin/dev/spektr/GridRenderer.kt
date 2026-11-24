@@ -1208,7 +1208,8 @@ void main() {
         /** The points path's scenes ([PointsGpu]): Snow. */
         const val SNOW_ID = 11
         const val RAIN_ID = 12
-        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID)
+        const val EMBER_ID = 13
+        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID, EMBER_ID)
 
         /** Constellations, one fragment a dot, at the screen's own detail: each star a round dot on
          *  its design dot (which star from uIds, its light from uWin), the lines between them as

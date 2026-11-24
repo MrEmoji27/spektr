@@ -559,29 +559,24 @@ def ember(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
-
     st = ctx.scratch("ember", _ember_state)
+    field = _ember_heat(ctx, st, _ember_advance(ctx, st))
+    dots = field > 0.04
+    codes = pack_braille(dots)
+    cidx = ctx.ramp(cell_max(field))
+    return codes, cidx
+
+
+def _ember_advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the fire: each column's heat, new sparks off the hot spots (and a
+    burst on a hit), every spark risen and aged. Returns the heat, the bed's height and each live
+    spark's place and light. The picture is not touched: the terminal's drawing (``_ember_heat``)
+    and the tablet's GPU (``ember_gpu``) both start from what this returns."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
     rng = st["rng"]
-
     pop = bool(ctx.onsets) and (ctx.t - st["pop_t"]) > 0.4
-
     bed_h = max(3, int(dr * 0.20))
-    bed_top = dr - bed_h
-    field = np.zeros((dr, dc), dtype=np.float32)
-
     lv_cols = spread(ctx.display_bands(), dc).astype(np.float32)
-
-    bed_rows = np.arange(bed_top, dr, dtype=np.float32)[:, None]
-    depth = np.clip((bed_rows - bed_top) / max(bed_h - 1, 1), 0.0, 1.0)
-    field[bed_top:] = (0.18 + 0.80 * lv_cols)[None, :] * (0.55 + 0.45 * depth)
-
-    if bed_top > 0:
-        above = (bed_top - np.arange(bed_top, dtype=np.float32))[:, None]
-        glow_h = np.maximum(lv_cols * dr * 0.55, 1.0)[None, :]
-        haze = np.clip(1.0 - above / glow_h, 0.0, 1.0) * lv_cols[None, :]
-        grain = ctx.scratch("ember_grain", lambda: noise((dr, dc), 7))
-        lit_haze = grain[:bed_top] < (haze * 0.7)
-        np.maximum(field[:bed_top], (0.14 + 0.5 * haze) * lit_haze, out=field[:bed_top])
 
     st["acc"] += (2.0 + ctx.energy * 55.0) * ctx.dt
     want = int(st["acc"])
@@ -615,18 +610,62 @@ def ember(ctx: Ctx):
     st["y"][dead] = -1.0
 
     live = np.flatnonzero(st["y"] >= 0.0)
-    if live.size:
-        wobble = np.sin(ctx.t * st["wfreq"][live] + st["wph"][live]) * st["wamp"][live]
-        py = np.clip(np.rint(st["y"][live]).astype(np.int32), 0, dr - 1)
-        px = np.clip(np.rint(st["x"][live] + wobble).astype(np.int32), 0, dc - 1)
-        cool = np.clip(1.0 - st["age"][live] / st["life"][live], 0.0, 1.0)
-        np.maximum.at(field, (py, px), 0.35 + 0.60 * cool)
+    wobble = np.sin(ctx.t * st["wfreq"][live] + st["wph"][live]) * st["wamp"][live]
+    cool = np.clip(1.0 - st["age"][live] / st["life"][live], 0.0, 1.0) if live.size else np.zeros(0)
+    return {"lv": lv_cols, "bed_h": bed_h, "sx": st["x"][live] + wobble, "sy": st["y"][live],
+            "spark": 0.35 + 0.60 * cool}
 
+
+def _ember_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: the bed by its column's heat, the haze over it, the sparks."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    lv_cols, bed_h = now["lv"], now["bed_h"]
+    bed_top = dr - bed_h
+    field = np.zeros((dr, dc), dtype=np.float32)
+    bed_rows = np.arange(bed_top, dr, dtype=np.float32)[:, None]
+    depth = np.clip((bed_rows - bed_top) / max(bed_h - 1, 1), 0.0, 1.0)
+    field[bed_top:] = (0.18 + 0.80 * lv_cols)[None, :] * (0.55 + 0.45 * depth)
+
+    if bed_top > 0:
+        above = (bed_top - np.arange(bed_top, dtype=np.float32))[:, None]
+        glow_h = np.maximum(lv_cols * dr * 0.55, 1.0)[None, :]
+        haze = np.clip(1.0 - above / glow_h, 0.0, 1.0) * lv_cols[None, :]
+        grain = ctx.scratch("ember_grain", lambda: noise((dr, dc), 7))
+        lit_haze = grain[:bed_top] < (haze * 0.7)
+        np.maximum(field[:bed_top], (0.14 + 0.5 * haze) * lit_haze, out=field[:bed_top])
+
+    if now["sy"].size:
+        py = np.clip(np.rint(now["sy"]).astype(np.int32), 0, dr - 1)
+        px = np.clip(np.rint(now["sx"]).astype(np.int32), 0, dc - 1)
+        np.maximum.at(field, (py, px), now["spark"])
     np.clip(field, 0.0, 1.0, out=field)
-    dots = field > 0.04
-    codes = pack_braille(dots)
-    cidx = ctx.ramp(cell_max(field))
-    return codes, cidx
+    return field
+
+
+def ember_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Ember for a GPU (the Android app), on the points path (``_points``): the music advanced
+    exactly as for the dot picture, then every spark as a point of kind 4 (a spark with a halo) and
+    each column's heat as the background's numbers, the bed's top row and height its uniforms.
+    ``ember_gpu_bytes`` hands over the bytes. ``None`` when small."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    st = ctx.scratch("ember", _ember_state)
+    now = _ember_advance(ctx, st)
+    n = now["sy"].size
+    pts = np.stack([np.clip(now["sx"], 0, dc - 1), now["sy"], now["spark"], np.full(n, 4.0)], axis=1)
+    lut = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.04, 3, (dr - now["bed_h"], now["bed_h"]),
+                                         points=pts, bg=now["lv"])
+    return vals
+
+
+def ember_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``ember_gpu``: this frame's sparks and heat (every frame; nothing is kept)."""
+    st = ctx.state.get(("ember", ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
 
 
 _LIGHTS_N = 18
