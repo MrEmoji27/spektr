@@ -59,3 +59,8 @@ it. Dots move one dot: a quarter of a row, an eighth with pixels on.
 
 The clock, the times and the kick's glow are the old ones. Nothing but dots comes out, so the
 widget sends it as pixels.
+
+## Native script (2026-11-24)
+
+The rain spells in Latin dot letters only. With lyrics script native, a song it cannot spell
+gets `_RAIN_LATIN`, which names the modes that do show the script, not "cannot draw yet".

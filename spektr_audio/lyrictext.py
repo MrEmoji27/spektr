@@ -51,6 +51,60 @@ def is_wide(ch: str) -> bool:
     return unicodedata.east_asian_width(ch) in "WF"
 
 
+@lru_cache(maxsize=4096)
+def term_width(text: str) -> int:
+    """How many cells a terminal moves for ``text`` printed whole, for the scripts it shapes:
+    every code point but the marks that sit on another letter (Mn, Me) and the joiners (Cf), two
+    for a wide one. A vowel sign that takes room of its own (Mc: ा ि ी) is a cell of its own.
+    Measured in Windows Terminal 2026-11-24 by asking it where the cursor landed: right on 35 of
+    39 lines in 17 scripts, never more than a cell out (a conjunct like क्य is one cell fewer, and
+    WT measures by the font's glyphs, so no rule is exact). ``clusters`` counted 2-5 too few on a
+    Hindi line."""
+    n = 0
+    for ch in text or "":
+        cat = unicodedata.category(ch)
+        if cat in ("Mn", "Me", "Cf"):
+            continue
+        n += 2 if is_wide(ch) else 1
+    return n
+
+
+@lru_cache(maxsize=1)
+def _wide_table() -> np.ndarray:
+    """Which code points below U+10000 are wide, one bool each (built once, about 30 ms)."""
+    return np.fromiter((unicodedata.east_asian_width(chr(c)) in "WF" for c in range(0x10000)),
+                       dtype=bool, count=0x10000)
+
+
+def mend_wide(codes: np.ndarray) -> np.ndarray:
+    """``codes`` with every wide character that lost its partner cell, and every partner that lost
+    its character, made a space. A wide glyph without its partner pushes the rest of its row one
+    cell right on the terminal, and what the writer thinks is on screen is then wrong: letters
+    stay behind for seconds (the stray kana of 2026-11-21, from the morph moving cells one by one).
+    Frames with no wide character come back untouched, at the cost of one compare."""
+    c = np.asarray(codes)
+    if c.ndim != 2 or c.size == 0:
+        return codes
+    maybe = (c >= 0x1100) & ((c < 0x2800) | (c >= 0x2E80))      # braille and blocks are never wide
+    if not maybe.any():
+        return codes
+    small = np.where(c < 0x10000, c, 0).astype(np.intp)
+    wide = _wide_table()[small] & maybe
+    wide |= (c >= 0x20000) & (c < 0x40000)
+    zw = c == 0x200B
+    paired = np.zeros_like(wide)
+    paired[:, :-1] = wide[:, :-1] & zw[:, 1:]
+    lone_wide = wide & ~paired
+    lone_zw = zw.copy()
+    lone_zw[:, 1:] &= ~paired[:, :-1]
+    bad = lone_wide | lone_zw
+    if not bad.any():
+        return codes
+    out = c.copy()
+    out[bad] = 0x20
+    return out
+
+
 def classify(text: str) -> Script:
     """The script most of the letters in ``text`` are in, or NONE when there are none."""
     counts: dict[Script, int] = {}

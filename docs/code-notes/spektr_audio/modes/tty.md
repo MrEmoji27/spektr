@@ -98,3 +98,11 @@ With `ctx.stage` set (Android, lyric text "real"), TTY fills the stage sheet (ki
 `band`) and draws only the terminal round the words: no history rows, no big line, no cursor while
 a line is up. Before the first line the grid still shows "buffering". The app draws the words; see
 the bridge's notes (`spektr_android.md`, "TTY on the stage").
+
+## Native lines (2026-11-24)
+
+With lyrics script native, TTY wrote Devanagari straight into the cells (`BL._note` hands back
+native text): broken on the terminal. Now the line being sung is a "native" block item, printed
+by the renderer and typed a cluster at a time (`_draw_native`); the cursor leads it, on the left
+for right-to-left. History lines in another script go over as text too, at their rank's level.
+One row, not double: the cursor cannot follow a double-width row.

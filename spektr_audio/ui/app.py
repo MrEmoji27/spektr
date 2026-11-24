@@ -1998,8 +1998,8 @@ class Spektr(App):
                 "Native script shows every song in its own script, as it is written: Hindi, "
                 "Tamil, Malayalam, Bengali, Arabic, Persian, Urdu, Thai, Georgian and the rest, "
                 "printed as real text by the terminal, right to left where the language is. "
-                "It asks the lyric sites for the song's own script first. Lyrics and Bootleg "
-                "draw it; how well depends on your terminal's font (Tamil and Malayalam come "
+                "It asks the lyric sites for the song's own script first. Lyrics, Lyric Line, "
+                "TTY and Bootleg draw it; how well depends on your terminal's font (Tamil and Malayalam come "
                 "out tight in Windows Terminal). English letters writes Russian, Greek, Korean "
                 "and Japanese kana in English letters too (romanised, not translated).",
             ),

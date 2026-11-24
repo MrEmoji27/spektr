@@ -5,6 +5,7 @@ from functools import lru_cache
 
 import numpy as np
 
+from .. import lyrictext as LT
 from ..render import SPACE, cell_max, pack_braille
 from . import Ctx, dotfont, empty, mode
 from .gonio_beat import (
@@ -28,6 +29,8 @@ from .lyrics import (
     _finite,
     _gain,
     _latin,
+    _native,
+    _one,
     _put,
     pop_sweep,
     reading_for,
@@ -277,7 +280,8 @@ def _draw(ctx: Ctx, hollow: bool):
     playing = getattr(view, "playing", None)
     raw = lines[index] if state == "ready" and 0 <= index < len(lines) else ""
     text = safe_text(raw, _latin(ctx)) if raw else ""
-    big = bigify(text) if text else None
+    # A line in another script (lyrics script native) is printed at the foot, not spelt by the beam.
+    big = None if raw and _native(ctx) and LT.has_native(raw) else (bigify(text) if text else None)
     da = float(ctx.dot_aspect)
     path = (_hollow if hollow else _path)(big, dc, dr, round(da, 3)) if big else None
 
@@ -374,6 +378,18 @@ def _draw(ctx: Ctx, hollow: bool):
         _foot(ctx, codes, cidx, _MESSAGES.get(state, _MESSAGES["off"]))
     elif not lines:
         _foot(ctx, codes, cidx, _MESSAGES["none"])
+    elif raw and big is None and _native(ctx) and LT.has_native(raw):
+        # Another script (lyrics script native): the renderer prints it at the foot, the trace
+        # cleared behind it, the sung clusters lit.
+        top = min(h - 2, int(h * 0.78))
+        if h >= 6:
+            codes[top, :] = SPACE
+            said = reading_for(ctx, lines, index)
+            if said and top + 1 < h - 1:
+                reading_row(ctx, codes, cidx, top + 1, said, 0.4)
+            native = LT.native_text(raw)
+            sung = LT.native_progress(native, progress) if synced else len(LT.clusters(native))
+            ctx.overlay.append((top, 2, max(4, w - 4), native, _one(ctx, 0.35), _one(ctx, 0.9), sung, "centre"))
     elif text and big is None:
         _foot(ctx, codes, cidx, text, reading_for(ctx, lines, index))
     if playing is False and h >= 8:

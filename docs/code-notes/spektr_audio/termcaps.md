@@ -25,3 +25,8 @@ bit for bit as before (the goldens). On Windows Terminal with Cascadia Mono the 
 screen, `ZELLIJ` → zellij, or a `TERM` starting `screen` or `tmux` when those are missing. The
 doctor (`doctor._multiplexer`) and the widget (`_sixel_wanted`, False in screen and zellij) share
 it, so the two never disagree about which multiplexer spektr is inside.
+
+## `double_lines` (2026-11-24)
+
+Windows Terminal (`WT_SESSION`), no multiplexer; `SPEKTR_DOUBLE_LINES=0/1` overrides. Checked by
+eye: Hindi, Bengali, Arabic (joined), Japanese and Thai at double size. Tamil stays tight.

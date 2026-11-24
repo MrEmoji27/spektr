@@ -127,3 +127,12 @@ size. Measured: the worst frame at a line change went from about 4 ms to about 2
 
 `lyric_line` is now one call to `draw_line(ctx, boost=0.0)`. `boost` is added to the words' gain
 for a frame; Lyric Gonio passes its kick pulse there. Lyric Line passes nothing; goldens did not move.
+
+## Native and fontless lines (2026-11-24)
+
+`_native_line`: with an overlay (`Ctx.overlay`), a line in a script the grid cannot hold (lyrics
+script native), or one no font has letters for (kana, hanzi, hangul: `bigify` is None), goes to
+the renderer as one text line, 2 rows tall on the terminal (printed double size) and 40% of the
+height on Android. The rows under it stay empty, backdrop too. Native no longer refuses Arabic
+or Thai here. The reading goes under it. Without an overlay (Textual's path) the line is drawn in
+cells as before.

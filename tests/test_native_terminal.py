@@ -153,3 +153,146 @@ def test_switching_into_native_looks_the_song_up_again(tmp_path):
     app._set_lyrics_script("native")
     assert app._lyrics_key is None                     # dropped: fetched again for the new script
     assert config.load(tmp_path).lyrics_script == "native"
+
+
+# ── double size, Lyric Line, TTY, wide pairs ─────────────────────────────────
+
+def test_a_tall_line_prints_at_double_size_where_the_terminal_can():
+    s, pal = Screen(), _palette()
+    s.double_ok = True
+    codes, cidx = _blank(10, 40)
+    s.frame(codes, cidx, None, pal)
+    s.over_begin([(4, 0, 40, "abcd", 3, 9, 0, "c", 2)])
+    out = s.text_over(pal)
+    assert "\x1b#3" in out and "\x1b#4" in out
+    assert MOVE.format(5, 1 + (20 - 4) // 2) in out          # half the columns, centred in them
+
+
+def test_a_tall_line_is_one_row_where_the_terminal_cannot():
+    s, pal = Screen(), _palette()
+    codes, cidx = _blank(10, 40)
+    s.frame(codes, cidx, None, pal)
+    s.over_begin([(4, 0, 40, "abcd", 3, 9, 0, "c", 2)])
+    out = s.text_over(pal)
+    assert "\x1b#" not in out and MOVE.format(6, 1 + 18) in out
+
+
+def test_double_rows_go_back_to_single_when_the_line_goes():
+    s, pal = Screen(), _palette()
+    s.double_ok = True
+    codes, cidx = _blank(10, 40)
+    s.frame(codes, cidx, None, pal)
+    s.over_begin([(4, 0, 40, "abcd", 3, 9, 0, "c", 2)])
+    s.text_over(pal)
+    s.over_begin([])
+    undo = s.take_undo()
+    assert undo.count("\x1b#5") == 2
+    assert s.take_undo() == ""
+    s.over_begin([(4, 0, 40, "abcd", 3, 9, 0, "c", 2)])
+    s.text_over(pal)
+    assert s.single_all().count("\x1b#5") == 2              # Textual takes over: every one
+
+
+def test_double_lines_only_in_windows_terminal_and_not_through_a_multiplexer():
+    from spektr_audio import termcaps
+
+    assert termcaps.double_lines({"WT_SESSION": "x"})
+    assert not termcaps.double_lines({"WT_SESSION": "x", "TMUX": "1"})
+    assert not termcaps.double_lines({"TERM": "xterm-256color"})
+    assert termcaps.double_lines({"SPEKTR_DOUBLE_LINES": "1"})
+    assert not termcaps.double_lines({"WT_SESSION": "x", "SPEKTR_DOUBLE_LINES": "0"})
+
+
+def _lyric_frame(name, lines, script, overlay=True, secs=1.0):
+    import spektr_audio.modes as M
+    from spektr_audio.analysis import N_BANDS
+    from spektr_audio.modes import Ctx
+
+    m = next(m for m in M.MODES if m.name == name)
+    state, c = {}, None
+    times = tuple(i * 2.5 for i in range(len(lines)))
+    for k in range(int(secs * 60) + 1):
+        t = k / 60
+        i = min(len(lines) - 1, int(t // 2.5))
+        view = lyrics.LyricsView(state="ready", track="a - b", current=lines[i], progress=(t % 2.5) / 2.5,
+                                 synced=True, lines=tuple(lines), position=t, index=i, times=times,
+                                 duration=times[-1] + 2.5, playing=True, exact=True)
+        bands = np.full(N_BANDS, 0.4)
+        c = Ctx(w=120, h=30, bands=bands, peaks=bands, bands_l=bands, bands_r=bands,
+                stereo=np.zeros((256, 2)), wave=np.zeros(256), frame=k, t=t, dt=1 / 60,
+                energy=0.4, silent=False, palette=_palette(), state=state, lyric=view,
+                lyric_script=script, overlay=[] if overlay else None, overlay_big=False)
+        out = m.fn(c)
+    return np.asarray(out[0]), c.overlay
+
+
+def test_lyric_line_hands_a_native_line_over_big_instead_of_refusing():
+    codes, over = _lyric_frame("Lyric Line", ["حبيبي يا نور العين"], "native")
+    assert over and over[0][3] == "حبيبي يا نور العين" and over[0][8] == 2
+    text = "".join(chr(int(c)) for c in codes.ravel())
+    assert "cannot draw" not in text
+
+
+def test_lyric_line_prints_japanese_big_as_text_when_no_font_has_kana():
+    _codes, over = _lyric_frame("Lyric Line", ["夜に駆ける 君と"], "original")
+    assert over and over[0][3] == "夜に駆ける 君と" and over[0][8] == 2
+
+
+def test_lyric_line_without_an_overlay_draws_japanese_in_the_grid_as_before():
+    codes, over = _lyric_frame("Lyric Line", ["夜に駆ける 君と"], "original", overlay=False)
+    assert over is None and "夜" in "".join(chr(int(c)) for c in codes.ravel())
+
+
+def test_tty_never_writes_a_native_line_into_the_cells():
+    codes, over = _lyric_frame("TTY", ["तुम ही हो, अब तुम ही हो", "ज़िंदगी अब तुम ही हो"], "native", secs=4.0)
+    assert not any(0x0900 <= int(c) <= 0x097F for c in codes.ravel())
+    assert any("ज़िंदगी" in it[3] or "ज़िं" in it[3] for it in over)
+    assert any(it[3] == "तुम ही हो, अब तुम ही हो" for it in over)     # the line before, as history
+
+
+def test_a_wide_character_cut_from_its_partner_is_blanked():
+    from spektr_audio import lyrictext as LT
+
+    zw = 0x200B
+    codes = np.array([[ord("夜"), zw, ord("に"), ord("a"), zw, ord("x")]], dtype=np.uint32)
+    out = LT.mend_wide(codes)
+    assert out.tolist() == [[ord("夜"), zw, 0x20, ord("a"), 0x20, ord("x")]]
+    plain = np.full((3, 4), 0x2800, dtype=np.uint32)
+    assert LT.mend_wide(plain) is plain
+
+
+def test_the_morph_leaves_no_wide_character_alone_after_mending():
+    from spektr_audio import dissolve, lyrictext as LT
+
+    a = _lyric_frame("Lyrics", ["夜に駆ける 君と二人で", "沈むように溶けてゆくように"], "original", overlay=False)[0]
+    b = _lyric_frame("Lyric Line", ["夜に駆ける 君と二人で"], "original", overlay=False)[0]
+    cidx = np.zeros(a.shape, dtype=np.uint8)
+    for p in (0.2, 0.5, 0.8):
+        out = LT.mend_wide(dissolve.blend((a, cidx), (b, cidx), p, push=0.5)[0])
+        wide = np.vectorize(lambda c: c > 0x1000 and LT.is_wide(chr(int(c))))(out)
+        nxt = np.zeros_like(wide)
+        nxt[:, :-1] = out[:, 1:] == 0x200B
+        assert not (wide & ~nxt).any()
+
+
+def test_the_terminal_width_counts_spacing_vowel_signs_not_marks_on_a_letter():
+    from spektr_audio import lyrictext as LT
+
+    # Asked of Windows Terminal itself: each printed, then the cursor position read back.
+    assert LT.term_width("तुम ही हो") == 8
+    assert LT.term_width("ज़िंदगी") == 5
+    assert LT.term_width("ฉันรักเธอ") == 7
+    assert LT.term_width("夜に駆ける") == 10
+    assert LT.term_width("abc") == 3
+
+
+def test_lyric_gonio_prints_a_native_line_at_its_foot_and_spells_no_question_marks():
+    codes, over = _lyric_frame("Lyric Gonio", ["حبيبي يا نور العين"], "native")
+    assert over and over[0][3] == "حبيبي يا نور العين"
+    assert "?" not in "".join(chr(int(c)) for c in codes.ravel())
+
+
+def test_lyric_rain_names_the_modes_that_show_another_script():
+    codes, _over = _lyric_frame("Lyric Rain", ["حبيبي يا نور العين"], "native")
+    text = "".join(chr(int(c)) for c in codes.ravel())
+    assert "Latin dots" in text

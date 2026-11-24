@@ -175,3 +175,9 @@ What it does now:
   `FIGURE_DOTS` (50) dots of screen. A line at any detail.
 
 Cost: 0.7 ms at 190x50, 2.4 ms at 380x100. Lyric Gonio itself is not changed.
+
+## Native lines (2026-11-24)
+
+With lyrics script native, a line in a script the grid cannot hold is not spelt by the beam (it
+spelt the `???` its Latin form came out as): the renderer prints it at the foot (`Ctx.overlay`),
+the sung clusters lit, the reading under it.

@@ -102,3 +102,20 @@ Used by the Android app's name easter egg.
 
 `_normalise` holds 512 entries and `width` 2048, both keyed by a lyric line's text. A song's lines
 fit many times over; a long session no longer keeps every line of every song it ever showed.
+
+## `mend_wide` (2026-11-24)
+
+The stray kana of 2026-11-21 (Lyric Line, a Japanese song, letters left on screen for seconds).
+Cause: the morph (`dissolve.blend`) moves cells one by one, so a wide character can land without
+its ZWSP partner (65 in one frame, measured). The terminal then draws it two columns wide and
+pushes the rest of its run one cell right; the writer believes the old cells, so ghosts stay
+until those cells change. `mend_wide` blanks a wide character with no partner and a partner
+with no character. One compare when a frame has no wide character (braille and blocks are below
+the test); about 40 us on a Japanese frame. The widget runs it on every frame.
+
+## `term_width` (2026-11-24)
+
+How far a terminal moves for text it shapes itself (`render.direct.Screen.text_over`): every code
+point but Mn, Me and Cf, two for a wide one. Windows Terminal was asked where the cursor landed
+after 39 lines in 17 scripts (a probe that printed each and asked for the cursor): 35 exact, the rest one cell
+out. Counting clusters was 2 to 5 cells short on a Hindi line, so native lines sat off centre.

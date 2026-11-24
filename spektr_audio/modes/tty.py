@@ -9,6 +9,7 @@ import numpy as np
 
 from .. import __version__, fonts
 from .. import lyrictext as LT
+from .. import rtl
 from ..render import SPACE
 from . import Ctx, empty, mode
 from . import boot as B
@@ -20,6 +21,8 @@ from .lyrics import (
     _finite,
     _gain,
     _latin,
+    _native,
+    _one,
     reading_for,
     safe_text,
     stage_sheet,
@@ -207,6 +210,23 @@ def _centre(w: int, width: int) -> int:
     return max(_X, (w - width) // 2)
 
 
+def _draw_native(ctx: Ctx, y: int, item: tuple, burn: float) -> tuple[int, int]:
+    """The line being sung in another script, as text for the renderer (``Ctx.overlay``): the
+    clusters sung so far, hot, centred; where the cursor goes after them."""
+    _kind, text, progress, synced = item
+    groups = LT.clusters(text)
+    typed = LT.native_progress(text, progress) if synced else len(groups)
+    shown = "".join(groups[:typed])
+    cells = LT.term_width(shown)
+    x0 = _centre(ctx.w, cells)
+    if shown:
+        hot = _one(ctx, min(1.0, B.HOT * max(0.6, burn)))
+        ctx.overlay.append((y, _X, ctx.w - 2 * _X, shown, hot, hot, len(groups[:typed]), "centre"))
+    if rtl.has_rtl(text):
+        return y, max(_X, x0 - 2)       # right to left: the line grows leftwards, the cursor leads it
+    return y, x0 + cells
+
+
 def _height(item) -> int:
     return item[1].height + 1 if item[0] == "art" else 1
 
@@ -226,13 +246,18 @@ def _history(ctx: Ctx, st: dict, view, index: int) -> list[tuple]:
     in brightness over ``_SHIFT_S``. At most ``_HISTORY_MAX`` of them, so with the line being sung
     four lines are on screen, each older one dimmer."""
     latin = _latin(ctx)
+    native = _native(ctx)
     lines = tuple(getattr(view, "lines", ()) or ())
     done = [i for i in range(min(max(index, 0), len(lines))) if str(lines[i]).strip()][-_HISTORY_MAX:]
     moved = float(np.clip((ctx.t - st["last"]) / _SHIFT_S, 0.0, 1.0))
     out = []
     for k, i in enumerate(done):
         rank = len(done) - 1 - k
-        row = _one_row(safe_text(str(lines[i]), latin), max(4, ctx.w - 2 * _X))
+        raw = str(lines[i])
+        if native and LT.has_native(raw):
+            row = LT.native_text(raw)        # printed by the renderer (``_draw_native``)
+        else:
+            row = _one_row(safe_text(raw, latin), max(4, ctx.w - 2 * _X))
         n = LT.width(row)
         if rank == 0:
             # The line just sung: from the current line's light down to its rank as it settles.
@@ -309,6 +334,10 @@ def tty(ctx: Ctx):
         if staged and index >= 0:
             block = [("plain", "", np.zeros(0))]
             # the app draws the cursor after what it has typed (see below)
+        elif text and st.get("native_line") and _native(ctx):
+            # A script the grid cannot hold (lyrics script native): one row of real text, handed to
+            # the renderer, typed out a letter cluster at a time as it is sung.
+            block = [("native", text, progress, synced)]
         elif text:
             block = _block(ctx, text, progress, synced, age, burn, calm, room)
             said = reading_for(ctx, tuple(getattr(view, "lines", ()) or ()), index)
@@ -369,6 +398,11 @@ def tty(ctx: Ctx):
             level[: LT.width(_USER)] = _PROMPT
             late.append((y, _X, LT.clip(row, w - _X), level))
             end = (y, _X + LT.width(row))
+        elif kind == "native" or (kind == "lyric" and _native(ctx) and LT.has_native(item[1])):
+            end = _draw_native(ctx, y, item, burn) if kind == "native" else end
+            if kind == "lyric":
+                level = float(item[2][0]) if len(item[2]) else 0.5
+                ctx.overlay.append((y, _X, w - 2 * _X, item[1], _one(ctx, level), _one(ctx, level), 0, "centre"))
         elif kind in ("plain", "lyric", "reading"):
             row = LT.clip(item[1], w - _X)
             x0 = _centre(w, item[3] if len(item) > 3 else LT.width(row)) if kind != "plain" else _X

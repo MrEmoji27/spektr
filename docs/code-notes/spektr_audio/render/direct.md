@@ -144,3 +144,12 @@ each overlay line with a cursor move and two colours (sung part bright, rest dim
   to -2, so `frame` writes them again, blank. Nothing old stays. `forget` drops the lines too,
   so a full redraw prints them again.
 - A line over a Textual cell (`skip`) is left out.
+
+## Double-size rows (2026-11-24)
+
+A text-over line two or more rows tall prints at double size (DECDHL: `ESC # 3` top half,
+`ESC # 4` bottom half) where `double_ok`: the terminal does it (`termcaps.double_lines`, Windows
+Terminal only) and the cells span the whole width, since the size belongs to the row. A double
+row has half the columns. `_tall` holds the rows made double; when a line goes, `over_begin`
+queues `ESC # 5` for its rows (`take_undo`, sent before the frame) and marks the whole row to be
+written again. `single_all` resets every one at once when Textual takes the screen.

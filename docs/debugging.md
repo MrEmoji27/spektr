@@ -310,7 +310,9 @@ as text and lets the terminal shape them, so the terminal's font decides. Tamil 
 come out tight in Windows Terminal: it gives a letter cluster one cell. A box means the font has
 no such letters; set a fallback font in the terminal. Lines sit a little off centre: spektr
 guesses the width, the terminal knows it. With a panel, banner or transparent theme up, the lines
-go back to Latin letters until it closes. Lyric Line and TTY draw in grid fonts, so Latin always.
+go back to Latin letters until it closes. Lyric Line prints those lines double size in Windows Terminal, one row elsewhere
+(`SPEKTR_DOUBLE_LINES=1` forces double, `0` turns it off). Arabic at normal size shows small gaps
+between letters: the terminal's fallback font, squeezed into a cell each.
 
 **Lyrics in the song's own script (Android).** Settings, lyrics script: native. If a song stays in
 Latin letters, nobody has uploaded its words in its own script; spektr keeps timed words over

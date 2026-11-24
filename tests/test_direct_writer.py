@@ -268,8 +268,16 @@ def test_the_direct_writer_puts_every_row_where_textual_would(tmp_path):
                 def forget(self):
                     real.forget()
 
+                double_ok = False
+
                 def over_begin(self, items):
                     return False
+
+                def take_undo(self):
+                    return ""
+
+                def single_all(self):
+                    return ""
 
                 def text_over(self, *a):
                     return ""
