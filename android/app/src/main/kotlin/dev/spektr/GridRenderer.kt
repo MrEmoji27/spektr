@@ -349,7 +349,7 @@ class GridRenderer(
         if (f.h == SKYLINE_ID) uploadSkyline(f, w, h)
         if (f.h == CHART_ID) uploadStars(f)
         if (f.h == KAL_ID) uploadGlass(f)
-        if (f.h == VAL_ID) uploadOutline(f)
+        if (f.h == VAL_ID || f.h == LOCKET_ID || f.h == LOCKET_BEAT_ID) uploadOutline(f)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -388,7 +388,8 @@ class GridRenderer(
         }
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         if (f.h == KAL_ID) GLES30.glUniform4fv(loc(prog, "uCut"), 144, kalCuts, 0)
-        if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID || f.h == VAL_ID) {
+        if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID || f.h == VAL_ID || f.h == LOCKET_ID ||
+            f.h == LOCKET_BEAT_ID) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -1517,6 +1518,64 @@ void main() {
     o = vec4(field > 0.0 ? P(112 + s) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Locket frame (spektr_audio.modes.field_hearts.LOCKET_GPU_FLOATS); the two
+         *  Lockets share one shader. */
+        const val LOCKET_FLOATS = 89
+        const val LOCKET_ID = 20
+        const val LOCKET_BEAT_ID = 21
+
+        /** Locket at the screen's own detail: every pixel measured in heart radii (the outline in
+         *  uTown, read between angles), the rim swelling by its band, the rings by their profile
+         *  (1 - d^2 or 1 - d^3) continuous where the terminal steps through a table.
+         *  tests/test_locket_gpu.py runs a numpy copy of this shader. */
+        private const val LOCKET_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[23];
+uniform vec2 uOut;
+uniform sampler2D uTown;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+void main() {
+    float dc = P(0), dr = P(1), core = P(2), beat = P(3);
+    int n = int(P(4));
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float cx = (dc - 1.0) * 0.5, cy = (dr - 1.0) * 0.5;
+    float gx = (X - cx) / max(cx, 1.0), gy = (cy - Y) / max(cy, 1.0);
+    float ang = atan(gy, gx);
+    float a = (ang + 3.14159265) / 6.2831853 * 1024.0;
+    float a0 = floor(a);
+    int i0 = int(mod(a0, 1024.0));
+    float rh = mix(texelFetch(uTown, ivec2(i0, 0), 0).r, texelFetch(uTown, ivec2((i0 + 1) % 1024, 0), 0).r, a - a0);
+    float scale = sqrt(gx * gx + gy * gy) / max(rh, 1e-3);
+    float turn = fract((ang + 1.5707963) / 6.2831853);
+    float tpos = (1.0 - abs(turn * 2.0 - 1.0)) * 7.0;
+    int t0 = int(floor(tpos));
+    int t1 = min(t0 + 1, 7);
+    float tf = (1.0 - cos((tpos - float(t0)) * 3.14159265)) * 0.5;
+    float band = mix(P(16 + t0), P(16 + t1), tf);
+    float glow = 0.0;
+    float rimR = core * (0.94 + 0.16 * band), rimW = 0.020 + 0.018 * beat + 0.016 * band;
+    if (abs(scale - rimR) < rimW) glow = 0.45 + 0.30 * band + 0.25 * beat;
+    for (int k = 0; k < 12; k++) {
+        if (k >= n) break;
+        vec4 r = uQ[6 + k];
+        float d = abs(scale - r.x) / r.y;
+        if (d < 1.0) glow = max(glow, r.z * (1.0 - (r.w > 2.5 ? d * d * d : d * d)));
+    }
+    uvec2 q = uvec2(p);
+    float nz = float(pcg(q.x + pcg(q.y + 83u)) & 0xFFFFu) / 65536.0;
+    int s = clamp(int(floor(clamp(glow, 0.0, 1.0) * 16.0 + nz)), 0, 16);
+    o = vec4(glow > 0.10 ? P(72 + s) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -1528,7 +1587,8 @@ void main() {
                 CHART_ID to (CHART_FS to CHART_FLOATS), PLASMA_ID to (PLASMA_FS to PLASMA_FLOATS),
                 CHLADNI_ID to (CHLADNI_FS to CHLADNI_FLOATS), CHLADNI_FLOW_ID to (CHLADNI_FS to CHLADNI_FLOATS),
                 CHLADNI_EXTREME_ID to (CHLADNI_FS to CHLADNI_FLOATS), KAL_ID to (KAL_FS to KAL_FLOATS),
-                VAL_ID to (VAL_FS to VAL_FLOATS))
+                VAL_ID to (VAL_FS to VAL_FLOATS), LOCKET_ID to (LOCKET_FS to LOCKET_FLOATS),
+                LOCKET_BEAT_ID to (LOCKET_FS to LOCKET_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

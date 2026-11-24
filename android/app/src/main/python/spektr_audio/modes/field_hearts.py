@@ -316,8 +316,16 @@ def locket(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
-
     _g = ctx.scratch("locket_geo", lambda: _locket_geo(dr, dc))
+    core, beat, rings = _locket_advance(ctx, _g)
+    glow = _locket_rim(ctx, _g, core, beat)
+    return _locket_out(ctx, _locket_rings(_g, glow, rings))
+
+
+def _locket_advance(ctx: Ctx, _g: dict):
+    """One frame of the music into Locket: the beat, the resting heart's size, rings born on a hit
+    (or now and then in quiet) and flown outward. Returns (core, beat, rings). The terminal's
+    drawing and the tablet's GPU (``locket_gpu``) both start from this."""
 
     st = ctx.scratch("locket", lambda: {
         "z": np.zeros(_LOCKET_RINGS, dtype=np.float32),
@@ -334,8 +342,6 @@ def locket(ctx: Ctx):
     if onsets:
         st["beat"] = min(1.5, st["beat"] + 0.8 + 0.5 * ctx.onset_strength)
     core = float(0.22 + 0.04 * bass + 0.05 * st["beat"])
-
-    glow = _locket_rim(ctx, _g, core, st["beat"])
 
     st["since"] = 0.0 if onsets else st["since"] + max(ctx.dt, 0.0)
     if onsets:
@@ -369,27 +375,38 @@ def locket(ctx: Ctx):
         st["z"][st["z"] <= 0.02] = 0.0
         gone = (st["z"] > 0.0) & (st["r0"] > st["z"] * np.float32(_g["rmax"]))
         st["z"][gone] = np.float32(0.0)
+    return core, st["beat"], _locket_ring_list(st)
 
-    sc_at = _g["sc_at"]
-    lut = None
+
+def _locket_ring_list(st: dict) -> list:
+    """Locket's live rings as (scale, width, light, 2): a soft band 1 - (d / width)^2."""
+    rings = []
     for i in np.flatnonzero(st["z"] > 0.0):
         z = float(st["z"][i])
-        sc = float(st["r0"][i]) / z
-        w = 0.014 + 0.055 * (1.0 - z)
-        d = np.abs(sc_at - np.float32(sc))
-        band = d < np.float32(w)
-        if not band.any():
-            continue
-        a = float(st["amp"][i]) * (0.30 + 0.70 * z) * min(1.0, (1.0 - z) / 0.10)
-        dm = d * np.float32(1.0 / w)
-        soft = np.where(band, np.float32(a) * (np.float32(1.0) - dm * dm),
-                        np.float32(0.0))
-        lut = soft if lut is None else np.maximum(lut, soft, out=lut)
+        rings.append((float(st["r0"][i]) / z, 0.014 + 0.055 * (1.0 - z),
+                      float(st["amp"][i]) * (0.30 + 0.70 * z) * min(1.0, (1.0 - z) / 0.10), 2))
+    return rings
 
+
+def _locket_rings(_g: dict, glow: np.ndarray, rings: list) -> np.ndarray:
+    """The rings into the glow, through a table over the heart's scale (1024 steps)."""
+    sc_at = _g["sc_at"]
+    lut = None
+    for sc, w, a, power in rings:
+        if power == 2:
+            d = np.abs(sc_at - np.float32(sc))
+            band = d < np.float32(w)
+            if not band.any():
+                continue
+            dm = d * np.float32(1.0 / w)
+            ring = np.where(band, np.float32(a) * (np.float32(1.0) - dm * dm), np.float32(0.0))
+        else:
+            d = np.abs(sc_at - np.float32(sc)) / np.float32(w)
+            ring = np.where(d < 1.0, np.float32(a) * (np.float32(1.0) - d * d * d), np.float32(0.0))
+        lut = ring if lut is None else np.maximum(lut, ring)
     if lut is not None:
-        np.maximum(glow, lut[_g["sidx"]], out=glow)
-
-    return _locket_out(ctx, glow)
+        np.maximum(glow, lut[_g["sidx"]].astype(np.float32), out=glow)
+    return glow
 
 
 
@@ -429,6 +446,14 @@ def locket_beat(ctx: Ctx):
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
     _g = ctx.scratch("locket_geo", lambda: _locket_geo(dr, dc))
+    core, beat, rings = _locket_beat_advance(ctx)
+    glow = _locket_rim(ctx, _g, core, beat)
+    return _locket_out(ctx, _locket_rings(_g, glow, rings))
+
+
+def _locket_beat_advance(ctx: Ctx):
+    """One frame of the music into Locket Beat: rings sent on the beat and streamed between beats,
+    a hit's ring by its drum. Returns (core, beat, rings) as ``_locket_advance``."""
     st = ctx.scratch("locket_beat", lambda: {
         "born": np.full(_SHOT_RINGS, -99.0), "r0": np.zeros(_SHOT_RINGS),
         "amp": np.zeros(_SHOT_RINGS), "wide": np.ones(_SHOT_RINGS),
@@ -503,9 +528,7 @@ def locket_beat(ctx: Ctx):
         elif not period or near > _ON_BEAT:
             st["last"] = send(amp * (1.0 if not period else 0.8), wide, 0.6 + 0.5 * amp)
 
-    glow = _locket_rim(ctx, _g, core, st["beat"])
-    sc_at = _g["sc_at"]
-    lut = None
+    rings = []
     for i in range(_SHOT_RINGS):
         age = ctx.t - st["born"][i]
         span = float(st["life"][i])
@@ -513,13 +536,63 @@ def locket_beat(ctx: Ctx):
             continue
         u = age / span
         start = float(st["r0"][i])
-        sc = start + (_RING_END - start) * (1.0 - (1.0 - u) ** 2.0)
-        width = _SHOT_WIDTH * float(st["wide"][i]) * (1.0 + 0.5 * u)
-        a = float(st["amp"][i]) * (1.0 - u) * min(1.0, age / 0.04)
-        d = np.abs(sc_at - np.float32(sc)) / np.float32(width)
-        ring = np.where(d < 1.0, np.float32(a) * (np.float32(1.0) - d * d * d),
-                        np.float32(0.0))
-        lut = ring if lut is None else np.maximum(lut, ring)
-    if lut is not None:
-        np.maximum(glow, lut[_g["sidx"]].astype(np.float32), out=glow)
-    return _locket_out(ctx, glow)
+        rings.append((start + (_RING_END - start) * (1.0 - (1.0 - u) ** 2.0),
+                      _SHOT_WIDTH * float(st["wide"][i]) * (1.0 + 0.5 * u),
+                      float(st["amp"][i]) * (1.0 - u) * min(1.0, age / 0.04), 3))
+    return core, st["beat"], rings
+
+
+#: Floats in a Locket frame: the head, the 8 bands, 12 rings of four, the colour table.
+LOCKET_GPU_FLOATS = 16 + 8 + 4 * 12 + 17
+
+
+def _locket_frame(ctx: Ctx, core: float, beat: float, rings: list) -> np.ndarray:
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    out = np.zeros(LOCKET_GPU_FLOATS, dtype=np.float64)
+    rings = rings[:12]
+    out[:5] = (dc, dr, core, beat, len(rings))
+    out[16:24] = resample_bands(ctx.bands, 8)
+    for k, ring in enumerate(rings):
+        out[24 + 4 * k:28 + 4 * k] = ring
+    out[24 + 48:] = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
+def locket_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Locket for a GPU (the Android app): the music advanced exactly as for the dots, then
+    ``LOCKET_GPU_FLOATS`` float32; ``locket_gpu_bytes`` sends the heart's outline once (radius at
+    1024 angles). The shader measures every pixel in heart radii, draws the rim by its band and the
+    rings by their profile. Head: design width and height, the resting heart's size, the beat, how
+    many rings, 0s. Then the 8 bands; then each ring as (heart radii, width, light, profile power);
+    then the colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    _g = ctx.scratch("locket_geo", lambda: _locket_geo(dr, dc))
+    return _locket_frame(ctx, *_locket_advance(ctx, _g))
+
+
+def locket_beat_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Locket Beat for a GPU: as ``locket_gpu``, its rings streamed in time."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    return _locket_frame(ctx, *_locket_beat_advance(ctx))
+
+
+def locket_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """With ``town``: the locket heart's radius at 1024 angles from -pi, float32."""
+    if not town:
+        return b""
+    na = 1024
+    th = np.linspace(-math.pi, math.pi, na, endpoint=False)
+    rs = np.linspace(0.02, 1.60, 320)[:, None]
+    u = (rs * np.cos(th)[None, :]) / 0.92
+    v = (rs * np.sin(th)[None, :]) / 0.92 * 1.18 + 0.06
+    q = u * u + v * v - 1.0
+    ins = (q * q * q - u * u * v * v * v) <= 0.0
+    idx = ins.shape[0] - 1 - np.argmax(ins[::-1], axis=0)
+    return np.where(ins.any(axis=0), rs[:, 0][idx], 0.02).astype("<f4").tobytes()
+
+
+locket_beat_gpu_bytes = locket_gpu_bytes

@@ -618,3 +618,11 @@ heart inside its bounding box. Locket 6.4 -> 2.4 ms, Valentine 5.2 -> 2.0, bit-i
 `_val_state`, `_val_advance` (lub and dub, the big heart's scale, small hearts born, risen, shrunk;
 returns the scale and the hearts still big enough) and the drawing. The picture did not move.
 `valentine_gpu` (129 floats) and `valentine_gpu_bytes` (the outline once). `tests/test_valentine_gpu.py`.
+
+## The Lockets on the GPU (2026-11-24)
+
+`_locket_advance` / `_locket_beat_advance` return (core, beat, rings); each ring is (heart radii,
+width, light, profile power); `_locket_rings` draws any list through the 1024-step table as
+before. The pictures did not move. `locket_gpu`, `locket_beat_gpu` (89 floats) and
+`locket_gpu_bytes` (the outline once). `tests/test_locket_gpu.py`: lit dots within one dot of
+Python's (the table and 256 angles vs continuous).

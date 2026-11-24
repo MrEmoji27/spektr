@@ -204,3 +204,8 @@ nested hearts. Tablet: 60 fps at 1.12 px / 4.6 ms.
 Left on the cell path on purpose: Dither, Dither Storm, Dither Storm Extreme. Their look is the
 one-bit ordered dither at dot scale; at screen detail it turns to grey noise, and the grid already
 draws their dots round. The GPU would only save about 1.5 ms of CPU.
+
+20 Locket, 21 Locket Beat (one `LOCKET_FS`): every pixel in heart radii (the locket's outline via
+`uploadOutline`), the rim by the 8 bands, up to 12 rings as (heart radii, width, light, profile
+power 2 or 3), continuous where the terminal reads a 1024-step table. Tablet: 60 fps at 1.19 px,
+4.1 and 5.0 ms.
