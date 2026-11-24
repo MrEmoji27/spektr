@@ -82,6 +82,10 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: JP Pulse drawn by the GPU.** The ring of spokes at the screen's own detail: each
+band's bulbs ring segments lit in their zone, the peaks thin glowing arcs, the unlit bulbs dark
+lenses, smooth spoke edges. Python's share fell from 2.6 to 0.8 ms a frame.
+
 **Android: JP Bars and JP Drift drawn by the GPU.** Every bulb is a lamp now, at the screen's
 own detail: rounded, lit in its zone with a brighter core, unlit ones dark lenses, the peak lamps
 and caps slim bars. Python sends a byte a bulb, exactly the terminal's glyphs (tested frame by

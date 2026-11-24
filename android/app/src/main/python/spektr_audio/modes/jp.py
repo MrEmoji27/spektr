@@ -509,17 +509,10 @@ def jp_stack(ctx: Ctx):
     return codes, cidx
 
 
-@mode("JP Pulse", group="jp",
-      blurb="the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat")
-def jp_pulse(ctx: Ctx):
-    """The same ladder, once round the circle: one spoke of bulbs per band."""
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 16 or dc < 16:
-        return empty(ctx.w, ctx.h)
-
-    dist, turn, max_r = _polar(ctx)
+def _jp_pulse_advance(ctx: Ctx) -> dict:
+    """One frame of JP Pulse: the ring's spin, the beat's flash, the chase running round it, and
+    each band's reach and peak in bulbs. The glyphs and the tablet's GPU both draw from this."""
     n = int(min(24, ctx.n_display))
-    steps = 512
 
     st = ctx.scratch("jp_pulse", lambda: {
         "spin": 0.0,
@@ -548,6 +541,46 @@ def jp_pulse(ctx: Ctx):
         amp = float(st["amp"][k]) * (1.0 - age / lap)
         chase = np.maximum(chase, np.float32(amp) * np.clip(1.0 - d / 1.6, 0.0, 1.0))
 
+    lv = ctx.display_bands(n).astype(np.float32)
+    drive = np.clip(lv + chase * np.float32(0.55) + np.float32(ctx.pulse * 0.06), 0.0, 1.0)
+    top_b = np.where(drive > _QUIET, np.floor(drive * _RING_SEGS), 0).astype(np.int16)
+    pk = ctx.display_peaks(n).astype(np.float32)
+    pk_b = np.where(pk > _QUIET,
+                    np.floor(np.clip(pk, 0.0, 0.999) * _RING_SEGS), -1).astype(np.int16)
+
+    return {"n": n, "spin": st["spin"], "flash": 0.0 <= ctx.t - st["flash"] < _RING_FLASH_S,
+            "top_b": top_b, "pk_b": pk_b}
+
+
+#: Floats in a ``jp_pulse_gpu`` frame: the head, the bands' reach (24), their peaks (24), the colours.
+JP_PULSE_GPU_FLOATS = 16 + 24 + 24 + 17
+
+
+def jp_pulse_gpu(ctx: Ctx):
+    """JP Pulse for a GPU (the Android app): the ring advanced exactly as for the dots, then
+    ``JP_PULSE_GPU_FLOATS`` float32; the shader draws every spoke's bulbs as lamps at the screen's
+    own detail. Head: design width and height, bands, the spin, the flash (0 or 1), the ring's
+    radius, the unlit colour, 0s. Then each band's reach and peak in bulbs (-1 none), the colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 16:
+        return None
+    m = _jp_pulse_advance(ctx)
+    _, _, max_r = _polar(ctx)
+    n = m["n"]
+    out = np.zeros(JP_PULSE_GPU_FLOATS, dtype=np.float64)
+    out[:7] = (dc, dr, n, m["spin"], 1.0 if m["flash"] else 0.0, max_r, recede_index(ctx.palette))
+    out[16:16 + n] = m["top_b"]
+    out[40:40 + n] = m["pk_b"]
+    out[64:] = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
+def _jp_pulse_masks(ctx: Ctx, m: dict):
+    """The dots JP Pulse lights: (lit, peak, unlit, warmth), from the frame's ``m``."""
+    dist, turn, max_r = _polar(ctx)
+    n = m["n"]
+    steps = 512
+
     def radial():
         segs = float(_RING_SEGS)
         r0 = max_r * 0.26
@@ -575,13 +608,7 @@ def jp_pulse(ctx: Ctx):
 
     geo = ctx.scratch("jp_dial", radial)
 
-    lv = ctx.display_bands(n).astype(np.float32)
-    drive = np.clip(lv + chase * np.float32(0.55) + np.float32(ctx.pulse * 0.06), 0.0, 1.0)
-    top_b = np.where(drive > _QUIET, np.floor(drive * _RING_SEGS), 0).astype(np.int16)
-    pk = ctx.display_peaks(n).astype(np.float32)
-    pk_b = np.where(pk > _QUIET,
-                    np.floor(np.clip(pk, 0.0, 0.999) * _RING_SEGS), -1).astype(np.int16)
-
+    top_b, pk_b = m["top_b"], m["pk_b"]
     pos = np.arange(steps, dtype=np.float32) * np.float32(n / steps)
     band = pos.astype(np.int32)
     gut = pos - band
@@ -589,21 +616,32 @@ def jp_pulse(ctx: Ctx):
     top_a = np.where(spoke, top_b[band], -1).astype(np.int16)
     pk_a = np.where(spoke & (pk_b[band] > top_b[band]), pk_b[band], -1).astype(np.int16)
 
-    shift = int(st["spin"] * steps) & (steps - 1)
+    shift = int(m["spin"] * steps) & (steps - 1)
     idx = (geo["idx0"] + shift) & (steps - 1)
     reach = top_a[idx]
 
     bulb = geo["bulb"]
     lit = geo["ok"] & (bulb < reach)
-    if 0.0 <= ctx.t - st["flash"] < _RING_FLASH_S:
+    if m["flash"]:
         lit |= geo["ok"] & (bulb == _RING_SEGS - 1) & spoke[idx]
     peak = geo["thin"] & (bulb == pk_a[idx])
     centre = (np.abs(gut - np.float32(0.5)) < np.float32(0.06))[idx]
     unlit = geo["dotted"] & centre & (reach >= 0) & ~(bulb < reach)
+    return lit, peak, unlit, geo["warm"]
+
+
+@mode("JP Pulse", group="jp",
+      blurb="the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat")
+def jp_pulse(ctx: Ctx):
+    """The same ladder, once round the circle: one spoke of bulbs per band."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 16:
+        return empty(ctx.w, ctx.h)
+    lit, peak, unlit, warm = _jp_pulse_masks(ctx, _jp_pulse_advance(ctx))
     codes = pack_braille(lit | peak | unlit)
 
-    heat = np.full(bulb.shape, np.float32(-1.0), dtype=np.float32)
-    np.copyto(heat, geo["warm"], where=lit | peak)
+    heat = np.full(lit.shape, np.float32(-1.0), dtype=np.float32)
+    np.copyto(heat, warm, where=lit | peak)
     hot = cell_max(heat)
     cidx = np.where(hot < 0.0, recede_index(ctx.palette), ctx.ramp(hot)).astype(np.int32)
     return codes, cidx

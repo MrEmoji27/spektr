@@ -2112,6 +2112,63 @@ void main() {
     o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a JP Pulse frame (spektr_audio.modes.jp.JP_PULSE_GPU_FLOATS); its id. */
+        const val JP_PULSE_FLOATS = 81
+        const val JP_PULSE_ID = 34
+
+        /** JP Pulse at the screen's own detail: the ring of spokes, each band's bulbs lamps on its
+         *  spoke, lit in their zone with a brighter core, the beat's flash on the outer ring, the
+         *  peaks thin arcs, unlit bulbs dark lenses. tests/test_jp_pulse_gpu.py runs a numpy copy. */
+        private const val JP_PULSE_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[81];
+uniform vec2 uOut;
+out vec4 o;
+float zone(float up) {
+    if (up >= 0.8) return 0.9 + (up - 0.8) * 0.5;
+    if (up >= 0.55) return 0.6 + (up - 0.55) * 0.4;
+    return 0.22 + up * 0.3;
+}
+void main() {
+    float dc = uP[0], dr = uP[1];
+    int n = int(uP[2] + 0.5);
+    float spin = uP[3], flash = uP[4], maxr = uP[5], rec = uP[6];
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float cx = dc * 0.5, cy = dr * 0.5;
+    vec2 q = vec2((X - cx) * (cy / max(cx, 1.0)), Y - cy);
+    float dist = length(q);
+    float turn = atan(q.y, q.x) / 6.2831853;
+    if (turn < 0.0) turn += 1.0;
+    float pos = fract(turn + spin) * float(n);
+    int band = min(int(floor(pos)), n - 1);
+    float gut = pos - float(band);
+    bool spoke = gut > 0.16 && gut < 0.84;
+    float r0 = maxr * 0.26, r1 = maxr * 0.94, segs = 12.0;
+    float pitch = (r1 - r0) / segs;
+    float s = (dist - r0) * segs / (r1 - r0);
+    float b = floor(s), f = s - b;
+    bool inside = s >= 0.0 && s < segs;
+    float idx = -1.0;
+    if (spoke && inside) {
+        float top = uP[16 + band], pk = uP[40 + band];
+        float warm = floor(zone(clamp(s / segs, 0.0, 1.0)) * 16.0 + 0.5);
+        if (f < 0.6) {
+            if (b < top || (flash > 0.5 && b == segs - 1.0)) {
+                float qn = warm;
+                if (f > 0.1 && f < 0.5 && gut > 0.3 && gut < 0.7) qn = min(16.0, qn + 2.0);
+                idx = uP[64 + int(qn)];
+            } else {
+                idx = max(1.0, floor(rec * 0.6));
+            }
+        }
+        if (pk > top && b == pk && f < min(0.6, max(0.22, 1.05 / pitch))) idx = uP[64 + int(warm)];
+    }
+    o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -2129,7 +2186,8 @@ void main() {
                 RETRO_ID to (RETRO_FS to RETRO_FLOATS), RADIAL_ID to (RADIAL_FS to POLAR_FLOATS),
                 ARCS_ID to (ARCS_FS to POLAR_FLOATS), RIPTIDE_ID to (RIPTIDE_FS to RIPTIDE_FLOATS),
                 NEEDLE_ID to (NEEDLE_FS to NEEDLE_FLOATS),
-                JP_BARS_ID to (JP_LED_FS to JP_LED_FLOATS), JP_DRIFT_ID to (JP_LED_FS to JP_LED_FLOATS))
+                JP_BARS_ID to (JP_LED_FS to JP_LED_FLOATS), JP_DRIFT_ID to (JP_LED_FS to JP_LED_FLOATS),
+                JP_PULSE_ID to (JP_PULSE_FS to JP_PULSE_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

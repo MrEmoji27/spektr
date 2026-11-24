@@ -585,3 +585,15 @@ the lit ones with a core four ramp steps brighter, unlit ones a dark lens at 60%
 colour, lamps and caps a slim bar where the glyph is ▂. `tests/test_jp_led_gpu.py` turns the
 bytes back into glyphs and colours and asserts they equal the terminal's, every frame.
 
+## JP Pulse on the GPU (2026-11-25)
+
+`_jp_pulse_advance` (spin, flash, the chase, each band's reach `top_b` and peak `pk_b` in bulbs)
+and `_jp_pulse_masks` (the dots: lit, peak, unlit, warmth) split the old function; `jp_pulse`
+packs the masks as before (pictures unchanged). `jp_pulse_gpu`: 81 floats, the head (dot grid,
+bands, spin, flash, the ring's radius, the unlit colour), reach and peak per band (24 each), the
+17-step colour table. `GridRenderer.JP_PULSE_FS` (id 34) works out the polar place per pixel as
+`polar_grid` does, but the angle is not stepped into 512: the spokes' edges are smooth, a dot off
+the terminal's at most. Bulbs are ring segments lit in `zone` of their radius with a core two
+steps brighter; unlit ones dark lenses; peaks thin arcs. `tests/test_jp_pulse_gpu.py` compares
+the lit bulbs and peaks dot for dot with a dot of slack at the edges.
+
