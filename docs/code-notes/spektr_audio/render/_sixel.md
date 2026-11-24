@@ -40,3 +40,11 @@ the numpy one.
 - PyInstaller: hidden import in `packaging/spektr.spec`, or the frozen build
   silently uses numpy.
 - Android never gets it: the sync script strips `*.c` and `*.pyd`.
+
+## A colour's empty lead in one run (2026-11-24)
+
+Each colour kept its last lit column, and its scan of a band started at column 0. A colour seen
+only at the right walked the whole band. Now it keeps its first lit column too: the empty lead
+is one run, and runs of empty bytes are skipped eight at a time. Same bytes (`tests/test_sixel.py`;
+also checked against the old encoder on every frame of six modes). At 380x100: Scatter 6.33 ->
+4.83 ms, Flame 6.32 -> 4.77, Radial 6.88 -> 3.80, Pulse 2.17 -> 1.23, Orbit 1.58 -> 0.91.

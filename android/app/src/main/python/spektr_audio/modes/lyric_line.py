@@ -20,6 +20,8 @@ from .lyrics import (
     _finite,
     _gain,
     _latin,
+    _native,
+    _one,
     _put,
     _say,
     _undrawable,
@@ -317,6 +319,37 @@ def _art(ctx, codes, cidx, rows, progress, synced, age, gain) -> None:
         done += len(text)
 
 
+def _native_line(ctx: Ctx, codes, cidx, lines, index: int, raw: str, progress: float, synced: bool,
+                 age: float, gain: float, playing) -> tuple:
+    """A line in a script the grid cannot hold (lyrics script native): handed to the renderer as
+    one line of real text two rows tall (``Ctx.overlay``), which the terminal prints at double
+    size where it can (``render.direct.Screen.text_over``) and the app sets big. It rises in like
+    the drawn lines, and its clusters light as they are sung. The two rows stay empty under it,
+    the backdrop too: a double-size row doubles whatever else is on it."""
+    h, w = codes.shape
+    text = LT.native_text(raw)
+    # The terminal doubles two rows at most; the app sets the line as big as a band of rows.
+    tall = max(3, int(h * 0.4)) if getattr(ctx, "overlay_big", True) else 2
+    row = max(0, h // 2 - tall // 2)
+    rise = min(1.0, age / _RISE_S)
+    groups = LT.clusters(text)
+    sung = (LT.native_progress(text, progress) if synced else len(groups))
+    lo = _one(ctx, (0.30 + 0.15 * rise) * gain)
+    hi = _one(ctx, min(1.0, gain * (0.6 + 0.4 * rise)))
+    said = reading_for(ctx, lines, index)
+    if said and row + tall + 1 < h - 1:
+        reading_row(ctx, codes, cidx, row + tall + 1, said, 0.5 * gain)
+    if ctx.backdrop == "spectrum":
+        _backdrop(ctx, codes, cidx)
+        codes[row:row + tall, :] = SPACE
+    ctx.overlay.append((row, 2, max(4, w - 4), text, lo, hi, sung, "centre", tall))
+    if playing is False and h >= 8:
+        tag = "II paused"
+        _put(codes, cidx, h - 1, max(0, (w - len(tag)) // 2), tag,
+             ctx.ramp(np.full(len(tag), 0.5, dtype=np.float32)))
+    return codes, cidx
+
+
 @mode("Lyric Line", group="lyric", after="Lyrics",
       blurb="only the line being sung, as big as fits, swept as it is sung")
 def lyric_line(ctx: Ctx):
@@ -346,7 +379,7 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
     lines = tuple(getattr(view, "lines", ()) or ())
     if not lines:
         return _say(ctx, _MESSAGES["none"], track)
-    refusal = _undrawable(ctx.scratch("now_line_script", dict), lines)
+    refusal = None if _native(ctx) else _undrawable(ctx.scratch("now_line_script", dict), lines)
     if refusal:
         return _say(ctx, refusal, track)
     index = int(getattr(view, "index", -1))
@@ -363,6 +396,9 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
 
     gain = (_gain(ctx) + boost) * (0.55 if playing is False else 1.0)
     codes, cidx = empty(w, h)
+    raw = str(lines[index]) if 0 <= index < len(lines) else ""
+    if raw and _native(ctx) and LT.has_native(raw):
+        return _native_line(ctx, codes, cidx, lines, index, raw, progress, synced, age, gain, playing)
     text = safe_text(lines[index], _latin(ctx)) if 0 <= index < len(lines) else ""
 
     if not text:
@@ -385,6 +421,10 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
             fit = _fit(big, w, h) if big else None
             if fit:
                 _big(ctx, codes, cidx, fit[0], fit[1], progress, synced, age, gain)
+            elif big is None and font != "plain" and getattr(ctx, "overlay", None) is not None:
+                # No font here has these letters (kana, hanzi, hangul...): the renderer prints the
+                # line as text at double size, not small plain type in the middle of the screen.
+                return _native_line(ctx, codes, cidx, lines, index, text, progress, synced, age, gain, playing)
             else:
                 _plain(ctx, codes, cidx, text, progress, synced, age, gain)
 

@@ -85,6 +85,7 @@ datas += collect_data_files("spektr_audio.fonts")
 datas += collect_data_files("spektr_audio.shaders")
 hiddenimports.append("spektr_audio.render._runs")
 hiddenimports.append("spektr_audio.render._sixel")  # C sixel encoder; numpy fallback otherwise
+hiddenimports.append("spektr_audio.render._dots")   # C dot kernels; numpy fallback otherwise
 
 hiddenimports += [
     # cffi ABI-mode shim that sounddevice imports, plus its C backend

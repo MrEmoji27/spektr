@@ -72,10 +72,15 @@ def _over_box(it) -> tuple[int, int, int, int]:
     return row, row + max(1, tall), col, col + cells
 
 
+#: A row back to single width and height (DECSWL); the double halves are ``ESC # 3`` and ``# 4``.
+SINGLE = "\x1b#5"
+
+
 class Screen:
     """One widget's worth of cells, diffed frame to frame."""
 
-    __slots__ = ("_base", "_bg", "_keys", "_over", "_pair", "_sgr", "cols", "rows", "x", "y")
+    __slots__ = ("_base", "_bg", "_keys", "_over", "_pair", "_sgr", "_tall", "_undo", "cols",
+                 "double_ok", "rows", "x", "y")
 
     def __init__(self, cols: int = 0, rows: int = 0, x: int = 0, y: int = 0):
         self.cols, self.rows, self.x, self.y = cols, rows, x, y
@@ -85,6 +90,13 @@ class Screen:
         self._pair = False
         self._bg = UNSET
         self._over: tuple = ()
+        #: Screen rows (1-based) the terminal holds at double size now, and the escapes that put
+        #: the ones no longer wanted back to single size, sent before the next frame.
+        self._tall: set[int] = set()
+        self._undo = ""
+        #: Set by the widget: the terminal draws double-size rows (``termcaps.double_lines``) and
+        #: these cells span its whole width, since the size belongs to a whole row.
+        self.double_ok = False
 
     def place(self, cols: int, rows: int, x: int = 0, y: int = 0) -> None:
         """Where the widget's cells are, in screen coordinates."""
@@ -112,9 +124,35 @@ class Screen:
         self._bg = UNSET
         self._over = ()
 
+    def single_all(self) -> str:
+        """Every row this screen made double, back to single size now: for when Textual takes the
+        screen over (a panel, a banner)."""
+        out = "".join(MOVE.format(y, 1) + SINGLE for y in sorted(self._tall)) + self._undo
+        self._tall.clear()
+        self._undo = ""
+        return out
+
+    def take_undo(self) -> str:
+        """The escapes that put rows back to single size, to send before this frame."""
+        out, self._undo = self._undo, ""
+        return out
+
+    def _double_rows(self, items) -> set[int]:
+        """The screen rows ``items`` print at double size."""
+        if not self.double_ok:
+            return set()
+        out: set[int] = set()
+        for it in items:
+            tall = int(it[8]) if len(it) > 8 else 1
+            if tall >= 2:
+                top = self.y + 1 + int(it[0]) + (tall - 2) // 2
+                out.update((top, top + 1))
+        return out
+
     def over_begin(self, items) -> bool:
         """Before ``frame``: when the lines printed over the cells (``text_over``) change, the cells
-        under the old ones are drawn again, blank, so no old letter stays. True when they changed."""
+        under the old ones are drawn again, blank, so no old letter stays, and rows no longer
+        wanted double go back to single (``take_undo``). True when they changed."""
         items = tuple(items or ())
         if items == self._over:
             return False
@@ -126,6 +164,15 @@ class Screen:
                 y0, y1, x0, x1 = max(0, y0), min(rows, y1), max(0, x0), min(cols, x1)
                 if y1 > y0 and x1 > x0:
                     keys[y0:y1, x0:x1] = -2
+        gone = self._tall - self._double_rows(items)
+        if gone:
+            self._undo += "".join(MOVE.format(y, 1) + SINGLE for y in sorted(gone))
+            self._tall -= gone
+            if keys is not None:
+                for y in gone:
+                    ly = y - 1 - self.y
+                    if 0 <= ly < keys.shape[0]:
+                        keys[ly, :] = -2          # the whole row drawn again, at single size
         self._over = items
         return True
 
@@ -134,8 +181,11 @@ class Screen:
         native), printed by the terminal itself over their empty cells, so it shapes the scripts a
         cell cannot hold: Indian letters joined, Arabic joined and turned right to left
         (``rtl.visual``). Each line sits in its cells by its align, by the terminal's own width
-        (one cell a letter cluster, two for a wide one), cut to fit; the sung clusters in the
-        bright colour, the rest dim. A line over a cell Textual owns (``skip``) is left out."""
+        (``lyrictext.term_width``, measured in Windows Terminal), cut to fit; the sung clusters in the
+        bright colour, the rest dim. A line over a cell Textual owns (``skip``) is left out.
+
+        A line two or more rows tall prints at double size over the middle two where the terminal
+        can (``double_ok``): the size belongs to the whole row, so it has half the columns."""
         if not self._over or self._keys is None:
             return ""
         from .. import lyrictext as LT
@@ -147,16 +197,20 @@ class Screen:
         for it in self._over:
             row, col, cells, text = int(it[0]), int(it[1]), int(it[2]), str(it[3])
             lo, hi, sung, align = int(it[4]), int(it[5]), int(it[6]), str(it[7])[:1]
-            if len(it) > 8 and int(it[8]) > 1:
-                row += int(it[8]) // 2
-            if not (0 <= row < rows) or cells <= 0 or not text.strip():
+            tall = int(it[8]) if len(it) > 8 else 1
+            double = self.double_ok and tall >= 2
+            row += (tall - 2) // 2 if double else (tall // 2 if tall > 1 else 0)
+            if not (0 <= row < rows) or cells <= 0 or not text.strip() or (double and row + 1 >= rows):
                 continue
             col, cells = max(0, col), min(cells, cols - max(0, col))
+            span = slice(0, cols) if double else slice(col, col + cells)
             if cells <= 0 or (skip is not None and skip.shape == self._keys.shape
-                              and skip[row, col:col + cells].any()):
+                              and skip[row:row + (2 if double else 1), span].any()):
                 continue
+            if double:
+                col, cells = col // 2, cells // 2
             groups = LT.clusters(text)
-            widths = [2 if LT.is_wide(g[0]) else 1 for g in groups]
+            widths = [LT.term_width(g) for g in groups]
             keep, used = 0, 0
             for w in widths:
                 if used + w > cells:
@@ -172,12 +226,16 @@ class Screen:
                 shown = LT.clusters(rtl.visual("".join(groups)))
                 cut = len(shown) - round(len(shown) * sung / max(1, keep))
                 parts = [("".join(shown[:cut]), lo), ("".join(shown[cut:]), hi)]
-            out.append(MOVE.format(self.y + 1 + row, self.x + 1 + start))
-            for piece, colour in parts:
-                if not piece:
-                    continue
-                fg = _rgb(palette.hexes, colour)
-                out.append((PAIR.format(*fg, *bg) if bg is not None else CLEARED.format(*fg)) + piece)
+            body = "".join((PAIR.format(*_rgb(palette.hexes, c), *bg) if bg is not None
+                            else CLEARED.format(*_rgb(palette.hexes, c))) + piece
+                           for piece, c in parts if piece)
+            if double:
+                y, x = self.y + 1 + row, self.x // 2 + 1 + start
+                self._tall.update((y, y + 1))
+                out.append(MOVE.format(y, 1) + "\x1b#3" + MOVE.format(y, x) + body)
+                out.append(MOVE.format(y + 1, 1) + "\x1b#4" + MOVE.format(y + 1, x) + body)
+            else:
+                out.append(MOVE.format(self.y + 1 + row, self.x + 1 + start) + body)
         return "".join(out)
 
     def frame(self, codes, cidx, bidx, palette, clear=None, skip=None) -> str:

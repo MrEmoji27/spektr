@@ -13,6 +13,7 @@ NEW = {
     "Breakers": "a beach at night for music with no words: rollers come in from the horizon and break on the downbeat, each melody note is a glint on the water, the chord lights the moon's path",
     "Static Shooting Star": "a night sky over a ridge for music with no words: each melody note sends a meteor across, high notes high, and the chord glows behind the hills",
     "Boombox": "ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture",
+    "ASCII Orb": "a ringed globe turning in space, all in ASCII: kicks swell it and throw shock rings, the spectrum bulges its rim, the bass widens the ring. It never stands still",
     "Lighthouse": "a lighthouse over a night sea for music with no words: the beam turns once a bar and flashes on the beat, each melody note puts a ship's light on the horizon",
     "Skyline": "a city at night from the road for music with no words: each melody note lights windows, the beat blinks the tower lights and shoves the traffic on",
     "Lanterns": "a lake at night for music with no words: each melody note sends a lantern up from the shore, the chord warms the sky",

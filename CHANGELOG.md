@@ -11,17 +11,51 @@ port version that is.
 
 ## spektr 0.7.0
 
+**New: ASCII Orb.** A ringed globe turning in space, all in ASCII, and it never stops moving. The
+face is shaded by a density ramp, the edges by characters picked by their shape. A kick swells it,
+flares the rim, shoves the spin and throws a shock ring; the spectrum bulges the rim; the bass
+widens the ring. About 4.5 ms a frame at 190x50. Desktop only for now.
+
+**Pixels: the heavy modes are faster.** Live at 190x50, sixel at double detail, glow on:
+Scatter 31 -> 38-41 pictures a second, Radial 49 -> 56, Arcs 51 -> 55, Pulse 41 -> 41-45. Two
+changes, both proved to draw the same picture: the dot kernels every dot mode ends in (braille
+packing, the colour per cell, the sparkle hash) are in C now (`render/_dots.c`, numpy where there
+is no compiler), and the sixel encoder no longer scans a colour's empty lead pixel by pixel (same
+bytes). Flame is unchanged (36-41 across runs): its cost is its own float maths.
+
 **Lyrics in the song's own script, on the desktop too.** Settings (`c`), **lyrics script** has a
 third choice: **Native script**, as on Android. The words come in the song's own letters, and the
 scripts a cell cannot hold (Hindi, Tamil, Malayalam, Bengali, Arabic, Persian, Urdu, Thai,
 Georgian...) are printed by the terminal itself as real text, over cells the mode left empty. The
 terminal joins Indian letters. It does not join Arabic or turn it round, so spektr does both:
-each letter becomes its joined form and the line is printed turned (`rtl.py`). Lyrics and Bootleg
-draw it; the sung part lights as it is sung. **Native letters** (convert) writes romanised Indian
+each letter becomes its joined form and the line is printed turned (`rtl.py`). Lyrics, Lyric Line
+(double size), TTY and Bootleg draw it; the sung part lights as it is sung. **Native letters** (convert) writes romanised Indian
 songs in their own script, as on Android. Original letters stays the default; going in or out of
 native looks the song up again. Limits: Windows Terminal draws Tamil and Malayalam tight (a
 letter cluster gets one cell); while a panel or banner is open the native lines fall back to
-Latin letters; Lyric Line and TTY stay in grid fonts, so Latin.
+Latin letters; Lyric Rain and the two Lyric Gonios draw in dots, so Latin.
+
+**Lyrics: the stray letters are gone.** A Japanese, Chinese or Korean song could leave letters
+scattered over the screen for seconds after a mode switch. The morph moved a wide letter without
+the empty cell that goes with it, the terminal pushed the rest of the row one cell over, and
+spektr's idea of the screen went wrong. Every frame is mended now; it costs about 40 us.
+
+**Lyric Line: Japanese, Chinese and Korean big.** No font has those letters, so the line came out
+in small plain type in the middle of the screen. Now the terminal prints it as text at double
+size (Windows Terminal), swept as it is sung. In native script, Hindi, Arabic, Thai and the rest
+go the same way instead of "cannot draw yet".
+
+**TTY in native script.** The line being sung in Hindi or Arabic was written into the cells,
+which a terminal cannot show; now the terminal types it out, letter group by letter group.
+
+**Native lines sit where they should.** spektr asked Windows Terminal how wide its lines are in
+17 scripts and counts the same way now: right on 35 of 39, a cell out on the rest. Hindi lines
+were up to five cells off centre.
+
+**Android: the lo-fi scenes draw as one solid field.** Lanterns, Skyline, Lighthouse, Breakers and
+the rest drew their dots as separate discs at a third of the desktop's detail, so the sky's dither
+read as noise. They are smooth now, like the desktop's pixels: the moon is a disc, the hills are
+lines. Turn smooth off for a mode to get the dots back.
 
 **Android: one font picker that knows who draws the mode.** The font sheet opens with what kind
 of font the mode takes: real text (drawn by the app, any script), grid letters (drawn by the

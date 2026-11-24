@@ -12,6 +12,7 @@ from textual.widget import Widget
 
 from .. import crash, dissolve, glow, termcaps
 from .. import display as display_probe
+from .. import lyrictext as LT
 from .. import modes as mode_registry
 from ..analysis import ANALYSES_PER_SEC, N_BANDS, Analyser
 from ..capture import Capture
@@ -1137,11 +1138,19 @@ class AudioVisualizer(Widget):
         self._old_last = (name, out)
         return out
 
+    def _double_lines(self) -> bool:
+        """The terminal draws double-size rows (asked once)."""
+        got = getattr(self, "_double_cache", None)
+        if got is None:
+            got = self._double_cache = termcaps.double_lines()
+        return got
+
     def _native_wanted(self, name: str) -> bool:
-        """Lines in scripts the grid cannot hold go to the terminal as text (lyrics script native):
-        only for the mode on screen, not while it morphs, and only while we write the screen
-        ourselves (Textual's path cannot place them; there the mode falls back to Latin letters)."""
-        if self.settings.lyrics_script != "native" or name != self.mode_name or self._dissolve_from is not None:
+        """Lines the grid cannot draw well go to the terminal as text (``Ctx.overlay``): in lyrics
+        script native the scripts a cell cannot hold, in any script a line no font has the letters
+        for (Lyric Line). Only for the mode on screen, not while it morphs, and only while we write
+        the screen ourselves (Textual's path cannot place them; there the modes draw in cells)."""
+        if name != self.mode_name or self._dissolve_from is not None or name not in mode_registry.LYRIC_MODES:
             return False
         try:
             return self._painting_directly()
@@ -1152,7 +1161,7 @@ class AudioVisualizer(Widget):
         """This frame's lines for ``Screen.text_over``: none at double detail (the cells are not
         the screen's) or when the setting is off."""
         scale, items = getattr(self, "_native_items", (1, []))
-        if scale != 1 or self.settings.lyrics_script != "native":
+        if scale != 1 or self.mode_name not in mode_registry.LYRIC_MODES:
             return []
         return items
 
@@ -1199,6 +1208,11 @@ class AudioVisualizer(Widget):
                     push=self._dissolve_push,
                     style=style,
                 )
+        # A wide character cut from its partner cell (the morph moves cells one by one; a plugin
+        # may too) would push its row out of line on the terminal and leave letters behind.
+        mended = LT.mend_wide(out[0])
+        if mended is not out[0]:
+            out = (mended, *out[1:])
         self._last_frame = out
         self._last_frame_mode = self.mode_name
 
@@ -1364,7 +1378,12 @@ class AudioVisualizer(Widget):
         if direct:
             region = self._direct_region()
             self._screen.place(region.width, region.height, region.x, region.y)
+            self._screen.double_ok = self._double_lines() and region.x == 0 and region.width >= self.app.size.width
         if direct != self._direct:
+            if not direct:
+                undo = self._screen.single_all()     # Textual paints next: no row may stay double
+                if undo and getattr(self.app, "_driver", None) is not None:
+                    self.app._driver.write(undo)
             self._direct = direct
             self._invalidate()
             self.refresh()
@@ -1406,7 +1425,7 @@ class AudioVisualizer(Widget):
             self._screen.forget()
             self._sixel_up = False
         moved = self._screen.over_begin(self._native_now())
-        frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
+        frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
         if frame or moved:
             frame += self._screen.text_over(self.palette, skip)
         self._shown = (region, codes, cidx, bidx, clear, 1, False)
@@ -1628,7 +1647,7 @@ class AudioVisualizer(Widget):
                 self._sixel_t = sent
             return
         self._screen.over_begin(self._native_now())
-        frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
+        frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
         if frame:
             self.app._driver.write(frame + self._screen.text_over(self.palette, skip))
 

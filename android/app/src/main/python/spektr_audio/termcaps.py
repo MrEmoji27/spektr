@@ -64,6 +64,18 @@ def multiplexer(env=None) -> str | None:
     return None
 
 
+def double_lines(env=None) -> bool:
+    """Whether the terminal draws a row at twice the height and width (DECDHL, ``ESC # 3`` and
+    ``ESC # 4``), so a lyric line in another script can be printed big. Windows Terminal does
+    (checked by eye 2026-11-24, Hindi, Arabic, Japanese, Thai); many others ignore it or draw it
+    half, so only there, and not through a multiplexer. ``SPEKTR_DOUBLE_LINES`` 0 or 1 overrides."""
+    env = os.environ if env is None else env
+    forced = env.get("SPEKTR_DOUBLE_LINES")
+    if forced in ("0", "1"):
+        return forced == "1"
+    return bool(env.get("WT_SESSION")) and multiplexer(env) is None
+
+
 def parse(reply: str) -> TermCaps:
     """The two answers, from whatever came back (in any order, with anything around them)."""
     cell = _CELL.search(reply)

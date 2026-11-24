@@ -350,7 +350,11 @@ def boombox(ctx: Ctx):
     light, sheet, _lift = _draw(ctx, st)
 
     codes = asciiart.to_ascii(light)
-    level = light.reshape(h, 3, w, 2).max(axis=(1, 3))
+    # The brightest of each cell's six points, by five maximums of strided views: the same values
+    # as a max over the reshaped axes, which was 0.7 ms at 190x50.
+    level = light[0::3, 0::2].copy()
+    for r, c in ((0, 1), (1, 0), (1, 1), (2, 0), (2, 1)):
+        np.maximum(level, light[r::3, c::2], out=level)
     if st["still"]["scale"] >= 1.1:
         _write(codes, level, sheet, 50.0, 22.0, "spektr", 0.8)
         _write(codes, level, sheet, 50.0, 38.3, "S T E R E O", 0.55)

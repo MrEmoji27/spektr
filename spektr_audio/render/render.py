@@ -8,6 +8,15 @@ from textual.strip import Strip
 
 from .palette import RAMP_STEPS, Palette
 
+try:  # the C kernels (render/_dots.c): same values, one pass; numpy below when not built
+    from . import _dots as _c
+except ImportError:
+    _c = None
+import os as _os
+
+if _os.environ.get("SPEKTR_NO_ACCEL"):
+    _c = None
+
 BRAILLE_BASE = 0x2800
 BRAILLE_BITS = np.array(
     [
@@ -33,6 +42,11 @@ def pack_braille(dots: np.ndarray) -> np.ndarray:
     h4, w2 = dots.shape
     h, w = h4 // 4, w2 // 2
     d = dots[: h * 4, : w * 2]
+
+    if d.dtype == np.bool_ and _c is not None and dots.flags.c_contiguous and h and w:
+        out = np.empty((h, w), dtype=np.int32)
+        _c.pack_braille(dots, out)
+        return out
 
     if d.dtype == np.bool_:
         # Bytes, not int32: the eight strided ORs move a quarter of the memory, one widening at
@@ -67,6 +81,11 @@ def cell_max(field: np.ndarray) -> np.ndarray:
     """Reduce a dot-resolution float field to one value per text cell."""
     h4, w2 = field.shape
     h, w = h4 // 4, w2 // 2
+    if (_c is not None and h and w and field.dtype in (np.float32, np.float64)
+            and field.flags.c_contiguous):
+        out = np.empty((h, w), dtype=field.dtype)
+        _c.cell_max(field, out)
+        return out
     g = field[: h * 4, : w * 2]
 
     m = np.maximum(g[0::4, 0::2], g[1::4, 0::2])
@@ -479,6 +498,10 @@ def noise(shape: tuple[int, int], seed: int) -> np.ndarray:
 
 def _noise_bits(shape: tuple[int, int], seed: int) -> np.ndarray:
     """The hash itself, as 24-bit integers."""
+    if _c is not None and len(shape) == 2 and shape[0] > 0 and shape[1] > 0:
+        out = np.empty(shape, dtype=np.uint32)
+        _c.noise_bits(out, (int(seed) * 104729) & 0xFFFFFFFF)
+        return out
     base = _NOISE_BASE.get(shape)
     if base is None:
         if len(_NOISE_BASE) > 4:

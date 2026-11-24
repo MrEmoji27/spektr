@@ -47,6 +47,7 @@ from .lyrics import (
     _finite,
     _gain,
     _latin,
+    _native,
     _put,
     _say,
     _undrawable,
@@ -264,6 +265,10 @@ def _rain_dots(ctx: Ctx, lay: dict, clock: float, current: int, progress: float,
     return codes, cidx
 
 
+#: Lyrics script native, a song in a script the rain's dot letters cannot spell.
+_RAIN_LATIN = "Lyric Rain spells in Latin dots. Lyrics, Lyric Line, TTY and Bootleg show this script."
+
+
 @mode("Lyric Rain", group="lyric", after="Lyric Gonio Hollow",
       blurb="the song's lines falling down the screen in one steady stream, each crossing the middle "
             "as it is sung")
@@ -301,6 +306,8 @@ def lyric_rain(ctx: Ctx):
         message = _MESSAGES["none"]
     else:
         message = _undrawable(ctx.scratch("lyric_rain_script", dict), lines)
+        if message and _native(ctx):
+            message = _RAIN_LATIN
     if message:
         st["clock"] = None
         return _say(ctx, message, getattr(view, "track", None))

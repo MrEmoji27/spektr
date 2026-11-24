@@ -8,7 +8,11 @@
  * Per band of six pixel rows: every lit dot in the dot rows that reach into the band ORs its bits
  * into its colour's byte row over its pixel columns; then each colour present, lowest register
  * first, is written as "#n" and its bytes run-length coded ("!n" past three), up to its last
- * non-empty column; "$" between colours, "-" after the band. */
+ * non-empty column; "$" between colours, "-" after the band.
+ *
+ * Speed (2026-11-24): each colour also keeps its first lit column, and the scan starts there with
+ * the empty lead written as one run, and runs of empty bytes are skipped eight at a time. The same
+ * bytes come out; the scan no longer walks every pixel of a band for a colour seen at its end. */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 #include <stdio.h>
@@ -109,10 +113,11 @@ static PyObject *encode(PyObject *self, PyObject *args)
 
     unsigned char *bits = PyMem_Calloc((size_t)REGS * (size_t)w, 1);
     Py_ssize_t *last = PyMem_Calloc(REGS, sizeof(Py_ssize_t));
+    Py_ssize_t *head = PyMem_Calloc(REGS, sizeof(Py_ssize_t));
     int *used = PyMem_Calloc(REGS, sizeof(int));
     int *list = PyMem_Calloc(REGS, sizeof(int));
     Out out = {NULL, 0, 0};
-    if (!bits || !last || !used || !list) {
+    if (!bits || !last || !head || !used || !list) {
         PyErr_NoMemory();
         goto fail_all;
     }
@@ -156,9 +161,12 @@ static PyObject *encode(PyObject *self, PyObject *args)
                         used[reg] = 1;
                         list[n_used++] = (int)reg;
                         last[reg] = 0;
+                        head[reg] = (Py_ssize_t)p0;
                     }
                     if (p1 > last[reg])
                         last[reg] = (Py_ssize_t)p1;
+                    if (p0 < head[reg])
+                        head[reg] = (Py_ssize_t)p0;
                 }
             }
         }
@@ -179,17 +187,28 @@ static PyObject *encode(PyObject *self, PyObject *args)
             if (grow(&out, 8) < 0)
                 goto fail_all;
             out.n += snprintf(out.p + out.n, 8, "#%d", reg);
-            Py_ssize_t x = 0, end = last[reg];
+            Py_ssize_t x = head[reg], end = last[reg];
+            /* Everything before the first lit column is empty: one run, not a scan. */
+            Py_ssize_t lead = x;
+            while (x < end && row[x] == 0)
+                x++;
+            if (run(&out, x, (char)63) < 0)
+                goto fail_all;
             while (x < end) {
                 unsigned char v = row[x];
                 Py_ssize_t y = x + 1;
+                if (v == 0) {
+                    unsigned long long word;
+                    while (y + 8 <= end && (memcpy(&word, row + y, 8), word == 0))
+                        y += 8;
+                }
                 while (y < end && row[y] == v)
                     y++;
                 if (run(&out, y - x, (char)(63 + v)) < 0)
                     goto fail_all;
                 x = y;
             }
-            memset(row, 0, (size_t)end);
+            memset(row + lead, 0, (size_t)(end - lead));
             used[reg] = 0;
         }
         if (put(&out, '-') < 0)
@@ -200,6 +219,7 @@ static PyObject *encode(PyObject *self, PyObject *args)
     PyMem_Free(out.p);
     PyMem_Free(bits);
     PyMem_Free(last);
+    PyMem_Free(head);
     PyMem_Free(used);
     PyMem_Free(list);
     for (int i = 0; i < 6; i++)
@@ -210,6 +230,7 @@ fail_all:
     PyMem_Free(out.p);
     PyMem_Free(bits);
     PyMem_Free(last);
+    PyMem_Free(head);
     PyMem_Free(used);
     PyMem_Free(list);
 fail_buffers:

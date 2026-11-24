@@ -57,6 +57,8 @@ SELF_ANIMATING = {
     "Breakers",
     # (and Boombox: the tape turns on a steady sound. In silence nothing moves at all; test_boombox.py holds it to that)
     "Boombox",
+    # (and ASCII Orb: the globe turns, the stars twinkle and the ring's dashes run with no music at all)
+    "ASCII Orb",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
     # time since the last hit, so the grid moves while the level holds still)
     "JP LED Wall",
