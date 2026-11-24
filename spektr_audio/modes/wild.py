@@ -207,6 +207,84 @@ _TS_DOWN_TRADE = 36
 
 _TS_FLING_MAX = 3.5
 
+#: The loop: at this tempo or faster the two storms join into one figure-eight, the infinity sign,
+#: and below the second they let go. The gap keeps a song near one tempo from flickering it.
+_TS_LOOP_ON_BPM = 124.0
+_TS_LOOP_OFF_BPM = 114.0
+
+#: Seconds to join, and the longer, gentler seconds to break apart.
+_TS_LOOP_JOIN = 1.2
+_TS_LOOP_PART = 2.5
+
+#: The loop's tips reach this many eye distances out; its lobes are fattened by this.
+_TS_LOOP_REACH = 1.75
+_TS_LOOP_FAT = 1.3
+
+
+def _ts_lemniscate(t, a: float):
+    """The figure-eight at ``t`` (Bernoulli's lemniscate, fattened): the right lobe for cos t > 0,
+    the left for cos t < 0, crossing at the middle when t is a right angle. Returns x, y and the
+    curve's normal: smooth all the way round, so it points into the right lobe and out of the
+    left (a ribbon on a figure-eight has to cross itself)."""
+    s, c = np.sin(t), np.cos(t)
+    q = 1.0 + s * s
+    x = a * c / q
+    y = a * s * c / q * (0.9 * _TS_LOOP_FAT)
+    # The tangent, by hand: d/dt of each.
+    dx = a * (-s * q - c * 2 * s * c) / (q * q)
+    dy = a * ((c * c - s * s) * q - s * c * 2 * s * c) / (q * q) * (0.9 * _TS_LOOP_FAT)
+    n = np.hypot(dx, dy) + 1e-9
+    return x, y, -dy / n, dx / n
+
+
+def _ts_reach(eye: float) -> float:
+    """The loop's half-width: its tips ``_TS_LOOP_REACH`` eye distances out, but never so wide that
+    the fattened lobes leave the screen top and bottom (the plane runs -1 to 1 down)."""
+    return min(_TS_LOOP_REACH * eye, 0.78 / (0.9 * _TS_LOOP_FAT * 0.354))
+
+
+def _ts_t_of(th, side):
+    """The place on the loop of a particle at angle ``th`` on its storm: on that storm's own lobe.
+    The right lobe's half-turn of t is its storm's whole turn, so t is half the storm's angle."""
+    th = np.asarray(th, dtype=np.float64)
+    wr = np.mod(th + np.pi, 2 * np.pi) - np.pi
+    wl = np.mod(th, 2 * np.pi) - np.pi
+    return np.where(side == 1, wr / 2, np.pi - wl / 2)
+
+
+def _ts_place(st: dict, eye: float, back: float = 0.0):
+    """Where every particle is, ``back`` seconds ago: on its storm, or, as far as the loop has
+    formed, on the figure-eight. Both are worked out from the same state, so the terminal's dots and
+    the tablet's streaks agree."""
+    side, rad, th = st["side"], st["rad"], st["th"]
+    spin = st["spin"][side]
+    if back:
+        th = th - back * spin * 0.35 / (rad + 0.12)
+        rad = np.maximum(rad - st["rv"] * back, 0.02)
+    if back:
+        cx = np.where(side == 0, -eye, eye)
+        px, py = cx + rad * np.cos(th), rad * np.sin(th) * 0.9
+    else:
+        # The storms as they always were, to the bit: float32, as the terminal's pictures expect.
+        cx = np.where(side == 0, -eye, eye).astype(np.float32)
+        px, py = cx + rad * np.cos(th), rad * np.sin(th) * np.float32(0.9)
+    w = st.get("loop", 0.0)
+    if w <= 0.0:
+        return px, py
+    w = w * w * (3.0 - 2.0 * w)
+    # Riding the loop, t runs on its own; joining or letting go it follows the storm, lobe for lobe.
+    t = st["lt"] + back * st["lw"] if st.get("riding") else _ts_t_of(th, side)
+    lx, ly, nx, ny = _ts_lemniscate(t, _ts_reach(eye))
+    # The ribbon keeps its lane along the smooth normal, and a beat's fling throws particles
+    # outward from their lobe. Both narrow to nothing at the crossing, like the sign's own waist:
+    # there outward turns round, and a particle circling one lobe turns a corner from one arm of
+    # the X to the other, which a lane off the middle would make a hop.
+    c = np.cos(t)
+    waist = np.minimum(1.0, np.abs(c) / 0.35)
+    off = (st["band"] + 0.6 * (rad - st["rest"]) * np.where(c > 0, -1.0, 1.0)) * waist
+    lx, ly = lx + nx * off, ly + ny * off
+    return px + (lx - px) * w, py + (ly - py) * w
+
 
 def _storm_advance(ctx: Ctx, p: dict):
     """One frame of the beat into the storms: the whirl, each eye's spin, a beat's fling and the
@@ -227,6 +305,10 @@ def _storm_advance(ctx: Ctx, p: dict):
             "side": (np.arange(_TS_N) % 2).astype(np.int8),
             "spin": np.array([1.0, -1.0]), "trail": np.zeros((dr, dc), np.float32),
             "flash": np.zeros(2), "middle": 0.0, "whirl": 0.0,
+            # The loop: how far it has formed (0 two storms, 1 one figure-eight), whether the tempo
+            # wants it, each particle's place along it and speed, and its place across the ribbon.
+            "loop": 0.0, "looped": False, "riding": False, "lt": np.zeros(_TS_N), "lw": np.zeros(_TS_N),
+            "band": ((rest - rest.mean()) * 0.4).astype(np.float64),
         }
 
     st = ctx.scratch("twin_storms", seed)
@@ -256,7 +338,9 @@ def _storm_advance(ctx: Ctx, p: dict):
         facing = np.cos(st["th"]) * np.where(side == 0, 1.0, -1.0) > 0.8
         pool = np.flatnonzero(facing & (rad > eye * 0.4))
         swaps = _TS_DOWN_TRADE if m.down else _TS_BEAT_TRADE
-        if pool.size:
+        # Joined, the loop itself carries every particle across the middle: no trading, until
+        # the loop has mostly let go (a trade on it would leap the whole figure-eight).
+        if pool.size and not st["looped"] and st["loop"] < 0.3:
             pick = rng.choice(pool, min(swaps, pool.size), replace=False)
             side[pick] = 1 - side[pick]
             st["th"][pick] += np.float32(np.pi)
@@ -269,9 +353,10 @@ def _storm_advance(ctx: Ctx, p: dict):
     rad += st["rv"] * np.float32(dt)
     np.maximum(rad, 0.02, out=rad)
 
-    cx = np.where(side == 0, -eye, eye).astype(np.float32)
-    px = cx + rad * np.cos(st["th"])
-    py = rad * np.sin(st["th"]) * np.float32(0.9)
+    _ts_loop(ctx, st, eye, dt)
+    px, py = _ts_place(st, eye)
+    side = st["side"]
+    st["px"], st["py"] = px, py
 
     flash = st["flash"][side].astype(np.float32)
     loud = 0.0 if ctx.silent else min(1.0, float(ctx.energy) * 1.5)
@@ -281,6 +366,51 @@ def _storm_advance(ctx: Ctx, p: dict):
     heat = np.where(middle, np.float32(0.7 + 0.3 * min(1.0, st["middle"])), heat)
     heat += np.float32(0.15) * np.minimum(np.abs(st["rv"]), 1.0)
     return st, {"side": side, "px": px, "py": py, "heat": heat, "spin": spin}
+
+
+def _ts_loop(ctx: Ctx, st: dict, eye: float, dt: float) -> None:
+    """The infinity loop. A fast tempo (``_TS_LOOP_ON_BPM`` or more) pulls the two storms into
+    one figure-eight over ``_TS_LOOP_JOIN`` seconds: each particle starts along it from where it is
+    on its storm, and rides it at the storm's own spin, so a beat still whips the loop round and a
+    fling still throws the ribbon wide. A slower one (under ``_TS_LOOP_OFF_BPM``) lets go over the
+    longer ``_TS_LOOP_PART``: the particles keep flowing while the storms take them back."""
+    bpm = 0.0 if ctx.silent else float(ctx.tempo_bpm or 0.0)
+    side, th = st["side"], st["th"]
+    if bpm >= _TS_LOOP_ON_BPM:
+        want = True
+    elif bpm < _TS_LOOP_OFF_BPM:
+        want = False
+    else:
+        want = st["looped"]
+    st["looped"] = want
+    if st["loop"] <= 0.0 and not want:
+        return
+    tau = _TS_LOOP_JOIN if want else _TS_LOOP_PART
+    st["loop"] += ((1.0 if want else 0.0) - st["loop"]) * (1.0 - math.exp(-dt / tau))
+    if not want and st["loop"] < 0.002:
+        st["loop"] = 0.0
+        st["riding"] = False
+        return
+    # Along the loop at the storm's spin. t runs down: the right lobe turns clockwise and the left
+    # anticlockwise, the way the storms do, so the join is seamless.
+    k = np.arange(_TS_N)
+    lw = abs(float(st["spin"][0])) * 0.35 / (0.35 * eye + 0.12) * 0.5 * (0.85 + 0.3 * ((k * 0.618) % 1.0))
+    st["lw"] = lw
+    # Only a loop fully formed carries particles from lobe to lobe. Joining or letting go, each
+    # stays on its own storm's lobe: blended halfway between a lobe and the other storm it would
+    # sit in the middle, and a cloud of them did on the tablet (2026-11-25).
+    riding = want and st["loop"] > 0.98
+    if riding and not st["riding"]:
+        st["lt"] = _ts_t_of(th, side)
+    st["riding"] = riding
+    if riding:
+        # The storms follow the loop, so when the tempo drops each particle lets go from where it
+        # really is, on the storm of the lobe it was riding.
+        st["lt"] = st["lt"] - lw * dt
+        t = st["lt"]
+        right = np.cos(t) > 0
+        side[:] = np.where(right, 1, 0)
+        th[:] = np.where(right, 2 * t, 3 * np.pi - 2 * t).astype(np.float32)
 
 
 def twin_storms_gpu(ctx: Ctx):
@@ -296,12 +426,7 @@ def twin_storms_gpu(ctx: Ctx):
     p = _plane(ctx)
     st, now = _storm_advance(ctx, p)
     back = 0.12
-    rad, th, side = st["rad"], st["th"], now["side"]
-    th0 = th - back * now["spin"] * 0.35 / (rad + 0.12)
-    rad0 = np.maximum(rad - st["rv"] * back, 0.02)
-    eye = _TS_EYE * p["aspect"]
-    cx = np.where(side == 0, -eye, eye)
-    px0, py0 = cx + rad0 * np.cos(th0), rad0 * np.sin(th0) * 0.9
+    px0, py0 = _ts_place(st, _TS_EYE * p["aspect"], back)
     to_col = lambda v: v * (dr / 2) + dc / 2 - 0.5
     to_row = lambda v: v * (dr / 2) + dr / 2 - 0.5
     heat = np.minimum(now["heat"], 1.0)
@@ -320,7 +445,7 @@ def twin_storms_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
 
 
 @mode("Twin Storms", group="wild", after="Riptide",
-      blurb="two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle")
+      blurb="two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle; a fast song joins them into one infinity loop")
 def twin_storms(ctx: Ctx):
     """Two whirlpools spinning against each other, thrown wide and whipped round on every beat."""
     dr, dc = ctx.dot_rows, ctx.dot_cols

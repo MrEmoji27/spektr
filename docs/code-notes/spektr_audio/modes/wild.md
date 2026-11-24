@@ -329,3 +329,27 @@ bounding box; a shock now carries its centre `ox`. 7.4 -> 3.3 ms, bit-identical.
 
 Pictures unchanged. `tests/test_riptide_gpu.py` (feeds snares through `drums`),
 `tests/test_twin_storms_gpu.py`.
+
+## Twin Storms: the infinity loop (2026-11-25)
+
+The two storms spin opposite ways, so where they meet both streams run the same way: the flow of
+a figure-eight already. At 124 bpm or more (`_TS_LOOP_ON_BPM`) `_ts_loop` pulls them into one:
+Bernoulli's lemniscate (`_ts_lemniscate`), fattened 1.3 times, tips 1.75 eye distances out and
+never past the screen's top and bottom (`_ts_reach`). Joining takes 1.2 s; under 114 bpm
+(`_TS_LOOP_OFF_BPM`) it lets go over 2.5 s. Between the two it stays as it was.
+
+- Each particle starts on the loop where it is on its storm: t is half the storm's angle, since
+  a lobe's half-turn of t is the storm's whole turn. t runs down, so the right lobe turns
+  clockwise and the left anticlockwise, the storms' own ways.
+- It rides at the storm's spin, so a beat still whips the loop round. A fling still throws
+  particles out from their lobe, fading at the crossing. Its lane across the ribbon follows the
+  curve's smooth normal: the outward one turns round at the crossing and made particles hop.
+- Fully joined, the storms follow the loop (side and angle from t), so on the way out each
+  particle lets go from where it is, on the storm of the lobe it was riding. No trading while
+  looped: the loop carries them across.
+- `_ts_place` gives every particle's place, now or `back` seconds ago, for both the terminal's
+  dots and the tablet's streaks. Without the loop it is the old arithmetic, float32, to the bit.
+
+Tests: `tests/test_twin_storms_loop.py` (joins, never at a slow tempo, holds between, breaks off
+slowly, silence lets go, nothing jumps more than 0.2 a frame, the tablet's bytes on the loop).
+

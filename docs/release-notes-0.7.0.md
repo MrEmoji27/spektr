@@ -167,7 +167,8 @@ lights the middle ones, the hats the top, and a bolt splits the screen on every 
 breathes on every beat, the kick blows the glass apart, the snare cracks it, cracks pile up
 through a build, and the drop smashes it. Riptide's currents surge on the kick and the hats, and
 the snare bends them all. Twin Storms keeps it simple: every beat whips both storms round and
-sends streams across the middle. Before, they answered every hit the
+sends streams across the middle, and a fast song (124 bpm and up) pulls the two into one infinity
+loop, ridden at the beat's speed, that lets go gently when the tempo falls back under 114. Before, they answered every hit the
 same way, and two of them went quieter in the drop.
 
 **The scenes play the drums too.** Retro's grid rolls on the beat and surges on the kick, stars

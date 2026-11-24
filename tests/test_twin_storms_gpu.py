@@ -36,6 +36,7 @@ def test_the_bytes_carry_the_terminals_particles():
         eye = WI._TS_EYE * dc / dr
         cx = np.where(st["side"] == 0, -eye, eye)
         px = cx + st["rad"] * np.cos(st["th"])
+        assert np.allclose(px, st["px"], atol=1e-5)      # at 120 bpm, the storms as they always were
         assert n == m == WI._TS_N
         assert np.allclose(pts[:, 0], px * (dr / 2) + dc / 2 - 0.5, atol=1e-2)
         assert np.allclose(lines[:, :3], pts[:, :3], atol=1e-5)
