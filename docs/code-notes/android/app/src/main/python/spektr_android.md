@@ -888,3 +888,5 @@ colours here, in the picture): `lanterns.lanterns_gpu` instead of the mode, sent
 
 `GPU_FIELD_NAMES` maps a mode to (shader id, module, function): Lanterns 1, Breakers 2. The
 function is imported on first use, as Crosscurrent's is.
+
+Lighthouse is 3.

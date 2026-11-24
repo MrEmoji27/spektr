@@ -108,7 +108,7 @@ object EngineManager {
     /** Modes the GPU draws whole from the engine's numbers at the screen's own detail
      *  (`planes == 7`, [GridRenderer.runGpuField]); the engine works on a design grid at
      *  [GPU_FIELD_SCALE] for where things go and how big they are. */
-    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers")
+    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse")
     private const val GPU_FIELD_SCALE = 2
     private var gpuDotsOn = false
     private var listeningOn = true

@@ -107,6 +107,8 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     spray_d = np.sqrt((np.arange(t0, t1)[None, :] - sx) ** 2 + ((np.arange(s0, s1)[:, None] - sy) * aspect) ** 2)
     return {
         "yh": yh, "unit": unit, "still": still, "land": land, "glow": glow, "top": top,
+        "tower": (cx, base, tall, ty, room, cap_y, cap_h, ly), "lanes": lane,
+        "spray_c": (sx, sy, r_spray), "beam_band": (b0, b1),
         "star_at": star_at, "star_phase": (rng.random(star_at.size) * 6.2832).astype(np.float32),
         "wave_s": np.sin(a).astype(np.float32), "wave_c": np.cos(a).astype(np.float32),
         "patch_s": (0.6 * np.sin(b)).astype(np.float32), "patch_c": (0.6 * np.cos(b)).astype(np.float32),
@@ -156,42 +158,30 @@ def _beam(heat: np.ndarray, sc: dict, turn: float) -> None:
     np.copyto(strip, sc["still"][sc["beam_rows"]], where=sc["beam_land"])
 
 
-def _ships(heat: np.ndarray, st: dict, sc: dict, dt: float, t: float, dc: int, dr: int) -> None:
+def _ships(heat: np.ndarray, ships: list, swell: float, sc: dict, t: float, dc: int, dr: int) -> None:
     """Each ship: a lamp on the horizon and its light lying on the water in a trembling line."""
     yh, unit = sc["yh"], sc["unit"]
-    alive = []
-    for ship in st["ships"]:
-        ship["age"] += dt
-        ship["x"] -= DRIFT * dt
-        if ship["age"] > SHIP_S or ship["x"] < 0.01:
-            continue
-        alive.append(ship)
-        fade = min(1.0, ship["age"] * 2.0) * max(0.0, 1.0 - ship["age"] / SHIP_S) ** 0.6
-        x = int(ship["x"] * dc)
-        heat[yh - 2 * unit:yh, max(0, x - unit):x + unit + 1] = ship["bright"] * fade
-        heat[max(0, yh - 4 * unit):yh - 2 * unit, x:x + max(1, unit // 2)] = 0.5 * ship["bright"] * fade
-        n = max(2, int(dr * 0.2 * fade))
+    for x, light, n, phase in ships:
+        heat[yh - 2 * unit:yh, max(0, x - unit):x + unit + 1] = light
+        heat[max(0, yh - 4 * unit):yh - 2 * unit, x:x + max(1, unit // 2)] = 0.5 * light
         rows = np.arange(yh + 1, min(dr, yh + 1 + n))
         k = np.arange(rows.size, dtype=np.float32)
-        sway = np.sin(k * 0.9 / unit + t * 2.1 + ship["phase"]) * (0.5 + k * 0.05) * (1.0 + 1.5 * st["swell"])
+        sway = np.sin(k * 0.9 / unit + t * 2.1 + phase) * (0.5 + k * 0.05) * (1.0 + 1.5 * swell)
         cols = np.clip(x + sway.astype(np.int32), 0, dc - unit - 1)
-        glint = (ship["bright"] * fade * (1.0 - k / n) * (0.5 + 0.5 * np.sin(k * 1.7 / unit - t * 3.0 + ship["phase"]))).astype(np.float32)
+        glint = (light * (1.0 - k / n) * (0.5 + 0.5 * np.sin(k * 1.7 / unit - t * 3.0 + phase))).astype(np.float32)
         for j in range(2 * unit):
             heat[rows, cols + j - unit] = np.maximum(heat[rows, cols + j - unit], glint)
-    st["ships"] = alive
 
 
-@mode("Lighthouse", group="lofi", after="Skyline",
-      blurb="a lighthouse over a night sea: its beam turns once a bar and flashes on the beat, every melody note puts a ship's light on the horizon, the downbeat throws spray off the rocks")
-def lighthouse(ctx: Ctx):
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 16 or dc < 24:
-        return empty(ctx.w, ctx.h)
-    st = _state(ctx, dr, dc)
+def _advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the headland: the chord's glow, a ship for a melody note, the
+    lens turning with the bar, the swell and the spray, the sea's run, every ship's drift. The
+    picture is not touched: the terminal's drawing (``_heat``) and the tablet's GPU
+    (``lighthouse_gpu``) both start from what this returns. The swell and the spray are read for
+    this frame before they settle, as the drawing always read them."""
     sc = st["scene"]
     dt = max(ctx.dt, 0.0)
-    t = float(ctx.t)
-    yh = sc["yh"]
+    dr, dc = ctx.dot_rows, ctx.dot_cols
 
     note, strength, chord = _hear(ctx, st)
     st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
@@ -227,46 +217,121 @@ def lighthouse(ctx: Ctx):
     st["turn"] %= TAU
     st["beat"] = ctx.beat_in_bar
 
+    # The sea: crests run in towards the rocks. Loud music raises more of them; a beat's swell more still.
+    st["sea"] += (0.5 + 0.9 * st["loud"]) * dt
+
+    unit = sc["unit"]
+    alive, ships = [], []
+    for ship in st["ships"]:
+        ship["age"] += dt
+        ship["x"] -= DRIFT * dt
+        if ship["age"] > SHIP_S or ship["x"] < 0.01:
+            continue
+        alive.append(ship)
+        fade = min(1.0, ship["age"] * 2.0) * max(0.0, 1.0 - ship["age"] / SHIP_S) ** 0.6
+        ships.append((int(ship["x"] * dc), ship["bright"] * fade, max(2, int(dr * 0.2 * fade)), ship["phase"]))
+    st["ships"] = alive
+    out = {"glow": st["glow"], "loud": st["loud"], "swell": st["swell"], "crash": st["crash"], "sea": st["sea"],
+           "turn": st["turn"], "ships": ships, "unit": unit}
+    if dt > 0:
+        st["crash"] *= math.exp(-dt / CRASH_S)
+        st["swell"] *= math.exp(-dt / SWELL_S)
+    return out
+
+
+def _heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: sky, headland and tower, the sea, the ships, the beam, the lamp, spray."""
+    sc = st["scene"]
+    t = float(ctx.t)
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    yh = sc["yh"]
+
     # The sky: the glow on the horizon (the chord), the stars, then the land and the tower.
-    heat = sc["glow"] * np.float32(0.05 + 0.25 * st["glow"] + 0.1 * st["loud"])
+    heat = sc["glow"] * np.float32(0.05 + 0.25 * now["glow"] + 0.1 * now["loud"])
     np.maximum(heat, sc["still"], out=heat)
     flat = heat.reshape(-1)
     flat[sc["star_at"]] = 0.22 + 0.12 * np.sin(sc["star_phase"] + np.float32(t * 1.7))
 
-    # The sea: crests run in towards the rocks. Loud music raises more of them; a beat's swell more still.
-    st["sea"] += (0.5 + 0.9 * st["loud"]) * dt
-    ph = st["sea"]
+    ph = now["sea"]
     crest = sc["wave_s"] * np.float32(math.cos(ph)) - sc["wave_c"] * np.float32(math.sin(ph))
     slow = 0.35 * t
     crest += sc["patch_s"] * np.float32(math.cos(slow))
     crest += sc["patch_c"] * np.float32(math.sin(slow))
-    crest -= np.float32(1.38 - 0.25 * st["loud"] - 0.3 * st["swell"])
+    crest -= np.float32(1.38 - 0.25 * now["loud"] - 0.3 * now["swell"])
     np.clip(crest, 0.0, None, out=crest)
     crest *= sc["wave_gain"]
     crest *= np.float32(3.0)
     sea = heat[yh:]
     np.maximum(sea, crest, out=sea)
-    heat[yh, :] = np.maximum(heat[yh, :], 0.07 + 0.1 * st["glow"])
+    heat[yh, :] = np.maximum(heat[yh, :], 0.07 + 0.1 * now["glow"])
 
-    _ships(heat, st, sc, dt, t, dc, dr)
-    _beam(heat, sc, st["turn"])
+    _ships(heat, now["ships"], now["swell"], sc, t, dc, dr)
+    _beam(heat, sc, now["turn"])
 
     # The lamp: a glow that is always there, and a flare each time a beam swings through us.
-    flare = abs(math.cos(st["turn"])) ** 8
+    flare = abs(math.cos(now["turn"])) ** 8
     rows, cols = sc["lamp_at"]
     patch = heat[rows, cols]
     radius = sc["lamp_r"] * (0.3 + 0.7 * flare)
     np.maximum(patch, np.clip(1.0 - sc["lamp_d"] / np.float32(radius), 0.0, 1.0) * np.float32(0.7 + 0.9 * flare), out=patch)
 
     # Spray: the downbeat's wave breaks on the foot of the rocks, opens out and is gone.
-    if st["crash"] > 0.02:
+    if now["crash"] > 0.02:
         rows, cols = sc["spray_at"]
         patch = heat[rows, cols]
-        opened = sc["spray_r"] * (1.0 - 0.75 * st["crash"])
-        np.maximum(patch, np.clip(1.0 - sc["spray_d"] / np.float32(opened), 0.0, 1.0) * np.float32(0.75 * st["crash"]), out=patch)
-    if dt > 0:
-        st["crash"] *= math.exp(-dt / CRASH_S)
-        st["swell"] *= math.exp(-dt / SWELL_S)
+        opened = sc["spray_r"] * (1.0 - 0.75 * now["crash"])
+        np.maximum(patch, np.clip(1.0 - sc["spray_d"] / np.float32(opened), 0.0, 1.0) * np.float32(0.75 * now["crash"]), out=patch)
+    return heat
+
+
+#: Floats in a ``lighthouse_gpu`` frame: the head, MAX_SHIPS ships of four, the sea's 2 x 64
+#: lane phases, the colour table.
+GPU_HEAD = 32
+GPU_FLOATS = GPU_HEAD + 4 * MAX_SHIPS + 128 + 17
+
+
+def lighthouse_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Lighthouse for a GPU (the Android app): the music advanced exactly as for the dot picture,
+    then the headland as ``GPU_FLOATS`` float32, for a shader that draws it at the screen's own
+    detail from the same formulas (``tests/test_lighthouse_gpu.py``). ``None`` when too small.
+
+    Head: design width and height, horizon, unit, time, the dot aspect, the glow's weight, the
+    shore line's light, the sea's run, the crest threshold, the swell, the lens's turn, the spray,
+    the beam's reach, the beam's first and last row; the tower (column, base, height, top, lamp
+    room, cap row, cap height, lamp row); the spray's centre and radius, the lamp's radius; the
+    ship count. Then ships (column, light, reflection rows, phase), the lanes, the colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 24:
+        return None
+    st = _state(ctx, dr, dc)
+    now = _advance(ctx, st)
+    sc = st["scene"]
+    cx, base, tall, ty, room, cap_y, cap_h, ly = sc["tower"]
+    sx, sy, r_spray = sc["spray_c"]
+    b0, b1 = sc["beam_band"]
+    head = [dc, dr, sc["yh"], sc["unit"], float(ctx.t), float(ctx.dot_aspect),
+            0.05 + 0.25 * now["glow"] + 0.1 * now["loud"], 0.07 + 0.1 * now["glow"], now["sea"],
+            1.38 - 0.25 * now["loud"] - 0.3 * now["swell"], now["swell"], now["turn"], now["crash"],
+            sc["reach"], b0, b1, cx, base, tall, ty, room, cap_y, cap_h, ly, sx, sy, r_spray, sc["lamp_r"],
+            len(now["ships"]), 0.0, 0.0, 0.0]
+    assert len(head) == GPU_HEAD
+    ships = np.zeros(4 * MAX_SHIPS)
+    for k, ship in enumerate(now["ships"][:MAX_SHIPS]):
+        ships[4 * k:4 * k + 4] = ship
+    lut = np.asarray(ctx.ramp(0.4 + 0.6 * np.arange(17, dtype=np.float32) / 16.0), dtype=np.float64)
+    return np.concatenate([np.asarray(head, dtype=np.float64), ships, sc["lanes"].ravel(), lut]).astype(np.float32)
+
+
+@mode("Lighthouse", group="lofi", after="Skyline",
+      blurb="a lighthouse over a night sea: its beam turns once a bar and flashes on the beat, every melody note puts a ship's light on the horizon, the downbeat throws spray off the rocks")
+def lighthouse(ctx: Ctx):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 24:
+        return empty(ctx.w, ctx.h)
+    st = _state(ctx, dr, dc)
+    now = _advance(ctx, st)
+    heat = _heat(ctx, st, now)
+    sc = st["scene"]
 
     lit = sc["grain"] < heat * np.float32(1.7)
     codes = pack_braille(lit)

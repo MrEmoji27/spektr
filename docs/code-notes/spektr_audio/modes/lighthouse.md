@@ -42,3 +42,16 @@ its own phase; every other band carries crests. Laid out in shares of the screen
 same sea at double detail.
 
 Cost: 1.0 ms at 190x50, 3.2 ms at 380x100.
+
+## Split for the GPU (2026-11-24)
+
+`_advance` (the chord's glow, a ship for a note, the lens with the bar, the swell and the spray,
+the sea's run, the ships' drift) and `_heat` (every dot's light), then the dithering. The swell
+and the spray are read for the frame before they settle, as the drawing always read them. The
+terminal's picture did not move (`tools/mode_speed.py`: 0.000%). `lighthouse_gpu` hands the
+Android app `GPU_FLOATS` (217): a 32-float head (sizes, time, weights, the sea's run and crest
+threshold, swell, turn, spray, the beam's band, the tower's eight numbers, the spray's centre and
+radius, the lamp's radius, the ship count), 10 ships (column, light, reflection rows, phase), the
+sea's two lanes of 64 phases (`_scenery` keeps them as `lanes`), the colour table. GridRenderer
+`LIGHTHOUSE_FS` draws it; `tests/test_lighthouse_gpu.py` holds a numpy copy of the shader to
+`_heat` (under 0.5% of dots off by more than 0.02, ships and spray included).

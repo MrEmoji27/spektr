@@ -132,3 +132,10 @@ a frame (was 3.5).
 `GPU_FIELD_SHADERS` maps the id a `planes == 7` frame carries in its header's `h` to the scene's
 shader and float count: 1 Lanterns (97), 2 Breakers (135). One program each, built at surface
 creation (`gpuProgs`). Breakers on the tablet: 60 fps, render 1.5 ms, engine 0.4 ms a frame.
+
+Lighthouse is id 3, 217 floats. A float array can take a whole uniform vector a float on some
+drivers, and ES 3.0 promises only 224, so a shader that declares `uQ` gets its floats as vec4s
+(`gpuQuad`, `glUniform4fv`) and reads them through `P(i)`. Each scene's program is built on its
+own: a shader the driver refuses costs that scene its GPU path only. Found the hard way: a local
+called `half` (reserved in GLSL ES) stopped the renderer and blanked every mode;
+`tests/test_android_shaders.py` now checks every shader for reserved words.

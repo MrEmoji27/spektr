@@ -73,6 +73,7 @@ class GridRenderer(
     // this. One program a scene, by the id the frame carries (FrameBuf.h); 0 where none.
     private val gpuProgs = IntArray(GPU_FIELD_SHADERS.size + 1)
     private val lanFbo = IntArray(1)
+    private var gpuQuad = FloatArray(0)
     private var fieldBuf: ByteBuffer = ByteBuffer.allocateDirect(1)
 
     private var palTex = 0
@@ -118,7 +119,14 @@ class GridRenderer(
             copyProg = program(COPY_FS)
             xcProg = program(XC_FS)
             dotsProg = program(DOTS_FS)
-            for ((id, fs) in GPU_FIELD_SHADERS) gpuProgs[id] = program(fs.first)
+            // Each scene on its own: a shader the driver refuses costs that scene its GPU path, not
+            // the whole renderer (2026-11-24: one "half", a reserved word, blanked every mode).
+            for ((id, fs) in GPU_FIELD_SHADERS) {
+                gpuProgs[id] = try { program(fs.first) } catch (t: Throwable) {
+                    Log.e("spektr", "GPU scene $id failed to compile", t)
+                    0
+                }
+            }
             GLES30.glGenFramebuffers(1, lanFbo, 0)
             GLES30.glGenFramebuffers(1, dotFbo, 0)
             GLES30.glGenTextures(1, dotTex, 0)
@@ -303,7 +311,17 @@ class GridRenderer(
         val floats = GPU_FIELD_SHADERS[id]?.second ?: return
         if (prog == 0) return
         GLES30.glUseProgram(prog)
-        GLES30.glUniform1fv(loc(prog, "uP"), min(v.size, floats), v, 0)
+        val quads = loc(prog, "uQ")
+        if (quads >= 0) {
+            // A long list goes up as vec4s: a float array may take a whole vector a float.
+            val n = (floats + 3) / 4
+            if (gpuQuad.size < n * 4) gpuQuad = FloatArray(n * 4)
+            java.util.Arrays.fill(gpuQuad, 0f)
+            System.arraycopy(v, 0, gpuQuad, 0, min(v.size, floats))
+            GLES30.glUniform4fv(quads, n, gpuQuad, 0)
+        } else {
+            GLES30.glUniform1fv(loc(prog, "uP"), min(v.size, floats), v, 0)
+        }
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
@@ -635,11 +653,151 @@ void main() {
         /** Floats in a Breakers frame (spektr_audio.modes.breakers.GPU_FLOATS). */
         const val BREAKERS_FLOATS = 135
 
+        /** Floats in a Lighthouse frame (spektr_audio.modes.lighthouse.GPU_FLOATS). */
+        const val LIGHTHOUSE_FLOATS = 217
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
-         *  (spektr_android.GPU_FIELD_NAMES). */
+         *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
-            mapOf(1 to (LANTERNS_FS to LANTERNS_FLOATS), 2 to (BREAKERS_FS to BREAKERS_FLOATS))
+            mapOf(1 to (LANTERNS_FS to LANTERNS_FLOATS), 2 to (BREAKERS_FS to BREAKERS_FLOATS),
+                3 to (LIGHTHOUSE_FS to LIGHTHOUSE_FLOATS))
         }
+
+        /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,
+         *  the sea's crests in their lanes, the ships, the beam, the lamp and the spray, from
+         *  spektr_audio.modes.lighthouse's formulas at fractional design dots; stars and grain by a
+         *  hash. 217 floats, so they come as 55 vec4s (uQ). tests/test_lighthouse_gpu.py runs a
+         *  numpy copy of this shader's maths against the Python picture. */
+        private const val LIGHTHOUSE_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[55];
+uniform vec2 uOut;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) {
+    return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+    float dc = P(0), dr = P(1), yh = P(2), unit = P(3), t = P(4), asp = P(5);
+    vec2 p = floor(gl_FragCoord.xy);
+    uvec2 pu = uvec2(p);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float row = floor(Y + 0.5), col = floor(X + 0.5);
+
+    // The headland: it climbs out of the sea, and its foot runs down the picture towards us.
+    float uu = clamp((X / dc - 0.66) / (1.0 - 0.66), 0.0, 1.0);
+    float rise = uu * uu * (3.0 - 2.0 * uu);
+    float crag = uu > 0.02 ? 0.012 * sin(uu * 31.0) + 0.008 * sin(uu * 77.0 + 1.0) : 0.0;
+    float top = yh - dr * (0.2 * clamp(rise * 1.6, 0.0, 1.0) + crag);
+    float foot = yh + dr * (0.03 + 0.3 * uu + 0.012 * sin(uu * 53.0));
+    bool on = X / dc >= 0.66;
+    bool land = on && Y >= top && Y < foot;
+    float still = 0.0;
+    if (on && abs(Y - top) < 1.0) still = 0.4;
+    if (on && abs(Y - foot) < 1.0) still = 0.22;
+
+    // The tower: tapered, in three bands, a gallery, the lamp room and its cap.
+    float cx = P(16), base = P(17), tall = P(18), ty = P(19), room = P(20), capY = P(21), capH = P(22), ly = P(23);
+    float climb = clamp((base - Y) / tall, 0.0, 1.0);
+    float halfW = (0.105 - 0.045 * climb) * tall * asp;
+    float off = abs(X - cx);
+    bool tower = Y >= ty && Y < base && off <= halfW;
+    if (tower) {
+        still = mod(floor((base - Y) * 3.0 / max(1.0, tall)), 2.0) == 0.0 ? 0.6 : 0.0;
+        if (off >= halfW - 1.0) still = 0.6;
+    }
+    bool gallery = Y >= ty - unit && Y < ty && off <= 0.1 * tall * asp;
+    bool lampRoom = Y >= ty - unit - room && Y < ty - unit && off <= 0.045 * tall * asp;
+    bool cap = Y < capY && Y >= capY - capH && off <= 0.06 * tall * asp * (1.0 - (capY - Y) / capH);
+    if (gallery || cap) still = 0.55;
+    if (lampRoom) still = off >= 0.045 * tall * asp - 1.0 ? 0.45 : 0.0;
+    land = land || tower || gallery || lampRoom || cap;
+
+    // The sky: the glow on the horizon (the chord), the stars.
+    float glow = (row < yh && !land) ? exp(-max(yh - Y, 0.0) / (dr * 0.08)) : 0.0;
+    float heat = max(glow * P(6), still);
+    if (!land && row < yh - dr * 0.06 && col >= 0.0 && row >= 0.0) {
+        uvec2 c = uvec2(col, row);
+        if (h01(c, 7u) < 0.002) heat = 0.22 + 0.12 * sin(h01(c, 11u) * 6.2832 + t * 1.7);
+    }
+
+    // The sea: crests run in towards the rocks, in bands of rows, thin far off, thick near us.
+    if (row >= yh) {
+        float depth = (Y - yh) / max(1.0, dr - yh);
+        int band = int(floor(sqrt(max(depth, 0.0)) * 40.0));
+        float a = (X / dc * 380.0) * (0.5 / (0.3 + 1.7 * depth)) + P(72 + band);
+        float b = a * 0.19 + P(136 + band);
+        float gain = (band % 2 == 0 && !land) ? 0.35 + 0.5 * depth : 0.0;
+        float ph = P(8), slow = 0.35 * t;
+        float crest = sin(a) * cos(ph) - cos(a) * sin(ph) + 0.6 * sin(b) * cos(slow) + 0.6 * cos(b) * sin(slow) - P(9);
+        heat = max(heat, max(crest, 0.0) * gain * 3.0);
+        if (row == yh) heat = max(heat, P(7));
+    }
+
+    // The ships: a lamp and a mast on the horizon, their light lying on the water in a trembling line.
+    int ns = int(P(28));
+    float swell = P(10);
+    for (int k = 0; k < 10; k++) {
+        if (k >= ns) break;
+        float x = P(32 + 4 * k), light = P(33 + 4 * k), n = P(34 + 4 * k), phase = P(35 + 4 * k);
+        if (row >= yh - 2.0 * unit && row < yh && col >= max(0.0, x - unit) && col < x + unit + 1.0) heat = light;
+        if (row >= max(0.0, yh - 4.0 * unit) && row < yh - 2.0 * unit && col >= x && col < x + max(1.0, floor(unit / 2.0))) heat = 0.5 * light;
+        if (row >= yh + 1.0 && row < min(dr, yh + 1.0 + n)) {
+            float kk = row - (yh + 1.0);
+            float sway = sin(kk * 0.9 / unit + t * 2.1 + phase) * (0.5 + kk * 0.05) * (1.0 + 1.5 * swell);
+            float c0 = clamp(x + trunc(sway), 0.0, dc - unit - 1.0);
+            if (col >= c0 - unit && col < c0 + unit) {
+                heat = max(heat, light * (1.0 - kk / n) * (0.5 + 0.5 * sin(kk * 1.7 / unit - t * 3.0 + phase)));
+            }
+        }
+    }
+
+    // The two beams of the lens, seen from the side; the headland and the tower stand in front.
+    float turn = P(11);
+    if (row >= P(14) && row < P(15) && !land) {
+        float side = sin(turn), facing = cos(turn);
+        for (int w = 0; w < 2; w++) {
+            float way = w == 0 ? 1.0 : -1.0;
+            float length = P(13) * abs(side);
+            if (length < 2.0) continue;
+            float along = (X - cx) * (side >= 0.0 ? way : -way);
+            float wide = 1.0 + 0.7 * way * facing;
+            float hw = unit + along * 0.07 * wide;
+            float power = along > 0.0 ? clamp(1.0 - along / length, 0.0, 1.0) * (0.3 + 0.22 * wide) : 0.0;
+            float dy = abs(Y - ly) * asp;
+            heat = max(heat, clamp((hw - dy) / (0.4 * hw + 0.5), 0.0, 1.0) * power);
+        }
+    }
+
+    // The lamp: always a glow, a flare each time a beam swings through us.
+    float rl = P(27);
+    if (abs(Y - ly) <= rl && abs(X - cx) <= rl) {
+        float flare = pow(abs(cos(turn)), 8.0);
+        float d = sqrt((X - cx) * (X - cx) + (Y - ly) * asp * (Y - ly) * asp);
+        float radius = rl * (0.3 + 0.7 * flare);
+        heat = max(heat, clamp(1.0 - d / radius, 0.0, 1.0) * (0.7 + 0.9 * flare));
+    }
+
+    // Spray: the downbeat's wave breaks on the foot of the rocks, opens out and is gone.
+    float crash = P(12);
+    float sx = P(24), sy = P(25), rs = P(26);
+    if (crash > 0.02 && row >= sy - rs && row < sy + floor(rs / 3.0) && col >= sx - rs && col < sx + rs) {
+        float d = sqrt((X - sx) * (X - sx) + (Y - sy) * asp * (Y - sy) * asp);
+        float opened = rs * (1.0 - 0.75 * crash);
+        heat = max(heat, clamp(1.0 - d / opened, 0.0, 1.0) * 0.75 * crash);
+    }
+
+    bool lit = h01(pu, 3u) < heat * 1.7;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? P(200 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
 
         /** Breakers, one fragment a dot, at the screen's own detail. The formulas are
          *  spektr_audio.modes.breakers' (_scenery, _roller, _wash, _heat) asked at fractional design
