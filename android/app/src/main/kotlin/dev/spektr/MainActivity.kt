@@ -98,10 +98,12 @@ class MainActivity : ComponentActivity() {
         val title = intent.getStringExtra("title")
         val artist = intent.getStringExtra("artist").orEmpty()
         val lit = intent.getBooleanExtra("lit", false)
+        val theme = intent.getStringExtra("theme")
         EngineManager.debugDotPx = intent.getFloatExtra("dotpx", 0f)
         lifecycleScope.launch {
             while (EngineManager.engine == null) kotlinx.coroutines.delay(100)
             mode?.let { EngineManager.selectMode(it) }
+            theme?.let { EngineManager.debugTheme(it) }
             if (fps > 0) EngineManager.useFps(fps)
             title?.let { EngineManager.setTrack(it, artist, 200.0, 20.0, true, 0.0) }
             replay?.let { EngineManager.replay(it) }
@@ -110,6 +112,7 @@ class MainActivity : ComponentActivity() {
         }
         intent.removeExtra("mode")
         intent.removeExtra("fps")
+        intent.removeExtra("theme")
     }
 
     override fun onPause() {

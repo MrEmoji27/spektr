@@ -553,6 +553,9 @@ object EngineManager {
         if (shuffle) restartShuffle()
     }
 
+    /** Debug builds: a theme for a shot, not saved. */
+    fun debugTheme(name: String) = switchTheme(name, save = false)
+
     private fun switchTheme(name: String, save: Boolean) {
         val e = engine ?: return
         if (name == theme || name !in themeNames) return
