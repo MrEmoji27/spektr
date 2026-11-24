@@ -861,6 +861,17 @@ force a size: the debug build's `--ef dotpx 1.0` (native pixels) to `3.0`.
 frame is skipped (`grid renderer: a frame failed`, once) and only 30 in a row stop it; before,
 one frame did. The stats line losing its `[gpu field ...]` tag on GPU modes is the same sign.
 
+**Home goes bright and the controls vanish after a while.** The screensaver: 20 s untouched on
+home, the name, the deck and the hint fade out and the mode rises from 35% to 70%. A touch brings
+them back and presses nothing. Settings, picture, screensaver: off, and the tablet
+sleeps on its own timeout instead (it stays awake on home while the screensaver is on).
+
+**The picture sits a few pixels off, a thin strip at one edge.** OLED protection: everything
+drifts up to 3 dp on a slow orbit so nothing burns in. Settings, picture, oled protection: off
+holds it still. The lyrics move with the grid, so they stay on their cells.
+
+**The spektr name flickers at launch.** On purpose, once a launch, character by character.
+
 **Which modes can this device's GPU take?** Settings, device, gpu test. Each row: the frame
 rate held, the detail it settled at, the GPU's time (`untimed` with no GPU timer). "drops" with
 "the engine is what falls behind" means Python, not the chip: lower the frame rate. Debug builds:
