@@ -398,6 +398,7 @@ _SHARED_NAMES = {
     "hit_lift",
     "hit_post",
     "polar_grid",
+    "scene_height",
     "smooth_columns",
     "spread",
 }

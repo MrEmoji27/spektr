@@ -15,6 +15,8 @@ import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** The grid, drawn by the graphics chip. */
 class GridRenderer(
@@ -78,6 +80,17 @@ class GridRenderer(
     // Skyline's town (RGBA), the window each dot belongs to (RG, 16 bits) and the windows' light (R,
     // 256 a row): the town comes once per size, the lights every frame.
     private val skyTex = IntArray(3)
+
+    // Screen-aware detail for the GPU scenes: how many screen pixels a dot is, per scene, steered by
+    // what the scene's pass really costs the GPU (EXT_disjoint_timer_query), read a few frames late.
+    private val gpuTimer = IntArray(3)
+    private val timerScene = IntArray(3)
+    private var timerOk = false
+    private var timerAt = 0
+    private val dotPx = HashMap<Int, Float>()
+    private var steerScene = -1
+    private var steerEma = 0.0
+    private var steerN = 0
     private var skyW = 0
     private var skyH = 0
     private var fieldBuf: ByteBuffer = ByteBuffer.allocateDirect(1)
@@ -134,6 +147,9 @@ class GridRenderer(
                 }
             }
             GLES30.glGenFramebuffers(1, lanFbo, 0)
+            timerOk = GLES30.glGetString(GLES30.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
+            if (timerOk) GLES30.glGenQueries(3, gpuTimer, 0)
+            timerScene.fill(-1)
             GLES30.glGenTextures(3, skyTex, 0)
             for (tex in skyTex) {
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
@@ -171,8 +187,11 @@ class GridRenderer(
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+        if (width != viewW || height != viewH) dotPx.clear()
         viewW = max(1, width)
         viewH = max(1, height)
+        viewPxW = viewW
+        viewPxH = viewH
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -311,8 +330,11 @@ class GridRenderer(
         // A scene built at the size it is drawn (Skyline: its town is one texel a dot) sets the
         // field's size itself; the rest work out every dot at GPU_DOT_PX pixels a dot.
         val own = f.h in OWN_SIZE_SCENES && v.size > 1
-        val w = if (own) max(1, v[0].toInt()) else max(1, viewW / GPU_DOT_PX)
-        val h = if (own) max(1, v[1].toInt()) else max(1, viewH / GPU_DOT_PX)
+        readTimers()
+        val px = if (own) viewW / max(1f, v[0]) else dotPxFor(f.h)
+        lastDotPx = px
+        val w = if (own) max(1, v[0].toInt()) else max(1, (viewW / px).roundToInt())
+        val h = if (own) max(1, v[1].toInt()) else max(1, (viewH / px).roundToInt())
         if (f.h == SKYLINE_ID) uploadSkyline(f, w, h)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
@@ -351,7 +373,70 @@ class GridRenderer(
             }
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         }
+        val timing = timerOk && timerScene[timerAt] < 0
+        if (timing) GLES30.glBeginQuery(TIME_ELAPSED, gpuTimer[timerAt])
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        if (timing) {
+            GLES30.glEndQuery(TIME_ELAPSED)
+            timerScene[timerAt] = if (own) -2 else id
+            timerAt = (timerAt + 1) % gpuTimer.size
+        }
+    }
+
+    /** Screen pixels a dot for GPU scene [id]: from the screen's pixel count at first (as fine
+     *  as [START_PIXELS] fragments allow, never under one pixel), then steered by its cost. */
+    private fun dotPxFor(id: Int): Float {
+        val forced = EngineManager.debugDotPx
+        if (forced > 0f) return forced
+        return dotPx.getOrPut(id) {
+            sqrt(viewW.toDouble() * viewH / START_PIXELS).toFloat().coerceIn(MIN_DOT_PX, MAX_DOT_PX)
+        }
+    }
+
+    /** Collects the GPU timers that have answered and steers each scene's dot size: coarser when
+     *  its pass costs more than its share of a frame, finer while it costs well under. */
+    private fun readTimers() {
+        if (!timerOk) return
+        val one = IntArray(1)
+        for (k in gpuTimer.indices) {
+            val id = timerScene[k]
+            if (id == -1) continue
+            GLES30.glGetQueryObjectuiv(gpuTimer[k], GLES30.GL_QUERY_RESULT_AVAILABLE, one, 0)
+            if (one[0] == 0) continue
+            GLES30.glGetQueryObjectuiv(gpuTimer[k], GLES30.GL_QUERY_RESULT, one, 0)
+            timerScene[k] = -1
+            val disjoint = IntArray(1)
+            GLES30.glGetIntegerv(GPU_DISJOINT, disjoint, 0)
+            if (disjoint[0] != 0) continue
+            val ms = (one[0].toLong() and 0xFFFFFFFFL) / 1e6
+            lastGpuMs = ms
+            if (id >= 0 && EngineManager.debugDotPx <= 0f) steer(id, ms)
+        }
+    }
+
+    private fun steer(id: Int, ms: Double) {
+        if (id != steerScene) {
+            steerScene = id
+            steerEma = ms
+            steerN = 0
+        }
+        steerEma = steerEma * 0.9 + ms * 0.1
+        if (++steerN < STEER_EVERY) return
+        val budget = (GPU_SHARE * 1000.0 / EngineManager.fps.coerceAtLeast(30)).coerceIn(2.5, 7.0)
+        val px = dotPxFor(id)
+        val next = when {
+            steerEma > budget * 1.15 -> min(MAX_DOT_PX, px * 1.12f)
+            steerEma < budget * 0.5 && px > MIN_DOT_PX -> max(MIN_DOT_PX, px / 1.06f)
+            else -> px
+        }
+        if (next != px) {
+            dotPx[id] = next
+            steerN = 0
+            val r = (px / next).toDouble()
+            steerEma = ms * r * r
+        } else {
+            steerN = STEER_EVERY / 2
+        }
     }
 
     /** Skyline's bytes: the windows' light every frame, and the town (RGBA, then window ids) when it
@@ -706,6 +791,26 @@ void main() {
         /** Screen pixels a dot, for a GPU field mode. */
         const val GPU_DOT_PX = 2
 
+        /** Fragments a GPU scene starts at, whatever the screen (2.2 M: the tablet's 2560x1536 at
+         *  1.34 px a dot, a 1080p phone at one pixel a dot); its cost then steers it. */
+        const val START_PIXELS = 2.2e6
+        const val MIN_DOT_PX = 1f
+        const val MAX_DOT_PX = 3f
+
+        /** A GPU scene's pass may take this share of a frame at the chosen rate (2.5 to 7 ms; the tablet held 60 fps at 10). */
+        const val GPU_SHARE = 0.4
+        const val STEER_EVERY = 30
+        private const val TIME_ELAPSED = 0x88BF
+        private const val GPU_DISJOINT = 0x8FBB
+
+        /** What the last timed GPU scene pass cost and its dot size, for the stats line. */
+        @Volatile var lastGpuMs = 0.0
+        @Volatile var lastDotPx = 0f
+
+        /** The surface's size in pixels, for the engine's choice of a texel scene's design size. */
+        @Volatile var viewPxW = 0
+        @Volatile var viewPxH = 0
+
         /** Floats in a Lanterns frame (spektr_audio.modes.lanterns.GPU_FLOATS). */
         const val LANTERNS_FLOATS = 97
 
@@ -894,12 +999,68 @@ void main() {
     o = vec4(lit ? P(496 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Vinyl frame (spektr_audio.modes.lofi.VINYL_GPU_FLOATS); its id. */
+        const val VINYL_FLOATS = 49
+        const val VINYL_ID = 6
+
+        /** Vinyl, one fragment a dot, at the screen's own detail: the grooves, each a spiral lit by
+         *  its band, the label, dust by a hash, the glint and the arm.
+         *  tests/test_vinyl_gpu.py runs a numpy copy of this shader. */
+        private const val VINYL_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[49];
+uniform vec2 uOut;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) {
+    return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], cx = uP[2], cy = uP[3], xs = uP[4];
+    float discR = uP[5], labelR = uP[6], holeR = uP[7], spin = uP[8], warm = uP[9];
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float dx = (X - cx) * xs, dy = Y - cy;
+    float dist = sqrt(dx * dx + dy * dy);
+    float ang = atan(dy, dx);
+    if (ang < 0.0) ang += 6.2831853;
+    float turn = ang / 6.2831853;
+    bool onDisc = dist <= discR;
+    float heat = 0.0;
+    // The grooves: a spiral every 2.6 dots, wobbling with the warmth, lit where its band is loud.
+    if (onDisc && dist > labelR) {
+        float g = sin(dist * 0.35 - spin * 3.0) * (warm * 2.2 / 2.6) + dist / 2.6 - labelR / 2.6;
+        g -= floor(g);
+        int band = clamp(int((dist - labelR) / max(discR - labelR, 1e-6) * 14.0), 0, 13);
+        float lv = uP[16 + band];
+        heat = g < 0.16 + 0.34 * lv ? 0.12 + 0.8 * lv : 0.0;
+    }
+    if (onDisc && dist <= labelR && dist > holeR) heat = 0.35 + 0.5 * uP[10];
+    if (onDisc && h01(uvec2(p), 31u) < 0.0035) heat = max(heat, 0.55);
+    float lo = uP[12], hi = uP[13];
+    bool glint = lo < hi ? (turn >= lo && turn < hi) : (turn >= lo || turn < hi);
+    if (onDisc && dist > holeR && glint) heat = max(heat, 0.8 + 0.2 * uP[11]);
+    float ad = abs(turn - 0.08);
+    ad = min(ad, 1.0 - ad);
+    if (ad < 0.006 && dist > labelR * 0.55 && dist < discR * 1.03) heat = max(heat, 0.45 + 0.4 * warm);
+    heat = clamp(heat, 0.0, 1.0);
+    int q = int(floor(heat * 16.0 + 0.5));
+    o = vec4(heat > 0.03 ? uP[32 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
             mapOf(1 to (LANTERNS_FS to LANTERNS_FLOATS), 2 to (BREAKERS_FS to BREAKERS_FLOATS),
                 3 to (LIGHTHOUSE_FS to LIGHTHOUSE_FLOATS), SKYLINE_ID to (SKYLINE_FS to SKYLINE_FLOATS),
-                STAR_ID to (STAR_FS to STAR_FLOATS))
+                STAR_ID to (STAR_FS to STAR_FLOATS),
+                VINYL_ID to (VINYL_FS to VINYL_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,
@@ -934,7 +1095,9 @@ void main() {
     float uu = clamp((X / dc - 0.66) / (1.0 - 0.66), 0.0, 1.0);
     float rise = uu * uu * (3.0 - 2.0 * uu);
     float crag = uu > 0.02 ? 0.012 * sin(uu * 31.0) + 0.008 * sin(uu * 77.0 + 1.0) : 0.0;
-    float top = yh - dr * (0.2 * clamp(rise * 1.6, 0.0, 1.0) + crag);
+    // Sizes go by the scene's height (spektr_audio.modes.scene_height), places by dr.
+    float sh = min(dr, dc / (asp * 1.5));
+    float top = yh - sh * (0.2 * clamp(rise * 1.6, 0.0, 1.0) + crag);
     float foot = yh + dr * (0.03 + 0.3 * uu + 0.012 * sin(uu * 53.0));
     bool on = X / dc >= 0.66;
     bool land = on && Y >= top && Y < foot;
@@ -960,7 +1123,7 @@ void main() {
     land = land || tower || gallery || lampRoom || cap;
 
     // The sky: the glow on the horizon (the chord), the stars.
-    float glow = (row < yh && !land) ? exp(-max(yh - Y, 0.0) / (dr * 0.08)) : 0.0;
+    float glow = (row < yh && !land) ? exp(-max(yh - Y, 0.0) / (sh * 0.08)) : 0.0;
     float heat = max(glow * P(6), still);
     if (!land && row < yh - dr * 0.06 && col >= 0.0 && row >= 0.0) {
         uvec2 c = uvec2(col, row);
@@ -1101,7 +1264,7 @@ void main() {
             if (row < yh || row >= ys + 1.0) continue;
             float e = min(1.0, dist);
             float base = yh + (ys - yh) * pow(e, 1.7);
-            float tall = dr * (0.004 + 0.085 * e * e) * amp * lift;
+            float tall = min(dr, dc / (asp * 1.5)) * (0.004 + 0.085 * e * e) * amp * lift;
             float shape = 0.72 + 0.2 * sin(u * TAU * 1.5 + phase + t * 0.35) + 0.08 * sin(u * TAU * 5.0 - phase * 2.0);
             float top = base - tall * shape;
             float rel = Y - top;
@@ -1161,8 +1324,9 @@ float h01(uvec2 p, uint s) {
 float sky(float X, float Y) {
     float dc = uP[0], dr = uP[1], yh = uP[2], t = uP[3], asp = uP[7];
     float u = X / max(1.0, dc - 1.0);
-    float far = yh - dr * (0.13 + 0.07 * sin(u * 7.1 + 1.3) + 0.04 * sin(u * 17.0 + 0.4) + 0.02 * sin(u * 41.0));
-    float near = yh - dr * max(0.11 * sin(u * 4.3 - 0.9) + 0.03 * sin(u * 23.0) - 0.02, 0.0);
+    float sh = min(dr, dc / (asp * 1.5));
+    float far = yh - sh * (0.13 + 0.07 * sin(u * 7.1 + 1.3) + 0.04 * sin(u * 17.0 + 0.4) + 0.02 * sin(u * 41.0));
+    float near = yh - sh * max(0.11 * sin(u * 4.3 - 0.9) + 0.03 * sin(u * 23.0) - 0.02, 0.0);
     bool up = floor(Y + 0.5) < yh;
     bool bf = Y >= far;
     bool bn = Y >= near;
@@ -1175,7 +1339,7 @@ float sky(float X, float Y) {
     if (bf && !bn && up) still = 0.015;
     if (abs(Y - far) < 1.0 && !bn && up) still = 0.85;
     if (abs(Y - near) < 1.0 && near < yh - 1.0 && up) still = 0.55;
-    float glow = (up && !land) ? exp(-max(yh - Y, 0.0) / (dr * 0.09)) : 0.0;
+    float glow = (up && !land) ? exp(-max(yh - Y, 0.0) / (sh * 0.09)) : 0.0;
     float heat = max(glow * uP[4], still);
     vec2 cell = floor(vec2(X, Y) + 0.5);
     if (up && Y < far - 2.0 && cell.x >= 0.0 && cell.y >= 0.0) {

@@ -68,6 +68,19 @@ def spread(levels: np.ndarray, w: int) -> np.ndarray:
     return levels[idx] * (1.0 - frac) + levels[nxt] * frac
 
 
+#: A scene is laid out for a screen at least this wide for its height (3:2).
+SCENE_WIDE = 1.5
+
+
+def scene_height(dr: int, dc: int, aspect: float) -> float:
+    """The height, in dots, a landscape scene sizes its things by (a tower, a moon, a hill, a
+    building). On a screen 3:2 or wider it is the screen's own height. On a taller one (a phone held
+    upright, a narrow pane) it is what the height would be at 3:2 for this width, so a tower stays
+    a tower and does not grow out of the side of the picture; where things stand still goes by the
+    real height, so the scene gets more sky. ``aspect`` is a dot's height over its width."""
+    return min(float(dr), dc / (max(aspect, 1e-6) * SCENE_WIDE))
+
+
 def empty(w: int, h: int) -> tuple[np.ndarray, np.ndarray]:
     return (
         np.full((h, w), SPACE, dtype=np.int32),

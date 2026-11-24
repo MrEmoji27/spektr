@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode
+from . import Ctx, empty, mode, scene_height
 from .lanterns import BAR_SURE, _hear
 
 #: Where the sea meets the sky and where it meets the sand, as shares of the height.
@@ -34,12 +34,13 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     """Everything that depends only on the size: the moon on the horizon, the stars, the moon's path, the sand."""
     rng = np.random.default_rng(131)
     yh, ys = int(dr * HORIZON), int(dr * SHORE)
-    unit = max(1, dr // 100)
+    sh = scene_height(dr, dc, aspect)           # sizes go by this; where things stand by dr
+    unit = max(1, int(sh) // 100)
     y = np.arange(dr, dtype=np.float32)[:, None]
     x = np.arange(dc, dtype=np.float32)[None, :]
 
     # The moon, half risen out of the sea, and its halo.
-    mx, mr = dc * 0.3, max(3.0, dr * 0.085)
+    mx, mr = dc * 0.3, max(3.0, sh * 0.085)
     d = np.sqrt(((x - mx) / aspect) ** 2 + (y - yh) ** 2)
     sky = y < yh
     still = (np.clip(mr + 0.5 - d, 0.0, 1.0) * 0.95 * sky).astype(np.float32)
@@ -55,7 +56,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     a = x / dc * 300.0 / (0.25 + 1.6 * depth) + rows * 1.9
     sand = ((rng.random((dr - ys, dc)) < 0.012) * 0.16).astype(np.float32)
     return {
-        "yh": yh, "ys": ys, "unit": unit, "still": still, "halo": halo,
+        "yh": yh, "ys": ys, "unit": unit, "sh": sh, "mr": mr, "still": still, "halo": halo,
         "star_at": star_at, "star_phase": (rng.random(star_at.size) * 6.2832).astype(np.float32),
         "path": path, "wave_s": np.sin(a).astype(np.float32), "wave_c": np.cos(a).astype(np.float32),
         "sand": sand, "u": (x[0] / dc).astype(np.float32),
@@ -86,7 +87,7 @@ def _roller(heat: np.ndarray, sc: dict, r: dict, t: float, lift: float) -> None:
     e = min(1.0, r["d"])
     near = e ** PERSPECTIVE
     base = yh + (ys - yh) * near
-    tall = dr * (0.004 + 0.085 * e * e) * r["amp"] * lift
+    tall = sc["sh"] * (0.004 + 0.085 * e * e) * r["amp"] * lift
     u = sc["u"]
     shape = 0.72 + 0.2 * np.sin(u * TAU * 1.5 + r["phase"] + t * 0.35) + 0.08 * np.sin(u * TAU * 5.0 - r["phase"] * 2.0)
     top = base - tall * shape
@@ -255,7 +256,7 @@ def breakers_gpu(ctx: Ctx) -> np.ndarray | None:
     lift, rollers, glints = _advance(ctx, st)
     sc = st["scene"]
     head = [dc, dr, sc["yh"], sc["ys"], float(ctx.t), lift, 0.1 + 0.32 * st["glow"], 0.3 + 0.5 * st["glow"],
-            float(ctx.dot_aspect), dc * 0.3, max(3.0, dr * 0.085), sc["unit"], len(rollers), len(glints), 0.0, 0.0]
+            float(ctx.dot_aspect), dc * 0.3, sc["mr"], sc["unit"], len(rollers), len(glints), 0.0, 0.0]
     assert len(head) == GPU_HEAD
     rolls = np.zeros(4 * GPU_ROLLERS)
     for k, r in enumerate(rollers[-GPU_ROLLERS:]):

@@ -62,7 +62,7 @@ def _shader_heat(P, foam, sand):
         if dist < 1.0:
             e = min(1.0, dist)
             base = yh + (ys - yh) * e ** 1.7
-            tall = dr * (0.004 + 0.085 * e * e) * amp * lift
+            tall = min(dr, dc / (asp * 1.5)) * (0.004 + 0.085 * e * e) * amp * lift
             shape = 0.72 + 0.2 * np.sin(u * TAU * 1.5 + phase + t * 0.35) + 0.08 * np.sin(u * TAU * 5.0 - phase * 2.0)
             top = base - tall * shape
             rel = Y - top
@@ -138,3 +138,13 @@ def test_the_kotlin_side_agrees_on_the_size_and_slots():
     assert re.search(r"BREAKERS_FLOATS = 135\b", src)
     assert "uniform float uP[135];" in src
     assert "uP[118 + q]" in src and "uP[48 + 5 * k]" in src and "2 to (BREAKERS_FS" in src
+
+
+def test_a_tall_screen_too(monkeypatch):
+    """A phone held upright: sizes go by scene_height, not the height, on both sides."""
+    import functools
+    import sys
+
+    here = sys.modules[__name__]
+    monkeypatch.setattr(here, "_ctx", functools.partial(here._ctx, w=60, h=100))
+    test_the_shaders_maths_give_the_terminals_light()

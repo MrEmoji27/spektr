@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode
+from . import Ctx, empty, mode, scene_height
 from .lanterns import BAR_SURE, _hear
 
 #: Where the sea meets the sky, as a share of the height.
@@ -35,7 +35,8 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     """Everything that depends only on the size: the headland, the tower, the stars, the sea's waves."""
     rng = np.random.default_rng(67)
     yh = int(dr * HORIZON)
-    unit = max(1, dr // 100)
+    sh = scene_height(dr, dc, aspect)           # sizes go by this; where things stand by dr
+    unit = max(1, int(sh) // 100)
     y = np.arange(dr, dtype=np.float32)[:, None]
     x = np.arange(dc, dtype=np.float32)
     u = np.clip((x / dc - HEAD_X) / (1.0 - HEAD_X), 0.0, 1.0)
@@ -43,7 +44,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     # The headland: it climbs out of the sea, and its foot runs down the picture towards us.
     rise = u * u * (3.0 - 2.0 * u)
     crag = 0.012 * np.sin(u * 31.0) + 0.008 * np.sin(u * 77.0 + 1.0)
-    top = yh - dr * (0.2 * np.clip(rise * 1.6, 0.0, 1.0) + crag * (u > 0.02))
+    top = yh - sh * (0.2 * np.clip(rise * 1.6, 0.0, 1.0) + crag * (u > 0.02))
     foot = yh + dr * (0.03 + 0.3 * u + 0.012 * np.sin(u * 53.0))
     on = (x / dc >= HEAD_X)[None, :]
     land = on & (y >= top[None, :]) & (y < foot[None, :])
@@ -54,7 +55,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     # The tower: tapered, in three bands, a gallery, the lamp room and its cap.
     cx = int(dc * TOWER_X)
     base = int(top[cx]) + unit
-    tall = max(8, int(dr * 0.3))
+    tall = max(8, int(sh * 0.3))
     ty = base - tall
     yi = np.arange(dr, dtype=np.int32)[:, None]
     xi = np.arange(dc, dtype=np.int32)[None, :]
@@ -79,7 +80,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
 
     stars = (rng.random((dr, dc)) < 0.002) & ~land & (y < yh - dr * 0.06)
     star_at = np.flatnonzero(stars)
-    glow = (np.exp(-np.maximum(yh - y, 0.0) / (dr * 0.08)).astype(np.float32) * (y < yh) * ~land).astype(np.float32)
+    glow = (np.exp(-np.maximum(yh - y, 0.0) / (sh * 0.08)).astype(np.float32) * (y < yh) * ~land).astype(np.float32)
 
     # The sea: crests as short strokes, long near us and short far off. Laid out in shares of the
     # screen, so it is the same sea at double detail.
@@ -102,7 +103,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     lamp_d = np.sqrt((np.arange(m0, m1)[None, :] - cx) ** 2 + ((np.arange(l0, l1)[:, None] - ly) * aspect) ** 2)
     sx = int(dc * (HEAD_X + 0.03))
     sy = int(foot[sx])
-    r_spray = max(4, int(dr * 0.14))
+    r_spray = max(4, int(sh * 0.14))
     s0, s1, t0, t1 = max(0, sy - r_spray), min(dr, sy + r_spray // 3), max(0, sx - r_spray), min(dc, sx + r_spray)
     spray_d = np.sqrt((np.arange(t0, t1)[None, :] - sx) ** 2 + ((np.arange(s0, s1)[:, None] - sy) * aspect) ** 2)
     return {

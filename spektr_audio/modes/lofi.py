@@ -58,16 +58,35 @@ def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc:
     }
 
 
-@mode("Vinyl", group="lofi", blurb="a record whose grooves light up as a radial spectrum")
-def vinyl(ctx: Ctx):
-    """A turntable whose grooves *are* the spectrum, read from the label outward."""
+def _vinyl_polar(ctx: Ctx):
+    """``(dist, turn, max_r, x_scale)``: the shared polar grid, a record seen at an angle filling the
+    screen. On a screen taller than wide that would stand the record on its edge, so there the disc
+    is round and as wide as the screen allows."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 16 or dc < 16:
-        return empty(ctx.w, ctx.h)
+    cx, cy = dc / 2.0, dr / 2.0
+    x_scale = cy / max(cx, 1.0)
+    round_ = 1.0 / max(float(ctx.dot_aspect), 1e-6)
+    if x_scale <= round_:
+        dist, turn, max_r = _polar(ctx)
+        return dist, turn, max_r, x_scale
 
-    dist, turn, max_r = _polar(ctx)
-    sv = ctx.scratch("vinyl_static", lambda: _vinyl_static(dist, turn, max_r, dr, dc))
+    def build():
+        xs = (np.arange(dc, dtype=np.float32) - cx) * round_
+        ys = np.arange(dr, dtype=np.float32) - cy
+        dx, dy = xs[None, :], ys[:, None]
+        dist = np.sqrt(dx * dx + dy * dy).astype(np.float32)
+        ang = np.arctan2(dy + np.zeros_like(dx), dx + np.zeros_like(dy))
+        ang = np.where(ang < 0, ang + 2 * math.pi, ang).astype(np.float32)
+        return dist, (ang / np.float32(2 * math.pi)).astype(np.float32), max(1.0, cx * round_ - 1.0)
 
+    dist, turn, max_r = ctx.scratch("vinyl_polar", build)
+    return dist, turn, max_r, round_
+
+
+def _vinyl_advance(ctx: Ctx) -> dict:
+    """One frame of the music into the record: its warmth, the bass on the label, a skip on a hit,
+    the spin, the bands. The picture is not touched: the terminal's drawing (``_vinyl_heat``) and
+    the tablet's GPU (``vinyl_gpu``) both start from what this returns."""
     st = ctx.scratch("vinyl", lambda: {"warm": 0.0, "skip_t": -99.0})
     st["warm"] += (ctx.energy - st["warm"]) * min(1.0, ctx.dt / 0.12)
 
@@ -80,12 +99,17 @@ def vinyl(ctx: Ctx):
     sp["v"] += (0.12 + ctx.energy * 0.85) * max(ctx.dt, 0.0)
     if skip:
         sp["v"] += 1.4 * max(ctx.dt, 0.0)
-
     lv = ctx.display_bands(_VINYL_BANDS).astype(np.float32)
+    return {"warm": st["warm"], "bass": bass, "skip": skip, "v": sp["v"], "lv": lv}
 
-    groove = np.subtract(sv["gz_d035"], np.float32(sp["v"] * 3.0))
+
+def _vinyl_heat(ctx: Ctx, sv: dict, now: dict) -> np.ndarray:
+    """The light of every dot: the grooves lit by their band, the label, dust, the glint, the arm."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    lv, warm, skip = now["lv"], now["warm"], now["skip"]
+    groove = np.subtract(sv["gz_d035"], np.float32(now["v"] * 3.0))
     np.sin(groove, out=groove)
-    groove *= np.float32(st["warm"] * 2.2 / _VINYL_PERIOD)
+    groove *= np.float32(warm * 2.2 / _VINYL_PERIOD)
     groove += sv["gz_dop"]
     groove -= sv["label_over_period"]
     groove -= np.floor(groove)
@@ -96,7 +120,7 @@ def vinyl(ctx: Ctx):
     flat = heat.ravel()
     flat[sv["gz"]] = np.where(groove_lit, np.float32(0.12) + np.float32(0.80) * lvg, np.float32(0.0))
 
-    lo, hi = (sp["v"] + 0.49) % 1.0, (sp["v"] + 0.51) % 1.0
+    lo, hi = (now["v"] + 0.49) % 1.0, (now["v"] + 0.51) % 1.0
     tz = sv["lz_turn"]
     if lo < hi:
         in_glint = (tz >= np.float32(lo)) & (tz < np.float32(hi))
@@ -104,18 +128,56 @@ def vinyl(ctx: Ctx):
         in_glint = (tz >= np.float32(lo)) | (tz < np.float32(hi))
     glint = sv["lz"][in_glint]
 
-    flat[sv["label_i"]] = 0.35 + 0.5 * bass
+    flat[sv["label_i"]] = 0.35 + 0.5 * now["bass"]
     dust = sv["dust_i"]
     flat[dust] = np.maximum(flat[dust], 0.55)
     flat[glint] = np.maximum(flat[glint], 0.80 + 0.20 * skip)
     arm = sv["tonearm_i"]
-    flat[arm] = np.maximum(flat[arm], 0.45 + 0.4 * st["warm"])
-
+    flat[arm] = np.maximum(flat[arm], 0.45 + 0.4 * warm)
     np.clip(heat, 0.0, 1.0, out=heat)
+    return heat
+
+
+@mode("Vinyl", group="lofi", blurb="a record whose grooves light up as a radial spectrum")
+def vinyl(ctx: Ctx):
+    """A turntable whose grooves *are* the spectrum, read from the label outward."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 16:
+        return empty(ctx.w, ctx.h)
+    dist, turn, max_r, _xs = _vinyl_polar(ctx)
+    sv = ctx.scratch("vinyl_static", lambda: _vinyl_static(dist, turn, max_r, dr, dc))
+    heat = _vinyl_heat(ctx, sv, _vinyl_advance(ctx))
     lit = heat > 0.03
     codes = pack_braille(lit)
     cidx = ctx.ramp(cell_max(heat))
     return codes, cidx
+
+
+#: Floats in a ``vinyl_gpu`` frame: the head, the bands, the colour table.
+VINYL_GPU_HEAD = 16
+VINYL_GPU_FLOATS = VINYL_GPU_HEAD + _VINYL_BANDS + 2 + 17
+
+
+def vinyl_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Vinyl for a GPU (the Android app): the music advanced exactly as for the dot picture, then
+    the record as ``VINYL_GPU_FLOATS`` float32; the shader works the grooves out at the screen's own
+    detail. ``None`` when small.
+
+    Head: design width and height in dots, the centre's column and row, the x scale (how much a
+    column counts against a row), the disc's, label's and hole's radius, the spin, the warmth, the
+    bass, the skip (0 or 1), the glint's start and end turn, then 0s. Then the 14 bands, two 0s, and
+    the colour for each sixteenth of light."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 16:
+        return None
+    dist, turn, max_r, x_scale = _vinyl_polar(ctx)
+    sv = ctx.scratch("vinyl_static", lambda: _vinyl_static(dist, turn, max_r, dr, dc))
+    now = _vinyl_advance(ctx)
+    lo, hi = (now["v"] + 0.49) % 1.0, (now["v"] + 0.51) % 1.0
+    head = [dc, dr, dc / 2.0, dr / 2.0, x_scale, sv["disc_r"], sv["label_r"], sv["hole_r"], now["v"],
+            now["warm"], now["bass"], 1.0 if now["skip"] else 0.0, lo, hi, 0.0, 0.0]
+    lut = np.asarray(ctx.ramp(np.arange(17, dtype=np.float32) / 16.0), dtype=np.float64)
+    return np.concatenate([np.asarray(head, dtype=np.float64), now["lv"], [0.0, 0.0], lut]).astype(np.float32)
 
 
 _RAIN_CAP = 260

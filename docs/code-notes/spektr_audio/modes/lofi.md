@@ -443,3 +443,16 @@ stagger alternate strands so bulbs don't line up in vertical columns
 
 `_vinyl_static` keeps the grooves, glint zone, label, dust and tonearm as flat index lists with
 their per-dot values; a frame works on those, not on full-grid masks. 5.7 -> 4.0 ms, bit-identical.
+
+## Vinyl split for the GPU (2026-11-24)
+
+`_vinyl_advance` (warmth, bass, skip, spin, bands) and `_vinyl_heat` (every dot). The picture did
+not move (`tools/mode_speed.py`: 0.000%). `vinyl_gpu` hands the Android app 49 floats: 16 of head
+(sizes, centre, x scale, the disc's, label's and hole's radius, spin, warmth, bass, skip, the
+glint's turns), the 14 bands, two 0s, the colour table. `GridRenderer.VINYL_FS` works out every
+groove at the screen's own detail; `tests/test_vinyl_gpu.py` matches its numpy copy dot for dot.
+Tablet: 60 fps, 3.6 ms of GPU at 1.1 px a dot, engine 0.4 ms.
+
+`_vinyl_polar`: the record is the shared polar grid, an ellipse filling the screen (a record seen
+at an angle). On a screen taller than wide that stood the record on its edge, so there it is a
+circle as wide as the screen allows. Wide screens use the shared grid, unchanged.

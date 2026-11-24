@@ -150,3 +150,17 @@ first). Units 3 to 5 (`uTown`, `uIds`, `uWin`). A new GL context has no textures
 Static Shooting Star is id 5, 513 floats (`uQ[129]`), drawn at `GPU_DOT_PX` like Lighthouse.
 Trails are lines worked out per fragment for each of up to 40 meteors; the stars flash by a
 hash on the tenth-second tick and settle over the next five.
+
+## Detail for the screen (2026-11-24)
+
+A GPU scene's dot size is no longer a fixed 2 px. Each scene starts at `START_PIXELS` (2.2 M) for
+the screen: the tablet at 1.34 px a dot, a 1080p phone at one. `EXT_disjoint_timer_query` times the
+scene's pass (three queries, read when they answer, so the CPU never waits). `steer` keeps an
+average and every 30 answers makes dots 12% bigger over 40% of a frame at the chosen rate
+(`GPU_SHARE`, 2.5 to 7 ms), 6% smaller under half of it. Sizes are kept per scene until the surface
+changes size. Measured on the tablet at 60 fps: native pixels cost 8 to 10 ms and still held 60;
+2 px cost 3 to 5.6. Steered: Lanterns 1.5 px, Breakers and Lighthouse ~2, Skyline's own size.
+`EngineManager.debugDotPx` (`--ef dotpx`) forces a size. No timer extension: the start size stays.
+
+Skyline's design multiplier comes from the screen (`EngineManager.ownScale`): about as many pixels a
+texel as the start size, inside the cell budget.

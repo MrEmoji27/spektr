@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
         val title = intent.getStringExtra("title")
         val artist = intent.getStringExtra("artist").orEmpty()
         val lit = intent.getBooleanExtra("lit", false)
+        EngineManager.debugDotPx = intent.getFloatExtra("dotpx", 0f)
         lifecycleScope.launch {
             while (EngineManager.engine == null) kotlinx.coroutines.delay(100)
             mode?.let { EngineManager.selectMode(it) }

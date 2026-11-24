@@ -108,16 +108,30 @@ object EngineManager {
     /** Modes the GPU draws whole from the engine's numbers at the screen's own detail
      *  (`planes == 7`, [GridRenderer.runGpuField]); the engine works on a design grid at
      *  [GPU_FIELD_SCALE] for where things go and how big they are. */
-    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse", "Skyline", "Static Shooting Star")
+    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse", "Skyline", "Static Shooting Star", "Vinyl")
     private const val GPU_FIELD_SCALE = 2
 
-    /** A scene the GPU draws one texel a dot (Skyline: its town is built at that size) gets a
-     *  design grid this many times the grid, as fine as the cell budget allows. */
-    private val GPU_FIELD_SCALES = mapOf("Skyline" to 5)
+    /** Scenes the GPU draws one texel a dot (Skyline: its town is built at that size): their
+     *  design grid is as fine as the screen's pixels at [GridRenderer.START_PIXELS] and the cell
+     *  budget allow. */
+    private val GPU_OWN_SIZE_MODES = setOf("Skyline")
+
+    /** The design multiplier that puts one of a texel scene's dots on about as many screen pixels
+     *  as a GPU scene starts at. */
+    private fun ownScale(): Int {
+        val w = GridRenderer.viewPxW
+        val h = GridRenderer.viewPxH
+        if (w <= 0 || h <= 0 || gridW <= 0) return 5
+        val px = kotlin.math.sqrt(w.toDouble() * h / GridRenderer.START_PIXELS).coerceAtLeast(1.0)
+        return kotlin.math.round(w / (px * gridW * 2)).toInt().coerceIn(2, FIELD_SCALE_MAX)
+    }
 
     /** Set by [GridRenderer] when its GL surface is new: the scenes' textures are gone, so the
      *  engine sends them again with its next frame. */
     @Volatile var gpuSurfaceNew = false
+
+    /** Debug (`--ef dotpx 1.5`): screen pixels a dot for every GPU scene; 0 lets each steer itself. */
+    @Volatile var debugDotPx = 0f
     private var gpuDotsOn = false
     private var listeningOn = true
 
@@ -1357,7 +1371,7 @@ object EngineManager {
                         val gpuDots = gpuDotsOn && mode in GPU_DOT_MODES
                         val gpuField = gpuDotsOn && mode in GPU_FIELD_MODES
                         val s = when {
-                            gpuField -> capScale(GPU_FIELD_SCALES[mode] ?: GPU_FIELD_SCALE, gridW, gridH)
+                            gpuField -> capScale(if (mode in GPU_OWN_SIZE_MODES) ownScale() else GPU_FIELD_SCALE, gridW, gridH)
                             smooth && !isScene && !gpuDots -> capScale(fieldScale, gridW, gridH)
                             else -> 1
                         }
@@ -1412,7 +1426,8 @@ object EngineManager {
                                     "analyser %.0f ms/s (%.0f hops/s)  energy %.3f  onsets %.1f/s")
                                     .format(
                                         mode,
-                                        if (gpuDotsOn && mode in GPU_FIELD_MODES) " [gpu field]"
+                                        if (gpuDotsOn && mode in GPU_FIELD_MODES)
+                                            " [gpu field %.2fpx %.1f ms]".format(GridRenderer.lastDotPx, GridRenderer.lastGpuMs)
                                         else if (smooth) " [smooth x$fieldScale]" else "",
                                         steady,
                                         s[0], s[1], s[6], s[7], s.getOrElse(10) { 0.0 },

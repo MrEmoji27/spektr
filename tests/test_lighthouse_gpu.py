@@ -38,7 +38,8 @@ def _shader_heat(P):
     uu = np.clip((X / dc - 0.66) / (1.0 - 0.66), 0.0, 1.0)
     rise = uu * uu * (3.0 - 2.0 * uu)
     crag = np.where(uu > 0.02, 0.012 * np.sin(uu * 31.0) + 0.008 * np.sin(uu * 77.0 + 1.0), 0.0)
-    top = yh - dr * (0.2 * np.clip(rise * 1.6, 0.0, 1.0) + crag)
+    sh = min(dr, dc / (asp * 1.5))
+    top = yh - sh * (0.2 * np.clip(rise * 1.6, 0.0, 1.0) + crag)
     foot = yh + dr * (0.03 + 0.3 * uu + 0.012 * np.sin(uu * 53.0))
     on = X / dc >= 0.66
     land = on & (Y >= top) & (Y < foot)
@@ -60,7 +61,7 @@ def _shader_heat(P):
     still = np.where(lamp_room, np.where(off >= 0.045 * tall * asp - 1.0, 0.45, 0.0), still)
     land = land | tower | gallery | lamp_room | cap
 
-    glow = np.where((row < yh) & ~land, np.exp(-np.maximum(yh - Y, 0.0) / (dr * 0.08)), 0.0)
+    glow = np.where((row < yh) & ~land, np.exp(-np.maximum(yh - Y, 0.0) / (sh * 0.08)), 0.0)
     heat = np.maximum(glow * P[6], still)
 
     sea = row >= yh
@@ -159,3 +160,13 @@ def test_the_kotlin_side_agrees_on_the_size_and_slots():
     assert re.search(r"LIGHTHOUSE_FLOATS = 217\b", src)
     assert "uniform vec4 uQ[55];" in src and "3 to (LIGHTHOUSE_FS" in src
     assert "P(200 + q)" in src and "P(72 + band)" in src and "P(136 + band)" in src
+
+
+def test_a_tall_screen_too(monkeypatch):
+    """A phone held upright: sizes go by scene_height, not the height, on both sides."""
+    import functools
+    import sys
+
+    here = sys.modules[__name__]
+    monkeypatch.setattr(here, "_ctx", functools.partial(here._ctx, w=60, h=100))
+    test_the_shaders_maths_give_the_terminals_light()

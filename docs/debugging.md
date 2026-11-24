@@ -843,6 +843,17 @@ cut of the song. Since 2026-11-09 words timed more than 10 s past the song's end
 spektr asks the other catalogues, and failing them shows the words untimed. If it still happens
 the upload's last line falls inside the song; note the title, artist and length.
 
+**A lo-fi scene looks coarser on one device than another.** Lanterns, Breakers, Lighthouse,
+Skyline and Static Shooting Star are drawn by the GPU, and each picks its own detail: it starts at
+about 2.2 million dots for the screen, then the app times what the scene really costs the GPU and
+makes dots bigger when it costs over 40% of a frame, smaller while it costs under half that. The
+stats line in `adb logcat -s spektr` shows it: `[gpu field 1.53px 5.0 ms]` is 1.53 screen pixels a
+dot and 5 ms of GPU. A higher frame rate leaves each frame less, so the dots grow. To compare,
+force a size: the debug build's `--ef dotpx 1.0` (native pixels) to `3.0`.
+
+**A scene on a phone held upright.** Towers, moons, hills and buildings keep the size they have on
+a 3:2 screen for that width (`scene_height`); the scene gains sky instead of stretching.
+
 **The words are too small.** Settings, lyrics, lyric size: up to 2x, in Lyrics and Lyric Line (real text). In Lyric Line it raises the
 ceiling the line fits under: a very long line is held by the width and grows less.
 

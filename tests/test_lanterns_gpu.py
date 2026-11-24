@@ -34,8 +34,9 @@ def _sky(P, X, Y):
     """GridRenderer.LANTERNS_FS sky(), line for line, on arrays."""
     dc, dr, yh, t, asp = P[0], P[1], P[2], P[3], P[7]
     u = X / max(1.0, dc - 1.0)
-    far = yh - dr * (0.13 + 0.07 * np.sin(u * 7.1 + 1.3) + 0.04 * np.sin(u * 17.0 + 0.4) + 0.02 * np.sin(u * 41.0))
-    near = yh - dr * np.maximum(0.11 * np.sin(u * 4.3 - 0.9) + 0.03 * np.sin(u * 23.0) - 0.02, 0.0)
+    sh = min(dr, dc / (asp * 1.5))
+    far = yh - sh * (0.13 + 0.07 * np.sin(u * 7.1 + 1.3) + 0.04 * np.sin(u * 17.0 + 0.4) + 0.02 * np.sin(u * 41.0))
+    near = yh - sh * np.maximum(0.11 * np.sin(u * 4.3 - 0.9) + 0.03 * np.sin(u * 23.0) - 0.02, 0.0)
     up = np.floor(Y + 0.5) < yh
     bf, bn = Y >= far, Y >= near
     land = (bf | bn) & up
@@ -47,7 +48,7 @@ def _sky(P, X, Y):
     still = np.where(bf & ~bn & up, 0.015, still)
     still = np.where((np.abs(Y - far) < 1.0) & ~bn & up, 0.85, still)
     still = np.where((np.abs(Y - near) < 1.0) & (near < yh - 1.0) & up, 0.55, still)
-    glow = np.where(up & ~land, np.exp(-np.maximum(yh - Y, 0.0) / (dr * 0.09)), 0.0)
+    glow = np.where(up & ~land, np.exp(-np.maximum(yh - Y, 0.0) / (sh * 0.09)), 0.0)
     heat = np.maximum(glow * P[4], still)
     n = int(P[8])
     for k in range(n):
@@ -136,3 +137,13 @@ def test_the_kotlin_side_agrees_on_the_size_and_slots():
 
 def test_a_tiny_grid_sends_nothing():
     assert L.lanterns_gpu(_ctx({}, 0, w=10, h=3)) is None
+
+
+def test_a_tall_screen_too(monkeypatch):
+    """A phone held upright: sizes go by scene_height, not the height, on both sides."""
+    import functools
+    import sys
+
+    here = sys.modules[__name__]
+    monkeypatch.setattr(here, "_ctx", functools.partial(here._ctx, w=60, h=100))
+    test_the_shaders_maths_give_the_terminals_light()

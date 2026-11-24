@@ -123,3 +123,13 @@ def test_the_kotlin_side_agrees_on_the_size_and_slots():
     assert re.search(r"SKYLINE_FLOATS = 81\b", src) and "uniform float uP[81];" in src
     assert "for (int k = 0; k < 12; k++)" in src and "uP[64 + q]" in src
     assert "SKYLINE_ID to (SKYLINE_FS to SKYLINE_FLOATS)" in src
+
+
+def test_a_tall_screen_too(monkeypatch):
+    """A phone held upright: sizes go by scene_height, not the height, on both sides."""
+    import functools
+    import sys
+
+    here = sys.modules[__name__]
+    monkeypatch.setattr(here, "_ctx", functools.partial(here._ctx, w=60, h=100))
+    test_the_shaders_maths_give_the_terminals_light()

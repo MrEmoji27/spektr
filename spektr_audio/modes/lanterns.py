@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode
+from . import Ctx, empty, mode, scene_height
 
 #: How fast the heard chroma is followed, and the bed (what has sounded a while), in seconds.
 FOLLOW_S = 0.06
@@ -56,10 +56,11 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     rng = np.random.default_rng(23)
     x = np.arange(dc, dtype=np.float32)
     yh = int(dr * HORIZON)
+    sh = scene_height(dr, dc, aspect)           # sizes go by this; where things stand by dr
     u = x / max(1, dc - 1)
-    far = yh - dr * (0.13 + 0.07 * np.sin(u * 7.1 + 1.3) + 0.04 * np.sin(u * 17.0 + 0.4)
+    far = yh - sh * (0.13 + 0.07 * np.sin(u * 7.1 + 1.3) + 0.04 * np.sin(u * 17.0 + 0.4)
                      + 0.02 * np.sin(u * 41.0))
-    near = yh - dr * np.clip(0.11 * np.sin(u * 4.3 - 0.9) + 0.03 * np.sin(u * 23.0) - 0.02, 0.0, None)
+    near = yh - sh * np.clip(0.11 * np.sin(u * 4.3 - 0.9) + 0.03 * np.sin(u * 23.0) - 0.02, 0.0, None)
     y = np.arange(dr, dtype=np.float32)[:, None]
     behind_far = y >= far[None, :]
     behind_near = y >= near[None, :]
@@ -70,13 +71,13 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     stars = (rng.random((dr, dc)) < 0.0035) & (y < far[None, :] - 2)
     star_phase = rng.random((dr, dc)).astype(np.float32) * np.float32(6.2832)
     mx, my = dc * 0.77, dr * 0.2
-    mr = max(2.0, dr * 0.075)
+    mr = max(2.0, sh * 0.075)
     xx = np.arange(dc, dtype=np.float32)[None, :]
     d = np.sqrt((xx - mx) ** 2 + ((y - my) * aspect) ** 2)
     moon = np.clip(mr + 0.5 - d, 0.0, 1.0) * 0.95
     moon += np.exp(-np.maximum(d - mr, 0.0) / (mr * 1.6)).astype(np.float32) * 0.22 * (d > mr)
     moon = np.where(land, 0.0, moon).astype(np.float32)
-    glow_shape = np.exp(-np.maximum(yh - y, 0.0) / (dr * 0.09)).astype(np.float32) * (y < yh)
+    glow_shape = np.exp(-np.maximum(yh - y, 0.0) / (sh * 0.09)).astype(np.float32) * (y < yh)
     # The still part of the sky, built once: the moon, the far range faintly moonlit, both ridges drawn by their lit edge, the land dark.
     still = np.where(land, 0.0, moon)
     still = np.where(far_body, 0.015, still)
@@ -88,7 +89,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     rows = np.arange(yh, dr, dtype=np.float32)[:, None]
     a = np.arange(dc, dtype=np.float32)[None, :] * np.float32(0.21) + rows * np.float32(1.9)
     return {
-        "yh": yh, "still": still, "glow": glow,
+        "yh": yh, "mr": mr, "still": still, "glow": glow,
         "star_at": star_at, "star_phase": star_phase.ravel()[star_at],
         "wave_s": np.sin(a).astype(np.float32), "wave_c": np.cos(a).astype(np.float32),
         "depth": ((np.arange(yh, dr) - yh) / max(1, dr - yh)).astype(np.float32),
@@ -222,7 +223,7 @@ def lanterns_gpu(ctx: Ctx) -> np.ndarray | None:
     st = _state(ctx, dr, dc)
     shown = _advance(ctx, st, dr, dc)
     head = [dc, dr, st["scene"]["yh"], float(ctx.t), 0.06 + 0.3 * st["glow"], 0.06 + 0.1 * st["glow"],
-            st["swell"], float(ctx.dot_aspect), len(shown), dc * 0.77, dr * 0.2, max(2.0, dr * 0.075),
+            st["swell"], float(ctx.dot_aspect), len(shown), dc * 0.77, dr * 0.2, st["scene"]["mr"],
             0.0, 0.0, 0.0, 0.0]
     assert len(head) == GPU_HEAD
     lamps = np.zeros(4 * MAX_LANTERNS)

@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode
+from . import Ctx, empty, mode, scene_height
 from .lanterns import BAR_SURE, _hear
 
 #: Where the street starts, as a share of the height.
@@ -76,7 +76,8 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     rng = np.random.default_rng(41)
     town = _town(rng)
     yg = int(dr * GROUND)
-    unit = max(1, dr // 100)                       # the smallest window is this many dots across
+    sh = scene_height(dr, dc, aspect)           # sizes go by this; where things stand by dr
+    unit = max(1, int(sh) // 100)                       # the smallest window is this many dots across
     y = np.arange(dr, dtype=np.float32)[:, None]
     yi = np.arange(dr, dtype=np.int32)[:, None]
 
@@ -91,9 +92,9 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
         a, b = max(0, int(round(x0 * dc))), min(dc, int(round(x1 * dc)))
         if b - a < 3:
             continue
-        roof = yg - max(3, int(dr * tall))
+        roof = yg - max(3, int(sh * tall))
         u = (np.arange(a, b, dtype=np.float32) - x0 * dc) / max(1.0, (x1 - x0) * dc)
-        top = np.maximum(1, roof - _roof(kind, u, dr * 0.07, flip).astype(np.int32))
+        top = np.maximum(1, roof - _roof(kind, u, sh * 0.07, flip).astype(np.int32))
         body = (yi[:yg] >= top[None, :])
         inner = body.copy()
         inner[1:] &= body[:-1]
@@ -148,7 +149,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
 
     # A thin moon, high on the left: a disc with a second disc bitten out of it.
     xx = np.arange(dc, dtype=np.float32)[None, :]
-    mx, my, mr = dc * 0.14, dr * 0.16, max(2.0, dr * 0.07)
+    mx, my, mr = dc * 0.14, dr * 0.16, max(2.0, sh * 0.07)
     d1 = np.sqrt((xx - mx) ** 2 + ((y - my) * aspect) ** 2)
     d2 = np.sqrt((xx - mx - mr * 0.55) ** 2 + ((y - my + mr * 0.2) * aspect) ** 2)
     moon = (np.clip(mr + 0.5 - d1, 0.0, 1.0) * (d2 > mr * 0.95) * 0.9).astype(np.float32)
@@ -161,7 +162,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     r = 3 * unit
     seen_tops = [(top, cx) for top, cx, bid in sorted(tops) if owner[top, cx] == bid]
     for top, cx in seen_tops[:MASTS]:
-        tip = max(r + 1, top - max(3, int(dr * 0.05)))
+        tip = max(r + 1, top - max(3, int(sh * 0.05)))
         still[tip:top, cx] = 0.3
         y0, y1, x0, x1 = max(0, tip - r), min(dr, tip + r + 1), max(0, cx - r), min(dc, cx + r + 1)
         d = np.sqrt((np.arange(x0, x1)[None, :] - cx) ** 2 + ((np.arange(y0, y1)[:, None] - tip) * aspect) ** 2)
@@ -175,7 +176,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
         still[mid, (np.arange(dc) // (6 * unit)) % 3 == 0] = 0.16
     lanes = (yg + max(1, road // 4), min(dr - unit, yg + (3 * road) // 4))
 
-    glow = (np.exp(-np.maximum(yg - y, 0.0) / (dr * 0.16)).astype(np.float32) * (y < yg) * ~land).astype(np.float32)
+    glow = (np.exp(-np.maximum(yg - y, 0.0) / (sh * 0.16)).astype(np.float32) * (y < yg) * ~land).astype(np.float32)
     life = (WINDOW_S * (0.6 + 0.8 * rng.random(k))).astype(np.float32)
     floor = np.where(rng.random(k) < NIGHT_OWLS, 0.3 + 0.2 * rng.random(k), 0.0).astype(np.float32)
     car = np.random.default_rng(7)

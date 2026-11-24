@@ -172,3 +172,13 @@ spectrum's per-column hit light. `hit_lift`: the colour lift every family uses.
 their own code) and lyric (words must stay readable) reacts through `hit_post`, each with its own
 (kick pump, hat glitter, glitter brightness floor): cosmos twinkles any star (0.30, floor 0), wild
 pumps hardest (0.30), JP takes the kick only (no glitter: nothing between the beats).
+
+## scene_height (2026-11-24)
+
+`scene_height(dr, dc, aspect)`: the height a landscape scene sizes its things by. On a screen 3:2
+or wider (`SCENE_WIDE`), the real height, so wide terminals and the tablet did not move a dot. On a
+taller one (a phone upright, a narrow pane), the height 3:2 would give for this width. Where things
+stand (horizon, ground, shore) still goes by the real height, so a tall screen gets more sky, not a
+tower stretched out of the side. Used by Lanterns (hills, moon, glow), Breakers (moon, rollers),
+Lighthouse (headland, tower, glow, spray), Skyline (buildings, roofs, moon, masts, glow). Their GPU
+shaders work the same number out from the dot aspect they are sent.
