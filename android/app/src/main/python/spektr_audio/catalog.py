@@ -41,7 +41,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Tunnel In', 'scenes', 'rings thrown out of the centre on the beat, rushing past you', False, 'scenes'),
     ('Crosscurrent', 'scenes', 'a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat', False, 'scenes'),
     ('Riptide', 'wild', 'two currents of wave lines sweeping across each other: the kick drives one, the hats the other, the snare bends them all', False, 'wild'),
-    ('Twin Storms', 'wild', 'two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle', False, 'wild'),
+    ('Twin Storms', 'wild', 'two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle; a fast song joins them into one infinity loop', False, 'wild'),
     ('Arc Storm', 'wild', 'lightning across the screen: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt on every bar', False, 'wild'),
     ('Shatter', 'wild', 'a pane of glass in shards: the kick blows it apart, the snare cracks it, the hats glint, and the drop breaks it', False, 'wild'),
     ('Tetris', 'wild', 'a Tetris board that plays itself: a piece lands on every beat, kicks and snares choosing the shape', False, 'tetris'),
