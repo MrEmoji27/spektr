@@ -318,3 +318,14 @@ and no other hits, change in the frames just after a beat against mid-beat: Ript
 The two currents run in three kept buffers (`t1..t3`), the same operations in the same order, so
 every float is the same. Each shock's ridge (zero 0.2 past its front) is worked out in its ring's
 bounding box; a shock now carries its centre `ox`. 7.4 -> 3.3 ms, bit-identical.
+
+## On the GPU (2026-11-25)
+
+- **Riptide**: `_riptide_advance` (surges, runs, kick, hat, cross, the snare's shockwaves);
+  `riptide_gpu` (57 floats, up to 6 shocks as centre, front, bend). `RIPTIDE_FS` per pixel.
+- **Twin Storms**: `_storm_advance` (whirl, spins, the beat's fling and trades, every particle's
+  place and light); `twin_storms_gpu` on the points path: each particle a streak back along its
+  orbit, 0.12 s of it, the terminal's 0.09 s trail without a kept picture.
+
+Pictures unchanged. `tests/test_riptide_gpu.py` (feeds snares through `drums`),
+`tests/test_twin_storms_gpu.py`.

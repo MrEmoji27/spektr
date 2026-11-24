@@ -873,3 +873,21 @@ The user: rings froze at idle. `_tunnel` moved its ring phase by `ribs_per_beat 
 silence moves at `_TUNNEL_IDLE_RIBS_PER_S` (0.08 rings a second); with sound the beat-driven speed
 is unchanged. `tests/test_tunnel_idle.py` holds both: drift in silence between 0.04 and 0.20, and
 loud faster than quiet.
+
+## On the GPU (2026-11-25)
+
+Every scene here but Keys, Band, Boombox, ASCII Orb, Matrix and Boot hands the Android app its
+music and lets a shader draw. The terminal pictures did not move (`tools/mode_speed.py`: 0.000%).
+
+- **Tunnel, Tunnel In**: `_tunnel_advance` (surge, kick, snare, ring, the ribs' run; returns the
+  shift); `tunnel_gpu`, `tunnel_in_gpu` (49 floats). `TUNNEL_FS` works out the spokes and ribs
+  per pixel from the formulas `_tunnel_geometry` caches per size.
+- **Warp**: `_warp_advance` (all the random draws in their old order); `warp_gpu` on the points
+  path: stars where they really are, fast ones as streaks fading back to the middle.
+- **Auroras**: `_aurora_advance`; `auroras_gpu` (49 floats). The sway moves smoothly where the
+  terminal moves whole columns.
+- **Retro**: `_retro_advance` (surge, stripes, scroll, stars); `retro_gpu` (161 floats, up to 32
+  twinkling stars) and `retro_gpu_bytes` (the spectrum a level a column). The floor's rows scroll
+  smoothly where the terminal snaps them to dots.
+
+Tests: `test_tunnel_gpu.py`, `test_warp_gpu.py`, `test_auroras_gpu.py`, `test_retro_gpu.py`.

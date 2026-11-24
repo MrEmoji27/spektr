@@ -200,6 +200,25 @@ into a texture one texel a dot; `DOTS_FS` draws that as braille cells, glow and
 all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
 120.
 
+**31 modes are drawn by the GPU.** The same split for the nine lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms and Crosscurrent. Python
+advances the music exactly as for the terminal and hands over its numbers; a shader works out
+every pixel. Each mode's `<name>_gpu` sits beside its terminal drawing, and a numpy copy of
+each shader in `tests/test_<mode>_gpu.py` is checked against the terminal's picture. Four ways:
+
+- **Formula scenes** (most): one fragment shader, the numbers as uniforms (GridRenderer).
+- **Textures sent once**: Skyline's town, Constellations' stars, Kaleidoscope's glass cuts,
+  the hearts' outlines; then a few bytes a frame.
+- **Points** (`PointsGpu`): Snow, Rain, Ember, Warp, Twin Storms. A background pass, then every
+  particle as a shaped point or a fading line, the brighter kept.
+- **A kept exposure** (`TrailsGpu`): Star Trails. The GPU fades its own picture and draws each
+  star's newest arc into it.
+
+**Detail fits the device.** A scene starts at about 2.2 million dots for the screen, then a GPU
+timer steers its dot size: bigger when it costs over 40% of a frame, smaller while it costs under
+half that. On this tablet most run at 1 to 1.7 screen pixels a dot at 60 fps; the engine's share
+fell from 2 to 6 ms a frame to under 1. Settings, picture, scene detail fixes the size (sharp 1,
+balanced 1.6, light 2.5). The app is landscape only: these scenes are laid out wide.
+
 **Start screen.** While Python loads: a beam opens across the middle, thirty-two
 bars rise off it in the last theme's colours and jump on three kicks that throw
 sparks, then rush to the middle as "spektr" lands a letter at a time, and the
@@ -284,12 +303,10 @@ than maintained as a second hand-edited number.
 
 ## Where it is going
 
-The current port already has a field renderer: every mode can provide a scalar
-field that Android draws as a bitmap when Smooth is enabled. The next technical direction is to move that existing field onto the GPU and
-displace a mesh as a height field. That
-would make the existing modes look three-dimensional without creating a
-second, Android-only mode system. It is an exploration of the next renderer,
-not a promise that the current APK is a 3D application.
+Most of the picture modes now draw on the GPU (above). Left: Maelstrom, whose fluid sim would
+have to run on the GPU itself (planned), and the glyph modes (spectrum, stereo, JP, lyrics, Boot,
+Tetris, Keys, Band, Boombox, ASCII Orb, Matrix), whose look is the cells. Further out: displace a
+mesh by a field so the existing modes read in 3D, without a second, Android-only mode system.
 
 ## Directory layout
 

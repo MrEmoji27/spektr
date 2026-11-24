@@ -146,6 +146,9 @@ JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and
 
 JP Stack, Tetris, Tetris Wide, JP LED Wall and Band are for the desktop app only. The lyric modes run on Android too.
 
+**Swell is gone.** A saved Swell opens Breakers, the other night sea. **Locket Beat's rings** fly
+past the edge of the screen now instead of fading out short of it.
+
 ### The modes play the beat
 
 **Boot** is rebuilt, and it knows who runs the machine: `zemo` is the admin. It boots a PC to the music: a BIOS screen counting memory as fast as
@@ -510,7 +513,8 @@ things with real music in a real terminal on anything but the author's machine: 
 Wide's merged well, the rebuilt Boot and its control room, JP LED Wall, the reworked wild and
 scene modes, the Lyric Line fonts and your own fonts, the startup screen, the banners' name
 cards and styles, the twelve light themes, every hit and Gonio Beat on real music, the
-Android stop wind-down, and pixels and glow anywhere but Windows Terminal. If something looks wrong, the debugging guide says what to send.
+Android stop wind-down, the GPU-drawn modes on any Android GPU but the author's tablet's, and
+pixels and glow anywhere but Windows Terminal. If something looks wrong, the debugging guide says what to send.
 
 ### Fixes
 
@@ -600,7 +604,13 @@ Android app now, not a terminal on a tablet.
   and lightness for each colour and the picture following as you drag. Saved themes sit in the
   picker marked (yours), in the same format as the desktop's.
 - **The theme picker shows true black**: with it on, each swatch is what the screen will show.
-- **Detail follows the screen**: rows come from the screen's height and turn with it.
+- **31 modes drawn by the graphics chip at the screen's own detail**: the lo-fi scenes, the
+  cosmos skies, Plasma, the Chladni plates, Kaleidoscope, the hearts, the tunnels, Warp, Auroras,
+  Retro, Radial, Arcs, Riptide and Twin Storms. Python runs only the music; the picture is the
+  terminal's, with smooth curves and thin lines where the cells were coarse.
+- **Detail fits the device**: the app times each scene and picks how fine to draw it to keep the
+  frame rate. Settings, picture, **scene detail** fixes it (sharp, balanced, light).
+- **Landscape only**, both ways round: the scenes are laid out wide.
 - **Smooth is kept per mode**, on for the maths modes like Chladni and Plasma. **Gonio Beat**
   runs here now too.
 

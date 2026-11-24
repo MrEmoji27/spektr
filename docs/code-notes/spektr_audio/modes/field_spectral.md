@@ -122,3 +122,9 @@ mode it varies. shade_cells leaves a cell with no edge in it alone.
 
 `sin(2x + 2y + c)` splits into a row times a column twice; the ripple `sin(r - p)` is
 `sin r cos p - cos r sin p` with `sin r`, `cos r` kept per size. Golden re-recorded (rounding).
+
+## Plasma on the GPU (2026-11-24)
+
+`plasma_gpu` (33 floats: the samples across and down, time, lows, mids, highs, energy, colours).
+No state: the four waves are pure formulas. `PLASMA_FS` blends the colour steps by a fine noise.
+`tests/test_plasma_gpu.py`.

@@ -1191,3 +1191,9 @@ the Android engine, 30 s: with it, 23.7 collapses a second and every pile full w
 as a meter bouncing like Ladder; without it (hits still lifting the bands), 0 collapses and the mean
 height climbing 0.14 -> 0.29 over the 30 s. Taken out. A wind that eroded the piles was tried the
 same day and rejected: the user wants Dune to only grow.
+
+## On the GPU (2026-11-25)
+
+Radial (`radial_gpu`) and Arcs (`_arcs_advance` keeps the peaks; `arcs_gpu`), 81 floats each.
+`RADIAL_FS` and `ARCS_FS` blend between bands where the terminal steps through 512 angles and a
+512-step ring table. Pictures unchanged. `tests/test_polar_gpu.py`.
