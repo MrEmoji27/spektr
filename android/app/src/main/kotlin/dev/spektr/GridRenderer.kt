@@ -73,13 +73,16 @@ class GridRenderer(
 
     // A GPU field mode (Lanterns, Breakers...): its shader draws straight into fieldTex, through
     // this. One program a scene, by the id the frame carries (FrameBuf.h); 0 where none.
-    private val gpuProgs = IntArray(GPU_FIELD_SHADERS.size + 1)
+    private val gpuProgs = IntArray((GPU_FIELD_SHADERS.keys.maxOrNull() ?: 0) + 1)
     private val lanFbo = IntArray(1)
     private var gpuQuad = FloatArray(0)
 
     // Skyline's town (RGBA), the window each dot belongs to (RG, 16 bits) and the windows' light (R,
     // 256 a row): the town comes once per size, the lights every frame.
     private val skyTex = IntArray(3)
+
+    /** Kaleidoscope's 144 cuts (cos, sin, offset, 0), kept from when the glass comes. */
+    private val kalCuts = FloatArray(144 * 4)
 
     /** Star Trails' long exposure, kept on the GPU. */
     private val trails = TrailsGpu()
@@ -345,6 +348,7 @@ class GridRenderer(
         val h = if (own) max(1, v[1].toInt()) else max(1, (viewH / px).roundToInt())
         if (f.h == SKYLINE_ID) uploadSkyline(f, w, h)
         if (f.h == CHART_ID) uploadStars(f)
+        if (f.h == KAL_ID) uploadGlass(f)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -382,7 +386,8 @@ class GridRenderer(
             GLES30.glUniform1fv(loc(prog, "uP"), min(v.size, floats), v, 0)
         }
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
-        if (f.h == SKYLINE_ID || f.h == CHART_ID) {
+        if (f.h == KAL_ID) GLES30.glUniform4fv(loc(prog, "uCut"), 144, kalCuts, 0)
+        if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -507,6 +512,42 @@ class GridRenderer(
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[1])
             GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG8, dw, dh, 0,
                 GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, ids)
+        }
+        if (k > 0 && b.size >= k) {
+            val rows = (k + 255) / 256
+            val lights = ByteBuffer.allocateDirect(rows * 256).order(ByteOrder.nativeOrder())
+            lights.put(b, 0, k).position(0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[2])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, 256, rows, 0,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, lights)
+        }
+    }
+
+    /** Kaleidoscope's bytes: each fragment's light (every frame) into the lights texture, and when
+     *  they come the glass: the cuts (cos, sin, offset, 0; 36 a chamber) into the town texture and
+     *  the sorted fragment codes (int32, 512 a chamber) into the ids texture. */
+    private fun uploadGlass(f: FrameBuf) {
+        val b = f.bytes ?: return
+        val v = f.fvals ?: return
+        val k = max(0, v[5].toInt())
+        val cuts = 4 * 36 * 16
+        val codes = 4 * 512 * 4
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        if (b.size >= k + cuts + codes) {
+            val c = ByteBuffer.allocateDirect(cuts).order(ByteOrder.nativeOrder())
+            c.put(ByteBuffer.wrap(b, k, cuts).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().let { fb ->
+                val tmp = ByteBuffer.allocate(cuts).order(ByteOrder.nativeOrder())
+                while (fb.hasRemaining()) tmp.putFloat(fb.get())
+                tmp.array()
+            }).position(0)
+            c.asFloatBuffer().get(kalCuts)
+            val ib = ByteBuffer.allocateDirect(codes).order(ByteOrder.nativeOrder())
+            val src = ByteBuffer.wrap(b, k + cuts, codes).order(ByteOrder.LITTLE_ENDIAN).asIntBuffer()
+            while (src.hasRemaining()) ib.putInt(src.get())
+            ib.position(0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[1])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32I, 512, 4, 0,
+                GLES30.GL_RED_INTEGER, GLES30.GL_INT, ib)
         }
         if (k > 0 && b.size >= k) {
             val rows = (k + 255) / 256
@@ -1264,6 +1305,159 @@ void main() {
     o = vec4(field > 0.04 ? P(304 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Plasma frame (spektr_audio.modes.field_spectral.PLASMA_GPU_FLOATS); its id. */
+        const val PLASMA_FLOATS = 33
+        const val PLASMA_ID = 14
+
+        /** Plasma at the screen's own detail: four waves, the colour steps blended by a fine noise.
+         *  tests/test_plasma_gpu.py runs a numpy copy of this shader. */
+        private const val PLASMA_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[33];
+uniform vec2 uOut;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], t = uP[2], lows = uP[3], mids = uP[4], highs = uP[5], energy = uP[6];
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float x = X / max(1.0, dc - 1.0), y = Y / max(1.0, dr - 1.0);
+    float r = sqrt((x - 0.5) * (x - 0.5) * 2.2 + (y - 0.5) * (y - 0.5)) * 7.0;
+    float ph = t * 2.2 * (0.4 + highs * 2.0);
+    float v = sin(r - ph) + sin(2.0 * x + 2.0 * y + t * 0.9);
+    v += sin((x * 3.0 + t * 0.7) * (1.0 + lows * 1.4));
+    v += sin((y * 2.5 - t * 0.5) * (1.0 + mids * 1.2));
+    float field = clamp((v + 4.0) * 0.125 * (0.35 + energy * 1.5), 0.0, 1.0);
+    uvec2 q = uvec2(p);
+    float n = float(pcg(q.x + pcg(q.y + 31u)) & 0xFFFFu) / 65536.0;
+    int k = clamp(int(floor(field * 16.0 + n)), 0, 16);
+    o = vec4(uP[16 + k] / 255.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** Floats in a Chladni frame (spektr_audio.modes.field_chladni.CHLADNI_GPU_FLOATS); the
+         *  three plates share one shader, the variant in the head. */
+        const val CHLADNI_FLOATS = 33
+        const val CHLADNI_ID = 15
+        const val CHLADNI_FLOW_ID = 16
+        const val CHLADNI_EXTREME_ID = 17
+
+        /** The Chladni plates at the screen's own detail: the nodal lines of two plate modes (turned
+         *  for Flow and Extreme, a harmonic mixed in for Extreme), continuous where the terminal
+         *  rounds them to 12 or 8 steps, the colour steps blended by a fine noise.
+         *  tests/test_chladni_gpu.py runs a numpy copy of this shader. */
+        private const val CHLADNI_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[33];
+uniform vec2 uOut;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float plate(float m, float n, float ax, float by, float cs, float sn) {
+    const float PI = 3.14159265;
+    float mx = sin(m * PI * (cs * ax - sn * by) + m * PI * 0.5);
+    float my = sin(m * PI * (sn * ax + cs * by) + m * PI * 0.5);
+    float nx = sin(n * PI * (cs * ax - sn * by) + n * PI * 0.5);
+    float ny = sin(n * PI * (sn * ax + cs * by) + n * PI * 0.5);
+    return mx * ny - nx * my;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], m = uP[3], n = uP[4], cs = uP[5], sn = uP[6], sharp = uP[7];
+    int variant = int(uP[2] + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float z;
+    if (variant == 0) {
+        float x = (X + 0.5) / dc, y = (Y + 0.5) / dr;
+        const float PI = 3.14159265;
+        z = sin(m * PI * x) * sin(n * PI * y) - sin(n * PI * x) * sin(m * PI * y);
+    } else {
+        float ax = X / max(1.0, dc - 1.0) - 0.5, by = Y / max(1.0, dr - 1.0) - 0.5;
+        z = plate(m, n, ax, by, cs, sn);
+        if (uP[10] > 0.0) z = z * (1.0 - uP[10]) + plate(uP[8], uP[9], ax, by, cs, sn) * uP[10];
+    }
+    float nodal = clamp(1.0 - abs(z) * sharp, 0.0, 1.0);
+    nodal *= nodal;
+    uvec2 q = uvec2(p);
+    float noise = float(pcg(q.x + pcg(q.y + 53u)) & 0xFFFFu) / 65536.0;
+    int k = clamp(int(floor(nodal * 16.0 + noise)), 0, 16);
+    o = vec4(uP[16 + k] / 255.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** Floats in a Kaleidoscope frame (spektr_audio.modes.field_kaleidoscope.KAL_GPU_FLOATS). */
+        const val KAL_FLOATS = 33
+        const val KAL_ID = 18
+
+        /** Kaleidoscope at the screen's own detail: each pixel folded into its mirrored wedge, then
+         *  the glass made here from its 36 cuts (uCut: cos, sin, offset per cut, 36 a chamber),
+         *  so a fragment's edge is a straight line at any detail; its number found by a binary search
+         *  of the chamber's sorted codes (uIds), its light in uWin. Continuous where the terminal
+         *  rounds to 32 levels, the colour steps blended. tests/test_kaleidoscope_gpu.py runs a numpy
+         *  copy of this shader. */
+        private const val KAL_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[33];
+uniform vec2 uOut;
+uniform vec4 uCut[144];
+uniform highp isampler2D uIds;
+uniform sampler2D uWin;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], k = uP[2], spin = uP[3];
+    int chamber = int(uP[4] + 0.5);
+    int n = int(uP[5] + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float cx = (dc - 1.0) * 0.5, cy = (dr - 1.0) * 0.5;
+    float dx = abs(X - cx) * (cy / max(cx, 1.0)), dy = Y - cy;
+    float ang = atan(dy, dx);
+    if (ang < 0.0) ang += 6.2831853;
+    float turn = ang / 6.2831853;
+    float r = sqrt(dx * dx + dy * dy) / max(cy - 1.0, 1.0);
+    float rr = min(r / 1.45, 1.0) * 0.8 + 0.2;
+    float wedge = turn * k;
+    float m = floor(wedge);
+    float u = wedge - m;
+    if (mod(m, 2.0) > 0.5) u = 1.0 - u;
+    float src = fract(u * min(0.5, 2.0 / k) + spin / 6.2831853);
+    float gx = rr * cos(src * 6.2831853), gy = rr * sin(src * 6.2831853);
+    int code = 0;
+    int c0 = chamber * 36;
+    for (int i = 0; i < 36; i++) {
+        vec4 c = uCut[c0 + i];
+        code = (code << 1) | (gx * c.x + gy * c.y > c.z ? 1 : 0);
+    }
+    int lo = 0, hi = max(n - 1, 0);
+    for (int i = 0; i < 10; i++) {
+        if (lo >= hi) break;
+        int mid = (lo + hi) / 2;
+        if (texelFetch(uIds, ivec2(mid, chamber), 0).r < code) lo = mid + 1; else hi = mid;
+    }
+    float bright = texelFetch(uWin, ivec2(lo % 256, lo / 256), 0).r;
+    float field = clamp((bright - uP[6]) / max(uP[7] - uP[6], 0.05), 0.0, 1.0) * uP[8];
+    uvec2 q = uvec2(p);
+    float nz = float(pcg(q.x + pcg(q.y + 61u)) & 0xFFFFu) / 65536.0;
+    int s = clamp(int(floor(clamp(field, 0.0, 1.0) * 16.0 + nz)), 0, 16);
+    o = vec4(uP[16 + s] / 255.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -1272,7 +1466,9 @@ void main() {
                 STAR_ID to (STAR_FS to STAR_FLOATS),
                 VINYL_ID to (VINYL_FS to VINYL_FLOATS),
                 SHOOT_ID to (STAR_FS to STAR_FLOATS), NOVA_ID to (NOVA_FS to NOVA_FLOATS),
-                CHART_ID to (CHART_FS to CHART_FLOATS))
+                CHART_ID to (CHART_FS to CHART_FLOATS), PLASMA_ID to (PLASMA_FS to PLASMA_FLOATS),
+                CHLADNI_ID to (CHLADNI_FS to CHLADNI_FLOATS), CHLADNI_FLOW_ID to (CHLADNI_FS to CHLADNI_FLOATS),
+                CHLADNI_EXTREME_ID to (CHLADNI_FS to CHLADNI_FLOATS), KAL_ID to (KAL_FS to KAL_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

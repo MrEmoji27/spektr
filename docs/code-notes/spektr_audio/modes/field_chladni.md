@@ -439,3 +439,9 @@ the trig, sines included.
 The octant variants used to widen the field with `np.repeat(nodal, 2, axis=1)` for
 `shade_cells`. `shade_cells_doubled` builds the sub-cell stack from the narrow field directly.
 Same numbers.
+
+## On the GPU (2026-11-24)
+
+The numbers each plate eases (`_chladni_modes`, `_flow_modes`, `_extreme_modes`) are split out of
+the drawing; `chladni_gpu`, `chladni_flow_gpu`, `chladni_extreme_gpu` hand them to the Android
+app (33 floats). The terminal pictures did not move. `tests/test_chladni_gpu.py`.

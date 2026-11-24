@@ -99,6 +99,26 @@ def _plasma(ctx: Ctx, cells: str):
     return codes, idx[0::2], idx[1::2]
 
 
+#: Floats in a ``plasma_gpu`` frame: the head, the colour table.
+PLASMA_GPU_FLOATS = 16 + 17
+
+
+def plasma_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Plasma for a GPU (the Android app): ``PLASMA_GPU_FLOATS`` float32; the shader works the four
+    waves out at the screen's own detail. The grid the terminal samples is the cell grid with two
+    rows a cell; the shader is asked between its samples too.
+
+    Head: the samples across and down, time, the lows, mids and highs, the energy, then 0s. Then the
+    colour for each sixteenth of the field."""
+    w, h = ctx.w, ctx.h
+    if w < 2 or h < 2:
+        return None
+    head = [w, h * 2, float(ctx.t), ctx.range(0.00, 0.20), ctx.range(0.25, 0.62), ctx.range(0.70, 1.00),
+            float(ctx.energy)] + [0.0] * 9
+    lut = np.asarray(ctx.ramp(np.arange(17, dtype=np.float32) / 16.0), dtype=np.float64)
+    return np.concatenate([np.asarray(head, dtype=np.float64), lut]).astype(np.float32)
+
+
 @mode("Plasma", group="fields",
       blurb="solid colour field, warped by the spectrum")
 def plasma(ctx: Ctx):

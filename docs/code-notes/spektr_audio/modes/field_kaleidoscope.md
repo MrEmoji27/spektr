@@ -550,3 +550,14 @@ a subcell edge, and a boundary snapped to a grid is what the eye reads as
 pixels. An ordered threshold scatters it and a coverage-weighted colour
 softens it, so the seam falls *between* subcells as far as the eye is
 concerned.
+
+## On the GPU (2026-11-24)
+
+`_kal_advance` holds the music (wedges, chamber, spin, shimmer, each fragment's light); the
+drawing is unchanged. `kaleidoscope_gpu` (33 floats) and `kaleidoscope_gpu_bytes` (lights a byte
+each; once, the cuts as cos, sin, offset and the sorted fragment codes). `_kal_glass` keeps every
+cut in `_KAL_CUT_LIST` and every chamber's codes in `_KAL_CODE_LIST`. A code is int32: the first
+four of the 36 cuts shift out, as numpy's int32 does, and GLSL's int does the same.
+The GPU path eases its own low and high toward the lights' range (the terminal reads them off its
+picture). `tests/test_kaleidoscope_gpu.py`: inside a fragment the GPU's glass agrees with the
+terminal's; on an edge (about 4% of dots) the binned and the cut glass may fall either side.

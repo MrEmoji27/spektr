@@ -119,12 +119,17 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "Constellations": (9, "cosmos", "constellations_gpu"),
                    "Star Trails": (10, "cosmos", "star_trails_gpu"),
                    "Snow": (11, "lofi", "snow_gpu"), "Rain": (12, "lofi", "rain_gpu"),
-                   "Ember": (13, "lofi", "ember_gpu")}
+                   "Ember": (13, "lofi", "ember_gpu"), "Plasma": (14, "field_spectral", "plasma_gpu"),
+                   "Chladni": (15, "field_chladni", "chladni_gpu"),
+                   "Chladni Flow": (16, "field_chladni", "chladni_flow_gpu"),
+                   "Chladni Extreme": (17, "field_chladni", "chladni_extreme_gpu"),
+                   "Kaleidoscope": (18, "field_kaleidoscope", "kaleidoscope_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Constellations": "constellations_gpu_bytes",
                    "Star Trails": "star_trails_gpu_bytes", "Snow": "snow_gpu_bytes",
-                   "Rain": "rain_gpu_bytes", "Ember": "ember_gpu_bytes"}
+                   "Rain": "rain_gpu_bytes", "Ember": "ember_gpu_bytes",
+                   "Kaleidoscope": "kaleidoscope_gpu_bytes"}
 _gpu_dots_fn_cache = None
 
 

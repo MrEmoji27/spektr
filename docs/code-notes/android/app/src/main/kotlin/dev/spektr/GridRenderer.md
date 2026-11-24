@@ -182,3 +182,16 @@ Seen on the tablet (2026-11-24, 60 fps each): Shooting Star 1.34 px a dot / 5 ms
 Its lines are now two whole vec4s each (`uQ[4 + 2k]`) and a pixel outside a line's box skips it.
 Stars in STAR_FS and NOVA_FS are one per design dot by a hash, a round dot with a soft halo: a hash
 per screen dot made them a pixel each, too small to see at 1.3 px a dot.
+
+## The fields (2026-11-24)
+
+14 Plasma (`PLASMA_FS`), 15-17 Chladni, Chladni Flow, Chladni Extreme (one `CHLADNI_FS`, the
+variant in the head), 18 Kaleidoscope (`KAL_FS`). They draw continuous where the terminal rounds
+(Chladni to 12 or 8 steps, Kaleidoscope to 32 levels) and blend the 17 colour steps with a fine
+noise. Kaleidoscope makes its glass from its 36 cuts a chamber (`uCut`, 144 vec4 uniforms) and
+finds a fragment's number by binary search of the chamber's sorted codes (`uIds`, R32I), so the
+glass's edges are straight at any detail; a 512 x 128 map showed its grid. `gpuProgs` is sized by
+the largest id: ids have gaps (10 to 13 are not shaders).
+
+Tablet, 60 fps each: Plasma 1.06 px / 3.7 ms, Chladni 1.0 / 3.6, Flow 1.06 / 3.4, Extreme
+1.06 / 4.8, Kaleidoscope 1.34 / 6.2 (7.5 at 1.68 with the cuts in a texture).
