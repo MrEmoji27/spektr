@@ -37,3 +37,5 @@ sides, so a mismatch is silently wrong rather than an error.
 ## planes == 7 (2026-11-24)
 
 A GPU field mode's numbers (`isGpuField`): floats, read like `planes == 6`. Lanterns.
+
+`h` is the scene's shader id for `planes == 7` (1 to 16); `planes == 6` keeps `h == 1`.

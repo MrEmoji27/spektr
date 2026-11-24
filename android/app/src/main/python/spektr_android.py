@@ -111,7 +111,7 @@ GPU_DOT_NAMES = {"Crosscurrent"}
 #: Modes the GPU draws whole at the screen's own detail from their numbers (``planes == 7``):
 #: the mode's music is advanced here, the scene drawn by GridRenderer's shader. Not for an
 #: animated theme, whose colours turn here, in the picture.
-GPU_FIELD_NAMES = {"Lanterns"}
+GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, "breakers", "breakers_gpu")}
 _gpu_dots_fn_cache = None
 
 
@@ -1197,14 +1197,15 @@ class Engine:
         self._stage = ctx.stage
 
         if self._gpu_dots and name in GPU_FIELD_NAMES and not _animated(self._theme):
-            from spektr_audio.modes import lanterns as _lanterns
+            import importlib
 
+            shader_id, module, fn = GPU_FIELD_NAMES[name]
             m0 = time.thread_time()
-            vals = _lanterns.lanterns_gpu(ctx)
+            vals = getattr(importlib.import_module(f"spektr_audio.modes.{module}"), fn)(ctx)
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
                 out_bytes = b"".join((
-                    _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals), 1),
+                    _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals), shader_id),
                     np.ascontiguousarray(vals, dtype="<f4").tobytes(),
                 ))
                 spent = time.monotonic() - began

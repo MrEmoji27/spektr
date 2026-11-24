@@ -126,3 +126,9 @@ glow included. `picture` reads the field's size from fieldW/fieldH, not the fram
 
 Measured on the tablet: 60 fps, render 1.6 ms (was 6.7 at a third of the detail), engine 0.4 ms
 a frame (was 3.5).
+
+## Many GPU field scenes (2026-11-24)
+
+`GPU_FIELD_SHADERS` maps the id a `planes == 7` frame carries in its header's `h` to the scene's
+shader and float count: 1 Lanterns (97), 2 Breakers (135). One program each, built at surface
+creation (`gpuProgs`). Breakers on the tablet: 60 fps, render 1.5 ms, engine 0.4 ms a frame.

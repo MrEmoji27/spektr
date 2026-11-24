@@ -35,3 +35,15 @@ sand. All laid out in shares of the screen, so it is the same beach at double de
 Rollers and glints live in shares of the screen too, so a new size mid-song keeps them.
 
 Cost 3.3 ms at 400x100. Tests: `tests/test_breakers.py`.
+
+## Split for the GPU (2026-11-24)
+
+Same split as Lanterns: `_advance` (the bar's rollers and swell, a glint for a note, the glints'
+age, blink and place), `_heat` (every dot's light) and the dithering. The terminal's picture did
+not move (`tools/mode_speed.py`: 0.000%). `breakers_gpu` hands the Android app `GPU_FLOATS` (135):
+head (design size, horizon and shore rows, time, lift, halo and path weights, dot aspect, the
+moon, the unit, roller and glint counts), 8 rollers far to near (distance, phase, height), 14
+glints (column, row, half width, half height, light), the colour table. GridRenderer
+`BREAKERS_FS` draws the beach from them; foam, sand grains and stars come from a hash there.
+`tests/test_breakers_gpu.py` hands a numpy copy of the shader the Python picture's own foam and
+sand: under 0.5% of dots differ by more than 0.02 over 15 s of rollers, washes and glints.

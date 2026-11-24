@@ -69,8 +69,9 @@ class GridRenderer(
     private var fieldW = 0
     private var fieldH = 0
 
-    // A GPU field mode (Lanterns): its shader draws straight into fieldTex, through this.
-    private var lanProg = 0
+    // A GPU field mode (Lanterns, Breakers...): its shader draws straight into fieldTex, through
+    // this. One program a scene, by the id the frame carries (FrameBuf.h); 0 where none.
+    private val gpuProgs = IntArray(GPU_FIELD_SHADERS.size + 1)
     private val lanFbo = IntArray(1)
     private var fieldBuf: ByteBuffer = ByteBuffer.allocateDirect(1)
 
@@ -117,7 +118,7 @@ class GridRenderer(
             copyProg = program(COPY_FS)
             xcProg = program(XC_FS)
             dotsProg = program(DOTS_FS)
-            lanProg = program(LANTERNS_FS)
+            for ((id, fs) in GPU_FIELD_SHADERS) gpuProgs[id] = program(fs.first)
             GLES30.glGenFramebuffers(1, lanFbo, 0)
             GLES30.glGenFramebuffers(1, dotFbo, 0)
             GLES30.glGenTextures(1, dotTex, 0)
@@ -297,9 +298,13 @@ class GridRenderer(
             GLES30.GL_TEXTURE_2D, fieldTex, 0)
         GLES30.glViewport(0, 0, w, h)
         GLES30.glDisable(GLES30.GL_BLEND)
-        GLES30.glUseProgram(lanProg)
-        GLES30.glUniform1fv(loc(lanProg, "uP"), min(v.size, LANTERNS_FLOATS), v, 0)
-        GLES30.glUniform2f(loc(lanProg, "uOut"), w.toFloat(), h.toFloat())
+        val id = f.h
+        val prog = gpuProgs.getOrElse(id) { 0 }
+        val floats = GPU_FIELD_SHADERS[id]?.second ?: return
+        if (prog == 0) return
+        GLES30.glUseProgram(prog)
+        GLES30.glUniform1fv(loc(prog, "uP"), min(v.size, floats), v, 0)
+        GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
@@ -626,6 +631,115 @@ void main() {
 
         /** Floats in a Lanterns frame (spektr_audio.modes.lanterns.GPU_FLOATS). */
         const val LANTERNS_FLOATS = 97
+
+        /** Floats in a Breakers frame (spektr_audio.modes.breakers.GPU_FLOATS). */
+        const val BREAKERS_FLOATS = 135
+
+        /** Every GPU field scene's shader and float count, by the id its frames carry
+         *  (spektr_android.GPU_FIELD_NAMES). */
+        val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
+            mapOf(1 to (LANTERNS_FS to LANTERNS_FLOATS), 2 to (BREAKERS_FS to BREAKERS_FLOATS))
+        }
+
+        /** Breakers, one fragment a dot, at the screen's own detail. The formulas are
+         *  spektr_audio.modes.breakers' (_scenery, _roller, _wash, _heat) asked at fractional design
+         *  dots; foam, sand and stars by a hash. tests/test_breakers_gpu.py runs a numpy copy of this
+         *  shader's maths against the Python picture. uP: see breakers_gpu. */
+        private const val BREAKERS_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[135];
+uniform vec2 uOut;
+out vec4 o;
+const float TAU = 6.28318531;
+const float PI = 3.14159265;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) {
+    return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], yh = uP[2], ys = uP[3], t = uP[4], lift = uP[5];
+    float asp = uP[8], mx = uP[9], mr = uP[10], unit = uP[11];
+    vec2 p = floor(gl_FragCoord.xy);
+    uvec2 pu = uvec2(p);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float row = floor(Y + 0.5), col = floor(X + 0.5);
+    float u = X / dc;
+    float foam = h01(pu, 5u);
+    float heat = 0.0;
+    if (row < yh) {
+        // The sky: the moon half out of the sea, its halo (the chord), the stars.
+        float d = sqrt(((X - mx) / asp) * ((X - mx) / asp) + (Y - yh) * (Y - yh));
+        float still = clamp(mr + 0.5 - d, 0.0, 1.0) * 0.95;
+        float halo = d > mr ? exp(-max(d - mr, 0.0) / (mr * 1.5)) : 0.0;
+        heat = max(halo * uP[6], still);
+        if (row < yh - dr * 0.03 && d > mr * 1.6 && col >= 0.0) {
+            uvec2 c = uvec2(col, row);
+            if (h01(c, 7u) < 0.0028) heat = max(heat, 0.22 + 0.12 * sin(h01(c, 11u) * 6.2832 + t * 1.7));
+        }
+    } else if (row < ys) {
+        // The open water: the moon's path, narrow far off, wide at our feet, shimmering.
+        float depth = (Y - yh) / max(1.0, ys - yh);
+        float wide = dc * (0.02 + 0.2 * depth);
+        float path = exp(-((X - mx) / wide) * ((X - mx) / wide)) * (0.9 - 0.45 * depth);
+        float a = X / dc * 300.0 / (0.25 + 1.6 * depth) + Y * 1.9;
+        float ph = t * 0.7;
+        float streak = sin(a) * 0.5 * cos(ph) + cos(a) * 0.5 * sin(ph) + 0.5;
+        heat = path * streak * uP[7];
+        if (row == yh) heat = max(heat, 0.1);
+    } else {
+        heat = h01(pu, 13u) < 0.012 ? 0.16 : 0.0;
+    }
+    // The rollers, far to near: a near one hides what is behind it; a broken one washes up the sand.
+    int nr = int(uP[12]);
+    for (int k = 0; k < 8; k++) {
+        if (k >= nr) break;
+        float dist = uP[16 + 4 * k], phase = uP[17 + 4 * k], amp = uP[18 + 4 * k];
+        if (dist < 1.0) {
+            if (row < yh || row >= ys + 1.0) continue;
+            float e = min(1.0, dist);
+            float base = yh + (ys - yh) * pow(e, 1.7);
+            float tall = dr * (0.004 + 0.085 * e * e) * amp * lift;
+            float shape = 0.72 + 0.2 * sin(u * TAU * 1.5 + phase + t * 0.35) + 0.08 * sin(u * TAU * 5.0 - phase * 2.0);
+            float top = base - tall * shape;
+            float rel = Y - top;
+            float span = max(base - top, 1.0);
+            if (rel < 0.0 || rel >= span) continue;
+            float edge = max(1.0, tall * 0.16);
+            float value = rel < edge ? 0.4 + 0.55 * e : pow(clamp(1.0 - rel / span, 0.0, 1.0), 1.6) * (0.1 + 0.3 * e);
+            float breaking = (e - 0.76) / 0.24;
+            if (breaking > 0.0 && rel < span * (0.35 + 0.65 * breaking) && foam < 0.75 * breaking) value = 0.85;
+            heat = value;
+        } else if (row >= ys) {
+            float w = min(1.0, (dist - 1.0) / 0.25);
+            float run = w < 1.0 / 1.15 ? pow(sin(PI * min(1.0, w * 1.15)), 0.8) : 0.0;
+            float front = ys + (dr - ys) * 0.8 * run * amp + unit * 2.0 * sin(u * TAU * 3.0 + phase);
+            float rel = Y - front;
+            float fade = 1.0 - w;
+            float sheet = (rel < 0.0 && foam < 0.25 + 0.6 * fade) ? 0.12 + 0.3 * fade : 0.0;
+            float line = abs(rel) < 1.0 + unit ? 0.35 + 0.55 * fade : 0.0;
+            heat = max(heat, max(sheet, line));
+        }
+    }
+    // The glints: a four-point sparkle for each melody note, a long arm across, a short one up.
+    int ng = int(uP[13]);
+    float thin = max(1.0, floor(unit / 2.0));
+    for (int k = 0; k < 14; k++) {
+        if (k >= ng) break;
+        float cx = uP[48 + 5 * k], cy = uP[49 + 5 * k], across = uP[50 + 5 * k], up = uP[51 + 5 * k], v = uP[52 + 5 * k];
+        bool arm = row >= max(yh, cy) && row < min(ys, cy + thin) && col >= max(0.0, cx - across) && col < min(dc, cx + across + 1.0);
+        bool stem = row >= max(yh, cy - up) && row < min(ys, cy + up + 1.0) && col >= max(0.0, cx) && col < min(dc, cx + thin);
+        if (arm || stem) heat = max(heat, v);
+    }
+    bool lit = h01(pu, 3u) < heat * 1.7;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? uP[118 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
 
         /** Lanterns, one fragment a dot, at the screen's own detail. The scene's formulas are
          *  spektr_audio.modes.lanterns' (_scenery, _heat), asked at fractional design dots, so a

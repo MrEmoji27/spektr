@@ -124,17 +124,16 @@ def _wash(heat: np.ndarray, sc: dict, r: dict) -> None:
     np.maximum(patch, np.maximum(sheet, line).astype(np.float32), out=patch)
 
 
-@mode("Breakers", group="lofi", after="Static Shooting Star",
-      blurb="a beach at night: rollers come in from the horizon and break on the downbeat, every melody note is a glint on the water, the chord lights the moon's path")
-def breakers(ctx: Ctx):
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 20 or dc < 24:
-        return empty(ctx.w, ctx.h)
-    st = _state(ctx, dr, dc)
+def _advance(ctx: Ctx, st: dict) -> tuple[float, list, list]:
+    """One frame of the music into the beach: the chord's glow, the bar's rollers and swell, a
+    glint for a melody note. The picture is not touched: the terminal's drawing (``_heat``) and the
+    tablet's GPU (``breakers_gpu``) both start from this. Returns the crests' lift, the rollers
+    far to near, and the glints to draw now as (column, row, half width, half height, light)."""
     sc = st["scene"]
     dt = max(ctx.dt, 0.0)
     t = float(ctx.t)
     yh, ys, unit = sc["yh"], sc["ys"], sc["unit"]
+    dc = ctx.dot_cols
 
     note, strength, chord = _hear(ctx, st)
     st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
@@ -173,6 +172,31 @@ def breakers(ctx: Ctx):
         del st["glints"][:-MAX_GLINTS]
     st["last"] = note
 
+    lift = 0.75 + 0.45 * st["loud"] + 0.35 * st["swell"]
+    rollers = sorted(st["rollers"], key=lambda r: r["d"])
+    alive, glints = [], []
+    for g in st["glints"]:
+        g["age"] += dt
+        if g["age"] > GLINT_S:
+            continue
+        alive.append(g)
+        fade = min(1.0, g["age"] * 6.0) * max(0.0, 1.0 - g["age"] / GLINT_S) ** 0.6
+        blink = 0.75 + 0.25 * math.sin(t * 9.0 + g["phase"])
+        cy = int(yh + (ys - yh) * g["e"] ** PERSPECTIVE)
+        cx = int(g["u"] * dc)
+        across, up = unit * (2 + int(3 * g["e"])), unit * (1 + int(1.5 * g["e"]))
+        glints.append((cx, cy, across, up, g["bright"] * fade * blink))
+    st["glints"] = alive
+    return lift, rollers, glints
+
+
+def _heat(ctx: Ctx, st: dict, lift: float, rollers: list, glints: list) -> np.ndarray:
+    """The light of every dot: the sky, the moon's path, the sand, the rollers, the glints."""
+    sc = st["scene"]
+    t = float(ctx.t)
+    yh, ys, unit = sc["yh"], sc["ys"], sc["unit"]
+    dc = ctx.dot_cols
+
     # The sky: the moon on the horizon, its halo (the chord), the stars.
     heat = sc["halo"] * np.float32(0.1 + 0.32 * st["glow"])
     np.maximum(heat, sc["still"], out=heat)
@@ -189,34 +213,70 @@ def breakers(ctx: Ctx):
 
     # The sand, then the sea on top of it: far rollers first, so a near one hides what is behind it.
     heat[ys:] = sc["sand"]
-    lift = 0.75 + 0.45 * st["loud"] + 0.35 * st["swell"]
-    for r in sorted(st["rollers"], key=lambda r: r["d"]):
+    for r in rollers:
         if r["d"] < 1.0:
             _roller(heat, sc, r, t, lift)
         else:
             _wash(heat, sc, r)
 
-    alive = []
-    for g in st["glints"]:
-        g["age"] += dt
-        if g["age"] > GLINT_S:
-            continue
-        alive.append(g)
-        fade = min(1.0, g["age"] * 6.0) * max(0.0, 1.0 - g["age"] / GLINT_S) ** 0.6
-        blink = 0.75 + 0.25 * math.sin(t * 9.0 + g["phase"])
-        cy = int(yh + (ys - yh) * g["e"] ** PERSPECTIVE)
-        cx = int(g["u"] * dc)
-        # A four-point sparkle: a long thin arm across, a short one up and down; bigger near us.
-        thin = max(1, unit // 2)
-        across, up = unit * (2 + int(3 * g["e"])), unit * (1 + int(1.5 * g["e"]))
-        v = np.float32(g["bright"] * fade * blink)
+    # A four-point sparkle: a long thin arm across, a short one up and down; bigger near us.
+    thin = max(1, unit // 2)
+    for cx, cy, across, up, light in glints:
+        v = np.float32(light)
         y0, y1, x0, x1 = max(yh, cy), min(ys, cy + thin), max(0, cx - across), min(dc, cx + across + 1)
         if y0 < y1 and x0 < x1:
             np.maximum(heat[y0:y1, x0:x1], v, out=heat[y0:y1, x0:x1])
         y0, y1, x0, x1 = max(yh, cy - up), min(ys, cy + up + 1), max(0, cx), min(dc, cx + thin)
         if y0 < y1 and x0 < x1:
             np.maximum(heat[y0:y1, x0:x1], v, out=heat[y0:y1, x0:x1])
-    st["glints"] = alive
+    return heat
+
+
+#: Floats in a ``breakers_gpu`` frame: the head, 8 rollers of four, MAX_GLINTS glints of five,
+#: the colour table.
+GPU_HEAD = 16
+GPU_ROLLERS = 8
+GPU_FLOATS = GPU_HEAD + 4 * GPU_ROLLERS + 5 * MAX_GLINTS + 17
+
+
+def breakers_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Breakers for a GPU (the Android app): the music advanced exactly as for the dot picture,
+    then the beach as ``GPU_FLOATS`` float32, for a shader that draws it at the screen's own detail
+    from the same formulas (``tests/test_breakers_gpu.py``). ``None`` when too small.
+
+    Head: design width and height in dots, horizon row, shore row, time, the crests' lift, the
+    halo's weight, the path's weight, the dot aspect, the moon's x and radius, the unit, how many
+    rollers, how many glints. Rollers far to near: distance, phase, height, 0. Glints: column,
+    row, half width, half height, light. Then the colour for each sixteenth of light."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 20 or dc < 24:
+        return None
+    st = _state(ctx, dr, dc)
+    lift, rollers, glints = _advance(ctx, st)
+    sc = st["scene"]
+    head = [dc, dr, sc["yh"], sc["ys"], float(ctx.t), lift, 0.1 + 0.32 * st["glow"], 0.3 + 0.5 * st["glow"],
+            float(ctx.dot_aspect), dc * 0.3, max(3.0, dr * 0.085), sc["unit"], len(rollers), len(glints), 0.0, 0.0]
+    assert len(head) == GPU_HEAD
+    rolls = np.zeros(4 * GPU_ROLLERS)
+    for k, r in enumerate(rollers[-GPU_ROLLERS:]):
+        rolls[4 * k:4 * k + 3] = (r["d"], r["phase"], r["amp"])
+    sparks = np.zeros(5 * MAX_GLINTS)
+    for k, g in enumerate(glints[:MAX_GLINTS]):
+        sparks[5 * k:5 * k + 5] = g
+    lut = np.asarray(ctx.ramp(0.4 + 0.6 * np.arange(17, dtype=np.float32) / 16.0), dtype=np.float64)
+    return np.concatenate([np.asarray(head, dtype=np.float64), rolls, sparks, lut]).astype(np.float32)
+
+
+@mode("Breakers", group="lofi", after="Static Shooting Star",
+      blurb="a beach at night: rollers come in from the horizon and break on the downbeat, every melody note is a glint on the water, the chord lights the moon's path")
+def breakers(ctx: Ctx):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 20 or dc < 24:
+        return empty(ctx.w, ctx.h)
+    st = _state(ctx, dr, dc)
+    lift, rollers, glints = _advance(ctx, st)
+    heat = _heat(ctx, st, lift, rollers, glints)
+    sc = st["scene"]
 
     lit = sc["grain"] < heat * np.float32(1.7)
     codes = pack_braille(lit)

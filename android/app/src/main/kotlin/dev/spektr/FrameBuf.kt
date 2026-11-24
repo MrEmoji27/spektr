@@ -27,8 +27,9 @@ class FrameBuf(
     /** True when this frame is a dot mode's numbers for [GridRenderer]'s shader (`planes == 6`): the mode's state as floats, the dots found on the GPU. */
     val isDots: Boolean get() = planes == 6 && fvals != null
 
-    /** True when this frame is a GPU field mode's numbers (`planes == 7`, Lanterns): the shader
-     *  draws the scene from them at the screen's own detail, into the field [GridRenderer] shows. */
+    /** True when this frame is a GPU field mode's numbers (`planes == 7`): the shader whose id is
+     *  [h] (1 Lanterns, 2 Breakers...) draws the scene from them at the screen's own detail, into
+     *  the field [GridRenderer] shows. */
     val isGpuField: Boolean get() = planes == 7 && fvals != null
 
     companion object {
@@ -73,11 +74,11 @@ class FrameBuf(
                 return FrameBuf(w, 1, 5, IntArray(0), null, null, floats)
             }
             if (planes == 6 || planes == 7) {
-                if (h != 1 || w > 1024) return null
+                if ((planes == 6 && h != 1) || (planes == 7 && h > 16) || w > 1024) return null
                 if (data.size != HEADER_SIZE + w * 4) return null
                 val floats = FloatArray(w)
                 bb.asFloatBuffer().get(floats)
-                return FrameBuf(w, 1, planes, IntArray(0), null, null, floats)
+                return FrameBuf(w, h, planes, IntArray(0), null, null, floats)
             }
             val expected = HEADER_SIZE + cells * 4 + cells + if (planes == 3) cells else 0
             if (data.size != expected) return null
