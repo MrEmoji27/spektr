@@ -1985,6 +1985,57 @@ void main() {
     o = vec4(onA || onB ? uP[40 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Needle frame (spektr_audio.modes.field_meters.NEEDLE_GPU_FLOATS); its id. */
+        const val NEEDLE_FLOATS = 24
+        const val NEEDLE_ID = 31
+
+        /** Needle at the screen's own detail: a thin arc with a bolder red zone, the six ticks and
+         *  finer ones between, a tapered needle, the peak flag, the pivot. Worked in cell heights
+         *  from the pivot, as the glyph meter is. tests/test_needle_gpu.py runs a numpy copy. */
+        private const val NEEDLE_FS = """#version 300 es
+precision highp float;
+uniform float uP[24];
+uniform vec2 uOut;
+out vec4 o;
+void main() {
+    float w = uP[0], h = uP[1], ca = uP[2], r = uP[3];
+    float sweep = uP[4], pk = uP[5], redFrom = uP[6], lo = uP[7], hi = uP[8];
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * w - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * h - 0.5;
+    float px = h / uOut.y;
+    vec2 q = vec2((X - (w - 1.0) * 0.5) / ca, (h - 1.0) - Y);
+    float d = length(q);
+    float a = atan(q.y, q.x);
+    float idx = -1.0;
+    float ring = abs(d - r);
+    bool onScale = a <= lo && a >= hi;
+    if (onScale && ring < max(0.09, 0.9 * px)) idx = uP[9];
+    float f = (a - lo) / (hi - lo);
+    if (f >= -0.01 && f <= 1.01) {
+        float span = abs(hi - lo);
+        float m = f * 20.0;
+        if (d * abs(m - floor(m + 0.5)) / 20.0 * span < max(0.06, 0.7 * px) && d > r * 0.93 && d < r) idx = uP[9];
+        float M = f * 5.0;
+        float k = floor(M + 0.5);
+        if (d * abs(M - k) / 5.0 * span < max(0.13, 1.2 * px) && d > r * 0.80 && d < r * 0.92) {
+            int ik = int(k);
+            idx = ik == 0 ? uP[14] : ik == 1 ? uP[15] : ik == 2 ? uP[16] : ik == 3 ? uP[17] : ik == 4 ? uP[18] : uP[19];
+        }
+    }
+    if (a <= redFrom && a >= hi && ring < max(0.22, 1.8 * px)) idx = uP[10];
+    vec2 dir = vec2(cos(sweep), sin(sweep));
+    vec2 tip = dir * r * 0.92;
+    float t = clamp(dot(q, tip) / dot(tip, tip), 0.0, 1.0);
+    if (length(q - tip * t) < max(mix(0.24, 0.05, t), 0.8 * px)) idx = uP[11];
+    vec2 pd = vec2(cos(pk), sin(pk));
+    float u = (dot(q, pd) - r * 1.015) / (r * 0.10);
+    if (u >= 0.0 && u <= 1.0 && abs(dot(q, vec2(-pd.y, pd.x))) < 0.45 * u + 0.02) idx = uP[12];
+    if (d < 1.3) idx = uP[13];
+    if (d < 0.45) idx = uP[11];
+    o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -2000,7 +2051,8 @@ void main() {
                 LOCKET_BEAT_ID to (LOCKET_FS to LOCKET_FLOATS), TUNNEL_ID to (TUNNEL_FS to TUNNEL_FLOATS),
                 TUNNEL_IN_ID to (TUNNEL_FS to TUNNEL_FLOATS), AURORA_ID to (AURORA_FS to AURORA_FLOATS),
                 RETRO_ID to (RETRO_FS to RETRO_FLOATS), RADIAL_ID to (RADIAL_FS to POLAR_FLOATS),
-                ARCS_ID to (ARCS_FS to POLAR_FLOATS), RIPTIDE_ID to (RIPTIDE_FS to RIPTIDE_FLOATS))
+                ARCS_ID to (ARCS_FS to POLAR_FLOATS), RIPTIDE_ID to (RIPTIDE_FS to RIPTIDE_FLOATS),
+                NEEDLE_ID to (NEEDLE_FS to NEEDLE_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

@@ -113,7 +113,7 @@ object EngineManager {
         "Shooting Star", "Supernova", "Constellations", "Star Trails",
         "Snow", "Rain", "Ember", "Plasma", "Chladni", "Chladni Flow", "Chladni Extreme",
         "Kaleidoscope", "Valentine", "Locket", "Locket Beat", "Tunnel", "Tunnel In",
-        "Warp", "Auroras", "Retro", "Radial", "Arcs", "Riptide",
+        "Warp", "Auroras", "Retro", "Radial", "Arcs", "Riptide", "Needle",
         "Twin Storms")
     private const val GPU_FIELD_SCALE = 2
 

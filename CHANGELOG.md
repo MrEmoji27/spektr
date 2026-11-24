@@ -82,6 +82,12 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: Needle drawn by the GPU.** The meter was typeset from dots, bars and blocks; now a
+shader draws it at the screen's own detail from the same numbers: a thin arc, the red zone
+bolder, the six ticks and finer ones between, a tapered needle, the peak flag, the pivot. The
+ballistics stay in Python (`_needle_advance`), shared with the terminal, whose picture did not
+move. 60 fps on the tablet, 3.4 ms of GPU, 0.4 ms of Python.
+
 **Android: the home screen is a screensaver.** It keeps the screen awake (it did only while
 capturing, so the tablet slept on home), and after 20 seconds untouched the name, the deck and
 the hint fade out and the mode rises from 35% to 70%: nothing still on an OLED for hours. The

@@ -847,9 +847,9 @@ cut of the song. Since 2026-11-09 words timed more than 10 s past the song's end
 spektr asks the other catalogues, and failing them shows the words untimed. If it still happens
 the upload's last line falls inside the song; note the title, artist and length.
 
-**A scene looks coarser on one device than another.** 31 modes are drawn by the GPU (the
+**A scene looks coarser on one device than another.** 32 modes are drawn by the GPU (the
 lo-fi scenes, the cosmos skies, the fields but Dither, the tunnels, Warp, Auroras, Retro, Radial,
-Arcs, Riptide, Twin Storms, Crosscurrent), and each picks its own detail: it starts at
+Arcs, Riptide, Twin Storms, Needle, Crosscurrent), and each picks its own detail: it starts at
 about 2.2 million dots for the screen, then the app times what the scene really costs the GPU and
 makes dots bigger when it costs over 40% of a frame, smaller while it costs under half that. The
 stats line in `adb logcat -s spektr` shows it: `[gpu field 1.53px 5.0 ms]` is 1.53 screen pixels a

@@ -83,6 +83,61 @@ def _peak_hold(st: dict, lvl: np.ndarray, dt: float) -> np.ndarray:
     return st["peak"]
 
 
+def _needle_advance(ctx: Ctx) -> dict:
+    """One frame of the music into the meter: the level with the kick's jolt, the peak held then
+    falling, a change's flash, the hats' shine, and the angles they make. The terminal's glyphs
+    and the tablet's GPU (``needle_gpu``) both draw from this."""
+    st = ctx.scratch("needle_peak", lambda: {"peak": np.zeros(2), "hold": np.zeros(2)})
+    env = ctx.hit_env()
+    # A kick jolts the needle, as a real one jumps on a hard transient.
+    lvl = _meter_level(ctx, env, 0.18)
+    peak = _peak_hold(st, lvl, ctx.dt)
+    level = float(lvl.mean())
+    peak_level = float(peak.max())
+    flash = st.setdefault("flash", -1e9)
+    if ctx.changed():
+        st["flash"] = flash = ctx.t
+    lo, hi = math.radians(160.0), math.radians(20.0)
+    return {
+        "level": level, "env": env,
+        "lit": max(0.0, 1.0 - (ctx.t - flash) / 0.3), "shine": float(max(env[3], env[4])),
+        "lo": lo, "hi": hi, "sweep": lo + (hi - lo) * level,
+        "peak_sweep": lo + (hi - lo) * min(1.0, peak_level), "red_from": lo + (hi - lo) * 0.78,
+    }
+
+
+#: The ticks' places along the scale.
+NEEDLE_TICKS = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
+
+#: Floats in a ``needle_gpu`` frame.
+NEEDLE_GPU_FLOATS = 24
+
+
+def needle_gpu(ctx: Ctx):
+    """Needle for a GPU (the Android app): the ballistics advanced exactly as for the glyphs, then
+    ``NEEDLE_GPU_FLOATS`` float32, and the shader draws the meter at the screen's own detail: a thin
+    arc with its red zone bolder, the six ticks and finer ones between, a tapered needle, the peak
+    flag, the pivot. Grid width and height in cells, a cell's height over its width, the radius in
+    cell heights, the needle's angle, the peak's, where the red starts, the scale's two ends; then
+    palette indexes: the arc, the red, the needle, the flag, the pivot, the six ticks.
+    ``None`` when small."""
+    w, h = ctx.w, ctx.h
+    if w < 20 or h < 6:
+        return None
+    m = _needle_advance(ctx)
+    radius = max(2.0, min(h - 1.5, (w * 0.5) * 0.5 - 1.0))
+    pal = ctx.palette
+    out = np.zeros(NEEDLE_GPU_FLOATS, dtype=np.float64)
+    out[:9] = (w, h, ctx.cell_aspect, radius, m["sweep"], m["peak_sweep"], m["red_from"], m["lo"], m["hi"])
+    out[9] = pal.index(min(1.0, 0.2 + 0.5 * m["shine"] + 0.8 * m["lit"]))
+    out[10] = RAMP_STEPS - 1
+    out[11] = int(np.asarray(ctx.ramp(np.clip(np.float32(0.25 + m["level"]), 0.0, 1.0))).ravel()[0])
+    out[12] = RAMP_STEPS - 1
+    out[13] = pal.index(min(1.0, 0.45 + 0.55 * max(m["lit"], float(m["env"][0]))))
+    out[14:20] = [pal.index(0.3 + 0.5 * f) for f in NEEDLE_TICKS]
+    return out.astype(np.float32)
+
+
 @mode("Needle", group="stereo", blurb="analogue VU — one sweeping needle, one red zone")
 def needle(ctx: Ctx):
     """A hardware VU meter: pivot, arc, red zone, and a peak flag."""
@@ -101,24 +156,9 @@ def needle(ctx: Ctx):
         return dist, ang, radius
 
     dist, ang, radius = ctx.scratch("needle", geo)
-    st = ctx.scratch("needle_peak", lambda: {"peak": np.zeros(2), "hold": np.zeros(2)})
-
-    env = ctx.hit_env()
-    # A kick jolts the needle, as a real one jumps on a hard transient.
-    lvl = _meter_level(ctx, env, 0.18)
-    peak = _peak_hold(st, lvl, ctx.dt)
-    level = float(lvl.mean())
-    peak_level = float(peak.max())
-    flash = st.setdefault("flash", -1e9)
-    if ctx.changed():
-        st["flash"] = flash = ctx.t
-    lit = max(0.0, 1.0 - (ctx.t - flash) / 0.3)
-    shine = float(max(env[3], env[4]))
-
-    lo, hi = math.radians(160.0), math.radians(20.0)
-    sweep = lo + (hi - lo) * level
-    peak_sweep = lo + (hi - lo) * min(1.0, peak_level)
-    red_from = lo + (hi - lo) * 0.78
+    m = _needle_advance(ctx)
+    level, lit, shine, env = m["level"], m["lit"], m["shine"], m["env"]
+    lo, hi, sweep, peak_sweep, red_from = m["lo"], m["hi"], m["sweep"], m["peak_sweep"], m["red_from"]
 
     on_arc = (np.abs(dist - radius) < 0.75) & (ang <= lo) & (ang >= hi)
     red = on_arc & (ang <= red_from)
@@ -131,7 +171,7 @@ def needle(ctx: Ctx):
     cidx[red] = RAMP_STEPS - 1
 
     tol_tick = 1.0 / np.maximum(dist, 1.0)
-    for frac in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
+    for frac in NEEDLE_TICKS:
         a = lo + (hi - lo) * frac
         tick = (np.abs(ang - a) < tol_tick) & (np.abs(dist - radius * 0.86) < 0.8)
         codes[tick] = _TICK

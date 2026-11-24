@@ -79,3 +79,16 @@ hit) and on the user's 160 BPM acid track both meters sat pinned in the red; 0.6
 where they were and leaves the kick on top. Needle: snares and hats light the arc, a change
 lights it all for 0.3 s, the pivot flashes on the kick. VU: snares and hats flare the peak marker
 two cells wide. Without hits both are exactly as before.
+
+## Needle on the GPU (2026-11-25)
+
+`_needle_advance` holds the meter's ballistics (level with the kick's jolt, peak hold and fall,
+a change's flash, the hats' shine, the angles), used by `needle` for the glyphs and `needle_gpu`
+for the tablet: 24 floats, the grid in cells, a cell's height over its width, the radius in cell
+heights, the needle's and the peak's angles, where the red starts, the scale's ends, then the
+palette indexes the glyph meter uses (arc, red, needle, flag, pivot, the six ticks, `NEEDLE_TICKS`).
+`GridRenderer.NEEDLE_FS` (id 31) works in cell heights from the pivot as the glyph meter does;
+lines are at least a screen pixel or so wide. `tests/test_needle_gpu.py`: a numpy copy of the
+shader at four samples a cell must put the needle, the arc and the red zone where the glyphs are
+(it tells parts apart by layer: at full swing the needle and the red share a colour).
+
