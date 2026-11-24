@@ -607,6 +607,11 @@ How fine is set by the device: the app times each scene on the GPU and picks its
 keep the frame rate. Settings, picture, **scene detail** fixes it instead (sharp, balanced,
 light). The Dither family stays in cells on purpose: its look is the dot pattern itself.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-gpu.webp" alt="four modes drawn by the GPU on a tablet: Skyline, Kaleidoscope, Chladni Flow and Locket Beat" width="100%">
+  <sub>Drawn by the GPU on the tablet, live: Skyline (blade-runner), Kaleidoscope (plasma), Chladni Flow (deep-sea), Locket Beat (infrared).</sub>
+</p>
+
 **Smooth** is the one thing a phone can do that a terminal cannot. A cell is not a pixel:
 in the terminal, Chladni computes a continuous field and then picks one block to stand for
 each cell. Android has a canvas and no such limit, so it draws the field it actually

@@ -562,7 +562,7 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ![spektr starting on a tablet: the intro, then the home screen](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.avif)
 
-<sub>Cold start on a Lenovo tablet: the intro, then home on Static Shooting Star, `ultraviolet`.</sub>
+<sub>Cold start on a Lenovo tablet: the intro, then home on Lanterns, drawn by the GPU, `ember`.</sub>
 
 The port got a focused round of its own. It is version 0.6.0 of the app, and it feels like an
 Android app now, not a terminal on a tablet.
@@ -617,6 +617,10 @@ Android app now, not a terminal on a tablet.
   mode whose shader a phone's driver refuses falls back to cells, never a blank screen.
 - **Smooth is kept per mode**, on for the maths modes like Chladni and Plasma. **Gonio Beat**
   runs here now too.
+
+![four modes drawn by the GPU on a tablet: Skyline, Kaleidoscope, Chladni Flow and Locket Beat](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-gpu.webp)
+
+<sub>Drawn by the GPU on the tablet, live: Skyline (blade-runner), Kaleidoscope (plasma), Chladni Flow (deep-sea), Locket Beat (infrared).</sub>
 
 **Under the hood**
 
