@@ -856,6 +856,11 @@ stats line in `adb logcat -s spektr` shows it: `[gpu field 1.53px 5.0 ms]` is 1.
 dot and 5 ms of GPU. A higher frame rate leaves each frame less, so the dots grow. To compare,
 force a size: the debug build's `--ef dotpx 1.0` (native pixels) to `3.0`.
 
+**Every mode slows down at once, after a switch, until a restart.** The GL renderer gave up.
+`adb logcat -s spektr` says `grid renderer failed: N frames in a row`. Since 2026-11-25 one bad
+frame is skipped (`grid renderer: a frame failed`, once) and only 30 in a row stop it; before,
+one frame did. The stats line losing its `[gpu field ...]` tag on GPU modes is the same sign.
+
 **A GPU-drawn mode shows cells on one phone.** Its shader did not build there, or the GPU lacks
 what it needs: `adb logcat -s spektr` says `GPU scene N failed to compile` with the driver's
 reason, or `points path failed to build`. Star Trails needs ES 3.2 or float colour buffers. The
