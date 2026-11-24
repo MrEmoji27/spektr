@@ -108,6 +108,22 @@ object CaptureController {
     /** The brightness the home screen shows the mode at; the grace stop dims to exactly this. */
     const val IDLE_DIM = 0.35f
 
+    /** The home screen resting as a screensaver: the controls gone, the mode this bright. */
+    const val REST_LEVEL = 0.7f
+
+    /** How long the picture takes to rise into the rest, and to drop back at a touch. */
+    const val REST_RISE_MS = 2500L
+    const val REST_WAKE_MS = 350L
+
+    /** The home screen rests (a screensaver) or wakes. Only on the home screen: a capture
+     *  starting or stopping sets its own brightness, and this never fights it. */
+    fun homeRest(on: Boolean) {
+        if (state != State.Idle) return
+        val target = if (on) REST_LEVEL else IDLE_DIM
+        if (fade.to == target) return
+        fadeTo(target, if (on) REST_RISE_MS else REST_WAKE_MS)
+    }
+
     /** The service is running: capturing, or winding down. */
     val live: Boolean get() = state != State.Idle
 

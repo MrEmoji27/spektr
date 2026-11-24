@@ -30,7 +30,14 @@ dialog first. There is no sound yet, and on silence a few modes lie flat: the
 meters, the scopes, Warp's stars, Twin Storms. Those fourteen (`IDLE_MODES`) breathe a little
 instead, on a faint slow drift (`spektr_idle.py`: low bands swelling, a small
 turning stereo figure, no beats). The rest keep their own quiet, which already
-moves. Capture starts and the drift is gone. The mode picker offers 82 of the engine's 101 modes, and the theme
+moves. Capture starts and the drift is gone.
+
+**The home screen is a screensaver.** It keeps the tablet awake, and left
+untouched for 20 seconds with no panel open, the name, the deck and the hint fade
+out over a second and the mode rises from 35% to 70% brightness: nothing stays
+still on an OLED for hours. The first touch only wakes it (it presses nothing),
+and home is back. Settings, screensaver: off, and the tablet sleeps on its own
+timeout as before. The mode picker offers 82 of the engine's 101 modes, and the theme
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when

@@ -360,7 +360,9 @@ def _storm_advance(ctx: Ctx, p: dict):
 
     flash = st["flash"][side].astype(np.float32)
     loud = 0.0 if ctx.silent else min(1.0, float(ctx.energy) * 1.5)
-    heat = np.where(side == 0, 0.22 + 0.2 * loud, 0.45 + 0.2 * loud).astype(np.float32)
+    # Nearly as bright as each other, a shade apart: at 0.22 against 0.45 the left storm all but
+    # vanished on the dimmed home screen (2026-11-25).
+    heat = np.where(side == 0, 0.38 + 0.2 * loud, 0.45 + 0.2 * loud).astype(np.float32)
     heat += np.float32(0.4) * flash
     middle = np.abs(px) < 0.12 * aspect
     heat = np.where(middle, np.float32(0.7 + 0.3 * min(1.0, st["middle"])), heat)

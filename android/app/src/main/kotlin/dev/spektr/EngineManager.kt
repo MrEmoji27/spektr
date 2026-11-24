@@ -33,6 +33,7 @@ object EngineManager {
     private const val KEY_MODE = "mode"
     private const val KEY_THEME = "theme"
     private const val KEY_OLED = "oled"
+    private const val KEY_SCREENSAVER = "screensaver"
     private const val KEY_SENSITIVITY = "sensitivity"
     private const val KEY_SMOOTH_MODES = "smooth_modes"
     private const val KEY_FPS = "fps"
@@ -209,6 +210,11 @@ object EngineManager {
     var oled by mutableStateOf(false)
         private set
 
+    /** The home screen as a screensaver: it keeps the screen awake, and after a while untouched
+     *  the deck and the name fade away and the mode fills the screen. On unless turned off. */
+    var screensaver by mutableStateOf(true)
+        private set
+
     /** Manual trim on the analyser, 0.15..8. Desktop's `[` and `]`. */
     var sensitivity by mutableStateOf(1.0f)
         private set
@@ -370,6 +376,7 @@ object EngineManager {
                 userThemes = e.userThemes()
                 mode = store.getString(KEY_MODE, null)?.takeIf { it in e.modes } ?: DEFAULT_MODE
                 oled = store.getBoolean(KEY_OLED, false)
+                screensaver = store.getBoolean(KEY_SCREENSAVER, true)
                 sensitivity = e.setSensitivity(store.getFloat(KEY_SENSITIVITY, 1.0f))
                 bands = e.setBands(store.getInt(KEY_BANDS, DEFAULT_BANDS))
                 motion =
@@ -572,6 +579,11 @@ object EngineManager {
                 rememberIntro(p)
             }
         }
+    }
+
+    fun useScreensaver(on: Boolean) {
+        screensaver = on
+        prefs?.edit()?.putBoolean(KEY_SCREENSAVER, on)?.apply()
     }
 
     // `useOled`/`useSensitivity` for the same reason as `selectMode`: the properties already compile to JVM setters of those names.

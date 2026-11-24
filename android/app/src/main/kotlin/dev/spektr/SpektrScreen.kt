@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -167,8 +168,10 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
     val capturing = CaptureController.live
 
     val view = LocalView.current
-    LaunchedEffect(capturing) {
-        view.keepScreenOn = capturing
+    // Capturing, or the home screen as a screensaver: the screen stays awake.
+    val awake = capturing || EngineManager.screensaver
+    LaunchedEffect(awake) {
+        view.keepScreenOn = awake
     }
 
     // Once per process: the app's own start screen, while Python loads and a moment after.
@@ -238,6 +241,9 @@ private val COMPACT_BAR = 820.dp
 /** The capture controls hide themselves this long after the last touch. */
 private const val HIDE_MS = 4000
 
+/** Untouched this long on the home screen, it rests as a screensaver. */
+private const val REST_AFTER_MS = 20_000L
+
 /** The family a mode belongs to, as the pickers title it. */
 private fun familyOf(engine: PyEngine, mode: String): String =
     engine.groups[mode]?.let { GROUP_TITLES[it] ?: it }.orEmpty()
@@ -294,10 +300,43 @@ private fun MadeBy(palette: Palette) {
 private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
     var sheet by remember { mutableStateOf(Sheet.None) }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // The screensaver: left untouched on home with no panel open, the name, the deck and the hint
+    // fade away (nothing still on an OLED for hours) and the mode rises to fill the screen. Any
+    // touch brings home back; the first touch only wakes it, it presses nothing.
+    var resting by remember { mutableStateOf(false) }
+    var poke by remember { mutableStateOf(0) }
+    val saver = EngineManager.screensaver
+    LaunchedEffect(poke, sheet, saver) {
+        if (resting) {
+            resting = false
+            CaptureController.homeRest(false)
+        }
+        if (!saver || sheet != Sheet.None) return@LaunchedEffect
+        kotlinx.coroutines.delay(REST_AFTER_MS)
+        resting = true
+        CaptureController.homeRest(true)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { CaptureController.homeRest(false) }
+    }
+    val shown by androidx.compose.animation.core.animateFloatAsState(
+        if (resting) 0f else 1f, tween(if (resting) 1200 else 300), label = "rest")
+
+    BoxWithConstraints(Modifier.fillMaxSize().pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press) {
+                    if (resting) e.changes.forEach { it.consume() }
+                    poke++
+                }
+            }
+        }
+    }) {
         val compact = maxWidth < COMPACT_BAR
         Column(
-            Modifier.align(Alignment.TopCenter).padding(top = maxHeight * 0.2f),
+            Modifier.align(Alignment.TopCenter).padding(top = maxHeight * 0.2f)
+                .graphicsLayer { alpha = shown },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -309,11 +348,11 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LyricAccessHint(palette)
+            Box(Modifier.graphicsLayer { alpha = shown }) { LyricAccessHint(palette) }
             AnimatedVisibility(
-                visible = sheet == Sheet.None,
+                visible = sheet == Sheet.None && !resting,
                 enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
-                exit = fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 2 },
+                exit = if (resting) fadeOut(tween(1200)) else fadeOut(tween(180)) + slideOutVertically(tween(220)) { it / 2 },
             ) {
                 ControlBar(palette) {
                     ModeControls(engine, palette, compact) { sheet = it }
@@ -1502,6 +1541,15 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}, page: 
                 }
             }
         }
+
+        SettingRow(
+            "screensaver",
+            "The home screen keeps the tablet awake, and left untouched for 20 seconds the deck and the " +
+                "name fade away and the mode rises to fill the screen: nothing still on screen for hours. " +
+                "Any touch brings home back. Off: the tablet sleeps on its own timeout.",
+            palette,
+            trailing = { Toggle(EngineManager.screensaver, palette, "screensaver") { EngineManager.useScreensaver(it) } },
+        )
 
         SettingRow(
             "true black",

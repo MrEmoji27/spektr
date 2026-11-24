@@ -46,3 +46,9 @@ light, then lets go, and settles into black instead of arriving there.
 
 Debug builds: the `lit` intent extra shows the mode at full brightness on the home screen, so it
 can be shot from a desk without a capture. The home screen otherwise dims it to `IDLE_DIM`.
+
+## homeRest (2026-11-25)
+
+The home screen's rest as a screensaver: `REST_LEVEL` 0.7 over `REST_RISE_MS` (2.5 s), back to
+`IDLE_DIM` over `REST_WAKE_MS` (0.35 s). Only when `state == Idle`, so it never fights the
+brightness a capture's start or stop sets.

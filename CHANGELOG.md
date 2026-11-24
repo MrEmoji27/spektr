@@ -82,6 +82,15 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: the home screen is a screensaver.** It keeps the screen awake (it did only while
+capturing, so the tablet slept on home), and after 20 seconds untouched the name, the deck and
+the hint fade out and the mode rises from 35% to 70%: nothing still on an OLED for hours. The
+first touch wakes it and presses nothing. Settings, screensaver, on by default.
+
+**Twin Storms: the left storm is as bright as the right.** It sat at 0.22 against 0.45 and all
+but vanished on the dimmed home screen; now 0.38 against 0.45, a shade apart. Golden prints for
+Twin Storms updated (tests/golden.py --update; no other mode moved).
+
 **Android: the flat modes breathe on the home screen.** Before capture there is no sound, and
 Bars, Bricks, Columns, Ladder, Mirror, VFD, VU, Needle, Gonio, Gonio Beat, Warp, Twin Storms, JP Bars
 and JP Drift lay dead still. On home they get a faint slow drift instead of silence (spektr_idle): the

@@ -426,3 +426,15 @@ source is added or dropped there, change the text here and in android/README.md.
 
 `FontGrid` asks `EngineManager.fontKind`, says the kind in a line at the top (`FontKindNote`) and
 shows `StageFontGrid` (real text) or `GridFontGrid` (grid letters, plus Bootleg's real type).
+
+## The screensaver (2026-11-25)
+
+`IdleView` rests: `REST_AFTER_MS` (20 s) after the last press, with `EngineManager.screensaver`
+on and no sheet open, `resting` turns on. The wordmark column and the lyric hint fade out by a
+`graphicsLayer` alpha (1.2 s; they stay composed, so the name's launch flicker is not replayed),
+the deck leaves through its `AnimatedVisibility`, and `CaptureController.homeRest(true)` raises
+the picture. A pointer watcher on the whole view, Initial pass, counts every press (`poke`) and
+restarts the timer; while resting it consumes the press, so the touch that wakes home presses
+nothing under it. `keepScreenOn` is `capturing || screensaver` (it was `capturing` only, so the
+tablet slept on home). Leaving the view calls `homeRest(false)`, a no-op once a capture owns the
+brightness.
