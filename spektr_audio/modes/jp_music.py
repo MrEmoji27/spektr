@@ -263,59 +263,116 @@ def _pads_step(ctx: Ctx, st: dict, geo: dict) -> tuple:
 
 
 
-@mode("JP Sequencer", group="jp",
-      blurb="a grid of light-up pads: every drum plays its own light show across it")
-def jp_sequencer(ctx: Ctx):
-    """Eight by eight pads, and a light show for every hit."""
+#: A pad's state on the JP Sequencer, as the glyphs show it: the unlit dot, a bar along its foot
+#: (fading glow, or the room's own sound), half lit, fully lit.
+PAD_DOT, PAD_FOOT, PAD_HALF, PAD_FULL = 0, 1, 2, 3
+
+
+def _jp_sequencer_state(ctx: Ctx):
+    """One frame of the Sequencer: each pad's state (``PAD_*``) and colour, the playhead's eight
+    lamps (state and colour), and the layout. None when too small. The glyphs and the tablet's GPU
+    (``jp_sequencer_gpu``) both draw from this."""
     rows, w = ctx.h, ctx.w
     gr, gc = _pad_gaps(rows, w)
     pad_h, pad_w = _pad_size(rows, w)
     if pad_h < 1 or pad_w < 1:
-        return empty(w, rows)
+        return None
 
     st = ctx.scratch("jp_pads", lambda: _pads_state(_GEO8, 8))
     front, phase, known, beating = _pads_step(ctx, st, _GEO8)
     glow, heat = st["glow"], st["heat"]
 
-    codes = np.full((rows, w), SPACE, dtype=np.int32)
     recede = recede_index(ctx.palette)
-    cidx = np.full((rows, w), recede, dtype=np.int32)
     hot = int(np.asarray(ctx.ramp(np.float32(1.0))))
     colour = np.asarray(ctx.ramp((heat * (0.35 + 0.65 * glow)).astype(np.float32)))
     rings = np.array([ctx.range(k / 4, (k + 1) / 4) for k in range(4)])
     ambient = (rings[_RING_OF] > _AMBIENT) & (not ctx.silent)
+
+    kind = np.full((_PADS, _PADS), PAD_DOT, np.int32)
+    tint = np.full((_PADS, _PADS), recede, np.int32)
+    full = front | (glow > 0.55)
+    half = ~full & (glow > 0.25)
+    foot = ~full & ~half & (glow > 0.08)
+    kind[full], kind[half], kind[foot] = PAD_FULL, PAD_HALF, PAD_FOOT
+    lit = full | half | foot
+    tint[lit] = np.where(front, hot, colour)[lit]
+    calm = ~lit & ambient
+    kind[calm] = PAD_FOOT      # the room's own sound: a foot in the unlit colour
+
+    eighth = int(phase * _PADS) % _PADS
+    warm = int(np.asarray(ctx.ramp(np.float32(0.8))))
+    lamp = np.full(_PADS, PAD_DOT, np.int32)
+    lamp_c = np.full(_PADS, recede, np.int32)
+    lamp[eighth] = PAD_FULL if beating else PAD_FOOT
+    lamp_c[eighth] = hot if eighth == 0 and known else warm
+
     grid_w = _PADS * pad_w + gc * (_PADS - 1)
     grid_h = _PADS * pad_h + gr * (_PADS - 1)
-    x0 = (w - grid_w) // 2
-    y0 = 2 + (rows - 2 - grid_h) // 2
+    return {"rows": rows, "w": w, "gr": gr, "gc": gc, "pad_h": pad_h, "pad_w": pad_w,
+            "x0": (w - grid_w) // 2, "y0": 2 + (rows - 2 - grid_h) // 2,
+            "kind": kind, "tint": tint, "lamp": lamp, "lamp_c": lamp_c, "recede": recede}
 
+
+#: Floats in a ``jp_sequencer_gpu`` frame: the head (16), each pad's state and colour (64 each),
+#: the playhead's eight lamps (state and colour).
+JP_SEQ_GPU_FLOATS = 16 + 64 + 64 + 8 + 8
+
+
+def jp_sequencer_gpu(ctx: Ctx):
+    """JP Sequencer for a GPU (the Android app): the pads advanced exactly as for the glyphs, then
+    ``JP_SEQ_GPU_FLOATS`` float32; the shader draws them as lit pads at the screen's own detail.
+    Head: grid width and height in cells, the pad's height and width, the gutters down and across,
+    the grid's left and top, the unlit colour, 0s. Then the pads' states and colours, row by row,
+    and the playhead's."""
+    m = _jp_sequencer_state(ctx)
+    if m is None:
+        return None
+    out = np.zeros(JP_SEQ_GPU_FLOATS, dtype=np.float64)
+    out[:9] = (m["w"], m["rows"], m["pad_h"], m["pad_w"], m["gr"], m["gc"], m["x0"], m["y0"], m["recede"])
+    out[16:80] = m["kind"].ravel()
+    out[80:144] = m["tint"].ravel()
+    out[144:152] = m["lamp"]
+    out[152:160] = m["lamp_c"]
+    return out.astype(np.float32)
+
+
+@mode("JP Sequencer", group="jp",
+      blurb="a grid of light-up pads: every drum plays its own light show across it")
+def jp_sequencer(ctx: Ctx):
+    """Eight by eight pads, and a light show for every hit."""
+    rows, w = ctx.h, ctx.w
+    m = _jp_sequencer_state(ctx)
+    if m is None:
+        return empty(w, rows)
+    gr, gc, pad_h, pad_w, x0, y0 = m["gr"], m["gc"], m["pad_h"], m["pad_w"], m["x0"], m["y0"]
+    kind, tint, recede = m["kind"], m["tint"], m["recede"]
+
+    codes = np.full((rows, w), SPACE, dtype=np.int32)
+    cidx = np.full((rows, w), recede, dtype=np.int32)
     for r in range(_PADS):
         top = y0 + r * (pad_h + gr)
         for c in range(_PADS):
             left = x0 + c * (pad_w + gc)
             cells = (slice(top, top + pad_h), slice(left, left + pad_w))
-            g = glow[r, c]
-            if front[r, c] or g > 0.55:
+            k = kind[r, c]
+            if k == PAD_FULL:
                 codes[cells] = _LED
-            elif g > 0.25:
+            elif k == PAD_HALF:
                 codes[cells] = _PEAK
-            elif g > 0.08:
+            elif k == PAD_FOOT:
                 codes[top + pad_h - 1, left:left + pad_w] = _TRAIL
-            elif ambient[r, c]:
-                codes[top + pad_h - 1, left:left + pad_w] = _TRAIL
-                continue
+                if tint[r, c] == recede:
+                    continue
             else:
                 codes[top + (pad_h - 1) // 2, left + pad_w // 2] = _OFF
                 continue
-            cidx[cells] = hot if front[r, c] else int(colour[r, c])
+            cidx[cells] = tint[r, c]
 
-    eighth = int(phase * _PADS) % _PADS
-    warm = int(np.asarray(ctx.ramp(np.float32(0.8))))
     for c in range(_PADS):
         mid = x0 + c * (pad_w + gc) + pad_w // 2
-        here = c == eighth
-        codes[y0 - 2, mid] = (_LED if beating else _TRAIL) if here else _OFF
-        cidx[y0 - 2, mid] = (hot if c == 0 and known else warm) if here else recede
+        lamp = m["lamp"][c]
+        codes[y0 - 2, mid] = _LED if lamp == PAD_FULL else _TRAIL if lamp == PAD_FOOT else _OFF
+        cidx[y0 - 2, mid] = m["lamp_c"][c]
     return codes, cidx
 
 

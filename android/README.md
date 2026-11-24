@@ -224,7 +224,7 @@ into a texture one texel a dot; `DOTS_FS` draws that as braille cells, glow and
 all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
 120.
 
-**32 modes are drawn by the GPU.** The same split for the nine lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle and Crosscurrent. Python
+**36 modes are drawn by the GPU.** The same split for the nine lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, JP Bars, JP Drift, JP Pulse, JP Sequencer and Crosscurrent. Python
 advances the music exactly as for the terminal and hands over its numbers; a shader works out
 every pixel. Each mode's `<name>_gpu` sits beside its terminal drawing, and a numpy copy of
 each shader in `tests/test_<mode>_gpu.py` is checked against the terminal's picture. Four ways:
@@ -267,7 +267,7 @@ browser or file manager to install an APK.
 
 | what | needs | without it |
 |---|---|---|
-| the 32 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
+| the 36 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
 | Star Trails on the GPU | ES 3.2, or `GL_EXT_color_buffer_float` / `_half_float` | Star Trails in cells |
 | auto detail | `GL_EXT_disjoint_timer_query` | each scene stays at about 2.2 million dots for the screen |
 

@@ -415,3 +415,18 @@ see [`led_wall`](led_wall.md).
 
 Two LED walls lived here and were withheld. Both, and their tests, are gone; the wall
 that ships is [`led_wall`](led_wall.md), a DJ pad grid.
+
+## JP Sequencer on the GPU (2026-11-25)
+
+`_jp_sequencer_state` runs the pads (`_pads_step`) and decides each pad's state as the glyphs
+show it: `PAD_FULL` (front or glow over 0.55, the ▆ cells), `PAD_HALF` (over 0.25, ▂),
+`PAD_FOOT` (over 0.08, or the room's own sound in the unlit colour, ▁ along the foot), `PAD_DOT`
+(the · in the middle), with its colour, and the playhead's eight lamps. `jp_sequencer` lays the
+glyphs from it (pictures unchanged); `jp_sequencer_gpu` sends it, 160 floats as vec4s.
+`GridRenderer.JP_SEQ_FS` (id 35) draws rounded pads: full with a core three steps brighter, half
+filled from the foot, a bar along the foot, a dim dot. `tests/test_jp_sequencer_gpu.py` lays the
+numbers back out as glyphs and asserts they are the terminal's, every frame, hits and silence.
+
+JP Chords, JP Panel and JP Tracker stay in cells: they print words (the chord, TEMPO, the key,
+the step numbers, the lane names), and the GPU field path has no font.
+

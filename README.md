@@ -602,16 +602,17 @@ written for the terminal works on the phone the day it is written.
 | modes | 88 | 82: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
 | themes | 80 | 80, plus your own from the editor |
 | frame rate | 60, or your display's | 60 by default; 30, 90 or 120 in settings |
-| rendering | terminal cells | cells, **smooth** (the field drawn as a picture), or **drawn by the GPU** at the screen's own detail: 32 modes, see below |
+| rendering | terminal cells | cells, **smooth** (the field drawn as a picture), or **drawn by the GPU** at the screen's own detail: 36 modes, see below |
 | orientation | any | landscape only, both ways round |
 
 **Drawn by the GPU.** On a tablet the cells are coarse: a third of the terminal's dots. So for
-the nine lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle and Crosscurrent, Python runs only the music, a few dozen
+the nine lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, JP Bars, JP Drift, JP Pulse, JP Sequencer and Crosscurrent, Python runs only the music, a few dozen
 numbers a frame, and a shader draws every pixel from the same formulas the terminal uses. The
 picture is the terminal's, at the screen's detail: smooth curves, straight glass, thin lines.
 How fine is set by the device: the app times each scene on the GPU and picks its dot size to
 keep the frame rate. Settings, picture, **scene detail** fixes it instead (sharp, balanced,
-light). The Dither family stays in cells on purpose: its look is the dot pattern itself.
+light). The Dither family stays in cells on purpose: its look is the dot pattern itself. So do JP
+Chords, JP Panel and JP Tracker for now: they print words, and the GPU path has no font yet.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-gpu.webp" alt="four modes drawn by the GPU on a tablet: Skyline, Kaleidoscope, Chladni Flow and Locket Beat" width="100%">

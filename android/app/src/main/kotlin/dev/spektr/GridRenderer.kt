@@ -2169,6 +2169,81 @@ void main() {
     o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a JP Sequencer frame (spektr_audio.modes.jp_music.JP_SEQ_GPU_FLOATS); its id. */
+        const val JP_SEQ_FLOATS = 160
+        const val JP_SEQ_ID = 35
+
+        /** JP Sequencer at the screen's own detail: 8 by 8 rounded pads, fully lit with a brighter
+         *  core, half lit from the foot, a glowing bar along the foot, or a dim dot; the playhead's
+         *  eight lamps above. The states are the glyphs' own (tests/test_jp_sequencer_gpu.py). */
+        private const val JP_SEQ_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[40];
+uniform vec2 uOut;
+out vec4 o;
+float P(int i) {
+    vec4 v = uQ[i >> 2];
+    int j = i & 3;
+    return j == 0 ? v.x : j == 1 ? v.y : j == 2 ? v.z : v.w;
+}
+bool box(vec2 q, vec2 a, vec2 b, float r) {
+    if (q.x < a.x || q.y < a.y || q.x > b.x || q.y > b.y) return false;
+    vec2 e = min(q - a, b - q);
+    return !(e.x < r && e.y < r && length(vec2(r) - e) > r);
+}
+void main() {
+    vec4 h0 = uQ[0], h1 = uQ[1], h2 = uQ[2];
+    float w = h0.x, rows = h0.y, padH = h0.z, padW = h0.w;
+    float gr = h1.x, gc = h1.y, x0 = h1.z, y0 = h1.w, rec = h2.x;
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * w, Y = (p.y + 0.5) / uOut.y * rows;
+    float cw = (uOut.x / w) / (uOut.y / rows);
+    float pitchX = padW + gc, pitchY = padH + gr;
+    float idx = -1.0;
+    float c = floor((X - x0) / pitchX), r = floor((Y - y0) / pitchY);
+    if (c >= 0.0 && c < 8.0 && r >= 0.0 && r < 8.0) {
+        float inX = (X - x0 - c * pitchX) * cw, inY = Y - y0 - r * pitchY;
+        float pw = padW * cw;
+        if (inX < pw && inY < padH) {
+            int k = int(r) * 8 + int(c);
+            float kind = P(16 + k), tint = P(80 + k);
+            vec2 q = vec2(inX, inY);
+            float m = 0.1;
+            if (kind > 2.5) {
+                if (box(q, vec2(m), vec2(pw - m, padH - m), 0.3)) {
+                    idx = tint;
+                    if (box(q, vec2(pw * 0.22, padH * 0.22), vec2(pw * 0.78, padH * 0.78), 0.25)) idx = min(63.0, tint + 3.0);
+                }
+            } else if (kind > 1.5) {
+                if (box(q, vec2(m, padH * 0.5), vec2(pw - m, padH - m), 0.22)) idx = tint;
+            } else if (kind > 0.5) {
+                if (box(q, vec2(m, padH - m - 0.2), vec2(pw - m, padH - m), 0.08)) idx = tint;
+            } else {
+                vec2 ctr = vec2((floor(padW * 0.5) + 0.5) * cw, floor((padH - 1.0) * 0.5) + 0.5);
+                if (length(q - ctr) < 0.13) idx = max(1.0, rec);
+            }
+        }
+    }
+    float lr = y0 - 2.0;
+    if (Y >= lr && Y < lr + 1.0) {
+        float lc = floor((X - x0) / pitchX);
+        if (lc >= 0.0 && lc < 8.0) {
+            float mid = x0 + lc * pitchX + floor(padW * 0.5);
+            vec2 q = vec2((X - mid) * cw, Y - lr);
+            float lamp = P(144 + int(lc)), col = P(152 + int(lc));
+            if (lamp > 2.5) {
+                if (box(q, vec2(0.04, 0.3), vec2(cw - 0.04, 0.95), 0.12)) idx = col;
+            } else if (lamp > 0.5) {
+                if (box(q, vec2(0.04, 0.8), vec2(cw - 0.04, 0.95), 0.05)) idx = col;
+            } else if (length(q - vec2(cw * 0.5, 0.5)) < 0.1) {
+                idx = max(1.0, col);
+            }
+        }
+    }
+    o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -2187,7 +2262,7 @@ void main() {
                 ARCS_ID to (ARCS_FS to POLAR_FLOATS), RIPTIDE_ID to (RIPTIDE_FS to RIPTIDE_FLOATS),
                 NEEDLE_ID to (NEEDLE_FS to NEEDLE_FLOATS),
                 JP_BARS_ID to (JP_LED_FS to JP_LED_FLOATS), JP_DRIFT_ID to (JP_LED_FS to JP_LED_FLOATS),
-                JP_PULSE_ID to (JP_PULSE_FS to JP_PULSE_FLOATS))
+                JP_PULSE_ID to (JP_PULSE_FS to JP_PULSE_FLOATS), JP_SEQ_ID to (JP_SEQ_FS to JP_SEQ_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,
