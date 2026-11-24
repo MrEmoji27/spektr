@@ -626,3 +626,8 @@ width, light, profile power); `_locket_rings` draws any list through the 1024-st
 before. The pictures did not move. `locket_gpu`, `locket_beat_gpu` (89 floats) and
 `locket_gpu_bytes` (the outline once). `tests/test_locket_gpu.py`: lit dots within one dot of
 Python's (the table and 256 angles vs continuous).
+
+2026-11-25 (user: rings do not go past the screen, the outline breaks): Locket Beat's rings end at
+`_RING_END` (1.08) times the farthest dot's heart radius, past every corner, not at 1.3 heart
+radii. The GPU's outlines (`_fine_outline`) refine each angle's radius by bisection: the table's
+0.005 steps, magnified on the tablet, rippled the outer rings. Goldens updated for Locket Beat.

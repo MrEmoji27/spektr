@@ -179,16 +179,7 @@ def valentine_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
     """After ``valentine_gpu``, with ``town``: the big heart's radius at 1024 angles from -pi."""
     if not town:
         return b""
-    na = 1024
-    th = np.linspace(-math.pi, math.pi, na, endpoint=False)
-    rs = np.linspace(0.02, 1.60, 640)[:, None]
-    u = rs * np.cos(th)[None, :]
-    v = rs * np.sin(th)[None, :] * np.float32(1.15)
-    q = u * u + v * v - np.float32(1.0)
-    ins = (q * q * q - u * u * v * v * v) <= 0.0
-    idx = ins.shape[0] - 1 - np.argmax(ins[::-1], axis=0)
-    r_h = np.where(ins.any(axis=0), rs[:, 0][idx], 0.02)
-    return r_h.astype("<f4").tobytes()
+    return _fine_outline(640, 1.0, 1.15, 0.0).astype("<f4").tobytes()
 
 
 @mode("Valentine", group="fields",
@@ -428,7 +419,9 @@ _SHOT_LIFE_S = 1.4
 
 _SHOT_WIDTH = 0.024
 
-_RING_END = 1.3
+#: Where a ring ends, past the farthest corner (in heart radii, times the farthest dot's): until
+#: 2026-11-24 it ended at 1.3 heart radii and the rings faded out short of the screen's edge.
+_RING_END = 1.08
 
 _ON_BEAT = 0.2
 
@@ -446,12 +439,12 @@ def locket_beat(ctx: Ctx):
     if dr < 12 or dc < 16:
         return empty(ctx.w, ctx.h)
     _g = ctx.scratch("locket_geo", lambda: _locket_geo(dr, dc))
-    core, beat, rings = _locket_beat_advance(ctx)
+    core, beat, rings = _locket_beat_advance(ctx, _g)
     glow = _locket_rim(ctx, _g, core, beat)
     return _locket_out(ctx, _locket_rings(_g, glow, rings))
 
 
-def _locket_beat_advance(ctx: Ctx):
+def _locket_beat_advance(ctx: Ctx, _g: dict):
     """One frame of the music into Locket Beat: rings sent on the beat and streamed between beats,
     a hit's ring by its drum. Returns (core, beat, rings) as ``_locket_advance``."""
     st = ctx.scratch("locket_beat", lambda: {
@@ -536,7 +529,8 @@ def _locket_beat_advance(ctx: Ctx):
             continue
         u = age / span
         start = float(st["r0"][i])
-        rings.append((start + (_RING_END - start) * (1.0 - (1.0 - u) ** 2.0),
+        end = _RING_END * _g["rmax"]
+        rings.append((start + (end - start) * (1.0 - (1.0 - u) ** 2.0),
                       _SHOT_WIDTH * float(st["wide"][i]) * (1.0 + 0.5 * u),
                       float(st["amp"][i]) * (1.0 - u) * min(1.0, age / 0.04), 3))
     return core, st["beat"], rings
@@ -577,22 +571,40 @@ def locket_beat_gpu(ctx: Ctx) -> np.ndarray | None:
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
         return None
-    return _locket_frame(ctx, *_locket_beat_advance(ctx))
+    _g = ctx.scratch("locket_geo", lambda: _locket_geo(dr, dc))
+    return _locket_frame(ctx, *_locket_beat_advance(ctx, _g))
+
+
+def _fine_outline(rows: int, size: float, stretch: float, lift: float) -> np.ndarray:
+    """A heart's radius at 1024 angles from -pi: the terminal's table (``rows`` steps out to 1.6),
+    then each angle's edge found by bisection between its last inside step and the next. The
+    table's steps, magnified on a big screen, rippled the outer rings."""
+    th = np.linspace(-math.pi, math.pi, 1024, endpoint=False)
+    rs = np.linspace(0.02, 1.60, rows)
+
+    def inside(r):
+        u = r * np.cos(th) / size
+        v = r * np.sin(th) / size * stretch + lift
+        q = u * u + v * v - 1.0
+        return (q * q * q - u * u * v * v * v) <= 0.0
+
+    ins = np.stack([inside(np.full(th.size, r)) for r in rs])
+    idx = ins.shape[0] - 1 - np.argmax(ins[::-1], axis=0)
+    lo = rs[idx].copy()
+    hi = rs[np.minimum(idx + 1, rows - 1)].copy()
+    for _ in range(30):
+        mid = 0.5 * (lo + hi)
+        ok = inside(mid)
+        lo = np.where(ok, mid, lo)
+        hi = np.where(ok, hi, mid)
+    return np.where(ins.any(axis=0), lo, 0.02)
 
 
 def locket_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
-    """With ``town``: the locket heart's radius at 1024 angles from -pi, float32."""
+    """With ``town``: the locket heart's radius at 1024 angles from -pi, float32 (fine)."""
     if not town:
         return b""
-    na = 1024
-    th = np.linspace(-math.pi, math.pi, na, endpoint=False)
-    rs = np.linspace(0.02, 1.60, 320)[:, None]
-    u = (rs * np.cos(th)[None, :]) / 0.92
-    v = (rs * np.sin(th)[None, :]) / 0.92 * 1.18 + 0.06
-    q = u * u + v * v - 1.0
-    ins = (q * q * q - u * u * v * v * v) <= 0.0
-    idx = ins.shape[0] - 1 - np.argmax(ins[::-1], axis=0)
-    return np.where(ins.any(axis=0), rs[:, 0][idx], 0.02).astype("<f4").tobytes()
+    return _fine_outline(320, 0.92, 1.18, 0.06).astype("<f4").tobytes()
 
 
 locket_beat_gpu_bytes = locket_gpu_bytes

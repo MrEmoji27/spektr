@@ -68,7 +68,7 @@ def test_the_shaders_maths_give_the_terminals_hearts(beat_mode):
         P = gpu(_ctx(a, k))
         cb = _ctx(b, k)
         g = cb.scratch("locket_geo", lambda: FH._locket_geo(cb.dot_rows, cb.dot_cols))
-        core, beat, rl = FH._locket_beat_advance(cb) if beat_mode else FH._locket_advance(cb, g)
+        core, beat, rl = FH._locket_beat_advance(cb, g) if beat_mode else FH._locket_advance(cb, g)
         glow = FH._locket_rings(g, FH._locket_rim(cb, g, core, beat), rl)
         rings = max(rings, int(P[4]))
         if k % 40 == 39:

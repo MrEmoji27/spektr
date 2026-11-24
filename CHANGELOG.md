@@ -68,7 +68,10 @@ splashes, and the glows behind the glass as soft gradients. And Ember: a smooth 
 haze, sparks with a halo. All nine lo-fi scenes are now the GPU's. Then the fields: Plasma, the
 three Chladni plates (smooth glowing nodal lines where the cells rounded them) and Kaleidoscope,
 whose glass the GPU cuts itself, so its edges are straight at any detail. Valentine's hearts and the
-Lockets' rings are smooth curves. The other lo-fi scenes follow the same way.
+Lockets' rings are smooth curves.
+
+**Locket Beat: the rings fly off the screen.** They ended at 1.3 heart radii and faded out before
+the edge; now they run past the farthest corner (terminal and app). The other lo-fi scenes follow the same way.
 
 **Android: GPU scenes fit the screen they are on.** The dot size starts from the screen's pixel
 count and then follows what the scene costs the GPU, timed every frame: finer on a fast GPU, coarser
