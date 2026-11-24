@@ -121,7 +121,6 @@ def _gpu_dots_fn():
     return _gpu_dots_fn_cache
 from spektr_audio import dissolve as _dissolve
 from spektr_audio import romantonative as _native
-from spektr_audio import indic as _indic
 from spektr_audio import lyrics as _lyrics
 from spektr_audio import lyrictext as LT
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
@@ -319,24 +318,9 @@ class _Words:
 
     def _convert_native(self, got):
         """Romanised words in their own script, when the setting asks for it."""
-        if got is None or not self.native_letters or not self.native:
+        if not self.native_letters or not self.native:
             return got
-        texts = [line for _when, line in got.lines]
-        if any(_indic.has_indic(text) for text in texts):
-            return got
-        if any(any(not ch.isspace() and not ch.isascii() and ch.isalpha() for ch in text)
-               for text in texts):
-            return got
-        lang = _native.guess_language(texts)
-        if lang is None:
-            return got
-        lines = [(when, _native.to_native(text, lang)) for when, text in got.lines]
-        marks = {}
-        for (when, text), (_then, new) in zip(got.lines, lines):
-            old = got.marks.get((when, text))
-            if old is not None:
-                marks[(when, new)] = old
-        return _lyrics.Lyrics(lines, got.synced, got.duration, marks)
+        return _lyrics.convert_native(got)
 
     # The old name, kept working for callers that still use it.
     def _convert_hindi(self, got):

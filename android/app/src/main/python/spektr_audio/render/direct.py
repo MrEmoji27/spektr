@@ -65,10 +65,17 @@ def _runs_around(k, ins, w: int):
     return ri, ci, ends, opens
 
 
+def _over_box(it) -> tuple[int, int, int, int]:
+    """The cells one ``text_over`` line covers: rows y0..y1, columns x0..x1."""
+    row, col, cells = int(it[0]), int(it[1]), int(it[2])
+    tall = int(it[8]) if len(it) > 8 else 1
+    return row, row + max(1, tall), col, col + cells
+
+
 class Screen:
     """One widget's worth of cells, diffed frame to frame."""
 
-    __slots__ = ("_base", "_bg", "_keys", "_pair", "_sgr", "cols", "rows", "x", "y")
+    __slots__ = ("_base", "_bg", "_keys", "_over", "_pair", "_sgr", "cols", "rows", "x", "y")
 
     def __init__(self, cols: int = 0, rows: int = 0, x: int = 0, y: int = 0):
         self.cols, self.rows, self.x, self.y = cols, rows, x, y
@@ -77,6 +84,7 @@ class Screen:
         self._base = RAMP_STEPS
         self._pair = False
         self._bg = UNSET
+        self._over: tuple = ()
 
     def place(self, cols: int, rows: int, x: int = 0, y: int = 0) -> None:
         """Where the widget's cells are, in screen coordinates."""
@@ -102,6 +110,75 @@ class Screen:
         self._keys = None
         self._sgr.clear()
         self._bg = UNSET
+        self._over = ()
+
+    def over_begin(self, items) -> bool:
+        """Before ``frame``: when the lines printed over the cells (``text_over``) change, the cells
+        under the old ones are drawn again, blank, so no old letter stays. True when they changed."""
+        items = tuple(items or ())
+        if items == self._over:
+            return False
+        keys = self._keys
+        if keys is not None:
+            rows, cols = keys.shape
+            for it in self._over:
+                y0, y1, x0, x1 = _over_box(it)
+                y0, y1, x0, x1 = max(0, y0), min(rows, y1), max(0, x0), min(cols, x1)
+                if y1 > y0 and x1 > x0:
+                    keys[y0:y1, x0:x1] = -2
+        self._over = items
+        return True
+
+    def text_over(self, palette, skip=None) -> str:
+        """After ``frame``: the lines a mode handed over as text (``Ctx.overlay``, lyrics script
+        native), printed by the terminal itself over their empty cells, so it shapes the scripts a
+        cell cannot hold: Indian letters joined, Arabic joined and turned right to left
+        (``rtl.visual``). Each line sits in its cells by its align, by the terminal's own width
+        (one cell a letter cluster, two for a wide one), cut to fit; the sung clusters in the
+        bright colour, the rest dim. A line over a cell Textual owns (``skip``) is left out."""
+        if not self._over or self._keys is None:
+            return ""
+        from .. import lyrictext as LT
+        from .. import rtl
+
+        bg = self._theme_bg(palette)
+        rows, cols = self._keys.shape
+        out: list[str] = []
+        for it in self._over:
+            row, col, cells, text = int(it[0]), int(it[1]), int(it[2]), str(it[3])
+            lo, hi, sung, align = int(it[4]), int(it[5]), int(it[6]), str(it[7])[:1]
+            if len(it) > 8 and int(it[8]) > 1:
+                row += int(it[8]) // 2
+            if not (0 <= row < rows) or cells <= 0 or not text.strip():
+                continue
+            col, cells = max(0, col), min(cells, cols - max(0, col))
+            if cells <= 0 or (skip is not None and skip.shape == self._keys.shape
+                              and skip[row, col:col + cells].any()):
+                continue
+            groups = LT.clusters(text)
+            widths = [2 if LT.is_wide(g[0]) else 1 for g in groups]
+            keep, used = 0, 0
+            for w in widths:
+                if used + w > cells:
+                    break
+                used, keep = used + w, keep + 1
+            groups = groups[:keep]
+            sung = max(0, min(sung, keep))
+            start = col + (cells - used) // 2 if align == "c" else col + cells - used if align == "r" else col
+            parts = [("".join(groups[:sung]), hi), ("".join(groups[sung:]), lo)]
+            if rtl.has_rtl(text):
+                # Read right to left, the sung part is on the right: print the line whole, turned,
+                # and colour it from the right by the sung share.
+                shown = LT.clusters(rtl.visual("".join(groups)))
+                cut = len(shown) - round(len(shown) * sung / max(1, keep))
+                parts = [("".join(shown[:cut]), lo), ("".join(shown[cut:]), hi)]
+            out.append(MOVE.format(self.y + 1 + row, self.x + 1 + start))
+            for piece, colour in parts:
+                if not piece:
+                    continue
+                fg = _rgb(palette.hexes, colour)
+                out.append((PAIR.format(*fg, *bg) if bg is not None else CLEARED.format(*fg)) + piece)
+        return "".join(out)
 
     def frame(self, codes, cidx, bidx, palette, clear=None, skip=None) -> str:
         """The escapes for this frame: only what changed, positioned, never into ``skip`` cells."""

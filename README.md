@@ -456,6 +456,13 @@ loadout are all remembered between runs.
 > about your songs is written to disk. If nothing appears, the reasons and
 > what to do about them are in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
 
+**Lyrics in the song's own script, in the terminal.** Press `c`, **lyrics script: Native
+script**. Lines in scripts a cell cannot hold, Hindi, Tamil, Bengali, Arabic, Persian, Thai and
+the rest, are printed by the terminal as real text; Arabic is joined and turned right to left by
+spektr. Lyrics and Bootleg. How good it looks depends on your terminal's font: Windows Terminal
+draws Tamil and Malayalam tight. **native letters: convert** writes romanised Indian songs in
+their own script.
+
 **Lyrics on Android, in the song's own script.** Settings, **lyrics script: native**: the
 words come in the song's own letters, Japanese, Korean, Russian, Arabic, Thai, Malayalam or
 whatever it is, and the app draws the scripts a terminal cannot with the phone's own text

@@ -11,6 +11,22 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyrics in the song's own script, on the desktop too.** Settings (`c`), **lyrics script** has a
+third choice: **Native script**, as on Android. The words come in the song's own letters, and the
+scripts a cell cannot hold (Hindi, Tamil, Malayalam, Bengali, Arabic, Persian, Urdu, Thai,
+Georgian...) are printed by the terminal itself as real text, over cells the mode left empty. The
+terminal joins Indian letters. It does not join Arabic or turn it round, so spektr does both:
+each letter becomes its joined form and the line is printed turned (`rtl.py`). Lyrics and Bootleg
+draw it; the sung part lights as it is sung. **Native letters** (convert) writes romanised Indian
+songs in their own script, as on Android. Original letters stays the default; going in or out of
+native looks the song up again. Limits: Windows Terminal draws Tamil and Malayalam tight (a
+letter cluster gets one cell); while a panel or banner is open the native lines fall back to
+Latin letters; Lyric Line and TTY stay in grid fonts, so Latin.
+
+**Android: one font picker that knows who draws the mode.** The font sheet opens with what kind
+of font the mode takes: real text (drawn by the app, any script), grid letters (drawn by the
+engine, Latin) or both (Bootleg). It offers only that kind.
+
 **Analysis runs on 32-bit machines.** The band sums handed `np.take` int64 indices. Where numpy's
 index type is 32 bits (WebAssembly, 32-bit ARM), it refused the cast, every hop failed quietly and
 the bands stayed at zero. The indices are numpy's own index type now. 64-bit machines do the same
@@ -207,7 +223,9 @@ is gone, and `MODIFY_AUDIO_SETTINGS` with it. Home listens to nothing; only capt
 
 **Android: lyric size.** A setting under song and lyrics makes the Lyrics mode's words bigger:
 normal, large (1.3x), larger (1.6x) or huge (2x). The readings and the room between lines grow with
-them; the line being sung stays at its place on the screen.
+them; the line being sung stays at its place on the screen. Lyric Line obeys it too: the size
+raises the ceiling its big line fits under (up to twice as tall, one more row, 92% of the height),
+so normal looks as before.
 
 **The Android app's comments moved to `docs/code-notes/`** too, as the desktop's did in 0.6.0, and
 nine Python files that had grown long comments back were trimmed the same way. The code keeps one

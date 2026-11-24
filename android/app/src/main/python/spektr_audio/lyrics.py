@@ -1103,6 +1103,31 @@ def sweep_span(lines, index: int) -> float:
     return min(end - start, _sung_s(str(text)))
 
 
+def convert_native(got: Lyrics | None) -> Lyrics | None:
+    """Romanised Indian words written back in their own script (the "native letters" setting):
+    only when no line is in its own script already, the words are Latin, and the language is
+    known. English words in a line stay Latin (``romantonative.to_native``)."""
+    if got is None:
+        return got
+    from . import indic, romantonative
+
+    texts = [line for _when, line in got.lines]
+    if any(indic.has_indic(text) for text in texts):
+        return got
+    if any(any(not ch.isspace() and not ch.isascii() and ch.isalpha() for ch in text) for text in texts):
+        return got
+    lang = romantonative.guess_language(texts)
+    if lang is None:
+        return got
+    lines = [(when, romantonative.to_native(text, lang)) for when, text in got.lines]
+    marks = {}
+    for (when, text), (_then, new) in zip(got.lines, lines):
+        old = got.marks.get((when, text))
+        if old is not None:
+            marks[(when, new)] = old
+    return Lyrics(lines, got.synced, got.duration, marks)
+
+
 def line_at(lines, position: float) -> tuple[int, float]:
     """Which line is being sung at ``position``, and how far through it."""
     index = -1

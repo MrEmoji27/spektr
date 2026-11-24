@@ -268,6 +268,12 @@ def test_the_direct_writer_puts_every_row_where_textual_would(tmp_path):
                 def forget(self):
                     real.forget()
 
+                def over_begin(self, items):
+                    return False
+
+                def text_over(self, *a):
+                    return ""
+
             viz._screen = Recorder()
             viz._paint()
             region = viz._direct_region()

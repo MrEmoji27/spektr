@@ -139,7 +139,7 @@ def test_a_cache_does_not_mix_the_two_settings_up():
 
 def test_the_setting_defaults_to_original_and_survives_a_save(tmp_path):
     s = config.Settings()
-    assert s.lyrics_script == "original" and config.LYRICS_SCRIPTS == ("original", "english")
+    assert s.lyrics_script == "original" and config.LYRICS_SCRIPTS == ("original", "native", "english")
     config.save(config.Settings(lyrics_script="english"), tmp_path)
     assert config.load(tmp_path).lyrics_script == "english"
 

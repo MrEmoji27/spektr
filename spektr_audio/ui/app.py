@@ -46,7 +46,7 @@ LYRICS_POLL_SECONDS = 1.0
 #: How far ``[`` and ``]`` move the words against the music, in seconds.
 LYRICS_NUDGE_S = 0.5
 #: The settings rows that live on the lyrics page, in the order it shows them.
-LYRIC_ROWS = ("lyrics_lookup", "lyrics_script", "lyric_sweep", "word_pop", "lyric_reading",
+LYRIC_ROWS = ("lyrics_lookup", "lyrics_script", "native_letters", "lyric_sweep", "word_pop", "lyric_reading",
               "lyrics_delay", "lyrics_align", "lyric_line_backdrop", "lyric_line_font")
 
 CHROME_IDLE_S = 4.0
@@ -1431,12 +1431,18 @@ class Spektr(App):
 
     async def _fetch_lyrics(self, track) -> None:
         try:
+            native = self.settings.lyrics_script == "native"
+            asked = (native, self.settings.native_letters)
             got = await asyncio.to_thread(lyrics.fetch, track.title, track.artist,
-                                          duration=float(track.duration or 0.0))
+                                          duration=float(track.duration or 0.0), native=native)
+            if native and self.settings.native_letters:
+                got = lyrics.convert_native(got)
         except Exception:  # noqa: BLE001 — the fetch never raises itself
-            got = None
+            got, asked = None, None
         if (track.artist, track.title) != self._lyrics_key:
             return
+        if asked is not None and asked != (self.settings.lyrics_script == "native", self.settings.native_letters):
+            return  # the script settings changed while this lookup ran; a newer one is on its way
         self._lyrics = got
         self._lyrics_state = "ready" if got is not None else "none"
 
@@ -1984,14 +1990,30 @@ class Spektr(App):
                 "lyrics_script",
                 "lyrics script",
                 config.LYRICS_SCRIPTS,
-                lambda v: "Original letters" if v == "original" else "English letters",
+                lambda v: {"original": "Original letters", "native": "Native script"}.get(v, "English letters"),
                 self._set_lyrics_script,
                 "How the lyric modes write other languages. Original letters draws each "
-                "one in its own letters where spektr can: Latin, Cyrillic, Greek, "
-                "Chinese, Japanese and Korean. English letters writes Russian, Greek, "
-                "Korean and Japanese kana in English letters too (romanised, not "
-                "translated). The Indian scripts, Hindi, Punjabi, Tamil and the rest, "
-                "always come out in Latin letters, because they cannot be drawn yet.",
+                "one in its own letters where the grid can: Latin, Cyrillic, Greek, "
+                "Chinese, Japanese and Korean; the Indian scripts come out in Latin letters. "
+                "Native script shows every song in its own script, as it is written: Hindi, "
+                "Tamil, Malayalam, Bengali, Arabic, Persian, Urdu, Thai, Georgian and the rest, "
+                "printed as real text by the terminal, right to left where the language is. "
+                "It asks the lyric sites for the song's own script first. Lyrics and Bootleg "
+                "draw it; how well depends on your terminal's font (Tamil and Malayalam come "
+                "out tight in Windows Terminal). English letters writes Russian, Greek, Korean "
+                "and Japanese kana in English letters too (romanised, not translated).",
+            ),
+            Setting(
+                "native_letters",
+                "native letters",
+                (False, True),
+                lambda v: "convert" if v else "off",
+                self._set_native_letters,
+                "Writes romanised Indian lyrics in their own script. Only with lyrics script on "
+                "Native script: many songs in every Indian language are only in Latin letters "
+                "online, so even in native the words come back in Latin. Convert writes them in "
+                "their own script instead, from a word list and letter rules. English words in "
+                "the line stay Latin, and a song already in its own script is left alone.",
             ),
             Setting(
                 "lyrics_align",
@@ -2177,6 +2199,7 @@ class Spektr(App):
             "lyric_sweep": s.lyric_sweep,
             "word_pop": s.word_pop,
             "lyric_reading": s.lyric_reading,
+            "native_letters": s.native_letters,
             "eco": s.eco,
             "barebones": s.barebones,
             "banner_style": s.banner_style,
@@ -2265,10 +2288,29 @@ class Spektr(App):
         self._follow_song(self._lyrics_song)
 
     def _set_lyrics_script(self, choice: str) -> None:
-        """Native script, or Latin letters, for the words of the lyric modes."""
+        """Native script, or Latin letters, for the words of the lyric modes. Going in or out of
+        native looks the song up again: native asks for the song's own script first."""
         if choice in config.LYRICS_SCRIPTS:
+            was = self.settings.lyrics_script
             self.settings.lyrics_script = choice
             self._save_settings()
+            if (was == "native") != (choice == "native"):
+                self._look_up_again()
+
+    def _set_native_letters(self, on: bool) -> None:
+        """Romanised Indian words in their own script, or left in Latin letters."""
+        on = bool(on)
+        if on == self.settings.native_letters:
+            return
+        self.settings.native_letters = on
+        self._save_settings()
+        if self.settings.lyrics_script == "native":
+            self._look_up_again()
+
+    def _look_up_again(self) -> None:
+        """Drop the words held for this song and fetch them again under the new script settings."""
+        self._lyrics_key = None
+        self._follow_song(self._lyrics_song)
 
     def _set_lyrics_align(self, choice: str) -> None:
         """Left, centre or right: where the Lyrics mode puts its lines."""

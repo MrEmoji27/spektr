@@ -125,3 +125,22 @@ Now the writer keeps going and leaves the banners' cells alone.
 
 After: Bars with a banner 14%, Plasma with a postcard 24% (its live mini view is the rest),
 Plasma with a minimal banner 18%. Tests: `test_direct_writer.py`, the three at the end.
+
+## Text over the cells: `over_begin`, `text_over` (2026-11-24)
+
+Lyrics script Native script on the desktop. A cell holds one code point; Hindi, Tamil, Arabic and
+the rest need a cluster shaped as a whole. The Android app solved it with an overlay: the mode
+leaves the cells empty and hands the line over as text (`Ctx.overlay`). The terminal can do the
+same job, since it shapes text it is given. So: `frame` writes the cells, then `text_over` prints
+each overlay line with a cursor move and two colours (sung part bright, rest dim).
+
+- Width: the terminal's, guessed as one cell a cluster (`lyrictext.clusters`), two for a wide
+  one. Checked by eye in Windows Terminal 2026-11-24: Hindi, Bengali, Thai, Georgian sit right;
+  Tamil and Malayalam are drawn tight. Placing each cluster by hand lost vowel signs, so a line
+  goes out whole.
+- A line is cut at a cluster to its cells, so it cannot spill over a neighbour's cells.
+- Right to left: printed turned (`rtl.visual`), coloured from the right by the sung share.
+- `over_begin` runs before `frame`: when the lines change, the cells under the old ones are set
+  to -2, so `frame` writes them again, blank. Nothing old stays. `forget` drops the lines too,
+  so a full redraw prints them again.
+- A line over a Textual cell (`skip`) is left out.

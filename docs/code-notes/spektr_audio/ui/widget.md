@@ -1271,3 +1271,11 @@ Live (WT 190x50, glow, user's 144 Hz screen): Gonio Beat, Orbit, Fireworks, Sona
 60 a second; Arcs 51, Radial 49, Flame 41, Pulse 41, Scatter 31. Main thread mean 36%, max 46%.
 Ticks 144 throughout. No backlog skips. Switches: 19 of 19 with no picture gap over 50 ms, worst
 54 ms.
+
+## Native script lines (2026-11-24)
+
+`_native_wanted`: the mode on screen gets `Ctx.overlay = []` (and `overlay_big=False`) when lyrics
+script is native, it is not morphing, and we write the screen ourselves. Textual's path cannot
+place free text, so there the mode gets None and falls back to Latin letters. `_render_mode` keeps
+the lines (`_native_items`, with the scale); `_paint` and `ride_along` call `over_begin` before
+`frame` and add `text_over` after it. Not at double detail.

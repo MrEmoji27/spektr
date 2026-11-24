@@ -68,6 +68,10 @@ class Ctx:
     #: Android bridge hands in when ``lyric_script`` is "native" (modes/lyrics.py ``_overlay``), else
     #: None, and the modes draw everything into the grid as always.
     overlay: list | None = None
+    #: Whether the overlay's renderer sets a line big (Android: a native font at any size) or only
+    #: at the cells' own size (the terminal, ``render.direct.Screen.text_over``). Bootleg's band
+    #: and which scripts it hands over follow it.
+    overlay_big: bool = True
     #: Android bridge hands a dict in when the app draws the lyric modes' words as real text
     #: (modes/lyrics.py ``stage_sheet``); the mode fills it and leaves the words out of the grid.
     stage: dict | None = None

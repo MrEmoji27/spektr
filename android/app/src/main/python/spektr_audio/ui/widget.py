@@ -1050,6 +1050,8 @@ class AudioVisualizer(Widget):
             lyric_reading=self.settings.lyric_reading,
             lyric_line_font=self.settings.lyric_line_font,
             bare=self.settings.barebones,
+            overlay=[] if self._native_wanted(name) else None,
+            overlay_big=False,
         )
 
         self._warmer.claim(name)
@@ -1067,6 +1069,8 @@ class AudioVisualizer(Widget):
                 self._quarantine_mode(m.name, detail)
             out = empty(w, h)
 
+        if name == self.mode_name:
+            self._native_items = (self._scale_now, ctx.overlay or [])
         ms = (time.perf_counter() - t0) * 1000.0
         self._drawn.add((name, h, w))
         prev = self._mode_ms.get(m.name)
@@ -1132,6 +1136,25 @@ class AudioVisualizer(Widget):
         out = self._render_mode(name, frame, w, h, onsets)
         self._old_last = (name, out)
         return out
+
+    def _native_wanted(self, name: str) -> bool:
+        """Lines in scripts the grid cannot hold go to the terminal as text (lyrics script native):
+        only for the mode on screen, not while it morphs, and only while we write the screen
+        ourselves (Textual's path cannot place them; there the mode falls back to Latin letters)."""
+        if self.settings.lyrics_script != "native" or name != self.mode_name or self._dissolve_from is not None:
+            return False
+        try:
+            return self._painting_directly()
+        except Exception:  # noqa: BLE001 — a bare widget with no app
+            return False
+
+    def _native_now(self) -> list:
+        """This frame's lines for ``Screen.text_over``: none at double detail (the cells are not
+        the screen's) or when the setting is off."""
+        scale, items = getattr(self, "_native_items", (1, []))
+        if scale != 1 or self.settings.lyrics_script != "native":
+            return []
+        return items
 
     def _picture(self, scale: int = 1) -> tuple:
         """This frame's arrays: the mode, the morph, and the animated ramp."""
@@ -1382,7 +1405,10 @@ class AudioVisualizer(Widget):
         if self._sixel_up:
             self._screen.forget()
             self._sixel_up = False
+        moved = self._screen.over_begin(self._native_now())
         frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
+        if frame or moved:
+            frame += self._screen.text_over(self.palette, skip)
         self._shown = (region, codes, cidx, bidx, clear, 1, False)
         self._note_build(started)
         self._painted_nothing = not frame
@@ -1601,9 +1627,10 @@ class AudioVisualizer(Widget):
             if self._paint_sixel(region, codes, cidx, scale, skip, rows):
                 self._sixel_t = sent
             return
+        self._screen.over_begin(self._native_now())
         frame = self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
         if frame:
-            self.app._driver.write(frame)
+            self.app._driver.write(frame + self._screen.text_over(self.palette, skip))
 
     def _refresh_unless_direct(self) -> None:
         """Ask Textual to repaint, unless the direct writer already owns the screen."""

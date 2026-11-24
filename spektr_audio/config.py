@@ -50,7 +50,12 @@ ECO_VERSION = 1
 ECO_FPS = 30
 ECO_BANDS = 12
 
-LYRICS_SCRIPTS = ("original", "english")
+#: "original": each language in its own letters where the grid can draw them (Latin, Cyrillic,
+#: Greek, Chinese, Japanese, Korean), the Indian scripts in Latin letters. "native": every script
+#: in its own letters, the ones the grid cannot draw printed as real text by the terminal over
+#: empty cells (render.direct.Screen.text_over), as the Android app's "native". "english":
+#: everything that has a rule romanised.
+LYRICS_SCRIPTS = ("original", "native", "english")
 LYRICS_SCRIPT_DEFAULT = "original"
 #: Where the Lyrics mode puts its lines in the column.
 LYRICS_ALIGNS = ("left", "centre", "right")
@@ -122,6 +127,7 @@ class Settings:
     lyric_sweep: str = LYRIC_SWEEP_DEFAULT
     word_pop: str = WORD_POP_DEFAULT
     lyric_reading: bool = False     # a line in another script gets its reading in Latin letters under it
+    native_letters: bool = False    # with lyrics script native: romanised Indian words in their own script
     lyrics_delay_ms: int = 0
     loadout: list[str] = field(default_factory=list)
 
@@ -160,6 +166,7 @@ class Settings:
         self.tips = self.tips is not False
         if self.banner_style not in BANNER_STYLES:
             self.banner_style = BANNER_STYLE_DEFAULT
+        self.native_letters = self.native_letters is True
         if self.lyrics_script not in LYRICS_SCRIPTS:
             self.lyrics_script = LYRICS_SCRIPT_DEFAULT
         if self.lyrics_align not in LYRICS_ALIGNS:

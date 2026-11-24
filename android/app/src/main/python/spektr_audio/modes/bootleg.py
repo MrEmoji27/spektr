@@ -610,7 +610,8 @@ def _note(ctx: Ctx, st: dict) -> tuple[str | None, str, float, bool, float, bool
     # Native: a line in another script goes to the app as text (``_native_band``), in its own letters.
     # Japanese, Korean, Chinese, Cyrillic and Greek too: the grid can draw them, but the app draws
     # them in the font picked for lines in another script, as the Lyrics modes do.
-    st["native_line"] = bool(native and raw and (LT.has_native(raw) or LT.classify(raw) in _APP_SCRIPTS))
+    big = getattr(ctx, "overlay_big", True)
+    st["native_line"] = bool(native and raw and (LT.has_native(raw) or (big and LT.classify(raw) in _APP_SCRIPTS)))
     text = LT.native_text(raw) if st["native_line"] else (safe_text(raw, _latin(ctx)) if raw else "")
     fill = progress if index >= 0 else 0.0
     if index < 0:
@@ -626,7 +627,7 @@ def _native_band(ctx: Ctx, lay: dict, codes, lv, text: str, progress: float, syn
     the line handed to the app as one big overlay item over it (``rows`` > 1), to be set in a native
     font and lit as it is sung. The grid cannot shape these scripts; the app can."""
     ax, ay, aw, ah = lay["ax"], lay["ay"], lay["aw"], lay["ah"]
-    rows = max(3, min(ah - 2, int(round(ah * _NATIVE_BAND))))
+    rows = max(3, min(ah - 2, int(round(ah * _NATIVE_BAND)))) if getattr(ctx, "overlay_big", True) else 1
     top = ay + max(0, (ah - rows) // 2)
     ya, yb = max(ay, top - 1), min(ay + ah, top + rows + 1)
     codes[ya:yb, ax : ax + aw] = SPACE

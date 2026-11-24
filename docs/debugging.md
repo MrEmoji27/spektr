@@ -305,6 +305,13 @@ never leaves the machine). Send that file, or the names in it: each one is a cas
 how the finder does on known songs, run `python tools/lyrics_bench.py` (add `--native` for the
 song's own script).
 
+**Native script in the terminal looks wrong.** Lyrics script: Native script prints those lines
+as text and lets the terminal shape them, so the terminal's font decides. Tamil and Malayalam
+come out tight in Windows Terminal: it gives a letter cluster one cell. A box means the font has
+no such letters; set a fallback font in the terminal. Lines sit a little off centre: spektr
+guesses the width, the terminal knows it. With a panel, banner or transparent theme up, the lines
+go back to Latin letters until it closes. Lyric Line and TTY draw in grid fonts, so Latin always.
+
 **Lyrics in the song's own script (Android).** Settings, lyrics script: native. If a song stays in
 Latin letters, nobody has uploaded its words in its own script; spektr keeps timed words over
 untimed ones, whatever the script.
@@ -834,7 +841,8 @@ cut of the song. Since 2026-11-09 words timed more than 10 s past the song's end
 spektr asks the other catalogues, and failing them shows the words untimed. If it still happens
 the upload's last line falls inside the song; note the title, artist and length.
 
-**The words are too small.** Settings, lyrics, lyric size: up to 2x, Lyrics mode only.
+**The words are too small.** Settings, lyrics, lyric size: up to 2x, in Lyrics and Lyric Line (real text). In Lyric Line it raises the
+ceiling the line fits under: a very long line is held by the width and grows less.
 
 **The home name's glow does not react to the music.** It listens through Android's Visualizer,
 which needs the record-audio permission (granted the first time you capture). Check it is attached

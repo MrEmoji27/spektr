@@ -466,11 +466,11 @@ def test_a_bad_font_in_the_file_means_pixel(junk):
 def test_the_lyrics_script_row_is_in_the_panel_and_explained():
     _, _, rows, values = _rows()
     row = next(r for r in rows if r.key == "lyrics_script")
-    assert tuple(row.choices) == config.LYRICS_SCRIPTS == ("original", "english")
+    assert tuple(row.choices) == config.LYRICS_SCRIPTS == ("original", "native", "english")
     assert values["lyrics_script"] == "original"
-    assert [row.render(c) for c in row.choices] == ["Original letters", "English letters"]
+    assert [row.render(c) for c in row.choices] == ["Original letters", "Native script", "English letters"]
     about = row.about().lower()
-    assert "original letters" in about and "english letters" in about
+    assert "original letters" in about and "english letters" in about and "native script" in about
     assert "romanised, not translated" in about          # English letters, not an English translation
 
 

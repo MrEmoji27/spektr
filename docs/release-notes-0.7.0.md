@@ -241,6 +241,12 @@ of the ones people sing in. A new setting, **lyrics script** (press `c`), choose
 - **Original letters** (the default): Latin with accents, Cyrillic, Greek, Chinese, Japanese
   and Korean are drawn as they are written. A wide character takes two cells, lines with no
   spaces wrap anywhere, and nothing is cut in half at the edge of the window.
+- **Native script:** every song in its own letters, the Android way. The scripts a cell cannot
+  hold are printed by the terminal as real text over empty cells: Hindi, Tamil, Bengali, Arabic,
+  Persian, Urdu, Thai and the rest. Arabic is joined and turned right to left by spektr, since
+  terminals do neither. Lyrics and Bootleg. With **native letters: convert**, a romanised Indian
+  song is written back in its own script. What follows about "cannot be drawn" is for the
+  other two choices.
 - **English letters:** the same songs written in English letters. Russian, Greek, Korean and
   Japanese kana are romanised (not translated). Chinese characters and Japanese kanji have no
   rules to read them by, so they stay as they are.
