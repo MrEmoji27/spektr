@@ -26,12 +26,7 @@ coming from your PC.
 
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
-dialog first. Before capture there is no sound, and on silence most modes stand
-still, so the preview plays to a soft groove the engine makes for itself
-(`spektr_idle.py`: lo-fi at 92 bpm, kick, snare, hats, bass, a four-chord pad, a
-pluck, in stereo). It goes through the same analyser as a song, so every mode
-moves and reacts as it does to music. Capture starts and it stops; a stop's
-glide ends and it fades back up over two seconds. Nothing is played aloud. The mode picker offers 82 of the engine's 101 modes, and the theme
+dialog first. The mode picker offers 82 of the engine's 101 modes, and the theme
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when

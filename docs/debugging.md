@@ -856,11 +856,6 @@ stats line in `adb logcat -s spektr` shows it: `[gpu field 1.53px 5.0 ms]` is 1.
 dot and 5 ms of GPU. A higher frame rate leaves each frame less, so the dots grow. To compare,
 force a size: the debug build's `--ef dotpx 1.0` (native pixels) to `3.0`.
 
-**The home screen dances with nothing playing.** On purpose: before capture the engine plays its
-modes a quiet groove of its own (`spektr_idle.py`), never aloud, because on silence most modes
-stand still. It stops the moment capture starts. A lyric mode on home still shows its waiting
-card: the groove has no words.
-
 **Every mode slows down at once, after a switch, until a restart.** The GL renderer gave up.
 `adb logcat -s spektr` says `grid renderer failed: N frames in a row`. Since 2026-11-25 one bad
 frame is skipped (`grid renderer: a frame failed`, once) and only 30 in a row stop it; before,

@@ -591,9 +591,6 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
 - **The home name** is set in Orbitron, lit from inside by slow blobs of the theme's colours.
   At launch it strikes like a neon sign, one character at a time, in whichever script it speaks.
   During a song in another script it sweeps into that language as soon as the song is found.
-- **The home screen moves.** Before capture there is no sound, and on silence most modes stood
-  still or went dark. Now the preview plays to a quiet groove spektr makes for itself, never out
-  loud, so every mode dances on the home screen as it would to a song.
 - **Stop glides into home.** The music fades as a song's ending would, the picture settles and
   dims, and the home screen comes in over it: no black between a session and home. Tap start to
   change your mind, tap stop again to end it at once. Morph and fade are still in settings.

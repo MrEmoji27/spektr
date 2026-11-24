@@ -607,48 +607,6 @@ class Engine:
 
     _SILENCE_AFTER = 0.25
 
-    #: Seconds the home groove takes to come up: after a stop's glide it rises out of the silence.
-    _HOME_FADE = 2.0
-
-    #: Most a late frame may owe the groove; past it the groove skips ahead instead of bursting.
-    _HOME_MAX_OWED = 0.1
-
-    _home_t0 = None
-    _home_sent = 0
-    _home_at = 0
-    _home_on = True
-
-    def set_home_music(self, on: bool) -> None:
-        """Whether the home screen plays its groove (spektr_idle) to the modes before capture."""
-        self._home_on = bool(on)
-
-    def _feed_home(self, now: float) -> bool:
-        """On the home screen, before capture: hand the analyser the next stretch of the home
-        groove, in real time, so every mode moves as it does to music. False (and nothing fed)
-        while capture is on, a debug replay runs, or the groove is switched off."""
-        if self._listening or self._replay or not self._home_on:
-            self._home_t0 = None
-            return False
-        import spektr_idle
-
-        loop = spektr_idle.groove(self._sr)
-        if self._home_t0 is None:
-            self._home_t0, self._home_sent = now, 0
-        owed = int((now - self._home_t0) * self._sr) - self._home_sent
-        cap = int(self._HOME_MAX_OWED * self._sr)
-        if owed > cap:
-            self._home_sent += owed - cap
-            self._home_at = (self._home_at + owed - cap) % len(loop)
-            owed = cap
-        if owed > 0:
-            idx = (self._home_at + np.arange(owed)) % len(loop)
-            fade = min(1.0, (now - self._home_t0) / self._HOME_FADE)
-            self._ring.push(loop[idx] * np.float32(fade * fade * (3.0 - 2.0 * fade)))
-            self._home_at = (self._home_at + owed) % len(loop)
-            self._home_sent += owed
-        self._last_push = now
-        return True
-
     def _feed_silence(self, now: float) -> None:
         """Write silence when nothing is arriving, so the picture can settle."""
         gap = now - self._last_push
@@ -1145,8 +1103,7 @@ class Engine:
     def render(self, name: str, w: int, h: int) -> bytes:
         """Run one mode at this grid size and return the packed grid."""
         began = time.monotonic()
-        if not self._feed_home(began):
-            self._feed_silence(began)
+        self._feed_silence(began)
         if began - self._pinned_at > 1.0:
             self._repin(began)
         scene = SCENE_INDEX.get(name)
