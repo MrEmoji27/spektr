@@ -112,7 +112,10 @@ GPU_DOT_NAMES = {"Crosscurrent"}
 #: the mode's music is advanced here, the scene drawn by GridRenderer's shader. Not for an
 #: animated theme, whose colours turn here, in the picture.
 GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, "breakers", "breakers_gpu"),
-                   "Lighthouse": (3, "lighthouse", "lighthouse_gpu")}
+                   "Lighthouse": (3, "lighthouse", "lighthouse_gpu"), "Skyline": (4, "skyline", "skyline_gpu")}
+#: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
+#: the size is new or the GPU lost its textures (``resend_gpu_static``).
+GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes"}
 _gpu_dots_fn_cache = None
 
 
@@ -1201,13 +1204,21 @@ class Engine:
             import importlib
 
             shader_id, module, fn = GPU_FIELD_NAMES[name]
+            mod = importlib.import_module(f"spektr_audio.modes.{module}")
             m0 = time.thread_time()
-            vals = getattr(importlib.import_module(f"spektr_audio.modes.{module}"), fn)(ctx)
+            vals = getattr(mod, fn)(ctx)
+            extra = b""
+            if vals is not None and name in GPU_FIELD_BYTES:
+                key = (name, ctx.dot_cols, ctx.dot_rows)
+                town = key != self._gpu_town
+                extra = getattr(mod, GPU_FIELD_BYTES[name])(ctx, town)
+                self._gpu_town = key
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
                 out_bytes = b"".join((
                     _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals), shader_id),
                     np.ascontiguousarray(vals, dtype="<f4").tobytes(),
+                    extra,
                 ))
                 spent = time.monotonic() - began
                 self._stats_render += spent
@@ -1296,6 +1307,14 @@ class Engine:
         if bool(on) != self._gpu_dots:
             self._gpu_dots = bool(on)
             self._state = {}
+            self._gpu_town = None
+
+    #: The scene whose textures the GPU holds, as (mode, width, height) in dots.
+    _gpu_town = None
+
+    def resend_gpu_static(self) -> None:
+        """The GPU's surface is new and holds no textures: send a scene's town with its next frame."""
+        self._gpu_town = None
 
     def set_field_mode(self, on: bool) -> None:
         """Draw as a picture rather than as glyphs."""

@@ -139,3 +139,10 @@ drivers, and ES 3.0 promises only 224, so a shader that declares `uQ` gets its f
 own: a shader the driver refuses costs that scene its GPU path only. Found the hard way: a local
 called `half` (reserved in GLSL ES) stopped the renderer and blanked every mode;
 `tests/test_android_shaders.py` now checks every shader for reserved words.
+
+Skyline is id 4, 81 floats, and the first scene with textures. It is drawn at the size the engine
+built it (`OWN_SIZE_SCENES`: the field's size comes from floats 0 and 1, not the view), one texel
+a dot. `uploadSkyline` cuts the frame's bytes: the windows' light into an R8 texture 256 wide
+(every frame), and, when sent, the town into RGBA8 and the window ids into RG8 (16 bits, low byte
+first). Units 3 to 5 (`uTown`, `uIds`, `uWin`). A new GL context has no textures, so
+`onSurfaceCreated` sets `EngineManager.gpuSurfaceNew` and the engine sends the town again.

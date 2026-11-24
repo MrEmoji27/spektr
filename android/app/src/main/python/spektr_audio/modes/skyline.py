@@ -180,7 +180,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     floor = np.where(rng.random(k) < NIGHT_OWLS, 0.3 + 0.2 * rng.random(k), 0.0).astype(np.float32)
     car = np.random.default_rng(7)
     return {
-        "yg": yg, "still": still, "glow": glow, "unit": unit, "roofline": roofline,
+        "yg": yg, "still": still, "glow": glow, "unit": unit, "roofline": roofline, "land": land,
         "win_px": px, "win_of": of, "win_note": note, "win_gain": gain, "life": life, "floor": floor,
         "star_at": star_at, "star_phase": (rng.random(star_at.size) * 6.2832).astype(np.float32),
         "masts": masts, "lanes": lanes,
@@ -221,8 +221,9 @@ def _light(st: dict, sc: dict, note: int, strength: float, frame: int) -> None:
     win[pick] = (0.7 + 0.3 * rng.random(count)).astype(np.float32)
 
 
-def _traffic(heat: np.ndarray, st: dict, sc: dict, dt: float, dc: int) -> None:
-    """Cars as streaks of light, one lane each way. Loud music drives faster; a beat shoves them on."""
+def _traffic(st: dict, sc: dict, dt: float, dc: int) -> tuple[int, list]:
+    """Cars as streaks of light, one lane each way. Loud music drives faster; a beat shoves them on.
+    Moves them; returns the streaks' length and each car as (head column, row, going right)."""
     cars, unit = st["cars"], sc["unit"]
     push = st["rush"] * RUSH_S * (1.0 - math.exp(-dt / RUSH_S)) if dt > 0 else 0.0
     step = (0.02 + 0.07 * st["loud"]) * dt + 0.09 * push
@@ -230,10 +231,16 @@ def _traffic(heat: np.ndarray, st: dict, sc: dict, dt: float, dc: int) -> None:
     cars %= 1.2
     tail = max(2 * unit, int(dc * (0.012 + 0.03 * st["loud"] + 0.03 * st["rush"])))
     half = CARS // 2
+    out = []
     for i in range(CARS):
         right = i < half
         x = int((cars[i] - 0.1) * dc) if right else int((1.1 - cars[i]) * dc)
-        row = sc["lanes"][0 if right else 1]
+        out.append((x, sc["lanes"][0 if right else 1], right))
+    return tail, out
+
+
+def _draw_traffic(heat: np.ndarray, unit: int, tail: int, cars: list, dc: int) -> None:
+    for x, row, right in cars:
         a, b = (x - tail, x) if right else (x + 1, x + 1 + tail)
         a0, b0 = max(0, a), min(dc, b)
         if a0 < b0:
@@ -246,14 +253,14 @@ def _traffic(heat: np.ndarray, st: dict, sc: dict, dt: float, dc: int) -> None:
             heat[row:row + unit, max(0, x - unit):x + unit] = 1.0
 
 
-@mode("Skyline", group="lofi", after="Lanterns",
-      blurb="a city at night from the road: every melody note lights windows, the beat blinks the tower lights and shoves the traffic on, the chord warms the sky")
-def skyline(ctx: Ctx):
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 16 or dc < 24:
-        return empty(ctx.w, ctx.h)
-    st = _state(ctx, dr, dc)
+def _advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the city: the chord's glow, windows lit by a note and going out,
+    the tower lights' blink and the traffic's rush on the beat, the cars moving, the plane. The
+    picture is not touched: the terminal's drawing (``_heat``) and the tablet's GPU
+    (``skyline_gpu``) both start from what this returns. The blink and the rush are read for this
+    frame before they settle, as the drawing always read them."""
     sc = st["scene"]
+    dr, dc = ctx.dot_rows, ctx.dot_cols
     dt = max(ctx.dt, 0.0)
     t = float(ctx.t)
 
@@ -285,34 +292,112 @@ def skyline(ctx: Ctx):
             st["blink"] = max(st["blink"], 0.6)
     st["beat"] = ctx.beat_in_bar
 
-    # The sky: the glow behind the town (the chord), a few stars; then the town itself.
-    # Loud music lifts the glow too, so the town answers the level even with no chord to hear.
-    heat = sc["glow"] * np.float32(0.12 + 0.55 * st["glow"] + 0.3 * st["loud"])
-    np.maximum(heat, sc["still"], out=heat)
-    flat = heat.reshape(-1)
-    flat[sc["star_at"]] = 0.2 + 0.1 * np.sin(sc["star_phase"] + np.float32(t * 1.7))
-    shine = (win * sc["win_gain"])[sc["win_of"]]
-    flat[sc["win_px"]] = shine
-    lamp = np.float32(0.35 + 1.4 * st["blink"])
-    for _tip, _cx, rows, cols, disc in sc["masts"]:
-        patch = heat[rows, cols]
-        np.maximum(patch, disc * lamp, out=patch)
-
     # A plane crosses high up, one slow pass every fifty seconds, its lamp on the same blink.
     unit = sc["unit"]
     lap = (t / 50.0) % 1.0
-    px, py = int((lap * 1.3 - 0.15) * dc), int(dr * (0.07 + 0.08 * lap))
-    if 0 <= px < dc - unit:
-        heat[py:py + unit, px:px + 2 * unit] = 0.3 + 0.7 * st["blink"]
-
-    _traffic(heat, st, sc, dt, dc)
+    plane = (int((lap * 1.3 - 0.15) * dc), int(dr * (0.07 + 0.08 * lap)), 0.3 + 0.7 * st["blink"])
+    tail, cars = _traffic(st, sc, dt, dc)
+    now = {"sky": 0.12 + 0.55 * st["glow"] + 0.3 * st["loud"], "shine": (win * sc["win_gain"]),
+           "lamp": 0.35 + 1.4 * st["blink"], "plane": plane, "tail": tail, "cars": cars, "unit": unit}
     if dt > 0:
         st["blink"] *= math.exp(-dt / BLINK_S)
         st["rush"] *= math.exp(-dt / RUSH_S)
+    return now
+
+
+def _heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: the sky's glow, the town, the stars, the windows, the masts' lamps,
+    the plane, the traffic."""
+    sc = st["scene"]
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    t = float(ctx.t)
+    # The sky: the glow behind the town (the chord), a few stars; then the town itself.
+    # Loud music lifts the glow too, so the town answers the level even with no chord to hear.
+    heat = sc["glow"] * np.float32(now["sky"])
+    np.maximum(heat, sc["still"], out=heat)
+    flat = heat.reshape(-1)
+    flat[sc["star_at"]] = 0.2 + 0.1 * np.sin(sc["star_phase"] + np.float32(t * 1.7))
+    flat[sc["win_px"]] = now["shine"][sc["win_of"]]
+    lamp = np.float32(now["lamp"])
+    for _tip, _cx, rows, cols, disc in sc["masts"]:
+        patch = heat[rows, cols]
+        np.maximum(patch, disc * lamp, out=patch)
+    unit = sc["unit"]
+    px, py, v = now["plane"]
+    if 0 <= px < dc - unit:
+        heat[py:py + unit, px:px + 2 * unit] = v
+    _draw_traffic(heat, unit, now["tail"], now["cars"], dc)
+    return heat
+
+
+#: Floats in a ``skyline_gpu`` frame: the head, CARS cars of four, the colour table.
+GPU_HEAD = 16
+GPU_FLOATS = GPU_HEAD + 4 * CARS + 17
+
+
+def skyline_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Skyline for a GPU (the Android app): the music advanced exactly as for the dot picture, then
+    the city's moving parts as ``GPU_FLOATS`` float32. The town itself goes up once as textures
+    (``skyline_gpu_bytes``), built at the size the app draws, one texel a dot. ``None`` when small.
+
+    Head: width and height in dots, ground row, unit, time, the sky glow's weight, the masts'
+    lamp, the plane's column, row and light, the streaks' length, how many windows, the windows'
+    dark level, then 0s. Cars: head column, row, going right, 0. Then the colour table."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 24:
+        return None
+    st = _state(ctx, dr, dc)
+    now = _advance(ctx, st)
+    st["gpu_now"] = now
+    sc = st["scene"]
+    px, py, pv = now["plane"]
+    head = [dc, dr, sc["yg"], sc["unit"], float(ctx.t), now["sky"], now["lamp"], px, py, pv, now["tail"],
+            float(st["win"].size), WINDOW_OUT, 0.0, 0.0, 0.0]
+    assert len(head) == GPU_HEAD
+    cars = np.zeros(4 * CARS)
+    for k, (x, row, right) in enumerate(now["cars"]):
+        cars[4 * k:4 * k + 3] = (x, row, 1.0 if right else 0.0)
+    lut = np.asarray(ctx.ramp(0.4 + 0.6 * np.arange(17, dtype=np.float32) / 16.0), dtype=np.float64)
+    return np.concatenate([np.asarray(head, dtype=np.float64), cars, lut]).astype(np.float32)
+
+
+def skyline_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``skyline_gpu``: every window's light this frame, a byte each; with ``town``, then the
+    town as two pictures one texel a dot, row by row from the top: RGBA (still light, the sky
+    glow's shape, the masts' lamp discs, land) and the window each dot belongs to (16-bit, little
+    end first, 0 for none, else the window's number plus one)."""
+    st = ctx.state.get("skyline")
+    if st is None or "gpu_now" not in st:
+        return b""
+    sc = st["scene"]
+    shine = np.clip(np.rint(st["gpu_now"]["shine"] * 255.0), 0, 255).astype(np.uint8)
+    if not town:
+        return shine.tobytes()
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    lamps = np.zeros((dr, dc), np.float32)
+    for _tip, _cx, rows, cols, disc in sc["masts"]:
+        np.maximum(lamps[rows, cols], disc, out=lamps[rows, cols])
+    rgba = np.stack([sc["still"], sc["glow"], lamps, sc["land"].astype(np.float32)], axis=-1)
+    rgba = np.clip(np.rint(rgba * 255.0), 0, 255).astype(np.uint8)
+    ids = np.zeros(dr * dc, np.uint16)
+    ids[sc["win_px"]] = (sc["win_of"] + 1).astype(np.uint16)
+    return shine.tobytes() + rgba.tobytes() + ids.astype("<u2").tobytes()
+
+
+@mode("Skyline", group="lofi", after="Lanterns",
+      blurb="a city at night from the road: every melody note lights windows, the beat blinks the tower lights and shoves the traffic on, the chord warms the sky")
+def skyline(ctx: Ctx):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 24:
+        return empty(ctx.w, ctx.h)
+    st = _state(ctx, dr, dc)
+    now = _advance(ctx, st)
+    heat = _heat(ctx, st, now)
+    sc = st["scene"]
 
     lit = sc["grain"] < heat * np.float32(1.7)
     # A window is a whole square until it is out: its colour fades, not its dots.
-    lit.reshape(-1)[sc["win_px"]] = shine > WINDOW_OUT
+    lit.reshape(-1)[sc["win_px"]] = now["shine"][sc["win_of"]] > WINDOW_OUT
     codes = pack_braille(lit)
     # Dot density carries the brightness; the colour starts at 40% of the ramp (true black blackens the ramp's bottom third).
     cidx = ctx.ramp(0.4 + 0.6 * np.round(cell_max(np.clip(heat, 0.0, 1.0)) * 16.0) * (1.0 / 16.0))

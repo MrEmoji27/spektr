@@ -12,6 +12,9 @@ class FrameBuf(
     val cidx: ByteArray?,
     val bidx: ByteArray?,
     val fvals: FloatArray? = null,
+    /** A GPU field scene's bytes after its floats (`planes == 7`): Skyline's window lights, and its
+     *  town when it is sent. */
+    val bytes: ByteArray? = null,
 ) {
     /** Native-script lines to shape over the grid ([LyricOverlay]), when the lyric script is native. */
     @Volatile var overlay: String? = null
@@ -75,10 +78,12 @@ class FrameBuf(
             }
             if (planes == 6 || planes == 7) {
                 if ((planes == 6 && h != 1) || (planes == 7 && h > 16) || w > 1024) return null
-                if (data.size != HEADER_SIZE + w * 4) return null
+                val tail = data.size - (HEADER_SIZE + w * 4)
+                if (tail < 0 || (planes == 6 && tail != 0)) return null
                 val floats = FloatArray(w)
                 bb.asFloatBuffer().get(floats)
-                return FrameBuf(w, h, planes, IntArray(0), null, null, floats)
+                val bytes = if (tail > 0) data.copyOfRange(HEADER_SIZE + w * 4, data.size) else null
+                return FrameBuf(w, h, planes, IntArray(0), null, null, floats, bytes)
             }
             val expected = HEADER_SIZE + cells * 4 + cells + if (planes == 3) cells else 0
             if (data.size != expected) return null

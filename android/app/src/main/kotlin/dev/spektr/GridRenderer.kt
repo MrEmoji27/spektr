@@ -74,6 +74,12 @@ class GridRenderer(
     private val gpuProgs = IntArray(GPU_FIELD_SHADERS.size + 1)
     private val lanFbo = IntArray(1)
     private var gpuQuad = FloatArray(0)
+
+    // Skyline's town (RGBA), the window each dot belongs to (RG, 16 bits) and the windows' light (R,
+    // 256 a row): the town comes once per size, the lights every frame.
+    private val skyTex = IntArray(3)
+    private var skyW = 0
+    private var skyH = 0
     private var fieldBuf: ByteBuffer = ByteBuffer.allocateDirect(1)
 
     private var palTex = 0
@@ -128,6 +134,16 @@ class GridRenderer(
                 }
             }
             GLES30.glGenFramebuffers(1, lanFbo, 0)
+            GLES30.glGenTextures(3, skyTex, 0)
+            for (tex in skyTex) {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, tex)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+            }
+            skyW = 0
+            skyH = 0
+            // A new context has none of the scenes' textures: the engine sends them again.
+            EngineManager.gpuSurfaceNew = true
             GLES30.glGenFramebuffers(1, dotFbo, 0)
             GLES30.glGenTextures(1, dotTex, 0)
             dotW = 0
@@ -292,8 +308,12 @@ class GridRenderer(
      *  indices; the field program then draws it as it draws any field. */
     private fun runGpuField(f: FrameBuf) {
         val v = f.fvals ?: return
-        val w = max(1, viewW / GPU_DOT_PX)
-        val h = max(1, viewH / GPU_DOT_PX)
+        // A scene built at the size it is drawn (Skyline: its town is one texel a dot) sets the
+        // field's size itself; the rest work out every dot at GPU_DOT_PX pixels a dot.
+        val own = f.h in OWN_SIZE_SCENES && v.size > 1
+        val w = if (own) max(1, v[0].toInt()) else max(1, viewW / GPU_DOT_PX)
+        val h = if (own) max(1, v[1].toInt()) else max(1, viewH / GPU_DOT_PX)
+        if (f.h == SKYLINE_ID) uploadSkyline(f, w, h)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -323,7 +343,46 @@ class GridRenderer(
             GLES30.glUniform1fv(loc(prog, "uP"), min(v.size, floats), v, 0)
         }
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
+        if (f.h == SKYLINE_ID) {
+            for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
+                GLES30.glUniform1i(loc(prog, name), unit)
+            }
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        }
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+    }
+
+    /** Skyline's bytes: the windows' light every frame, and the town (RGBA, then window ids) when it
+     *  comes, for a [w] x [h] dot picture. */
+    private fun uploadSkyline(f: FrameBuf, w: Int, h: Int) {
+        val b = f.bytes ?: return
+        val v = f.fvals ?: return
+        val k = max(0, v[11].toInt())
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        if (b.size >= k + w * h * 6) {
+            val town = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
+            town.put(b, k, w * h * 4).position(0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
+                GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, town)
+            val ids = ByteBuffer.allocateDirect(w * h * 2).order(ByteOrder.nativeOrder())
+            ids.put(b, k + w * h * 4, w * h * 2).position(0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[1])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG8, w, h, 0,
+                GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, ids)
+            skyW = w
+            skyH = h
+        }
+        if (k > 0 && b.size >= k) {
+            val rows = (k + 255) / 256
+            val lights = ByteBuffer.allocateDirect(rows * 256).order(ByteOrder.nativeOrder())
+            lights.put(b, 0, k).position(0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[2])
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, 256, rows, 0,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, lights)
+        }
     }
 
     private fun blur(src: Int, dst: Int, dx: Float, dy: Float) {
@@ -656,11 +715,81 @@ void main() {
         /** Floats in a Lighthouse frame (spektr_audio.modes.lighthouse.GPU_FLOATS). */
         const val LIGHTHOUSE_FLOATS = 217
 
+        /** Floats in a Skyline frame (spektr_audio.modes.skyline.GPU_FLOATS); its id. */
+        const val SKYLINE_FLOATS = 81
+        const val SKYLINE_ID = 4
+
+        /** Scenes drawn at the size the engine built them, one texel a dot. */
+        val OWN_SIZE_SCENES = setOf(SKYLINE_ID)
+
+        /** Skyline: the town from its textures one texel a dot (built by
+         *  spektr_audio.modes.skyline at the size it is drawn), the windows' light, the masts' lamps,
+         *  the plane and the traffic from the floats; stars and grain by a hash.
+         *  tests/test_skyline_gpu.py runs a numpy copy of this shader on the same bytes. */
+        private const val SKYLINE_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[81];
+uniform sampler2D uTown;
+uniform sampler2D uIds;
+uniform sampler2D uWin;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) {
+    return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], unit = uP[3], t = uP[4];
+    ivec2 ip = ivec2(gl_FragCoord.xy);
+    float col = float(ip.x), row = float(ip.y);
+    vec4 town = texelFetch(uTown, ip, 0);
+    bool land = town.a > 0.5;
+    // The sky: the glow behind the town (the chord), a few stars; then the town itself.
+    float heat = max(town.g * uP[5], town.r);
+    if (!land && row < dr * 0.5) {
+        uvec2 c = uvec2(ip);
+        if (h01(c, 7u) < 0.0012) heat = 0.2 + 0.1 * sin(h01(c, 11u) * 6.2832 + t * 1.7);
+    }
+    // A window is a whole square: its light, and lit while it is above the dark level.
+    vec2 idv = texelFetch(uIds, ip, 0).rg;
+    int id = int(idv.r * 255.0 + 0.5) + 256 * int(idv.g * 255.0 + 0.5);
+    float shine = 0.0;
+    if (id > 0) {
+        int k = id - 1;
+        shine = texelFetch(uWin, ivec2(k % 256, k / 256), 0).r;
+        heat = shine;
+    }
+    // The masts' lamps, swollen by the blink; the plane; the traffic.
+    heat = max(heat, town.b * uP[6]);
+    float px = uP[7], py = uP[8];
+    if (px >= 0.0 && px < dc - unit && row >= py && row < py + unit && col >= px && col < px + 2.0 * unit) heat = uP[9];
+    float tail = uP[10];
+    for (int k = 0; k < 12; k++) {
+        float x = uP[16 + 4 * k], r0 = uP[17 + 4 * k];
+        bool right = uP[18 + 4 * k] > 0.5;
+        if (row < r0 || row >= r0 + unit) continue;
+        float a = right ? x - tail : x + 1.0;
+        if (col >= max(0.0, a) && col < min(dc, a + tail)) {
+            float i = col - a;
+            float f = 0.12 + 0.48 * (right ? i : tail - 1.0 - i) / max(1.0, tail - 1.0);
+            heat = max(heat, f);
+        }
+        if (x >= 0.0 && x < dc && col >= max(0.0, x - unit) && col < x + unit) heat = 1.0;
+    }
+    bool lit = id > 0 ? shine > uP[12] : h01(uvec2(ip), 3u) < heat * 1.7;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? uP[64 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
             mapOf(1 to (LANTERNS_FS to LANTERNS_FLOATS), 2 to (BREAKERS_FS to BREAKERS_FLOATS),
-                3 to (LIGHTHOUSE_FS to LIGHTHOUSE_FLOATS))
+                3 to (LIGHTHOUSE_FS to LIGHTHOUSE_FLOATS), SKYLINE_ID to (SKYLINE_FS to SKYLINE_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

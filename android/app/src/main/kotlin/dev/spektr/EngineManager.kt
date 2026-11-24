@@ -108,8 +108,16 @@ object EngineManager {
     /** Modes the GPU draws whole from the engine's numbers at the screen's own detail
      *  (`planes == 7`, [GridRenderer.runGpuField]); the engine works on a design grid at
      *  [GPU_FIELD_SCALE] for where things go and how big they are. */
-    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse")
+    private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse", "Skyline")
     private const val GPU_FIELD_SCALE = 2
+
+    /** A scene the GPU draws one texel a dot (Skyline: its town is built at that size) gets a
+     *  design grid this many times the grid, as fine as the cell budget allows. */
+    private val GPU_FIELD_SCALES = mapOf("Skyline" to 5)
+
+    /** Set by [GridRenderer] when its GL surface is new: the scenes' textures are gone, so the
+     *  engine sends them again with its next frame. */
+    @Volatile var gpuSurfaceNew = false
     private var gpuDotsOn = false
     private var listeningOn = true
 
@@ -1338,6 +1346,10 @@ object EngineManager {
                             runCatching { e.setListening(listening) }
                         }
                         val runner = if (isScene) null else glRunner
+                        if (gpuSurfaceNew) {
+                            gpuSurfaceNew = false
+                            runCatching { e.resendGpuStatic() }
+                        }
                         if ((runner != null) != gpuDotsOn) {
                             gpuDotsOn = runner != null
                             runCatching { e.setGpuDots(gpuDotsOn) }
@@ -1345,7 +1357,7 @@ object EngineManager {
                         val gpuDots = gpuDotsOn && mode in GPU_DOT_MODES
                         val gpuField = gpuDotsOn && mode in GPU_FIELD_MODES
                         val s = when {
-                            gpuField -> capScale(GPU_FIELD_SCALE, gridW, gridH)
+                            gpuField -> capScale(GPU_FIELD_SCALES[mode] ?: GPU_FIELD_SCALE, gridW, gridH)
                             smooth && !isScene && !gpuDots -> capScale(fieldScale, gridW, gridH)
                             else -> 1
                         }

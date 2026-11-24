@@ -52,12 +52,13 @@ which a terminal cannot show; now the terminal types it out, letter group by let
 17 scripts and counts the same way now: right on 35 of 39, a cell out on the rest. Hindi lines
 were up to five cells off centre.
 
-**Android: Lanterns, Breakers and Lighthouse at the screen's own detail.** The tablet drew Lanterns with a third of the
+**Android: Lanterns, Breakers, Lighthouse and Skyline at the screen's own detail.** The tablet drew Lanterns with a third of the
 terminal's dots and spent 4 to 7 ms of Python a frame on it. Now the engine only follows the music
 (0.4 ms) and the tablet's GPU draws the lake from the same formulas at two screen pixels a dot:
 crisp ridges, a round moon, small soft lanterns and their trembling reflections, at 60 fps.
 Breakers and Lighthouse too: the rollers, the moon's path, the tower, the beam and the ships at
-the screen's detail. The other lo-fi scenes follow the same way.
+the screen's detail. Skyline's town is built once at five times the grid and kept on the GPU; only
+the windows' light and the moving parts cross each frame. The other lo-fi scenes follow the same way.
 
 **Android: the lo-fi scenes draw as one solid field.** Lanterns, Skyline, Lighthouse, Breakers and
 the rest drew their dots as separate discs at a third of the desktop's detail, so the sky's dither

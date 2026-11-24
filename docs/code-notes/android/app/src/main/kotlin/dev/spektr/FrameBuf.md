@@ -39,3 +39,6 @@ sides, so a mismatch is silently wrong rather than an error.
 A GPU field mode's numbers (`isGpuField`): floats, read like `planes == 6`. Lanterns.
 
 `h` is the scene's shader id for `planes == 7` (1 to 16); `planes == 6` keeps `h == 1`.
+
+A `planes == 7` frame may carry bytes after its floats (`bytes`): Skyline's window lights every
+frame, and its town when sent. `planes == 6` still must end at the floats.

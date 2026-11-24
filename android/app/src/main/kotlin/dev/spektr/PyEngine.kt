@@ -113,6 +113,11 @@ class PyEngine private constructor(
         engine.callAttr("set_listening", on)
     }
 
+    /** The GPU's textures are new: the next frame of a scene with textures sends them again. */
+    fun resendGpuStatic() {
+        engine.callAttr("resend_gpu_static")
+    }
+
     fun setGpuDots(on: Boolean) {
         engine.callAttr("set_gpu_dots", on)
     }

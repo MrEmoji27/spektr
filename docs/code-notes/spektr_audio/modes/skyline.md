@@ -51,3 +51,25 @@ is kept in shares of the width. The beat's push is added as its exact integral, 
 120 fps move the cars the same distance.
 
 Cost: 0.5 ms at 190x50, 2.1 ms at 380x100.
+
+## Split for the GPU (2026-11-24)
+
+`_advance` moves the music into the city (glow, windows, blink, rush, cars, plane) and returns
+`now`; `_heat` paints every dot from it; then the dither. Blink and rush are read before they
+settle, as before. The terminal's picture did not move.
+
+`skyline_gpu` hands the Android app `GPU_FLOATS` (81): a 16-float head (width, height, ground
+row, unit, time, sky glow, mast lamp, plane column/row/light, tail length, window count, dark
+level), twelve cars (head column, row, going right, 0), the colour table.
+
+The town is too much for floats, so it goes as textures. `skyline_gpu_bytes(ctx, town)` gives
+every window's light, a byte each, every frame. With `town` it adds the town once: RGBA (still
+light, glow shape, mast lamp discs, land) and a 16-bit window id per dot. The bridge sends the
+town when the size changes or the GL surface is new (`resend_gpu_static`). The seed is fixed,
+so a town built again is the same town.
+
+The tablet builds Skyline at five times its grid (`GPU_FIELD_SCALES`), one texel a dot, not at
+two screen pixels a dot like the other scenes: the town is a picture, not a formula.
+`GridRenderer.SKYLINE_FS` draws it; `tests/test_skyline_gpu.py` runs a numpy copy of the shader
+on the very bytes the app gets (none of the dots off by more than 0.02; stars left out, they
+come from a hash). Tablet: 60 fps, render 1.9 ms, engine 0.6 ms a frame.
