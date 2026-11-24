@@ -176,6 +176,15 @@ WIRE_VERSION = 3
 #: The lyric modes whose words the app can draw as real text (Kotlin LyricStage), setting "lyric text".
 STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "TTY"})
 
+#: The modes that lie flat on silence and breathe a little on the home screen, before capture
+#: (spektr_idle). The rest have their own quiet, alive already (the scenes drift, the fields turn),
+#: or show it badly: Maelstrom rose into a full plume even on the faint drift, and Arc Storm's
+#: faint arc vanished under the home screen's dimming.
+IDLE_MODES = frozenset({
+    "Bars", "Bricks", "Columns", "Ladder", "Mirror", "VFD", "VU", "Needle", "Gonio", "Gonio Beat",
+    "Warp", "JP Bars", "JP Drift",
+})
+
 SCENES = ("Metaball", "Wormhole", "Monolith", "Lattice")
 SCENE_INDEX = {name: i for i, name in enumerate(SCENES)}
 
@@ -606,6 +615,30 @@ class Engine:
         return [float(v) for v in out]
 
     _SILENCE_AFTER = 0.25
+
+    _idle_since = None
+
+    def _idle_drift(self, ctx: Ctx, now: float) -> None:
+        """Home screen, before capture, one of ``IDLE_MODES``: silence would leave it flat, so it
+        gets spektr_idle's faint slow drift instead, faded up. No beats, no tempo: it breathes."""
+        import spektr_idle
+
+        if self._idle_since is None:
+            self._idle_since = now
+        f = min(1.0, (now - self._idle_since) / spektr_idle.FADE)
+        f = np.float32(f * f * (3.0 - 2.0 * f))
+        t = now - self._t0
+        b = spektr_idle.bands(len(ctx.bands), t) * f
+        ctx.bands = b
+        ctx.peaks = b * np.float32(1.1)
+        ctx.bands_l = spektr_idle.bands(len(ctx.bands_l), t + 0.7) * f
+        ctx.bands_r = spektr_idle.bands(len(ctx.bands_r), t - 0.7) * f
+        if ctx.wave is not None:
+            ctx.wave = spektr_idle.wave(len(ctx.wave), t) * f
+        if ctx.stereo is not None:
+            ctx.stereo = spektr_idle.stereo(len(ctx.stereo), t) * f
+        ctx.energy = float(b.mean())
+        ctx.silent = False
 
     def _feed_silence(self, now: float) -> None:
         """Write silence when nothing is arriving, so the picture can settle."""
@@ -1222,6 +1255,10 @@ class Engine:
             overlay=[] if (name in LYRIC_MODES and self._lyric_script == "native") else None,
             stage={} if (name in STAGE_MODES and self._lyric_text == "real") else None,
         )
+        if name in IDLE_MODES and not self._listening and not self._replay:
+            self._idle_drift(ctx, began)
+        else:
+            self._idle_since = None
         self._overlay = ctx.overlay
         self._stage = ctx.stage
 

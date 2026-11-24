@@ -82,6 +82,12 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: the flat modes breathe on the home screen.** Before capture there is no sound, and
+Bars, Bricks, Columns, Ladder, Mirror, VFD, VU, Needle, Gonio, Gonio Beat, Warp, JP Bars and JP
+Drift lay dead still. On home they get a faint slow drift instead of silence (spektr_idle): the
+bands swell a little, a small stereo figure turns, no beats. The other modes keep their own
+quiet. (A first try played every mode a whole groove; too much, reverted.)
+
 **Twin Storms: a fast song makes an infinity loop.** At 124 bpm or more the two storms join
 into one figure-eight, the infinity sign, in about a second, and ride it at the beat's speed: a
 beat still whips it round, a fling still throws it wide. When the tempo falls under 114 the loop

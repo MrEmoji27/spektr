@@ -791,3 +791,42 @@ def test_a_gpu_scene_the_gpu_could_not_build_is_drawn_in_cells(engine):
     buf = engine.render("Lanterns", 113 * 2, 34 * 2)
     assert spektr_android._HEADER.unpack_from(buf, 0)[2] == 7
     engine.set_gpu_dots(False)
+
+
+def _frames(engine, name, seconds, w=113, h=34):
+    out = []
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < seconds:
+        out.append(engine.render(name, w, h))
+        time.sleep(1 / 30)
+    return out
+
+
+def test_on_the_home_screen_a_few_flat_modes_breathe(engine):
+    """Before capture there is no sound. The modes that would lie flat on it (IDLE_MODES) drift
+    faintly instead; nothing else is touched, and capture turns the drift off."""
+    engine.set_listening(False)
+    late = _frames(engine, "Bars", 3.0)[-20:]
+    assert len({bytes(b) for b in late}) > 5                      # it moves
+    assert engine._idle_since is not None
+
+    engine.set_listening(True)
+    _frames(engine, "Bars", 1.0)
+    assert engine._idle_since is None
+
+
+def test_the_drift_is_faint(engine):
+    import spektr_idle
+
+    for t in np.linspace(0, 60, 200):
+        b = spektr_idle.bands(24, float(t))
+        assert spektr_idle.LOW - 1e-6 <= b.min() and b.max() <= spektr_idle.HIGH + 1e-6
+        assert np.abs(spektr_idle.wave(512, float(t))).max() <= spektr_idle.WAVE + 1e-6
+        assert np.abs(spektr_idle.stereo(512, float(t))).max() <= spektr_idle.STEREO + 1e-6
+
+
+def test_modes_outside_the_list_keep_their_own_quiet(engine):
+    engine.set_listening(False)
+    _frames(engine, "Lanterns", 0.5)
+    assert engine._idle_since is None
+    assert "Lanterns" not in spektr_android.IDLE_MODES and "Maelstrom" not in spektr_android.IDLE_MODES

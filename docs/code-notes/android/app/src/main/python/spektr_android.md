@@ -890,3 +890,22 @@ colours here, in the picture): `lanterns.lanterns_gpu` instead of the mode, sent
 function is imported on first use, as Crosscurrent's is.
 
 Lighthouse is 3.
+
+## The home screen's idle drift (2026-11-25)
+
+Before capture there is no sound. Measured on the desktop (every mode, 6 s of silence, picture
+with colours): the meters, the scopes, VFD, VU, Needle and Warp stand dead still; the scenes,
+Plasma, Kaleidoscope and the Chladni flows already move on their own. So only `IDLE_MODES`, on
+home (`set_listening(False)`, no debug replay), have their ctx's sound replaced by
+`spektr_idle`'s drift in `_idle_drift`, right after the ctx is built (cells and GPU alike):
+bands between 0.04 and 0.11 in a slow swell across them, the wave 0.05 high, the stereo trace
+0.22 (the scopes need that much to show a figure), energy the bands' mean, `silent` off, no
+onsets, no tempo. It fades up over 1.5 s. Left out: Scatter and Stereo (it barely shows),
+Maelstrom (a full plume, not subtle), Arc Storm (gone under the home dimming).
+
+A first try fed every mode a synthetic groove through the analyser. The user: too much, wanted a
+subtle drift on some modes. Reverted (0f6f57e).
+
+Tests: `test_on_the_home_screen_a_few_flat_modes_breathe`, `test_the_drift_is_faint`,
+`test_modes_outside_the_list_keep_their_own_quiet` in `tests/test_android_bridge.py`.
+
