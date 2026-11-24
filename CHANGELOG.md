@@ -70,6 +70,9 @@ three Chladni plates (smooth glowing nodal lines where the cells rounded them) a
 whose glass the GPU cuts itself, so its edges are straight at any detail. Valentine's hearts and the
 Lockets' rings are smooth curves.
 
+The tunnels, Warp, Auroras and Retro draw on the GPU too: the pipe and its ribs per pixel, stars
+with streaks, a ribbon that sways smoothly, a sunset floor that scrolls smoothly.
+
 **Locket Beat: the rings fly off the screen.** They ended at 1.3 heart radii and faded out before
 the edge; now they run past the farthest corner (terminal and app). The other lo-fi scenes follow the same way.
 

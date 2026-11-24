@@ -217,3 +217,13 @@ now measures each distance against the slope of the heart radii, worked out from
 against a middle rate between the sides' and the top's, clamped 0.5 to 2: a ring is about as
 thick all the way round. Tried and dropped: `dFdx`/`dFdy` (steps in 2 x 2 blocks, frayed edges),
 and matching the sides' rate (every ring too heavy). GPU only; the terminal keeps its widths.
+
+## Scenes on the GPU (2026-11-25)
+
+22 Tunnel, 23 Tunnel In (one `TUNNEL_FS`: the pipe's spokes and ribs worked out per pixel from the
+formulas `_tunnel_geometry` caches per size), 24 Warp (points path: stars where they really are,
+fast ones as streaks fading back to the middle), 25 Auroras (`AURORA_FS`: the ribbon's column
+profile per pixel from the bands, the sway smooth where the terminal moves whole columns), 26
+Retro (`RETRO_FS`: sun, perspective floor and smooth scrolling rows, the spectrum's skyline from a
+row of floats in `uTown` via `uploadRow`, up to 32 twinkling stars). Not yet seen on the tablet
+(the user asked it be left alone, 2026-11-25).

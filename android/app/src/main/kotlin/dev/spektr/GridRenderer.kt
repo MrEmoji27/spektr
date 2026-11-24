@@ -350,6 +350,7 @@ class GridRenderer(
         if (f.h == CHART_ID) uploadStars(f)
         if (f.h == KAL_ID) uploadGlass(f)
         if (f.h == VAL_ID || f.h == LOCKET_ID || f.h == LOCKET_BEAT_ID) uploadOutline(f)
+        if (f.h == RETRO_ID) uploadRow(f, v[0].toInt())
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -389,7 +390,7 @@ class GridRenderer(
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         if (f.h == KAL_ID) GLES30.glUniform4fv(loc(prog, "uCut"), 144, kalCuts, 0)
         if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID || f.h == VAL_ID || f.h == LOCKET_ID ||
-            f.h == LOCKET_BEAT_ID) {
+            f.h == LOCKET_BEAT_ID || f.h == RETRO_ID) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -573,6 +574,20 @@ class GridRenderer(
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, 1024, 1, 0,
+            GLES30.GL_RED, GLES30.GL_FLOAT, buf)
+    }
+
+    /** A row of floats (Retro's spectrum, a level a column) into the town texture, R32F. */
+    private fun uploadRow(f: FrameBuf, n: Int) {
+        val b = f.bytes ?: return
+        if (n <= 0 || b.size < n * 4) return
+        val buf = ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder())
+        val src = ByteBuffer.wrap(b, 0, n * 4).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        while (src.hasRemaining()) buf.putFloat(src.get())
+        buf.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, n, 1, 0,
             GLES30.GL_RED, GLES30.GL_FLOAT, buf)
     }
 
@@ -1267,7 +1282,8 @@ void main() {
         const val SNOW_ID = 11
         const val RAIN_ID = 12
         const val EMBER_ID = 13
-        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID, EMBER_ID)
+        const val WARP_ID = 24
+        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID, EMBER_ID, WARP_ID)
 
         /** Constellations, one fragment a dot, at the screen's own detail: each star a round dot on
          *  its design dot (which star from uIds, its light from uWin), the lines between them as
@@ -1599,6 +1615,225 @@ void main() {
     o = vec4(glow > 0.10 ? P(72 + s) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Tunnel frame (spektr_audio.modes.scenes.TUNNEL_GPU_FLOATS); both tunnels
+         *  share one shader. */
+        const val TUNNEL_FLOATS = 49
+        const val TUNNEL_ID = 22
+        const val TUNNEL_IN_ID = 23
+
+        /** The tunnels at the screen's own detail: the pipe's 16 spokes and its ribs, every dot's
+         *  geometry worked out here from the formulas the terminal caches per size (scenes.
+         *  _tunnel_geometry), the ribs widened by the band at their angle.
+         *  tests/test_tunnel_gpu.py runs a numpy copy of this shader. */
+        private const val TUNNEL_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[49];
+uniform vec2 uOut;
+out vec4 o;
+void main() {
+    float dc = uP[0], dr = uP[1], shift = uP[2], kick = uP[3], snare = uP[4], ring = uP[5];
+    float intensity = uP[6], spin = uP[7], lo = uP[9];
+    int n = int(uP[8] + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float cx = dc * 0.5, cy = dr * 0.5;
+    float s = cy / max(cx, 1.0);
+    float xx = X - cx, yy = Y - cy;
+    float dist = sqrt((xx * s) * (xx * s) + yy * yy);
+    float ang = atan(yy, xx * s);
+    if (ang < 0.0) ang += 6.2831853;
+    float turn = ang / 6.2831853;
+    float maxR = max(1.0, cy - 1.0);
+    float safe = max(dist, 0.5);
+    float near = clamp(dist / maxR, 0.0, 1.0);
+    float grad = sqrt(s * s * (xx * s) * (xx * s) + yy * yy) / safe;
+    float perDot = 0.55 * maxR * grad / (safe * safe);
+    float cut = sqrt(1.8 * 0.55 * maxR);
+    float ringFade = clamp((dist - cut) / (0.6 * cut), 0.0, 1.0);
+
+    // The spokes: 16 lines out of the middle, thin inside a hole, the hole's edge fading in.
+    int spoke = int(floor(turn * 16.0 + 0.5)) % 16;
+    float k = float(spoke) * 6.2831853 / 16.0;
+    float ux = cos(k) / s, uy = sin(k);
+    float perp = abs(xx * uy - yy * ux) / sqrt(ux * ux + uy * uy);
+    float step = 6.2831853 / 16.0;
+    float hole = min(0.25 * maxR, max(0.07 * maxR, 3.0 / step));
+    float dots = sqrt(xx * xx + yy * yy);
+    float reachIn = spoke % 4 == 0 ? 2.5 / (4.0 * step) : (spoke % 2 == 0 ? 2.5 / (2.0 * step) : 2.5 / step);
+    bool outer = perp <= 0.55 + 0.45 * near && dist > hole;
+    bool inner = perp <= 0.5 && dist <= hole && dots >= reachIn;
+    float edge = dots * hole / max(dist, 1e-3);
+    float spokeFade = inner ? pow(clamp((dots - reachIn) / max(edge - reachIn, 1e-3), 0.0, 1.0), 1.5) : 0.0;
+    float spokeValue = outer ? 0.25 + 0.35 * clamp((dist - hole) / (0.8 * maxR), 0.0, 1.0) : 0.0;
+
+    // The ribs, travelling: as wide as the band at their angle, and the kick.
+    float depth = maxR / max(dist, 0.9) * 0.55;
+    float f = depth - shift;
+    float centre = floor(f + 0.5);
+    f = abs(f - centre);
+    float pos = fract(turn + spin) * float(n);
+    int b0 = int(floor(pos)) % n;
+    float tm = (1.0 - cos(fract(pos) * 3.14159265)) * 0.5;
+    float nrg = mix(uP[16 + b0], uP[16 + (b0 + 1) % n], tm);
+    float reach = min(perDot * 1.1 * (nrg + 0.6 * kick) + perDot * (0.55 + 0.30 * near), 0.14);
+    if (dist < 3.0 * cut) reach = max(reach, perDot * 0.8);
+    bool rib = f <= reach && centre + shift <= 0.55 * maxR / cut;
+
+    bool lit = rib || outer || inner;
+    float shade = rib ? (nrg * 0.55 + 0.3 + 0.15 * intensity + 0.35 * ring) * (ringFade * (0.5 + 0.5 * near)) : 0.0;
+    shade = max(shade, spokeValue * (1.0 + 0.8 * snare));
+    shade = (lo + (1.0 - lo) * shade) * (lit ? 1.0 : 0.0);
+    shade = max(shade, spokeFade * (lo + (1.0 - lo) * 0.25));
+    int q = int(floor(clamp(shade, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? uP[32 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** Floats in an Auroras frame (spektr_audio.modes.scenes.AURORA_GPU_FLOATS); its id. */
+        const val AURORA_FLOATS = 49
+        const val AURORA_ID = 25
+
+        /** Auroras at the screen's own detail: each pixel's column profile worked out from the
+         *  bands (the terminal builds it per column), sheared by the sway smoothly where the terminal
+         *  moves whole columns, lit by a grain, the hat sparkling on the rim.
+         *  tests/test_auroras_gpu.py runs a numpy copy of this shader. */
+        private const val AURORA_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[49];
+uniform vec2 uOut;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], t = uP[2];
+    int n = int(uP[3] + 0.5);
+    float lows = uP[4], treble = uP[5], pulse = uP[6], intensity = uP[7];
+    float kick = uP[8], ripple = uP[9], hat = uP[10], flare = uP[11];
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float y = Y / max(1.0, dr - 1.0);
+    float sway = min((0.03 + 0.10 * treble + 0.12 * ripple) * dc, dc * 0.9);
+    float shift = sin(y * 3.1 + t * 0.9) * sway + sin(y * 7.7 - t * 0.55) * sway * 0.4;
+    float c = mod(X + shift, dc);
+    float spacing = dc / float(n);
+    float wsum = 1e-3, gsum = 0.0, bsum = 0.0, hsum = 0.0;
+    for (int i = 0; i < 14; i++) {
+        if (i >= n) break;
+        float level = uP[16 + i];
+        float fi = float(i);
+        float centre = (fi + 0.5) * spacing + sin(t * (0.21 + 0.06 * fi) + fi * 2.1) * spacing * 0.35;
+        float edge = clamp(1.0 - abs(c - centre) / (spacing * 0.9), 0.0, 1.0);
+        float w = edge * edge + 0.02;
+        wsum += w;
+        gsum += w * (0.18 + 0.82 * level) * (1.0 + 0.15 * pulse);
+        bsum += w * (0.34 + 0.52 * level);
+        hsum += w * (0.26 + 0.40 * level);
+    }
+    float bright = gsum / wsum;
+    float invH = 1.0 / max(hsum / wsum, 1e-3);
+    bright *= 0.66 + 0.34 * sin(c * (0.8 * (160.0 / dc)) + t * 0.5);
+    bright *= (0.6 + 0.55 * intensity) * (1.0 + 0.25 * flare);
+    float u = (bsum / wsum) * invH - y * invH;
+    float rim = clamp(1.0 - u * 5.0, 0.0, 1.0) * 0.9 + 0.16 + 0.34 * (1.0 - u);
+    rim *= 0.55 + 0.75 * lows + 0.4 * kick;
+    float heat = (u >= 0.0 && u <= 1.0) ? bright * rim : 0.0;
+    uvec2 q = uvec2(p);
+    float grain = float(pcg(q.x + pcg(q.y + 31u)) & 0xFFFFFFu) / 16777216.0;
+    bool lit = grain < heat * 1.9;
+    if (hat > 0.1 && u >= 0.0 && u <= 0.12 && grain > 1.0 - 0.06 * hat) lit = true;
+    int s = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? uP[32 + s] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** Floats in a Retro frame (spektr_audio.modes.scenes.RETRO_GPU_FLOATS); its id. */
+        const val RETRO_FLOATS = 161
+        const val RETRO_ID = 26
+
+        /** Retro at the screen's own detail: the striped sun, the horizon, the floor's 19
+         *  perspective lines and its 10 rows scrolling smoothly (the terminal snaps them to dots), the
+         *  spectrum's skyline (uTown, a level a column, read between columns), the twinkling stars.
+         *  tests/test_retro_gpu.py runs a numpy copy of this shader. */
+        private const val RETRO_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[41];
+uniform vec2 uOut;
+uniform sampler2D uTown;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+float level(float c, float dc) {
+    float x = clamp(c, 0.0, dc - 1.0);
+    int i = int(floor(x));
+    float a = texelFetch(uTown, ivec2(i, 0), 0).r;
+    float b = texelFetch(uTown, ivec2(min(i + 1, int(dc) - 1), 0), 0).r;
+    return mix(a, b, x - float(i));
+}
+void main() {
+    float dc = P(0), dr = P(1), h = P(2), stripe = P(3), scroll = P(4), intensity = P(5), surge = P(6);
+    int stars = int(P(7));
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float floorR = dr - h, cx = (dc - 1.0) * 0.5, sunR = h * 0.85;
+    float heat = 0.0;
+    bool lit = false;
+
+    // The sun: a disc above the horizon, its lower part cut by stripes that slide down.
+    float rd = h - Y;
+    if (Y < h && rd <= sunR && abs(X - cx) <= sqrt(max(sunR * sunR - rd * rd, 0.0))) {
+        float zone = sunR * 0.62, period = max(3.0, sunR * 0.17);
+        float sink = clamp(1.0 - rd / max(zone, 1e-6), 0.0, 1.0);
+        float slit = clamp(period * (0.22 + sink * 0.28), 0.8, 3.0);
+        float into = mod(rd + stripe * period, period);
+        if (!(rd < zone && into < slit)) {
+            lit = true;
+            heat = 0.34 + 0.38 * clamp(1.0 - rd / max(sunR, 1e-6), 0.0, 1.0);
+        }
+    }
+
+    // The floor: the horizon, 19 lines to the vanishing point, 10 rows coming at you.
+    float lineV = 0.08 + 0.14 * intensity + 0.1 * min(1.0, surge);
+    bool line = abs(Y - h) < 0.5;
+    if (Y > h) {
+        float t = (Y - h) / max(1.0, floorR - 1.0);
+        float run = 1.0 / max(1.0, floorR - 1.0);
+        for (int i = 0; i < 19; i++) {
+            float bx = float(i) * (dc - 1.0) / 18.0;
+            float slope = (bx - cx) * run;
+            if (abs(X - (cx + (bx - cx) * t)) / sqrt(1.0 + slope * slope) < 0.5) line = true;
+        }
+        for (int k = 0; k < 10; k++) {
+            float z = fract((float(k) + scroll) / 10.0);
+            float yk = h + 1.0 + z * z * max(1.0, floorR - 2.0);
+            if (yk < dr && abs(Y - yk) < 0.5) line = true;
+        }
+    }
+    if (line) { lit = true; heat = lineV; }
+
+    // The spectrum as the skyline over the horizon.
+    float maxWv = h * 0.85;
+    float w0 = clamp(h - max(level(X - 0.5, dc), 0.03) * maxWv, 0.0, dr - 1.0);
+    float w1 = clamp(h - max(level(X + 0.5, dc), 0.03) * maxWv, 0.0, dr - 1.0);
+    if (Y >= min(w0, w1) - 0.5 && Y <= max(w0, w1) + 0.5) { lit = true; heat = 1.0; }
+
+    // The stars, where nothing else is.
+    if (!lit) {
+        for (int k = 0; k < 32; k++) {
+            if (k >= stars) break;
+            vec4 s = uQ[4 + k];
+            if (length(vec2(X - s.x, Y - s.y)) <= 0.5) { lit = true; heat = s.z; }
+        }
+    }
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? P(144 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -1611,7 +1846,9 @@ void main() {
                 CHLADNI_ID to (CHLADNI_FS to CHLADNI_FLOATS), CHLADNI_FLOW_ID to (CHLADNI_FS to CHLADNI_FLOATS),
                 CHLADNI_EXTREME_ID to (CHLADNI_FS to CHLADNI_FLOATS), KAL_ID to (KAL_FS to KAL_FLOATS),
                 VAL_ID to (VAL_FS to VAL_FLOATS), LOCKET_ID to (LOCKET_FS to LOCKET_FLOATS),
-                LOCKET_BEAT_ID to (LOCKET_FS to LOCKET_FLOATS))
+                LOCKET_BEAT_ID to (LOCKET_FS to LOCKET_FLOATS), TUNNEL_ID to (TUNNEL_FS to TUNNEL_FLOATS),
+                TUNNEL_IN_ID to (TUNNEL_FS to TUNNEL_FLOATS), AURORA_ID to (AURORA_FS to AURORA_FLOATS),
+                RETRO_ID to (RETRO_FS to RETRO_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

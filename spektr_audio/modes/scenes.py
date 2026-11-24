@@ -40,6 +40,70 @@ _FULL = ord("█")
 _RETRO_STRIPE_HZ = 0.35
 
 
+def _retro_advance(ctx: Ctx, horizon: int):
+    """One frame of the music into the sunset: the kick's surge, the sun's stripes sliding, the
+    floor scrolling, the stars twinkling on the hats. Returns (state, the conductor's reading).
+    The terminal's drawing and the tablet's GPU (``retro_gpu``) both start from this."""
+    dc = ctx.dot_cols
+    sc = ctx.scratch("retro_scroll", lambda: {"v": 0.0, "surge": 0.0, "stripe": 0.0,
+                                              "stars": None, "twinkle": None})
+    m = conduct(ctx, sc)
+    dt = max(ctx.dt, 0.0)
+    sc["surge"] = _decay(sc["surge"], dt, 0.2) + 1.6 * m.kick
+    sc["stripe"] = (sc["stripe"] + dt * _RETRO_STRIPE_HZ) % 1.0
+    lines_per_beat = 0.0 if ctx.silent else 0.4 + 1.2 * m.intensity
+    sc["v"] = (sc["v"] + (lines_per_beat / m.beat_s + sc["surge"]) * dt) % 1.0
+    if sc["stars"] is None or sc["stars"][0].max(initial=0) >= horizon:
+        rng = np.random.default_rng(41)
+        n = max(8, dc // 6)
+        sc["stars"] = (rng.integers(0, max(1, horizon - 2), n), rng.integers(0, dc, n), rng)
+        sc["twinkle"] = np.zeros(n)
+    sy, sx, srng = sc["stars"]
+    sc["twinkle"] *= math.exp(-dt / 0.25)
+    if m.hat:
+        sc["twinkle"][srng.integers(0, sy.size, 3)] = 1.0
+    return sc, m
+
+
+#: Floats in a ``retro_gpu`` frame: the head, 32 stars of four, the colour table.
+RETRO_GPU_FLOATS = 16 + 4 * 32 + 17
+
+
+def retro_gpu(ctx: Ctx):
+    """Retro for a GPU (the Android app): the music advanced exactly as for the dots, then
+    ``RETRO_GPU_FLOATS`` float32; ``retro_gpu_bytes`` sends the spectrum one level a column. The
+    shader draws the striped sun, the floor's perspective lines and its scrolling rows (smoothly,
+    where the terminal snaps them to dots), the spectrum's skyline and the twinkling stars.
+
+    Head: design width and height, the horizon row, the stripes' slide, the floor's scroll, the
+    intensity, the surge, how many stars, 0s. A star: column, row, light, 0 (32 at most, the
+    brightest). Then the colour for each sixteenth of light."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 12:
+        return None
+    horizon = max(2, dr * 2 // 5)
+    sc, m = _retro_advance(ctx, horizon)
+    sy, sx, _ = sc["stars"]
+    tw = sc["twinkle"]
+    on = np.flatnonzero(tw > 0.15)
+    on = on[np.argsort(-tw[on])][:32]
+    out = np.zeros(RETRO_GPU_FLOATS, dtype=np.float64)
+    out[:8] = (dc, dr, horizon, sc["stripe"], sc["v"], float(m.intensity), sc["surge"], on.size)
+    for k, i in enumerate(on):
+        out[16 + 4 * k:19 + 4 * k] = (sx[i], sy[i], 0.5 + 0.4 * tw[i])
+    out[16 + 128:] = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    sc["gpu_levels"] = spread(ctx.display_bands(), dc)
+    return out.astype(np.float32)
+
+
+def retro_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``retro_gpu``: the spectrum spread over the columns, float32 a column."""
+    sc = ctx.state.get(("retro_scroll", ctx.w, ctx.h))
+    if sc is None or "gpu_levels" not in sc:
+        return b""
+    return np.asarray(sc["gpu_levels"], dtype="<f4").tobytes()
+
+
 @mode("Retro", group="scenes", blurb="sunset grid, with the spectrum as the horizon")
 def retro(ctx: Ctx):
     """The other mode that was still a nested Python loop — 18 ms per frame at 200x50, and the reason fullscreen Retro was dropping to 33 fps."""
@@ -56,12 +120,8 @@ def retro(ctx: Ctx):
 
     grid = np.zeros((dr, dc), dtype=np.int8)
 
-    sc = ctx.scratch("retro_scroll", lambda: {"v": 0.0, "surge": 0.0, "stripe": 0.0,
-                                              "stars": None, "twinkle": None})
-    m = conduct(ctx, sc)
+    sc, m = _retro_advance(ctx, horizon)
     dt = max(ctx.dt, 0.0)
-    sc["surge"] = _decay(sc["surge"], dt, 0.2) + 1.6 * m.kick
-    sc["stripe"] = (sc["stripe"] + dt * _RETRO_STRIPE_HZ) % 1.0
     sun_r = horizon * 0.85
     rd = (horizon - rows).astype(np.float64)
     above = (rows < horizon) & (rd <= sun_r)
@@ -89,8 +149,6 @@ def retro(ctx: Ctx):
         yy = np.repeat(below[:, None], 19, axis=1)
         grid[yy[ok], ix[ok]] = 1
 
-    lines_per_beat = 0.0 if ctx.silent else 0.4 + 1.2 * m.intensity
-    sc["v"] = (sc["v"] + (lines_per_beat / m.beat_s + sc["surge"]) * dt) % 1.0
     scroll = sc["v"]
     z = frac((np.arange(10) + scroll) / 10.0)
     ys = horizon + 1 + (z * z * max(1, floor_r - 2)).astype(np.int32)
@@ -107,15 +165,7 @@ def retro(ctx: Ctx):
     hi = np.maximum(wy, prev)[None, :]
     grid[(rows >= lo) & (rows <= hi)] = 2
 
-    if sc["stars"] is None or sc["stars"][0].max(initial=0) >= horizon:
-        rng = np.random.default_rng(41)
-        n = max(8, dc // 6)
-        sc["stars"] = (rng.integers(0, max(1, horizon - 2), n), rng.integers(0, dc, n), rng)
-        sc["twinkle"] = np.zeros(n)
     sy, sx, srng = sc["stars"]
-    sc["twinkle"] *= math.exp(-dt / 0.25)
-    if m.hat:
-        sc["twinkle"][srng.integers(0, sy.size, 3)] = 1.0
     shine = sc["twinkle"] > 0.15
     free = shine & (grid[sy, sx] == 0)
     grid[sy[free], sx[free]] = 4
@@ -133,6 +183,44 @@ def retro(ctx: Ctx):
     return codes, cidx
 
 
+def _aurora_advance(ctx: Ctx):
+    """One frame of the music into the ribbon: the kick, the snare's ripple, the hat's sparkle,
+    the downbeat's flare. Returns (those, the conductor's reading)."""
+    sk = ctx.scratch("aurora_beat", lambda: {"kick": 0.0, "ripple": 0.0, "hat": 0.0, "flare": 0.0})
+    m = conduct(ctx, sk)
+    dt = max(ctx.dt, 0.0)
+    sk["kick"] = max(_decay(sk["kick"], dt, 0.25), m.kick)
+    sk["ripple"] = max(_decay(sk["ripple"], dt, 0.45), m.snare)
+    sk["hat"] = max(_decay(sk["hat"], dt, 0.15), m.hat)
+    sk["flare"] = max(_decay(sk["flare"], dt, 0.4), 1.0 if (m.down or m.drop) else 0.0)
+    return sk, m
+
+
+#: Floats in an ``auroras_gpu`` frame: the head, 14 bands, the colour table.
+AURORA_GPU_FLOATS = 16 + 16 + 17
+
+
+def auroras_gpu(ctx: Ctx):
+    """Auroras for a GPU (the Android app): the music advanced exactly as for the dots, then
+    ``AURORA_GPU_FLOATS`` float32; the shader works the ribbon out per pixel, its columns' weights
+    from the bands, sheared by the sway, lit by a grain. ``None`` when small. Head: design width and
+    height, time, how many bands, lows, treble, pulse, intensity, kick, ripple, hat, flare, 0s.
+    Then the bands (16 slots), then the colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 16:
+        return None
+    n = int(np.clip(dc // 26, 6, 14))
+    lows = ctx.range(0.00, 0.20)
+    treble = ctx.range(0.60, 1.00)
+    sk, m = _aurora_advance(ctx)
+    head = [dc, dr, float(ctx.t), n, lows, treble, float(ctx.pulse), float(m.intensity), sk["kick"],
+            sk["ripple"], sk["hat"], sk["flare"], 0.0, 0.0, 0.0, 0.0]
+    bands = np.zeros(16)
+    bands[:n] = ctx.display_bands(n)
+    lut = np.asarray(ctx.ramp(np.arange(17, dtype=np.float32) / 16.0), dtype=np.float64)
+    return np.concatenate([np.asarray(head, dtype=np.float64), bands, lut]).astype(np.float32)
+
+
 @mode("Auroras", group="scenes", blurb="a light ribbon whose lower rim rides the spectrum")
 def auroras(ctx: Ctx):
     """A ribbon of light across the sky, its lower rim riding the spectrum."""
@@ -143,13 +231,7 @@ def auroras(ctx: Ctx):
     n = int(np.clip(dc // 26, 6, 14))
     lows = ctx.range(0.00, 0.20)
     treble = ctx.range(0.60, 1.00)
-    sk = ctx.scratch("aurora_beat", lambda: {"kick": 0.0, "ripple": 0.0, "hat": 0.0, "flare": 0.0})
-    m = conduct(ctx, sk)
-    dt = max(ctx.dt, 0.0)
-    sk["kick"] = max(_decay(sk["kick"], dt, 0.25), m.kick)
-    sk["ripple"] = max(_decay(sk["ripple"], dt, 0.45), m.snare)
-    sk["hat"] = max(_decay(sk["hat"], dt, 0.15), m.hat)
-    sk["flare"] = max(_decay(sk["flare"], dt, 0.4), 1.0 if (m.down or m.drop) else 0.0)
+    sk, m = _aurora_advance(ctx)
 
     cols = np.arange(dc, dtype=np.float32)
     lv = ctx.display_bands(n).astype(np.float32)
@@ -336,18 +418,10 @@ def _tunnel_geometry(dr: int, dc: int, dist, turn, max_r, ring_gap: float = 3.5)
     }
 
 
-def _tunnel(ctx, inward: bool):
-    """Ribs travel down the pipe at an audio-reactive speed."""
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 8 or dc < 8:
-        return empty(ctx.w, ctx.h)
-
-    dist, turn, max_r = _polar(ctx)
-
-    geo = ctx.scratch("tunnel_rings", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r, _TUNNEL_RING_GAP))
-
-    n = min(16, ctx.n_display)
-
+def _tunnel_advance(ctx, inward: bool):
+    """One frame of the music into the pipe: the surge a kick throws, the kick, the snare, the
+    downbeat's ring, how far the ribs have travelled. Returns (phase, the conductor's reading, the
+    ribs' shift). The terminal's drawing and the tablet's GPU (``tunnel_gpu``) both start here."""
     phase = ctx.scratch("tunnel{}_phase".format("_in" if inward else ""),
                         lambda: {"v": 0.0, "surge": 0.0, "kick": 0.0, "snare": 0.0, "ring": 0.0})
     m = conduct(ctx, phase)
@@ -359,8 +433,54 @@ def _tunnel(ctx, inward: bool):
     travel = _TUNNEL_IDLE_RIBS_PER_S if ctx.silent else (0.5 + 1.0 * m.intensity) / m.beat_s
     phase["v"] += (travel + phase["surge"]) * dt
     direction = -1 if inward else 1
+    return phase, m, np.float32(direction * (phase["v"] % 1.0))
 
-    shift = np.float32(direction * (phase["v"] % 1.0))
+
+#: Floats in a ``tunnel_gpu`` frame: the head, 16 bands, the colour table.
+TUNNEL_GPU_FLOATS = 16 + 16 + 17
+
+
+def _tunnel_gpu(ctx, inward: bool):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return None
+    n = min(16, ctx.n_display)
+    phase, m, shift = _tunnel_advance(ctx, inward)
+    lo = _faint_walk_point(ctx.palette, _TUNNEL_FADE_FLOOR, 3.0)
+    head = [dc, dr, float(shift), phase["kick"], phase["snare"], phase["ring"], float(m.intensity),
+            float(ctx.t * 0.024) % 1.0, n, lo] + [0.0] * 6
+    bands = np.zeros(16)
+    bands[:n] = ctx.display_bands(n)
+    lut = contrast_ramp(ctx.palette, np.arange(17) / 16.0, faint=_TUNNEL_FADE_FLOOR)
+    return np.concatenate([np.asarray(head, dtype=np.float64), bands, lut]).astype(np.float32)
+
+
+def tunnel_gpu(ctx):
+    """Tunnel for a GPU (the Android app): the music advanced exactly as for the dots, then
+    ``TUNNEL_GPU_FLOATS`` float32. The shader builds the pipe itself, at the screen's own detail.
+    Head: design width and height, the ribs' shift, kick, snare, the downbeat's ring, intensity,
+    the band table's spin, how many bands, the faint floor's walk point, 0s. Then the bands (16
+    slots), then the colour for each sixteenth of light."""
+    return _tunnel_gpu(ctx, inward=False)
+
+
+def tunnel_in_gpu(ctx):
+    """Tunnel In for a GPU: as ``tunnel_gpu``, the ribs coming at you."""
+    return _tunnel_gpu(ctx, inward=True)
+
+
+def _tunnel(ctx, inward: bool):
+    """Ribs travel down the pipe at an audio-reactive speed."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return empty(ctx.w, ctx.h)
+
+    dist, turn, max_r = _polar(ctx)
+
+    geo = ctx.scratch("tunnel_rings", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r, _TUNNEL_RING_GAP))
+
+    n = min(16, ctx.n_display)
+    phase, m, shift = _tunnel_advance(ctx, inward)
     f = geo["depth055"] - shift
     centre = np.rint(f)
     np.subtract(f, centre, out=f)
@@ -429,12 +549,12 @@ def tunnel(ctx: Ctx):
     return _tunnel(ctx, inward=False)
 
 
-@mode("Warp", group="scenes", blurb="starfield, accelerating with the music")
-def warp(ctx: Ctx):
+def _warp_advance(ctx: Ctx) -> dict:
+    """One frame of the music into the starfield: the surge and the streak, a snare's burst, every
+    star flown out, the ones past the edge reborn near the middle, a hat's sparkle picked. Returns
+    the shown stars' places (floats, in dots), distances out, angles, which sparkle and which
+    streak. The terminal's drawing and the tablet's GPU (``warp_gpu``) both start from this."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 8 or dc < 8:
-        return empty(ctx.w, ctx.h)
-
     count = int(np.clip(dc * 1.4, 60, 900))
 
     def spawn():
@@ -470,19 +590,65 @@ def warp(ctx: Ctx):
 
     r = st["rad"] * max_r
     cx, cy = dc / 2.0, dr / 2.0
-    x = np.clip(np.rint(cx + np.cos(st["ang"]) * r * 2.0).astype(np.int32), 0, dc - 1)
-    y = np.clip(np.rint(cy + np.sin(st["ang"]) * r).astype(np.int32), 0, dr - 1)
-
     shown = int(count * (0.35 + 0.65 * min(1.0, m.intensity + 0.2)))
-    x, y, rads = x[:shown], y[:shown], st["rad"][:shown]
+    rads = st["rad"][:shown]
+    lit = rng.integers(0, shown, max(1, shown // 25)) if m.hat else np.zeros(0, dtype=np.int64)
+    return {"x": (cx + np.cos(st["ang"]) * r * 2.0)[:shown], "y": (cy + np.sin(st["ang"]) * r)[:shown],
+            "rads": rads, "ang": st["ang"][:shown], "hat": m.hat, "hat_lit": lit,
+            "fast": rads > 0.55 - 0.3 * st["streak"], "streak": st["streak"]}
+
+
+def warp_gpu(ctx: Ctx):
+    """Warp for a GPU (the Android app), on the points path (``_points``): the music advanced
+    exactly as for the dots, then every shown star as a point where it really is (between dots)
+    and every fast one as a streak fading back toward the middle, longer on the downbeat's streak.
+    ``warp_gpu_bytes`` hands over the bytes. ``None`` when small."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return None
+    now = _warp_advance(ctx)
+    val = now["rads"].copy()
+    if now["hat"]:
+        np.add.at(val, now["hat_lit"], 0.5 * now["hat"])
+    val = np.clip(val, 0.0, 1.0)
+    pts = np.stack([now["x"], now["y"], val, np.zeros(val.size)], axis=1)
+    f = np.flatnonzero(now["fast"])
+    length = (2.0 + 6.0 * now["streak"]) * now["rads"][f]
+    ca, sa = np.cos(now["ang"][f]), np.sin(now["ang"][f])
+    lines = np.stack([now["x"][f], now["y"][f], val[f] * 0.9, now["x"][f] - ca * length * 2.0,
+                      now["y"][f] - sa * length, np.zeros(f.size)], axis=1)
+    lut = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    st = ctx.scratch("warp", lambda: None)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.05, 0, (), points=pts, lines=lines)
+    return vals
+
+
+def warp_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``warp_gpu``: this frame's stars and streaks."""
+    st = ctx.state.get(("warp", ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
+
+
+@mode("Warp", group="scenes", blurb="starfield, accelerating with the music")
+def warp(ctx: Ctx):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 8 or dc < 8:
+        return empty(ctx.w, ctx.h)
+
+    now = _warp_advance(ctx)
+    x = np.clip(np.rint(now["x"]).astype(np.int32), 0, dc - 1)
+    y = np.clip(np.rint(now["y"]).astype(np.int32), 0, dr - 1)
+    rads = now["rads"]
     field = np.zeros((dr, dc), dtype=np.float64)
     np.add.at(field, (y, x), rads)
-    if m.hat:
-        lit = rng.integers(0, shown, max(1, shown // 25))
-        field[y[lit], x[lit]] += 0.5 * m.hat
-    fast = rads > 0.55 - 0.3 * st["streak"]
+    if now["hat"]:
+        lit = now["hat_lit"]
+        field[y[lit], x[lit]] += 0.5 * now["hat"]
+    fast = now["fast"]
     if fast.any():
-        ang = st["ang"][:shown][fast]
+        ang = now["ang"][fast]
         x2 = np.clip(x[fast] + np.sign(np.cos(ang)).astype(np.int32), 0, dc - 1)
         np.add.at(field, (y[fast], x2), rads[fast] * 0.7)
 
