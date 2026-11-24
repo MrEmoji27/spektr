@@ -349,6 +349,7 @@ class GridRenderer(
         if (f.h == SKYLINE_ID) uploadSkyline(f, w, h)
         if (f.h == CHART_ID) uploadStars(f)
         if (f.h == KAL_ID) uploadGlass(f)
+        if (f.h == VAL_ID) uploadOutline(f)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -387,7 +388,7 @@ class GridRenderer(
         }
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         if (f.h == KAL_ID) GLES30.glUniform4fv(loc(prog, "uCut"), 144, kalCuts, 0)
-        if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID) {
+        if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID || f.h == VAL_ID) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -557,6 +558,21 @@ class GridRenderer(
             GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, 256, rows, 0,
                 GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, lights)
         }
+    }
+
+    /** Valentine's outline, when it comes: the big heart's radius at 1024 angles (R32F) into the
+     *  town texture. */
+    private fun uploadOutline(f: FrameBuf) {
+        val b = f.bytes ?: return
+        if (b.size < 1024 * 4) return
+        val buf = ByteBuffer.allocateDirect(1024 * 4).order(ByteOrder.nativeOrder())
+        val src = ByteBuffer.wrap(b, 0, 1024 * 4).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        while (src.hasRemaining()) buf.putFloat(src.get())
+        buf.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, 1024, 1, 0,
+            GLES30.GL_RED, GLES30.GL_FLOAT, buf)
     }
 
     private fun blur(src: Int, dst: Int, dx: Float, dy: Float) {
@@ -1458,6 +1474,49 @@ void main() {
     o = vec4(uP[16 + s] / 255.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a Valentine frame (spektr_audio.modes.field_hearts.VAL_GPU_FLOATS); its id. */
+        const val VAL_FLOATS = 129
+        const val VAL_ID = 19
+
+        /** Valentine at the screen's own detail: the big heart from its outline (uTown, its radius
+         *  at 1024 angles, read between them), brighter toward its middle; the small hearts as the
+         *  heart curve itself. tests/test_valentine_gpu.py runs a numpy copy of this shader. */
+        private const val VAL_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[33];
+uniform vec2 uOut;
+uniform sampler2D uTown;
+out vec4 o;
+float P(int i) { return uQ[i >> 2][i & 3]; }
+void main() {
+    float dc = P(0), dr = P(1), scale = P(2);
+    int n = int(P(3));
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float cx = (dc - 1.0) * 0.5, cy = (dr - 1.0) * 0.5;
+    float gx = (X - cx) / max(cx, 1.0), gy = (cy - Y) / max(cy, 1.0);
+    float w = gy + 0.05;
+    float a = (atan(w, gx) + 3.14159265) / 6.2831853 * 1024.0;
+    float a0 = floor(a);
+    float f = a - a0;
+    int i0 = int(mod(a0, 1024.0));
+    float rh = mix(texelFetch(uTown, ivec2(i0, 0), 0).r, texelFetch(uTown, ivec2((i0 + 1) % 1024, 0), 0).r, f);
+    float t = sqrt(gx * gx + w * w) / rh / scale;
+    float field = t <= 1.0 ? 0.45 + 0.55 * (1.0 - t) : 0.0;
+    for (int k = 0; k < 24; k++) {
+        if (k >= n) break;
+        vec4 h = uQ[4 + k];
+        float sx = (gx - h.x) / h.z, sy = (gy - h.y) / h.z * 1.15;
+        if (abs(sx) > 1.7 || abs(sy) > 2.0) continue;
+        float q = sx * sx + sy * sy - 1.0;
+        if (q * q * q - sx * sx * sy * sy * sy <= 0.0) field = max(field, 0.9);
+    }
+    int s = int(floor(clamp(field, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(field > 0.0 ? P(112 + s) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -1468,7 +1527,8 @@ void main() {
                 SHOOT_ID to (STAR_FS to STAR_FLOATS), NOVA_ID to (NOVA_FS to NOVA_FLOATS),
                 CHART_ID to (CHART_FS to CHART_FLOATS), PLASMA_ID to (PLASMA_FS to PLASMA_FLOATS),
                 CHLADNI_ID to (CHLADNI_FS to CHLADNI_FLOATS), CHLADNI_FLOW_ID to (CHLADNI_FS to CHLADNI_FLOATS),
-                CHLADNI_EXTREME_ID to (CHLADNI_FS to CHLADNI_FLOATS), KAL_ID to (KAL_FS to KAL_FLOATS))
+                CHLADNI_EXTREME_ID to (CHLADNI_FS to CHLADNI_FLOATS), KAL_ID to (KAL_FS to KAL_FLOATS),
+                VAL_ID to (VAL_FS to VAL_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

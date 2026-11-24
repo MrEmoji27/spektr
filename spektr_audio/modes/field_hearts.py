@@ -18,6 +18,70 @@ from . import Ctx, empty, mode
 _VAL_HEARTS = 24
 
 
+def _val_state(ctx: Ctx) -> dict:
+    return ctx.scratch("valentine", lambda: {
+        "beat": 0.0, "dub": -1.0, "acc": 0.0,
+        "hx": np.zeros(_VAL_HEARTS, dtype=np.float32),
+        "hy": np.full(_VAL_HEARTS, 9.0, dtype=np.float32),
+        "hs": np.zeros(_VAL_HEARTS, dtype=np.float32),
+        "hv": np.zeros(_VAL_HEARTS, dtype=np.float32),
+        "rng": np.random.default_rng(214),
+    })
+
+
+def _val_advance(ctx: Ctx, st: dict):
+    """One frame of the music into the hearts: the beat's lub and dub, the big heart's scale, small
+    hearts born, risen and shrunk. Returns the scale and each small heart still big enough as
+    (x, y, size) in the picture's -1..1. The terminal's drawing and the tablet's GPU
+    (``valentine_gpu``) both start from this."""
+    rng = st["rng"]
+    onsets = ctx.onsets
+
+    bass = ctx.range(0.0, 0.22)
+
+    if onsets:
+        st["beat"] = min(1.6, st["beat"] + 0.85 + 0.5 * ctx.onset_strength)
+        st["dub"] = ctx.t + 0.17
+    if st["dub"] > 0.0 and ctx.t >= st["dub"]:
+        st["beat"] = min(1.6, st["beat"] + 0.42)
+        st["dub"] = -1.0
+    st["beat"] *= math.exp(-max(ctx.dt, 0.0) / 0.11)
+    beat = st["beat"]
+
+    scale = 0.44 + 0.07 * bass + 0.15 * beat
+
+    st["acc"] += (0.25 + ctx.energy * 1.1) * max(ctx.dt, 0.0)
+    want = onsets
+    if st["acc"] >= 1.0:
+        st["acc"] -= 1.0
+        want += 1
+    if not want and not (st["hy"] <= 1.6).any():
+        want = 1
+    if want:
+        free = np.flatnonzero(st["hy"] > 1.6)[:want]
+        for i in free:
+            st["hx"][i] = np.float32(rng.uniform(-0.95, 0.95))
+            st["hy"][i] = np.float32(-0.25)
+            st["hs"][i] = np.float32(rng.uniform(0.10, 0.19))
+            st["hv"][i] = np.float32(rng.uniform(0.30, 0.62))
+
+    alive = st["hy"] <= 1.6
+    if alive.any():
+        dt = np.float32(max(ctx.dt, 0.0))
+        st["hy"][alive] += st["hv"][alive] * dt
+        st["hx"][alive] += np.sin(st["hy"][alive] * np.float32(5.0)) * dt * np.float32(0.09)
+        st["hs"][alive] *= np.float32(math.exp(-max(ctx.dt, 0.0) / 1.9))
+
+    hearts = []
+    for i in np.flatnonzero(alive):
+        s = float(st["hs"][i])
+        if s < 0.035:
+            st["hy"][i] = 9.0
+            continue
+        hearts.append((float(st["hx"][i]), float(st["hy"][i]), s))
+    return scale, hearts
+
+
 def _valentine(ctx: Ctx, octant: bool):
     """A heart that actually beats, rather than a heart that pulses."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
@@ -47,33 +111,11 @@ def _valentine(ctx: Ctx, octant: bool):
         ai = ((np.arctan2(w, gx) + math.pi) / (2.0 * math.pi) * na).astype(np.int32) % na
         # Each dot's distance in heart radii: fixed for the size, so gathered once, not a frame.
         rr = (rad / r_h[ai]).astype(np.float32)
-        return gx, gy, rr, rr.min(axis=1), rr.min(axis=0)
+        return gx, gy, rr, rr.min(axis=1), rr.min(axis=0), r_h
 
-    gx, gy, rr, row_min, col_min = ctx.scratch("valentine_geo", geo)
-
-    st = ctx.scratch("valentine", lambda: {
-        "beat": 0.0, "dub": -1.0, "acc": 0.0,
-        "hx": np.zeros(_VAL_HEARTS, dtype=np.float32),
-        "hy": np.full(_VAL_HEARTS, 9.0, dtype=np.float32),
-        "hs": np.zeros(_VAL_HEARTS, dtype=np.float32),
-        "hv": np.zeros(_VAL_HEARTS, dtype=np.float32),
-        "rng": np.random.default_rng(214),
-    })
-    rng = st["rng"]
-    onsets = ctx.onsets
-
-    bass = ctx.range(0.0, 0.22)
-
-    if onsets:
-        st["beat"] = min(1.6, st["beat"] + 0.85 + 0.5 * ctx.onset_strength)
-        st["dub"] = ctx.t + 0.17
-    if st["dub"] > 0.0 and ctx.t >= st["dub"]:
-        st["beat"] = min(1.6, st["beat"] + 0.42)
-        st["dub"] = -1.0
-    st["beat"] *= math.exp(-max(ctx.dt, 0.0) / 0.11)
-    beat = st["beat"]
-
-    scale = 0.44 + 0.07 * bass + 0.15 * beat
+    gx, gy, rr, row_min, col_min, _r_h = ctx.scratch("valentine_geo", geo)
+    st = _val_state(ctx)
+    scale, hearts = _val_advance(ctx, st)
 
     inv = np.float32(1.0) / np.float32(scale)
     # The big heart, inside its own bounding box: no dot outside it can be within the heart.
@@ -87,34 +129,7 @@ def _valentine(ctx: Ctx, octant: bool):
         field[box] = np.where(t <= np.float32(1.0), np.float32(0.45) + np.float32(0.55) * depth,
                               np.float32(0.0))
 
-    st["acc"] += (0.25 + ctx.energy * 1.1) * max(ctx.dt, 0.0)
-    want = onsets
-    if st["acc"] >= 1.0:
-        st["acc"] -= 1.0
-        want += 1
-    if not want and not (st["hy"] <= 1.6).any():
-        want = 1
-    if want:
-        free = np.flatnonzero(st["hy"] > 1.6)[:want]
-        for i in free:
-            st["hx"][i] = np.float32(rng.uniform(-0.95, 0.95))
-            st["hy"][i] = np.float32(-0.25)
-            st["hs"][i] = np.float32(rng.uniform(0.10, 0.19))
-            st["hv"][i] = np.float32(rng.uniform(0.30, 0.62))
-
-    alive = st["hy"] <= 1.6
-    if alive.any():
-        dt = np.float32(max(ctx.dt, 0.0))
-        st["hy"][alive] += st["hv"][alive] * dt
-        st["hx"][alive] += np.sin(st["hy"][alive] * np.float32(5.0)) * dt * np.float32(0.09)
-        st["hs"][alive] *= np.float32(math.exp(-max(ctx.dt, 0.0) / 1.9))
-
-    for i in np.flatnonzero(alive):
-        s = float(st["hs"][i])
-        if s < 0.035:
-            st["hy"][i] = 9.0
-            continue
-        px, py = float(st["hx"][i]), float(st["hy"][i])
+    for px, py, s in hearts:
         r = s * 1.6
         c0 = int(max(0, (px - r + 1.0) * 0.5 * (dc - 1)))
         c1 = int(min(dc, (px + r + 1.0) * 0.5 * (dc - 1) + 2))
@@ -133,6 +148,47 @@ def _valentine(ctx: Ctx, octant: bool):
     codes = pack_octant_bits(lit) if octant else pack_braille(lit)
     idx = ctx.ramp(np.clip(cell_max(field), 0.0, 1.0))
     return codes, idx
+
+
+#: Floats in a ``valentine_gpu`` frame: the head, _VAL_HEARTS small hearts of four, the colours.
+VAL_GPU_FLOATS = 16 + 4 * _VAL_HEARTS + 17
+
+
+def valentine_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Valentine for a GPU (the Android app): the music advanced exactly as for the dots, then
+    ``VAL_GPU_FLOATS`` float32. ``valentine_gpu_bytes`` sends the big heart's outline once (its
+    radius at 1024 angles, float32), which the shader reads between angles. ``None`` when small.
+
+    Head: design width and height, the big heart's scale, how many small hearts, 0s. A small heart:
+    x, y (the picture's -1..1, up is +), size, 0. Then the colour for each sixteenth of light."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 12 or dc < 12:
+        return None
+    st = _val_state(ctx)
+    scale, hearts = _val_advance(ctx, st)
+    out = np.zeros(VAL_GPU_FLOATS, dtype=np.float64)
+    hearts = hearts[:_VAL_HEARTS]
+    out[:4] = (dc, dr, scale, len(hearts))
+    for k, (px, py, size) in enumerate(hearts):
+        out[16 + 4 * k:19 + 4 * k] = (px, py, size)
+    out[16 + 4 * _VAL_HEARTS:] = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
+def valentine_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``valentine_gpu``, with ``town``: the big heart's radius at 1024 angles from -pi."""
+    if not town:
+        return b""
+    na = 1024
+    th = np.linspace(-math.pi, math.pi, na, endpoint=False)
+    rs = np.linspace(0.02, 1.60, 640)[:, None]
+    u = rs * np.cos(th)[None, :]
+    v = rs * np.sin(th)[None, :] * np.float32(1.15)
+    q = u * u + v * v - np.float32(1.0)
+    ins = (q * q * q - u * u * v * v * v) <= 0.0
+    idx = ins.shape[0] - 1 - np.argmax(ins[::-1], axis=0)
+    r_h = np.where(ins.any(axis=0), rs[:, 0][idx], 0.02)
+    return r_h.astype("<f4").tobytes()
 
 
 @mode("Valentine", group="fields",

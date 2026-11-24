@@ -67,7 +67,8 @@ off, each between dots where it really is, over drifts that lie smooth. Rain too
 splashes, and the glows behind the glass as soft gradients. And Ember: a smooth coal bed, its
 haze, sparks with a halo. All nine lo-fi scenes are now the GPU's. Then the fields: Plasma, the
 three Chladni plates (smooth glowing nodal lines where the cells rounded them) and Kaleidoscope,
-whose glass the GPU cuts itself, so its edges are straight at any detail. The other lo-fi scenes follow the same way.
+whose glass the GPU cuts itself, so its edges are straight at any detail. Valentine's hearts are
+smooth curves. The other lo-fi scenes follow the same way.
 
 **Android: GPU scenes fit the screen they are on.** The dot size starts from the screen's pixel
 count and then follows what the scene costs the GPU, timed every frame: finer on a fast GPU, coarser

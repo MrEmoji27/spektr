@@ -195,3 +195,12 @@ the largest id: ids have gaps (10 to 13 are not shaders).
 
 Tablet, 60 fps each: Plasma 1.06 px / 3.7 ms, Chladni 1.0 / 3.6, Flow 1.06 / 3.4, Extreme
 1.06 / 4.8, Kaleidoscope 1.34 / 6.2 (7.5 at 1.68 with the cuts in a texture).
+
+19 Valentine (`VAL_FS`): the big heart from its outline (`uploadOutline`: its radius at 1024
+angles, R32F, read between angles, so the curve is smooth), the small hearts as the heart curve
+itself, 24 at most as whole vec4s. Its colour stays in rounded steps: in the big heart they read as
+nested hearts. Tablet: 60 fps at 1.12 px / 4.6 ms.
+
+Left on the cell path on purpose: Dither, Dither Storm, Dither Storm Extreme. Their look is the
+one-bit ordered dither at dot scale; at screen detail it turns to grey noise, and the grid already
+draws their dots round. The GPU would only save about 1.5 ms of CPU.

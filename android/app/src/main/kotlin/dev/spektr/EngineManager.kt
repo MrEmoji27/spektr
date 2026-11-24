@@ -111,7 +111,7 @@ object EngineManager {
     private val GPU_FIELD_MODES = setOf("Lanterns", "Breakers", "Lighthouse", "Skyline", "Static Shooting Star", "Vinyl",
         "Shooting Star", "Supernova", "Constellations", "Star Trails",
         "Snow", "Rain", "Ember", "Plasma", "Chladni", "Chladni Flow", "Chladni Extreme",
-        "Kaleidoscope")
+        "Kaleidoscope", "Valentine")
     private const val GPU_FIELD_SCALE = 2
 
     /** Scenes the GPU draws one texel a dot (Skyline: its town is built at that size): their

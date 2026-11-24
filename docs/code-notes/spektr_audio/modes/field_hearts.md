@@ -612,3 +612,9 @@ on a gentle ease: it leaves the heart briskly and slows as it goes.
 a kept buffer. Tried and dropped: the same for the rings (`lut[sidx]`); rings cover too much
 area and a full gather wins. Valentine keeps `rad / r_h[ai]` per size (`rr`) and draws the big
 heart inside its bounding box. Locket 6.4 -> 2.4 ms, Valentine 5.2 -> 2.0, bit-identical.
+
+## Valentine on the GPU (2026-11-24)
+
+`_val_state`, `_val_advance` (lub and dub, the big heart's scale, small hearts born, risen, shrunk;
+returns the scale and the hearts still big enough) and the drawing. The picture did not move.
+`valentine_gpu` (129 floats) and `valentine_gpu_bytes` (the outline once). `tests/test_valentine_gpu.py`.
