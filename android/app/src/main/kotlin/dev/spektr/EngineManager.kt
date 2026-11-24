@@ -1221,7 +1221,20 @@ object EngineManager {
     val onStage: Boolean get() = lyricText == "real" && mode in STAGE_MODES
 
     /** Whether the font chip shows: a lyric mode with fonts to pick, real-text or grid. */
-    val hasFontChoice: Boolean get() = onStage || mode in FONT_MODES
+    /** Which fonts the mode on screen takes, by who draws its words: the app as real text
+     *  ([LyricStage], system faces and the script fonts), the Python engine in grid cells (FIGlet
+     *  fonts), or both (Bootleg: grid letters for Latin lines, real type for other scripts). Null:
+     *  the mode has no words to set. The font sheet reads this and nothing else. */
+    enum class FontKind { REAL, GRID, BOTH }
+
+    val fontKind: FontKind? get() = when {
+        onStage -> FontKind.REAL
+        mode == "Bootleg" -> FontKind.BOTH
+        mode in FONT_MODES -> FontKind.GRID
+        else -> null
+    }
+
+    val hasFontChoice: Boolean get() = fontKind != null
 
     /** The font for the mode on screen; "" is the mode's own. */
     fun useFont(key: String) {

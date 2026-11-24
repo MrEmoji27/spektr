@@ -177,3 +177,10 @@ while this one may still be rising out.
 
 The old line rises out and fades.
 
+
+## Lyric size in Lyric Line (2026-11-24)
+
+The user found lyric size did nothing in Lyric Line: `bigLayout` fits the line to the screen and
+never read `lyricScale`. Now the scale raises the ceiling: cap 0.32 of the height times the
+scale, rows 3 + round(scale - 1), room 0.7 to 0.92 of the height. Normal is as before. Dots and
+the reading under the line grow with it.

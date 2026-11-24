@@ -112,7 +112,7 @@ app's own version (a DEBUG badge on dev builds), when it was installed and the d
 what's new, the font licences and a "copy info" button. In it: **full screen**
 (hides the status and gesture bars, on by default); **shuffle** (off, or modes, themes or both,
 then every 8 to 60 seconds; the interval shows only while it is on); **stop** (glide, morph,
-fade); **deck** (flat or boxed); **lyric size** (normal, large, larger, huge: 1x to 2x, Lyrics mode); **lyric sweep** (smooth, word, line); **word pop** (jump, glow, off); **song titles**; **true black**
+fade); **deck** (flat or boxed); **lyric size** (normal, large, larger, huge: 1x to 2x, Lyrics and Lyric Line); **lyric sweep** (smooth, word, line); **word pop** (jump, glow, off); **song titles**; **true black**
 (background `#000000`, the ramp's floor fades into it, an OLED pixel switches off; the theme
 picker's swatches show it too); **smooth**;
 **frame rate**; **glow**; **detail**

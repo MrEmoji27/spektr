@@ -254,7 +254,7 @@ class LyricStage(context: Context) : View(context) {
             drawMessage(canvas, sheet, cellH)
         } else if (sheet.kind == "line") {
             val shown = if (resting) sheet.showing(saverLine(sheet, now)) else sheet
-            moving = drawLine(canvas, shown, cellH, now)
+            moving = drawLine(canvas, shown, cellH * EngineManager.lyricScale, now)
         } else {
             if (resting) drift += dt * SAVER_LINES_PER_S
             moving = drawList(canvas, sheet, cellH, cellW, dt, if (resting) drift else -1f)
@@ -709,16 +709,20 @@ class LyricStage(context: Context) : View(context) {
         else -> cellH * 1.4f
     }
 
-    /** The big line: as large as fits in up to three rows and 70% of the height. */
-    private fun bigLayout(text: String, align: Char): StaticLayout {
+    /** The big line: as large as fits in up to three rows and 70% of the height. Lyric size
+     *  (1x-2x) raises that ceiling: a cap of 0.32 to 0.64 of the height, one more row and up to
+     *  92% of the height at 2x, so short lines and long lines both grow. Normal is unchanged. */
+    private fun bigLayout(text: String, align: Char, scale: Float): StaticLayout {
         val w = (width * 0.92f).toInt()
+        val rows = 3 + Math.round(scale - 1f)
+        val room = height * min(0.92f, 0.7f + 0.22f * (scale - 1f))
         var lo = 8f
-        var hiSize = height * 0.32f
+        var hiSize = height * 0.32f * scale
         repeat(10) {
             val mid = (lo + hiSize) / 2f
             bigPaint.textSize = mid
             val l = layout(text, bigPaint, w, alignment(align))
-            val fits = l.lineCount <= 3 && l.height <= height * 0.7f && widest(l) <= w
+            val fits = l.lineCount <= rows && l.height <= room && widest(l) <= w
             if (fits) lo = mid else hiSize = mid
         }
         val own = TextPaint(bigPaint).apply { textSize = lo }
@@ -734,7 +738,8 @@ class LyricStage(context: Context) : View(context) {
     private fun drawLine(canvas: Canvas, sheet: StageSheet, cellH: Float, now: Long): Boolean {
         val lines = sheet.lines
         val text = lines.getOrNull(sheet.index) ?: ""
-        val key = "L|${sheet.id}|${sheet.index}|$width|$height|${sheet.align}"
+        val scale = EngineManager.lyricScale
+        val key = "L|${sheet.id}|${sheet.index}|$width|$height|${sheet.align}|$scale"
         val fresh = sheet.index != lineIndex || sheet.id != lineId
         if (key != cacheKey) {
             if (fresh && cacheKey.startsWith("L|") && layouts.isNotEmpty() && lineIndex != Int.MIN_VALUE) {
@@ -742,7 +747,7 @@ class LyricStage(context: Context) : View(context) {
                 leavingTop = (height - layouts[0].height) / 2f
             }
             cacheKey = key
-            layouts = if (text.isBlank()) emptyList() else listOf(bigLayout(text, sheet.align))
+            layouts = if (text.isBlank()) emptyList() else listOf(bigLayout(text, sheet.align, scale))
             if (fresh) {
                 lineBornNs = if (lineIndex == Int.MIN_VALUE) now - (RISE_S * 1e9).toLong() else now
                 lineIndex = sheet.index

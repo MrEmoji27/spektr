@@ -421,3 +421,8 @@ A Compose `Dialog`, 380 dp at most, in the theme's own colours. Three short para
 read, what is sent and to whom, where to turn it off. One button. Drawn from `SpektrScreen` after
 the intro, so it never sits on the start screen. The site list must match `lyrics.py`: if a
 source is added or dropped there, change the text here and in android/README.md.
+
+## The font sheet (2026-11-24)
+
+`FontGrid` asks `EngineManager.fontKind`, says the kind in a line at the top (`FontKindNote`) and
+shows `StageFontGrid` (real text) or `GridFontGrid` (grid letters, plus Bootleg's real type).

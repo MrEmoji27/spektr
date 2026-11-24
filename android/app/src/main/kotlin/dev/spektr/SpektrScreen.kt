@@ -907,10 +907,42 @@ private fun StageFontGrid(palette: Palette) {
 /** The grid font each grid lyric mode draws in by default: its "default" tile shows that one. */
 private val MODE_GRID_FONT = mapOf("Bootleg" to "alphabet", "TTY" to "standard")
 
-/** The fonts the mode on screen can draw its words in; "default" is the mode's own. */
+/** The one font sheet: it asks [EngineManager.fontKind] who draws the mode on screen, says so in a
+ *  line at the top, and offers that kind of font only. */
 @Composable
 private fun FontGrid(palette: Palette) {
-    if (EngineManager.onStage) return StageFontGrid(palette)
+    val kind = EngineManager.fontKind ?: return
+    Column(Modifier.fillMaxSize()) {
+        FontKindNote(kind, palette)
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (kind == EngineManager.FontKind.REAL) StageFontGrid(palette) else GridFontGrid(palette)
+        }
+    }
+}
+
+/** Which kind of font this mode takes, and why, in one line. */
+@Composable
+private fun FontKindNote(kind: EngineManager.FontKind, palette: Palette) {
+    val fg = Color(palette.fg)
+    val (head, body) = when (kind) {
+        EngineManager.FontKind.REAL -> "real text" to
+            "drawn by the app: any script, any size. Your font is used where it has the letters; the song's own script falls back to a font that does."
+        EngineManager.FontKind.GRID -> "grid letters" to
+            "drawn by the engine in the grid's cells, built from block letters. Latin only; other scripts go to Latin letters or real text."
+        EngineManager.FontKind.BOTH -> "grid letters + real type" to
+            "Latin lines in big grid letters, drawn by the engine; a line in another script in real type, drawn by the app."
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
+        Text(head.uppercase(), color = fg.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 1.2.sp)
+        Text("   $body", color = fg.copy(alpha = 0.55f), fontSize = 12.5.sp, lineHeight = 17.sp)
+    }
+}
+
+/** The grid fonts the mode on screen can draw its words in; "default" is the mode's own. Bootleg
+ *  adds its real-type fonts for other scripts under them. */
+@Composable
+private fun GridFontGrid(palette: Palette) {
     val context = LocalContext.current
     val mode = EngineManager.mode
     val current = EngineManager.modeFonts[mode].orEmpty()

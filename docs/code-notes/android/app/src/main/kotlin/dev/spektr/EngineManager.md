@@ -395,3 +395,9 @@ more than a frame behind: start the timetable again
 
 delay() sleeps whole milliseconds; sleep most of it, then spin the last bit.
 
+
+## `FontKind` (2026-11-24)
+
+One answer to "which fonts does the mode on screen take": REAL (on the stage: the app draws real
+text), BOTH (Bootleg: grid letters for Latin, real type for other scripts), GRID (FONT_MODES drawn
+by the engine), null (no words). `hasFontChoice` and the font sheet read only this.
