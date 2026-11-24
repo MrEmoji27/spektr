@@ -82,6 +82,12 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: JP Panel, JP Chords and JP Tracker drawn by the GPU.** Their glyphs become shapes at
+the screen's own detail: pads and lamps merge into solid rounded blocks with a bright core, the
+box lines are thin rules with round corners, notes are long rounded bars; the words (TEMPO, the
+key, step numbers, lane names, chords) are drawn over them in the app's own font. All seven JP
+machines are on the GPU now.
+
 **Android: JP Sequencer drawn by the GPU.** Sixty-four rounded pads lit like a controller's:
 full with a bright core, half from the foot, a glowing foot bar, a dim dot; the playhead's lamps
 above. The pads' states are the glyphs' own, checked frame by frame. Python 1.9 to 0.9 ms.

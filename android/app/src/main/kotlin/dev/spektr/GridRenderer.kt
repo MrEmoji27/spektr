@@ -63,6 +63,10 @@ class GridRenderer(
     private var dotH = 0
 
     private var cellsTex = 0
+    private var textTex = 0
+    private var textProg = 0
+    private var textW = 0
+    private var textH = 0
     private var cellsW = 0
     private var cellsH = 0
     private var cellsBuf: ByteBuffer = ByteBuffer.allocateDirect(4)
@@ -147,6 +151,7 @@ class GridRenderer(
             copyProg = program(COPY_FS)
             xcProg = program(XC_FS)
             dotsProg = program(DOTS_FS)
+            textProg = try { program(TEXT_FS) } catch (t: Throwable) { Log.e("spektr", "text pass failed to compile", t); 0 }
             // Each scene on its own: a shader the driver refuses costs that scene its GPU path, not
             // the whole renderer (2026-11-24: one "half", a reserved word, blanked every mode).
             val failed = mutableSetOf<Int>()
@@ -181,6 +186,7 @@ class GridRenderer(
             GLES30.glGenTextures(1, dotTex, 0)
             dotW = 0
             cellsTex = texture(GLES30.GL_NEAREST)
+            textTex = texture(GLES30.GL_NEAREST)
             fieldTex = texture(GLES30.GL_NEAREST)
             palTex = texture(GLES30.GL_NEAREST)
             atlasTex = texture(GLES30.GL_LINEAR)
@@ -261,6 +267,7 @@ class GridRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
         val dim = CaptureController.brightness()
         picture(i, field, viewW.toFloat(), viewH.toFloat(), br, bgG, bb, dim)
+        if (f.isGpuField && f.h in STYLED_IDS && textProg != 0 && uploadText(f, i)) drawText(dim)
 
         if (i.glow <= 0f) return
         ensureGlow()
@@ -371,6 +378,7 @@ class GridRenderer(
         if (f.h == VAL_ID || f.h == LOCKET_ID || f.h == LOCKET_BEAT_ID) uploadOutline(f)
         if (f.h == RETRO_ID) uploadRow(f, v[0].toInt())
         if (f.h == JP_BARS_ID || f.h == JP_DRIFT_ID) uploadLed(f, v[0].toInt(), v[2].toInt())
+        if (f.h in STYLED_IDS) uploadStyled(f, v[0].toInt(), v[1].toInt())
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -410,7 +418,7 @@ class GridRenderer(
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         if (f.h == KAL_ID) GLES30.glUniform4fv(loc(prog, "uCut"), 144, kalCuts, 0)
         if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID || f.h == VAL_ID || f.h == LOCKET_ID ||
-            f.h == LOCKET_BEAT_ID || f.h == RETRO_ID || f.h == JP_BARS_ID || f.h == JP_DRIFT_ID) {
+            f.h == LOCKET_BEAT_ID || f.h == RETRO_ID || f.h == JP_BARS_ID || f.h == JP_DRIFT_ID || f.h in STYLED_IDS) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -598,6 +606,75 @@ class GridRenderer(
     }
 
     /** A row of floats (Retro's spectrum, a level a column) into the town texture, R32F. */
+    /** A styled-cells mode's shapes and colours: two bytes a cell, [w] by [h], the top row first. */
+    private fun uploadStyled(f: FrameBuf, w: Int, h: Int) {
+        val b = f.bytes ?: return
+        if (w <= 0 || h <= 0 || b.size < w * h * 2) return
+        val buf = ByteBuffer.allocateDirect(w * h * 2).order(ByteOrder.nativeOrder())
+        buf.put(b, 0, w * h * 2)
+        buf.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RG8, w, h, 0,
+            GLES30.GL_RG, GLES30.GL_UNSIGNED_BYTE, buf)
+    }
+
+    /** A styled-cells mode's words into [textTex]: each text cell's atlas slot and colour. */
+    private fun uploadText(f: FrameBuf, i: Input): Boolean {
+        val v = f.fvals ?: return false
+        val b = f.bytes ?: return false
+        val w = v[0].toInt()
+        val h = v[1].toInt()
+        val n = w * h
+        if (w <= 0 || h <= 0 || b.size < n * 4) return false
+        ensureAtlas(i)
+        val need = n * 4
+        if (cellsBuf.capacity() < need) cellsBuf = ByteBuffer.allocateDirect(need).order(ByteOrder.nativeOrder())
+        cellsBuf.clear()
+        var any = false
+        for (k in 0 until n) {
+            val code = (b[n * 2 + k * 2].toInt() and 0xFF) or ((b[n * 2 + k * 2 + 1].toInt() and 0xFF) shl 8)
+            val slot = if (code > 32) slotFor(code) else 0
+            if (slot > 0) any = true
+            cellsBuf.put((slot and 0xFF).toByte())
+            cellsBuf.put(((slot shr 8) and 0xFF).toByte())
+            cellsBuf.put(b[k * 2 + 1])
+            cellsBuf.put(0xFF.toByte())
+        }
+        cellsBuf.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textTex)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0,
+            GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, cellsBuf)
+        textW = w
+        textH = h
+        return any
+    }
+
+    /** The words over the picture, blended, at the viewport already set. */
+    private fun drawText(dim: Float) {
+        GLES30.glEnable(GLES30.GL_BLEND)
+        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+        GLES30.glUseProgram(textProg)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, textTex)
+        GLES30.glUniform1i(loc(textProg, "uCells"), 0)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, palTex)
+        GLES30.glUniform1i(loc(textProg, "uPal"), 1)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, atlasTex)
+        GLES30.glUniform1i(loc(textProg, "uAtlas"), 2)
+        GLES30.glUniform2f(loc(textProg, "uGrid"), textW.toFloat(), textH.toFloat())
+        GLES30.glUniform2f(loc(textProg, "uSlot"), slotW.toFloat(), slotH.toFloat())
+        GLES30.glUniform2f(loc(textProg, "uAtlasSize"), atlasW.toFloat(), atlasH.toFloat())
+        GLES30.glUniform1f(loc(textProg, "uSlotCols"), slotCols.toFloat())
+        GLES30.glUniform1f(loc(textProg, "uDim"), dim)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+    }
+
     /** The JP LED panel's bulbs: a byte each, [w] columns by [nb] bulbs, bulb 0 at the bottom. */
     private fun uploadLed(f: FrameBuf, w: Int, nb: Int) {
         val b = f.bytes ?: return
@@ -2244,6 +2321,119 @@ void main() {
     o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in a styled-cells frame (spektr_audio.modes.jp_music.STYLED_GPU_FLOATS); the ids. */
+        const val STYLED_FLOATS = 8
+        const val JP_PANEL_ID = 36
+        const val JP_CHORDS_ID = 37
+        const val JP_TRACKER_ID = 38
+        val STYLED_IDS = setOf(JP_PANEL_ID, JP_CHORDS_ID, JP_TRACKER_ID)
+
+        /** A glyph mode's cells drawn as shapes at the screen's own detail (jp_music.CELL_*): lamps
+         *  merging with their like neighbours into solid pads, a brighter core, bars along a foot
+         *  or a head, dots, box lines with round corners, full blocks, shade. Words are left to the
+         *  text pass (TEXT_FS), in the app's own font. Shape and colour a cell in uTown (RG8). */
+        private const val STYLED_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[8];
+uniform sampler2D uTown;
+uniform vec2 uOut;
+out vec4 o;
+int W, H;
+vec2 at(int c, int r) {
+    if (c < 0 || r < 0 || c >= W || r >= H) return vec2(-1.0);
+    return floor(texelFetch(uTown, ivec2(c, r), 0).rg * 255.0 + 0.5);
+}
+bool cut(float ex, float ey, float rad) {
+    return ex < rad && ey < rad && length(vec2(rad - ex, rad - ey)) > rad;
+}
+void main() {
+    W = int(uP[0] + 0.5);
+    H = int(uP[1] + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * uP[0], Y = (p.y + 0.5) / uOut.y * uP[1];
+    int c = int(floor(X)), r = int(floor(Y));
+    float cw = (uOut.x / uP[0]) / (uOut.y / uP[1]);
+    float px = uP[1] / uOut.y;
+    vec2 q = vec2((X - float(c)) * cw, Y - float(r));
+    vec2 me = at(c, r);
+    float s = me.x, col = me.y;
+    float idx = -1.0;
+    float th = max(0.045, 0.8 * px);
+    if (s == 1.0 || s == 12.0) {
+        bool L = at(c - 1, r) == me, R = at(c + 1, r) == me, U = at(c, r - 1) == me, D = at(c, r + 1) == me;
+        bool lamp = s == 1.0;
+        float m = lamp ? 0.07 * cw : 0.02;
+        float x0 = L ? 0.0 : m, x1 = R ? cw : cw - m;
+        float y0 = U ? 0.0 : (lamp ? 0.18 : 0.03), y1 = D ? 1.0 : 0.97;
+        if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) {
+            float ex = min(L ? 9.0 : q.x - x0, R ? 9.0 : x1 - q.x);
+            float ey = min(U ? 9.0 : q.y - y0, D ? 9.0 : y1 - q.y);
+            if (!cut(ex, ey, lamp ? 0.16 : 0.06)) {
+                idx = col;
+                if (lamp && min(ex, ey) > 0.2) idx = min(63.0, col + 3.0);
+            }
+        }
+    } else if (s == 13.0) {
+        idx = max(1.0, floor(col * 0.5));
+    } else if (s >= 2.0 && s <= 4.0) {
+        bool L = at(c - 1, r).x == s, R = at(c + 1, r).x == s;
+        float y0 = s == 2.0 ? 0.70 : s == 3.0 ? 0.84 : 0.04;
+        float y1 = s == 4.0 ? 0.16 : 0.96;
+        float m = 0.06 * cw;
+        float x0 = L ? 0.0 : m, x1 = R ? cw : cw - m;
+        if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1) {
+            float ex = min(L ? 9.0 : q.x - x0, R ? 9.0 : x1 - q.x);
+            if (!cut(ex, min(q.y - y0, y1 - q.y), 0.05)) idx = col;
+        }
+    } else if (s == 5.0) {
+        if (length(q - vec2(cw * 0.5, 0.5)) < 0.085) idx = max(1.0, col);
+    } else if (s >= 6.0 && s <= 11.0) {
+        vec2 d = q - vec2(cw * 0.5, 0.5);
+        bool on = false;
+        if (s == 6.0) on = abs(d.y) < th;
+        else if (s == 7.0) on = abs(d.x) < th;
+        else {
+            float sx = (s == 8.0 || s == 10.0) ? 1.0 : -1.0;
+            float sy = (s == 8.0 || s == 9.0) ? 1.0 : -1.0;
+            vec2 l = d * vec2(sx, sy);
+            float rr = min(0.3, cw * 0.5);
+            on = (l.x >= rr && abs(l.y) < th) || (l.y >= rr && abs(l.x) < th) ||
+                (l.x < rr && l.y < rr && l.x > -th && l.y > -th && abs(length(l - vec2(rr)) - rr) < th);
+        }
+        if (on) idx = col;
+    }
+    o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
+}"""
+
+        /** The words over a styled-cells mode: each text cell's glyph from the atlas, in its colour,
+         *  blended over the picture. The grid is stretched over the view as the field is. */
+        private const val TEXT_FS = """#version 300 es
+precision highp float;
+uniform sampler2D uCells;
+uniform sampler2D uAtlas;
+uniform sampler2D uPal;
+uniform vec2 uGrid;
+uniform vec2 uSlot;
+uniform vec2 uAtlasSize;
+uniform float uSlotCols;
+uniform float uDim;
+in vec2 vUv;
+out vec4 o;
+void main() {
+    vec2 cf = vec2(vUv.x, 1.0 - vUv.y) * uGrid;
+    vec2 cell = floor(cf);
+    if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= uGrid.x || cell.y >= uGrid.y) discard;
+    vec4 c = texelFetch(uCells, ivec2(cell), 0) * 255.0 + 0.5;
+    float slot = floor(c.r) + floor(c.g) * 256.0;
+    if (slot < 0.5) discard;
+    vec2 sub = clamp(fract(cf) * uSlot, vec2(0.5), uSlot - 0.5);
+    vec2 at = vec2(mod(slot, uSlotCols), floor(slot / uSlotCols)) * uSlot;
+    float a = texture(uAtlas, (at + sub) / uAtlasSize).r;
+    if (a < 0.01) discard;
+    o = vec4(texelFetch(uPal, ivec2(int(c.b), 0), 0).rgb * uDim, a);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -2262,7 +2452,9 @@ void main() {
                 ARCS_ID to (ARCS_FS to POLAR_FLOATS), RIPTIDE_ID to (RIPTIDE_FS to RIPTIDE_FLOATS),
                 NEEDLE_ID to (NEEDLE_FS to NEEDLE_FLOATS),
                 JP_BARS_ID to (JP_LED_FS to JP_LED_FLOATS), JP_DRIFT_ID to (JP_LED_FS to JP_LED_FLOATS),
-                JP_PULSE_ID to (JP_PULSE_FS to JP_PULSE_FLOATS), JP_SEQ_ID to (JP_SEQ_FS to JP_SEQ_FLOATS))
+                JP_PULSE_ID to (JP_PULSE_FS to JP_PULSE_FLOATS), JP_SEQ_ID to (JP_SEQ_FS to JP_SEQ_FLOATS),
+                JP_PANEL_ID to (STYLED_FS to STYLED_FLOATS), JP_CHORDS_ID to (STYLED_FS to STYLED_FLOATS),
+                JP_TRACKER_ID to (STYLED_FS to STYLED_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

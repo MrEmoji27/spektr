@@ -38,7 +38,7 @@ The biggest spektr yet. In short:
 - **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
   closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
 - **Eco watches your machine** and eases the frame rate on battery or under load.
-- **Android** draws at 60 to 120, draws 36 modes on the GPU at the screen's own detail, runs the
+- **Android** draws at 60 to 120, draws 39 modes on the GPU at the screen's own detail, runs the
   lyric modes, and got a focused round of its own. Tested on an 11.2-inch 2560x1536 tablet, in
   landscape, where it looks its best.
 
@@ -620,10 +620,10 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   and lightness for each colour and the picture following as you drag. Saved themes sit in the
   picker marked (yours), in the same format as the desktop's.
 - **The theme picker shows true black**: with it on, each swatch is what the screen will show.
-- **36 modes drawn by the graphics chip at the screen's own detail**: the lo-fi scenes, the
+- **39 modes drawn by the graphics chip at the screen's own detail**: the lo-fi scenes, the
   cosmos skies, Plasma, the Chladni plates, Kaleidoscope, the hearts, the tunnels, Warp, Auroras,
-  Retro, Radial, Arcs, Riptide, Twin Storms, the Needle meter and four JP machines (Bars, Drift,
-  Pulse, Sequencer), every bulb and pad a real lamp. Python runs only the music; the picture is the
+  Retro, Radial, Arcs, Riptide, Twin Storms, the Needle meter and all seven JP machines, every bulb
+  and pad a real lamp, the words in the app's own font. Python runs only the music; the picture is the
   terminal's, with smooth curves and thin lines where the cells were coarse.
 - **Detail fits the device**: the app times each scene and picks how fine to draw it to keep the
   frame rate. Settings, picture, **scene detail** fixes it (sharp, balanced, light).

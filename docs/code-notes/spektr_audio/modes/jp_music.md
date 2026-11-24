@@ -427,6 +427,16 @@ glyphs from it (pictures unchanged); `jp_sequencer_gpu` sends it, 160 floats as 
 filled from the foot, a bar along the foot, a dim dot. `tests/test_jp_sequencer_gpu.py` lays the
 numbers back out as glyphs and asserts they are the terminal's, every frame, hits and silence.
 
-JP Chords, JP Panel and JP Tracker stay in cells: they print words (the chord, TEMPO, the key,
-the step numbers, the lane names), and the GPU field path has no font.
+## JP Panel, JP Chords, JP Tracker: styled cells (2026-11-25)
+
+They print words, so they are not rewritten for the GPU: `styled_cells` takes the frame the
+glyph function draws and sends each cell as its shape (`CELL_*`, from `_CELL_OF`), its colour,
+and its character when it is a word's. Bytes: shape and colour interleaved, then a uint16 a cell.
+`GridRenderer.STYLED_FS` (ids 36, 37, 38) draws the shapes at the screen's own detail: lamps and
+full blocks merge with their like neighbours (same shape and colour) into solid pads, rounded only
+where they end, lamps with a brighter core; ▂ ▁ ▔ bars merge along the row; box lines are thin
+rules with round corners. Then `TEXT_FS` blends the words over it from the app's own glyph atlas
+(`uploadText`, `drawText`), the grid stretched over the view as the field is. Python still does
+the whole layout, about 2 ms; the gain is the picture. `tests/test_jp_styled_gpu.py` turns the
+bytes back into the terminal's glyphs and colours, every frame.
 

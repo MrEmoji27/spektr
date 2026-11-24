@@ -789,3 +789,75 @@ def jp_tracker(ctx: Ctx):
 
     body_c[(body_c == SPACE) & bar_cols[None, :]] = ord("│")
     return codes, cidx
+
+
+# --- The styled cells: JP Panel, JP Chords and JP Tracker on a GPU --------------------------------
+
+#: What a cell is to the GPU's styled-cells shader: its glyph's shape, drawn at the screen's own
+#: detail. ``CELL_TEXT`` cells (letters, digits, signs) are drawn by the app's own font on top.
+CELL_SPACE, CELL_LAMP, CELL_LOW, CELL_FOOT, CELL_TOP, CELL_DOT = 0, 1, 2, 3, 4, 5
+CELL_LINE_H, CELL_LINE_V, CELL_TL, CELL_TR, CELL_BL, CELL_BR = 6, 7, 8, 9, 10, 11
+CELL_FULL, CELL_SHADE, CELL_TEXT = 12, 13, 255
+
+_CELL_OF = {
+    SPACE: CELL_SPACE, _LED: CELL_LAMP, _PEAK: CELL_LOW, _TRAIL: CELL_FOOT, ord("▔"): CELL_TOP,
+    _OFF: CELL_DOT, ord("─"): CELL_LINE_H, ord("│"): CELL_LINE_V, ord("┌"): CELL_TL,
+    ord("┐"): CELL_TR, ord("└"): CELL_BL, ord("┘"): CELL_BR, ord("█"): CELL_FULL, ord("░"): CELL_SHADE,
+}
+
+#: Floats in a styled-cells frame: the grid's width and height, 0s.
+STYLED_GPU_FLOATS = 8
+
+
+def styled_cells(ctx: Ctx, drawn, key: str):
+    """A glyph mode's frame for the GPU's styled-cells shader: the mode draws exactly as for the
+    terminal, and each cell goes as its shape (``CELL_*``), its colour, and its character when it is
+    text. Bytes, row by row from the top: shape and colour interleaved (two bytes a cell), then
+    each cell's character (uint16, 0 for none). The terminal's glyphs are all there, unchanged."""
+    codes = np.asarray(drawn[0], dtype=np.int32)
+    cidx = np.asarray(drawn[1], dtype=np.int32)
+    h, w = codes.shape
+    shape = np.full(codes.shape, CELL_TEXT, np.uint8)
+    for code, k in _CELL_OF.items():
+        shape[codes == code] = k
+    text = (shape == CELL_TEXT) & (codes > 32)
+    shape[(shape == CELL_TEXT) & ~text] = CELL_SPACE
+    pair = np.stack([shape, np.clip(cidx, 0, 255).astype(np.uint8)], axis=-1)
+    chars = np.where(text, codes, 0).astype("<u2")
+    ctx.scratch(key, dict)["gpu_bytes"] = pair.tobytes() + chars.tobytes()
+    out = np.zeros(STYLED_GPU_FLOATS, dtype=np.float32)
+    out[:2] = (w, h)
+    return out
+
+
+def _styled_bytes(ctx: Ctx, key: str) -> bytes:
+    st = ctx.state.get((key, ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
+
+
+def jp_panel_gpu(ctx: Ctx):
+    """JP Panel for a GPU (the Android app): drawn exactly as for the terminal, sent as styled
+    cells: the pads, lamps and boxes as shapes, the words in the app's font."""
+    return styled_cells(ctx, jp_panel(ctx), "jp_panel_gpu")
+
+
+def jp_panel_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    return _styled_bytes(ctx, "jp_panel_gpu")
+
+
+def jp_chords_gpu(ctx: Ctx):
+    """JP Chords for a GPU: drawn exactly as for the terminal, sent as styled cells."""
+    return styled_cells(ctx, jp_chords(ctx), "jp_chords_gpu")
+
+
+def jp_chords_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    return _styled_bytes(ctx, "jp_chords_gpu")
+
+
+def jp_tracker_gpu(ctx: Ctx):
+    """JP Tracker for a GPU: drawn exactly as for the terminal, sent as styled cells."""
+    return styled_cells(ctx, jp_tracker(ctx), "jp_tracker_gpu")
+
+
+def jp_tracker_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    return _styled_bytes(ctx, "jp_tracker_gpu")
