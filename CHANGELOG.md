@@ -83,8 +83,8 @@ on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" d
 (one pixel a dot), "balanced" and "light" fix it.
 
 **Android: the flat modes breathe on the home screen.** Before capture there is no sound, and
-Bars, Bricks, Columns, Ladder, Mirror, VFD, VU, Needle, Gonio, Gonio Beat, Warp, JP Bars and JP
-Drift lay dead still. On home they get a faint slow drift instead of silence (spektr_idle): the
+Bars, Bricks, Columns, Ladder, Mirror, VFD, VU, Needle, Gonio, Gonio Beat, Warp, Twin Storms, JP Bars
+and JP Drift lay dead still. On home they get a faint slow drift instead of silence (spektr_idle): the
 bands swell a little, a small stereo figure turns, no beats. The other modes keep their own
 quiet. (A first try played every mode a whole groove; too much, reverted.)
 

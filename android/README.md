@@ -27,7 +27,7 @@ coming from your PC.
 The home screen renders a live preview of the selected mode before capture
 consent, so choosing a mode does not require going through Android's permission
 dialog first. There is no sound yet, and on silence a few modes lie flat: the
-meters, the scopes, Warp's stars. Those thirteen (`IDLE_MODES`) breathe a little
+meters, the scopes, Warp's stars, Twin Storms. Those fourteen (`IDLE_MODES`) breathe a little
 instead, on a faint slow drift (`spektr_idle.py`: low bands swelling, a small
 turning stereo figure, no beats). The rest keep their own quiet, which already
 moves. Capture starts and the drift is gone. The mode picker offers 82 of the engine's 101 modes, and the theme

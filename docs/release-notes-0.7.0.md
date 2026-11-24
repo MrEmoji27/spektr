@@ -592,8 +592,8 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   At launch it strikes like a neon sign, one character at a time, in whichever script it speaks.
   During a song in another script it sweeps into that language as soon as the song is found.
 - **The quiet modes breathe on the home screen.** Before capture there is no sound, and the
-  meters, the scopes and Warp lay flat. They drift a little now: low bars swaying, a slow
-  figure turning, stars moving. Nothing to dance to, only a sign of life.
+  meters, the scopes, Warp and Twin Storms lay flat. They drift a little now: low bars
+  swaying, a slow figure turning, stars moving, the storms turning slowly. Nothing to dance to, only a sign of life.
 - **Stop glides into home.** The music fades as a song's ending would, the picture settles and
   dims, and the home screen comes in over it: no black between a session and home. Tap start to
   change your mind, tap stop again to end it at once. Morph and fade are still in settings.

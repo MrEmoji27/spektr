@@ -182,7 +182,7 @@ STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "TTY"})
 #: faint arc vanished under the home screen's dimming.
 IDLE_MODES = frozenset({
     "Bars", "Bricks", "Columns", "Ladder", "Mirror", "VFD", "VU", "Needle", "Gonio", "Gonio Beat",
-    "Warp", "JP Bars", "JP Drift",
+    "Warp", "Twin Storms", "JP Bars", "JP Drift",
 })
 
 SCENES = ("Metaball", "Wormhole", "Monolith", "Lattice")
