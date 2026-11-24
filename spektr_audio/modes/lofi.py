@@ -208,6 +208,18 @@ def rain(ctx: Ctx):
         return empty(ctx.w, ctx.h)
 
     st = ctx.scratch("rain", _rain_state)
+    field = _rain_heat(ctx, st, _rain_advance(ctx, st))
+    dots = field > 0.05
+    codes = pack_braille(dots)
+    cidx = ctx.ramp(cell_max(field))
+    return codes, cidx
+
+
+def _rain_advance(ctx: Ctx, st: dict) -> dict:
+    """One frame of the music into the rain: new drops, every drop moved, the ones that land
+    splashing, the window's glows following their bands. The picture is not touched: the terminal's
+    drawing (``_rain_heat``) and the tablet's GPU (``rain_gpu``) both start from what this returns."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
     rng = st["rng"]
 
     mid = ctx.range(0.15, 0.7)
@@ -244,10 +256,17 @@ def rain(ctx: Ctx):
     st["sage"][salive] += ctx.dt
     st["sage"][salive & (st["sage"] > 0.35)] = -1.0
 
-    field = np.zeros((dr, dc), dtype=np.float64)
-
     lv = ctx.display_bands(_RAIN_GLOWS)
     st["peak"] = np.maximum(st["peak"] - ctx.dt * 1.5, lv)
+    return {"bass": bass}
+
+
+def _rain_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
+    """The light of every dot: the glows behind the glass, each drop's streak, the splashes."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    bass = now["bass"]
+    field = np.zeros((dr, dc), dtype=np.float64)
+
     for i in range(_RAIN_GLOWS):
         cx, cy = st["glow_x"][i] * dc, st["glow_y"][i] * dr
         lvl = float(st["peak"][i])
@@ -289,10 +308,52 @@ def rain(ctx: Ctx):
             np.maximum.at(field, (np.full(px.size, row), px), bright)
 
     np.clip(field, 0.0, 1.0, out=field)
-    dots = field > 0.05
-    codes = pack_braille(dots)
-    cidx = ctx.ramp(cell_max(field))
-    return codes, cidx
+    return field
+
+
+
+
+def rain_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Rain for a GPU (the Android app), on the points path (``_points``): the music advanced exactly
+    as for the dot picture, then every drop's streak as a line fading to nothing behind it, every
+    splash as three points, the six glows as the background's numbers (centre, radius, light).
+    ``rain_gpu_bytes`` hands over the bytes. ``None`` when small."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 20:
+        return None
+    st = ctx.scratch("rain", _rain_state)
+    now = _rain_advance(ctx, st)
+    glows = []
+    for i in range(_RAIN_GLOWS):
+        lvl = float(st["peak"][i])
+        r = st["glow_r"][i] * min(dr, dc) * (0.75 + lvl * 0.9)
+        glows += [st["glow_x"][i] * dc, st["glow_y"][i] * dr, r, 0.14 + 0.55 * lvl]
+    live = np.flatnonzero(st["y"] >= 0.0)
+    y0, x0 = st["y"][live], st["x"][live]
+    length = st["len"][live] * (0.6 + ctx.energy * 1.4)
+    head = 0.55 + 0.45 * now["bass"]
+    lines = np.stack([x0, y0, np.full(live.size, head), x0 - length * 0.35, y0 - length, np.zeros(live.size)], axis=1)
+    pts = []
+    sl = np.flatnonzero(st["sage"] >= 0.0)
+    if sl.size:
+        age = st["sage"][sl]
+        bright = np.clip(1.0 - age / 0.35, 0.0, 1.0) * 0.75
+        spread = np.rint(age * dc * 0.06) + 1
+        for off in (-1, 0, 1):
+            pts.append(np.stack([np.clip(st["sx"][sl] + off * spread, 0, dc - 1), np.full(sl.size, dr - 1.0),
+                                 bright, np.full(sl.size, 3.0)], axis=1))
+    pts = np.concatenate(pts) if pts else None
+    lut = ctx.ramp(np.arange(17, dtype=np.float32) / 16.0)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.05, 2, glows, points=pts, lines=lines)
+    return vals
+
+
+def rain_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``rain_gpu``: this frame's streaks and splashes (every frame; nothing is kept)."""
+    st = ctx.state.get(("rain", ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
 
 
 _SNOW_CAP = 520

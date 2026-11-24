@@ -273,15 +273,25 @@ in float vLight;
 out vec4 o;
 void main() { o = vec4(vLight, 0.0, 0.0, 1.0); }"""
 
+        /** Brightness into palette indices. A soft glow over 17 colours shows rings, so each pixel
+         *  rounds up or down by a fine noise: the steps blend into a gradient. */
         const val OUT_FS = """#version 300 es
 precision highp float;
+precision highp int;
 uniform sampler2D uV;
 uniform float uLit;
 uniform float uLut[17];
 out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
 void main() {
-    float a = texelFetch(uV, ivec2(gl_FragCoord.xy), 0).r;
-    int q = int(floor(clamp(a, 0.0, 1.0) * 16.0 + 0.5));
+    uvec2 p = uvec2(gl_FragCoord.xy);
+    float a = texelFetch(uV, ivec2(p), 0).r;
+    float n = float(pcg(p.x + pcg(p.y + 77u)) & 0xFFFFu) / 65536.0;
+    int q = clamp(int(floor(clamp(a, 0.0, 1.0) * 16.0 + n)), 0, 16);
     o = vec4(a > uLit ? uLut[q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
@@ -307,7 +317,31 @@ void main() {
     o = vec4(v, 0.0, 0.0, 1.0);
 }"""
 
+        /** Rain's glows behind the glass: six soft blobs (column, row, radius, light), each a
+         *  Gaussian out to twice its radius, the brighter kept. */
+        const val RAIN_BG_FS = """#version 300 es
+precision highp float;
+uniform sampler2D uBg;
+uniform int uBgN;
+uniform vec4 uSize;
+uniform float uB[32];
+out vec4 o;
+void main() {
+    vec2 p = gl_FragCoord.xy;
+    float X = p.x / uSize.z * uSize.x - 0.5;
+    float Y = p.y / uSize.w * uSize.y - 0.5;
+    float v = 0.0;
+    for (int k = 0; k < 6; k++) {
+        float cx = uB[4 * k], cy = uB[4 * k + 1], r = uB[4 * k + 2], a = uB[4 * k + 3];
+        if (abs(X - cx) <= 2.0 * r && abs(Y - cy) <= 2.0 * r) {
+            float d2 = ((X - cx) * (X - cx) + (Y - cy) * (Y - cy)) / max(r * r, 1e-6);
+            v = max(v, exp(-d2) * a);
+        }
+    }
+    o = vec4(v, 0.0, 0.0, 1.0);
+}"""
+
         /** Every scene's background by the id its frames carry. */
-        val BG_FS: Map<Int, String> = mapOf(1 to SNOW_BG_FS)
+        val BG_FS: Map<Int, String> = mapOf(1 to SNOW_BG_FS, 2 to RAIN_BG_FS)
     }
 }

@@ -466,3 +466,10 @@ their light) and `_snow_heat`. The picture did not move (`tools/mode_speed.py`: 
 over the bytes. On the tablet the near plane is a six-armed crystal, the middle a soft flake, the
 far a dot. `tests/test_snow_gpu.py`: the bytes carry exactly Python's flakes and drifts, and the
 drift shader's numpy copy matches Python's drift rows.
+
+## Rain on the points path (2026-11-24)
+
+`_rain_advance` (drops born and moved, landings into splashes, splash ages, the glows' peaks) and
+`_rain_heat`. The picture did not move. `rain_gpu`: streaks as lines, splashes as points, glows
+as the background's numbers; `tests/test_rain_gpu.py` checks the bytes against Python's drops and
+splashes and the glow shader's numpy copy against Python's glows.

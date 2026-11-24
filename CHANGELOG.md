@@ -63,7 +63,8 @@ thin straight lines now, worked out on the GPU from twelve numbers a meteor; Sho
 that. Supernova's flash and shell, Constellations' stars and lines, and Star Trails' long exposure
 (kept by the GPU itself, faded and added to every frame) are drawn at the screen's detail too.
 Snow falls as particles drawn by the GPU: six-armed crystals near, soft flakes behind, dots far
-off, each between dots where it really is, over drifts that lie smooth. The other lo-fi scenes follow the same way.
+off, each between dots where it really is, over drifts that lie smooth. Rain too: fine streaks,
+splashes, and the glows behind the glass as soft gradients. The other lo-fi scenes follow the same way.
 
 **Android: GPU scenes fit the screen they are on.** The dot size starts from the screen's pixel
 count and then follows what the scene costs the GPU, timed every frame: finer on a fast GPU, coarser

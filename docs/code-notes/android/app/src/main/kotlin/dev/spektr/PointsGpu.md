@@ -18,3 +18,11 @@ driver allows (`GL_ALIASED_LINE_WIDTH_RANGE`).
 Snow: 520 flakes at most, 16 bytes each, plus a depth a column for the drifts (`SNOW_BG_FS` reads
 between columns, so the snow lies smooth). Tablet: 60 fps at one pixel a dot, 2.7 ms of GPU,
 engine 0.9 ms a frame.
+
+Rain (id 12): each drop's streak a line from its head (0.55 + 0.45 bass) fading to nothing behind
+it, each splash three points of kind 3, the six glows behind the glass in `RAIN_BG_FS` (column,
+row, radius, light in the background's numbers). Tablet: 60 fps at one pixel a dot, 3.2 ms of GPU,
+engine 1.0 ms.
+
+`OUT_FS` rounds each pixel's brightness up or down by a fine noise before it picks one of the 17
+colours: Rain's glows showed contour rings at screen detail, now they are smooth gradients.
