@@ -370,6 +370,7 @@ class GridRenderer(
         if (f.h == KAL_ID) uploadGlass(f)
         if (f.h == VAL_ID || f.h == LOCKET_ID || f.h == LOCKET_BEAT_ID) uploadOutline(f)
         if (f.h == RETRO_ID) uploadRow(f, v[0].toInt())
+        if (f.h == JP_BARS_ID || f.h == JP_DRIFT_ID) uploadLed(f, v[0].toInt(), v[2].toInt())
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -409,7 +410,7 @@ class GridRenderer(
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         if (f.h == KAL_ID) GLES30.glUniform4fv(loc(prog, "uCut"), 144, kalCuts, 0)
         if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID || f.h == VAL_ID || f.h == LOCKET_ID ||
-            f.h == LOCKET_BEAT_ID || f.h == RETRO_ID) {
+            f.h == LOCKET_BEAT_ID || f.h == RETRO_ID || f.h == JP_BARS_ID || f.h == JP_DRIFT_ID) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -597,6 +598,19 @@ class GridRenderer(
     }
 
     /** A row of floats (Retro's spectrum, a level a column) into the town texture, R32F. */
+    /** The JP LED panel's bulbs: a byte each, [w] columns by [nb] bulbs, bulb 0 at the bottom. */
+    private fun uploadLed(f: FrameBuf, w: Int, nb: Int) {
+        val b = f.bytes ?: return
+        if (w <= 0 || nb <= 0 || b.size < w * nb) return
+        val buf = ByteBuffer.allocateDirect(w * nb).order(ByteOrder.nativeOrder())
+        buf.put(b, 0, w * nb)
+        buf.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, nb, 0,
+            GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buf)
+    }
+
     private fun uploadRow(f: FrameBuf, n: Int) {
         val b = f.bytes ?: return
         if (n <= 0 || b.size < n * 4) return
@@ -2039,6 +2053,65 @@ void main() {
     o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
 }"""
 
+        /** Floats in an LED panel frame (spektr_audio.modes.jp.LED_GPU_FLOATS); the ids using it. */
+        const val JP_LED_FLOATS = 48
+        const val JP_BARS_ID = 32
+        const val JP_DRIFT_ID = 33
+
+        /** The JP LED panel at the screen's own detail: every bulb a lamp, rounded at the panel's
+         *  edges, lit in its zone's colour with a brighter core, unlit ones dark lenses, the peak
+         *  lamps and caps slim bars. One byte a bulb (uTown, columns across, bulbs up). The bytes
+         *  are the glyphs exactly: tests/test_jp_led_gpu.py. */
+        private const val JP_LED_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[48];
+uniform sampler2D uTown;
+uniform vec2 uOut;
+out vec4 o;
+float bulb(int c, int k, int W) {
+    if (c < 0 || c >= W) return 255.0;
+    return floor(texelFetch(uTown, ivec2(c, k), 0).r * 255.0 + 0.5);
+}
+void main() {
+    float w = uP[0], rows = uP[1];
+    int nb = int(uP[2] + 0.5);
+    int W = int(w + 0.5), R = int(rows + 0.5);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * w, Y = (p.y + 0.5) / uOut.y * rows;
+    int c = int(floor(X)), r = int(floor(Y));
+    float fx = X - float(c), fy = Y - float(r);
+    int up = R - 1 - r;
+    float idx = -1.0;
+    if (up >= 0 && up % 2 == 0 && up / 2 < nb) {
+        int k = up / 2;
+        float s = bulb(c, k, W);
+        if (s < 254.5) {
+            float cw = (uOut.x / w) / (uOut.y / rows);
+            float x = fx * cw;
+            float left = bulb(c - 1, k, W) > 254.5 ? 0.07 * cw : -1.0;
+            float right = bulb(c + 1, k, W) > 254.5 ? cw - 0.07 * cw : cw + 1.0;
+            bool lamp = s > 1.5;
+            float top = lamp ? 0.74 : 0.26, bot = 0.96, rad = lamp ? 0.08 : 0.14;
+            float dxl = x - left, dxr = right - x, dyt = fy - top, dyb = bot - fy;
+            if (dxl >= 0.0 && dxr >= 0.0 && dyt >= 0.0 && dyb >= 0.0) {
+                float ex = min(dxl, dxr), ey = min(dyt, dyb);
+                bool corner = ex < rad && ey < rad && length(vec2(rad - ex, rad - ey)) > rad;
+                if (!corner) {
+                    if (s < 0.5) {
+                        // Unlit: a dark lens, under the terminal's dot colour, so the lit bars carry.
+                        idx = max(1.0, floor(uP[3] * 0.6));
+                    } else {
+                        idx = uP[8 + k];
+                        if (!lamp && ey > 0.17 && ex > 0.11) idx = min(63.0, idx + 4.0);
+                    }
+                }
+            }
+        }
+    }
+    o = vec4(idx < 0.0 ? 1.0 : idx / 255.0, 0.0, 0.0, 1.0);
+}"""
+
         /** Every GPU field scene's shader and float count, by the id its frames carry
          *  (spektr_android.GPU_FIELD_NAMES). A shader with `uQ` gets its floats as vec4s. */
         val GPU_FIELD_SHADERS: Map<Int, Pair<String, Int>> by lazy {
@@ -2055,7 +2128,8 @@ void main() {
                 TUNNEL_IN_ID to (TUNNEL_FS to TUNNEL_FLOATS), AURORA_ID to (AURORA_FS to AURORA_FLOATS),
                 RETRO_ID to (RETRO_FS to RETRO_FLOATS), RADIAL_ID to (RADIAL_FS to POLAR_FLOATS),
                 ARCS_ID to (ARCS_FS to POLAR_FLOATS), RIPTIDE_ID to (RIPTIDE_FS to RIPTIDE_FLOATS),
-                NEEDLE_ID to (NEEDLE_FS to NEEDLE_FLOATS))
+                NEEDLE_ID to (NEEDLE_FS to NEEDLE_FLOATS),
+                JP_BARS_ID to (JP_LED_FS to JP_LED_FLOATS), JP_DRIFT_ID to (JP_LED_FS to JP_LED_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,

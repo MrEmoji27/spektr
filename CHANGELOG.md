@@ -82,6 +82,11 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: JP Bars and JP Drift drawn by the GPU.** Every bulb is a lamp now, at the screen's
+own detail: rounded, lit in its zone with a brighter core, unlit ones dark lenses, the peak lamps
+and caps slim bars. Python sends a byte a bulb, exactly the terminal's glyphs (tested frame by
+frame), and its share fell from about 2.5 to 1.3 ms a frame.
+
 **Android: OLED protection.** The picture, the controls and the words drift together a few
 pixels (3 dp) on a slow orbit, a pixel every several seconds, so the still parts of a mode never
 sit on the same pixels for hours. The renderers offset their draw to the screen (the Kotlin

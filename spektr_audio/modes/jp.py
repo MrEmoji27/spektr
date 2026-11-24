@@ -167,10 +167,9 @@ def peak_bulbs(ctx: Ctx, codes, cidx, peaks: np.ndarray, levels: np.ndarray,
     cidx[rr, cols] = ladder_colours(ctx, rows)[rr]
 
 
-@mode("JP Bars", group="jp",
-      blurb="a segmented LED meter whose bars peel off and rise, with peak lamps that hold and drop")
-def jp_bars(ctx: Ctx):
-    """The meter, blended with the note roll out of ``Keys``."""
+def _jp_bars_advance(ctx: Ctx) -> dict:
+    """One frame of JP Bars' meter: the levels, the peak lamps held and dropping, the bulbs that
+    peel off the bars and rise (the roll). The glyphs and the tablet's GPU both draw from this."""
     rows, w = ctx.h, ctx.w
     n = ctx.n_display
     col_band, active = band_columns(w, n)
@@ -223,6 +222,99 @@ def jp_bars(ctx: Ctx):
     st["was"] = crest
     st["lv"] = lv.astype(np.float32)
 
+    return {"rows": rows, "n": n, "nb": nb, "col_band": col_band, "active": active, "lv": lv,
+            "levels": levels, "peaks": peaks, "roll": roll}
+
+
+#: The LED panel on a GPU (``jp_bars_gpu``, ``jp_drift_gpu``): what each bulb of each column shows.
+LED_OFF, LED_LIT, LED_LAMP, LED_NONE = 0, 1, 2, 255
+
+#: Most bulbs a column may have on the GPU (its colour table's size).
+LED_MAX_BULBS = 40
+
+#: Floats in an LED panel frame: the head (8), then a colour a bulb.
+LED_GPU_FLOATS = 8 + LED_MAX_BULBS
+
+
+def _led_frame(ctx: Ctx, m: dict, grid: np.ndarray, key: str):
+    """Pack an LED panel for the GPU. ``grid`` is (bulbs, bands) of ``LED_*``; it is spread over
+    the columns (gutters ``LED_NONE``) and kept as the frame's bytes, bulb 0 (the bottom) first.
+    Floats: grid width, rows, bulbs, the unlit bulb's colour, 0s; then each bulb's lit colour
+    (its row's zone on the ramp). ``None`` when the panel is too tall for the table."""
+    rows, nb, col_band, active = m["rows"], m["nb"], m["col_band"], m["active"]
+    if nb > LED_MAX_BULBS or rows < 2:
+        return None
+    cells = grid[:, col_band].astype(np.uint8)
+    cells[:, ~active] = LED_NONE
+    st = ctx.scratch(key, dict)
+    st["gpu_bytes"] = np.ascontiguousarray(cells).tobytes()
+    out = np.zeros(LED_GPU_FLOATS, dtype=np.float64)
+    out[:4] = (ctx.w, rows, nb, recede_index(ctx.palette))
+    out[8:8 + nb] = ladder_colours(ctx, rows)[bulb_row_index(rows)]
+    return out.astype(np.float32)
+
+
+def jp_bars_gpu(ctx: Ctx):
+    """JP Bars for a GPU (the Android app): the meter advanced exactly as for the glyphs, then each
+    bulb's state (``LED_*``) for the shader, which draws real lamps at the screen's own detail. The
+    bars lit, the peak lamps, the bulbs rising off: in that order, as the glyphs lay them."""
+    m = _jp_bars_advance(ctx)
+    rows, nb, lv = m["rows"], m["nb"], m["lv"]
+    crest = crest_bulb(lv, rows)
+    grid = np.where(lv[None, :] > bulb_thresholds(rows)[:, None], LED_LIT, LED_OFF).astype(np.int32)
+    # The peak lamps, where peak_bulbs puts them: snapped to a bulb row, above the crest.
+    pk = ctx.scratch("jp_roll", dict)["pk"]
+    r = rows - 1 - np.floor(np.clip(pk, 0.0, 0.999) * rows).astype(np.int32)
+    r = np.where(bulb_rows(rows)[r], r, r + 1)
+    k = (rows - 1 - r) // 2
+    show = (pk > _QUIET) & (k > crest + 1)
+    bands = np.flatnonzero(show)
+    grid[k[bands], bands] = LED_LAMP
+    ghost = (m["roll"] > 0.25) & (grid == LED_OFF)
+    grid[ghost] = LED_LIT
+    return _led_frame(ctx, m, grid, "jp_bars_gpu")
+
+
+def jp_bars_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``jp_bars_gpu``: each column's bulbs, a byte each."""
+    st = ctx.state.get(("jp_bars_gpu", ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
+
+
+def jp_drift_gpu(ctx: Ctx):
+    """JP Drift for a GPU: the meter advanced exactly as for the glyphs, then each bulb's state for
+    the shader. The bars lit, the caps (lamps) melting on them, the bulbs falling."""
+    m = _jp_drift_advance(ctx)
+    rows, nb, lv, crest, cap = m["rows"], m["nb"], m["lv"], m["crest"], m["cap"]
+    grid = np.where(lv[None, :] > bulb_thresholds(rows)[:, None], LED_LIT, LED_OFF).astype(np.int32)
+    kk = np.arange(nb, dtype=np.int32)[:, None]
+    base = crest + 1
+    depth = np.rint(cap).astype(np.int32)
+    capped = (kk >= base[None, :]) & (kk < (base + depth)[None, :]) & (grid == LED_OFF)
+    grid[capped] = LED_LAMP
+    y, band = m["y"], m["band"]
+    flying = np.flatnonzero(y >= 0.0)
+    if flying.size:
+        rb = np.clip(np.rint(y[flying]).astype(np.int32), 0, nb - 1)
+        fb = band[flying]
+        hit = grid[rb, fb] == LED_OFF
+        grid[rb[hit], fb[hit]] = LED_LIT
+    return _led_frame(ctx, m, grid, "jp_drift_gpu")
+
+
+def jp_drift_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``jp_drift_gpu``: each column's bulbs, a byte each."""
+    st = ctx.state.get(("jp_drift_gpu", ctx.w, ctx.h))
+    return b"" if st is None else st.get("gpu_bytes", b"")
+
+
+@mode("JP Bars", group="jp",
+      blurb="a segmented LED meter whose bars peel off and rise, with peak lamps that hold and drop")
+def jp_bars(ctx: Ctx):
+    """The meter, blended with the note roll out of ``Keys``."""
+    m = _jp_bars_advance(ctx)
+    rows, nb, col_band, active = m["rows"], m["nb"], m["col_band"], m["active"]
+    levels, peaks, roll = m["levels"], m["peaks"], m["roll"]
     codes, cidx = bar_panel(ctx, rows, levels, active)
     peak_bulbs(ctx, codes, cidx, peaks, levels, rows)
 
@@ -236,10 +328,9 @@ def jp_bars(ctx: Ctx):
     return codes, cidx
 
 
-@mode("JP Drift", group="jp",
-      blurb="the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts")
-def jp_drift(ctx: Ctx):
-    """The meter, blended with the rain out of ``Rain``."""
+def _jp_drift_advance(ctx: Ctx) -> dict:
+    """One frame of JP Drift's meter: the levels, the bulbs breaking off and falling, the caps
+    they land in, melting. The glyphs and the tablet's GPU both draw from this."""
     rows, w = ctx.h, ctx.w
     n = ctx.n_display
     col_band, active = band_columns(w, n)
@@ -301,6 +392,17 @@ def jp_drift(ctx: Ctx):
     np.minimum(cap, max(1.0, nb * _CAP_MAX), out=cap)
     cap[crest < 0] = 0.0
 
+    return {"rows": rows, "n": n, "nb": nb, "col_band": col_band, "active": active, "lv": lv,
+            "levels": levels, "crest": crest, "cap": cap, "y": y, "band": band}
+
+
+@mode("JP Drift", group="jp",
+      blurb="the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts")
+def jp_drift(ctx: Ctx):
+    """The meter, blended with the rain out of ``Rain``."""
+    m = _jp_drift_advance(ctx)
+    rows, nb, col_band, active = m["rows"], m["nb"], m["col_band"], m["active"]
+    levels, crest, cap, y, band = m["levels"], m["crest"], m["cap"], m["y"], m["band"]
     codes, cidx = bar_panel(ctx, rows, levels, active)
     rws = bulb_row_index(rows)
     sub_c, sub_x = codes[rws], cidx[rws]

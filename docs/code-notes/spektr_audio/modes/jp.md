@@ -569,3 +569,19 @@ copy is synced but the picker hides it.
 
 Slowed 2026-09-29 at the user's request ("slow down the pace of the falling
 bricks"): fall 0.35 s to 0.6 s, spawn gap 0.04 s to 0.08 s, shed 0.6 s to 0.9 s.
+
+## JP Bars and JP Drift on the GPU (2026-11-25)
+
+Each split in two: `_jp_bars_advance` / `_jp_drift_advance` move the meter (levels, peak lamps,
+the roll of bulbs rising off; the falling bulbs and the caps), and the glyph functions draw from
+it as before (pictures unchanged). `jp_bars_gpu` / `jp_drift_gpu` lay the same bulbs into a
+(bulbs, bands) grid of `LED_OFF`, `LED_LIT`, `LED_LAMP` in the glyphs' own order (bars, then
+lamps or caps on unlit bulbs, then risers or fallers on what is still unlit), spread it over
+the columns (`LED_NONE` in the gutters) and keep it as the frame's bytes, a byte a bulb.
+`_led_frame` packs the floats: width, rows, bulbs, the unlit colour (`recede_index`), and each
+bulb's lit colour (`ladder_colours` of its row), at most `LED_MAX_BULBS` (40).
+`GridRenderer.JP_LED_FS` (ids 32, 33) draws every bulb as a lamp: rounded at the panel's edges,
+the lit ones with a core four ramp steps brighter, unlit ones a dark lens at 60% of the dot's
+colour, lamps and caps a slim bar where the glyph is ▂. `tests/test_jp_led_gpu.py` turns the
+bytes back into glyphs and colours and asserts they equal the terminal's, every frame.
+
