@@ -401,3 +401,21 @@ delay() sleeps whole milliseconds; sleep most of it, then spin the last bit.
 One answer to "which fonts does the mode on screen take": REAL (on the stage: the app draws real
 text), BOTH (Bootleg: grid letters for Latin, real type for other scripts), GRID (FONT_MODES drawn
 by the engine), null (no words). `hasFontChoice` and the font sheet read only this.
+
+## The lo-fi scenes are smooth (2026-11-24)
+
+The user: the scenic modes look "a little weird" on the tablet. Set beside the terminal with the
+same audio (the tablet's replay.wav fed to the desktop), the same Python drew both; the tablet
+drew a third of the dots (grid 113x34 in cells, the terminal 190x50 at double detail under
+pixels) as separate round discs, so the stars' dither read as noise and a lantern as a blob.
+`LOFI_SMOOTH` puts the nine lo-fi scenes in the smooth set (one solid glowing field, as the
+desktop's pixels are), added once to a set saved before (`KEY_SMOOTH_LOFI`). The control loop
+still holds them at x1 at 60 fps: at x2 they cost about four times their 4-7 ms render on this
+CPU. Shots: the moon and hills solid, the glow reads.
+
+## GPU field modes (2026-11-24)
+
+`GPU_FIELD_MODES` (Lanterns): while the GPU view is up the engine works on a design grid at
+`GPU_FIELD_SCALE` (2, inside the cell budget), for where things go and how big they are, and the
+shader draws at the screen's detail. No scale loop for them: the GPU's cost does not grow with the
+design grid. The debug log tags them `[gpu field]`.

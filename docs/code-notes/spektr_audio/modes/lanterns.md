@@ -88,3 +88,16 @@ The lanterns, in front of the mountains: a bright core and a soft glow, fading w
 Dot density carries the brightness; the colour starts at 40% of the ramp, so a faint glow is
 still a colour (true black blackens the ramp's bottom third).
 
+
+## Split for the GPU (2026-11-24)
+
+The mode is three steps now: `_advance` (the music into the lake: glow, a lantern for a note, the
+swell, the climb; returns the lanterns to draw), `_heat` (every dot's light) and the dithering.
+The terminal runs all three; the picture did not move (`tools/mode_speed.py`: 0.000% codes and
+colour). `lanterns_gpu` runs `_advance` only and hands the Android app `GPU_FLOATS` (97) floats:
+head (design size in dots, horizon, time, glow weight, shore light, swell, dot aspect, lantern
+count, the moon), 16 lanterns of four, and the colour for each sixteenth of light. The app's
+shader (GridRenderer `LANTERNS_FS`) draws the lake from those at the screen's own detail.
+`tests/test_lanterns_gpu.py` runs a numpy copy of the shader's maths at every design dot against
+`_heat`: within 0.02 everywhere in the sky, under 1% of water dots further out (a row's whole-dot
+shift can round the other way). Stars are left out: the shader places them by a hash.

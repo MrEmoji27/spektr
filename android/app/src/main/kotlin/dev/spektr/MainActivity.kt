@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
         val profile = intent.getIntExtra("profile", 0)
         val title = intent.getStringExtra("title")
         val artist = intent.getStringExtra("artist").orEmpty()
+        val lit = intent.getBooleanExtra("lit", false)
         lifecycleScope.launch {
             while (EngineManager.engine == null) kotlinx.coroutines.delay(100)
             mode?.let { EngineManager.selectMode(it) }
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
             title?.let { EngineManager.setTrack(it, artist, 200.0, 20.0, true, 0.0) }
             replay?.let { EngineManager.replay(it) }
             if (profile > 0) EngineManager.profile(profile)
+            if (lit) CaptureController.debugLit()
         }
         intent.removeExtra("mode")
         intent.removeExtra("fps")

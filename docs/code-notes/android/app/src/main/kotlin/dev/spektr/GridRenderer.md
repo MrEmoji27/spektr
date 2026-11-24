@@ -109,3 +109,20 @@ A dot texture drawn as the braille cells the terminal would show: each dot a dis
 GridRenderer's braille glyphs put theirs, the cell coloured by its brightest dot through
 the contrast walk (uRamp: its two ends on the palette).
 
+
+## LANTERNS_FS and runGpuField (2026-11-24)
+
+The user: the scenic modes look weird on the tablet, and then "make sure these modes are as
+detailed as the screen size is available". Lanterns, drawn by the engine in cells, had a third of
+the terminal's dots and cost 4-7 ms of Python a frame, so double detail was out of reach.
+
+Now the engine sends 97 floats a frame (`planes == 7`) and `LANTERNS_FS` works out every dot at
+`GPU_DOT_PX` (2) screen pixels a dot: 1280x768 dots on the tablet. The scene's formulas are
+`lanterns._scenery`'s and `_heat`'s, asked at fractional design dots, so a ridge, the moon and a
+lantern are as fine as the screen; the dither grain and the stars come from a PCG hash (a
+one-round hash of a linear mix showed waves). The output is a palette index per dot (255 where
+none is lit) written straight into fieldTex through `lanFbo`, and FIELD_FS draws it as any field,
+glow included. `picture` reads the field's size from fieldW/fieldH, not the frame.
+
+Measured on the tablet: 60 fps, render 1.6 ms (was 6.7 at a third of the detail), engine 0.4 ms
+a frame (was 3.5).

@@ -49,12 +49,21 @@ object EngineManager {
     val GLOW_CHOICES = listOf("off", "soft", "strong")
     private const val DEFAULT_GLOW = "soft"
 
+    /** The lo-fi scenes, smooth since 2026-11-24. Drawn in cells they had a third of the desktop's
+     *  dots (the terminal shows them at double detail under pixels), so the stars' dither read as
+     *  noise and a lantern as a blob. Added once to a set saved before ([KEY_SMOOTH_LOFI]). */
+    private val LOFI_SMOOTH = setOf(
+        "Vinyl", "Rain", "Snow", "Ember", "Lanterns", "Skyline", "Lighthouse", "Static Shooting Star", "Breakers",
+    )
+    private const val KEY_SMOOTH_LOFI = "smooth_lofi_added"
+
     /** Modes that look right smooth out of the box: the ones that compute a continuous field (a plate, a plasma, a dither) where more resolution is only a finer picture. */
     val DEFAULT_SMOOTH = setOf(
         "Chladni", "Chladni Flow", "Chladni Extreme", "Plasma", "Kaleidoscope",
         "Dither", "Dither Storm", "Dither Storm Extreme", "Valentine", "Locket",
         "Locket Beat", "Maelstrom", "Swell",
-    )
+    ) + LOFI_SMOOTH
+
     // "rows2", not "rows": auto came in as the new default (2026-11-08), so a row count saved before it is not carried over; a count picked since is.
     private const val KEY_ROWS = "rows2"
     private const val KEY_LYRIC_SCRIPT = "lyric_script"
@@ -95,6 +104,12 @@ object EngineManager {
 
     /** Modes the GPU grid view draws from numbers; the bridge's GPU_DOT_NAMES. */
     private val GPU_DOT_MODES = setOf("Crosscurrent")
+
+    /** Modes the GPU draws whole from the engine's numbers at the screen's own detail
+     *  (`planes == 7`, [GridRenderer.runGpuField]); the engine works on a design grid at
+     *  [GPU_FIELD_SCALE] for where things go and how big they are. */
+    private val GPU_FIELD_MODES = setOf("Lanterns")
+    private const val GPU_FIELD_SCALE = 2
     private var gpuDotsOn = false
     private var listeningOn = true
 
@@ -347,6 +362,10 @@ object EngineManager {
                 lyricText = e.setLyricText(
                     if (classicLyrics) store.getString(KEY_LYRIC_TEXT, null) ?: "real" else "real")
                 smoothModes = store.getStringSet(KEY_SMOOTH_MODES, null)?.toSet() ?: DEFAULT_SMOOTH
+                if (!store.getBoolean(KEY_SMOOTH_LOFI, false)) {
+                    smoothModes = smoothModes + LOFI_SMOOTH
+                    store.edit().putStringSet(KEY_SMOOTH_MODES, smoothModes).putBoolean(KEY_SMOOTH_LOFI, true).apply()
+                }
                 fps = store.getInt(KEY_FPS, DEFAULT_FPS).takeIf { it in FPS_CHOICES } ?: DEFAULT_FPS
                 glow = store.getString(KEY_GLOW, null)?.takeIf { it in GLOW_CHOICES } ?: DEFAULT_GLOW
                 fullScreen = store.getBoolean(KEY_FULL_SCREEN, true)
@@ -1182,7 +1201,7 @@ object EngineManager {
 
     /** Whether the engine can morph the mode on screen out: grid modes only. */
     val canMorphOut: Boolean
-        get() = mode !in scenes && !(gpuDotsOn && mode in GPU_DOT_MODES) && !onStage
+        get() = mode !in scenes && !(gpuDotsOn && (mode in GPU_DOT_MODES || mode in GPU_FIELD_MODES)) && !onStage
 
     fun windDown(ms: Long) {
         val e = engine ?: return
@@ -1324,7 +1343,12 @@ object EngineManager {
                             runCatching { e.setGpuDots(gpuDotsOn) }
                         }
                         val gpuDots = gpuDotsOn && mode in GPU_DOT_MODES
-                        val s = if (smooth && !isScene && !gpuDots) capScale(fieldScale, gridW, gridH) else 1
+                        val gpuField = gpuDotsOn && mode in GPU_FIELD_MODES
+                        val s = when {
+                            gpuField -> capScale(GPU_FIELD_SCALE, gridW, gridH)
+                            smooth && !isScene && !gpuDots -> capScale(fieldScale, gridW, gridH)
+                            else -> 1
+                        }
                         val gw = gridW * s
                         val gh = gridH * s
                         val m = mode
@@ -1343,7 +1367,7 @@ object EngineManager {
                         }
                         val took = tookNs / 1e6
                         reportWork(tookNs)
-                        if (smooth && !isScene && !gpuDots) adaptScale(took, gridW, gridH)
+                        if (smooth && !isScene && !gpuDots && !gpuField) adaptScale(took, gridW, gridH)
                         pace(took)
                     } catch (t: Throwable) {
                         Log.w("spektr", "render failed", t)
@@ -1376,7 +1400,8 @@ object EngineManager {
                                     "analyser %.0f ms/s (%.0f hops/s)  energy %.3f  onsets %.1f/s")
                                     .format(
                                         mode,
-                                        if (smooth) " [smooth x$fieldScale]" else "",
+                                        if (gpuDotsOn && mode in GPU_FIELD_MODES) " [gpu field]"
+                                        else if (smooth) " [smooth x$fieldScale]" else "",
                                         steady,
                                         s[0], s[1], s[6], s[7], s.getOrElse(10) { 0.0 },
                                         s.getOrElse(8) { 0.0 }, s.getOrElse(9) { 0.0 }, s[2], s[3],

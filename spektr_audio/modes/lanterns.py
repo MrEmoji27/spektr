@@ -110,13 +110,11 @@ def _state(ctx: Ctx, dr: int, dc: int) -> dict:
     return st
 
 
-@mode("Lanterns", group="lofi", after="Ember",
-      blurb="a lake at night: every melody note sends a lantern up from the shore, the chord warms the sky")
-def lanterns(ctx: Ctx):
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    if dr < 16 or dc < 24:
-        return empty(ctx.w, ctx.h)
-    st = _state(ctx, dr, dc)
+def _advance(ctx: Ctx, st: dict, dr: int, dc: int) -> list[tuple[float, float, float, float]]:
+    """One frame of the music into the lake: the chord's glow, a lantern for a melody note, the
+    beat's swell, every lantern's climb. The lanterns to draw now: (x, y, radius, light), in dots.
+    The picture is not touched: the terminal's drawing (``_heat``) and the tablet's GPU
+    (``lanterns_gpu``) both start from this."""
     sc = st["scene"]
     dt = max(ctx.dt, 0.0)
     t = float(ctx.t)
@@ -144,15 +142,7 @@ def lanterns(ctx: Ctx):
     st["beat"] = ctx.beat_in_bar
     st["swell"] *= math.exp(-dt / SWELL_S) if dt > 0 else 1.0
 
-    # The sky: the horizon's glow (the chord), the stars, the moon; the land hides them.
-    heat = sc["glow"] * np.float32(0.06 + 0.3 * st["glow"])
-    np.maximum(heat, sc["still"], out=heat)
-    flat = heat.reshape(-1)
-    twinkle = (0.22 + 0.12 * np.sin(sc["star_phase"] + np.float32(t * 1.7))).astype(np.float32)
-    flat[sc["star_at"]] = np.maximum(flat[sc["star_at"]], twinkle)
-
-    # The lanterns, in front of the mountains: a bright core and a soft glow, fading with age.
-    alive = []
+    alive, shown = [], []
     for lt in st["lights"]:
         lt["age"] += dt
         lt["y"] -= lt["climb"] * dr * dt
@@ -161,8 +151,26 @@ def lanterns(ctx: Ctx):
         alive.append(lt)
         fade = min(1.0, lt["age"] * 3.0) * max(0.0, 1.0 - lt["age"] / LIFE_S) ** 0.7
         cx = lt["x"] + math.sin(t * 0.7 + lt["phase"]) * 2.5 * min(1.0, lt["age"] / 2.0)
-        cy = lt["y"]
-        r = lt["size"]
+        shown.append((cx, lt["y"], lt["size"], lt["bright"] * fade))
+    st["lights"] = alive
+    return shown
+
+
+def _heat(ctx: Ctx, st: dict, shown, dr: int, dc: int) -> np.ndarray:
+    """The light of every dot, 0 and up: the sky, the lanterns, the water giving them back."""
+    sc = st["scene"]
+    t = float(ctx.t)
+    yh = sc["yh"]
+
+    # The sky: the horizon's glow (the chord), the stars, the moon; the land hides them.
+    heat = sc["glow"] * np.float32(0.06 + 0.3 * st["glow"])
+    np.maximum(heat, sc["still"], out=heat)
+    flat = heat.reshape(-1)
+    twinkle = (0.22 + 0.12 * np.sin(sc["star_phase"] + np.float32(t * 1.7))).astype(np.float32)
+    flat[sc["star_at"]] = np.maximum(flat[sc["star_at"]], twinkle)
+
+    # The lanterns, in front of the mountains: a bright core and a soft glow, fading with age.
+    for cx, cy, r, glow in shown:
         reach = int(r * 4) + 2
         x0, x1 = max(0, int(cx) - reach), min(dc, int(cx) + reach + 1)
         y0, y1 = max(0, int(cy) - reach), min(yh, int(cy) + reach + 1)
@@ -171,10 +179,9 @@ def lanterns(ctx: Ctx):
         gx = np.arange(x0, x1, dtype=np.float32)[None, :] - cx
         gy = (np.arange(y0, y1, dtype=np.float32)[:, None] - cy) * np.float32(ctx.dot_aspect) * 0.62
         d = np.sqrt(gx * gx * 1.35 + gy * gy)
-        light = (np.clip(r + 0.5 - d, 0.0, 1.0) + np.exp(-d / (r * 0.9)) * 0.22 * (d > r)) * (lt["bright"] * fade)
+        light = (np.clip(r + 0.5 - d, 0.0, 1.0) + np.exp(-d / (r * 0.9)) * 0.22 * (d > r)) * glow
         patch = heat[y0:y1, x0:x1]
         np.maximum(patch, light.astype(np.float32), out=patch)
-    st["lights"] = alive
 
     # The water gives the sky back, upside down, broken into trembling streaks; the swell of a beat bends it further.
     rows = np.arange(yh, dr)
@@ -191,6 +198,50 @@ def lanterns(ctx: Ctx):
     streak *= (0.5 * (1.0 - 0.6 * depth))[:, None]
     heat[yh:] = mirror * streak
     heat[yh, :] = np.maximum(heat[yh, :], 0.06 + 0.1 * st["glow"])
+    return heat
+
+
+#: Floats in a ``lanterns_gpu`` frame: the head, MAX_LANTERNS lanterns of four, the colour table.
+GPU_HEAD = 16
+GPU_FLOATS = GPU_HEAD + 4 * MAX_LANTERNS + 17
+
+
+def lanterns_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Lanterns for a GPU (the Android app): the music advanced exactly as for the dot picture,
+    then the lake as ``GPU_FLOATS`` float32. A shader draws the scene from these at the screen's
+    own detail, from the same formulas as ``_scenery`` and ``_heat`` (``tests/test_lanterns_gpu.py``
+    holds the two to each other). ``None`` when the grid is too small to draw.
+
+    Head: design width and height in dots, horizon row, time, the sky glow's weight, the shore
+    line's light, the swell, the dot aspect, how many lanterns, the moon's x, y and radius.
+    Then each lantern's x, y, radius and light; then the palette index of ``ramp(0.4 + 0.6 q/16)``
+    for q = 0..16, the colour of a dot whose light rounds to q sixteenths."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 24:
+        return None
+    st = _state(ctx, dr, dc)
+    shown = _advance(ctx, st, dr, dc)
+    head = [dc, dr, st["scene"]["yh"], float(ctx.t), 0.06 + 0.3 * st["glow"], 0.06 + 0.1 * st["glow"],
+            st["swell"], float(ctx.dot_aspect), len(shown), dc * 0.77, dr * 0.2, max(2.0, dr * 0.075),
+            0.0, 0.0, 0.0, 0.0]
+    assert len(head) == GPU_HEAD
+    lamps = np.zeros(4 * MAX_LANTERNS)
+    for k, lamp in enumerate(shown[:MAX_LANTERNS]):
+        lamps[4 * k:4 * k + 4] = lamp
+    lut = np.asarray(ctx.ramp(0.4 + 0.6 * np.arange(17, dtype=np.float32) / 16.0), dtype=np.float64)
+    return np.concatenate([np.asarray(head, dtype=np.float64), lamps, lut]).astype(np.float32)
+
+
+@mode("Lanterns", group="lofi", after="Ember",
+      blurb="a lake at night: every melody note sends a lantern up from the shore, the chord warms the sky")
+def lanterns(ctx: Ctx):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 16 or dc < 24:
+        return empty(ctx.w, ctx.h)
+    st = _state(ctx, dr, dc)
+    shown = _advance(ctx, st, dr, dc)
+    heat = _heat(ctx, st, shown, dr, dc)
+    sc = st["scene"]
 
     lit = sc["grain"] < heat * np.float32(1.7)
     codes = pack_braille(lit)

@@ -33,3 +33,7 @@ Floats in a scene frame. Python's `SCENE_HEAD + SCENE_BANDS`, and
 the two have to move together — the layout is read by index on both
 sides, so a mismatch is silently wrong rather than an error.
 
+
+## planes == 7 (2026-11-24)
+
+A GPU field mode's numbers (`isGpuField`): floats, read like `planes == 6`. Lanterns.

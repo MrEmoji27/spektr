@@ -108,6 +108,10 @@ from spektr_audio.capture import RingBuffer
 #: load every one of its modes for a mode the user may never pick, so it
 #: comes in on first use (``_gpu_dots_fn``) and stays only while needed.
 GPU_DOT_NAMES = {"Crosscurrent"}
+#: Modes the GPU draws whole at the screen's own detail from their numbers (``planes == 7``):
+#: the mode's music is advanced here, the scene drawn by GridRenderer's shader. Not for an
+#: animated theme, whose colours turn here, in the picture.
+GPU_FIELD_NAMES = {"Lanterns"}
 _gpu_dots_fn_cache = None
 
 
@@ -1191,6 +1195,22 @@ class Engine:
         )
         self._overlay = ctx.overlay
         self._stage = ctx.stage
+
+        if self._gpu_dots and name in GPU_FIELD_NAMES and not _animated(self._theme):
+            from spektr_audio.modes import lanterns as _lanterns
+
+            m0 = time.thread_time()
+            vals = _lanterns.lanterns_gpu(ctx)
+            self._stats_mode += time.thread_time() - m0
+            if vals is not None:
+                out_bytes = b"".join((
+                    _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals), 1),
+                    np.ascontiguousarray(vals, dtype="<f4").tobytes(),
+                ))
+                spent = time.monotonic() - began
+                self._stats_render += spent
+                self._stats_render_max = max(self._stats_render_max, spent)
+                return out_bytes
 
         if self._gpu_dots and name in GPU_DOT_NAMES:
             m0 = time.thread_time()

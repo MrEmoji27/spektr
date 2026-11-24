@@ -122,6 +122,12 @@ object CaptureController {
         fade = Fade(brightness(now), target, now, ms * 1_000_000L, slow)
     }
 
+    /** Debug builds (the `lit` intent extra): the mode at full brightness on the home screen, so
+     *  it can be shot from a desk and set beside the terminal's picture without a capture. */
+    fun debugLit() {
+        fade = Fade(1f, 1f, 0L, 0L)
+    }
+
     /** The picture's brightness now: 1 is full, [IDLE_DIM] is the home screen. Any thread. */
     fun brightness(now: Long = System.nanoTime()): Float {
         val f = fade

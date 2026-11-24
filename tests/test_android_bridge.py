@@ -758,3 +758,18 @@ def test_swatches_follow_true_black(engine):
     assert dark["ruby"][3] != plain["ruby"][3]          # the dark end, blackened
     assert dark["ruby"][-1] == plain["ruby"][-1]        # the bright end, as it was
     assert dark["rainbow"][3:] == plain["rainbow"][3:]  # a loop of hues is never blackened
+
+
+def test_lanterns_goes_to_the_gpu_as_numbers_while_the_gpu_view_is_up(engine):
+    import numpy as np
+    from spektr_audio.modes import lanterns
+
+    engine.set_gpu_dots(True)
+    buf = engine.render("Lanterns", 113 * 2, 34 * 2)
+    magic, ver, planes, n, one = spektr_android._HEADER.unpack_from(buf, 0)
+    assert planes == 7 and n == lanterns.GPU_FLOATS and one == 1
+    vals = np.frombuffer(buf, dtype="<f4", offset=spektr_android._HEADER.size)
+    assert vals.size == n and (int(vals[0]), int(vals[1])) == (113 * 2 * 2, 34 * 2 * 4)
+    engine.set_gpu_dots(False)
+    buf = engine.render("Lanterns", 113, 34)
+    assert spektr_android._HEADER.unpack_from(buf, 0)[2] != 7      # the grid view's own picture

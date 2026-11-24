@@ -68,6 +68,10 @@ class GridRenderer(
     private var fieldTex = 0
     private var fieldW = 0
     private var fieldH = 0
+
+    // A GPU field mode (Lanterns): its shader draws straight into fieldTex, through this.
+    private var lanProg = 0
+    private val lanFbo = IntArray(1)
     private var fieldBuf: ByteBuffer = ByteBuffer.allocateDirect(1)
 
     private var palTex = 0
@@ -113,6 +117,8 @@ class GridRenderer(
             copyProg = program(COPY_FS)
             xcProg = program(XC_FS)
             dotsProg = program(DOTS_FS)
+            lanProg = program(LANTERNS_FS)
+            GLES30.glGenFramebuffers(1, lanFbo, 0)
             GLES30.glGenFramebuffers(1, dotFbo, 0)
             GLES30.glGenTextures(1, dotTex, 0)
             dotW = 0
@@ -163,9 +169,10 @@ class GridRenderer(
         val p = i.palette
         uploadPalette(p)
         val f = i.frame
-        val field = f.isField
+        val field = f.isField || f.isGpuField
         when {
             f.isDots -> runDots(f)
+            f.isGpuField -> runGpuField(f)
             field -> uploadField(f)
             else -> uploadCells(f, i)
         }
@@ -229,7 +236,7 @@ class GridRenderer(
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
             GLES30.glUniform1i(loc(prog, "uField"), 0)
-            GLES30.glUniform2f(loc(prog, "uSize"), f.w.toFloat(), f.h.toFloat())
+            GLES30.glUniform2f(loc(prog, "uSize"), fieldW.toFloat(), fieldH.toFloat())
         } else {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, cellsTex)
@@ -268,6 +275,31 @@ class GridRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glUseProgram(xcProg)
         GLES30.glUniform1fv(loc(xcProg, "uP"), min(v.size, XC_FLOATS), v, 0)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
+    }
+
+    /** A GPU field mode: its shader works out every dot, at [GPU_DOT_PX] screen pixels a dot (as
+     *  fine as the screen goes while the dither still reads as dots), into fieldTex as palette
+     *  indices; the field program then draws it as it draws any field. */
+    private fun runGpuField(f: FrameBuf) {
+        val v = f.fvals ?: return
+        val w = max(1, viewW / GPU_DOT_PX)
+        val h = max(1, viewH / GPU_DOT_PX)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
+        if (w != fieldW || h != fieldH) {
+            fieldW = w
+            fieldH = h
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0,
+                GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lanFbo[0])
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, fieldTex, 0)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glDisable(GLES30.GL_BLEND)
+        GLES30.glUseProgram(lanProg)
+        GLES30.glUniform1fv(loc(lanProg, "uP"), min(v.size, LANTERNS_FLOATS), v, 0)
+        GLES30.glUniform2f(loc(lanProg, "uOut"), w.toFloat(), h.toFloat())
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
@@ -588,6 +620,99 @@ void main() {
 
         /** Python's scenes.XC_GPU_FLOATS: 24 head, 16 flashes, 16 bands. */
         const val XC_FLOATS = 56
+
+        /** Screen pixels a dot, for a GPU field mode. */
+        const val GPU_DOT_PX = 2
+
+        /** Floats in a Lanterns frame (spektr_audio.modes.lanterns.GPU_FLOATS). */
+        const val LANTERNS_FLOATS = 97
+
+        /** Lanterns, one fragment a dot, at the screen's own detail. The scene's formulas are
+         *  spektr_audio.modes.lanterns' (_scenery, _heat), asked at fractional design dots, so a
+         *  ridge, the moon and a lantern are as fine as the screen; tests/test_lanterns_gpu.py runs a
+         *  numpy copy of this shader's maths against the Python picture. uP: see lanterns_gpu. Out:
+         *  a lit dot's palette index over 255, or 1.0 (FIELD_EMPTY) where no dot is lit. */
+        private const val LANTERNS_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[97];
+uniform vec2 uOut;
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) {
+    // PCG, nested per coordinate: a one-round hash of a linear mix showed waves in the dither.
+    return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0;
+}
+float sky(float X, float Y) {
+    float dc = uP[0], dr = uP[1], yh = uP[2], t = uP[3], asp = uP[7];
+    float u = X / max(1.0, dc - 1.0);
+    float far = yh - dr * (0.13 + 0.07 * sin(u * 7.1 + 1.3) + 0.04 * sin(u * 17.0 + 0.4) + 0.02 * sin(u * 41.0));
+    float near = yh - dr * max(0.11 * sin(u * 4.3 - 0.9) + 0.03 * sin(u * 23.0) - 0.02, 0.0);
+    bool up = floor(Y + 0.5) < yh;
+    bool bf = Y >= far;
+    bool bn = Y >= near;
+    bool land = (bf || bn) && up;
+    float mx = uP[9], my = uP[10], mr = uP[11];
+    float dy = (Y - my) * asp;
+    float d = sqrt((X - mx) * (X - mx) + dy * dy);
+    float moon = clamp(mr + 0.5 - d, 0.0, 1.0) * 0.95 + (d > mr ? exp(-max(d - mr, 0.0) / (mr * 1.6)) * 0.22 : 0.0);
+    float still = land ? 0.0 : moon;
+    if (bf && !bn && up) still = 0.015;
+    if (abs(Y - far) < 1.0 && !bn && up) still = 0.85;
+    if (abs(Y - near) < 1.0 && near < yh - 1.0 && up) still = 0.55;
+    float glow = (up && !land) ? exp(-max(yh - Y, 0.0) / (dr * 0.09)) : 0.0;
+    float heat = max(glow * uP[4], still);
+    vec2 cell = floor(vec2(X, Y) + 0.5);
+    if (up && Y < far - 2.0 && cell.x >= 0.0 && cell.y >= 0.0) {
+        uvec2 c = uvec2(cell);
+        if (h01(c, 7u) < 0.0035) heat = max(heat, 0.22 + 0.12 * sin(h01(c, 11u) * 6.2832 + t * 1.7));
+    }
+    if (up) {
+        int n = int(uP[8]);
+        for (int k = 0; k < 16; k++) {
+            if (k >= n) break;
+            float cx = uP[16 + 4 * k], cy = uP[17 + 4 * k], r = uP[18 + 4 * k], g = uP[19 + 4 * k];
+            float reach = floor(r * 4.0) + 2.0;
+            float gx = X - cx;
+            if (abs(gx) > reach + 1.0 || abs(Y - cy) > reach + 1.0) continue;
+            float gy = (Y - cy) * asp * 0.62;
+            float dd = sqrt(gx * gx * 1.35 + gy * gy);
+            float l = (clamp(r + 0.5 - dd, 0.0, 1.0) + (dd > r ? exp(-dd / (r * 0.9)) * 0.22 : 0.0)) * g;
+            heat = max(heat, l);
+        }
+    }
+    return heat;
+}
+float water(float X, float Y) {
+    float dc = uP[0], dr = uP[1], yh = uP[2], t = uP[3], sw = uP[6];
+    float row = floor(Y + 0.5);
+    float depth = (row - yh) / max(1.0, dr - yh);
+    float src = clamp(2.0 * yh - Y - 1.0, 0.0, yh - 1.0);
+    float amp = (0.4 + 2.5 * depth) * (1.0 + 2.5 * sw);
+    float sh = trunc(sin(row * 0.9 + t * 1.3) * amp + sin(row * 0.37 - t * 0.8) * amp * 0.6);
+    float m = sky(mod(X + sh, dc), src);
+    if (m <= 0.3) m = 0.0;
+    float ph = t * 0.6;
+    float a = X * 0.21 + row * 1.9;
+    float streak = (sin(a) * 0.45 * cos(ph) + cos(a) * 0.45 * sin(ph) + 0.55) * 0.5 * (1.0 - 0.6 * depth);
+    float hh = m * streak;
+    if (row == yh) hh = max(hh, uP[5]);
+    return hh;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], yh = uP[2];
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    float heat = floor(Y + 0.5) < yh ? sky(X, Y) : water(X, Y);
+    bool lit = h01(uvec2(p), 3u) < heat * 1.7;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? uP[80 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
 
         /** Crosscurrent, one fragment a dot. */
         private const val XC_FS = """#version 300 es

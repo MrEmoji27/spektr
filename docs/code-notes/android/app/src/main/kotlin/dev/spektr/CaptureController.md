@@ -41,3 +41,8 @@ Smoothstep: no kink at either end, so the dim neither jolts in nor lands with a 
 The cinematic fade uses smootherstep, flatter still at both ends: it lingers at full
 light, then lets go, and settles into black instead of arriving there.
 
+
+## `debugLit` (2026-11-24)
+
+Debug builds: the `lit` intent extra shows the mode at full brightness on the home screen, so it
+can be shot from a desk without a capture. The home screen otherwise dims it to `IDLE_DIM`.
