@@ -209,3 +209,11 @@ draws their dots round. The GPU would only save about 1.5 ms of CPU.
 `uploadOutline`), the rim by the 8 bands, up to 12 rings as (heart radii, width, light, profile
 power 2 or 3), continuous where the terminal reads a 1024-step table. Tablet: 60 fps at 1.19 px,
 4.1 and 5.0 ms.
+
+2026-11-25, Locket's lower arcs broke up (user). A width in heart radii is thick on the heart's
+sides and thin on its lower arcs, where the radii change fastest across the screen. `LOCKET_FS`
+now measures each distance against the slope of the heart radii, worked out from the formula
+(scale = rad / rh(angle); the outline's slope blended between neighbouring angles) and taken
+against a middle rate between the sides' and the top's, clamped 0.5 to 2: a ring is about as
+thick all the way round. Tried and dropped: `dFdx`/`dFdy` (steps in 2 x 2 blocks, frayed edges),
+and matching the sides' rate (every ring too heavy). GPU only; the terminal keeps its widths.

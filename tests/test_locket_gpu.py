@@ -24,7 +24,7 @@ def _ctx(st, k, w=113, h=34):
                tempo_bpm=120.0, beat_phase=(k / 30.0) % 1.0)
 
 
-def _shader_glow(P, r_h):
+def _shader_glow(P, r_h, even_width=False):
     P = np.asarray(P, dtype=np.float64)
     dc, dr, core, beat, n = int(P[0]), int(P[1]), P[2], P[3], int(P[4])
     Y, X = np.mgrid[0:dr, 0:dc].astype(np.float64)
@@ -40,11 +40,17 @@ def _shader_glow(P, r_h):
     tf = (1 - np.cos((tpos - t0) * np.pi)) * 0.5
     lv = P[16:24]
     band = lv[t0] * (1 - tf) + lv[t1] * tf
-    glow = np.where(np.abs(scale - core * (0.94 + 0.16 * band)) < 0.020 + 0.018 * beat + 0.016 * band,
+    even = np.ones_like(scale)
+    if even_width:
+        side = r_h[512]
+        g0 = 1.0 / (max(cx, 1.0) * side)
+        gy_, gx_ = np.gradient(scale)
+        even = np.clip(g0 / np.maximum(np.hypot(gx_, gy_), 1e-6), 0.35, 3.0)
+    glow = np.where(np.abs(scale - core * (0.94 + 0.16 * band)) * even < 0.020 + 0.018 * beat + 0.016 * band,
                     0.45 + 0.30 * band + 0.25 * beat, 0.0)
     for k in range(n):
         sc, w, a, pw = P[24 + 4 * k:28 + 4 * k]
-        d = np.abs(scale - sc) / w
+        d = np.abs(scale - sc) * even / w
         glow = np.where(d < 1, np.maximum(glow, a * (1 - d ** (3 if pw > 2.5 else 2))), glow)
     return glow
 
@@ -77,3 +83,4 @@ def test_the_shaders_maths_give_the_terminals_hearts(beat_mode):
             lit += int(h.sum())
     assert stray < 0.01 * lit, (stray, lit)
     assert rings >= 2
+

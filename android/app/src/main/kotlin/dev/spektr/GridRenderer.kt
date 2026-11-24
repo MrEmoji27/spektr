@@ -1526,7 +1526,8 @@ void main() {
 
         /** Locket at the screen's own detail: every pixel measured in heart radii (the outline in
          *  uTown, read between angles), the rim swelling by its band, the rings by their profile
-         *  (1 - d^2 or 1 - d^3) continuous where the terminal steps through a table.
+         *  (1 - d^2 or 1 - d^3) continuous where the terminal steps through a table, each as thick
+         *  all the way round as on the heart's sides.
          *  tests/test_locket_gpu.py runs a numpy copy of this shader. */
         private const val LOCKET_FS = """#version 300 es
 precision highp float;
@@ -1561,13 +1562,35 @@ void main() {
     int t1 = min(t0 + 1, 7);
     float tf = (1.0 - cos((tpos - float(t0)) * 3.14159265)) * 0.5;
     float band = mix(P(16 + t0), P(16 + t1), tf);
+    // A width in heart radii is thick on the heart's sides and thin on its lower arcs, where the
+    // radii change fastest across the screen: there a ring broke up. Every distance is measured by
+    // how fast the heart radii change here against a middle rate (between the sides' and the
+    // top's), so a ring is about as thick all the way round.
+    // The slope worked out from the formula (dFdx steps in 2 x 2 blocks and frays the edges):
+    // scale = rad / rh(angle), in picture units, then in pixels across and down.
+    float rad = sqrt(gx * gx + gy * gy);
+    // The outline's slope, blended between neighbouring angles (one step's slope jumps at the next
+    // and serrates the edge).
+    float rm = texelFetch(uTown, ivec2((i0 + 1023) % 1024, 0), 0).r;
+    float r0 = texelFetch(uTown, ivec2(i0, 0), 0).r;
+    float r1 = texelFetch(uTown, ivec2((i0 + 1) % 1024, 0), 0).r;
+    float r2 = texelFetch(uTown, ivec2((i0 + 2) % 1024, 0), 0).r;
+    float drh = mix(r1 - rm, r2 - r0, a - a0) * 0.5 * (1024.0 / 6.2831853);
+    vec2 dRad = vec2(gx, gy) / max(rad, 1e-4);
+    vec2 dAng = vec2(-gy, gx) / max(rad * rad, 1e-6);
+    vec2 slope = dRad / max(rh, 1e-3) - rad * drh * dAng / max(rh * rh, 1e-6);
+    float sxp = dc / (uOut.x * max(cx, 1.0)), syp = dr / (uOut.y * max(cy, 1.0));
+    float gs = length(slope * vec2(sxp, syp));
+    float side = texelFetch(uTown, ivec2(512, 0), 0).r;
+    float g0 = sqrt(sxp * syp) / max(side, 1e-3);
+    float even = clamp(g0 / max(gs, 1e-6), 0.5, 2.0);
     float glow = 0.0;
     float rimR = core * (0.94 + 0.16 * band), rimW = 0.020 + 0.018 * beat + 0.016 * band;
-    if (abs(scale - rimR) < rimW) glow = 0.45 + 0.30 * band + 0.25 * beat;
+    if (abs(scale - rimR) * even < rimW) glow = 0.45 + 0.30 * band + 0.25 * beat;
     for (int k = 0; k < 12; k++) {
         if (k >= n) break;
         vec4 r = uQ[6 + k];
-        float d = abs(scale - r.x) / r.y;
+        float d = abs(scale - r.x) * even / r.y;
         if (d < 1.0) glow = max(glow, r.z * (1.0 - (r.w > 2.5 ? d * d * d : d * d)));
     }
     uvec2 q = uvec2(p);
