@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
         val artist = intent.getStringExtra("artist").orEmpty()
         val lit = intent.getBooleanExtra("lit", false)
         val theme = intent.getStringExtra("theme")
+        intent.getStringExtra("herolang")?.let { EngineManager.debugHeroLanguage(it) }
         EngineManager.debugDotPx = intent.getFloatExtra("dotpx", 0f)
         lifecycleScope.launch {
             while (EngineManager.engine == null) kotlinx.coroutines.delay(100)

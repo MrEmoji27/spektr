@@ -39,6 +39,16 @@ older phones get the word without the glow.
 
 A tap swaps the name between spektr and the song's language, when the song has one.
 
+The launch flicker (2026-11-25): once a process, when the intro hands over (`heroIntroDone`, set
+by SpektrScreen's StartScreen `onDone`), the name strikes like a neon sign. Until then it waits
+dark under the intro. `heroBands` cuts the name into its characters as the script counts them
+(ICU grapheme clusters, placed by their real boxes, so Arabic and the Indic conjuncts split
+cleanly), and each band is dimmed on its own with a DstIn rect: `heroFlickerLevel` gives each
+character a turn in a fixed shuffle, a blip, dark, a dim try, dark, on, about 150 to 200 ms a
+step; then the middle character buzzes, the word dips once, and it holds. About 3.5 s. The bloom
+draws the same ink, so it flickers with the letters. Back from a capture it does not play again.
+Debug: `--es herolang ja` shows the name in that language from launch (any HERO_NAMES key).
+
 The morph: a soft edge sweeps left to right; behind it the new name, ahead of it the old.
 No line marks the edge: the two names simply give way to each other across it.
 

@@ -38,7 +38,9 @@ The biggest spektr yet. In short:
 - **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
   closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
 - **Eco watches your machine** and eases the frame rate on battery or under load.
-- **Android** draws at 60 to 120, runs the lyric modes, and got a focused round of its own.
+- **Android** draws at 60 to 120, draws 31 modes on the GPU at the screen's own detail, runs the
+  lyric modes, and got a focused round of its own. Tested on an 11.2-inch 2560x1536 tablet, in
+  landscape, where it looks its best.
 
 **Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
 being one. The beat tracker was rebuilt. There are twelve new visuals and a rebuilt Boot.
@@ -562,10 +564,14 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ![spektr starting on a tablet: the intro, then the home screen](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.avif)
 
-<sub>Cold start on a Lenovo tablet: the intro, then home on Lanterns, drawn by the GPU, `ember`.</sub>
+<sub>Cold start on the Lenovo Tab P11 Pro Gen 2 (11.2", 2560x1536): the intro, then home on Lanterns, drawn by the GPU, `ember`.</sub>
 
 The port got a focused round of its own. It is version 0.6.0 of the app, and it feels like an
 Android app now, not a terminal on a tablet.
+
+**Tested on one device:** a Lenovo Tab P11 Pro Gen 2 (TB132FU): an 11.2-inch 2560x1536 OLED at 120 Hz, MediaTek Kompanio 1300T with a Mali-G77 MC9 GPU, Android 14. Everything in this
+section was seen and measured there. It looks its best like that: a big screen, held sideways.
+Phones and other GPUs should work, fitted to their screen, but nobody has looked yet.
 
 **Look and controls**
 
@@ -582,6 +588,7 @@ Android app now, not a terminal on a tablet.
 - **A livelier start.** A CRT beam, bars that rise and jump on three kicks, then "spektr" lands a
   letter at a time and zooms through into the home screen, in the theme last on screen.
 - **The home name** is set in Orbitron, lit from inside by slow blobs of the theme's colours.
+  At launch it strikes like a neon sign, one character at a time, in whichever script it speaks.
   During a song in another script it sweeps into that language as soon as the song is found.
 - **Stop glides into home.** The music fades as a song's ending would, the picture settles and
   dims, and the home screen comes in over it: no black between a session and home. Tap start to
@@ -610,8 +617,9 @@ Android app now, not a terminal on a tablet.
   terminal's, with smooth curves and thin lines where the cells were coarse.
 - **Detail fits the device**: the app times each scene and picks how fine to draw it to keep the
   frame rate. Settings, picture, **scene detail** fixes it (sharp, balanced, light).
-- **Landscape only**, both ways round: the scenes are laid out wide.
-- **What the GPU needs**: OpenGL ES 3.0. Tested on a Mali-G77 MC9 at 60 fps; a weaker GPU draws
+- **Landscape only**, both ways round: the scenes are laid out wide, and a big screen
+  sideways is where they look best.
+- **What the GPU needs**: OpenGL ES 3.0. Tested on that tablet's Mali-G77 MC9 at 60 fps; a weaker GPU draws
   coarser dots, and below that pick scene detail **light**. Star Trails wants ES 3.2 or float
   colour buffers, and auto detail wants the GPU timer; without them, cells and a fixed detail. A
   mode whose shader a phone's driver refuses falls back to cells, never a blank screen.
@@ -638,7 +646,7 @@ Android app now, not a terminal on a tablet.
 | Linux or macOS | paste into a terminal: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh \| sh` |
 | Linux, no install | download `spektr`, then `chmod +x spektr` and run it. Needs Ubuntu 18.10, Debian 10, Fedora 29 or newer |
 | Python | `pip install spektr-audio`, or `pipx install spektr-audio` to give it an environment of its own. Then run `spektr` |
-| Android | `spektr-android-0.6.0-arm64-v8a.apk`, Android 10 or newer |
+| Android | `spektr-android-0.6.0-arm64-v8a.apk`, Android 10 or newer, OpenGL ES 3.0; tested on a Lenovo Tab P11 Pro Gen 2 (11.2", 2560x1536), landscape |
 
 Windows may warn the first time because the app isn't signed: choose **More
 info**, then **Run anyway**.

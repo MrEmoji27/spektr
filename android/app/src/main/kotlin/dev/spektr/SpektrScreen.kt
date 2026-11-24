@@ -206,7 +206,7 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
                 ramp = EngineManager.introRamp,
                 bg = EngineManager.introBg,
                 ready = engine != null && palette != null,
-                onDone = { introDone = true },
+                onDone = { introDone = true; heroIntroDone = true },
             )
         }
     }

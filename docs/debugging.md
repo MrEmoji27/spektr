@@ -822,6 +822,10 @@ Still wrong: close the tab and open a new one.
 
 ## Android app
 
+The one device it has been tested on: a Lenovo Tab P11 Pro Gen 2 (TB132FU), 11.2-inch 2560x1536
+OLED at 120 Hz, Kompanio 1300T, Mali-G77 MC9, Android 14, in landscape. Every number below comes
+from it. On anything else, say so in a report: the doctor's device rows give the model and GPU.
+
 **"what's new" is gone from the home screen.** It moved: settings, about, what's new.
 
 **The controls at the bottom look different.** That is the deck. Settings, picture, deck:

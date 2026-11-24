@@ -6,7 +6,12 @@ screen. The APK carries its own version line: Android v0.6.0 ships inside the
 spektr 0.7.0 release, and its derived Android `versionCode` is 600.
 
 This is an ambient display for a big screen, not a tool. It is meant to sit on a
-desk or stand and be watched while another device does the work. It visualises
+desk or stand and be watched while another device does the work.
+
+**Tested on one device:** a Lenovo Tab P11 Pro Gen 2 (TB132FU): an 11.2-inch 2560x1536 OLED at 120 Hz, MediaTek Kompanio 1300T with a Mali-G77 MC9 GPU, Android 14, 320 dpi. Every
+screenshot, benchmark and frame rate in this file comes from it. The app is landscape only and
+looks its best on a big screen held sideways, like that one. Smaller screens and other GPUs
+work, with the scenes fitted to them, but have not been seen. It visualises
 the device it runs on: Android cannot read the audio playing on a different
 computer, so a tablet running spektr can show the tablet's audio, not the audio
 coming from your PC.
@@ -15,7 +20,7 @@ coming from your PC.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.avif" alt="spektr starting on a tablet: the intro, then the home screen on Lanterns, ember" width="100%">
-  <br><sub>Cold start: the intro, then home on Static Shooting Star, <code>ultraviolet</code>.
+  <br><sub>Cold start on the Lenovo Tab P11 Pro Gen 2 (11.2", 2560x1536): the intro, then home on Lanterns, drawn by the GPU, <code>ember</code>.
   The picture behind the buttons is the engine running, not a still.</sub>
 </p>
 
@@ -247,7 +252,7 @@ browser or file manager to install an APK.
 | Star Trails on the GPU | ES 3.2, or `GL_EXT_color_buffer_float` / `_half_float` | Star Trails in cells |
 | auto detail | `GL_EXT_disjoint_timer_query` | each scene stays at about 2.2 million dots for the screen |
 
-Tested on one GPU only, a Mali-G77 MC9 (MediaTek Kompanio 1300T, 2560x1536): 60 fps at 1 to 1.7
+Tested on one GPU only, the Mali-G77 MC9 in the Lenovo Tab P11 Pro Gen 2 (11.2", 2560x1536): 60 fps at 1 to 1.7
 screen pixels a dot. A weaker GPU steers to coarser dots, up to 3 screen pixels a dot; slower
 still, the frame rate drops, and Settings, picture, scene detail: **light** fixes it. A shader a
 driver refuses costs that mode its GPU path, not the app: GridRenderer tells the engine, which

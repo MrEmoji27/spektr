@@ -82,6 +82,15 @@ count and then follows what the scene costs the GPU, timed every frame: finer on
 on a slow one or at a high frame rate. Settings, picture, scene detail: "auto" does that; "sharp"
 (one pixel a dot), "balanced" and "light" fix it.
 
+**Android: the name strikes like a neon sign at launch.** Once the intro hands over, each
+character of "spektr" flickers on in its own turn, slow enough to see, one buzzes, then it holds:
+about three and a half seconds, once a launch. Characters as each script counts them, so the name
+in Japanese, Hindi, Tamil, Arabic or any of its fifteen languages flickers the same way.
+
+**Android: tested on one device, said everywhere.** The README, the Android README, the release
+notes and the debugging guide name it: Lenovo Tab P11 Pro Gen 2, 11.2-inch 2560x1536, landscape,
+where it looks its best.
+
 **Android: what the GPU needs.** OpenGL ES 3.0, now declared in the manifest. A scene whose
 shader a phone's driver refuses is drawn in cells by the engine, where before it went blank; the
 doctor lists it. Tested on a Mali-G77 MC9; README and android/README say what a weaker GPU gets.

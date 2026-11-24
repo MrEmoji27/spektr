@@ -683,6 +683,16 @@ object EngineManager {
     var heroLocal by mutableStateOf(false)
     private var langTick = 0
 
+    /** Debug: a language set by hand stays; the song's is not read over it. */
+    private var heroPinned = false
+
+    /** Debug builds: the name in [lang] from launch, to see it in every script. */
+    fun debugHeroLanguage(lang: String) {
+        heroPinned = lang.isNotEmpty()
+        songLanguage = lang
+        heroLocal = lang.isNotEmpty()
+    }
+
     /** Called as capture ends: the name speaks the song's language, if it has one. */
     fun heroOnStop() {
         heroLocal = songLanguage.isNotEmpty()
@@ -1434,7 +1444,7 @@ object EngineManager {
                     }
                     if (++langTick % 20 == 0) {
                         runCatching { e.songLanguage() }.onSuccess {
-                            if (it != songLanguage) {
+                            if (it != songLanguage && !heroPinned) {
                                 songLanguage = it
                                 heroLocal = it.isNotEmpty()
                             }

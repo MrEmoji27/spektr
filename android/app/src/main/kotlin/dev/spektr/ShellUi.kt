@@ -369,11 +369,33 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
             last = it
         }
     }
+    // Launch only: the name strikes like a neon sign once the intro hands over, character by
+    // character, then never again while the app lives. Characters are the script's own (heroBands),
+    // so every language the name speaks flickers alike.
+    val armed = heroIntroDone
+    // Milliseconds into the flicker: -1 waiting for the intro (dark), past its end steady.
+    var flickMs by remember { androidx.compose.runtime.mutableFloatStateOf(if (heroFlickered) 1e9f else -1f) }
+    LaunchedEffect(armed) {
+        if (heroFlickered) {
+            flickMs = 1e9f
+            return@LaunchedEffect
+        }
+        if (!armed) return@LaunchedEffect
+        heroFlickered = true
+        val start = androidx.compose.runtime.withFrameNanos { it }
+        while (flickMs < HERO_FLICKER_MAX_MS) {
+            flickMs = (androidx.compose.runtime.withFrameNanos { it } - start) / 1e6f
+        }
+        flickMs = 1e9f
+    }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer(cacheSize = 8)
     fun style(f: FontFamily) = TextStyle(fontFamily = f, fontSize = size.sp)
     val now = remember(shown.first, shown.second, size) { measurer.measure(shown.first, style(shown.second)) }
     val was = remember(leaving, size) { leaving?.let { measurer.measure(it.first, style(it.second)) } }
     val lava = remember(palette) { lavaColours(palette) }
+    // The name's characters as the script counts them, left to right on screen: each a band of the
+    // word that flickers on its own.
+    val bands = remember(now) { heroBands(shown.first, now) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val padPx = with(density) { HERO_PAD.toPx() }
     val wPx = maxOf(now.size.width, was?.size?.width ?: 0) + 2 * padPx
@@ -406,6 +428,19 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
             drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), edge - feather, edge),
                 blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             canvas.restore()
+        }
+        val ms = flickMs
+        if (ms < HERO_FLICKER_MAX_MS) {
+            val x0 = at(now).x
+            val n = bands.size + 1
+            for (i in 0 until n) {
+                val level = if (ms < 0f) 0f else heroFlickerLevel(i, n, ms)
+                if (level >= 1f) continue
+                val left = if (i == 0) 0f else x0 + bands[i - 1]
+                val right = if (i == n - 1) w else x0 + bands[i]
+                drawRect(Color.Black.copy(alpha = level), androidx.compose.ui.geometry.Offset(left, 0f),
+                    androidx.compose.ui.geometry.Size(right - left, h), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
         }
         val ww = w - 2 * padPx
         val wh = h - 2 * padPx
@@ -444,6 +479,87 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         androidx.compose.foundation.Canvas(Modifier.size(wDp, hDp), onDraw = ink)
     }
 }
+
+/** Set when the intro hands over to home: the name's launch flicker waits for it, so it is seen. */
+internal var heroIntroDone by mutableStateOf(false)
+
+/** The launch flicker has played: once a process, never on the way back from a capture. */
+private var heroFlickered = false
+
+/** Where one character of the name ends and the next begins, in x from the text's left: n - 1
+ *  edges for n characters. Characters as the script counts them (grapheme clusters, so a Hindi
+ *  conjunct's pieces or a Japanese kana each count once), placed by where they really are on
+ *  screen, so Arabic, written right to left and joined, splits the same way. */
+private fun heroBands(text: String, layout: androidx.compose.ui.text.TextLayoutResult): FloatArray {
+    val it = android.icu.text.BreakIterator.getCharacterInstance()
+    it.setText(text)
+    val spans = mutableListOf<FloatArray>()
+    var s = it.first()
+    var e = it.next()
+    while (e != android.icu.text.BreakIterator.DONE) {
+        var lo = Float.MAX_VALUE
+        var hi = -Float.MAX_VALUE
+        for (k in s until e) {
+            val box = layout.getBoundingBox(k)
+            if (box.width > 0f) {
+                lo = minOf(lo, box.left)
+                hi = maxOf(hi, box.right)
+            }
+        }
+        if (hi > lo) spans += floatArrayOf(lo, hi)
+        s = e
+        e = it.next()
+    }
+    spans.sortBy { (it[0] + it[1]) / 2 }
+    return FloatArray(maxOf(0, spans.size - 1)) { j ->
+        val a = spans[j]
+        val b = spans[j + 1]
+        ((a[1] + b[0]) / 2).coerceIn((a[0] + a[1]) / 2, (b[0] + b[1]) / 2)
+    }
+}
+
+/** The launch flicker is over by now, however many characters. */
+private const val HERO_FLICKER_MAX_MS = 3800f
+
+/** One character's brightness, 0 to 1, [ms] into the flicker. Each strikes like a tube on its
+ *  own turn (an order that jumps about the word): a blip, dark, a dim try, dark, on, each step
+ *  held long enough to see. When all are lit, one weak character buzzes on a while, then the whole
+ *  word dips once and holds. */
+internal fun heroFlickerLevel(i: Int, n: Int, ms: Float): Float {
+    val turnOf = heroTurns(n)[i]
+    val step = minOf(230f, 1300f / maxOf(1, n - 1))
+    val start = 300f + turnOf * step
+    val all = 300f + (n - 1) * step + HERO_STRIKE.last()[0]
+    var level = 0f
+    val t = ms - start
+    for (k in HERO_STRIKE) if (t >= k[0]) level = k[1] else break
+    val weak = n / 2
+    if (i == weak && t >= HERO_STRIKE.last()[0]) {
+        val u = ms - all
+        for (k in HERO_BUZZ) if (u >= k[0]) level = k[1] else break
+    }
+    val dip = ms - all - 1250f
+    if (dip in 0f..170f) level *= 0.35f
+    return if (ms >= all + 1500f) 1f else level
+}
+
+/** Each character's turn to strike: a fixed shuffle, so the word never lights left to right. */
+private fun heroTurns(n: Int): IntArray {
+    val byHash = (0 until n).sortedBy { kotlin.math.sin(it * 12.9898 + 4.1) * 43758.5453 % 1.0 }
+    return IntArray(n).also { turns -> byHash.forEachIndexed { turn, i -> turns[i] = turn } }
+}
+
+/** One character striking: (ms from its turn, brightness), held to the next step. */
+private val HERO_STRIKE = arrayOf(
+    floatArrayOf(0f, 0.9f), floatArrayOf(150f, 0.04f), floatArrayOf(330f, 0.55f),
+    floatArrayOf(480f, 0.08f), floatArrayOf(640f, 1f),
+)
+
+/** The weak one after all are lit: (ms, brightness). */
+private val HERO_BUZZ = arrayOf(
+    floatArrayOf(0f, 1f), floatArrayOf(250f, 0.12f), floatArrayOf(420f, 0.8f), floatArrayOf(520f, 0.1f),
+    floatArrayOf(700f, 1f), floatArrayOf(900f, 0.3f), floatArrayOf(980f, 1f),
+)
 
 /** How long the sweep takes to cross the name. */
 private const val HERO_MORPH_MS = 900

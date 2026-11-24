@@ -25,7 +25,8 @@ speakers are playing.
 **Eighty-eight render modes. Eighty themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
-desk. See [spektr on Android](#spektr-on-android).
+desk. It has been tested on one device, an 11.2-inch 2560x1536 tablet, and it is made for a big
+screen turned sideways. See [spektr on Android](#spektr-on-android).
 
 ## Install
 
@@ -556,7 +557,7 @@ Why loopback needs `soundcard` rather than `sounddevice`, and how to read `--dia
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.avif" alt="spektr starting on a tablet: the intro, then the home screen on Lanterns, ember" width="100%">
-  <br><sub>Cold start on the tablet: the intro, then home on Static Shooting Star, <code>ultraviolet</code>.
+  <br><sub>Cold start on the tablet: the intro, then home on Lanterns, drawn by the GPU, <code>ember</code>.
   The picture behind the buttons is the engine running, not a still.</sub>
 </p>
 
@@ -570,6 +571,11 @@ same themes. Click to expand.</summary>
 propped on the desk, an old phone in a stand, anything you look at rather than hold. This
 is decoration and it is meant to be. There is nothing here you cannot do better on the
 desktop.
+
+**Where it was tested.** One device: a Lenovo Tab P11 Pro Gen 2 (TB132FU): an 11.2-inch 2560x1536 OLED at 120 Hz, MediaTek Kompanio 1300T with a Mali-G77 MC9 GPU, Android 14. Every picture,
+number and frame rate here comes from it. The app runs landscape only, and it looks its best on
+a big screen held sideways, like that one: the scenes are laid out wide. A phone works and fits
+the scenes to its screen, but smaller is smaller.
 
 **What it captures.** Whatever that device is playing. Android gives no app a way to read
 another device's audio, so the tablet draws the tablet. Put the music on it and let the
@@ -622,8 +628,8 @@ computed. Curves instead of staircases.
 64-bit ARM, and a GPU with OpenGL ES 3.0, which every phone of the last several years has.
 Sideload it, allowing installs from your browser the first time.
 
-**The GPU.** The GPU-drawn modes were tested on one GPU: a Mali-G77 MC9 (MediaTek Kompanio
-1300T), where they hold 60 fps at 1 to 1.7 screen pixels a dot. A weaker GPU gets coarser dots,
+**The GPU.** The GPU-drawn modes were tested on one GPU: the Mali-G77 MC9 in that tablet
+(2560x1536), where they hold 60 fps at 1 to 1.7 screen pixels a dot. A weaker GPU gets coarser dots,
 down to 3 screen pixels a dot; past that the frame rate drops, and **scene detail: light** is
 the answer. Star Trails wants OpenGL ES 3.2 or float colour buffers; without them it draws in
 cells. Auto detail needs the GPU timer (`GL_EXT_disjoint_timer_query`); without it each scene
