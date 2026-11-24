@@ -14,7 +14,7 @@ coming from your PC.
 ## What it looks like
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.webp" alt="spektr starting on a tablet: the intro, then the home screen on Static Shooting Star, ultraviolet" width="100%">
+  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.avif" alt="spektr starting on a tablet: the intro, then the home screen on Lanterns, ember" width="100%">
   <br><sub>Cold start: the intro, then home on Static Shooting Star, <code>ultraviolet</code>.
   The picture behind the buttons is the engine running, not a still.</sub>
 </p>

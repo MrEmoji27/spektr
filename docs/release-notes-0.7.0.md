@@ -560,7 +560,7 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### On Android
 
-![spektr starting on a tablet: the intro, then the home screen](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.webp)
+![spektr starting on a tablet: the intro, then the home screen](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.avif)
 
 <sub>Cold start on a Lenovo tablet: the intro, then home on Static Shooting Star, `ultraviolet`.</sub>
 
