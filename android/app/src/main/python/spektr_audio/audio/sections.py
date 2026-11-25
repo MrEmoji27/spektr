@@ -131,3 +131,75 @@ class SectionTracker:
             )
 
         return "steady", 0.0
+
+
+# --- The drop, as the bass coming back (2026-11-25) -------------------------------------------
+
+DROP_KICK_HZ = (35.0, 130.0)  # where a drop's kick and sub live
+DROP_FAST_S = 0.06            # the kick band's level, smoothed this much
+DROP_LOOK_S = 2.0             # it must have been away for nearly all of this long...
+DROP_AWAY_Q = 90.0            # ...its 90th percentile over that span sits low (a kick in it blocks)
+DROP_RISE_DB = 9.0            # ...and it comes back at least this far over it
+DROP_NEAR_PEAK_DB = 7.0       # to within this of the loudest bass the song has had
+DROP_PEAK_FALL_DB_S = 0.08    # that peak forgets this fast (a quieter song takes over in a minute)
+DROP_GAP_S = 8.0              # no two drops closer than this
+DROP_WARM_S = 6.0             # nothing before this much music has been heard
+DROP_SHARE = 0.45             # and the bass is at least this share of all the power: a drop is bass
+
+
+class BassReturn:
+    """A drop: the kick band, absent for seconds, back at full strength.
+
+    Fed the kick band's power each hop, before any gain, so a build the auto-gain lifted cannot
+    hide the jump. The section tracker above wants a build first and missed two of the three
+    drops in a 156 BPM EDM track; the bass coming back is what a drop is, build or not."""
+
+    __slots__ = ("_fast", "_hist", "_hi", "_n", "_peak", "_heard", "_t_drop", "_step", "seq",
+                 "strength", "_sub", "_sub_at", "_total")
+
+    def __init__(self) -> None:
+        self.seq = 0
+        self.strength = 0.0
+        self.reset()
+
+    def reset(self) -> None:
+        self._fast = None
+        self._hist = np.full(int(DROP_LOOK_S / 0.05) + 1, -200.0)
+        self._hi = 0
+        self._n = 0
+        self._peak = -200.0
+        self._heard = 0.0
+        self._t_drop = -1e9
+        self._sub = 0.0
+        self._sub_at = 0.0
+        self._total = None
+
+    def feed(self, power: float, total: float, dt: float, now: float) -> bool:
+        """One hop of the kick band's power and of all the power; True on the hop a drop lands."""
+        if dt <= 0.0:
+            return False
+        a = 1.0 - np.exp(-dt / DROP_FAST_S)
+        self._fast = power if self._fast is None else self._fast + (power - self._fast) * a
+        self._total = total if self._total is None else self._total + (total - self._total) * a
+        db = 10.0 * np.log10(self._fast + 1e-12)
+        self._heard += dt
+        self._peak = max(db, self._peak - DROP_PEAK_FALL_DB_S * dt)
+        # the look-back history, one value per 50 ms, kept from before this moment
+        self._sub_at += dt
+        fired = False
+        if self._n >= self._hist.size // 2 and self._heard >= DROP_WARM_S \
+                and now - self._t_drop >= DROP_GAP_S:
+            away = float(np.percentile(self._hist[: min(self._n, self._hist.size)], DROP_AWAY_Q))
+            rise = db - away
+            if (rise >= DROP_RISE_DB and db >= self._peak - DROP_NEAR_PEAK_DB
+                    and self._fast >= DROP_SHARE * max(self._total, 1e-12)):
+                self.seq += 1
+                self.strength = float(np.clip((rise - DROP_RISE_DB) / 9.0 + 0.6, 0.0, 1.0))
+                self._t_drop = now
+                fired = True
+        if self._sub_at >= 0.05:
+            self._sub_at -= 0.05
+            self._hist[self._hi] = db
+            self._hi = (self._hi + 1) % self._hist.size
+            self._n += 1
+        return fired

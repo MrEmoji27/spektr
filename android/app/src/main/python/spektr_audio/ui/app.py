@@ -48,6 +48,9 @@ LYRICS_NUDGE_S = 0.5
 #: The settings rows that live on the lyrics page, in the order it shows them.
 LYRIC_ROWS = ("lyrics_lookup", "lyrics_script", "native_letters", "lyric_sweep", "word_pop", "lyric_reading",
               "lyrics_delay", "lyrics_align", "lyric_line_backdrop", "lyric_line_font")
+#: The settings rows that live on the source page.
+SOURCE_ROWS = ("source_input", "source_device", "source_live")
+SOURCE_NAMES = {"system": "system audio", "mic": "microphone"}
 
 CHROME_IDLE_S = 4.0
 
@@ -1647,7 +1650,7 @@ class Spektr(App):
         self._glow_said = None
         self._glow_note_text = ""
         rows, values = self._settings_rows(self.viz, self.settings)
-        main = [r for r in rows if r.key not in LYRIC_ROWS]
+        main = [r for r in rows if r.key not in LYRIC_ROWS and r.key not in SOURCE_ROWS]
         door = next((i for i, r in enumerate(rows) if r.key in LYRIC_ROWS), len(main))
         main.insert(door, Setting(
             "lyrics", "lyrics", [],
@@ -1657,7 +1660,49 @@ class Spektr(App):
             "the words light as they are sung, their timing against the music, the reading under "
             "a line in another script, and the Lyric Line font. Press → to open it.",
         ))
+        main.append(Setting(
+            "source", "source", [],
+            live=lambda: f"{SOURCE_NAMES.get(self.settings.source, 'system audio')}  → open",
+            step=lambda delta: self.call_after_refresh(self.action_source_settings) if delta > 0 else None,
+            note="Where the sound comes from: what this computer plays, or a microphone, and "
+            "which device. Press → to open it.",
+        ))
         self._open_overlay(SettingsPanel(main, values, start=start), self._save_settings)
+
+    def action_source_settings(self) -> None:
+        """The source page of the settings: esc goes back to the settings, on the source row."""
+        rows, values = self._settings_rows(self.viz, self.settings)
+        mine = [r for r in rows if r.key in SOURCE_ROWS]
+        mine.sort(key=lambda r: SOURCE_ROWS.index(r.key))
+
+        def back() -> None:
+            self._save_settings()
+            self.call_after_refresh(lambda: self.action_settings(start="source"))
+
+        self._open_overlay(
+            SettingsPanel(mine, values, title="settings · source", hint="↑↓ choose · ←→ change · esc back"),
+            back,
+        )
+
+    def _step_source_input(self, delta: int) -> None:
+        """System audio or a microphone, one step along."""
+        order = list(config.SOURCE_CHOICES)
+        cur = order.index(self.settings.source) if self.settings.source in order else 0
+        new = order[max(0, min(len(order) - 1, cur + delta))]
+        if new != self.settings.source:
+            self.viz.set_source(new, "")
+            self._save_settings()
+
+    def _step_source_device(self, delta: int) -> None:
+        """The next or previous device of the kind listened to; first is the OS default."""
+        from ..audio.capture import device_names
+
+        names = [""] + device_names(self.settings.source)
+        cur = names.index(self.settings.source_device) if self.settings.source_device in names else 0
+        new = names[max(0, min(len(names) - 1, cur + delta))]
+        if new != self.settings.source_device:
+            self.viz.set_source(self.settings.source, new)
+            self._save_settings()
 
     def _lyrics_door(self) -> str:
         s = self.settings
@@ -2172,8 +2217,31 @@ class Spektr(App):
                 "picture changing as you pick them.",
             ),
             Setting(
-                "source",
-                "source",
+                "source_input",
+                "listen to",
+                [],
+                SOURCE_NAMES.get,
+                live=lambda: s.source,
+                step=self._step_source_input,
+                note="System audio: what this computer plays, taken from its output. Microphone: "
+                "a voice or a room, for a podcast or a talk. On the microphone the bars span the "
+                "voice, the gate learns the room's own hum, and there is no beat clock. The "
+                "microphone is only ever opened when you pick it here.",
+            ),
+            Setting(
+                "source_device",
+                "device",
+                [],
+                lambda v: v or ("default output" if s.source == "system" else "default microphone"),
+                live=lambda: s.source_device,
+                step=self._step_source_device,
+                note=lambda: ("Which output to listen to. The default follows Windows: change the "
+                              "output there and spektr follows it." if s.source == "system" else
+                              "Which microphone. The default is the one Windows calls default."),
+            ),
+            Setting(
+                "source_live",
+                "now",
                 [],
                 live=source_now,
                 step=lambda delta: viz.restart_capture() if delta > 0 else viz.reset_capture(),

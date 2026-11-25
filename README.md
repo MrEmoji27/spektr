@@ -437,7 +437,7 @@ tip drifts through the empty end of the footer; settings (`c`), **tips**, turns 
 | `v` | Visualizer picker, live preview, `/` filter | | `d` / `D` | Next audio source / back to the default |
 | `l` | Loadout, which modes are offered at all | | `s` | Shuffle on/off, set what it cycles in `c` |
 | `t` | Theme picker, live preview, `/` filter | | `[` `]` | Sensitivity down / up, or the words half a second earlier or later in Lyrics |
-| `c` | Settings, frame rate, bands, sensitivity, gate, source | | `g` `G` | Noise gate down / up |
+| `c` | Settings, frame rate, bands, sensitivity, gate, source page | | `g` `G` | Noise gate down / up |
 | `m` / `space` | Next mode (`M` for previous) | | `r` | Reload themes and plugins from disk |
 | `T` | Next theme | | `p` | Frame time and FPS |
 | `f` | Hide header and footer, full-screen visual | | `h` / `?` | Help, every key, and what each thing means |
@@ -546,9 +546,15 @@ which is what the Stereo, VU, Needle and Gonio modes read.
 | **Linux** | PulseAudio or PipeWire monitor through `soundcard`, or a monitor input. |
 | **macOS** | Needs a loopback device such as BlackHole or Soundflower. Untested on real hardware. Setup in [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md). |
 
-It taps whatever your system calls the default output and stays there. It will never pick
-your microphone on its own. If the picture is flat, run `spektr --diagnose`: it opens every
-candidate in turn and prints what it measured, which usually settles it.
+It taps whatever your system calls the default output. Switch the output in Windows (headphones
+to speakers) and spektr follows it within a second. It will never pick your microphone on its own.
+If the picture is flat, run `spektr --diagnose`: it opens every candidate in turn and prints what
+it measured, which usually settles it.
+
+**Source page.** Settings (`c`), **source**, then →. Pick what to listen to (system audio or a
+microphone) and which device. The microphone is for a podcast or a room: spektr as a picture
+behind people talking. On the microphone the bars span the voice (80 Hz to 6 kHz), the gate
+learns the room's own hum, and there is no beat clock, because speech has none.
 
 Why loopback needs `soundcard` rather than `sounddevice`, and how to read `--diagnose`:
 **[docs/audio-capture.md](https://github.com/MrEmoji27/spektr/blob/main/docs/audio-capture.md)**.
@@ -681,6 +687,14 @@ or beat, the old way, only the big ones. `spektr --react beat`.
 
 On synthetic acid with every hit known (`python tools/acid_bench.py`), it hears 90 to 99% of
 the hits; the onset detector before it heard 12 to 36%.
+
+### Kicks and drops
+
+The bars come from long windows, and a long window smears a kick flat. With hits on, each bar
+also carries its last 21 ms, so a kick pops and the bars fall back before the next one. When
+spektr knows the tempo the bars always fall within half a beat. A drop (the bass back at full
+after seconds away) hits every mode at full strength with a flash. Side by side with cava and
+cliamp on an EDM track, this is where spektr was weakest; the numbers are in the debugging guide.
 
 **Gonio Beat** is Gonio on the beat: the same scope, and on every kick the trace punches out,
 glows a moment longer, and leaves an echo of its own shape that swells away. A change of section

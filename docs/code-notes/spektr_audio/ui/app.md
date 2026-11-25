@@ -892,3 +892,13 @@ repair came a tick later, in another write. Now `_display` leaves the update in 
 nothing (headless, a batch) `_end_update` never runs, and `_display` does the old forget. See
 widget.md, "One write". Check after a Textual upgrade: `_begin_update` / `_end_update` must still
 bracket the write in `App._display`.
+
+
+## `Spektr.action_source_settings` (2026-11-25)
+
+The source rows (`SOURCE_ROWS`) live on a page of their own, like the lyrics page: the main
+settings shows one **source** row (`→ open`), the page shows **listen to**, **device** and
+**now**. Both changeable rows are `live` + `step`, not choices: the device list depends on the
+input, so it is read fresh on each step (`capture.device_names`), and the panel's own values
+never go stale. A change calls `viz.set_source` (the widget sets the analyser's voice profile)
+and saves.

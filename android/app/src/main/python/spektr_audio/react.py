@@ -11,6 +11,11 @@ With react "hits" (the default since 2026-11-07):
   modes' own effects (``ctx.onset_seq``, ``ctx.onsets``), on top of the accents. The accents alone
   fired 1.3 times a second on a 160 BPM acid track, under half its beats.
 - ``ctx.flux`` (``ctx.drive``) takes the loudest band light too.
+- The bars are multiplied by ``frame.transient`` first: the last 21 ms against each bar's own
+  85-170 ms window (analysis.py ``_fast_shape``), so a kick pops and the bars fall between kicks.
+- With a tempo the springs fall in at most ``RELEASE_BEATS`` of a beat (``punch["release"]``).
+- A drop (``frame.drop_seq``, audio/sections.py BassReturn) is an onset at full strength for every
+  mode, JP too, with the fast attack and a flash that lifts every bar for ``DROP_FLASH_S``.
 
 With "beat" everything passes as it came and the onsets are the accents alone, as through 0.7.0.
 """
@@ -26,6 +31,10 @@ BIG_HIT = 0.65          # a hit this strong, in the low band or across three, fi
 BIG_HIT_GAP_S = 0.12    # but not closer than this
 LIFT_AVG_S = 0.5        # a band lifts by how far its light stands over its own last half second
 LIFT_KEEP = 0.6         # ...of which this share is taken off: pops stay, a steady floor does not
+DROP_LIFT = 0.7         # a drop lifts every bar this far toward the top...
+DROP_FLASH_S = 0.22     # ...dying with this time constant
+DROP_PUNCH_S = 0.2      # and the springs keep the fast attack this long
+RELEASE_BEATS = 0.5     # with a tempo, the springs fall in at most this much of a beat
 
 
 #: Families whose effects fire on the accents only, with react "hits" too: the JP modes are built to
@@ -60,11 +69,18 @@ class Reaction:
         self._env_avg = np.zeros(5)
         self._t_last = None
         self._map: tuple = (np.zeros(0, dtype=np.int64), np.zeros(0))
+        self.drops = 0           # drops heard since this picture started, counted as onsets
+        self._seen_drop: int | None = None
+        self._drop_t = -1e9
+        self._drop_newer = False
 
     def onset_seq(self, frame, m=None) -> int:
-        return frame.accent_seq if beat_only(m) else frame.accent_seq + self.extra
+        base = frame.accent_seq + self.drops
+        return base if beat_only(m) else base + self.extra
 
     def onset_strength(self, frame, m=None) -> float:
+        if self._drop_newer:
+            return 1.0
         if beat_only(m):
             return frame.accent_strength
         return self._hit_strength if self._hit_newer else frame.accent_strength
@@ -79,15 +95,34 @@ class Reaction:
         if accent != self._seen_accent:
             if accent > self._seen_accent:
                 self._hit_newer = False
+                self._drop_newer = False
                 self._t = now
             self._seen_accent = accent
         self._hit_flux = 0.0
         hits = getattr(frame, "hits", None)
         if hits is None:
             return bands, left, right, punch
+        drop = getattr(frame, "drop_seq", 0)
+        if self._seen_drop is None:
+            self._seen_drop = drop
         if not hits_on or frame.silent:
             self._seen_hit = hits.seq
+            self._seen_drop = drop
             return bands, left, right, punch
+        if drop != self._seen_drop:
+            if drop > self._seen_drop:
+                self.drops += 1
+                self._drop_t = now
+                self._drop_newer = True
+                self._hit_newer = False
+                self._t = now
+            self._seen_drop = drop
+        tr = getattr(frame, "transient", None)
+        if tr is not None and len(tr) == len(bands):
+            bands = np.minimum(bands * tr, 1.0)
+            if len(tr) == len(left):
+                left = np.minimum(left * tr, 1.0)
+                right = np.minimum(right * tr, 1.0)
         if hits.seq != self._seen_hit:
             self._seen_hit = hits.seq
             groups = hits.last_groups
@@ -100,6 +135,7 @@ class Reaction:
                 self.extra += 1
                 self._hit_strength = hits.strength
                 self._hit_newer = True
+                self._drop_newer = False
                 self._t = now
         env = np.asarray(hits.env, dtype=np.float64)
         self._hit_flux = 0.8 * float(env.max())
@@ -112,12 +148,22 @@ class Reaction:
         pop = np.clip(env - LIFT_KEEP * self._env_avg, 0.0, 1.0)
         which, gain = self._band_map(len(bands), band_hz)
         lift = gain * pop[which]
+        since = now - self._drop_t
+        if 0.0 <= since < 5.0 * DROP_FLASH_S:
+            lift = np.maximum(lift, DROP_LIFT * float(np.exp(-since / DROP_FLASH_S)))
+            if since < DROP_PUNCH_S:
+                self._punch_until = max(self._punch_until, self._drop_t + DROP_PUNCH_S)
         if float(lift.max()) > 1e-3:
             bands = bands + lift * (1.0 - np.clip(bands, 0.0, 1.0))
             left = left + lift * (1.0 - np.clip(left, 0.0, 1.0))
             right = right + lift * (1.0 - np.clip(right, 0.0, 1.0))
         if now < self._punch_until:
             punch = {"attack": HIT_ATTACK_S, "attack_zeta": 0.85}
+        bpm = float(getattr(frame, "tempo_bpm", 0.0) or 0.0)
+        if bpm > 40.0:
+            # A bar that cannot fall between two kicks shows no kick: glide's 0.75 s release held
+            # the bars up through a 385 ms beat at 156 BPM.
+            punch = dict(punch, release=RELEASE_BEATS * 60.0 / bpm)
         return bands, left, right, punch
 
     def _band_map(self, n: int, band_hz):

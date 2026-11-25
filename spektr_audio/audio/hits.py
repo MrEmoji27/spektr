@@ -88,6 +88,10 @@ class Hits:
         self.n_fft = 1 << int(np.ceil(np.log2(max(256.0, WINDOW_S * self.rate))))
         self._win = np.hanning(self.n_fft).astype(np.float64)
         self._bank, centres = _mel_bank(self.rate, self.n_fft)
+        #: Each mel band's centre in Hz, and its power on the last hop (21 ms window): the
+        #: analyser's fast envelope for the display bands (analysis.py ``_transient``).
+        self.centres = centres
+        self.power: np.ndarray | None = None
         self._group = np.zeros((n_g, N_MEL))
         for g, (_, lo, hi) in enumerate(GROUPS):
             inside = (centres >= lo) & (centres < hi)
@@ -140,6 +144,7 @@ class Hits:
             return
         spec = np.abs(np.fft.rfft(x * self._win))
         mel = self._bank @ (spec * spec)
+        self.power = mel
         total = float(mel.sum()) / N_MEL
         self._level = total if self._level <= 0.0 else self._level + (total - self._level) * 0.002
         logm = np.log1p(mel * (1000.0 / max(self._level, 1e-12)))

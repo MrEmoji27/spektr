@@ -520,3 +520,20 @@ devices costs about 0.4 s on the main thread and the picture should not wait for
 is put off must not undo a `stop()` that came first (the tests and `tests/render_cost.py` stop the
 device right after mount and feed the ring by hand), so `stop()` sets `stop_asked` and the
 deferred start checks it. `start()` clears it.
+
+
+## Source, device, following the default (2026-11-25)
+
+`Capture(source=, source_device=)` and `set_source`: "mic" lists only microphones
+(`_mic_candidates`: soundcard's non-loopback inputs, the named or OS default first, then the
+sounddevice default input) and opens them through the same `_LoopbackStream` recorder. A named
+output goes first among the taps. The microphone is opened only when "mic" was picked; the old
+`allow_mic` last resort is unchanged.
+
+`_settle` follows the default: on the system default with no manual pick and no name, every
+`FOLLOW_CHECK_S` it reads `default_output_name()`; a different name reopens on a fresh thread
+and the old loop returns. `device_names(kind)` feeds the settings page.
+
+Measured live the same day (a probe that hooks the ring, the analyser and the tick): blocks every 10.2 ms
+(p99 12.9, max 14.3), no soundcard discontinuity, no skipped hops, 4 ms from landing to the frame
+that covers it, the drawn frame 6.4 ms old, with sixel and glow on Chladni and in text on Bars.

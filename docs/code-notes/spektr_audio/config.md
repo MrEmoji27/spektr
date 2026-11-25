@@ -395,3 +395,10 @@ should not open on classic. Dark only: 16 of the 66 built-ins are light, and a f
 floods a dark terminal with near-white is a bad one. The pick is made after the baseline, so it
 counts as a change and the first save keeps it. An unreadable file is not a first start: it keeps
 the defaults and says so, as before. The welcome panel (ui/welcome.py) runs on `_first_run`.
+
+
+## `source`, `source_device` (2026-11-25)
+
+`source` is "system" or "mic"; anything else clamps to "system", so a hand-edited file can never
+open the microphone by accident. `source_device` is a device's name, "" for the OS default of
+that kind; not a string means "". Set from the source page (ui/app.py `action_source_settings`).

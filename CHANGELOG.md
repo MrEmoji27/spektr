@@ -11,6 +11,31 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The beat and the drop, in the engine (2026-11-25).** A friend watched spektr and said it missed
+the beats and the drop. Measured side by side with cava and cliamp, same songs, same speakers,
+same maximized terminal: on a 156 BPM EDM track, cliamp's Bars moved 3.3x more just after a beat
+than just before; spektr's Bars 1.05-1.27x, and less after the drop than before it. The cause was
+the engine, not the modes. The bass bars come from a 170 ms window, which smears a kick to
+0.1 dB of swing (a 21 ms window shows 10 dB); the auto-gain doubled the gain through a quiet build;
+glide's 0.75 s fall was longer than a beat; and no drop reached any mode. Now, with react hits:
+each bar carries how far its last 21 ms stand over its own window (`Frame.transient`); the bars
+fall within half a beat when there is a tempo; a drop detector (the bass back at full after
+seconds away, `BassReturn`) gives every mode a full-strength beat and a flash; and the auto-gain
+climbs 2.5x slower. Offline, glide, bass bars: beat swing 0.28 -> 0.48, rise across the drop
+1.54x -> 1.69x. It finds the test track's three drops 70-150 ms late and fires about once in two
+minutes on pop. React beat is the old picture, as before.
+
+**Listening checked (2026-11-25).** Live, sixel and glow, 190x50: blocks every 10 ms, none
+dropped by Windows, no analysis skipped, analysed 4 ms after landing, drawn 6 ms after. One bug
+found: on the default output spektr never noticed the default change (headphones to speakers)
+and kept listening to a silent device. It checks once a second now and follows.
+
+**New: the source page, and the microphone on purpose.** Settings, **source**, →: listen to
+system audio or a microphone, the default device or one by name. The microphone is for a
+podcast or a room, spektr as the picture behind people talking. On it the bars span the voice
+(80 Hz to 6 kHz), the gate learns the room's hum, and there is no tempo, beat clock or drop.
+It opens only when picked there. Two new settings: `source`, `source_device`.
+
 **New: ASCII Orb.** A ringed globe turning in space, all in ASCII, and it never stops moving. The
 face is shaded by a density ramp, the edges by characters picked by their shape. A kick swells it,
 flares the rim, shoves the spin and throws a shock ring; the spectrum bulges the rim; the bass

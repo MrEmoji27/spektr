@@ -40,9 +40,11 @@ class Spring:
 
     def step(self, targets: np.ndarray, dt: float,
              attack: float | None = None,
-             attack_zeta: float | None = None) -> np.ndarray:
-        """Advance by ``dt``."""
+             attack_zeta: float | None = None,
+             release: float | None = None) -> np.ndarray:
+        """Advance by ``dt``. ``release``, when given, is a ceiling: the faster of it and the own."""
         wa = self._wa if attack is None else 5.0 / max(1e-3, attack)
+        wr = self._wr if release is None else max(self._wr, 5.0 / max(1e-3, release))
         za = self._za if attack_zeta is None else attack_zeta
         target = np.asarray(targets, dtype=np.float64)
         if target.shape != self.x.shape:
@@ -53,8 +55,8 @@ class Spring:
         x, v = self.x, self.v
         # The same products as (w * w) and (2.0 * z * w), taken once on scalars: identical bits,
         # and three fewer array passes a sub-step. The rest runs in place.
-        k1a, k1r = wa * wa, self._wr * self._wr
-        k2a, k2r = (2.0 * za) * wa, (2.0 * self._zr) * self._wr
+        k1a, k1r = wa * wa, wr * wr
+        k2a, k2r = (2.0 * za) * wa, (2.0 * self._zr) * wr
         acc = np.empty_like(x)
         damp = np.empty_like(x)
         while remaining > 1e-9:

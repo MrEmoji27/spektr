@@ -19,6 +19,11 @@ MOTION_DEFAULT = "snappy"
 REACT_CHOICES = ("hits", "beat")
 REACT_DEFAULT = "hits"
 
+#: Where the sound comes from. "system": what the computer plays (the output's loopback), the
+#: default. "mic": a microphone, for a podcast or a room; only ever opened when picked here.
+SOURCE_CHOICES = ("system", "mic")
+SOURCE_DEFAULT = "system"
+
 #: How the dot modes reach the screen. "text": braille characters, drawn by the font. "sixel":
 #: real pixels, one crisp square per dot (render/sixel.py), where the terminal can draw sixel.
 PIXELS_CHOICES = ("text", "sixel")
@@ -102,6 +107,8 @@ class Settings:
     bands: int = 16
     motion: str = MOTION_DEFAULT
     react: str = REACT_DEFAULT
+    source: str = SOURCE_DEFAULT
+    source_device: str = ""     # "" = the OS default of that kind; else a device's name
     pixels: str = PIXELS_DEFAULT
     morph: str = MORPH_DEFAULT
     transparent_background: bool = False
@@ -153,6 +160,9 @@ class Settings:
         self.motion = self.motion if self.motion in MOTION_CHOICES else MOTION_DEFAULT
         self.morph = self.morph if self.morph in MORPH_CHOICES else MORPH_DEFAULT
         self.react = self.react if self.react in REACT_CHOICES else REACT_DEFAULT
+        # The microphone opens only on an exact "mic": junk in a hand-edited file means system.
+        self.source = self.source if self.source in SOURCE_CHOICES else SOURCE_DEFAULT
+        self.source_device = self.source_device if isinstance(self.source_device, str) else ""
         self.pixels = self.pixels if self.pixels in PIXELS_CHOICES else PIXELS_DEFAULT
         self.fine_modes = bool(self.fine_modes)
         self.chrome = bool(self.chrome)

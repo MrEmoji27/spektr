@@ -124,3 +124,9 @@ A dt-correct exponential blend, for the scope trace.
 
 The old code used a fixed ``a = 0.45`` per frame, which meant the waveform
 smoothed differently at different frame rates just like the bars did.
+
+
+## `Spring.step(release=...)` (2026-11-25)
+
+A ceiling, not a setting: the faster of it and the spring's own release. react.py hands half a
+beat when the tempo is known, so glide (0.75 s) can still fall between two kicks at 156 BPM.

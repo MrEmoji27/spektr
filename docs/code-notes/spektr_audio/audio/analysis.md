@@ -1584,3 +1584,31 @@ built on the first hop and again when the rate changes, and reset on the gate's 
 frame carries `hits`, a copy from `_hits_now` (the analyser thread keeps changing its own). The
 onset detector, the trackers, drums and accents are untouched: the analyser equivalence record
 still holds for every field it records.
+
+
+## `_fast_shape`, `Frame.transient`, `Frame.drop_seq`, `SENS_RISE` (2026-11-25)
+
+The bars under `BASS_CUT_HZ` come from 8192 samples, the rest from 4096 (170 and 85 ms at
+48 kHz). In the kick band of a 156 BPM EDM track the swing from before a beat to after it was
+0.1 dB at 8192, 2.8 at 4096, 6.0 at 2048, 10.1 at 1024. The bar layout needs the long window
+(a 1024 window has 47 Hz bins), so the long window stays and the fast envelope rides beside it.
+
+`_fast_shape` runs after `hits.feed`. It keeps the hit detector's 40 mel powers for the last
+bass_size worth of hops, weighs them as each long window sees them (Hann squared over its own
+span), and for each mel band takes log(power now / power as smeared), with a floor of
+`TRANSIENT_FLOOR` of the mean under quiet bands. Mapped onto the bars by log-frequency
+interpolation, halved (bars are magnitudes) and exponentiated: `Frame.transient`, clipped
+`TRANSIENT_MIN`-`TRANSIENT_MAX`. None until the history is full and on silent frames. The onset
+detector still reads the raw bars: the beat tracker is untouched.
+
+It also feeds the kick band (35-130 Hz) and the total to `BassReturn` (sections.py), with the
+frame's own clock (`now`, not `_at`: tests and Android pass their own). `drop_seq` and
+`drop_strength` go out on every frame, silent ones too.
+
+`SENS_RISE` 0.0004 (was cava's 0.001): through a 12 s build the gain climbed 2.2x and the drop
+came in on full bars; now about 1.4x. The overshoot cut is unchanged.
+
+`voice` (the widget sets it on the microphone): the band plan spans `VOICE_LOW_HZ`-
+`VOICE_HIGH_HZ` (plan key includes it), the gate is the larger of the user's and
+`VOICE_GATE_X` times a learned room floor (`_room`: falls by `VOICE_ROOM_FALL` a hop, climbs by
+`VOICE_ROOM_RISE`), tempo and beat phase go out as 0, and no drops are fed.

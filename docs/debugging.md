@@ -235,12 +235,26 @@ tells you which ones actually carry sound, and how loud. Then:
 
 - `spektr --devices` lists every device, `spektr --device <number>` picks one.
 - Check the music plays through the device Windows or macOS calls the
-  **default output**. Headphones plugged in after spektr started are a
-  different device; restart spektr.
+  **default output**. On the default, spektr asks once a second which device
+  that is and follows a change (the status line says "following it"). If you
+  picked a device by name on the source page, it stays on that one.
+- Settings (`c`), **source**, →: the source page. **listen to** system audio
+  or a microphone, **device** the default or one by name, **now** what it
+  hears this moment.
 - On macOS, the system does not let programs hear its output directly. Install
   a loopback driver (BlackHole is free) and route your music through it. The
   steps are in [docs/macos.md](macos.md#hear-your-music).
-- `spektr --mic` listens to the microphone instead.
+- `spektr --mic` lets the microphone in as a last resort. To listen to a
+  microphone on purpose, pick it on the source page.
+- On the microphone the picture rests between sentences: the gate sits 2.5x
+  over the room's hum, which it learns (it falls at once, climbs over about
+  10 s). A loud fan raises that floor. There is no tempo on the microphone, so
+  the modes that play the beat run on their own clock.
+
+**Is it hearing everything?** Measured live on 2026-11-25, sixel and glow on,
+190x50: sound arrived in blocks every 10 ms, Windows dropped none, the analyser
+skipped none, each block was analysed 4 ms after it landed and drawn 6 ms after.
+If you see beats missed, the capture is not the first suspect.
 
 ## Now playing
 
@@ -771,6 +785,22 @@ Settings (`c`), **react to**: hits (the default) reacts to every hit in five ban
 air; beat reacts only to the big ones, as before 0.7.0. If the picture looks busier than you like
 on a song, try beat; if a dense song looks dead, check it is on hits. Gonio Beat shows the
 kicks it hears: each one punches the trace and leaves an echo of its shape.
+
+**Kicks and drops (2026-11-25).** With hits, three things in the engine, for every mode:
+
+- The bars are cut from long windows (170 ms for the bass), which smear a kick flat: on a
+  156 BPM EDM track the bass bars moved 0.1 dB from before a beat to after it. Each bar now
+  carries how far the last 21 ms stand over its own window, so a kick pops and the bars fall
+  between kicks.
+- With a tempo the bars fall in at most half a beat, whatever the motion setting. Glide's
+  0.75 s fall held them up through a 385 ms beat.
+- A drop is the bass back at full after seconds away. Every mode gets it as a full-strength
+  beat with a flash. It finds the drops in the test EDM track 70 to 150 ms late, and fires
+  about once in two minutes on pop (a chorus coming in on the bass). A drop that fades in
+  over seconds is not one it hears.
+
+The auto-gain also climbs slower (about 2.5x), so a quiet build does not fill the bars before
+the drop lands. With beat, none of this happens: the picture is the old one.
 
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`

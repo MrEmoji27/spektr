@@ -170,6 +170,30 @@ def default_tap(notes: "list[str] | None" = None) -> "Optional[Source]":
         return None
 
 
+#: How often the capture asks the OS which output is the default (``Capture._settle``).
+FOLLOW_CHECK_S = 1.0
+
+
+def default_output_name() -> str:
+    """The OS default output's name, or "" when it cannot be read."""
+    try:
+        return str(load_soundcard().default_speaker().name)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def device_names(kind: str) -> "list[str]":
+    """Names for the settings page: outputs to listen to ("system") or microphones ("mic")."""
+    try:
+        sc = load_soundcard()
+        if kind == "mic":
+            return [str(m.name) for m in sc.all_microphones(include_loopback=False)
+                    if not getattr(m, "isloopback", False)]
+        return [str(m.name) for m in sc.all_speakers()]
+    except Exception:  # noqa: BLE001
+        return []
+
+
 class Source(NamedTuple):
     """One candidate capture device."""
 
@@ -330,13 +354,15 @@ class Capture:
     """Opens the best available loopback source and feeds a RingBuffer."""
 
     def __init__(self, device=None, on_status: Callable[[str], None] | None = None,
-                 allow_mic: bool = False):
+                 allow_mic: bool = False, source: str = "system", source_device: str = ""):
         self.ring = RingBuffer(int(48000 * RING_SECONDS))
         self.samplerate = 48000
         self.status = "starting capture…"
         self.label = ""
         self._forced = device
         self._allow_mic = allow_mic
+        self._source = source if source in ("system", "mic") else "system"
+        self._device_name = source_device or ""
         self._on_status = on_status
         self.on_mic = False
         self._stream = None
@@ -369,6 +395,18 @@ class Capture:
         self.stop_asked = True
         self._running = False
         self._close()
+
+    def set_source(self, source: str, device: str = "") -> None:
+        """Listen to the system ("system") or a microphone ("mic"); ``device`` a name, or "" for
+        the OS default of that kind. Reopens at once; manual picks are forgotten."""
+        self._source = source if source in ("system", "mic") else "system"
+        self._device_name = device or ""
+        self._skip = 0
+        self._reopen()
+
+    @property
+    def source(self) -> str:
+        return self._source
 
     def next_source(self) -> None:
         """Drop the current source and reopen on the next candidate."""
@@ -431,6 +469,9 @@ class Capture:
             return out
 
         self.notes = []
+
+        if self._source == "mic":
+            return self._mic_candidates()
 
         try:
             sc = load_soundcard()
@@ -536,7 +577,32 @@ class Capture:
         except Exception:
             pass
 
+        if self._device_name:
+            named = [c for c in out if c.label.split(": ", 1)[-1] == self._device_name]
+            out = named + [c for c in out if c not in named]
         out.append(Source(None, 48000, 1, None, "microphone (NOT system audio)", "mic"))
+        return out
+
+    def _mic_candidates(self) -> "list[Source]":
+        """The microphones, the picked one (or the OS default) first. Only when the user asked."""
+        out: list[Source] = []
+        try:
+            sc = load_soundcard()
+            mics = [m for m in sc.all_microphones(include_loopback=False)
+                    if not getattr(m, "isloopback", False)]
+            want = self._device_name
+            if not want:
+                try:
+                    want = str(sc.default_microphone().name)
+                except Exception:  # noqa: BLE001
+                    want = ""
+            mics.sort(key=lambda m: m.name != want)
+            for m in mics:
+                out.append(Source(m, 48000, max(1, min(2, int(getattr(m, "channels", 1) or 1))),
+                                  None, f"microphone: {m.name}", "mic", "sc"))
+        except Exception as exc:  # noqa: BLE001
+            self.notes.append(f"soundcard microphones unavailable: {explain_hresult(exc)}")
+        out.append(Source(None, 48000, 1, None, "microphone: default input", "mic"))
         return out
 
     def _open_source(self, src: "Source"):
@@ -659,6 +725,13 @@ class Capture:
         reported_quiet = False
         from .analysis import GATE_RMS
 
+        # On the OS default output with nothing picked: when the default changes (headphones to
+        # speakers), follow it, or spektr listens to a device nothing plays on any more.
+        follow = (self._source == "system" and self._forced is None and self._skip == 0
+                  and not self._device_name and src.backend == "sc" and src.kind == "loopback")
+        heard_as = src.label.split(": ", 1)[-1]
+        checked = time.time()
+
         while self._running and session == self._session:
             buf = self.ring.latest(2048)
             if buf is not None:
@@ -673,6 +746,13 @@ class Capture:
             elif not reported_quiet and time.time() - quiet_since > 3.0 and not self.on_mic:
                 self._say(f"{src.label} — nothing playing (press d for another source)")
                 reported_quiet = True
+            if follow and time.time() - checked >= FOLLOW_CHECK_S:
+                checked = time.time()
+                now_default = default_output_name()
+                if now_default and now_default != heard_as:
+                    self._say(f"default output is now {now_default} — following it")
+                    threading.Thread(target=self._reopen, daemon=True).start()
+                    return
             time.sleep(0.2)
 
 

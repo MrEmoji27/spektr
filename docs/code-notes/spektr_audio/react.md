@@ -60,3 +60,23 @@ Sequencer's and JP Panel's "the beat shows" ratios under their floors (0.99 agai
 against 2.4). `onset_seq(frame, m)` and `onset_strength(frame, m)` take the mode; the widget and the
 Android bridge count the accents alone every frame (`_accent_onsets`, `_last_accent_only`) beside
 the full count, so switching between a JP mode and any other never hands over a burst.
+
+
+## Transient, release cap and the drop (2026-11-25)
+
+Measured against cava and cliamp on the same songs (a screen-and-loopback rig, kept out of the repo), the
+picture barely moved on the beat. The loss was here and in the analyser, not in the modes:
+
+- `frame.transient` (analysis.py `_fast_shape`) multiplies the bars first, clipped at 1. It is
+  the last 21 ms over each bar's own long window, so the kick pops and the bars dip between.
+- `punch["release"]`: with `frame.tempo_bpm` over 40 the springs fall in at most
+  `RELEASE_BEATS` (0.5) of a beat. The cap only speeds a spring up (motion.py `Spring.step`).
+- `frame.drop_seq` moving up: `drops` +1 (an onset for every mode, JP too, since `onset_seq`
+  adds `drops` before the beat-only cut), `onset_strength` 1.0 until the next accent or big hit,
+  the fast attack for `DROP_PUNCH_S`, and every bar lifted `DROP_LIFT` dying over `DROP_FLASH_S`.
+- The first frame a Reaction sees sets `_seen_drop` without firing: a mode switch mid-song does
+  not replay an old drop. With react "beat" or a silent frame none of this runs.
+
+Offline, the Void stretch, glide, bass quarter of the bars: swing 0.276 -> 0.484 of the mean;
+mean 3 s after the drop over 3 s before 1.54x -> 1.69x. The whole-bar mean hides it on that track:
+it sidechains, so the mids duck on every kick.

@@ -175,3 +175,23 @@ bass poking through mid-build does not disqualify the drop.
 *Line 229, above `if level_ratio <= BREAKDOWN_LEVEL:`:*
 
 ── breakdown ──
+
+
+## `BassReturn` (2026-11-25)
+
+The `SectionTracker` above still drives nothing. On the 156 BPM EDM test track it found one drop
+of three (it wants a build first and did not see the builds). `BassReturn` asks only: was the
+kick band away, and is it back at full?
+
+- Fast level: the kick band's power (35-130 Hz, before any gain), smoothed `DROP_FAST_S`.
+- Away: the 65th percentile of the last `DROP_LOOK_S` (3 s, kept at 50 ms steps) sits at least
+  `DROP_RISE_DB` (9 dB) under it now.
+- At full: within `DROP_NEAR_PEAK_DB` of the loudest bass so far (forgets 0.08 dB/s), and the bass
+  at least `DROP_SHARE` (0.45) of all the power, so a synth swelling in does not count.
+- `DROP_GAP_S` 8 s between drops, nothing in the first `DROP_WARM_S`.
+
+Grid of 27 settings over 8 songs (scratch dropgrid.py). Picked 0.06 s / 9 dB / 0.45: the test
+track's drops at 19.28, 123.88 and 173.12 s found 0.15, 0.13 and 0.07 s late, one more at 87 s
+(the bass coming back after a breakdown), acid polyvox once, pop about once in two minutes.
+Faster smoothing (0.04) caught them sooner but fired every 8-12 s on pop. Tuned on eight songs:
+watch it on others.

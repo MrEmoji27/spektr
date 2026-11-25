@@ -94,8 +94,11 @@ class AudioVisualizer(Widget):
         self.show_fine = bool(getattr(self.settings, "fine_modes", False))
         self._config_dir = config_dir
 
-        self.capture = Capture(device=device, allow_mic=allow_mic)
+        self.capture = Capture(device=device, allow_mic=allow_mic,
+                               source=getattr(self.settings, "source", "system"),
+                               source_device=getattr(self.settings, "source_device", ""))
         self.analyser = Analyser(self.capture.ring, lambda: self.capture.samplerate)
+        self.analyser.voice = getattr(self.settings, "source", "system") == "mic"
         self.analyser.sensitivity = self.settings.sensitivity
         if self.settings.bands:
             self.analyser.set_bands(self.settings.bands)
@@ -672,6 +675,13 @@ class AudioVisualizer(Widget):
         self._invalidate()
         self._refresh_unless_direct()
         return on
+
+    def set_source(self, source: str, device: str = "") -> None:
+        """Listen to the system or a microphone, now: the settings page's source rows."""
+        self.settings.source = source
+        self.settings.source_device = device
+        self.analyser.voice = source == "mic"
+        self.capture.set_source(source, device)
 
     def restart_capture(self) -> None:
         self.capture.next_source()

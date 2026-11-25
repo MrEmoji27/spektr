@@ -35,6 +35,7 @@ def _rfft_rows(a: np.ndarray) -> np.ndarray:
         return _pfi.execute(a, True, True, 1.0)
     return np.fft.rfft(a, axis=-1)
 from .hits import HitReading, Hits  # noqa: E402
+from .sections import DROP_KICK_HZ, BassReturn  # noqa: E402
 from .tempo import BeatTracker  # noqa: E402
 
 ANALYSES_PER_SEC = analyses_per_sec()
@@ -53,6 +54,25 @@ FORGET_AFTER_S = 1.5
 ACCENT_WINDOW_S = 0.023
 
 MAX_HOPS_PER_WAKE = 64
+
+#: How fast the auto-gain climbs while nothing overshoots, per frame at 66 fps (cava's is 0.001:
+#: it doubled the gain through a 12 s build, so the drop came in on bars already full).
+SENS_RISE = 0.0004
+#: The bars' fast envelope (``Analyser._fast_shape``): how much of the 21 ms swing to put back
+#: (1 = all of it), its limits, and the floor under quiet mel bands (a share of the mean).
+TRANSIENT_DEPTH = 1.0
+TRANSIENT_MIN = 0.35
+TRANSIENT_MAX = 3.0
+TRANSIENT_FLOOR = 0.02
+
+#: The voice profile (a microphone: a podcast, a room). The bars span the voice, not the mix; the
+#: gate sits this far over the room's own noise floor, which it learns (falls fast, climbs over
+#: ~10 s); no tempo, beat clock or drops are published, as speech has none to give.
+VOICE_LOW_HZ = 80.0
+VOICE_HIGH_HZ = 6000.0
+VOICE_GATE_X = 2.5
+VOICE_ROOM_FALL = 0.05
+VOICE_ROOM_RISE = 0.0005
 
 LOW_CUT_HZ = 50.0
 HIGH_CUT_HZ = 10000.0
@@ -100,6 +120,13 @@ class Frame:
     beat_phase: float = 0.0
     #: Every attack in five bands and every change of sound (audio/hits.py); a snapshot.
     hits: HitReading = field(default_factory=HitReading)
+    #: Per bar, how far the last 21 ms stand over the bar's own long window (magnitude ratio,
+    #: about 0.35-3): the kick the 85-170 ms windows smear flat. None until the history fills.
+    #: React "hits" multiplies the bars by it (react.py); "beat" leaves the bars as they were.
+    transient: np.ndarray | None = None
+    #: Drops heard (audio/sections.py BassReturn): the bass back at full after seconds away.
+    drop_seq: int = 0
+    drop_strength: float = 0.0
 
     @property
     def energy(self) -> float:
@@ -631,11 +658,20 @@ class Analyser:
 
         self._sens = 1.0
         self._sens_init = True
+        self._drop = BassReturn()
+        self._tr_hist: np.ndarray | None = None
+        self._tr_n = 0
+        self._tr_key: tuple = ()
+        self._tr: tuple = ()
+        self._transient: np.ndarray | None = None
 
         self._env = 1e-4
         self._target_rms = 0.06
         self._max_gain = 1200.0
         self._gate_abs = GATE_RMS
+        #: The voice profile (``VOICE_*``): set by the widget while the capture is on a microphone.
+        self.voice = False
+        self._room = 0.0
         self._gate_hold_s = 0.30
         self._hold_until = 0.0
         self.sensitivity = 1.0
@@ -687,10 +723,11 @@ class Analyser:
         return self._bars
 
     def _ensure_plan(self, sr: int) -> None:
-        key = (sr, self._bars)
+        key = (sr, self._bars, self.voice)
         if self._plan is not None and self._plan_key == key:
             return
-        self._plan = BandPlan(sr, bars=self._bars)
+        self._plan = (BandPlan(sr, bars=self._bars, low=VOICE_LOW_HZ, high=VOICE_HIGH_HZ)
+                      if self.voice else BandPlan(sr, bars=self._bars))
         self._plan_key = key
         # The scale rides in the windows: 32768 is a power of two, so scaling
         # before or after the window rounds to the same float64.
@@ -799,7 +836,15 @@ class Analyser:
         rms = float(np.sqrt((mono * mono).sum() / mono.size)) + 1e-12
         now = self._clock() if now is None else now
 
-        if rms > self._gate_abs:
+        gate = self._gate_abs
+        if self.voice:
+            room = self._room
+            if room <= 0.0 or rms < room:
+                self._room = rms if room <= 0.0 else room + (rms - room) * VOICE_ROOM_FALL
+            else:
+                self._room = room + (rms - room) * VOICE_ROOM_RISE
+            gate = max(gate, VOICE_GATE_X * self._room)
+        if rms > gate:
             self._hold_until = now + self._gate_hold_s
         if now > self._hold_until:
             quiet = np.zeros(self._bars)
@@ -816,10 +861,15 @@ class Analyser:
                 self._bar_track.reset()
                 self._key.reset()
                 self._accent.reset()
+                self._drop.reset()
+            self._transient = None
+            self._tr_n = 0
             self._publish(Frame(
                 seq=self._seq + 1, sample=int(end), rms=rms, silent=True,
                 bands=quiet, bands_l=quiet, bands_r=quiet,
                 hits=self._hits_now(),
+                drop_seq=self._drop.seq,
+                drop_strength=self._drop.strength,
                 onset_seq=self._onset.seq,
                 accent_seq=self._accent_seq,
                 accent_strength=self._accent_strength,
@@ -839,7 +889,7 @@ class Analyser:
 
         self._quiet_since = None
 
-        knee = min(1.0, max(0.0, (rms / self._gate_abs - 1.0) / (_KNEE - 1.0)))
+        knee = min(1.0, max(0.0, (rms / gate - 1.0) / (_KNEE - 1.0)))
 
         spec_bass = self._spec_bass
         np.multiply(self._stereo, self._bass_win, out=self._win_bass)
@@ -864,6 +914,7 @@ class Analyser:
         if hits is None or hits.rate != sr:
             hits = self._hits = Hits(sr, analyses_per_sec(sr))
         hits.feed(mono, now)
+        self._fast_shape(hits, plan, sr, now)
         self._classify_drums()
         self._judge_accent(mono, sr, now)
 
@@ -877,7 +928,7 @@ class Analyser:
             self._sens *= 1.0 - 0.02 * framerate_mod
             self._sens_init = False
         else:
-            self._sens *= 1.0 + 0.001 * framerate_mod
+            self._sens *= 1.0 + SENS_RISE * framerate_mod
             if self._sens_init:
                 self._sens *= 1.0 + 0.1 * framerate_mod
 
@@ -918,9 +969,12 @@ class Analyser:
                 accent_seq=self._accent_seq,
                 accent_strength=self._accent_strength,
                 flux=self._onset.flux,
-                tempo_bpm=self._onset.tempo_bpm,
-                beat_phase=self._onset.beat_phase,
+                tempo_bpm=0.0 if self.voice else self._onset.tempo_bpm,
+                beat_phase=0.0 if self.voice else self._onset.beat_phase,
                 hits=self._hits_now(),
+                transient=self._transient,
+                drop_seq=self._drop.seq,
+                drop_strength=self._drop.strength,
                 drums=self._drums,
                 chroma=self._chroma_now(spec_mid_l + spec_mid_r, sr),
                 bar_phase=self._bar_track.phase(now, self._onset._tracker.position),
@@ -931,6 +985,59 @@ class Analyser:
                 key_uncertain=self._key.uncertain,
             )
         )
+
+    def _fast_shape(self, hits: Hits, plan: "BandPlan", sr: int, now: float) -> None:
+        """The bars' fast envelope and the drop, from the hit detector's 21 ms mel power.
+
+        A bar's long window (8192 samples under ``BASS_CUT_HZ``, 4096 above, at 48 kHz) holds a
+        kick for 85-170 ms: on a 156 BPM EDM track the kick band's bar moved 0.1 dB from before a
+        beat to after it, against 10 dB in a 21 ms window. Each mel band's power on this hop over
+        its power averaged the way the long window sees it (the last bass_size / mid_size samples,
+        Hann squared) says how far this moment stands over the smear; mapped onto the bars and
+        square-rooted (the bars are magnitudes), it is ``Frame.transient``."""
+        power = hits.power
+        if power is None:
+            return
+        hop = sr / hits.hop_rate
+        n_b = max(2, int(round(plan.bass_size / hop)))
+        n_m = max(2, int(round(plan.mid_size / hop)))
+        bars = len(self._band_hz) if self._band_hz is not None else 0
+        key = (sr, bars, n_b, n_m, power.shape[0])
+        if key != self._tr_key:
+            centres = np.asarray(hits.centres, dtype=np.float64)
+            logc = np.log(np.maximum(centres, 1.0))
+            hz = self._band_hz if self._band_hz is not None else np.zeros(0)
+            weights = np.zeros((bars, centres.size))
+            for b, f in enumerate(np.log(np.maximum(np.asarray(hz, dtype=np.float64), 1.0))):
+                j = int(np.clip(np.searchsorted(logc, f), 1, centres.size - 1))
+                a = float(np.clip((f - logc[j - 1]) / (logc[j] - logc[j - 1]), 0.0, 1.0))
+                weights[b, j - 1], weights[b, j] = 1.0 - a, a
+            wb = np.hanning(n_b + 2)[1:-1] ** 2
+            wm = np.hanning(n_m + 2)[1:-1] ** 2
+            self._tr = (weights, wb / wb.sum(), wm / wm.sum(), (centres >= DROP_KICK_HZ[0])
+                        & (centres <= DROP_KICK_HZ[1]), min(plan.bass_bar, bars))
+            self._tr_hist = np.zeros((n_b, centres.size))
+            self._tr_n = 0
+            self._tr_key = key
+        weights, wb, wm, kick, cut = self._tr
+        hist = self._tr_hist
+        hist[:-1] = hist[1:]
+        hist[-1] = power
+        self._tr_n += 1
+        if not self.voice:
+            self._drop.feed(float(power[kick].sum()), float(power.sum()), hop / sr, now)
+        if self._tr_n < hist.shape[0] or bars == 0:
+            self._transient = None
+            return
+        long_b = wb @ hist
+        long_m = wm @ hist[-wm.size:]
+        floor = TRANSIENT_FLOOR * float(long_b.mean()) + 1e-20
+        lr_b = np.log((power + floor) / (long_b + floor))
+        lr_m = np.log((power + floor) / (long_m + floor))
+        out = np.empty(bars)
+        out[:cut] = weights[:cut] @ lr_b
+        out[cut:] = weights[cut:] @ lr_m
+        self._transient = np.clip(np.exp(0.5 * TRANSIENT_DEPTH * out), TRANSIENT_MIN, TRANSIENT_MAX)
 
     def _hits_now(self) -> HitReading:
         """A copy of the hit reading for the frame: the analyser thread keeps changing its own."""
