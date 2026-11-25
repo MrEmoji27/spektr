@@ -529,7 +529,7 @@ def test_the_mini_view_never_moves_the_lyrics_clock(tmp_path):
             app.viz.set_mode("Lyrics")
             app.viz._mini_cache = (None, None)
             app.viz.mini_frame(40, banner.MINI_ROWS)
-            seen["ticks"] = ticks
+            seen["ticks"] = list(ticks)   # a copy: the app's own render ticks keep coming after this
 
     asyncio.run(run())
     assert seen["ticks"] and all(t == 0.0 for t in seen["ticks"])
