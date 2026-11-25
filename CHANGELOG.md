@@ -11,6 +11,17 @@ port version that is.
 
 ## spektr 0.7.0
 
+**On the beat, not between them (2026-11-26).** The engine fix made the EDM test songs hit hard,
+but an offline probe over every mode (three hand-tapped pop songs plus the two EDM tracks; how much
+more the picture changes just after a beat than just before) showed the hits path flickering the
+modes between the beats: 28 of 80 modes were worse on pop than 0.6.0. Two causes, neither the kick
+boost: big hits fired mode effects on off-beat hats and snares, and the modes' hit lights (kick
+pump, hat glitter, heat, needle shine) lit just as bright between the beats as on them. Now, when
+there is a tempo, a big hit fires effects only within 15% of a beat, and every band's light keeps
+all of it near the beat and fades to 30% between beats. Median beat contrast, pop: 1.34 at 0.6.0,
+1.24 before, 1.48 now; EDM 1.20, 1.17, 1.31. Beats with a clear jump: 49% at 0.6.0, 65% now.
+Modes worse than 0.6.0: 4 of 80 (pop). Detail stays; it is just second to the beat.
+
 **The beat and the drop, in the engine (2026-11-25).** A friend watched spektr and said it missed
 the beats and the drop. Measured side by side with cava and cliamp, same songs, same speakers,
 same maximized terminal: on a 156 BPM EDM track, cliamp's Bars moved 3.3x more just after a beat

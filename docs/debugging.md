@@ -802,6 +802,13 @@ kicks it hears: each one punches the trace and leaves an echo of its shape.
 The auto-gain also climbs slower (about 2.5x), so a quiet build does not fill the bars before
 the drop lands. With beat, none of this happens: the picture is the old one.
 
+**Beat first (2026-11-26).** With a tempo, the hits between the beats (hats, bass notes) light the
+modes at a third of their strength, and only a big hit near a beat fires a mode's effects. A
+mode that flickers between the beats on a steady song, while the beat itself looks flat: the
+tempo may be wrong (the beat clock is then off the music), so the dimming lands on the real
+beats. Tap along and compare with the tempo spektr shows. No tempo yet (the first seconds, or
+free time): every hit at full strength, as before.
+
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
 scores the detector on tracks where every hit is known.

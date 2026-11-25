@@ -683,7 +683,8 @@ On dense, fast music, acid above all, the beat is a fraction of what is going on
 listens for every hit in five bands, low to air (the kick, each note of a bassline, every hat),
 on a 21 ms window, each band against its own recent past. Each hit lifts the bars in its band
 and fires the modes' effects if it is a big one. Settings (c), **react to**: hits (the default)
-or beat, the old way, only the big ones. `spektr --react beat`.
+or beat, the old way, only the big ones. `spektr --react beat`. When it knows the tempo, the beat
+comes first: the hits between the beats show at a third of their strength.
 
 On synthetic acid with every hit known (`python tools/acid_bench.py`), it hears 90 to 99% of
 the hits; the onset detector before it heard 12 to 36%.

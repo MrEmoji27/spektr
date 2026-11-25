@@ -402,7 +402,11 @@ New, so the Android picker leaves it out until it is kept. Since 2026-11-07 it r
 For the every-mode rework on the hits (audio/hits.py), done family by family:
 
 - `ctx.hits`: the frame's `HitReading`, or None (react "beat", tests, previews).
-- `ctx.hit_env()`: the five band lights (low, bass, mid, high, air), zeros without hits.
+- `ctx.hit_env()`: the five band lights (low, bass, mid, high, air), zeros without hits. With a
+  tempo, full within `HIT_GRID` (0.15 of a beat) of a beat, fading over `HIT_GRID_FADE` to
+  `HIT_OFF_GRID` (0.3) between beats; `HIT_ENV_GAIN` per band (all 1). Every mode that reads the
+  lights (spectrum heat, Stereo, Needle, Helix, `hit_post`) plays the beat first: lit as brightly
+  between beats, the hats and bass notes buried it (2026-11-26: pop beat contrast 1.24 -> 1.48).
 - `ctx.fresh_hits()`: `(band, strength)` for each band whose `band_seq` moved since this mode
   last asked, kept in the mode's scratch, so a mode drawn every other tick still gets every hit.
 - `ctx.changed()`: the arrangement changed since this mode last asked.

@@ -15,6 +15,16 @@ from ..palette import Palette
 Codes = np.ndarray
 Result = "tuple[np.ndarray, np.ndarray]"
 
+#: How much of each hit band's light the modes see (low, bass, mid, high, air).
+HIT_ENV_GAIN = np.array((1.0, 1.0, 1.0, 1.0, 1.0), dtype=np.float32)
+#: With a tempo, every band keeps all its light within ``HIT_GRID`` of a beat (a share of a beat)
+#: and fades to this share of it over the next ``HIT_GRID_FADE``: beat first, the detail second.
+#: Hats and bass notes between the beats flickered the modes off the beat (offline probe, 3 pop
+#: songs: beat contrast 1.32 at 0.7.0-dev against 1.40 at 0.6.0).
+HIT_OFF_GRID = 0.3
+HIT_GRID = 0.15
+HIT_GRID_FADE = 0.1
+
 
 @dataclass
 class Ctx:
@@ -164,7 +174,13 @@ class Ctx:
         hits = self.hits
         if hits is None:
             return np.zeros(5, dtype=np.float32)
-        return np.asarray(hits.env, dtype=np.float32)
+        env = np.asarray(hits.env, dtype=np.float32) * HIT_ENV_GAIN
+        if HIT_OFF_GRID < 1.0 and self.tempo_bpm > 40.0:
+            ph = float(self.beat_phase) % 1.0
+            off = min(1.0, max(0.0, (min(ph, 1.0 - ph) - HIT_GRID) / HIT_GRID_FADE))
+            if off > 0.0:
+                env = env * np.float32(1.0 - (1.0 - HIT_OFF_GRID) * off)
+        return env
 
     def fresh_hits(self) -> list[tuple[int, float]]:
         """The bands that hit since this mode last asked: (band 0..4, strength 0..1).

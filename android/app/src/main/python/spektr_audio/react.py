@@ -29,6 +29,8 @@ HIT_PUNCH_S = 0.06      # after a hit the springs rise this fast for this long..
 HIT_ATTACK_S = 0.03     # ...a third of snappy's 0.09 s
 BIG_HIT = 0.65          # a hit this strong, in the low band or across three, fires mode effects
 BIG_HIT_GAP_S = 0.12    # but not closer than this
+BIG_HIT_WIDE = 3        # bands a hit without the low band needs to count
+BIG_HIT_GRID = 0.15     # with a tempo, only this close to a beat (share of a beat; 0.5 = anywhere)
 LIFT_AVG_S = 0.5        # a band lifts by how far its light stands over its own last half second
 LIFT_KEEP = 0.6         # ...of which this share is taken off: pops stay, a steady floor does not
 DROP_LIFT = 0.7         # a drop lifts every bar this far toward the top...
@@ -126,8 +128,11 @@ class Reaction:
         if hits.seq != self._seen_hit:
             self._seen_hit = hits.seq
             groups = hits.last_groups
-            if (hits.strength >= BIG_HIT and ("low" in groups or len(groups) >= 3)
-                    and now - self._t >= BIG_HIT_GAP_S):
+            bpm_now = float(getattr(frame, "tempo_bpm", 0.0) or 0.0)
+            ph = float(getattr(frame, "beat_phase", 0.0) or 0.0) % 1.0
+            on_grid = bpm_now <= 40.0 or min(ph, 1.0 - ph) <= BIG_HIT_GRID
+            if (hits.strength >= BIG_HIT and ("low" in groups or len(groups) >= BIG_HIT_WIDE)
+                    and on_grid and now - self._t >= BIG_HIT_GAP_S):
                 # The fast attack on the big hits only: on every hit (14 a second on dense acid)
                 # it was on most of the time, the springs rode the peaks, and every mode tuned on
                 # the old levels read hotter (Plasma lost its theme, the meters sat in the red).

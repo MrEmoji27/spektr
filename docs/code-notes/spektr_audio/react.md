@@ -13,7 +13,10 @@ With the `react` setting on "hits" (the default):
   a third of snappy's 90 ms. Snappy could not finish rising between sixteenths at 160 BPM.
 - Effects. A hit at `BIG_HIT` (0.65) or more, in the low band or across three, at least
   `BIG_HIT_GAP_S` (120 ms) after the last, counts as an onset (`ctx.onset_seq`, `ctx.onsets`,
-  `ctx.onset_strength`) on top of the accents.
+  `ctx.onset_strength`) on top of the accents. With a tempo, only within `BIG_HIT_GRID` (0.15
+  of a beat) of a beat: off-beat hats and snares fired effects between the beats and halved the
+  beat contrast of onset-driven modes (Valentine, Shatter, Retro) on pop (offline probe,
+  2026-11-26). A hit without the low band needs `BIG_HIT_WIDE` bands.
 - `ctx.flux`: the louder of the old flux and 0.8 of the loudest band light.
 
 With "beat" the targets pass as they came and `seq` moves with the accents alone: the picture is
