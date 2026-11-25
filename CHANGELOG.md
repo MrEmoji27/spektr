@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Retro plays the beat (2026-11-26).** Retro barely moved on the beat (live, 156 BPM EDM: 1.13x
+more motion just after a beat than before; cliamp's Retro 1.67x) and peaked 110-150 ms late: the
+sun's stripes slid and the floor scrolled at a steady speed, and a kick only sped the scroll up a
+little. Now, with a tempo, both move in a step on each beat, eased in 70 ms, and rest between; a
+kick adds to the step; a drop lurches the floor two lines at once. Live: 1.53x, beats hit 84%
+(was 63%); on the acid track 1.93x and 99%. Without a tempo it slides as before. A flash on the
+kick was tried and left out: its fade blurred the step. Modes can now see drops (`ctx.drops`).
+
 **On the beat, not between them (2026-11-26).** The engine fix made the EDM test songs hit hard,
 but an offline probe over every mode (three hand-tapped pop songs plus the two EDM tracks; how much
 more the picture changes just after a beat than just before) showed the hits path flickering the

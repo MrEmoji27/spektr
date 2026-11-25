@@ -38,6 +38,9 @@ def _decay(value: float, dt: float, tau: float) -> float:
 _FULL = ord("█")
 
 _RETRO_STRIPE_HZ = 0.35
+#: With a tempo the floor and the sun's stripes move in a step on each beat, eased in this long,
+#: and rest between: sliding at a steady speed they buried the kick (beat contrast 1.1).
+_RETRO_STEP_S = 0.07
 
 
 def _retro_advance(ctx: Ctx, horizon: int):
@@ -46,13 +49,33 @@ def _retro_advance(ctx: Ctx, horizon: int):
     The terminal's drawing and the tablet's GPU (``retro_gpu``) both start from this."""
     dc = ctx.dot_cols
     sc = ctx.scratch("retro_scroll", lambda: {"v": 0.0, "surge": 0.0, "stripe": 0.0,
+                                              "v_to": 0.0, "stripe_to": 0.0,
                                               "stars": None, "twinkle": None})
     m = conduct(ctx, sc)
     dt = max(ctx.dt, 0.0)
     sc["surge"] = _decay(sc["surge"], dt, 0.2) + 1.6 * m.kick
-    sc["stripe"] = (sc["stripe"] + dt * _RETRO_STRIPE_HZ) % 1.0
     lines_per_beat = 0.0 if ctx.silent else 0.4 + 1.2 * m.intensity
-    sc["v"] = (sc["v"] + (lines_per_beat / m.beat_s + sc["surge"]) * dt) % 1.0
+    seen, sc["drops"] = sc.get("drops", ctx.drops), ctx.drops
+    if ctx.drops != seen:
+        # The drop: the floor lurches two lines and the stripes half a step, at once.
+        sc["v_to"] = sc["v"] + 2.0
+        sc["stripe_to"] = sc["stripe"] + 0.5
+    if ctx.tempo_bpm > 0.0 and not ctx.silent:
+        if m.beat:
+            sc["v_to"] += lines_per_beat
+            sc["stripe_to"] += _RETRO_STRIPE_HZ * m.beat_s
+        sc["v_to"] += 0.35 * m.kick
+        k = 1.0 - math.exp(-dt / _RETRO_STEP_S)
+        sc["v"] += (sc["v_to"] - sc["v"]) * k
+        sc["stripe"] += (sc["stripe_to"] - sc["stripe"]) * k
+    else:
+        sc["v"] += (lines_per_beat / m.beat_s + sc["surge"]) * dt
+        sc["stripe"] += dt * _RETRO_STRIPE_HZ
+        sc["v_to"], sc["stripe_to"] = sc["v"], sc["stripe"]
+    for key in ("v", "stripe"):
+        whole = math.floor(sc[key])
+        sc[key] -= whole
+        sc[key + "_to"] -= whole
     if sc["stars"] is None or sc["stars"][0].max(initial=0) >= horizon:
         rng = np.random.default_rng(41)
         n = max(8, dc // 6)

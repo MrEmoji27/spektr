@@ -891,3 +891,16 @@ music and lets a shader draw. The terminal pictures did not move (`tools/mode_sp
   smoothly where the terminal snaps them to dots.
 
 Tests: `test_tunnel_gpu.py`, `test_warp_gpu.py`, `test_auroras_gpu.py`, `test_retro_gpu.py`.
+
+## Retro on the beat (2026-11-26)
+
+`_retro_advance`: with a tempo, the floor (`v`) and the stripes (`stripe`) chase targets (`v_to`,
+`stripe_to`) that jump on each beat (the floor `0.4 + 1.2 * intensity` lines, the stripes
+`_RETRO_STRIPE_HZ` of a beat) and on each kick (0.35 of a line), eased with `_RETRO_STEP_S`
+(70 ms). A new `ctx.drops` lurches the floor two lines. Without a tempo, the old steady slide
+with the kick's speed surge. Measured (offline probe, 3 pop songs + 2 EDM; live rig on the EDM):
+steady sliding kept every cell changing between beats, so the kick read as 1.1x. Stepping on
+the kick heard instead of the beat clock scored worse everywhere. A grid and sun flash on the
+kick (150 ms, then 80 and 50) scored worse than none: the fading colour changed cells every
+frame and some kicks land off the beat. Both `retro` and `retro_gpu` (Android) read this state;
+the shader did not change.

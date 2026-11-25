@@ -1249,7 +1249,7 @@ class Engine:
             energy=energy, silent=f.silent,
             palette=self._palette, state=self._state,
             bars=self._bars_wanted,
-            onset_seq=self._reaction.onset_seq(f, mode), onsets=accents,
+            onset_seq=self._reaction.onset_seq(f, mode), onsets=accents, drops=self._reaction.drops,
             onset_strength=self._reaction.onset_strength(f, mode),
             flux=self._reaction.flux(f), tempo_bpm=f.tempo_bpm, beat_phase=f.beat_phase,
             hits=getattr(f, "hits", None) if self.react_hits else None,

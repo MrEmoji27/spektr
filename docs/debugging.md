@@ -807,7 +807,8 @@ modes at a third of their strength, and only a big hit near a beat fires a mode'
 mode that flickers between the beats on a steady song, while the beat itself looks flat: the
 tempo may be wrong (the beat clock is then off the music), so the dimming lands on the real
 beats. Tap along and compare with the tempo spektr shows. No tempo yet (the first seconds, or
-free time): every hit at full strength, as before.
+free time): every hit at full strength, as before. Retro's floor and sun stripes move in a step on each
+beat and rest between, by design; with no tempo they slide.
 
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`

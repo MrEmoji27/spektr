@@ -48,6 +48,9 @@ class Ctx:
     bars: int = 0
 
     onset_seq: int = 0
+    #: Drops heard so far (react hits; audio/sections.py BassReturn): a mode compares it with the
+    #: last it saw. Each one is also an onset at full strength.
+    drops: int = 0
     onsets: int = 0
     onset_strength: float = 0.0
     flux: float = 0.0

@@ -402,6 +402,7 @@ New, so the Android picker leaves it out until it is kept. Since 2026-11-07 it r
 For the every-mode rework on the hits (audio/hits.py), done family by family:
 
 - `ctx.hits`: the frame's `HitReading`, or None (react "beat", tests, previews).
+- `ctx.drops`: drops heard so far (react hits, `react.Reaction.drops`); compare with the last seen.
 - `ctx.hit_env()`: the five band lights (low, bass, mid, high, air), zeros without hits. With a
   tempo, full within `HIT_GRID` (0.15 of a beat) of a beat, fading over `HIT_GRID_FADE` to
   `HIT_OFF_GRID` (0.3) between beats; `HIT_ENV_GAIN` per band (all 1). Every mode that reads the
