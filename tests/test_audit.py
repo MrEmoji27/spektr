@@ -63,6 +63,8 @@ SELF_ANIMATING = {
     "Accelerando", "Night Train",
     # (and Spider Lily: the river runs and its moonlight trembles with no music at all)
     "Spider Lily",
+    # (and Higanbana: it opens on its own when it comes up)
+    "Higanbana",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
     # time since the last hit, so the grid moves while the level holds still)
     "JP LED Wall",

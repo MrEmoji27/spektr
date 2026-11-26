@@ -42,6 +42,14 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
+**Higanbana (2026-11-26).** One big red spider lily, built in 3D (seven florets, 42 crinkled
+petals drawn as rims, midrib and veins, 49 stamens with crescent anthers, a tubular stem, bracts)
+and projected, the far side fainter. It opens from a bud over 8 s when it comes up, and again
+each time it is come back to; then the music is its light: loudness from ember to full red, a
+wave of light up the stem and out to the anthers on every beat. Once open its dots are kept and
+only the light is worked out: 2.6 ms a frame at fine detail; while opening it redraws 15 times a
+second at 12.6 ms. Desktop only.
+
 **A spider lily scene (2026-11-26).** Spider Lily: red spider lilies on a riverbank at night
 under a big moon. Twelve buds, one a note: a melody note unfurls its flower, petals curling back
 and stamens sweeping out, open for 24 s, then it folds. Every beat rolls a sway across the field
