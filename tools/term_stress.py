@@ -133,7 +133,8 @@ def inner(out: str) -> None:
             rep["sixel"] = bool(viz._sixel_wanted())
             rep["cells"].append(("start", app.termcaps.cell_px))
             step("tour")
-            for name in ("Scatter", "Star Trails", "Gonio Beat", "Tunnel", "Bars", "Chladni"):
+            for name in ("Scatter", "Star Trails", "Gonio Beat", "Tunnel", "Bars", "Chladni",
+                         "Lanterns", "Vinyl"):
                 do(viz.set_mode, name)
                 time.sleep(2.0)
             do(viz.set_mode, "Scatter")
@@ -141,6 +142,8 @@ def inner(out: str) -> None:
             for i in range(8):
                 do(viz.set_pixels, "text" if i % 2 == 0 else "sixel")
                 time.sleep(0.5)
+            do(viz.set_mode, "Lanterns")          # the rest over a scene at fine detail
+            time.sleep(1.0)
             step("themes")
             for name in ("nord", "gruvbox", "dracula", "hackerman", "ruby", "classic"):
                 do(lambda n=name: viz.apply_theme(n, remember=False))

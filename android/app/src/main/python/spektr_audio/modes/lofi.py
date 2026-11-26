@@ -33,6 +33,8 @@ def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc:
     groove_zone = on_disc & (dist > label_r)
     glint_zone = on_disc & (dist > hole_r)
     gz = np.flatnonzero(groove_zone)
+    # Groove dots in band order: a frame's band light is then np.repeat of the bands, not a gather.
+    gz = gz[np.argsort(band_at_r.ravel()[gz], kind="stable")]
     lz = np.flatnonzero(glint_zone)
     d035 = (dist * np.float32(0.35)).astype(np.float32).ravel()
     dop = (dist / np.float32(_VINYL_PERIOD)).astype(np.float32).ravel()
@@ -40,6 +42,8 @@ def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc:
         # The grooves and the glint, as flat index lists with their per-dot values: a frame works
         # on those dots, not on the whole grid, and the values are the same ones.
         "gz": gz, "gz_d035": d035[gz], "gz_dop": dop[gz], "gz_band": band_at_r.ravel()[gz],
+        "gz_edges": np.cumsum(np.bincount(band_at_r.ravel()[gz], minlength=_VINYL_BANDS)).tolist(),
+        "gz_lit": np.empty(gz.size, dtype=bool),
         "lz": lz, "lz_turn": turn.ravel()[lz],
         "label_i": np.flatnonzero(on_disc & (dist <= label_r) & (dist > hole_r)),
         "tonearm_i": np.flatnonzero((ang_d < 0.006) & (dist > label_r * 0.55) & (dist < disc_r * 1.03)),
@@ -114,11 +118,18 @@ def _vinyl_heat(ctx: Ctx, sv: dict, now: dict) -> np.ndarray:
     groove -= sv["label_over_period"]
     groove -= np.floor(groove)
 
-    lvg = np.take(lv, sv["gz_band"])
-    groove_lit = groove < np.float32(0.16) + np.float32(0.34) * lvg
+    # Band by band (the groove dots are in band order): lit below the band's line, at its light.
+    lit = sv["gz_lit"]
+    e0 = 0
+    for b, e1 in enumerate(sv["gz_edges"]):
+        if e1 > e0:
+            g, m, lb = groove[e0:e1], lit[e0:e1], float(lv[b])
+            np.less(g, np.float32(0.16 + 0.34 * lb), out=m)
+            np.multiply(m, np.float32(0.12 + 0.80 * lb), out=g)
+        e0 = e1
     heat = np.zeros((dr, dc), dtype=np.float32)
     flat = heat.ravel()
-    flat[sv["gz"]] = np.where(groove_lit, np.float32(0.12) + np.float32(0.80) * lvg, np.float32(0.0))
+    flat[sv["gz"]] = groove
 
     lo, hi = (now["v"] + 0.49) % 1.0, (now["v"] + 0.51) % 1.0
     tz = sv["lz_turn"]
