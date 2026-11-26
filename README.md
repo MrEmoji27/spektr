@@ -230,7 +230,9 @@ Lanterns is for music with no words: classical, instrumentals, lofi beats. A lak
 mountains against a glowing horizon, a moon, the water giving it all back. Each new melody note
 (the note rising above whatever has been sounding a while) sends a paper lantern up from the
 shore, placed by its pitch, C on the left to B on the right, as big and bright as it was loud. The
-chord under it warms the horizon; a clear beat swells the water. In silence nothing new rises.
+chord under it warms the horizon; a clear beat swells the water. In silence nothing new rises,
+and after a second and a half the night goes out too: the moon, the stars and the moonlit range
+fade, and only the ridges and their reflection stay. The music brings them back.
 
 Skyline is the second scene for music with no words: a city at night, seen from the road. Three
 rows of buildings under a thin moon, the towers in the middle row. Each new melody note lights

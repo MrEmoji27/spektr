@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode, scene_height
+from . import Ctx, empty, mode, scene_height, speck_block, speck_grid
 
 #: How fast the heard chroma is followed, and the bed (what has sounded a while), in seconds.
 FOLLOW_S = 0.06
@@ -26,6 +26,11 @@ HORIZON = 0.64
 #: A beat's swell on the water, how long it takes to settle (seconds).
 SWELL_S = 0.9
 BAR_SURE = 0.5
+#: Silence this long puts the night out: the moon, the stars and the moonlit range fade away and
+#: only the ridges stay. They fade out over NIGHT_OUT_S and come back over NIGHT_IN_S.
+HUSH_S = 1.5
+NIGHT_OUT_S = 0.8
+NIGHT_IN_S = 0.4
 
 
 def _hear(ctx: Ctx, st: dict) -> tuple[int, float, float]:
@@ -68,8 +73,14 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     rim = (np.abs(y - far[None, :]) < 1.0) & ~behind_near & (y < yh)
     near_rim = (np.abs(y - near[None, :]) < 1.0) & (near[None, :] < yh - 1) & (y < yh)
     far_body = behind_far & ~behind_near & (y < yh)
-    stars = (rng.random((dr, dc)) < 0.0035) & (y < far[None, :] - 2)
-    star_phase = rng.random((dr, dc)).astype(np.float32) * np.float32(6.2832)
+    # Stars and specks are drawn on a block grid (one dot a block at double detail), so their
+    # count and size on screen do not change with the detail.
+    s = speck_block(sh)
+    br, bc, blocks = speck_grid(dr, dc, s)
+    star_y = (np.arange(br, dtype=np.float32) * s)[:, None]
+    star_x = np.minimum(np.arange(bc) * s, dc - 1)
+    stars = blocks((rng.random((br, bc)) < 0.0035) & (star_y < far[None, star_x] - 2))
+    star_phase = blocks(rng.random((br, bc)).astype(np.float32) * np.float32(6.2832))
     mx, my = dc * 0.77, dr * 0.2
     mr = max(2.0, sh * 0.075)
     xx = np.arange(dc, dtype=np.float32)[None, :]
@@ -78,22 +89,28 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     moon += np.exp(-np.maximum(d - mr, 0.0) / (mr * 1.6)).astype(np.float32) * 0.22 * (d > mr)
     moon = np.where(land, 0.0, moon).astype(np.float32)
     glow_shape = np.exp(-np.maximum(yh - y, 0.0) / (sh * 0.09)).astype(np.float32) * (y < yh)
-    # The still part of the sky, built once: the moon, the far range faintly moonlit, both ridges drawn by their lit edge, the land dark.
-    still = np.where(land, 0.0, moon)
-    still = np.where(far_body, 0.015, still)
-    still = np.where(rim, 0.85, still)
-    still = np.where(near_rim, 0.55, still).astype(np.float32)
+    # Built once: the ridges drawn by their lit edge (always there), and the night that silence
+    # puts out (the moon, the far range faintly moonlit). The land is dark.
+    night = np.where(land, 0.0, moon)
+    night = np.where(far_body, 0.015, night).astype(np.float32)
+    ridges = np.where(rim, 0.85, 0.0)
+    ridges = np.where(near_rim, 0.55, ridges).astype(np.float32)
     glow = (np.broadcast_to(glow_shape, (dr, dc)) * ~land).astype(np.float32)
     star_at = np.flatnonzero(stars)
     # The water's shimmer, sin(a + phase) = sin a cos phase + cos a sin phase, so a frame only mixes two stored waves.
     rows = np.arange(yh, dr, dtype=np.float32)[:, None]
     a = np.arange(dc, dtype=np.float32)[None, :] * np.float32(0.21) + rows * np.float32(1.9)
+    grain = rng.random((dr, dc)).astype(np.float32)
+    if s > 1:
+        # One grain a block where stars and specks are, so each lights whole.
+        coarse = stars | far_body
+        grain[coarse] = blocks(rng.random((br, bc)).astype(np.float32))[coarse]
     return {
-        "yh": yh, "mr": mr, "still": still, "glow": glow,
+        "yh": yh, "mr": mr, "ridges": ridges, "night": night, "glow": glow,
         "star_at": star_at, "star_phase": star_phase.ravel()[star_at],
         "wave_s": np.sin(a).astype(np.float32), "wave_c": np.cos(a).astype(np.float32),
         "depth": ((np.arange(yh, dr) - yh) / max(1, dr - yh)).astype(np.float32),
-        "grain": rng.random((dr, dc)).astype(np.float32),
+        "grain": grain,
     }
 
 
@@ -104,6 +121,7 @@ def _state(ctx: Ctx, dr: int, dc: int) -> dict:
             "chroma": np.zeros(12, np.float32), "bed": np.zeros(12, np.float32), "loud": 0.0,
             "lights": [], "last": -1, "since": 9.0, "swell": 0.0, "beat": ctx.beat_in_bar,
             "glow": 0.0, "size": None, "scene": None,
+            "night": 0.0 if ctx.silent else 1.0, "hush": 0.0,
         }
     if st["size"] != (dr, dc):
         st["size"] = (dr, dc)
@@ -123,6 +141,11 @@ def _advance(ctx: Ctx, st: dict, dr: int, dc: int) -> list[tuple[float, float, f
 
     note, strength, chord = _hear(ctx, st)
     st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
+    st["hush"] = st["hush"] + dt if ctx.silent else 0.0
+    out = st["hush"] >= HUSH_S
+    st["night"] += ((0.0 if out else 1.0) - st["night"]) * (1.0 - math.exp(-dt / (NIGHT_OUT_S if out else NIGHT_IN_S)))
+    if out and st["night"] < 0.01:
+        st["night"] = 0.0
 
     st["since"] += dt
     if note >= 0 and note != st["last"] and st["since"] >= SPAWN_GAP_S:
@@ -163,12 +186,16 @@ def _heat(ctx: Ctx, st: dict, shown, dr: int, dc: int) -> np.ndarray:
     t = float(ctx.t)
     yh = sc["yh"]
 
-    # The sky: the horizon's glow (the chord), the stars, the moon; the land hides them.
+    # The sky: the horizon's glow (the chord), the ridges, and the night (moon, moonlit range,
+    # stars) as bright as the music lets it be; the land hides them.
     heat = sc["glow"] * np.float32(0.06 + 0.3 * st["glow"])
-    np.maximum(heat, sc["still"], out=heat)
-    flat = heat.reshape(-1)
-    twinkle = (0.22 + 0.12 * np.sin(sc["star_phase"] + np.float32(t * 1.7))).astype(np.float32)
-    flat[sc["star_at"]] = np.maximum(flat[sc["star_at"]], twinkle)
+    np.maximum(heat, sc["ridges"], out=heat)
+    night = np.float32(st["night"])
+    if night > 0.0:
+        np.maximum(heat, sc["night"] * night, out=heat)
+        flat = heat.reshape(-1)
+        twinkle = (0.22 + 0.12 * np.sin(sc["star_phase"] + np.float32(t * 1.7))) * night
+        flat[sc["star_at"]] = np.maximum(flat[sc["star_at"]], twinkle.astype(np.float32))
 
     # The lanterns, in front of the mountains: a bright core and a soft glow, fading with age.
     for cx, cy, r, glow in shown:
@@ -218,7 +245,8 @@ def lanterns_gpu(ctx: Ctx) -> np.ndarray | None:
     holds the two to each other). ``None`` when the grid is too small to draw.
 
     Head: design width and height in dots, horizon row, time, the sky glow's weight, the shore
-    line's light, the swell, the dot aspect, how many lanterns, the moon's x, y and radius.
+    line's light, the swell, the dot aspect, how many lanterns, the moon's x, y and radius, and
+    the night (1 with music, fading to 0 in silence: the moon, stars and moonlit range).
     Then each lantern's x, y, radius and light; then the palette index of ``ramp(0.4 + 0.6 q/16)``
     for q = 0..16, the colour of a dot whose light rounds to q sixteenths."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
@@ -228,7 +256,7 @@ def lanterns_gpu(ctx: Ctx) -> np.ndarray | None:
     shown = _advance(ctx, st, dr, dc)
     head = [dc, dr, st["scene"]["yh"], float(ctx.t), 0.06 + 0.3 * st["glow"], 0.06 + 0.1 * st["glow"],
             st["swell"], float(ctx.dot_aspect), len(shown), dc * 0.77, dr * 0.2, st["scene"]["mr"],
-            0.0, 0.0, 0.0, 0.0]
+            st["night"], 0.0, 0.0, 0.0]
     assert len(head) == GPU_HEAD
     lamps = np.zeros(4 * MAX_LANTERNS)
     for k, lamp in enumerate(shown[:MAX_LANTERNS]):

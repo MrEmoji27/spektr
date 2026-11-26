@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode, scene_height
+from . import Ctx, empty, mode, scene_height, speck_block, speck_grid
 from .lanterns import BAR_SURE, _hear
 
 #: Where the street starts, as a share of the height.
@@ -154,7 +154,9 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     d2 = np.sqrt((xx - mx - mr * 0.55) ** 2 + ((y - my + mr * 0.2) * aspect) ** 2)
     moon = (np.clip(mr + 0.5 - d1, 0.0, 1.0) * (d2 > mr * 0.95) * 0.9).astype(np.float32)
     still = np.maximum(still, np.where(land, 0.0, moon)).astype(np.float32)
-    stars = (rng.random((dr, dc)) < 0.0012) & ~land & (y < dr * 0.5)
+    s = speck_block(sh)
+    br, bc, blocks = speck_grid(dr, dc, s)
+    stars = blocks(rng.random((br, bc)) < 0.0012) & ~land & (y < dr * 0.5)
     star_at = np.flatnonzero(stars)
 
     # Masts on the tallest buildings, each with a lamp: a small disc that the blink swells.
@@ -180,13 +182,19 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     life = (WINDOW_S * (0.6 + 0.8 * rng.random(k))).astype(np.float32)
     floor = np.where(rng.random(k) < NIGHT_OWLS, 0.3 + 0.2 * rng.random(k), 0.0).astype(np.float32)
     car = np.random.default_rng(7)
+    star_phase = (rng.random(star_at.size) * 6.2832).astype(np.float32)
+    grain = rng.random((dr, dc)).astype(np.float32)
+    if s > 1:
+        # A phase and a grain a block, so each star lights whole.
+        star_phase = blocks(rng.random((br, bc)).astype(np.float32) * np.float32(6.2832)).ravel()[star_at]
+        grain[stars] = blocks(rng.random((br, bc)).astype(np.float32))[stars]
     return {
         "yg": yg, "still": still, "glow": glow, "unit": unit, "roofline": roofline, "land": land,
         "win_px": px, "win_of": of, "win_note": note, "win_gain": gain, "life": life, "floor": floor,
-        "star_at": star_at, "star_phase": (rng.random(star_at.size) * 6.2832).astype(np.float32),
+        "star_at": star_at, "star_phase": star_phase,
         "masts": masts, "lanes": lanes,
         "car_at": car.random(CARS), "car_pace": 0.6 + 0.8 * car.random(CARS),
-        "grain": rng.random((dr, dc)).astype(np.float32),
+        "grain": grain,
     }
 
 

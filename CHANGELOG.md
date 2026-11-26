@@ -43,6 +43,15 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
+**Stars stay stars at fine detail; Lanterns' night waits for music (2026-11-26).** Stars were
+picked one dot in so many, so fine detail drew four times as many, each a quarter the size: the
+sky turned to dust. Now Lanterns, Skyline, Lighthouse and Breakers pick their stars (and Lanterns'
+moonlit range, Breakers' sand) on a block grid, one dot a block up to double detail, 2 x 2 at
+fine, each block lit whole. Double detail draws the same picture as before, dot for dot. And
+Lanterns puts its night out after 1.5 s of silence: the moon, its halo, the stars and the moonlit
+range fade over a second; the ridges stay. Sound brings them back in half a second. The tablet's
+shader does the same.
+
 **Retro plays the beat (2026-11-26).** Retro barely moved on the beat (live, 156 BPM EDM: 1.13x
 more motion just after a beat than before; cliamp's Retro 1.67x) and peaked 110-150 ms late: the
 sun's stripes slid and the floor scrolled at a steady speed, and a kick only sped the scroll up a

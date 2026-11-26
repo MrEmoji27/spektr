@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode, scene_height
+from . import Ctx, empty, mode, scene_height, speck_block, speck_grid
 from .lanterns import BAR_SURE, _hear
 
 #: Where the sea meets the sky, as a share of the height.
@@ -78,7 +78,9 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     land |= tower | gallery | lamp_room | cap
     ly = ty - unit - room // 2
 
-    stars = (rng.random((dr, dc)) < 0.002) & ~land & (y < yh - dr * 0.06)
+    s = speck_block(sh)
+    br, bc, blocks = speck_grid(dr, dc, s)
+    stars = blocks(rng.random((br, bc)) < 0.002) & ~land & (y < yh - dr * 0.06)
     star_at = np.flatnonzero(stars)
     glow = (np.exp(-np.maximum(yh - y, 0.0) / (sh * 0.08)).astype(np.float32) * (y < yh) * ~land).astype(np.float32)
 
@@ -106,11 +108,17 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     r_spray = max(4, int(sh * 0.14))
     s0, s1, t0, t1 = max(0, sy - r_spray), min(dr, sy + r_spray // 3), max(0, sx - r_spray), min(dc, sx + r_spray)
     spray_d = np.sqrt((np.arange(t0, t1)[None, :] - sx) ** 2 + ((np.arange(s0, s1)[:, None] - sy) * aspect) ** 2)
+    star_phase = (rng.random(star_at.size) * 6.2832).astype(np.float32)
+    grain = rng.random((dr, dc)).astype(np.float32)
+    if s > 1:
+        # A phase and a grain a block, so each star lights whole.
+        star_phase = blocks(rng.random((br, bc)).astype(np.float32) * np.float32(6.2832)).ravel()[star_at]
+        grain[stars] = blocks(rng.random((br, bc)).astype(np.float32))[stars]
     return {
         "yh": yh, "unit": unit, "still": still, "land": land, "glow": glow, "top": top,
         "tower": (cx, base, tall, ty, room, cap_y, cap_h, ly), "lanes": lane,
         "spray_c": (sx, sy, r_spray), "beam_band": (b0, b1),
-        "star_at": star_at, "star_phase": (rng.random(star_at.size) * 6.2832).astype(np.float32),
+        "star_at": star_at, "star_phase": star_phase,
         "wave_s": np.sin(a).astype(np.float32), "wave_c": np.cos(a).astype(np.float32),
         "patch_s": (0.6 * np.sin(b)).astype(np.float32), "patch_c": (0.6 * np.cos(b)).astype(np.float32),
         "wave_gain": wave_gain, "lamp": (cx, ly), "reach": reach,
@@ -118,7 +126,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
         "beam_dx": x - cx, "beam_land": land[b0:b1],
         "lamp_at": (slice(l0, l1), slice(m0, m1)), "lamp_d": lamp_d.astype(np.float32), "lamp_r": float(r_lamp),
         "spray_at": (slice(s0, s1), slice(t0, t1)), "spray_d": spray_d.astype(np.float32), "spray_r": float(r_spray),
-        "grain": rng.random((dr, dc)).astype(np.float32),
+        "grain": grain,
     }
 
 

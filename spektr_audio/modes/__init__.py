@@ -423,6 +423,8 @@ _SHARED_NAMES = {
     "polar_grid",
     "scene_height",
     "smooth_columns",
+    "speck_block",
+    "speck_grid",
     "spread",
 }
 

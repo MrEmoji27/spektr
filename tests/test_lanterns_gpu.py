@@ -20,13 +20,14 @@ ROOT = Path(__file__).resolve().parent.parent
 SHADER = ROOT / "android/app/src/main/kotlin/dev/spektr/GridRenderer.kt"
 
 
-def _ctx(st, k, w=113 * 2, h=34 * 2):
+def _ctx(st, k, w=113 * 2, h=34 * 2, hush_from=None):
     t = k / 60.0
     chroma = np.full(12, 0.1, np.float32)
     chroma[(k // 40) % 12] = 1.0                       # a melody note every two thirds of a second
     b = np.full(16, 0.5)
+    silent = hush_from is not None and k >= hush_from
     return Ctx(w=w, h=h, bands=b, peaks=b, bands_l=b, bands_r=b, wave=np.zeros(16), stereo=np.zeros((16, 2)),
-               frame=k, t=t, dt=1 / 60, energy=0.3, silent=False, palette=PAL, state=st, chroma=chroma,
+               frame=k, t=t, dt=1 / 60, energy=0.3, silent=silent, palette=PAL, state=st, chroma=chroma,
                beat_in_bar=(k // 30) % 4, bar_confidence=0.9)
 
 
@@ -44,12 +45,13 @@ def _sky(P, X, Y):
     dy = (Y - my) * asp
     d = np.sqrt((X - mx) ** 2 + dy * dy)
     moon = np.clip(mr + 0.5 - d, 0.0, 1.0) * 0.95 + np.where(d > mr, np.exp(-np.maximum(d - mr, 0.0) / (mr * 1.6)) * 0.22, 0.0)
-    still = np.where(land, 0.0, moon)
-    still = np.where(bf & ~bn & up, 0.015, still)
+    night = np.where(land, 0.0, moon)
+    night = np.where(bf & ~bn & up, 0.015, night)
+    still = np.zeros_like(night)
     still = np.where((np.abs(Y - far) < 1.0) & ~bn & up, 0.85, still)
     still = np.where((np.abs(Y - near) < 1.0) & (near < yh - 1.0) & up, 0.55, still)
     glow = np.where(up & ~land, np.exp(-np.maximum(yh - Y, 0.0) / (sh * 0.09)), 0.0)
-    heat = np.maximum(glow * P[4], still)
+    heat = np.maximum(glow * P[4], np.maximum(still, night * P[12]))
     n = int(P[8])
     for k in range(n):
         cx, cy, r, g = P[16 + 4 * k:20 + 4 * k]
@@ -133,6 +135,62 @@ def test_the_kotlin_side_agrees_on_the_size_and_slots():
     assert re.search(r"LANTERNS_FLOATS = 97\b", src)
     assert "uniform float uP[97];" in src
     assert "uP[80 + q]" in src and "uP[16 + 4 * k]" in src
+
+
+def test_the_night_fades_alike_on_both_sides(monkeypatch):
+    """Silence from frame 100: the frames checked (139, 179, 219) are mid-fade and out."""
+    import functools
+    import sys
+
+    here = sys.modules[__name__]
+    monkeypatch.setattr(here, "_ctx", functools.partial(here._ctx, hush_from=100))
+    test_the_shaders_maths_give_the_terminals_light()
+
+
+def _night_run(st, frames, hush_from):
+    ctx = None
+    for k in range(frames):
+        ctx = _ctx(st, k, hush_from=hush_from)
+        L.lanterns(ctx)
+    return ctx
+
+
+def test_silence_puts_out_the_moon_and_stars_but_not_the_ridges():
+    st = {}
+    ctx = _night_run(st, 60, hush_from=None)
+    lake = st["lanterns"]
+    assert lake["night"] > 0.99
+    ctx = _night_run(st, 60 + int(60 * (L.HUSH_S - 0.2)), hush_from=60)
+    assert lake["night"] > 0.99                        # a short gap is not silence
+    ctx = _night_run(st, 60 + int(60 * (L.HUSH_S + 6 * L.NIGHT_OUT_S)), hush_from=60)
+    assert lake["night"] == 0.0
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    heat = L._heat(ctx, lake, [], dr, dc)
+    sc = lake["scene"]
+    sky = heat[:sc["yh"]]
+    assert np.array_equal(sky > 0.3, sc["ridges"][:sc["yh"]] > 0.3)   # the ridges, nothing else
+    P = L.lanterns_gpu(ctx)
+    assert P[12] == 0.0
+    # Music again: the night comes back quickly.
+    for k in range(60):
+        L.lanterns(_ctx(st, 1000 + k))
+    assert lake["night"] > 0.9
+
+
+def test_finer_detail_draws_the_same_stars_not_more():
+    """At twice the dots a star is a 2x2 block: about as many on screen, each lit whole."""
+    dc = 8 * 190
+    two = L._scenery(8 * 50, 4 * 190, 1.0)             # 190x50 at double detail
+    four = L._scenery(16 * 50, dc, 1.0)                # and at fine
+    n2, n4 = two["star_at"].size, four["star_at"].size / 4
+    assert four["star_at"].size % 4 == 0 and abs(n4 - n2) < 0.3 * n2
+    at = four["star_at"]
+    corners = at[((at // dc) % 2 == 0) & ((at % dc) % 2 == 0)]
+    assert corners.size == n4
+    grain = four["grain"].reshape(-1)
+    for i in corners:
+        block = grain[[i, i + 1, i + dc, i + dc + 1]]
+        assert np.all(block == block[0])               # one grain: the star lights whole
 
 
 def test_a_tiny_grid_sends_nothing():

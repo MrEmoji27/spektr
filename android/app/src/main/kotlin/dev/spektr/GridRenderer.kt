@@ -2729,16 +2729,18 @@ float sky(float X, float Y) {
     float dy = (Y - my) * asp;
     float d = sqrt((X - mx) * (X - mx) + dy * dy);
     float moon = clamp(mr + 0.5 - d, 0.0, 1.0) * 0.95 + (d > mr ? exp(-max(d - mr, 0.0) / (mr * 1.6)) * 0.22 : 0.0);
-    float still = land ? 0.0 : moon;
-    if (bf && !bn && up) still = 0.015;
+    // The night (moon, moonlit range, stars) fades with silence (uP[12]); the ridges stay.
+    float night = land ? 0.0 : moon;
+    if (bf && !bn && up) night = 0.015;
+    float still = 0.0;
     if (abs(Y - far) < 1.0 && !bn && up) still = 0.85;
     if (abs(Y - near) < 1.0 && near < yh - 1.0 && up) still = 0.55;
     float glow = (up && !land) ? exp(-max(yh - Y, 0.0) / (sh * 0.09)) : 0.0;
-    float heat = max(glow * uP[4], still);
+    float heat = max(glow * uP[4], max(still, night * uP[12]));
     vec2 cell = floor(vec2(X, Y) + 0.5);
     if (up && Y < far - 2.0 && cell.x >= 0.0 && cell.y >= 0.0) {
         uvec2 c = uvec2(cell);
-        if (h01(c, 7u) < 0.0035) heat = max(heat, 0.22 + 0.12 * sin(h01(c, 11u) * 6.2832 + t * 1.7));
+        if (h01(c, 7u) < 0.0035) heat = max(heat, (0.22 + 0.12 * sin(h01(c, 11u) * 6.2832 + t * 1.7)) * uP[12]);
     }
     if (up) {
         int n = int(uP[8]);

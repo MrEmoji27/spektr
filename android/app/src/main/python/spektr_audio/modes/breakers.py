@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode, scene_height
+from . import Ctx, empty, mode, scene_height, speck_block, speck_grid
 from .lanterns import BAR_SURE, _hear
 
 #: Where the sea meets the sky and where it meets the sand, as shares of the height.
@@ -45,7 +45,9 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     sky = y < yh
     still = (np.clip(mr + 0.5 - d, 0.0, 1.0) * 0.95 * sky).astype(np.float32)
     halo = (np.exp(-np.maximum(d - mr, 0.0) / (mr * 1.5)) * (d > mr) * sky).astype(np.float32)
-    stars = (rng.random((dr, dc)) < 0.0028) & (y < yh - dr * 0.03) & (d > mr * 1.6)
+    s = speck_block(sh)
+    br, bc, blocks = speck_grid(dr, dc, s)
+    stars = blocks(rng.random((br, bc)) < 0.0028) & (y < yh - dr * 0.03) & (d > mr * 1.6)
     star_at = np.flatnonzero(stars)
 
     # The moon's path on the water: narrow at the horizon, wide at our feet, broken into streaks.
@@ -54,14 +56,23 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     wide = dc * (0.02 + 0.2 * depth)
     path = np.exp(-(((x - mx) / wide) ** 2)).astype(np.float32) * (0.9 - 0.45 * depth)
     a = x / dc * 300.0 / (0.25 + 1.6 * depth) + rows * 1.9
-    sand = ((rng.random((dr - ys, dc)) < 0.012) * 0.16).astype(np.float32)
+    sr, sc_, sand_blocks = speck_grid(dr - ys, dc, s)
+    sand = (sand_blocks(rng.random((sr, sc_)) < 0.012) * 0.16).astype(np.float32)
+    star_phase = (rng.random(star_at.size) * 6.2832).astype(np.float32)
+    grain = rng.random((dr, dc)).astype(np.float32)
+    foam = rng.random((dr, dc)).astype(np.float32)
+    if s > 1:
+        # A phase and a grain a block, so each star and grain of sand lights whole.
+        star_phase = blocks(rng.random((br, bc)).astype(np.float32) * np.float32(6.2832)).ravel()[star_at]
+        grain[stars] = blocks(rng.random((br, bc)).astype(np.float32))[stars]
+        on_sand = sand > 0
+        grain[ys:][on_sand] = sand_blocks(rng.random((sr, sc_)).astype(np.float32))[on_sand]
     return {
         "yh": yh, "ys": ys, "unit": unit, "sh": sh, "mr": mr, "still": still, "halo": halo,
-        "star_at": star_at, "star_phase": (rng.random(star_at.size) * 6.2832).astype(np.float32),
+        "star_at": star_at, "star_phase": star_phase,
         "path": path, "wave_s": np.sin(a).astype(np.float32), "wave_c": np.cos(a).astype(np.float32),
         "sand": sand, "u": (x[0] / dc).astype(np.float32),
-        "grain": rng.random((dr, dc)).astype(np.float32),
-        "foam": rng.random((dr, dc)).astype(np.float32),
+        "grain": grain, "foam": foam,
     }
 
 

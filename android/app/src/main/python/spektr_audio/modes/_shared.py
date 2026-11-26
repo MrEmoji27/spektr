@@ -81,6 +81,27 @@ def scene_height(dr: int, dc: int, aspect: float) -> float:
     return min(float(dr), dc / (max(aspect, 1e-6) * SCENE_WIDE))
 
 
+#: A scene's specks (a star, a grain of sand) are one block of dots per this much scene height.
+SPECK_SCENE = 400
+
+
+def speck_block(sh: float) -> int:
+    """How many dots a side a scene's speck is: 1 up to double detail on a maximized terminal, 2 at
+    fine. Specks picked a dot each would multiply with the detail (four times the stars, each a
+    quarter the size); picked a block each they stay the same sky."""
+    return max(1, round(sh / SPECK_SCENE))
+
+
+def speck_grid(dr: int, dc: int, s: int):
+    """The block grid's rows and columns, and a function spreading a block array over the dots."""
+    br, bc = -(-dr // s), -(-dc // s)
+
+    def spread_blocks(a: np.ndarray) -> np.ndarray:
+        return a if s == 1 else np.repeat(np.repeat(a, s, 0), s, 1)[:dr, :dc]
+
+    return br, bc, spread_blocks
+
+
 def empty(w: int, h: int) -> tuple[np.ndarray, np.ndarray]:
     return (
         np.full((h, w), SPACE, dtype=np.int32),
