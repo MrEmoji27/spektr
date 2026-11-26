@@ -190,8 +190,12 @@ def _heat(ctx: Ctx, st: dict, shown, dr: int, dc: int) -> np.ndarray:
     src = np.clip(2 * yh - rows - 1, 0, yh - 1)
     amp = (0.4 + 2.5 * depth) * (1.0 + 2.5 * st["swell"])
     shift = (np.sin(rows * 0.9 + t * 1.3) * amp + np.sin(rows * 0.37 - t * 0.8) * amp * 0.6).astype(np.int32)
-    xi = (np.arange(dc)[None, :] + shift[:, None]) % dc
-    mirror = heat[src[:, None], xi]
+    # Each water row is its sky row turned by ``shift``: two slices a row, not a gather of every dot.
+    mirror = np.empty((rows.size, dc), dtype=heat.dtype)
+    for i, (s_row, k) in enumerate(zip(src.tolist(), (shift % dc).tolist())):
+        sky = heat[s_row]
+        mirror[i, :dc - k] = sky[k:]
+        mirror[i, dc - k:] = sky[:k]
     mirror *= mirror > 0.3
     ph = t * 0.6
     streak = sc["wave_s"] * np.float32(0.45 * math.cos(ph)) + sc["wave_c"] * np.float32(0.45 * math.sin(ph))
