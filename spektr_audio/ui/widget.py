@@ -1317,8 +1317,10 @@ class AudioVisualizer(Widget):
         """The part of this widget the chrome is not sitting on."""
         region = self.content_region
         top = bottom = 0
+        panel = getattr(self.app, "_overlay", None)
         for other in self.screen.children:
-            if other is self or not other.display:
+            # A side panel is not chrome along an edge: the picture goes round it (``_skip``).
+            if other is self or other is panel or not other.display:
                 continue
             r = other.region
             if not r.height or not r.overlaps(region):
@@ -1429,7 +1431,6 @@ class AudioVisualizer(Widget):
             self._screen is not None
             and driver is not None
             and not getattr(driver, "is_inline", False)
-            and getattr(app, "_overlay", None) is None
             and not getattr(app, "_notifications", None)
             and not getattr(app, "splash_up", False)
             and not self.palette.transparent

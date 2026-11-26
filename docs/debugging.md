@@ -832,6 +832,10 @@ A scene jumps to a different picture (other lanterns, another moon) as a morph e
 for a fifth of a second there: fixed 2026-11-26, update spektr. The morph drew it from a second
 copy at double detail and handed over to the fine copy when it ended.
 
+The picture turns to text while a picker, settings or help is open: fixed 2026-11-26, update
+spektr. A side panel handed the whole screen back to Textual; now only the panel's box is
+Textual's and the picture stays pixels round it.
+
 A strip of the picture blinks or tears while a banner slides in or out (worst with glow on): fixed
 2026-11-14, update spektr. Text written over a sixel image erases it, and Textual was rewriting
 the whole row for one changed banner cell. Still there? Run `python tools/term_stress.py` and

@@ -42,6 +42,13 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
+**Pixels stay pixels with a panel open (2026-11-26).** Opening the mode picker, settings or help
+turned the picture to text until it closed: any panel handed the whole screen to Textual, a rule
+from the first direct writer, before pixels and before banners learned to share the screen. Now
+an open panel's box is cut out of the picture like a banner's (``banner_regions``), the picture
+is written round it as pixels, and ``_direct_region`` no longer takes a full-height side panel
+for chrome along the top (that shrank the picture to nothing).
+
 **Higanbana (2026-11-26).** One big red spider lily, built in 3D (seven florets, 42 crinkled
 petals drawn as rims, midrib and veins, 49 stamens with crescent anthers, a tubular stem, bracts)
 and projected, the far side fainter. It opens from a bud over 8 s when it comes up, and again

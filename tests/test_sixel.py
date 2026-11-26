@@ -483,6 +483,39 @@ def test_a_morph_draws_a_scene_from_the_copy_it_keeps_after(tmp_path):
     assert seen["after"] == 4 and seen["same"], "after it, the same lake goes on"
 
 
+def test_an_open_side_panel_keeps_the_picture_in_pixels_round_it(tmp_path):
+    """A picker, settings or help panel used to hand the whole screen to Textual, so the mode
+    dropped to text while it was open. Now its box is left to Textual and the rest stays pixels."""
+    import asyncio
+
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Scatter")
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._dissolve_from = None
+            app.action_pick_mode()
+            await pilot.pause(0.3)
+            seen["open"] = app._overlay is not None
+            boxes = app.banner_regions()
+            seen["panel"] = boxes[-1] if boxes else None
+            sent = []
+            _paint(viz, sent)
+            data = "".join(sent)
+            seen["direct"] = viz._direct
+            seen["sixel"] = "\x1bP" in data
+            seen["size"] = _decode_size(data[data.index("\x1bP"):]) if "\x1bP" in data else None
+            seen["region"] = viz._direct_region()
+
+    asyncio.run(run())
+    assert seen["open"] and seen["panel"] is not None
+    assert seen["direct"] and seen["sixel"], "the picture stays pixels with the panel open"
+    panel, region = seen["panel"], seen["region"]
+    assert seen["size"][0] == (panel.x - region.x) * 10, "cut at the panel's left edge"
+
+
 def test_to_plain_folds_fine_detail_like_halving_twice():
     codes, cidx = _frame("Rain")
     codes = np.where(codes == 0x2800, 32, codes)

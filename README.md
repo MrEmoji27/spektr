@@ -714,7 +714,7 @@ Accelerando, Night Train, Spider Lily, Higanbana) go to
 fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, where a cell is
 8 x 16 pixels or more. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay
-text, and so do the rows under a banner. A mode too slow to draw at double detail on your machine
+text, and so do the cells under a banner or an open panel; the rest of the picture stays pixels. A mode too slow to draw at double detail on your machine
 gets pixels at single detail instead. `spektr --pixels sixel`.
 
 ### Every hit (react to)

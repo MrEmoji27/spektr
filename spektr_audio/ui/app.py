@@ -587,8 +587,19 @@ class Spektr(App):
             b._motion is not None or b.leaving for b in rack.query(banner.Banner))
 
     def banner_regions(self) -> list:
+        """The boxes Textual draws over the picture: the banners, and an open side panel (a
+        picker, settings, help). The picture is written straight to the terminal round them, as
+        pixels when pixels are on; Textual draws only inside them. A panel used to hand the whole
+        screen back to Textual, so every mode dropped from pixels to text while one was open."""
         rack = getattr(self, "_banners", None)
-        return [] if rack is None else [b.region for b in rack.query(banner.Banner)]
+        boxes = [] if rack is None else [b.region for b in rack.query(banner.Banner)]
+        panel = self._overlay
+        if panel is not None:
+            inner = panel.query("#panel")
+            box = inner.first().region if inner else panel.region
+            if box.width and box.height:
+                boxes.append(box)
+        return boxes
 
     def on_mount(self) -> None:
         self.run_worker(lambda: fonts.load_user_fonts(self._config_dir), thread=True,
