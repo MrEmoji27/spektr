@@ -77,6 +77,36 @@ def pack_braille(dots: np.ndarray) -> np.ndarray:
     return out
 
 
+def _dot_table() -> np.ndarray:
+    """Each braille pattern's 4 x 2 dots, by its low byte."""
+    table = np.zeros((256, 4, 2), dtype=bool)
+    for r in range(4):
+        for c in range(2):
+            table[:, r, c] = (np.arange(256) & int(BRAILLE_BITS[r, c])) != 0
+    return table
+
+
+_DOT_TABLE = _dot_table()
+
+
+def zoom_braille(codes: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+    """A braille picture with every dot read from another place, dot for dot: output dot (R, C) is
+    source dot (``rows[R]``, ``cols[C]``); ``rows`` has 4 per cell row, ``cols`` 2 per cell column.
+    A space or any non-braille cell reads as no dots. One pass in C (render/_dots.c); numpy: unpack
+    through a table, gather, pack."""
+    codes = np.ascontiguousarray(codes, dtype=np.int32)
+    rows = np.ascontiguousarray(rows, dtype=np.int64).reshape(1, -1)
+    cols = np.ascontiguousarray(cols, dtype=np.int64).reshape(1, -1)
+    if _c is not None and hasattr(_c, "zoom_braille"):
+        out = np.empty_like(codes)
+        _c.zoom_braille(codes, rows, cols, out)
+        return out
+    h, w = codes.shape
+    bits = np.where((codes > BRAILLE_BASE) & (codes <= BRAILLE_BASE + 0xFF), codes - BRAILLE_BASE, 0)
+    dots = _DOT_TABLE[bits.astype(np.uint8)].transpose(0, 2, 1, 3).reshape(h * 4, w * 2)
+    return pack_braille(dots[rows[0]][:, cols[0]])
+
+
 def cell_max(field: np.ndarray) -> np.ndarray:
     """Reduce a dot-resolution float field to one value per text cell."""
     h4, w2 = field.shape
@@ -734,6 +764,7 @@ def blank(w: int, h: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 __all__ = [
+    "zoom_braille",
     "BLOCKS_LEFT",
     "BLOCKS_UP",
     "BRAILLE_BASE",

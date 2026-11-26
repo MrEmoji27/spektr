@@ -42,6 +42,12 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
+**The slam no longer bends thin lines (2026-11-27).** Under pixels Crosscurrent's spokes broke
+into stair-steps on every slam: the punch moved whole braille cells, doubling and dropping them.
+Now it moves dots (render.zoom_braille, one pass in C with a numpy twin that gives the same
+dots), and the colour flare is a table by colour when the whole picture lifts alike (hit_lift,
+same steps). The slam costs 1 ms a frame at double detail, 4-5 at fine.
+
 **The wild family slams on every beat (2026-11-27).** For rave, EDM, acid and metal. Measured
 first on three synthetic loops (rave 150, acid 135, metal 175): most wild modes caught under
 half the beats on acid and metal, Crosscurrent and Warp under a third anywhere, several peaked

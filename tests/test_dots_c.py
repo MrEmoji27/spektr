@@ -52,3 +52,25 @@ def test_a_strided_view_takes_the_numpy_path_and_still_agrees(monkeypatch):
     big = rng.random((80, 40)) < 0.4
     view = big[:, ::2]
     assert np.array_equal(R.pack_braille(view), _numpy(R.pack_braille, view, monkeypatch=monkeypatch))
+
+
+@pytest.mark.parametrize("shape", [(100, 380), (12, 40), (3, 5)])
+def test_zoom_braille_matches_numpy_and_moves_dots_not_cells(shape, monkeypatch):
+    """The wild slam's punch: dot for dot, so a one-dot line stays one dot wide."""
+    rng = np.random.default_rng(sum(shape))
+    h, w = shape
+    codes = (0x2800 + rng.integers(0, 256, shape)).astype(np.int32)
+    codes[rng.random(shape) < 0.1] = 32
+    codes[rng.random(shape) < 0.02] = ord("A")
+    for scale, shift in ((1.0, 0.0), (1.13, 0.0), (1.06, 5.3), (1.3, -2.0)):
+        c0 = (h * 4 - 1) / 2.0
+        rows = np.clip(np.rint(c0 + (np.arange(h * 4) - c0) / scale), 0, h * 4 - 1).astype(np.int64)
+        c1 = (w * 2 - 1) / 2.0
+        cols = np.clip(np.rint(c1 + (np.arange(w * 2) - c1 - shift) / scale), 0, w * 2 - 1).astype(np.int64)
+        got = R.zoom_braille(codes, rows, cols)
+        want = _numpy(R.zoom_braille, codes, rows, cols, monkeypatch=monkeypatch)
+        assert got.dtype == want.dtype and np.array_equal(got, want)
+    # The identity maps give the picture back, spaces and letters as empty braille.
+    ident = R.zoom_braille(codes, np.arange(h * 4), np.arange(w * 2))
+    blank = (codes == 32) | (codes == ord("A"))
+    assert np.array_equal(ident[~blank], codes[~blank]) and (ident[blank] == 0x2800).all()

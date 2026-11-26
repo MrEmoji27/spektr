@@ -190,10 +190,21 @@ def hit_lift(cidx: np.ndarray, lit: np.ndarray, lift) -> None:
     colour.) In place."""
     from ..palette import RAMP_STEPS
 
+    top = RAMP_STEPS - 1
+    if np.ndim(lift) == 0:
+        # One lift for the whole picture: the shift is a table by colour, a gather, not float
+        # maths over every cell (3 ms a frame at fine detail under the wild slam). Same steps.
+        lift = float(lift)
+        if lift <= 0.004:
+            return
+        c = np.arange(top + 1, dtype=np.float64)
+        table = np.minimum(np.arange(top + 1) + np.rint(lift * c + lift * 0.25 * (top - c)).astype(np.int64), top)
+        safe = np.clip(cidx, 0, top)
+        np.copyto(cidx, table[safe].astype(cidx.dtype), where=lit & (cidx >= 0) & (cidx <= top))
+        return
     lift = np.broadcast_to(np.asarray(lift, dtype=np.float64), cidx.shape)
     if float(lift.max()) <= 0.004:
         return
-    top = RAMP_STEPS - 1
     c = cidx.astype(np.float64)
     steps = np.rint(lift * c + lift * 0.25 * (top - c)).astype(np.int32)
     np.copyto(cidx, np.minimum(cidx + steps, top).astype(cidx.dtype), where=lit)
@@ -320,10 +331,15 @@ def wild_slam(m, ctx, out):
     if scale > 1.002 or abs(shake) >= 0.5 or bump:
         rows = _zoom_map(h, scale, float(bump))
         cols = _zoom_map(w, scale, shake)
-        # Whole cells move, not dots: under pixels a cell is a sixteenth of the screen's (a
-        # braille cell at fine detail), so it looks the same, and moving dots one by one cost
-        # 8-10 ms a frame at fine detail.
-        codes = codes[rows][:, cols]
+        # Dot for dot when the picture is braille (render.zoom_braille, one pass in C): moving
+        # whole cells broke one-dot lines into stair-steps, Crosscurrent's spokes worst.
+        braille = (((codes >= 0x2800) & (codes <= 0x28FF)) | (codes == 32)).all()
+        if braille and (scale > 1.002 or abs(shake) >= 0.5):
+            from ..render import zoom_braille
+
+            codes = zoom_braille(codes, _zoom_map(h * 4, scale, bump * 4.0), _zoom_map(w * 2, scale, shake * 2.0))
+        else:
+            codes = codes[rows][:, cols]
         cidx = cidx[rows][:, cols]
         rest = tuple(None if a is None else np.asarray(a)[rows][:, cols] for a in rest)
     else:

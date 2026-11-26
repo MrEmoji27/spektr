@@ -154,7 +154,104 @@ static PyObject *noise_bits(PyObject *self, PyObject *args)
     Py_RETURN_NONE;
 }
 
+/* zoom_braille: a braille picture with every dot read from another place, dot for dot: output dot
+ * (row R, column C) is source dot (rows[R], cols[C]). The wild slam's punch and jolt: moving
+ * whole cells broke one-dot lines into stair-steps (Crosscurrent's spokes); numpy, eight passes
+ * over an unpacked dot grid, took 8-10 ms a frame at fine detail. A space or any non-braille
+ * cell reads as no dots. */
+static const int DOT_BIT[4][2] = {{0, 3}, {1, 4}, {2, 5}, {6, 7}};
+
+static PyObject *zoom_braille(PyObject *self, PyObject *args)
+{
+    PyObject *o_src, *o_rows, *o_cols, *o_out;
+    if (!PyArg_ParseTuple(args, "OOOO", &o_src, &o_rows, &o_cols, &o_out))
+        return NULL;
+    Py_buffer s, r, c, o;
+    if (take(o_src, &s, 0) < 0)
+        return NULL;
+    if (take(o_rows, &r, 0) < 0) {
+        PyBuffer_Release(&s);
+        return NULL;
+    }
+    if (take(o_cols, &c, 0) < 0) {
+        PyBuffer_Release(&s);
+        PyBuffer_Release(&r);
+        return NULL;
+    }
+    if (take(o_out, &o, 1) < 0) {
+        PyBuffer_Release(&s);
+        PyBuffer_Release(&r);
+        PyBuffer_Release(&c);
+        return NULL;
+    }
+    Py_ssize_t h = s.shape[0], w = s.shape[1];
+    int ok = s.itemsize == 4 && o.itemsize == 4 && r.itemsize == 8 && c.itemsize == 8
+             && o.shape[0] == h && o.shape[1] == w && r.shape[0] * r.shape[1] == h * 4
+             && c.shape[0] * c.shape[1] == w * 2;
+    if (ok) {
+        const int64_t *rows = r.buf, *cols = c.buf;
+        for (Py_ssize_t i = 0; i < h * 4 && ok; i++)
+            ok = rows[i] >= 0 && rows[i] < h * 4;
+        for (Py_ssize_t i = 0; i < w * 2 && ok; i++)
+            ok = cols[i] >= 0 && cols[i] < w * 2;
+    }
+    if (!ok) {
+        PyBuffer_Release(&s);
+        PyBuffer_Release(&r);
+        PyBuffer_Release(&c);
+        PyBuffer_Release(&o);
+        PyErr_SetString(PyExc_ValueError, "shapes, types or maps do not agree");
+        return NULL;
+    }
+    const int32_t *src = s.buf;
+    const int64_t *rows = r.buf, *cols = c.buf;
+    int32_t *dst = o.buf;
+    /* The source as dot bytes once, so the inner loop is a load and a mask. */
+    uint8_t *bits = PyMem_Malloc((size_t)(h * w));
+    if (bits == NULL) {
+        PyBuffer_Release(&s);
+        PyBuffer_Release(&r);
+        PyBuffer_Release(&c);
+        PyBuffer_Release(&o);
+        return PyErr_NoMemory();
+    }
+    for (Py_ssize_t i = 0; i < h * w; i++) {
+        int32_t code = src[i];
+        bits[i] = (code > BRAILLE && code <= BRAILLE + 0xFF) ? (uint8_t)(code - BRAILLE) : 0;
+    }
+    for (Py_ssize_t y = 0; y < h; y++) {
+        const uint8_t *line[4];
+        int rb[4];
+        for (int dr = 0; dr < 4; dr++) {
+            int64_t sr = rows[y * 4 + dr];
+            line[dr] = bits + (sr >> 2) * w;
+            rb[dr] = (int)(sr & 3);
+        }
+        int32_t *out = dst + y * w;
+        for (Py_ssize_t x = 0; x < w; x++) {
+            int64_t s0 = cols[x * 2], s1 = cols[x * 2 + 1];
+            Py_ssize_t c0 = (Py_ssize_t)(s0 >> 1), c1 = (Py_ssize_t)(s1 >> 1);
+            int k0 = (int)(s0 & 1), k1 = (int)(s1 & 1);
+            int v = 0;
+            for (int dr = 0; dr < 4; dr++) {
+                if (line[dr][c0] >> DOT_BIT[rb[dr]][k0] & 1)
+                    v |= 1 << DOT_BIT[dr][0];
+                if (line[dr][c1] >> DOT_BIT[rb[dr]][k1] & 1)
+                    v |= 1 << DOT_BIT[dr][1];
+            }
+            out[x] = BRAILLE + v;
+        }
+    }
+    PyMem_Free(bits);
+    PyBuffer_Release(&s);
+    PyBuffer_Release(&r);
+    PyBuffer_Release(&c);
+    PyBuffer_Release(&o);
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef methods[] = {
+    {"zoom_braille", zoom_braille, METH_VARARGS, "zoom_braille(src_i32, rows_i64, cols_i64, out_i32): dots remapped"},
     {"pack_braille", pack_braille, METH_VARARGS, "pack_braille(dots_u8, out_i32): braille codes into out"},
     {"cell_max", cell_max, METH_VARARGS, "cell_max(field, out): the max of every 4x2 block into out"},
     {"noise_bits", noise_bits, METH_VARARGS, "noise_bits(out_u32, seed_mix): the 24-bit hash into out"},
