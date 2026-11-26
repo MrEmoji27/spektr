@@ -11,6 +11,7 @@ from spektr_audio import modes as M
 from spektr_audio.modes import Ctx
 from spektr_audio.palette import BUILTIN, Palette
 from spektr_audio.render import sixel
+from spektr_audio.ui.widget import FINE_MODES
 
 PAL = Palette(BUILTIN["gruvbox"])
 REGS = sixel.registers(PAL.hexes, "#101010")
@@ -198,7 +199,10 @@ def test_a_double_detail_dot_is_half_the_size():
 def test_a_mode_survives_flipping_between_single_and_double_detail(name):
     """Pixels on and off, or a mode found too slow, change the size a mode draws at mid-song."""
     st = {}
-    for k, (w, h) in enumerate([(40, 12), (80, 24), (40, 12), (80, 24), (81, 25)]):
+    sizes = [(40, 12), (80, 24), (40, 12), (80, 24), (81, 25)]
+    if name in FINE_MODES:                                     # scenes also go fine and back
+        sizes += [(160, 48), (80, 24), (160, 48)]
+    for k, (w, h) in enumerate(sizes):
         a = np.sin(np.linspace(0, 40, 512) + k) * 0.6
         b = np.abs(np.sin(np.linspace(0, 3, 32) + k)) * 0.8
         ctx = Ctx(w=w, h=h, bands=b, peaks=b, bands_l=b, bands_r=b, wave=a,
@@ -395,6 +399,58 @@ def test_a_mode_too_slow_at_double_detail_keeps_pixels_at_single(tmp_path, monke
     data = seen["sent"][seen["sent"].index("\x1bP"):]
     assert _decode_size(data)[0] == 60 * 10, "still pixels, a full-width image"
     assert seen["after_reset"] == set(), "choosing pixels again gives double detail another go"
+
+
+def test_a_scene_draws_at_fine_detail_and_steps_down_to_double_when_slow(tmp_path, monkeypatch):
+    import asyncio
+
+    from spektr_audio.ui import widget as W
+
+    assert "Lanterns" in W.FINE_MODES and "Scatter" not in W.FINE_MODES
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Lanterns")
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._dissolve_from = None
+            sent = []
+            _paint(viz, sent)
+            seen.update(fine=viz._scale_now, sent="".join(sent), region=viz._direct_region())
+            monkeypatch.setattr(W, "SIXEL_DOUBLE_MS", -1.0)    # every paint counts as slow
+            for _ in range(W.SIXEL_SLOW_FRAMES):
+                _paint(viz, [])
+            seen.update(coarse=set(viz._sixel_coarse), single=set(viz._sixel_single))
+            _paint(viz, [])                                     # the next picture steps down
+            seen["stepped"] = viz._scale_now
+            for _ in range(W.SIXEL_SLOW_FRAMES - 1):
+                _paint(viz, [])
+            _paint(viz, [])
+            seen.update(last=viz._scale_now, single2=set(viz._sixel_single))
+            app.termcaps = type(app.termcaps)(cell_px=(7, 14), sixel=True)
+            viz.set_pixels("sixel")
+            _paint(viz, [])
+            seen["small_cell"] = viz._scale_now
+
+    asyncio.run(run())
+    assert seen["fine"] == W.SIXEL_FINE
+    region = seen["region"]
+    rows = region.height - (1 if region.y + region.height >= 20 else 0)
+    assert _decode_size(seen["sent"][seen["sent"].index("P"):]) == (region.width * 10, rows * 20)
+    assert seen["coarse"] == {"Lanterns"} and seen["single"] == set() and seen["stepped"] == 2
+    assert seen["last"] == 1 and seen["single2"] == {"Lanterns"}, "then double down to single"
+    assert seen["small_cell"] == 2, "a cell under 8 x 16 pixels has no room for fine detail"
+
+
+def test_to_plain_folds_fine_detail_like_halving_twice():
+    codes, cidx = _frame("Rain")
+    codes = np.where(codes == 0x2800, 32, codes)
+    big, big_i = _upsample(*_upsample(codes, cidx))
+    small, small_i = sixel.to_plain(big, big_i, 4)
+    assert (small == codes).all()
+    lit = codes != 32
+    assert (small_i[lit] == cidx[lit]).all()
 
 
 @pytest.mark.skipif(sixel._c_encode is None, reason="the C encoder is not built here")

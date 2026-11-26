@@ -823,7 +823,9 @@ Only the dot modes go as pixels. Bars, Readout, meters, lyrics and anything else
 blocks in it stays text; that is the design, not a fault. A dot mode looks coarse with pixels on?
 It was too slow at double detail on this machine (20 ms a frame, half a second running) and
 dropped to single. Choose pixels again in settings to give it another go, or make the window
-smaller.
+smaller. The five fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl) take the same test
+at fine detail first and step down to double; a scene that looks like the others at double had
+too few pixels a cell (under 8 x 16, a small font) or was too slow.
 
 A strip of the picture blinks or tears while a banner slides in or out (worst with glow on): fixed
 2026-11-14, update spektr. Text written over a sixel image erases it, and Textual was rewriting

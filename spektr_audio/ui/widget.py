@@ -56,6 +56,12 @@ SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for 
 TEXT_BACKLOG = 2        # ... and a direct text frame is not built while more than this many wait
 SIXEL_DOUBLE_MS = 20.0  # a double-detail paint (mode, image, write) slower than this ...
 SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode gets pixels at single detail
+# The scenes of lines and shapes go finer: 8 x 16 dots to a cell, about a pixel and a quarter each
+# on a 10 x 20 cell, the detail the Android GPU draws them at. Slow at that, a scene steps down to
+# double. Not the particle scenes (Snow, Rain, Ember, Static Shooting Star): their flakes, drops,
+# sparks and stars are sized in dots and would shrink to specks; the GPU keeps them their size.
+SIXEL_FINE = 4
+FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl"})
 OUTGOING_FULL_RATE = 0.5  # a morph draws the outgoing mode every frame while both modes fit in this share of a frame
 
 
@@ -131,7 +137,7 @@ class AudioVisualizer(Widget):
         self._plain = Plain()
 
         self._mode_state: dict[str, dict] = {}
-        # The same, for a mode drawn at double detail (pixels). A mode's scratch holds one size
+        # The same, for a mode drawn as pixels (double or fine detail). A mode's scratch holds one size
         # and is rebuilt for another, so one dict for both rebuilt it on every change of detail:
         # after a morph with a text mode the new mode went 1x -> 2x and paid its first frame again
         # (Tunnel: 33-50 ms, 2026-11-16).
@@ -181,6 +187,7 @@ class AudioVisualizer(Widget):
         self._frozen_old: tuple | None = None
         self._sixel_text: set[str] = set()
         self._sixel_single: set[str] = set()
+        self._sixel_coarse: set[str] = set()   # scenes too slow at fine detail: double instead
         self._sixel_up = False
         self._sixel_t = -1.0
         self._pic_fps = SIXEL_FPS          # pictures of pixels a second now: SIXEL_FPS..SIXEL_FPS_HELD
@@ -317,7 +324,7 @@ class AudioVisualizer(Widget):
         # Pixels draw a mode at double detail: warm it at that size, or the warm frame is for a
         # size it is never shown at and its first real frame pays in full (2026-11-16: 111 ms).
         double = self._direct and self._sixel_wanted()
-        k = 2 if double else 1
+        k = self._sixel_scale() if double else 1
         if self._primed != (h * k, w * k):
             self._primed = (h * k, w * k)
             self._warmer.prime(lambda rows=h * k, cols=w * k: dissolve.prime(rows, cols))
@@ -328,14 +335,14 @@ class AudioVisualizer(Widget):
         for name in self._mode_state:
             if name in busy:
                 continue
-            dots2 = double and not self._plain_only(name)
-            for k in ((1, 2) if plain_first else (2,)) if dots2 else (1,):
-                state = (self._mode_state2 if k == 2 else self._mode_state)[name]
+            kp = self._pixel_scale(name) if double else 1
+            for k in ((1, kp) if plain_first else (kp,)) if kp > 1 else (1,):
+                state = (self._mode_state2 if k > 1 else self._mode_state)[name]
                 if (name, h * k, w * k) in self._drawn or any(
                         isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
                     continue
                 self._warmer.request(name, state, w * k, h * k, self.palette,
-                                     self._warmed if k == 2 else self._warmed_plain)
+                                     self._warmed if k > 1 else self._warmed_plain)
 
     def _plain_only(self, name: str | None) -> bool:
         """Whether pixels show ``name`` at the plain size: it draws text, or is too slow at double."""
@@ -1013,11 +1020,11 @@ class AudioVisualizer(Widget):
             from ..modes import empty
 
             return empty(w, h)
-        states = self._mode_state2 if self._scale_now == 2 else self._mode_state
+        states = self._mode_state2 if self._scale_now > 1 else self._mode_state
         state = states.get(name)
         if state is None:
             self._refresh_mode_window(self._dissolve_from)
-            states = self._mode_state2 if self._scale_now == 2 else self._mode_state
+            states = self._mode_state2 if self._scale_now > 1 else self._mode_state
             state = states.get(name, {})
         dt = getattr(self, "_dt", 1.0 / self._fps)
         ctx = Ctx(
@@ -1086,12 +1093,12 @@ class AudioVisualizer(Widget):
         self._drawn.add((name, h, w))
         prev = self._mode_ms.get(m.name)
         self._mode_ms[m.name] = ms if prev is None else prev * 0.7 + ms * 0.3
-        if self._scale_now == 2 and (len(out) != 2 or not sixel.is_dots(out[0])):
+        if self._scale_now > 1 and (len(out) != 2 or not sixel.is_dots(out[0])):
             self._sixel_text.add(m.name)
         return out
 
-    def _judge_double(self, ms: float) -> None:
-        """A double-detail paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode gets pixels at single detail instead (until pixels change)."""
+    def _judge_double(self, ms: float, scale: int = 2) -> None:
+        """A pixels paint at ``scale`` took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode steps down, fine to double, double to single (until pixels change)."""
         if self._dissolve_from is not None:
             return
         name = self.mode_name
@@ -1099,7 +1106,7 @@ class AudioVisualizer(Widget):
             self._sixel_slow_mode, self._sixel_slow_n = name, 0
         self._sixel_slow_n = n = self._sixel_slow_n + 1 if ms > SIXEL_DOUBLE_MS else 0
         if n >= SIXEL_SLOW_FRAMES:
-            self._sixel_single.add(name)
+            (self._sixel_coarse if scale > 2 else self._sixel_single).add(name)
             self._sixel_slow_n = 0
 
     def _outgoing(self, name: str, frame, w: int, h: int, onsets: int, spent: bool = False) -> tuple:
@@ -1130,7 +1137,7 @@ class AudioVisualizer(Widget):
             # plain size). Its first frame there is a cold one (2026-11-17); the warmer pays for
             # it while the last picture, resampled to this size, stands in.
             if not self._warmer.busy(name):
-                state = (self._mode_state2 if self._scale_now == 2 else self._mode_state).get(name)
+                state = (self._mode_state2 if self._scale_now > 1 else self._mode_state).get(name)
                 if state is not None:
                     self._warmer.request(name, state, w, h, self.palette, self._warmed_plain)
             return dissolve._refit(frozen, (h, w))
@@ -1423,12 +1430,12 @@ class AudioVisualizer(Widget):
             if self._paint_sixel(region, codes, cidx, scale, skip):
                 self._shown = (region, codes, cidx, None, None, scale, True)
                 self._note_build(started)
-                if scale == 2:
-                    self._judge_double((time.perf_counter() - started) * 1000.0)
+                if scale > 1:
+                    self._judge_double((time.perf_counter() - started) * 1000.0, scale)
                 return
-        if scale == 2:
+        if scale > 1:
             if bidx is None and sixel.is_dots(codes):
-                codes, cidx = sixel.halve(codes, cidx)
+                codes, cidx = sixel.to_plain(codes, cidx, scale)
                 clear = None
             else:
                 codes, cidx, bidx, clear = self._rows(region, 1, self._picture(1))
@@ -1469,11 +1476,22 @@ class AudioVisualizer(Widget):
         except Exception:  # noqa: BLE001
             return False
 
-    def _sixel_scale(self) -> int:
-        """Double detail for pixels, unless a mode in the picture draws text or is too slow at it."""
-        if self._plain_only(self.mode_name) or self._plain_only(self._dissolve_from):
+    def _pixel_scale(self, name: str | None) -> int:
+        """The detail pixels draw ``name`` at: fine for a scene whose cell holds that many pixels, double, or plain for text and the too slow."""
+        if self._plain_only(name):
             return 1
+        if name in FINE_MODES and name not in self._sixel_coarse:
+            cell = getattr(getattr(self.app, "termcaps", None), "cell_px", None)
+            if cell and cell[0] >= 2 * SIXEL_FINE and cell[1] >= 4 * SIXEL_FINE:
+                return SIXEL_FINE
         return 2
+
+    def _sixel_scale(self) -> int:
+        """The picture's detail for pixels: the coarser of the mode on screen and the one morphing out."""
+        k = self._pixel_scale(self.mode_name)
+        if self._dissolve_from is not None:
+            k = min(k, self._pixel_scale(self._dissolve_from))
+        return k
 
     def _rows(self, region, scale: int, picture: tuple) -> tuple:
         """The rows of a picture (drawn at ``scale``) that the direct region shows."""
@@ -1559,8 +1577,8 @@ class AudioVisualizer(Widget):
         tail = ""
         if bottom and end == h:
             last, last_i = codes[-scale:], cidx[-scale:]
-            if scale == 2:
-                last, last_i = sixel.halve(last, last_i)
+            if scale > 1:
+                last, last_i = sixel.to_plain(last, last_i, scale)
             text = np.full((h, last.shape[1]), SPACE, dtype=codes.dtype)
             text_i = np.zeros(text.shape, dtype=cidx.dtype)
             text[-1], text_i[-1] = last[-1], last_i[-1]
@@ -1602,6 +1620,7 @@ class AudioVisualizer(Widget):
         self.settings.pixels = name
         self._sixel_text.clear()
         self._sixel_single.clear()
+        self._sixel_coarse.clear()
         self._sixel_slow_n = 0
         self._screen.forget()
         self._invalidate()

@@ -11,6 +11,15 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Scenes at the tablet's detail (2026-11-26).** On the tablet the GPU draws the scenes at 1 to
+1.7 screen pixels a dot; in the terminal, with pixels on, they stopped at double detail, 4 x 8
+dots to a cell, about 2.5 pixels a dot. Lanterns, Skyline, Lighthouse, Breakers and Vinyl now go
+to 8 x 16 dots to a cell where the cell has the pixels for it (8 x 16 or more): smooth ridges,
+thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms to encode, frames
+70-100 KB (Vinyl 210 KB) against 45-60 KB before. A scene slow at that steps down to double, then
+single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
+stars are sized in dots and shrank to specks; the GPU keeps them their size.
+
 **Retro plays the beat (2026-11-26).** Retro barely moved on the beat (live, 156 BPM EDM: 1.13x
 more motion just after a beat than before; cliamp's Retro 1.67x) and peaked 110-150 ms late: the
 sun's stripes slid and the floor scrolled at a steady speed, and a kick only sped the scroll up a

@@ -234,3 +234,11 @@ def halve(codes: np.ndarray, cidx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return out_codes, np.maximum(col, 0).astype(cidx.dtype)
 
 
+
+
+def to_plain(codes: np.ndarray, cidx: np.ndarray, scale: int) -> tuple[np.ndarray, np.ndarray]:
+    """A dot frame drawn at ``scale`` (1, 2 or 4) folded to one braille cell per terminal cell."""
+    while scale > 1:
+        codes, cidx = halve(codes, cidx)
+        scale //= 2
+    return codes, cidx
