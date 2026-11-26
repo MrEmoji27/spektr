@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-88-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-91-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-80-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Eighty-eight render modes. Eighty themes. 60 fps, or your display's.**
+**Ninety-one render modes. Eighty themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. It has been tested on one device, an 11.2-inch 2560x1536 tablet, and it is made for a big
@@ -151,6 +151,8 @@ column and then the right.
 | **Band** | a little band playing what the onset detector hears: every kick, snare and hat lands on the kit | **Lighthouse** | a lighthouse over a night sea for music with no words: the beam turns once a bar and flashes on the beat, each melody note puts a ship's light on the horizon |
 | **Boombox** | ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture | **Static Shooting Star** | a night sky over a ridge for music with no words: each melody note sends a meteor across, high notes high, and the chord glows behind the hills |
 | **ASCII Orb** | a ringed globe turning in space, all in ASCII: kicks swell it and throw shock rings, the spectrum bulges its rim, the bass widens the ring. It never stands still | **Breakers** | a beach at night for music with no words: rollers come in from the horizon and break on the downbeat, each melody note is a glint on the water, the chord lights the moon's path |
+| **Accelerando** | a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand; a drop sends days racing past in streaks | **Koi Pond** | a pond at night from above: every melody note drops a ripple, the koi flick and turn on the beat, a drop scatters them |
+| **Night Train** | a train window at night: a telegraph pole passes on every beat, every melody note lights a window in a far village, a drop sends a train past | | |
 | **Tunnel** | flying down a pipe, ribbed by the beat | **Shooting Star** | a night sky: slow meteors with long trails, a cluster of them on the big hits |
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
@@ -207,7 +209,8 @@ lightning across the whole screen, glass that breaks where a hit lands. They pla
 a kick, a snare and a hat each do their own thing, the bar sets the big moments, and they build
 with the song and break wide open at the drop.
 
-Vinyl, Rain, Snow, Ember, Lanterns, Skyline, Lighthouse, Static Shooting Star and Breakers are the lofi group, a
+Vinyl, Rain, Snow, Ember, Lanterns, Skyline, Lighthouse, Static Shooting Star, Breakers, Accelerando,
+Koi Pond and Night Train are the lofi group, a
 shared *look* (warm objects, soft edges, nothing strobing) rather than a
 shared reactivity budget. Each one maps real band data into its geometry,
 so what the music changes is what the object is doing, not just how bright
@@ -253,8 +256,28 @@ on every downbeat and reaches the sand four bars later, so it breaks on a downbe
 runs up the sand and slides back. Each melody note is a glint on the water, low notes left, high
 notes right. The chord lights the moon's path. With no bar to follow the sea comes in on its own.
 
-An eighty-ninth entry, **None**, is registered as the off switch, it draws nothing.
-That is why the test output counts 89 against the eighty-eight listed here, and 101
+Accelerando is the sixth, and the music is its clock. A plain, a stone pillar, a dial round its
+foot. Every beat moves time on a step: the sun jumps along its arc and the pillar's shadow ticks
+round the dial like a clock hand. Loud parts take bigger steps. A build hurries time; a drop sends
+whole days racing past, the sun drawn out into its arc and the stars into rings round the pole;
+when the rush is spent time runs on to a new dawn and settles. Each frame is a short exposure, so
+light is averaged and nothing flashes however fast the days go. The chord warms the horizon. In
+silence time stops. Desktop only for now.
+
+Koi Pond is the seventh: a pond at night, seen from above. Each melody note drops a ripple, low
+notes on the left, high on the right; its rings spread and break into dashes as they die. Five
+koi swim on their own; every beat flicks their tails, a burst and a turn, and loud music keeps
+them brisk. A drop scatters them to the edges. Lily pads float still and hide what passes under.
+In silence no ripple falls and the fish only drift. Desktop only for now.
+
+Night Train is the eighth: the view from a train window at night. A telegraph pole passes the
+middle of the window on every beat, its wires dipping and rising between poles; a wood of firs
+goes by slower behind, hills slower still. Each melody note lights a window in the village on the
+hills, the house nearest its pitch. The chord warms the horizon. A drop sends a train past the
+other way, a streak of lit windows. In silence the train slows to a stop. Desktop only for now.
+
+A ninety-second entry, **None**, is registered as the off switch, it draws nothing.
+That is why the test output counts 92 against the ninety-one listed here, and 104
 in total, because the twelve subcell variants below are registered whether or not
 the setting that offers them is on.
 
@@ -674,7 +697,8 @@ Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, 
 Konsole), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
 at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
-and it can draw that fast. Five scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl) go to
+and it can draw that fast. Eight scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
+Accelerando, Koi Pond, Night Train) go to
 fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, where a cell is
 8 x 16 pixels or more. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay

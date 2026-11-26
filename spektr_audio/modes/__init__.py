@@ -389,7 +389,7 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
-DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band", "Boombox", "ASCII Orb"})
+DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band", "Boombox", "ASCII Orb", "Accelerando", "Koi Pond", "Night Train"})
 
 #: The modes that draw the words of the song, and so need the lookup.
 LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain"})
