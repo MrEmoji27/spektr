@@ -47,11 +47,13 @@ these, at the user's word. Accelerando makes the music the clock: every beat mov
 eased in 70 ms, so the sun jumps along its arc and a pillar's shadow ticks round a dial; a build
 hurries time, a drop sends days past, the sun drawn into its arc and the stars into rings, then
 time settles on a new dawn. Each frame is a 0.35 s exposure, light averaged, so it never flashes.
-Koi Pond: a melody note drops a ripple by pitch, rings break into dashes as they die, five koi
-flick and turn on the beat and scatter on a drop. Night Train: a telegraph pole passes the window
-on every beat, a note lights a window in a far village, a drop sends a train past, silence stops
-the train. All three draw at fine detail (10-14, 9 and 11 ms at 190 x 48) and are desktop only
-until they have GPU shaders.
+Koi Pond: the moon trembling on the water, pebbles, pads, a lotus the chord opens; a melody note
+drops a ripple by pitch and the nearest koi swims up to it; five koi, shaded round with patches,
+fan tails and fins, sway as they swim, flick on the beat, scatter on a drop. Night Train: a
+window with rounded corners on moonlit hatched hills, a black fir wood, a village whose windows
+the notes light, a pole through the middle on every beat and a rail-joint jolt, a train past on
+the drop, a stop in silence. All three draw at fine detail (10-14, 14 and 11 ms at 190 x 48)
+and are desktop only until they have GPU shaders.
 
 **Scenes no longer jump when a morph ends (2026-11-26).** Each detail keeps its own copy of a
 mode, and a morph ran at double, so a fine scene morphed in from its double copy and then handed

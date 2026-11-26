@@ -151,8 +151,8 @@ column and then the right.
 | **Band** | a little band playing what the onset detector hears: every kick, snare and hat lands on the kit | **Lighthouse** | a lighthouse over a night sea for music with no words: the beam turns once a bar and flashes on the beat, each melody note puts a ship's light on the horizon |
 | **Boombox** | ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture | **Static Shooting Star** | a night sky over a ridge for music with no words: each melody note sends a meteor across, high notes high, and the chord glows behind the hills |
 | **ASCII Orb** | a ringed globe turning in space, all in ASCII: kicks swell it and throw shock rings, the spectrum bulges its rim, the bass widens the ring. It never stands still | **Breakers** | a beach at night for music with no words: rollers come in from the horizon and break on the downbeat, each melody note is a glint on the water, the chord lights the moon's path |
-| **Accelerando** | a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand; a drop sends days racing past in streaks | **Koi Pond** | a pond at night from above: every melody note drops a ripple, the koi flick and turn on the beat, a drop scatters them |
-| **Night Train** | a train window at night: a telegraph pole passes on every beat, every melody note lights a window in a far village, a drop sends a train past | | |
+| **Accelerando** | a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand; a drop sends days racing past in streaks | **Koi Pond** | a pond at night from above: every melody note drops a ripple and a koi rises to it, the koi flick and turn on the beat, the chord opens the lotus, a drop scatters them |
+| **Night Train** | a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past | | |
 | **Tunnel** | flying down a pipe, ribbed by the beat | **Shooting Star** | a night sky: slow meteors with long trails, a cluster of them on the big hits |
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
@@ -264,17 +264,21 @@ when the rush is spent time runs on to a new dawn and settles. Each frame is a s
 light is averaged and nothing flashes however fast the days go. The chord warms the horizon. In
 silence time stops. Desktop only for now.
 
-Koi Pond is the seventh: a pond at night, seen from above. Each melody note drops a ripple, low
-notes on the left, high on the right; its rings spread and break into dashes as they die. Five
-koi swim on their own; every beat flicks their tails, a burst and a turn, and loud music keeps
-them brisk. A drop scatters them to the edges. Lily pads float still and hide what passes under.
-In silence no ripple falls and the fish only drift. Desktop only for now.
+Koi Pond is the seventh: a pond at night, seen from above. The moon lies on the water, broken
+into trembling slices with glints round it; pebbles close the edge, lily pads float, one with a
+lotus that the chord brings into bloom. Each melody note drops a ripple, low notes on the left,
+high on the right, and the nearest koi turns and swims up to it. Five koi, pale with dark patches,
+sway as they swim; every beat flicks their tails, a burst and a turn, and loud music keeps them
+brisk. A drop scatters them. Pads hide what passes under them. In silence no ripple falls and the
+fish only drift. Desktop only for now.
 
-Night Train is the eighth: the view from a train window at night. A telegraph pole passes the
-middle of the window on every beat, its wires dipping and rising between poles; a wood of firs
-goes by slower behind, hills slower still. Each melody note lights a window in the village on the
-hills, the house nearest its pitch. The chord warms the horizon. A drop sends a train past the
-other way, a streak of lit windows. In silence the train slows to a stop. Desktop only for now.
+Night Train is the eighth: the view from a train window at night, the frame's rounded corners
+round it. The moon stands still; mountains crawl, the moonlit hills and their village go by a
+little faster, a black wood of firs faster again, and a telegraph pole flashes through the middle
+of the window on every beat, wires dipping and rising between them. Every beat the rail joint
+jolts the view. Each melody note lights a window in the village, the house nearest its pitch.
+The chord warms the horizon. A drop sends a train past the other way, its windows drawn out into
+streaks. In silence the train slows to a stop. Desktop only for now.
 
 A ninety-second entry, **None**, is registered as the off switch, it draws nothing.
 That is why the test output counts 92 against the ninety-one listed here, and 104
