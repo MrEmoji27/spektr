@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**A steadier beat clock (2026-11-26).** Beat first dims what falls between the clock's beats, so
+a clock off the beat dims the real ones. Scored on 117 hand-tapped songs (the tracker replayed on
+what it heard, tuned on half, checked on the other half): the phase comb now looks back 8 s with a
+slower fade (was 4 s), and the clock follows it more closely (gain 0.7, was 0.3). Pop, share of
+tapped beats the clock lights: median 0.885 -> 0.931, mean 0.77 -> 0.82, songs under half lit
+18 -> 12; beat F 0.655 -> 0.700. The held-out half moved as much as the tuned half. Left: a few
+songs locked half a beat off all song, and a few at 4:3.
+
 **Scenes at the tablet's detail (2026-11-26).** On the tablet the GPU draws the scenes at 1 to
 1.7 screen pixels a dot; in the terminal, with pixels on, they stopped at double detail, 4 x 8
 dots to a cell, about 2.5 pixels a dot. Lanterns, Skyline, Lighthouse, Breakers and Vinyl now go
