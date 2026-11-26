@@ -1027,6 +1027,9 @@ def crosscurrent_gpu(ctx: Ctx) -> np.ndarray | None:
     return np.concatenate([np.asarray(head, dtype=np.float64), st["flash"], bands]).astype(np.float32)
 
 
+_ONE_TURN = np.zeros((1, 1), dtype=np.float32)      # angular_lut's table needs no dots
+
+
 @mode("Crosscurrent", group="scenes", after="Tunnel In",
       blurb="a spinning tunnel of two ring streams, rushing out and drawn in, flickering on the beat")
 def crosscurrent(ctx: Ctx):
@@ -1035,17 +1038,22 @@ def crosscurrent(ctx: Ctx):
     if dr < 8 or dc < 8:
         return empty(ctx.w, ctx.h)
 
-    dist, turn, max_r = _polar(ctx)
-    geo = ctx.scratch("tunnel_geo", lambda: _tunnel_geometry(dr, dc, dist, turn, max_r))
-    xc = ctx.scratch("crosscurrent_geo",
-                     lambda: _crosscurrent_geometry(dr, dc, dist, turn, max_r, geo))
+    def build():
+        # The tunnel's own geometry only feeds this build: kept, it was 7 MB a frame never read.
+        dist, turn, max_r = _polar(ctx)
+        geo = _crosscurrent_geometry(dr, dc, dist, turn, max_r, _tunnel_geometry(dr, dc, dist, turn, max_r))
+        geo["max_r"] = max_r
+        return geo
+
+    xc = ctx.scratch("crosscurrent_geo", build)
+    max_r = xc["max_r"]
 
     st = _xc_state(ctx)
     strobe_dark, dash_shift = _xc_advance(ctx, st)
     flash = st["flash"]
 
     n = min(16, ctx.n_display)
-    lut = _angular_lut(ctx, turn[:1, :1], n, -st["spin"])[0]
+    lut = _angular_lut(ctx, _ONE_TURN, n, -st["spin"])[0]
     lut_turn = xc["turn"]
     lut_offset = np.float32(float(-st["spin"]) % 1.0)
 

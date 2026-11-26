@@ -129,12 +129,11 @@ def test_both_streams_visibly_travel_their_own_way_in_the_same_frames():
         codes = fn(_ctx(state, f, bands, onset, strength))[0]
         if f < 100:
             continue
-        geo = _state(state, "tunnel_geo")
         xc = _state(state, "crosscurrent_geo")
         st = _state(state, "crosscurrent")
         d = _dots(codes)
         d &= ~_walls(state, d.shape)
-        fo = geo["depth055"] + np.float32(st["out"] % 1.0)
+        fo = xc["depth055"].reshape(d.shape) + np.float32(st["out"] % 1.0)
         fo = np.abs(fo - np.rint(fo))
         steps = len(xc["oct_table"])
         spin_idx = int(round(st["spin"] * steps)) & (steps - 1)
