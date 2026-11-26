@@ -142,6 +142,9 @@ class AudioVisualizer(Widget):
         # after a morph with a text mode the new mode went 1x -> 2x and paid its first frame again
         # (Tunnel: 33-50 ms, 2026-11-16).
         self._mode_state2: dict[str, dict] = {}
+        # ... and at fine detail (the scenes). Its own too: a morph into a scene runs at double,
+        # then the scene goes fine; one dict for both rebuilt it there, 50-100 ms (2026-11-26).
+        self._mode_state4: dict[str, dict] = {}
         self._old_last: tuple | None = None       # the outgoing mode's last drawn picture, (name, picture)
         self._old_rested = False                  # ... and whether the last morph frame reused it
         self._old_fresh = False                   # ... and whether that picture is the one the morph began on
@@ -310,6 +313,7 @@ class AudioVisualizer(Widget):
         window = self._mode_window(extra)
         self._mode_state = {name: previous.get(name, {}) for name in window}
         self._mode_state2 = {name: self._mode_state2.get(name, {}) for name in window}
+        self._mode_state4 = {name: self._mode_state4.get(name, {}) for name in window}
         self._drawn = {d for d in self._drawn if d[0] in self._mode_state}
         for name in window:
             mode_registry.ensure_loaded(name)
@@ -324,25 +328,31 @@ class AudioVisualizer(Widget):
         # Pixels draw a mode at double detail: warm it at that size, or the warm frame is for a
         # size it is never shown at and its first real frame pays in full (2026-11-16: 111 ms).
         double = self._direct and self._sixel_wanted()
-        k = self._sixel_scale() if double else 1
+        k = min(self._sixel_scale(), 2) if double else 1      # the morph's detail
         if self._primed != (h * k, w * k):
             self._primed = (h * k, w * k)
             self._warmer.prime(lambda rows=h * k, cols=w * k: dissolve.prime(rows, cols))
-        # A text mode on screen holds the morph at the plain size: the next dots mode is drawn
-        # there first, then at double once the morph ends. Warm both, the plain one first
-        # (2026-11-17: Tunnel's cold first frame at 1x after Boombox, 46 ms gap live).
-        plain_first = double and self._plain_only(self.mode_name)
+        # The morph runs at the coarser detail of the two modes: the next mode is drawn there
+        # first, then at its own once the morph ends. Warm both, the morph's first
+        # (2026-11-17: Tunnel's cold first frame at 1x after Boombox, 46 ms gap live; 2026-11-26:
+        # a scene at fine after a double mode, 50-100 ms).
+        here = min(self._pixel_scale(self.mode_name), 2) if double else 1
         for name in self._mode_state:
             if name in busy:
                 continue
             kp = self._pixel_scale(name) if double else 1
-            for k in ((1, kp) if plain_first else (kp,)) if kp > 1 else (1,):
-                state = (self._mode_state2 if k > 1 else self._mode_state)[name]
+            first = min(here, kp)
+            for k in (first, kp) if first != kp else (kp,):
+                state = self._states(k)[name]
                 if (name, h * k, w * k) in self._drawn or any(
                         isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
                     continue
                 self._warmer.request(name, state, w * k, h * k, self.palette,
                                      self._warmed if k > 1 else self._warmed_plain)
+
+    def _states(self, scale: int) -> dict[str, dict]:
+        """The modes' working memory for pictures drawn at ``scale``: plain, double or fine."""
+        return self._mode_state4 if scale > 2 else self._mode_state2 if scale > 1 else self._mode_state
 
     def _plain_only(self, name: str | None) -> bool:
         """Whether pixels show ``name`` at the plain size: it draws text, or is too slow at double."""
@@ -707,6 +717,7 @@ class AudioVisualizer(Widget):
         self._peaks = Peaks(n)
         self._mode_state.clear()
         self._mode_state2.clear()
+        self._mode_state4.clear()
         self._drawn.clear()
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
@@ -721,6 +732,7 @@ class AudioVisualizer(Widget):
         self.analyser.set_bands(self.settings.bands or N_BANDS)
         self._mode_state.clear()
         self._mode_state2.clear()
+        self._mode_state4.clear()
         self._drawn.clear()
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
@@ -1020,11 +1032,11 @@ class AudioVisualizer(Widget):
             from ..modes import empty
 
             return empty(w, h)
-        states = self._mode_state2 if self._scale_now > 1 else self._mode_state
+        states = self._states(self._scale_now)
         state = states.get(name)
         if state is None:
             self._refresh_mode_window(self._dissolve_from)
-            states = self._mode_state2 if self._scale_now > 1 else self._mode_state
+            states = self._states(self._scale_now)
             state = states.get(name, {})
         dt = getattr(self, "_dt", 1.0 / self._fps)
         ctx = Ctx(
@@ -1137,7 +1149,7 @@ class AudioVisualizer(Widget):
             # plain size). Its first frame there is a cold one (2026-11-17); the warmer pays for
             # it while the last picture, resampled to this size, stands in.
             if not self._warmer.busy(name):
-                state = (self._mode_state2 if self._scale_now > 1 else self._mode_state).get(name)
+                state = self._states(self._scale_now).get(name)
                 if state is not None:
                     self._warmer.request(name, state, w, h, self.palette, self._warmed_plain)
             return dissolve._refit(frozen, (h, w))
@@ -1487,10 +1499,10 @@ class AudioVisualizer(Widget):
         return 2
 
     def _sixel_scale(self) -> int:
-        """The picture's detail for pixels: the coarser of the mode on screen and the one morphing out."""
+        """The picture's detail for pixels: the mode's own, and during a morph the coarser of the two, never finer than double. The morph's tables at fine detail cost 30 MB and 90 ms of a warmer holding the GIL (a 74 ms frame live, 2026-11-26), for a second of morph."""
         k = self._pixel_scale(self.mode_name)
         if self._dissolve_from is not None:
-            k = min(k, self._pixel_scale(self._dissolve_from))
+            k = min(k, self._pixel_scale(self._dissolve_from), 2)
         return k
 
     def _rows(self, region, scale: int, picture: tuple) -> tuple:

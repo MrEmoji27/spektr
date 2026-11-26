@@ -149,12 +149,20 @@ def _beam(heat: np.ndarray, sc: dict, turn: float) -> None:
         if length < 2.0:
             continue
         along = sc["beam_dx"] * np.float32(way if side >= 0 else -way)
+        # Only the columns the beam reaches (ahead of the lamp, within its length): behind it the
+        # width went below zero and the division blew up (inf, NaN) for a light of zero.
+        on = np.flatnonzero((along > 0) & (along < np.float32(length)))
+        if on.size == 0:
+            continue
+        c0, c1 = int(on[0]), int(on[-1]) + 1
+        along = along[c0:c1]
         wide = 1.0 + 0.7 * near
         half = np.float32(sc["unit"]) + along * np.float32(0.07 * wide)
         power = np.clip(1.0 - along / np.float32(length), 0.0, 1.0) * (along > 0) * np.float32(0.3 + 0.22 * wide)
         edge = np.clip((half[None, :] - sc["beam_dy"]) / (0.4 * half[None, :] + 0.5), 0.0, 1.0)
         edge *= power[None, :]
-        np.maximum(strip, edge, out=strip)
+        part = strip[:, c0:c1]
+        np.maximum(part, edge, out=part)
     # The headland and the tower stand in front of the light.
     np.copyto(strip, sc["still"][sc["beam_rows"]], where=sc["beam_land"])
 

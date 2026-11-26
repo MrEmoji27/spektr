@@ -11,6 +11,21 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Scenes no longer forget themselves on their first frame (2026-11-26).** A mode's scratch
+(`ctx.scratch`) drops what was built for another size when it builds something new. Its test for
+"another size" also caught the modes' own named state, so the first new scratch key (the hit lights'
+on a mode's first live frame) threw away Lanterns', Skyline's, Lighthouse's whole scene and the
+music it had heard: every switch into a scene rebuilt it on its second frame, 50-80 ms at fine
+detail, and lanterns already in the air vanished. Only size-keyed scratch goes now. Measured switch
+into Lanterns, worst frame: 80 ms -> 13 ms.
+
+**Smaller fixes (2026-11-26).** Each detail (plain, double, fine) keeps its own copy of a mode's
+working memory, and a scene is warmed at the morph's detail and its own. Morphs run at double detail
+at most: the morph's tables at fine detail were 30 MB and 90 ms of work for a second of morph.
+Lighthouse's beam is worked out only where it shines (21% faster; behind the lamp a width below zero
+divided by zero). Vinyl lights its grooves band by band (49% faster) and Lanterns turns its water
+rows as slices (25-30% faster); both pictures are the same to the dot.
+
 **A steadier beat clock (2026-11-26).** Beat first dims what falls between the clock's beats, so
 a clock off the beat dims the real ones. Scored on 117 hand-tapped songs (the tracker replayed on
 what it heard, tuned on half, checked on the other half): the phase comb now looks back 8 s with a

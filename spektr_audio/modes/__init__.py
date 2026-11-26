@@ -224,7 +224,10 @@ class Ctx:
         full = (key, self.w, self.h)
         got = self.state.get(full)
         if got is None:
-            for stale in [k for k in self.state if k[1:] != (self.w, self.h)]:
+            # Only scratch of another size goes. A mode's own keys (plain strings) are its to keep:
+            # a string's [1:] never equals a size, so they went too, on every new scratch key; a
+            # scene's first live frame (hit_post's scratch) threw its whole scene away (2026-11-26).
+            for stale in [k for k in self.state if isinstance(k, tuple) and k[1:] != (self.w, self.h)]:
                 del self.state[stale]
             got = factory()
             self.state[full] = got

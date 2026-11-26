@@ -181,6 +181,35 @@ def test_with_pixels_the_next_mode_is_warmed_at_double_detail():
     assert not [a for a in asked if a[0] == "Valentine"], "already drawn at that size: nothing to warm"
 
 
+def test_a_scene_after_a_double_mode_is_warmed_at_double_then_fine(monkeypatch):
+    """A morph into a scene runs at double detail, then the scene goes fine. Warmed at fine only,
+    the morph's frames were cold; one scratch for both rebuilt it as the morph ended (50-100 ms)."""
+    asked = []
+    viz = AudioVisualizer(settings=Settings())
+    viz.set_mode("Wave")
+    viz.expect("Lanterns")
+    viz._warmer.stop()
+    viz._warmer.request = lambda name, state, w, h, palette, seen=None: asked.append((name, w, h, id(state)))
+    viz._direct = True
+    viz._sixel_wanted = lambda: True
+    fine = lambda name: 4 if name == "Lanterns" else 2   # noqa: E731  (a 10 x 20 cell)
+    monkeypatch.setattr(viz, "_pixel_scale", fine)
+    viz._warm_window(W, H)
+    mine = [a for a in asked if a[0] == "Lanterns"]
+    assert [a[1:3] for a in mine] == [(2 * W, 2 * H), (4 * W, 4 * H)], "the morph's detail first"
+    assert mine[0][3] != mine[1][3], "each detail keeps its own scratch"
+    asked.clear()
+    viz.set_mode("Lanterns")
+    viz.expect("Skyline")
+    viz._warmer.request = lambda name, state, w, h, palette, seen=None: asked.append((name, w, h, id(state)))
+    monkeypatch.setattr(viz, "_pixel_scale", lambda name: 4)
+    primed = []
+    viz._warmer.prime = lambda task: primed.append(task)
+    viz._warm_window(W, H)
+    assert [a[1:3] for a in asked if a[0] == "Skyline"] == [(2 * W, 2 * H), (4 * W, 4 * H)],         "scene to scene: the morph runs at double too"
+    assert viz._primed == (2 * H, 2 * W), "no morph tables at fine detail"
+
+
 def test_a_text_mode_warmed_at_double_detail_is_then_warmed_at_the_plain_size():
     """Pixels show a mode that is not dots as text at the plain size. The warm frame finds that out, so the frame on screen does not."""
     viz = AudioVisualizer(settings=Settings())
