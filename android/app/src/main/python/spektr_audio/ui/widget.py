@@ -332,23 +332,19 @@ class AudioVisualizer(Widget):
         if self._primed != (h * k, w * k):
             self._primed = (h * k, w * k)
             self._warmer.prime(lambda rows=h * k, cols=w * k: dissolve.prime(rows, cols))
-        # The morph runs at the coarser detail of the two modes: the next mode is drawn there
-        # first, then at its own once the morph ends. Warm both, the morph's first
-        # (2026-11-17: Tunnel's cold first frame at 1x after Boombox, 46 ms gap live; 2026-11-26:
-        # a scene at fine after a double mode, 50-100 ms).
-        here = min(self._pixel_scale(self.mode_name), 2) if double else 1
+        # Under pixels a mode is drawn at its own detail, in a morph too (``_draw_scale``): warm
+        # it there (2026-11-17: Tunnel's cold first frame after Boombox, 46 ms gap live;
+        # 2026-11-26: a scene at fine after a double mode, 50-100 ms).
         for name in self._mode_state:
             if name in busy:
                 continue
-            kp = self._pixel_scale(name) if double else 1
-            first = min(here, kp)
-            for k in (first, kp) if first != kp else (kp,):
-                state = self._states(k)[name]
-                if (name, h * k, w * k) in self._drawn or any(
-                        isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
-                    continue
-                self._warmer.request(name, state, w * k, h * k, self.palette,
-                                     self._warmed if k > 1 else self._warmed_plain)
+            k = self._pixel_scale(name) if double else 1
+            state = self._states(k)[name]
+            if (name, h * k, w * k) in self._drawn or any(
+                    isinstance(key, tuple) and key[1:] == (w * k, h * k) for key in state):
+                continue
+            self._warmer.request(name, state, w * k, h * k, self.palette,
+                                 self._warmed if k > 1 else self._warmed_plain)
 
     def _states(self, scale: int) -> dict[str, dict]:
         """The modes' working memory for pictures drawn at ``scale``: plain, double or fine."""
@@ -1120,6 +1116,10 @@ class AudioVisualizer(Widget):
         if n >= SIXEL_SLOW_FRAMES:
             (self._sixel_coarse if scale > 2 else self._sixel_single).add(name)
             self._sixel_slow_n = 0
+            # The coarser detail's copy of the mode is stale (a warm frame, or the last time it was
+            # shown there): it starts over rather than jump back to then.
+            self._states(scale // 2).pop(name, None)
+            self._drawn = {d for d in self._drawn if d[0] != name}
 
     def _outgoing(self, name: str, frame, w: int, h: int, onsets: int, spent: bool = False) -> tuple:
         """The outgoing mode's picture: live if it fits, frozen if it does not.
@@ -1144,14 +1144,16 @@ class AudioVisualizer(Widget):
             return last[1]
         frozen = self._frozen_old
         shape = getattr(frozen[0], "shape", None) if frozen is not None else None
-        if shape is not None and shape != (h, w) and (name, h, w) not in self._drawn:
+        ks = self._draw_scale(name, self._scale_now)
+        ow, oh = (w, h) if ks == self._scale_now else (self.size.width * ks, self.size.height * ks)
+        if shape is not None and shape != (h, w) and (name, oh, ow) not in self._drawn:
             # Never drawn at this detail (a dots mode going into a text one: the morph runs at the
             # plain size). Its first frame there is a cold one (2026-11-17); the warmer pays for
             # it while the last picture, resampled to this size, stands in.
             if not self._warmer.busy(name):
-                state = self._states(self._scale_now).get(name)
+                state = self._states(ks).get(name)
                 if state is not None:
-                    self._warmer.request(name, state, w, h, self.palette, self._warmed_plain)
+                    self._warmer.request(name, state, ow, oh, self.palette, self._warmed_plain)
             return dissolve._refit(frozen, (h, w))
         budget = 1000.0 / max(1, self._fps)
         pair = self._mode_ms.get(name, 0.0) + self._mode_ms.get(self.mode_name, 0.0)
@@ -1163,9 +1165,38 @@ class AudioVisualizer(Widget):
             self._old_rested = True
             return last[1]
         self._old_rested = False
-        out = self._render_mode(name, frame, w, h, onsets)
+        out = self._render_own(name, frame, w, h, onsets)
         self._old_last = (name, out)
         return out
+
+    def _draw_scale(self, name: str, scale: int) -> int:
+        """The detail ``name`` is drawn at in a frame at ``scale``: under pixels its own when that
+        is finer, so a morph never runs a second copy of a mode. Each detail keeps its own state;
+        a morph at double ran a scene's double copy and the picture jumped to the fine copy, a
+        different lake, when the morph ended (2026-11-26)."""
+        if not getattr(self, "_morph_pixels", False):
+            return scale
+        own = self._pixel_scale(name)
+        return own if own > scale else scale
+
+    def _render_own(self, name: str, frame, w: int, h: int, onsets: int) -> tuple:
+        """``name`` drawn at its own detail (``_draw_scale``), brought down to this frame's."""
+        scale = self._scale_now
+        ks = self._draw_scale(name, scale)
+        if ks == scale:
+            return self._render_mode(name, frame, w, h, onsets)
+        self._scale_now = ks
+        try:
+            out = self._render_mode(name, frame, self.size.width * ks, self.size.height * ks, onsets)
+        finally:
+            self._scale_now = scale
+        if len(out) != 2 or not sixel.is_dots(out[0]):
+            return self._render_mode(name, frame, w, h, onsets)
+        codes, cidx = out
+        while ks > scale:
+            codes, cidx = sixel.halve(codes, cidx)
+            ks //= 2
+        return codes, cidx
 
     def _double_lines(self) -> bool:
         """The terminal draws double-size rows (asked once)."""
@@ -1194,9 +1225,11 @@ class AudioVisualizer(Widget):
             return []
         return items
 
-    def _picture(self, scale: int = 1) -> tuple:
-        """This frame's arrays: the mode, the morph, and the animated ramp."""
+    def _picture(self, scale: int = 1, pixels: bool = False) -> tuple:
+        """This frame's arrays: the mode, the morph, and the animated ramp. ``pixels``: drawn for
+        sixel, where each mode is drawn at its own detail (``_draw_scale``)."""
         self._scale_now = scale
+        self._morph_pixels = pixels
         w, h = self.size.width * scale, self.size.height * scale
         frame = getattr(self, "_frame_data", None)
         if frame is None:
@@ -1211,7 +1244,7 @@ class AudioVisualizer(Widget):
         self._accent_onsets = max(0, acc - getattr(self, "_last_accent_only", acc))
         self._last_accent_only = acc
 
-        out = self._render_mode(self.mode_name, frame, w, h, onsets)
+        out = self._render_own(self.mode_name, frame, w, h, onsets)
         if self._dissolve_from is not None:
             family = self._same_family(self._dissolve_from, self.mode_name)
             progress = (time.monotonic() - self._dissolve_started) / self._morph_span()
@@ -1436,7 +1469,7 @@ class AudioVisualizer(Widget):
             return
         started = time.perf_counter()
         scale = self._sixel_scale() if pixels else 1
-        codes, cidx, bidx, clear = self._rows(region, scale, self._picture(scale))
+        codes, cidx, bidx, clear = self._rows(region, scale, self._picture(scale, pixels))
         skip = self._skip(region)
         if bidx is None and pixels:
             if self._paint_sixel(region, codes, cidx, scale, skip):

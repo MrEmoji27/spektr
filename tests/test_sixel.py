@@ -419,11 +419,13 @@ def test_a_scene_draws_at_fine_detail_and_steps_down_to_double_when_slow(tmp_pat
             _paint(viz, sent)
             seen.update(fine=viz._scale_now, sent="".join(sent), region=viz._direct_region())
             monkeypatch.setattr(W, "SIXEL_DOUBLE_MS", -1.0)    # every paint counts as slow
+            viz._mode_state2["Lanterns"]["stale"] = True       # the double copy, from long ago
             for _ in range(W.SIXEL_SLOW_FRAMES):
                 _paint(viz, [])
             seen.update(coarse=set(viz._sixel_coarse), single=set(viz._sixel_single))
             _paint(viz, [])                                     # the next picture steps down
             seen["stepped"] = viz._scale_now
+            seen["fresh"] = "stale" not in viz._mode_state2.get("Lanterns", {})
             for _ in range(W.SIXEL_SLOW_FRAMES - 1):
                 _paint(viz, [])
             _paint(viz, [])
@@ -439,8 +441,46 @@ def test_a_scene_draws_at_fine_detail_and_steps_down_to_double_when_slow(tmp_pat
     rows = region.height - (1 if region.y + region.height >= 20 else 0)
     assert _decode_size(seen["sent"][seen["sent"].index("P"):]) == (region.width * 10, rows * 20)
     assert seen["coarse"] == {"Lanterns"} and seen["single"] == set() and seen["stepped"] == 2
+    assert seen["fresh"], "stepping down starts the scene over, not from an old double copy"
     assert seen["last"] == 1 and seen["single2"] == {"Lanterns"}, "then double down to single"
     assert seen["small_cell"] == 2, "a cell under 8 x 16 pixels has no room for fine detail"
+
+
+def test_a_morph_draws_a_scene_from_the_copy_it_keeps_after(tmp_path):
+    """The morph runs at double, but a fine scene in it is drawn at fine from its fine copy and
+    brought down. Drawn from a double copy, the lake jumped to the fine copy's (a different set
+    of lanterns, a different moonrise) the frame the morph ended, and back when the next began."""
+    import asyncio
+
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Scatter")
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._dissolve_from = None
+            _paint(viz, [])
+            viz._warmer.stop()
+            viz.set_mode("Lanterns", dissolve=True)
+            seen["morphing"] = viz._dissolve_from is not None
+            shapes = []
+            for _ in range(3):
+                _paint(viz, [])
+                shapes.append(viz._shown[1].shape)
+            seen.update(scale=viz._scale_now, shapes=shapes,
+                        fine="lanterns" in viz._mode_state4.get("Lanterns", {}),
+                        double="lanterns" in viz._mode_state2.get("Lanterns", {}))
+            lake = viz._mode_state4["Lanterns"]["lanterns"]
+            viz._dissolve_started -= 60.0                      # the morph ends
+            _paint(viz, [])
+            _paint(viz, [])
+            seen.update(after=viz._scale_now, same=viz._mode_state4["Lanterns"]["lanterns"] is lake)
+
+    asyncio.run(run())
+    assert seen["morphing"] and seen["scale"] == 2
+    assert seen["fine"] and not seen["double"], "the morph drew the fine copy, not a second one"
+    assert seen["after"] == 4 and seen["same"], "after it, the same lake goes on"
 
 
 def test_to_plain_folds_fine_detail_like_halving_twice():

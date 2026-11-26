@@ -216,18 +216,32 @@ def is_dots(codes: np.ndarray) -> bool:
     return bool(((codes == 32) | ((codes >= BRAILLE) & (codes <= BRAILLE + 0xFF))).all())
 
 
+def _halve_luts() -> np.ndarray:
+    """For each of the 2 x 2 cells folded into one, the bits a cell's pattern lights in the result.
+    A cell's 4 x 2 dots fold 2 x 2 to a 2 x 1 strip: the top-left cell is the result's left column,
+    rows 0-1; top-right its right column, rows 0-1; the bottom two rows 2-3."""
+    luts = np.zeros((4, 256), dtype=np.int32)
+    bit = {rc: k for k, rc in enumerate(_DOT)}
+    for p in range(256):
+        for k, (r, c) in enumerate(_DOT):
+            if p >> k & 1:
+                for q, (dr, dc) in enumerate(((0, 0), (0, 1), (2, 0), (2, 1))):
+                    luts[q, p] |= 1 << bit[(dr + r // 2, dc)]
+    return luts
+
+
+_HALVE = _halve_luts()
+
+
 def halve(codes: np.ndarray, cidx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """A double-detail dot frame folded to one braille cell per terminal cell, for when it has to go out as text."""
+    """A double-detail dot frame folded to one braille cell per terminal cell, for when it has to go
+    out as text: each dot of the result is lit if any of the 2 x 2 dots under it is. By table, a
+    cell's pattern at a time: the dot by dot fold took 11 ms at fine detail, every morph frame."""
     rows, cols = codes.shape[0] // 2, codes.shape[1] // 2
     codes, cidx = codes[:rows * 2, :cols * 2], cidx[:rows * 2, :cols * 2]
     bits = np.where((codes > BRAILLE) & (codes <= BRAILLE + 0xFF), codes - BRAILLE, 0)
-    dots = np.zeros((rows * 8, cols * 4), dtype=bool)
-    for k, (r, c) in enumerate(_DOT):
-        dots[r::4, c::2] = (bits >> k) & 1
-    small = dots.reshape(rows * 4, 2, cols * 2, 2).any(axis=(1, 3))
-    out = np.zeros((rows, cols), dtype=np.int32)
-    for k, (r, c) in enumerate(_DOT):
-        out |= small[r::4, c::2].astype(np.int32) << k
+    out = _HALVE[0][bits[0::2, 0::2]] | _HALVE[1][bits[0::2, 1::2]] \
+        | _HALVE[2][bits[1::2, 0::2]] | _HALVE[3][bits[1::2, 1::2]]
     lit = (bits != 0).reshape(rows, 2, cols, 2)
     col = np.where(lit, cidx.reshape(rows, 2, cols, 2), -1).max(axis=(1, 3))
     out_codes = np.where(out != 0, out + BRAILLE, 32).astype(codes.dtype)

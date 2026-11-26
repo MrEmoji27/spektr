@@ -20,8 +20,7 @@ detail, and lanterns already in the air vanished. Only size-keyed scratch goes n
 into Lanterns, worst frame: 80 ms -> 13 ms.
 
 **Smaller fixes (2026-11-26).** Each detail (plain, double, fine) keeps its own copy of a mode's
-working memory, and a scene is warmed at the morph's detail and its own. Morphs run at double detail
-at most: the morph's tables at fine detail were 30 MB and 90 ms of work for a second of morph.
+working memory. Morphs run at double detail at most: the morph's tables at fine detail were 30 MB and 90 ms of work for a second of morph.
 Lighthouse's beam is worked out only where it shines (21% faster; behind the lamp a width below zero
 divided by zero). Vinyl lights its grooves band by band (49% faster) and keeps only what a frame reads (54 MB -> 22 MB at fine detail); Crosscurrent lets go of the tunnel geometry it is built from (7 MB) and Lanterns turns its water
 rows as slices (25-30% faster); both pictures are the same to the dot.
@@ -42,6 +41,16 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 70-100 KB (Vinyl 210 KB) against 45-60 KB before. A scene slow at that steps down to double, then
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
+
+**Scenes no longer jump when a morph ends (2026-11-26).** Each detail keeps its own copy of a
+mode, and a morph ran at double, so a fine scene morphed in from its double copy and then handed
+over to its fine copy: a different lake, other lanterns, the moon somewhere else, and on Wave to
+Breakers a 202 ms freeze while the cold copy built. Now under pixels every mode is drawn at its own
+detail in a morph too and brought down to the morph's; a scene stepping down from fine for being
+slow starts over instead of waking an old double copy. No second copy of a scene is kept or
+warmed: 23 MB less with scenes as neighbours. The fold from fine to double (``sixel.halve``) goes
+by table, 12.7 ms to 2.3, the same dots. A morph frame into a scene costs what a fine frame of it
+does, about 20 ms, against 8 before.
 
 **Stars stay stars at fine detail; Lanterns' night waits for music (2026-11-26).** Stars were
 picked one dot in so many, so fine detail drew four times as many, each a quarter the size: the

@@ -181,9 +181,10 @@ def test_with_pixels_the_next_mode_is_warmed_at_double_detail():
     assert not [a for a in asked if a[0] == "Valentine"], "already drawn at that size: nothing to warm"
 
 
-def test_a_scene_after_a_double_mode_is_warmed_at_double_then_fine(monkeypatch):
-    """A morph into a scene runs at double detail, then the scene goes fine. Warmed at fine only,
-    the morph's frames were cold; one scratch for both rebuilt it as the morph ended (50-100 ms)."""
+def test_a_scene_is_warmed_at_its_own_detail_only(monkeypatch):
+    """Under pixels a mode is drawn at its own detail, in a morph too, so it is warmed there only.
+    A second copy at the morph's detail was 60-70 MB of neighbours, and its picture jumped to the
+    fine copy's as the morph ended (2026-11-26)."""
     asked = []
     viz = AudioVisualizer(settings=Settings())
     viz.set_mode("Wave")
@@ -196,8 +197,8 @@ def test_a_scene_after_a_double_mode_is_warmed_at_double_then_fine(monkeypatch):
     monkeypatch.setattr(viz, "_pixel_scale", fine)
     viz._warm_window(W, H)
     mine = [a for a in asked if a[0] == "Lanterns"]
-    assert [a[1:3] for a in mine] == [(2 * W, 2 * H), (4 * W, 4 * H)], "the morph's detail first"
-    assert mine[0][3] != mine[1][3], "each detail keeps its own scratch"
+    assert [a[1:3] for a in mine] == [(4 * W, 4 * H)]
+    assert mine[0][3] == id(viz._mode_state4["Lanterns"])
     asked.clear()
     viz.set_mode("Lanterns")
     viz.expect("Skyline")
@@ -206,7 +207,7 @@ def test_a_scene_after_a_double_mode_is_warmed_at_double_then_fine(monkeypatch):
     primed = []
     viz._warmer.prime = lambda task: primed.append(task)
     viz._warm_window(W, H)
-    assert [a[1:3] for a in asked if a[0] == "Skyline"] == [(2 * W, 2 * H), (4 * W, 4 * H)],         "scene to scene: the morph runs at double too"
+    assert [a[1:3] for a in asked if a[0] == "Skyline"] == [(4 * W, 4 * H)]
     assert viz._primed == (2 * H, 2 * W), "no morph tables at fine detail"
 
 
@@ -260,9 +261,10 @@ def test_the_morph_tables_are_built_for_the_size_on_screen():
     assert dissolve._rank8.cache_info().currsize == 1
 
 
-def test_with_a_text_mode_on_screen_the_next_dots_mode_is_warmed_at_both_details():
-    """A text mode holds a morph at the plain size, so the next dots mode is drawn there first and
-    at double after. Only double was warmed: Tunnel after Boombox, 8 ms cold (46 ms gap live)."""
+def test_with_a_text_mode_on_screen_the_next_dots_mode_is_warmed_at_its_own_detail():
+    """A text mode holds a morph at the plain size; the next dots mode is drawn at double in it
+    all the same, brought down, so double is the one detail warmed (Tunnel after Boombox was
+    8 ms cold at the plain size, a 46 ms gap live, when the morph drew it there)."""
     asked = []
     viz = AudioVisualizer(settings=Settings())
     viz.set_mode("Wave")
@@ -274,11 +276,11 @@ def test_with_a_text_mode_on_screen_the_next_dots_mode_is_warmed_at_both_details
     viz._sixel_text.add("Wave")
     viz._warm_window(W, H)
     mine = [a for a in asked if a[0] == "Valentine"]
-    assert mine == [("Valentine", W, H), ("Valentine", 2 * W, 2 * H)], "plain first, it is needed first"
+    assert mine == [("Valentine", 2 * W, 2 * H)]
     asked.clear()
-    viz._drawn.add(("Valentine", H, W))
+    viz._drawn.add(("Valentine", 2 * H, 2 * W))
     viz._warm_window(W, H)
-    assert ("Valentine", W, H) not in asked
+    assert not [a for a in asked if a[0] == "Valentine"]
 
 
 def test_the_warmer_takes_one_mode_at_two_sizes():

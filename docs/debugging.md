@@ -825,7 +825,12 @@ It was too slow at double detail on this machine (20 ms a frame, half a second r
 dropped to single. Choose pixels again in settings to give it another go, or make the window
 smaller. The five fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl) take the same test
 at fine detail first and step down to double; a scene that looks like the others at double had
-too few pixels a cell (under 8 x 16, a small font) or was too slow.
+too few pixels a cell (under 8 x 16, a small font) or was too slow. A step down starts the scene
+over: the lanterns in the air go. Busy machine (a video playing, a build) and it happens more.
+
+A scene jumps to a different picture (other lanterns, another moon) as a morph ends, or freezes
+for a fifth of a second there: fixed 2026-11-26, update spektr. The morph drew it from a second
+copy at double detail and handed over to the fine copy when it ended.
 
 A strip of the picture blinks or tears while a banner slides in or out (worst with glow on): fixed
 2026-11-14, update spektr. Text written over a sixel image erases it, and Textual was rewriting
