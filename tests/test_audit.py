@@ -61,6 +61,8 @@ SELF_ANIMATING = {
     "ASCII Orb",
     # (and Accelerando's clock and Night Train's poles: they run on a steady sound with no beat)
     "Accelerando", "Night Train",
+    # (and Spider Lily: the river runs and its moonlight trembles with no music at all)
+    "Spider Lily",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
     # time since the last hit, so the grid moves while the level holds still)
     "JP LED Wall",

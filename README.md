@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-90-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-91-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-80-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -22,7 +22,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Ninety render modes. Eighty themes. 60 fps, or your display's.**
+**Ninety-one render modes. Eighty themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. It has been tested on one device, an 11.2-inch 2560x1536 tablet, and it is made for a big
@@ -152,6 +152,7 @@ column and then the right.
 | **Boombox** | ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture | **Static Shooting Star** | a night sky over a ridge for music with no words: each melody note sends a meteor across, high notes high, and the chord glows behind the hills |
 | **ASCII Orb** | a ringed globe turning in space, all in ASCII: kicks swell it and throw shock rings, the spectrum bulges its rim, the bass widens the ring. It never stands still | **Breakers** | a beach at night for music with no words: rollers come in from the horizon and break on the downbeat, each melody note is a glint on the water, the chord lights the moon's path |
 | **Accelerando** | a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand; a drop sends days racing past in streaks | **Night Train** | a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past |
+| **Spider Lily** | red spider lilies on a riverbank at night: every melody note unfurls a flower, every beat rolls a sway through the field, a drop lifts petals into the sky | | |
 | **Tunnel** | flying down a pipe, ribbed by the beat | **Shooting Star** | a night sky: slow meteors with long trails, a cluster of them on the big hits |
 | **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
 | **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
@@ -209,7 +210,7 @@ a kick, a snare and a hat each do their own thing, the bar sets the big moments,
 with the song and break wide open at the drop.
 
 Vinyl, Rain, Snow, Ember, Lanterns, Skyline, Lighthouse, Static Shooting Star, Breakers, Accelerando,
-and Night Train are the lofi group, a
+Night Train and Spider Lily are the lofi group, a
 shared *look* (warm objects, soft edges, nothing strobing) rather than a
 shared reactivity budget. Each one maps real band data into its geometry,
 so what the music changes is what the object is doing, not just how bright
@@ -271,8 +272,17 @@ jolts the view. Each melody note lights a window in the village, the house neare
 The chord warms the horizon. A drop sends a train past the other way, its windows drawn out into
 streaks. In silence the train slows to a stop. Desktop only for now.
 
-A ninety-first entry, **None**, is registered as the off switch, it draws nothing.
-That is why the test output counts 91 against the ninety listed here, and 103
+Spider Lily is the eighth: red spider lilies, higanbana, on a riverbank at night. A big moon over a
+slow river, its light broken into slices on the water; now and then the current carries a fallen
+flower past. A line of tiny lilies along the far bank, a field of them on the near one, and twelve
+buds, one for each note: every melody note unfurls its bud, C on the left to B on the right, six
+petals curling back and a crown of stamens sweeping out, and the flower stays open a while before
+it folds. Big blooms stand in front. Every beat rolls a sway through the field from left to right
+and the stamens pulse; a drop throws a gust that bends them all and lifts petals into the sky. The
+chord warms the moon and the far bank. In silence the field stands still. Desktop only for now.
+
+A ninety-second entry, **None**, is registered as the off switch, it draws nothing.
+That is why the test output counts 92 against the ninety-one listed here, and 104
 in total, because the twelve subcell variants below are registered whether or not
 the setting that offers them is on.
 
@@ -693,7 +703,7 @@ Konsole), settings (c), **pixels**: sixel paints the dot modes as real pixels. A
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
 at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
 and it can draw that fast. Eight scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
-Accelerando, Night Train) go to
+Accelerando, Night Train, Spider Lily) go to
 fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, where a cell is
 8 x 16 pixels or more. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay

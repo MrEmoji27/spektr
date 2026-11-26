@@ -42,6 +42,13 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
+**A spider lily scene (2026-11-26).** Spider Lily: red spider lilies on a riverbank at night
+under a big moon. Twelve buds, one a note: a melody note unfurls its flower, petals curling back
+and stamens sweeping out, open for 24 s, then it folds. Every beat rolls a sway across the field
+and pulses the stamens; a drop throws a gust that bends the field and lifts 70 petals into the
+sky; the current carries a fallen flower past now and then; the chord warms the moon and the far
+bank. Drawn as strokes laid brightest-last, 11 ms at fine detail at 190 x 48. Desktop only.
+
 **Two new scenes: Accelerando, Night Train (2026-11-26).** The freeze lifted for these, at the
 user's word. Accelerando makes the music the clock: every beat moves time a step, eased in 70 ms,
 so the sun jumps along its arc and a pillar's shadow ticks round a dial; a build hurries time, a
