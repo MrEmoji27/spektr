@@ -362,7 +362,7 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
     return heat
 
 
-@mode("Night Train", group="lofi", after="Koi Pond",
+@mode("Night Train", group="lofi", after="Accelerando",
       blurb="a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past")
 def night_train(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols

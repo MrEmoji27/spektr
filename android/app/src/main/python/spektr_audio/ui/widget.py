@@ -61,7 +61,7 @@ SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode gets pixels a
 # double. Not the particle scenes (Snow, Rain, Ember, Static Shooting Star): their flakes, drops,
 # sparks and stars are sized in dots and would shrink to specks; the GPU keeps them their size.
 SIXEL_FINE = 4
-FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl", "Accelerando", "Koi Pond", "Night Train"})
+FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl", "Accelerando", "Night Train"})
 OUTGOING_FULL_RATE = 0.5  # a morph draws the outgoing mode every frame while both modes fit in this share of a frame
 
 

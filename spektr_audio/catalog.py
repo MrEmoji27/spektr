@@ -90,7 +90,6 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Static Shooting Star', 'lofi', 'a night sky over a ridge: every melody note sends a meteor across, the chord glows behind the hills', False, 'cosmos'),
     ('Breakers', 'lofi', "a beach at night: rollers come in from the horizon and break on the downbeat, every melody note is a glint on the water, the chord lights the moon's path", False, 'breakers'),
     ('Accelerando', 'lofi', "a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand, a drop sends days racing past", False, 'accelerando'),
-    ('Koi Pond', 'lofi', 'a pond at night from above: every melody note drops a ripple and a koi rises to it, the koi flick and turn on the beat, the chord opens the lotus, a drop scatters them', False, 'koi'),
     ('Night Train', 'lofi', 'a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past', False, 'train'),
     ('Shooting Star', 'cosmos', 'a night sky: slow meteors with long trails, a cluster of them on the big hits', False, 'cosmos'),
     ('Constellations', 'cosmos', 'beats draw lines between fixed stars, then the figures fade', False, 'cosmos'),

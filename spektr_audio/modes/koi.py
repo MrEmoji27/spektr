@@ -4,7 +4,13 @@ The moon lies on the water, trembling. Stones close the pond's edge; lily pads f
 lotus that the chord brings into bloom. Every melody note drops a ripple, placed by its pitch, C on
 the left to B on the right, and the nearest koi turns and swims up to it. The koi glide on their
 own, bodies swaying as they swim; each beat flicks their tails, a burst and a turn, and a drop
-scatters them to the edges. In silence no ripple falls and the fish only drift."""
+scatters them to the edges. In silence no ripple falls and the fish only drift.
+
+NOT PLUGGED IN. This module registers no mode: the app, the catalog and the tests never see it.
+To try it, import ``mode`` from ``.`` again, put
+``@mode("Koi Pond", group="lofi", after="Accelerando", blurb=...)`` back on ``koi_pond`` and run
+``python tools/build_catalog.py``; then the usual new-mode steps (FINE_MODES, DESKTOP_ONLY,
+goldens, the CLI list)."""
 from __future__ import annotations
 
 import math
@@ -12,7 +18,7 @@ import math
 import numpy as np
 
 from ..render import cell_max, pack_braille
-from . import Ctx, empty, mode, scene_height
+from . import Ctx, empty, scene_height
 from .conductor import conduct
 from .lanterns import _hear
 
@@ -433,8 +439,6 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
     return heat
 
 
-@mode("Koi Pond", group="lofi", after="Accelerando",
-      blurb="a pond at night from above: every melody note drops a ripple and a koi rises to it, the koi flick and turn on the beat, the chord opens the lotus, a drop scatters them")
 def koi_pond(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 20 or dc < 24:

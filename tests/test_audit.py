@@ -59,9 +59,8 @@ SELF_ANIMATING = {
     "Boombox",
     # (and ASCII Orb: the globe turns, the stars twinkle and the ring's dashes run with no music at all)
     "ASCII Orb",
-    # (and Koi Pond: the fish swim at their own pace on a steady sound, and drift in silence;
-    # Accelerando's clock and Night Train's poles run on a steady sound with no beat)
-    "Koi Pond", "Accelerando", "Night Train",
+    # (and Accelerando's clock and Night Train's poles: they run on a steady sound with no beat)
+    "Accelerando", "Night Train",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
     # time since the last hit, so the grid moves while the level holds still)
     "JP LED Wall",

@@ -42,18 +42,15 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
-**Three new scenes: Accelerando, Koi Pond, Night Train (2026-11-26).** The freeze lifted for
-these, at the user's word. Accelerando makes the music the clock: every beat moves time a step,
-eased in 70 ms, so the sun jumps along its arc and a pillar's shadow ticks round a dial; a build
-hurries time, a drop sends days past, the sun drawn into its arc and the stars into rings, then
-time settles on a new dawn. Each frame is a 0.35 s exposure, light averaged, so it never flashes.
-Koi Pond: the moon trembling on the water, pebbles, pads, a lotus the chord opens; a melody note
-drops a ripple by pitch and the nearest koi swims up to it; five koi, shaded round with patches,
-fan tails and fins, sway as they swim, flick on the beat, scatter on a drop. Night Train: a
+**Two new scenes: Accelerando, Night Train (2026-11-26).** The freeze lifted for these, at the
+user's word. Accelerando makes the music the clock: every beat moves time a step, eased in 70 ms,
+so the sun jumps along its arc and a pillar's shadow ticks round a dial; a build hurries time, a
+drop sends days past, the sun drawn into its arc and the stars into rings, then time settles on a
+new dawn. Each frame is a 0.35 s exposure, light averaged, so it never flashes. Night Train: a
 window with rounded corners on moonlit hatched hills, a black fir wood, a village whose windows
 the notes light, a pole through the middle on every beat and a rail-joint jolt, a train past on
-the drop, a stop in silence. All three draw at fine detail (10-14, 14 and 11 ms at 190 x 48)
-and are desktop only until they have GPU shaders.
+the drop, a stop in silence. Both draw at fine detail (10-14 and 11 ms at 190 x 48) and are
+desktop only until they have GPU shaders.
 
 **Scenes no longer jump when a morph ends (2026-11-26).** Each detail keeps its own copy of a
 mode, and a morph ran at double, so a fine scene morphed in from its double copy and then handed
