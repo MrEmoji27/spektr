@@ -16,6 +16,7 @@ from .. import __version__, config, fonts, lyrics, nowplaying
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
+from ..modes import families
 from . import banner
 from . import tips as tips_mod
 from .barcue import BarCue
@@ -869,8 +870,9 @@ class Spektr(App):
 
     def action_pick_mode(self) -> None:
         viz = self.viz
+        # Labelled and sorted by family and sub-family (modes/families.py), so kin sit together.
         labels = {
-            m.name: (f"·{m.plugin}" if m.is_plugin else m.group)
+            m.name: (f"·{m.plugin}" if m.is_plugin else families.label(m.name, m.group))
             for m in mode_registry.listed()
         }
         about = {m.name: _about_mode(m) for m in mode_registry.listed()}
@@ -887,7 +889,7 @@ class Spektr(App):
         self._open_overlay(
             Picker(
                 "visualizers",
-                viz.mode_names,
+                sorted(viz.mode_names, key=families.order),
                 current=viz.mode_name,
                 on_preview=viz.preview_mode,
                 labels=labels,
@@ -1234,7 +1236,7 @@ class Spektr(App):
         viz = self.viz
         pool = mode_registry.MODES if viz.show_fine else mode_registry.listed()
         offer = [m.name for m in pool if not viz.quarantine.is_disabled(m.name)]
-        labels = {m.name: (f"·{m.plugin}" if m.is_plugin else m.group) for m in pool}
+        labels = {m.name: (f"·{m.plugin}" if m.is_plugin else families.label(m.name, m.group)) for m in pool}
         about = {m.name: _about_mode(m) for m in pool}
         shown = {m.name: mode_registry.label(m.name) for m in pool}
 

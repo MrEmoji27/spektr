@@ -42,6 +42,12 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
+**Families and sub-families (2026-11-26).** Eleven groups had grown up one mode at a time, some
+small, some grab-bags. Now nine families, each split into sub-families (modes/families.py):
+meters, traces, particles, fields, wild, night, lyric, jp, toys. The picker sorts by them and
+labels each mode with its family and sub-family; the tablet sections its modes by family. How a
+mode reacts is unchanged: that still goes by its old group, until a family is tuned.
+
 **Pixels stay pixels with a panel open (2026-11-26).** Opening the mode picker, settings or help
 turned the picture to text until it closed: any panel handed the whole screen to Textual, a rule
 from the first direct writer, before pixels and before banners learned to share the screen. Now

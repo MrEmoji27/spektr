@@ -811,6 +811,8 @@ private fun LicenceList(palette: Palette) {
 }
 
 private val GROUP_TITLES = mapOf(
+    // The families (spektr_audio/modes/families.py); the old group names stay for older engines.
+    "meters" to "meters", "traces" to "traces", "night" to "night", "toys" to "toys",
     "scenes" to "scenes", "spectrum" to "spectrum", "stereo" to "stereo",
     "scope" to "scope & wave", "particles" to "particles", "wild" to "wild",
     "fields" to "fields", "lofi" to "lo-fi", "cosmos" to "cosmos",

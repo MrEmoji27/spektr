@@ -1055,8 +1055,10 @@ class Engine:
         return self._words.state
 
     def mode_groups(self) -> list[str]:
-        """The family of each name in [mode_names], in the same order, for the picker's sections."""
-        return [*("scenes" for _ in SCENES), *(m.group for m in android_offered())]
+        """The family of each name in [mode_names], in the same order, for the picker's sections
+        (modes/families.py: meters, traces, particles, fields, wild, night, lyric, jp, toys)."""
+        from spektr_audio.modes import families
+        return [*("scenes" for _ in SCENES), *(families.family(m.name, m.group) for m in android_offered())]
 
     def scene_names(self) -> list[str]:
         """The subset of [mode_names] the GLES view draws, for Kotlin's switch."""
