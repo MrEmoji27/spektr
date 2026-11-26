@@ -60,11 +60,13 @@ def test_the_shaders_maths_give_the_terminals_light(w, h):
     for k in range(400):
         P = LO.vinyl_gpu(_ctx(a, k, w, h))
         cb = _ctx(b, k, w, h)
-        dist, turn, max_r, _xs = LO._vinyl_polar(cb)
-        sv = cb.scratch("vinyl_static", lambda: LO._vinyl_static(dist, turn, max_r, cb.dot_rows, cb.dot_cols))
+        assert LO._vinyl_x_scale(cb) == LO._vinyl_polar(cb)[3]
+        sv = LO._vinyl_sv(cb)
         heat = LO._vinyl_heat(cb, sv, LO._vinyl_advance(cb))
         if k % 40 == 39:
-            twin = _shader_heat(P, sv["dust"])
+            dust = np.zeros((cb.dot_rows, cb.dot_cols), dtype=bool)
+            dust.flat[sv["dust_i"]] = True
+            twin = _shader_heat(P, dust)
             # A groove's edge sits on a float32 rounding on the terminal's side: a few dots flip.
             assert ((twin > 0.03) != (heat > 0.03)).mean() < 0.003
             assert (np.abs(twin - heat) > 0.02).mean() < 0.004

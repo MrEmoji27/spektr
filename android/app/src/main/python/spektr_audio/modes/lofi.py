@@ -41,7 +41,7 @@ def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc:
     return {
         # The grooves and the glint, as flat index lists with their per-dot values: a frame works
         # on those dots, not on the whole grid, and the values are the same ones.
-        "gz": gz, "gz_d035": d035[gz], "gz_dop": dop[gz], "gz_band": band_at_r.ravel()[gz],
+        "gz": gz, "gz_d035": d035[gz], "gz_dop": dop[gz],
         "gz_edges": np.cumsum(np.bincount(band_at_r.ravel()[gz], minlength=_VINYL_BANDS)).tolist(),
         "gz_lit": np.empty(gz.size, dtype=bool),
         "lz": lz, "lz_turn": turn.ravel()[lz],
@@ -49,16 +49,7 @@ def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc:
         "tonearm_i": np.flatnonzero((ang_d < 0.006) & (dist > label_r * 0.55) & (dist < disc_r * 1.03)),
         "dust_i": np.flatnonzero(on_disc & (noise((dr, dc), 31) < 0.0035)),
         "disc_r": disc_r, "label_r": label_r, "hole_r": hole_r,
-        "dist035": (dist * np.float32(0.35)).astype(np.float32),
-        "dist_over_period": (dist / np.float32(_VINYL_PERIOD)).astype(np.float32),
         "label_over_period": np.float32(label_r / _VINYL_PERIOD),
-        "on_disc": on_disc,
-        "groove_zone": on_disc & (dist > label_r),
-        "label": on_disc & (dist <= label_r) & (dist > hole_r),
-        "glint_zone": on_disc & (dist > hole_r),
-        "tonearm": (ang_d < 0.006) & (dist > label_r * 0.55) & (dist < disc_r * 1.03),
-        "dust": on_disc & (noise((dr, dc), 31) < 0.0035),
-        "band_at_r": band_at_r,
     }
 
 
@@ -85,6 +76,25 @@ def _vinyl_polar(ctx: Ctx):
 
     dist, turn, max_r = ctx.scratch("vinyl_polar", build)
     return dist, turn, max_r, round_
+
+
+def _vinyl_x_scale(ctx: Ctx) -> float:
+    """``_vinyl_polar``'s x_scale, without its grids."""
+    x_scale = (ctx.dot_rows / 2.0) / max(ctx.dot_cols / 2.0, 1.0)
+    round_ = 1.0 / max(float(ctx.dot_aspect), 1e-6)
+    return x_scale if x_scale <= round_ else round_
+
+
+def _vinyl_sv(ctx: Ctx) -> dict:
+    """The disc's geometry (``_vinyl_static``), built once a size. The polar grids it is built from
+    are let go after: two full grids (9 MB at fine detail) that no frame reads again."""
+    def build():
+        dist, turn, max_r, _xs = _vinyl_polar(ctx)
+        sv = _vinyl_static(dist, turn, max_r, ctx.dot_rows, ctx.dot_cols)
+        for key in [k for k in ctx.state if isinstance(k, tuple) and k[0] in ("polar", "vinyl_polar")]:
+            del ctx.state[key]
+        return sv
+    return ctx.scratch("vinyl_static", build)
 
 
 def _vinyl_advance(ctx: Ctx) -> dict:
@@ -155,8 +165,7 @@ def vinyl(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 16 or dc < 16:
         return empty(ctx.w, ctx.h)
-    dist, turn, max_r, _xs = _vinyl_polar(ctx)
-    sv = ctx.scratch("vinyl_static", lambda: _vinyl_static(dist, turn, max_r, dr, dc))
+    sv = _vinyl_sv(ctx)
     heat = _vinyl_heat(ctx, sv, _vinyl_advance(ctx))
     lit = heat > 0.03
     codes = pack_braille(lit)
@@ -181,8 +190,8 @@ def vinyl_gpu(ctx: Ctx) -> np.ndarray | None:
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 16 or dc < 16:
         return None
-    dist, turn, max_r, x_scale = _vinyl_polar(ctx)
-    sv = ctx.scratch("vinyl_static", lambda: _vinyl_static(dist, turn, max_r, dr, dc))
+    x_scale = _vinyl_x_scale(ctx)
+    sv = _vinyl_sv(ctx)
     now = _vinyl_advance(ctx)
     lo, hi = (now["v"] + 0.49) % 1.0, (now["v"] + 0.51) % 1.0
     head = [dc, dr, dc / 2.0, dr / 2.0, x_scale, sv["disc_r"], sv["label_r"], sv["hole_r"], now["v"],
