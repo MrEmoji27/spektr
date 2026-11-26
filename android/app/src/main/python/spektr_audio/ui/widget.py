@@ -28,7 +28,7 @@ from ..config import (
     REACT_CHOICES,
     Settings,
 )
-from ..modes import Ctx, hit_post
+from ..modes import Ctx, hit_post, wild_slam
 from ..motion import (
     GLIDE_BLEND_TAU,
     GLIDE_PUNCH_S,
@@ -1083,7 +1083,7 @@ class AudioVisualizer(Widget):
         self._warmer.claim(name)
         t0 = time.perf_counter()
         try:
-            out = hit_post(m, ctx, m.fn(ctx))
+            out = wild_slam(m, ctx, hit_post(m, ctx, m.fn(ctx)))
             if m.is_plugin:
                 out = validate(out, w, h)
             self.quarantine.record_success(m.name)

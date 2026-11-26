@@ -230,6 +230,109 @@ POST_GROUPS = frozenset(POST_MIX)
 _BLANK = (32, 0x2800)
 
 
+#: The wild family's slam (``wild_slam``), for fast music (rave, EDM, acid, metal, 130-200 BPM):
+#: every beat lands hard, the downbeat harder, a drop hardest; a beat's slam is spent inside a
+#: third of the beat, so the next always lands on a settled picture. Each sub-family slams its
+#: own way: storms are struck (a punch and a jolt to the side), rides surge (a big punch forward,
+#: no jolt), games snap (no zoom, the grid must stay readable: a hard flare and a bump). Per mode,
+#: Crosscurrent, the family's flagship, hits hardest. Motion and a few steps of colour up the
+#: theme's ramp, never a whole-screen flash.
+SLAM_STYLES = {
+    "storms": {"zoom": 0.06, "lift": 0.35, "shake": 0.015, "bump": 0},
+    "rides": {"zoom": 0.10, "lift": 0.30, "shake": 0.0, "bump": 0},
+    "games": {"zoom": 0.0, "lift": 0.55, "shake": 0.0, "bump": 1},
+}
+SLAM_MODES = {"Crosscurrent": {"zoom": 0.14, "lift": 0.45, "shake": 0.006, "bump": 0}}
+SLAM_DROP = {"zoom": 0.16, "lift": 0.45}     # added on a drop
+SLAM_DECAY = 0.22          # of a beat; at most 70 ms
+SLAM_DROP_S = 0.6
+
+
+def _zoom_map(n: int, s: float, shift: float = 0.0) -> np.ndarray:
+    """Where each of ``n`` places reads from when the picture grows ``s`` times from the middle
+    and moves ``shift`` places."""
+    c = (n - 1) / 2.0
+    return np.clip(np.rint(c + (np.arange(n) - c - shift) / s), 0, n - 1).astype(np.intp)
+
+
+def wild_beat(ctx) -> tuple[float, float, float, float]:
+    """The wild family's beat this frame: (the hit, 0 or 0.8-1; its envelope; the drop's; the
+    beat in seconds). Worked out once a frame in the mode's own state, so a mode may ask (as
+    Crosscurrent does, to throw itself forward) and the slam laid over it after asks the same.
+
+    The beat clock decides: on 115 hand-tapped songs its beats were 0.84 recall, 0.69 precision
+    within 50 ms (0.84 / 0.83 on the 36 at 125-170 BPM); a lock chasing the kick hits was far worse
+    on real songs (0.30 / 0.41 on the 200 BPM ones), though it won on synthetic loops. Where the
+    clock runs at half a very fast song's tempo (2 of the 115), the slam lands every other beat:
+    doubling on strong half-beat drums was tried and could not tell those songs from ordinary
+    100-125 BPM songs with busy eighths. With no tempo, the onsets."""
+    st = ctx.scratch("_slam", lambda: {"phase": None, "env": 0.0, "drop": 0.0, "drops": ctx.drops,
+                                       "frame": None, "hit": 0.0, "beat_s": 0.4})
+    if st["frame"] == ctx.frame:
+        return st["hit"], st["env"], st["drop"], st["beat_s"]
+    st["frame"] = ctx.frame
+    dt = max(ctx.dt, 0.0)
+    beat_s = 60.0 / ctx.tempo_bpm if ctx.tempo_bpm > 0.0 else 0.4
+    hit = 0.0
+    if not ctx.silent:
+        if ctx.tempo_bpm > 0.0:
+            phase = float(ctx.beat_phase)
+            prev = st["phase"]
+            if prev is not None and phase < prev - 0.5:
+                hit = 1.0 if (ctx.bar_confidence >= 0.5 and ctx.beat_in_bar == 0) else 0.8
+            st["phase"] = phase
+        elif ctx.onsets:
+            hit = min(1.0, max(0.5, float(ctx.onset_strength)))
+            st["phase"] = None
+        if ctx.drops != st["drops"]:
+            st["drop"] = 1.0
+    st["drops"] = ctx.drops
+    st["env"] = max(st["env"] * float(np.exp(-dt / min(0.07, SLAM_DECAY * beat_s))), hit)
+    st["drop"] *= float(np.exp(-dt / (SLAM_DROP_S / 3.0)))
+    if hit:
+        st["side"] = -st.get("side", 1.0)
+    st["hit"], st["beat_s"] = hit, beat_s
+    return hit, st["env"], st["drop"], beat_s
+
+
+def wild_slam(m, ctx, out):
+    """The wild family's slam laid over a finished picture (see SLAM_STYLES): each mode keeps its
+    own way of moving and gets its sub-family's slam on top, on the family's beat (``wild_beat``)."""
+    from . import families
+
+    if getattr(m, "is_plugin", False):
+        return out
+    fam, sub = families.place(m.name, getattr(m, "group", ""))
+    if fam != "wild":
+        return out
+    _, env, drop, _ = wild_beat(ctx)
+    if env < 0.01 and drop < 0.01:
+        return out
+    style = SLAM_MODES.get(families._base(m.name)) or SLAM_STYLES.get(sub, SLAM_STYLES["storms"])
+    side = ctx.scratch("_slam", dict).get("side", 1.0)
+
+    codes, cidx = np.asarray(out[0]), np.asarray(out[1])
+    rest = tuple(out[2:])
+    h, w = codes.shape
+    scale = 1.0 + style["zoom"] * env + (SLAM_DROP["zoom"] * drop if style["zoom"] else 0.0)
+    shake = style["shake"] * (env + 2.0 * drop) * side * w        # cells to the side
+    bump = int(round(style["bump"] * (1.0 if env > 0.5 else 0.0) + style["bump"] * (drop > 0.5)))
+    if scale > 1.002 or abs(shake) >= 0.5 or bump:
+        rows = _zoom_map(h, scale, float(bump))
+        cols = _zoom_map(w, scale, shake)
+        # Whole cells move, not dots: under pixels a cell is a sixteenth of the screen's (a
+        # braille cell at fine detail), so it looks the same, and moving dots one by one cost
+        # 8-10 ms a frame at fine detail.
+        codes = codes[rows][:, cols]
+        cidx = cidx[rows][:, cols]
+        rest = tuple(None if a is None else np.asarray(a)[rows][:, cols] for a in rest)
+    else:
+        cidx = cidx.copy()
+    lit = (codes != _BLANK[0]) & (codes != _BLANK[1])
+    hit_lift(cidx, lit, style["lift"] * env + SLAM_DROP["lift"] * drop)
+    return (codes, cidx) + rest
+
+
 def hit_post(m, ctx, out):
     """The kick pumps the picture's colours, snares and hats glitter a sprinkle of its lit cells,
     a change lifts it a moment. Only for ``POST_GROUPS`` and with a hit reading; works on copies,

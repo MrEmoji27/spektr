@@ -132,6 +132,15 @@ family. A family is the unit spektr's modes get tuned by: each should feel like 
 | **jp** | *meters*: JP Bars, JP Drift, JP Stack, JP Pulse, JP LED Wall; *machines*: JP Sequencer, JP Chords, JP Panel, JP Tracker |
 | **toys** | *players*: Keys, Band, Boombox; *ascii*: ASCII Orb, Matrix, Boot |
 
+The wild family is tuned first, for fast music: rave, EDM, acid, metal. Every beat slams: the
+picture punches out from the middle and its lit cells flare up the theme's ramp, harder on the
+downbeat, hardest on a drop, spent inside a third of a beat so the next lands clean. Each
+sub-family slams its own way. Storms are struck: a punch and a jolt to the side. Rides surge: a
+bigger punch forward. Games snap: no zoom, the board stays readable; the blocks flare and bump a
+row. Crosscurrent is the flagship and hits hardest: every beat also throws its tunnel forward,
+kicks its spin and runs a sweep round its spokes. The beat comes from the beat clock. It is motion
+and a few steps of colour, never a whole-screen flash.
+
 Press `v` for a picker that previews each mode live as you arrow through it, and `/` to
 filter; it lists them family by family. The table below is in the order `n` and `p` cycle them,
 down the left column and then the right.

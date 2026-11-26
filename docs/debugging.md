@@ -813,6 +813,15 @@ beat and rest between, by design; with no tempo they slide.
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
 scores the detector on tracks where every hit is known.
+## Wild modes
+
+The wild family (storms, rides, games: Riptide to Tetris Wide) slams on every beat: a punch out
+from the middle, a jolt for storms, a bump for games, a flare of colour. Slams land a beat apart
+on a song and on every other beat of some very fast ones: the beat clock runs at half their
+tempo (it does on 2 of 115 tapped songs), and the slam follows the clock. No slams at all: no
+tempo yet (the first seconds of a song, or music with no steady beat); then it goes by the
+onsets. The slam is motion and a few colour steps, never a whole-screen flash.
+
 ## Pixels
 
 Settings (`c`), **pixels**: sixel. Nothing changes? The terminal has to draw sixel and say so when

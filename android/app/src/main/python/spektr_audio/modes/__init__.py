@@ -426,6 +426,8 @@ _SHARED_NAMES = {
     "speck_block",
     "speck_grid",
     "spread",
+    "wild_beat",
+    "wild_slam",
 }
 
 

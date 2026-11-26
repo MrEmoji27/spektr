@@ -42,6 +42,23 @@ thin glass, finer haze and grooves. Cost at 190 x 48: 5-15 ms to draw, 3-5.5 ms 
 single. Snow, Rain, Ember and Static Shooting Star stay at double: their flakes, drops, sparks and
 stars are sized in dots and shrank to specks; the GPU keeps them their size.
 
+**The wild family slams on every beat (2026-11-27).** For rave, EDM, acid and metal. Measured
+first on three synthetic loops (rave 150, acid 135, metal 175): most wild modes caught under
+half the beats on acid and metal, Crosscurrent and Warp under a third anywhere, several peaked
+40-67 ms late. Now a slam laid over every wild mode (``wild_slam``) on the family's beat
+(``wild_beat``): the picture punches out from the middle and its lit cells flare up the ramp,
+downbeat harder, drop hardest, spent within a third of a beat. Sub-families slam their own way:
+storms punch and jolt sideways, rides surge with a bigger punch, games keep their grid (no zoom)
+and flare and bump. Crosscurrent, the flagship, punches hardest and also takes the beat into its
+own motion: a surge, a spin kick, a sweep round the spokes (a sweep, still never a strobe).
+
+The beat is the beat clock's. Against 115 hand-tapped songs a kick-chasing lock built on the
+synthetic loops lost badly on real music (0.30 recall, 0.41 precision on the 200 BPM songs,
+against the clock's 0.56 / 0.97); the clock gives 0.84 / 0.69 overall, 0.84 / 0.83 at 125-170
+BPM. Doubling when the clock halves a very fast song was tried and dropped: the half-beat drums
+could not tell those two songs from busy 100-125 BPM ones, and precision there fell 0.77 -> 0.63.
+Whole cells move, not dots: 2.4-3.4 ms a frame at fine detail.
+
 **Families and sub-families (2026-11-26).** Eleven groups had grown up one mode at a time, some
 small, some grab-bags. Now nine families, each split into sub-families (modes/families.py):
 meters, traces, particles, fields, wild, night, lyric, jp, toys. The picker sorts by them and

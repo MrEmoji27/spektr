@@ -22,6 +22,7 @@ from . import (
     empty,
     mode,
     spread,
+    wild_beat,
 )
 from . import (
     angular_lut as _angular_lut,
@@ -940,6 +941,21 @@ def _xc_advance(ctx: Ctx, st: dict) -> tuple[bool, float]:
     if m.kick or m.drop:
         st["surge"] = max(st["surge"], 1.0 if m.drop else m.kick)
         st["kick"] = max(st["kick"], 1.0 if m.drop else m.kick)
+    # The wild family's flagship: on the family's beat (the beat clock, doubled for fast songs it
+    # halves; what the slam laid over every wild mode keys on) the tunnel throws itself forward,
+    # its spin jumps and a sweep runs round the spokes from the loudest, whatever the drum
+    # classifier made of the onsets. A sweep, never all sixteen at once: no strobe.
+    beat, _, _, _ = wild_beat(ctx)
+    if beat:
+        st["surge"] = max(st["surge"], beat)
+        st["kick"] = max(st["kick"], beat)
+        st["beat_spin"] = 0.35 * beat
+        origin = int(np.argmax(sector_rise)) if sector_rise.max() > 0 else int(np.argmax(levels[sector]))
+        gap = np.abs(k16 - origin)
+        gap = np.minimum(gap, 16 - gap)
+        st["due"] = ctx.t + gap * _XC_RIPPLE_S
+        st["amp"] = (0.55 + 0.45 * beat) * np.clip(1.0 - gap / _XC_RIPPLE_REACH, 0.0, 1.0) ** 1.5
+        st["rippled"] = ctx.t
     if m.hat:
         origin = int(np.argmax(sector_rise)) if sector_rise.max() > 0 else int(np.argmax(levels[sector]))
         gap = np.abs(k16 - origin)
@@ -972,6 +988,7 @@ def _xc_advance(ctx: Ctx, st: dict) -> tuple[bool, float]:
     st["spin_v"] += (target - st["spin_v"]) * min(1.0, dt / 0.5)
     if hit >= _XC_HIT:
         st["spin_v"] += 0.2 * pace * hit
+    st["spin_v"] += st.pop("beat_spin", 0.0) * pace
     st["spin"] = (st["spin"] + st["spin_v"] * dt) % 1.0
 
     strobe_hz = min(16.0, 4.0 * ctx.tempo_bpm / 60.0) if ctx.tempo_bpm > 0 else _XC_STROBE_HZ
