@@ -127,6 +127,31 @@ def test_pick_it_with_the_keys_see_it_drawn_and_it_is_still_there_after_a_restar
     _drop(tmp_path, "kban.flf", "boxy.flf")
     seen = {}
 
+    async def until(pilot, ok, what: str):
+        # Wait on the thing itself, not a fixed pause: in the full run, with the machine busy,
+        # 0.2 s was sometimes not enough for the panel or its lyrics page to open.
+        for _ in range(200):
+            got = ok()
+            if got is not None and got is not False:
+                return got
+            await pilot.pause(0.05)
+        raise AssertionError(f"never saw {what}")
+
+    def panel_with(app, key):
+        panels = app.query(SettingsPanel)
+        if not panels:
+            return None
+        panel = panels.first()
+        rows = [i for i, s in enumerate(panel._settings) if s.key == key]
+        return (panel, rows[0]) if rows else None
+
+    async def walk_to(pilot, panel, row):
+        for _ in range(100):
+            if panel._on == row:
+                return
+            await pilot.press("down" if (panel._on or 0) < row else "up")
+        raise AssertionError(f"cursor never reached row {row}")
+
     async def run(first: bool) -> None:
         app = Spektr(settings=config.load(tmp_path), config_dir=tmp_path)
         app.action_show_status = lambda: None
@@ -134,17 +159,12 @@ def test_pick_it_with_the_keys_see_it_drawn_and_it_is_still_there_after_a_restar
             await pilot.pause(0.3)
             if first:
                 await pilot.press("c")
-                await pilot.pause(0.2)
-                panel = app.query_one(SettingsPanel)
-                door = next(i for i, s in enumerate(panel._settings) if s.key == "lyrics")
-                while panel._on != door:
-                    await pilot.press("down" if (panel._on or 0) < door else "up")
+                panel, door = await until(pilot, lambda: panel_with(app, "lyrics"), "settings")
+                await walk_to(pilot, panel, door)
                 await pilot.press("right")              # the lyrics page
-                await pilot.pause(0.2)
-                panel = app.query_one(SettingsPanel)
-                row = next(i for i, s in enumerate(panel._settings) if s.key == "lyric_line_font")
-                while panel._on != row:
-                    await pilot.press("down" if (panel._on or 0) < row else "up")
+                panel, row = await until(pilot, lambda: panel_with(app, "lyric_line_font"),
+                                         "the lyrics page")
+                await walk_to(pilot, panel, row)
                 for _ in range(40):
                     if app.settings.lyric_line_font == "user:boxy":
                         break
