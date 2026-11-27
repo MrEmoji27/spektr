@@ -467,8 +467,23 @@ def check_takes_the_default_output_and_stays() -> list[str]:
     opens: list = []
 
     class FakeStream:
-        def stop(self): pass
-        def close(self): pass
+        """Pushes silence, as a real loopback does with nothing playing (a stream that pushes
+        nothing at all is dead, and gets opened again: capture.STALL_S)."""
+
+        def __init__(self):
+            self.on = True
+            threading.Thread(target=self._pump, daemon=True).start()
+
+        def _pump(self):
+            while self.on:
+                cap.ring.push(np.zeros((256, 2), dtype=np.float32))
+                time.sleep(0.005)
+
+        def stop(self):
+            self.on = False
+
+        def close(self):
+            self.on = False
 
     def fake_open(dev, sr, ch, extra):
         opens.append(dev)

@@ -172,6 +172,12 @@ def default_tap(notes: "list[str] | None" = None) -> "Optional[Source]":
 
 #: How often the capture asks the OS which output is the default (``Capture._settle``).
 FOLLOW_CHECK_S = 1.0
+#: An open source that has pushed nothing for this long is dead: a loopback pushes silence too
+#: (measured 2026-11-27: 47,600 samples a second with nothing playing), so a stall means the device
+#: went away (a USB DAC reset, Bluetooth headphones off, the laptop slept) and it is opened again.
+STALL_S = 2.0
+#: With no source to open at all, look again this often: the device may come back.
+RETRY_S = 2.0
 
 
 def default_output_name() -> str:
@@ -645,12 +651,18 @@ class Capture:
         mine = _com_init()
         session = self._session
         try:
-            self._run_inner(session)
+            # Again and again while this session runs: nothing could be opened, or what was open
+            # died (``_settle``). The device list is read afresh each time.
+            while self._run_inner(session) == "retry":
+                if not self._wait_retry(session):
+                    break
+                self._cands = None
+                self._close()
         finally:
             if mine:
                 _com_uninit()
 
-    def _run_inner(self, session: int) -> None:
+    def _run_inner(self, session: int) -> str | None:
         last_err = None
         self._skipped = []
 
@@ -685,8 +697,7 @@ class Capture:
                 continue
             if not self._running or session != self._session:
                 return
-            self._settle(src, session)
-            return
+            return self._settle(src, session)
 
         if not self._running or session != self._session:
             return
@@ -698,21 +709,46 @@ class Capture:
                 self._stream = self._open_source(src)
                 if not self._running or session != self._session:
                     return
-                self._settle(src, session)
-                return
             except Exception as exc:
                 last_err = f"{src.label} -> {exc}"
+                continue
+            return self._settle(src, session)
 
-        self._say(f"no audio source. last error: {last_err}")
+        self._say(f"no audio source, looking again. last error: {last_err}")
+        return "retry"
 
-    def _settle(self, src: Source, session: int) -> None:
-        """Hold the chosen source open until asked to stop."""
+    def _wait_retry(self, session: int) -> bool:
+        """``RETRY_S`` of waiting before the devices are tried again; False when stopped first. A
+        device unplugged and plugged back in is picked up again without a restart."""
+        end = time.monotonic() + RETRY_S
+        while time.monotonic() < end:
+            if not self._running or session != self._session:
+                return False
+            time.sleep(0.1)
+        return self._running and session == self._session
+
+    def _stream_dead(self) -> bool:
+        """The open stream has failed: its pump thread died or stopped with an error (soundcard),
+        or PortAudio stopped it (sounddevice)."""
+        stream = self._stream
+        if stream is None:
+            return True
+        if getattr(stream, "error", None) is not None:
+            return True
+        thread = getattr(stream, "_thread", None)
+        if thread is not None and not thread.is_alive():
+            return True
+        active = getattr(stream, "active", None)
+        return active is False
+
+    def _settle(self, src: Source, session: int) -> str | None:
+        """Hold the chosen source open until asked to stop; ``"retry"`` when it died."""
         self.label = src.label
         self.on_mic = src.kind == "mic"
 
         why = ""
         if self._skip > 0:
-            why = "  |  manual pick {self._skip + 1} — press D for the default output"
+            why = f"  |  manual pick {self._skip + 1} — press D for the default output"
         elif self._skipped and src.kind != "loopback":
             why = "  |  skipped " + "; ".join(self._skipped[:2])
 
@@ -731,8 +767,15 @@ class Capture:
                   and not self._device_name and src.backend == "sc" and src.kind == "loopback")
         heard_as = src.label.split(": ", 1)[-1]
         checked = time.time()
+        written, moved = self.ring.written, time.monotonic()
 
         while self._running and session == self._session:
+            now = time.monotonic()
+            if self.ring.written != written:
+                written, moved = self.ring.written, now
+            if self._stream_dead() or now - moved > STALL_S:
+                self._say(f"lost {heard_as} — opening it again")
+                return "retry"
             buf = self.ring.latest(2048)
             if buf is not None:
                 rms = float(np.sqrt(np.mean(buf.mean(axis=1) ** 2)))
