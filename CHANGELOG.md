@@ -11,17 +11,15 @@ port version that is.
 
 ## spektr 0.7.0
 
-**The wild modes follow the kick, not a metronome (2026-11-28).** The user: some wild modes "just
-bouncing", tied to the high BPM. Measured on five songs: each beat moved the picture the same
-amount whether the kick was hard, soft or missing, quiet beats as much as loud, and the slam held
-the whole picture zoomed for about 240 ms of a 385 ms beat. Without the slam Twin Storms showed no
-beat at all, and its spin was set by the BPM, so a fast song was one fast blur. Now each beat waits
-up to 70 ms for the kick (or takes one up to 0.15 of a beat early) and lands at the kick's size
-times the song's section; a beat with no kick lands small. The slam lasts 45 ms at most (was 70).
-Twin Storms throws, flashes and trades by that size and spins by the section, not the tempo. Arc
-Storm strikes its low arcs by that size, and arcs nobody struck hold their shape for half a bar
-(a bar when calm), not an eighth. Whole-picture zoom time down by about 45% (Void: 68% of frames
-to 39%). With react "beat" (no hit reading) every beat lands full, as before.
+**The wild modes stop bouncing to the tempo (2026-11-28).** The user: some wild modes "just
+bouncing", tied to the high BPM. Measured on five songs: the slam held the whole picture zoomed
+for about 240 ms of a 385 ms beat, and Twin Storms' spin was set by the BPM, so a fast song was one
+fast blur. The slam now lasts 45 ms at most (was 70): whole-picture zoom time down by about 45%
+(Void: 68% of frames to 39%). Twin Storms spins by the song's section, not the tempo. Arc Storm's
+arcs nobody struck hold their shape for half a bar (a bar when calm), not an eighth. Sizing each
+beat by the kick heard at it was tried the same day and reverted: on a rolling bassline the low
+band fires every 16th at one strength, so the size was noise and slams shrank. The beats the user
+saw missed on Into the Void are the beat clock locking the off-beat; that is the tracker's job.
 
 **Crosscurrent on the tablet at 3x detail (2026-11-28).** User: coarse. Its shader worked out one
 dot per tablet braille dot and drew each as a big disc. The bridge now builds it on 3x the dots

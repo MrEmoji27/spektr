@@ -373,3 +373,13 @@ contrast (1.00 to 1.06) and the same churn on every song: its spin was the BPM, 
 - **Arc Storm**: the beat strikes the low arcs at its size (was 0.9 always). Arcs nobody struck
   reshape every half bar, a bar when calm (were 8ths and quarters); with no tempo, as before.
 Clips: build/wild-2026-11-28/ (before top, after bottom, Void 100-130 s, drop at 23.9 s).
+
+### Reverted the same day: kick sizing
+
+The user watched the clips: "missing most of the high paced fast beats" on Into the Void.
+Measured: before and after, only 46-55% of Void's beats got a slam; the beat clock had the tempo
+(156) but sat on the off-beat for long stretches. Kick sizing made it worse there (0.55 -> 0.46):
+Void's low band fires on every 16th at one strength, so "the kick's size" was noise and slams
+shrank to about 0.43. `wild_beat` is back to 1.0 on the bar's first beat, 0.8 on the others, on
+every wrap of the clock. Kept: the shorter slam, Twin Storms' spin by the section, Arc Storm's
+held arcs. The off-beat lock is the tracker's (audio/tempo.py) to fix.

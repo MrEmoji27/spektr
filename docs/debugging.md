@@ -882,11 +882,9 @@ tempo (it does on 2 of 115 tapped songs), and the slam follows the clock. No sla
 tempo yet (the first seconds of a song, or music with no steady beat); then it goes by the
 onsets. The slam is motion and a few colour steps, never a whole-screen flash.
 
-A slam's size is the kick heard at the beat times the song's section. Every beat lands, but a
-beat with no kick lands small, and a break is softer than a peak. All slams the same size? React
-is set to "beat" (no hit reading): then every beat lands full, as it used to. A slam a little
-late on beats with no kick is on purpose: it waits up to 70 ms for one. Measure with
-`wild_beat`'s hit values (modes/_shared.py), not by eye.
+Slams land between the beats for a stretch of a song? The beat clock has locked the off-beat:
+right tempo, half a beat out. It happens on rolling basslines (a bass note on every off-beat
+eighth). The slam only follows the clock; the fix is in the tracker (audio/tempo.py).
 
 ## Pixels
 

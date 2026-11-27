@@ -319,11 +319,10 @@ def _storm_advance(ctx: Ctx, p: dict):
     side, rad = st["side"], st["rad"]
 
     eye = _TS_EYE * aspect
-    # The family's beat, sized by the kick heard and the section (``wild_beat``): a full kick on
-    # the bar's first beat throws as hard as before (1.6), a beat with no kick barely stirs.
+    # The family's beat (``wild_beat``): 1.0 on the bar's first beat, 0.8 on the others.
     hit = 0.0 if ctx.silent else wild_beat(ctx)[0]
     beat = hit > 0.0
-    big = 1.6 * hit
+    big = 1.6 if hit >= 1.0 else 1.0
     st["whirl"] = max(_decay(st.get("whirl", 0.0), dt, 0.2 * m.beat_s), big if beat else 0.0)
     # The resting spin follows the section, not the tempo: tied to the tempo, a fast song was a
     # blur that looked the same all song (2026-11-28).
@@ -340,11 +339,10 @@ def _storm_advance(ctx: Ctx, p: dict):
         out = np.clip((rad - st["rest"]) / (0.6 * eye), 0.0, 1.0)
         push = big * rng.uniform(0.5, 1.3, _TS_N) * (1.0 - out)
         st["rv"] += np.minimum(room, push).astype(np.float32)
-        st["flash"][:] = min(1.0, hit / 0.7)
+        st["flash"][:] = 1.0
         facing = np.cos(st["th"]) * np.where(side == 0, 1.0, -1.0) > 0.8
         pool = np.flatnonzero(facing & (rad > eye * 0.4))
-        # The big trade on the strongest beats (a full kick on the bar's first beat in a peak).
-        swaps = _TS_DOWN_TRADE if hit >= 0.9 else int(_TS_BEAT_TRADE * min(1.0, hit / 0.6))
+        swaps = _TS_DOWN_TRADE if hit >= 1.0 else _TS_BEAT_TRADE
         # Joined, the loop itself carries every particle across the middle: no trading, until
         # the loop has mostly let go (a trade on it would leap the whole figure-eight).
         if pool.size and not st["looped"] and st["loop"] < 0.3:
@@ -533,8 +531,8 @@ def arc_storm(ctx: Ctx):
     st["flare"] *= math.exp(-dt / 0.12)
 
     struck = set()
-    # The family's beat strikes the low arcs, sized by the kick heard and the section
-    # (``wild_beat``); it was 0.9 on every beat, loud or quiet, kick or none.
+    # The family's beat strikes the low arcs (``wild_beat``: 1.0 on the bar's first beat, 0.8 on
+    # the others).
     on_beat = 0.0 if ctx.silent else wild_beat(ctx)[0]
     for drum, s in (("kick", max(m.kick, on_beat)), ("snare", m.snare), ("hat", m.hat)):
         if s:

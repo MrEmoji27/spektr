@@ -181,9 +181,8 @@ through a build, and the drop smashes it. Riptide's currents surge on the kick a
 the snare bends them all. Twin Storms keeps it simple: every beat whips both storms round and
 sends streams across the middle, and a fast song (124 bpm and up) pulls the two into one infinity
 loop, ridden at the beat's speed, that lets go gently when the tempo falls back under 114. Before, they answered every hit the
-same way, and two of them went quieter in the drop. Every beat lands, but at the size of the kick
-heard on it and the part of the song: a hard kick in a peak slams, a beat with no kick barely
-moves, so a fast song no longer bounces to a metronome.
+same way, and two of them went quieter in the drop. A fast song no longer blurs them: Twin Storms
+spins by the part of the song, not the tempo, and Arc Storm's arcs hold still between strikes.
 
 **The scenes play the drums too.** Retro's grid rolls on the beat and surges on the kick, stars
 twinkle on the hats, and the sun's stripes slide slowly down it. The tunnels' ribs rush past in
