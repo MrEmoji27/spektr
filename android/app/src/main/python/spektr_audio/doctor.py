@@ -158,7 +158,7 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     add(Check("terminal", "size", f"{size.columns} x {size.lines}" if size.columns else "unknown",
               WARN if small else (OK if size.columns else INFO),
               "Most modes need at least 60 x 16. Fix: make the window bigger or the font smaller." if small else ""))
-    tty = sys.stdout.isatty()
+    tty = termenv._is_terminal(sys.stdout)
     add(Check("terminal", "output is a terminal", "yes" if tty else "no", OK if tty else WARN,
               "" if tty else "Output is piped or redirected, and spektr needs a real terminal. Fix: run it directly."))
     enc = (getattr(sys.stdout, "encoding", None) or "unknown").lower()
