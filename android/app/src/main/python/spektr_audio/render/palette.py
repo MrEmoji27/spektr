@@ -514,6 +514,56 @@ def all_themes(config_dir: Path | None = None) -> dict[str, Theme]:
     return dict(sorted(merged.items()))
 
 
+# ── The rainbow's paint table ────────────────────────────────────────────────
+#
+# A mode says how bright a cell is with its ramp index: 0 dim, 63 the brightest. The rainbow
+# through 0.7.0 looped through hues on that index and threw the brightness away: a star shone as
+# bright as the moon, a fading trail changed colour instead of going dark. So it paints through a
+# table instead: RAINBOW_HUES hues, each in RAINBOW_LEVELS steps run the way every theme's ramp runs
+# (dark low, the full colour in the middle, pale at the top). A cell's level is its own index, its
+# hue its column's, the loop sliding sideways with time. 240 colours and the background: inside the
+# 256 sixel registers. The fields and the wild rides keep the old loop on the index (the widget's
+# ``_rainbow_style``): there the hues flowing through the picture are the look, and brightness says
+# little.
+
+RAINBOW_HUES = 16
+RAINBOW_LEVELS = 15
+RAINBOW_SIZE = RAINBOW_HUES * RAINBOW_LEVELS
+_RAINBOW_MID = 0.45          # where on the levels the full colour is reached
+
+
+def _rainbow_table(lin: np.ndarray, bg: str | None) -> np.ndarray:
+    """``RAINBOW_SIZE`` linear colours, hue-major: entry ``hue * RAINBOW_LEVELS + level``."""
+    n = len(lin)
+    pos = np.arange(RAINBOW_HUES, dtype=np.float64) / RAINBOW_HUES * n
+    i = np.floor(pos).astype(np.int64) % n
+    seg = pos - np.floor(pos)
+    seg = seg * seg * (3.0 - 2.0 * seg)
+    hues = lin[i] + (lin[(i + 1) % n] - lin[i]) * seg[:, None]
+    base = _to_linear(np.array([hex_to_rgb(bg or "#000000")], dtype=np.float64))[0]
+    t = np.linspace(0.0, 1.0, RAINBOW_LEVELS)
+    light = (0.10 + 0.90 * np.minimum(1.0, t / _RAINBOW_MID) ** 1.3)[None, :, None]
+    white = (0.45 * np.clip((t - _RAINBOW_MID) / (1.0 - _RAINBOW_MID), 0.0, 1.0))[None, :, None]
+    out = base + (hues[:, None, :] - base) * light
+    out = out + (1.0 - out) * white
+    return out.reshape(RAINBOW_SIZE, 3)
+
+
+def rainbow_hues(w: int, phase: float) -> np.ndarray:
+    """Each of ``w`` columns' place on the hue loop (0..1, float): the loop once across the width,
+    moved ``phase`` loops along."""
+    return (np.arange(w, dtype=np.float64) / max(w, 1) - phase) % 1.0
+
+
+def rainbow_index(cidx: np.ndarray, hue: np.ndarray) -> np.ndarray:
+    """Brightness indices (0..63, as every mode draws) to paint-table indices, at ``hue`` (0..1,
+    one per column, or anything that broadcasts)."""
+    c = np.clip(np.asarray(cidx, dtype=np.int32), 0, RAMP_STEPS - 1)
+    level = c * RAINBOW_LEVELS // RAMP_STEPS
+    h = np.floor(np.asarray(hue, dtype=np.float64) * RAINBOW_HUES).astype(np.int32) % RAINBOW_HUES
+    return (h * RAINBOW_LEVELS + level).astype(np.int32)
+
+
 class Palette:
     """The active theme, plus everything derived from it, prebuilt."""
 
@@ -530,12 +580,16 @@ class Palette:
         "rle_budget_clear",
         "rle_tol",
         "styles",
+        "table",
         "theme",
         "transparent",
     )
 
-    def __init__(self, theme: Theme | None = None, transparent: bool = False):
+    def __init__(self, theme: Theme | None = None, transparent: bool = False, table: bool = False):
         self.transparent = bool(transparent)
+        #: For an animated theme: the ramp is the paint table (``rainbow_index``), RAINBOW_HUES hues
+        #: of RAINBOW_LEVELS brightness steps each, not one loop of hues.
+        self.table = bool(table)
         self.set(theme or BUILTIN["classic"])
 
     def set_transparent(self, on: bool) -> bool:
@@ -566,7 +620,9 @@ class Palette:
         n = len(anchors)
         lin = _to_linear(np.array([hex_to_rgb(c) for c in anchors], dtype=np.float64))
 
-        if th.animated:
+        if th.animated and self.table:
+            out = _rainbow_table(lin, None if self.transparent else th.bg)
+        elif th.animated:
             t = (np.arange(RAMP_STEPS, dtype=np.float64) / RAMP_STEPS + phase) % 1.0
             pos = t * n
             i = np.floor(pos).astype(np.int64)
@@ -621,12 +677,14 @@ class Palette:
         ).astype(np.int32)
 
     def pair_style(self, key: int) -> Style:
-        """Style for a packed ``fg * RAMP_STEPS + bg`` index."""
+        """Style for a packed ``fg * n + bg`` index (``n`` the ramp's length: RAMP_STEPS, or the
+        paint table's)."""
         st = self.pair_styles.get(key)
         if st is None:
+            n = len(self.colors)
             st = Style.from_color(
-                color=self.colors[key // RAMP_STEPS],
-                bgcolor=self.colors[key % RAMP_STEPS],
+                color=self.colors[key // n],
+                bgcolor=self.colors[key % n],
             )
             self.pair_styles[key] = st
         return st

@@ -601,16 +601,17 @@ def make_strips(
     """``(h, w)`` codepoints + ramp indices -> one Strip per row."""
     h, w = codes.shape
     styles = palette.styles
-    base = RAMP_STEPS
+    n = len(styles)            # RAMP_STEPS, or an animated theme's paint table (palette.py)
+    base = n
     if bidx is not None and palette.transparent:
         if clear is None:
             clear = bidx == 0
         if clear.any():
             codes = np.where(clear & (cidx == bidx), np.int32(SPACE), codes)
-            bidx = np.where(clear, np.int32(RAMP_STEPS), bidx)
-            base = RAMP_STEPS + 1
+            bidx = np.where(clear, np.int32(n), bidx)
+            base = n + 1
     strips: list[Strip] = []
-    budget = palette.rle_budget if base == RAMP_STEPS else palette.rle_budget_clear
+    budget = palette.rle_budget if base == n else palette.rle_budget_clear
     tol = budget.max()
 
     text_all = codes.astype("<u4", copy=False).tobytes().decode("utf-32-le", errors="replace")
@@ -668,7 +669,7 @@ def make_strips(
         ends = _row_clamped_ends(flat, h, w)
     row_end = w
     segs = []
-    if base == RAMP_STEPS:
+    if base == n:
         for s, e, key in zip(ms, ends, mv):
             if s >= row_end:
                 strips.append(Strip(segs, w))
@@ -685,10 +686,10 @@ def make_strips(
                 segs = []
                 row_end += w
             f, b = divmod(key, base)
-            if b == RAMP_STEPS:
+            if b == n:
                 st = styles[f]
             else:
-                key = f * RAMP_STEPS + b
+                key = f * n + b
                 st = cache.get(key)
                 if st is None:
                     st = pair_style(key)

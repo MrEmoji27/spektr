@@ -72,9 +72,11 @@ def _settings_text() -> str:
 
 def _terminal() -> str:
     try:
-        from .doctor import terminal_name
+        from . import termenv
 
-        return terminal_name(dict(os.environ), platform.system())
+        where = termenv.detect()
+        return f"{where.terminal_name}, {where.shell_name}" + (
+            f", in {where.multiplexer}" if where.multiplexer else "") + (", over ssh" if where.ssh else "")
     except Exception:  # noqa: BLE001
         return "unknown"
 

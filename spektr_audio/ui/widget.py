@@ -10,7 +10,7 @@ from textual.reactive import reactive
 from textual.strip import Strip
 from textual.widget import Widget
 
-from .. import crash, dissolve, glow, termcaps
+from .. import crash, dissolve, termcaps, termenv
 from .. import display as display_probe
 from .. import lyrictext as LT
 from .. import modes as mode_registry
@@ -43,6 +43,7 @@ from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
 from ..react import Plain, Reaction, beat_only
 from ..render import SPACE, direct, make_strips, sixel
+from ..render.palette import rainbow_hues, rainbow_index
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
@@ -76,6 +77,31 @@ TEMPO_REFERENCE = 120.0
 MINI_BUDGET_MS = 3.0
 MINI_WARMUP = 5
 _BLANKS = (SPACE, 0x2800)
+def rainbow_paint(codes, cidx, bidx, phase: float, style: str):
+    """An animated theme's colours onto a picture, ``phase`` loops round, in whole ramp steps, so
+    the palette never changes and the screen's own diff repaints only what moved (a palette rebuilt
+    and the whole screen repainted every frame, as through 0.7.0, cost every cell's escapes 60+ times
+    a second). ``style`` (``AudioVisualizer._rainbow_style``): ``"loop"`` turns each lit cell's
+    index round the theme's own loop, spread once across the width; ``"light"`` points it into the
+    paint table (palette.py ``rainbow_index``) in its column's hue, at its own brightness. A
+    background index of 0 is "none of its own" (a transparent theme leaves it clear): kept."""
+    w = codes.shape[1]
+    lit = codes != SPACE
+    if style == "loop":
+        cols = np.arange(w, dtype=np.int64)
+        shift = (cols * RAMP_STEPS // max(w, 1) + int(phase * RAMP_STEPS))[None, :]
+        cidx = np.where(lit, (cidx.astype(np.int64) + shift) % RAMP_STEPS, cidx).astype(np.int32)
+        if bidx is not None:
+            bidx = np.where(lit & (bidx > 0), (bidx.astype(np.int64) + shift) % RAMP_STEPS,
+                            bidx).astype(np.int32)
+        return cidx, bidx
+    hue = rainbow_hues(w, phase)[None, :]
+    cidx = np.where(lit, rainbow_index(cidx, hue), cidx)
+    if bidx is not None:
+        bidx = np.where(bidx > 0, rainbow_index(bidx, hue), bidx)
+    return cidx, bidx
+
+
 class AudioVisualizer(Widget):
     DEFAULT_CSS = """
     AudioVisualizer {
@@ -998,17 +1024,37 @@ class AudioVisualizer(Widget):
             return strips[y]
         return Strip.blank(self.size.width)
 
+    def _rainbow_style(self) -> str:
+        """How an animated theme lays its colours on the mode on screen. ``"loop"``: the fields
+        and the wild rides, whose look is the hues flowing through the picture, take the loop on
+        their own ramp index, as the rainbow always did. ``"light"``: every other mode keeps its
+        brightness (the moon brighter than the stars), each column in its own hue (palette.py)."""
+        from ..modes import families
+
+        m = mode_registry.get(self.mode_name)
+        fam = families.family(self.mode_name, getattr(m, "group", "") if m else "")
+        return "loop" if fam in ("fields", "wild") else "light"
+
     def _animate_ramp(self, codes, cidx, bidx, w: int):
-        """Spread one full spectrum across the width."""
-        cols = np.arange(w, dtype=np.float64)
-        shift = np.rint(cols * RAMP_STEPS / max(w, 1)).astype(np.int32)
-        lit = codes != SPACE
-        shifted = (cidx.astype(np.int32) + shift[None, :]) % RAMP_STEPS
-        cidx = np.where(lit, shifted, cidx)
-        if bidx is not None:
-            shifted_b = (bidx.astype(np.int32) + shift[None, :]) % RAMP_STEPS
-            bidx = np.where(lit, shifted_b, bidx)
-        return cidx, bidx
+        """An animated theme's colours onto the picture (``rainbow_paint``)."""
+        phase = (time.monotonic() - self._t0) / RAINBOW_SECONDS_PER_CYCLE
+        return rainbow_paint(codes, cidx, bidx, phase, self._rainbow_style())
+
+    def _paint_palette(self) -> Palette:
+        """The palette the picture is painted with: the theme's own, or for an animated theme
+        laying its light (``_rainbow_style``) the paint table ``_animate_ramp`` points into."""
+        p = self.palette
+        if getattr(p.theme, "animated", False) and self._rainbow_style() == "light":
+            key = (p.theme, p.transparent)
+            if getattr(self, "_table_key", None) != key:
+                self._table_pal = Palette(p.theme, p.transparent, table=True)
+                self._table_key = key
+            p = self._table_pal
+        if p is not getattr(self, "_painted_with", p):
+            # The same indices mean other colours now: everything is drawn again.
+            self._screen.forget()
+        self._painted_with = p
+        return p
 
     def _lyrics_view(self, name: str, frame, dt: float):
         """The app's lyrics snapshot, for the one mode that draws words."""
@@ -1286,10 +1332,7 @@ class AudioVisualizer(Widget):
 
         clear = bidx == 0 if bidx is not None and self.palette.transparent else None
         if getattr(self.palette.theme, "animated", False):
-            phase = (time.monotonic() - self._t0) / RAINBOW_SECONDS_PER_CYCLE
-            self.palette.set_phase(phase)
             cidx, bidx = self._animate_ramp(codes, cidx, bidx, w)
-            self._screen.forget()
         return codes, cidx, bidx, clear
 
     def _build(self) -> list[Strip]:
@@ -1299,7 +1342,7 @@ class AudioVisualizer(Widget):
             return []
         t0 = time.perf_counter()
         codes, cidx, bidx, clear = self._picture()
-        strips = make_strips(codes, cidx, self.palette, bidx, clear)
+        strips = make_strips(codes, cidx, self._paint_palette(), bidx, clear)
         self._note_build(t0)
         return strips
 
@@ -1402,7 +1445,7 @@ class AudioVisualizer(Widget):
             bidx = out[2] if len(out) == 3 else None
             if getattr(self.palette.theme, "animated", False):
                 cidx, bidx = self._animate_ramp(codes, cidx, bidx, w)
-            strips = None if np.isin(codes, _BLANKS).all() else make_strips(codes, cidx, self.palette, bidx, None)
+            strips = None if np.isin(codes, _BLANKS).all() else make_strips(codes, cidx, self._paint_palette(), bidx, None)
         except (Exception, BadModeOutput):  # noqa: BLE001 — a mode too small to draw gets the strip
             self._mini_skip.add(name)
             return None
@@ -1489,7 +1532,7 @@ class AudioVisualizer(Widget):
             self._screen.forget()
             self._sixel_up = False
         moved = self._screen.over_begin(self._native_now())
-        frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
+        frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self._paint_palette(), clear, skip)
         if frame or moved:
             frame += self._screen.text_over(self.palette, skip)
         self._shown = (region, codes, cidx, bidx, clear, 1, False)
@@ -1508,7 +1551,7 @@ class AudioVisualizer(Widget):
         """Pixels asked for, and the terminal said it draws sixel and how big a cell is."""
         if self.settings.pixels != "sixel":
             return False
-        if termcaps.multiplexer() in ("screen", "zellij"):
+        if not termenv.detect().sixel_through:
             return False
         caps = getattr(self.app, "termcaps", None)
         return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
@@ -1547,7 +1590,7 @@ class AudioVisualizer(Widget):
 
     def _sixel_wipe(self, region) -> bool:
         """Whether the cells are blanked before the image: in Windows Terminal only for the first image over text or in a new region, because a blank sent every frame got shown (the tear with glow on)."""
-        if glow.terminal() != "windows-terminal":
+        if not termenv.detect().local_wt:
             return True
         key = (region.x, region.y, region.width, region.height)
         if self._sixel_up and getattr(self, "_sixel_wiped", None) == key:
@@ -1565,7 +1608,7 @@ class AudioVisualizer(Widget):
         # The terminal's last row: text, because an image ending there scrolls the screen. Not in
         # Windows Terminal, where an image cut to whole bands (sixel.on_last_row) does not.
         at_bottom = region.y + h >= self.app.size.height
-        fit = at_bottom and glow.terminal() == "windows-terminal"
+        fit = at_bottom and termenv.detect().local_wt
         bottom = at_bottom and not fit
         if bottom:
             busy[-1] = True
@@ -1573,10 +1616,11 @@ class AudioVisualizer(Widget):
             return False
         riding = rows is not None
         top, end = rows if riding else (0, h)
-        key = (self.palette.name, tuple(self.palette.hexes[:2]))
+        pal = self._paint_palette()
+        key = (pal.name, pal.table, tuple(pal.hexes[:2]))
         if getattr(self, "_sixel_regs_key", None) != key:
-            bg = getattr(getattr(self.palette, "theme", None), "bg", None) or "#000000"
-            self._sixel_regs = sixel.registers(self.palette.hexes, bg)
+            bg = getattr(getattr(pal, "theme", None), "bg", None) or "#000000"
+            self._sixel_regs = sixel.registers(pal.hexes, bg)
             r, g, b = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
             self._sixel_bg = f"\x1b[0;48;2;{r};{g};{b}m"
             self._sixel_regs_key = key
@@ -1630,7 +1674,7 @@ class AudioVisualizer(Widget):
             text[-1], text_i[-1] = last[-1], last_i[-1]
             under = np.ones(text.shape, dtype=bool)
             under[-1] = False if skip is None else skip[-1]
-            tail = self._screen.frame(text, text_i, None, self.palette, None, under)
+            tail = self._screen.frame(text, text_i, None, self._paint_palette(), None, under)
         app = self.app
         payload = data + tail
         if riding:
@@ -1723,7 +1767,7 @@ class AudioVisualizer(Widget):
                 self._sixel_t = sent
             return
         self._screen.over_begin(self._native_now())
-        frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self.palette, clear, skip)
+        frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self._paint_palette(), clear, skip)
         if frame:
             self.app._driver.write(frame + self._screen.text_over(self.palette, skip))
 

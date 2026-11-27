@@ -32,7 +32,8 @@ def _rgb(hexes: list[str], i: int) -> tuple[int, int, int]:
 
 def _pack(codes, cidx, bidx, palette, clear):
     """The per-cell colour key, and the glyphs, exactly as ``make_strips``."""
-    base = RAMP_STEPS
+    n = len(palette.hexes)     # RAMP_STEPS, or an animated theme's paint table (palette.py)
+    base = n
     if bidx is None:
         return cidx.astype(np.int32, copy=False), base, False, codes
     if palette.transparent:
@@ -40,8 +41,8 @@ def _pack(codes, cidx, bidx, palette, clear):
             clear = bidx == 0
         if clear.any():
             codes = np.where(clear & (cidx == bidx), np.int32(SPACE), codes)
-            bidx = np.where(clear, np.int32(RAMP_STEPS), bidx)
-            base = RAMP_STEPS + 1
+            bidx = np.where(clear, np.int32(n), bidx)
+            base = n + 1
     return (cidx * base + bidx).astype(np.int32, copy=False), base, True, codes
 
 
@@ -324,9 +325,10 @@ class Screen:
         """The escape that names one cell's colours, cached per key."""
         seq = self._sgr.get(key)
         if seq is None:
-            f, b = divmod(key, base) if pair else (key, RAMP_STEPS)
+            n = len(palette.hexes)
+            f, b = divmod(key, base) if pair else (key, n)
             fg = _rgb(palette.hexes, f)
-            if b == RAMP_STEPS:
+            if b == n:
                 bg = self._theme_bg(palette)
                 seq = PAIR.format(*fg, *bg) if bg is not None else CLEARED.format(*fg)
             else:

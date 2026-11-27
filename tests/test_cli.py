@@ -43,6 +43,7 @@ def run(monkeypatch, tmp_path):
     import spektr_audio.ui.app as shell
 
     monkeypatch.setattr(shell, "Spektr", _App)
+    monkeypatch.setenv("SPEKTR_ALLOW_NO_TTY", "1")     # pytest's output is not a terminal
     monkeypatch.setattr(config, "load", lambda *a, **k: config.Settings())
     monkeypatch.setattr(atexit, "register", lambda *a, **k: None)
     _App.started = []

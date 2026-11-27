@@ -34,8 +34,11 @@ BACKUP = ".spektr-backup"
 
 
 def terminal(env: dict | None = None) -> str | None:
-    """``"windows-terminal"``, ``"ghostty"``, or None for a terminal with no shader to switch."""
+    """``"windows-terminal"``, ``"ghostty"``, or None for a terminal with no shader to switch.
+    None over ssh too: the settings file to change is on the other machine (termenv.py)."""
     env = os.environ if env is None else env
+    if env.get("SSH_CONNECTION") or env.get("SSH_TTY") or env.get("SSH_CLIENT"):
+        return None
     if env.get("WT_SESSION"):
         return "windows-terminal"
     if env.get("TERM_PROGRAM", "").lower() == "ghostty" or env.get("GHOSTTY_RESOURCES_DIR"):

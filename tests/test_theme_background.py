@@ -144,29 +144,45 @@ def test_solid_pairs_keep_every_background():
             assert got[y][x][0] == chr(codes[y, x])
 
 
-def test_an_animated_theme_stays_transparent_as_the_ramp_turns():
-    """Both paths, across phases, with the pair indices shifted by column the
-    way the widget does for animated themes — the floor decided beforehand."""
-    from spektr_audio.widget import AudioVisualizer
+@pytest.mark.parametrize("style", ["loop", "light"])
+def test_an_animated_theme_stays_transparent_as_the_ramp_turns(style):
+    """Both paths, across phases, with the indices laid the way the widget does for animated
+    themes (``rainbow_paint``, either style) — the floor decided beforehand."""
+    from spektr_audio.ui.widget import rainbow_paint
 
-    pal = Palette(BUILTIN["rainbow"], transparent=True)
+    pal = Palette(BUILTIN["rainbow"], transparent=True, table=style == "light")
     want = BUILTIN["rainbow"].bg.lower()
     fg_codes = np.full((2, 8), ord("█"), dtype=np.int32)
     fg_cidx = np.tile(np.arange(8, dtype=np.int32) * 8, (2, 1))
     for phase in (0.0, 0.37, 0.81):
-        pal.set_phase(phase)
-        for strip in make_strips(fg_codes, fg_cidx, pal):
+        fg, _ = rainbow_paint(fg_codes, fg_cidx, None, phase, style)
+        for strip in make_strips(fg_codes, fg, pal):
             for seg in strip:
                 assert seg.style.bgcolor is None
         codes, cidx, bidx = _pair_grid()
         clear = bidx == 0
-        cidx, bidx = AudioVisualizer._animate_ramp(None, codes, cidx, bidx, codes.shape[1])
+        cidx, bidx = rainbow_paint(codes, cidx, bidx, phase, style)
         got = _cells(make_strips(codes, cidx, pal, bidx, clear))
         for y in range(codes.shape[0]):
             for x in range(codes.shape[1]):
                 bg = got[y][x][2]
                 assert bg != want
                 assert (bg is None) == bool(clear[y, x]), f"phase {phase}: wrong floor at {y},{x}"
+
+
+def test_the_rainbow_keeps_a_cells_brightness():
+    """In the paint table a brighter index is a brighter colour in every hue: the moon stays over
+    the stars (0.7.0's rainbow made index 0 as bright as 63)."""
+    from spektr_audio.render.palette import RAINBOW_HUES, RAINBOW_LEVELS, rainbow_index
+
+    pal = Palette(BUILTIN["rainbow"], table=True)
+    luma = pal.rgb @ np.array([0.2126, 0.7152, 0.0722])
+    for h in range(RAINBOW_HUES):
+        row = luma[h * RAINBOW_LEVELS:(h + 1) * RAINBOW_LEVELS]
+        assert np.all(np.diff(row) > 0)
+    dim = rainbow_index(np.array([2]), np.array([0.3]))[0]
+    bright = rainbow_index(np.array([62]), np.array([0.3]))[0]
+    assert luma[bright] > 2.5 * luma[dim]
 
 
 def test_real_two_colour_modes_clear_only_their_floor():

@@ -44,36 +44,25 @@ UNKNOWN = TermCaps()
 
 
 def multiplexer(env=None) -> str | None:
-    """The terminal multiplexer in the environment, if any: ``tmux``, ``screen`` or ``zellij``.
+    """The terminal multiplexer in the environment, if any: ``tmux``, ``screen`` or ``zellij``
+    (termenv.py reads it)."""
+    from . import termenv
 
-    ``TMUX`` means tmux, ``STY`` GNU screen and ``ZELLIJ`` zellij; when those are
-    missing, a ``TERM`` starting ``screen`` or ``tmux`` counts the same way.
-    """
-    env = os.environ if env is None else env
-    if env.get("TMUX"):
-        return "tmux"
-    if env.get("STY"):
-        return "screen"
-    if env.get("ZELLIJ"):
-        return "zellij"
-    term = (env.get("TERM", "") or "").lower()
-    if term.startswith("screen"):
-        return "screen"
-    if term.startswith("tmux"):
-        return "tmux"
-    return None
+    return termenv.multiplexer(os.environ if env is None else env)
 
 
 def double_lines(env=None) -> bool:
     """Whether the terminal draws a row at twice the height and width (DECDHL, ``ESC # 3`` and
     ``ESC # 4``), so a lyric line in another script can be printed big. Windows Terminal does
     (checked by eye 2026-11-24, Hindi, Arabic, Japanese, Thai); many others ignore it or draw it
-    half, so only there, and not through a multiplexer. ``SPEKTR_DOUBLE_LINES`` 0 or 1 overrides."""
+    half, so only there, and not through a multiplexer or over ssh. ``SPEKTR_DOUBLE_LINES`` 0 or 1
+    overrides."""
     env = os.environ if env is None else env
     forced = env.get("SPEKTR_DOUBLE_LINES")
     if forced in ("0", "1"):
         return forced == "1"
-    return bool(env.get("WT_SESSION")) and multiplexer(env) is None
+    ssh = env.get("SSH_CONNECTION") or env.get("SSH_TTY") or env.get("SSH_CLIENT")
+    return bool(env.get("WT_SESSION")) and multiplexer(env) is None and not ssh
 
 
 def parse(reply: str) -> TermCaps:

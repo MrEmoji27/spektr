@@ -574,6 +574,13 @@ def main() -> None:
                 _fail(f"--fps takes a number from 15 to 240, or unlimited, not {fps_raw!r}")
     settings.clamp()
 
+    # No console to draw in or read keys from (mintty without winpty, output piped): say so and
+    # stop, instead of an app nobody can see or quit (termenv.py).
+    from . import termenv
+
+    why = termenv.no_console_reason()
+    if why:
+        _fail(why)
     notes = _startup_check(settings, argv)
 
     from .ui.app import Spektr

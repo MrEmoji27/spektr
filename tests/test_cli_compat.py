@@ -70,6 +70,7 @@ def launch(monkeypatch, tmp_path):
     """Run main() with argv; return the app it would have started, or None."""
     monkeypatch.setattr(palette, "config_dir", lambda: tmp_path)
     monkeypatch.setattr(app_module.atexit, "register", lambda *a, **k: None)
+    monkeypatch.setenv("SPEKTR_ALLOW_NO_TTY", "1")     # pytest's output is not a terminal
     started = []
     monkeypatch.setattr(app_module.Spektr, "run", lambda self, *a, **k: started.append(self))
 

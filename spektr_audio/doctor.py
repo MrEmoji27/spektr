@@ -70,37 +70,20 @@ def _windows_console() -> dict:
     return out
 
 
-def terminal_name(env: dict, system: str, host: str | None = None) -> str:
-    if env.get("WT_SESSION") or env.get("WT_PROFILE_ID"):
-        return "Windows Terminal"
-    program = env.get("TERM_PROGRAM", "")
-    if program:
-        return {"vscode": "VS Code", "Apple_Terminal": "Apple Terminal",
-                "iTerm.app": "iTerm2"}.get(program, program)
-    for var, name in (("KITTY_WINDOW_ID", "kitty"), ("ALACRITTY_WINDOW_ID", "Alacritty"),
-                      ("WEZTERM_PANE", "WezTerm"), ("ConEmuANSI", "ConEmu"),
-                      ("GHOSTTY_RESOURCES_DIR", "Ghostty")):
-        if env.get(var):
-            return name
-    if system == "Windows":
-        if host == PSEUDO_HOST:
-            return "Windows Terminal or similar"
-        return "classic console window (conhost)"
-    return env.get("TERM", "unknown")
+def terminal_name(env: dict, system: str, host: str | None = None, parents=()) -> str:
+    """The terminal's name as people know it (termenv.py works it out)."""
+    from . import termenv
+
+    return termenv.detect(env, system, host, parents).terminal_name
 
 
-def shell_name(env: dict, system: str) -> str:
-    if system == "Windows":
-        paths = env.get("PSModulePath", "")
-        if env.get("POWERSHELL_DISTRIBUTION_CHANNEL") or "PowerShell\\7" in paths:
-            return "PowerShell 7"
-        if paths and "Documents\\WindowsPowerShell" in paths:
-            return "Windows PowerShell 5.1 (or cmd started from it)"
-        return "cmd or another shell"
-    return Path(env.get("SHELL", "unknown")).name
+def shell_name(env: dict, system: str, parents=()) -> str:
+    from . import termenv
+
+    return termenv.detect(env, system, None, parents).shell_name
 
 
-def colour_support(env: dict, term: str) -> tuple[str, str, str]:
+def colour_support(env: dict, term: str, where=None) -> tuple[str, str, str]:
     if env.get("COLORTERM", "").lower() in ("truecolor", "24bit") or term.startswith(
             "Windows Terminal") or term in (
             "VS Code", "iTerm2", "kitty", "WezTerm", "Alacritty", "Ghostty"):
@@ -110,13 +93,18 @@ def colour_support(env: dict, term: str) -> tuple[str, str, str]:
                                      "iTerm2, WezTerm, Ghostty or kitty.")
     if term.startswith("classic console"):
         return "24-bit if escape codes are on", INFO, ""
-    return "unknown", INFO, "If colours look banded or wrong, the terminal lacks 24-bit colour. Fix: set COLORTERM=truecolor if it has it, or use a newer terminal."
+    if where is not None and where.truecolor:
+        return "24-bit", OK, ""
+    fix = where.set_var("COLORTERM", "truecolor") if where is not None else "set COLORTERM=truecolor"
+    return "unknown", INFO, ("If colours look banded or wrong, the terminal lacks 24-bit colour. "
+                             f"Fix: {fix} if it has it, or use a newer terminal.")
 
 
 def collect(env: dict | None = None, system: str | None = None, console: dict | None = None,
             audio: bool = True, deep: bool = False) -> list[Check]:
     """Every check. ``deep`` adds the measured ones (checkup.py): speed, a second of listening,
     the files. They take about two seconds, so the start-up check leaves them out."""
+    injected = env is not None
     env = dict(os.environ) if env is None else env
     system = system or platform.system()
     checks: list[Check] = []
@@ -146,7 +134,11 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
             console_note = Check("console", "console api", f"unavailable: {exc}", INFO)
     host = (console or {}).get("host")
 
-    term = terminal_name(env, system, host)
+    from . import termenv
+    # The parent processes only for this process: a test's made-up env has none.
+    parents = () if injected else termenv.parent_names()
+    where = termenv.detect(env, system, host, parents)
+    term = where.terminal_name
     status, advice = OK, ""
     if term.startswith("classic console"):
         status = WARN
@@ -154,8 +146,13 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
                   "fewer characters, and colours can come out wrong. Fix: install Windows "
                   "Terminal (free, Microsoft Store) and run spektr there.")
     add(Check("terminal", "terminal", term, status, advice))
-    add(Check("terminal", "shell", shell_name(env, system)))
+    add(Check("terminal", "shell", where.shell_name))
     add(_multiplexer(env))
+    if where.ssh:
+        add(Check("terminal", "remote", "over ssh", INFO,
+                  "spektr hears this machine's audio, not the one you sit at, and the glow "
+                  "switch is off (its settings file is on your machine). Fix: run spektr on "
+                  "the machine that plays the music."))
     size = shutil.get_terminal_size((0, 0))
     small = size.columns and (size.columns < 60 or size.lines < 16)
     add(Check("terminal", "size", f"{size.columns} x {size.lines}" if size.columns else "unknown",
@@ -169,14 +166,15 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
     add(Check("terminal", "output encoding", enc, OK if utf8 else BAD,
               "" if utf8 else (f"Python writes to this terminal as {enc}, not UTF-8, so "
                                "every mode prints ? or junk where its blocks should be. "
-                               "Fix: set PYTHONIOENCODING=utf-8 (PowerShell: "
-                               "$env:PYTHONIOENCODING='utf-8'), or use Windows Terminal.")))
+                               f"Fix: {where.set_var('PYTHONIOENCODING', 'utf-8')}, or use Windows "
+                               "Terminal.")))
     if system != "Windows":
         loc = locale.getpreferredencoding(False)
         add(Check("terminal", "locale", f"{env.get('LANG', '-')} ({loc})",
                   OK if "utf" in loc.lower() else WARN,
-                  "" if "utf" in loc.lower() else "The locale is not UTF-8, so characters print as junk. Fix: export LANG=en_US.UTF-8."))
-    colour, status, advice = colour_support(env, term)
+                  "" if "utf" in loc.lower() else "The locale is not UTF-8, so characters print as junk. Fix: "
+                  + where.set_var("LANG", "en_US.UTF-8") + "."))
+    colour, status, advice = colour_support(env, term, where)
     add(Check("terminal", "colour", colour, status, advice))
     renderer = _wt_renderer(env, system, term)
     if renderer is not None:
@@ -289,7 +287,7 @@ def _multiplexer(env: dict) -> Check:
 
 def _wt_renderer(env: dict, system: str, term: str) -> Check | None:
     """Windows Terminal renderer settings that cost spektr frames. Only asked of Windows Terminal."""
-    if system != "Windows" or not term.lower().startswith("windows terminal"):
+    if system != "Windows" or not term.startswith("Windows Terminal"):
         return None
     from . import glow
     try:
@@ -318,7 +316,7 @@ def _wt_renderer(env: dict, system: str, term: str) -> Check | None:
 
 def _glow(env: dict, system: str, term: str) -> Check | None:
     """Whether Windows Terminal loads spektr's glow shader. Only asked of Windows Terminal."""
-    if system != "Windows" or not term.lower().startswith("windows terminal"):
+    if system != "Windows" or not term.startswith("Windows Terminal"):
         return None
     local = env.get("LOCALAPPDATA")
     if not local:
