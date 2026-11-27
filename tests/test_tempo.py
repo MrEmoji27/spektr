@@ -99,3 +99,32 @@ def test_a_tempo_that_is_never_agreed_on_is_not_invented():
     Saying nothing is much better than handing a mode a confident wrong one."""
     signal, rate, _truth = corpus.SCENARIOS["note_stream"]()
     assert reported_tempo(signal, rate) == 0.0
+
+
+def eighths_song(bpm: float, bars: int = 14, seed: int = 4):
+    """A slow song: kick on one and three, snare on two and four, soft hats on every eighth."""
+    rate = corpus.SR
+    rng = np.random.default_rng(seed)
+    beat = 60.0 / bpm
+    out = np.zeros(round(4 * beat * bars * rate))
+    kick = corpus._struck(55.0, 0.9, 0.4, 0.003, 0.08)
+    snare = corpus._noise_burst(0.7, 0.15, 0.04, rng)
+    hat = np.diff(corpus._noise_burst(1.0, 0.05, 0.01, rng), n=4)   # white noise tilted up: a hat
+    hat *= 0.25 / np.abs(hat).max()
+    for b in range(4 * bars):
+        i = round(b * beat * rate)
+        hit = kick if b % 2 == 0 else snare
+        out[i:i + len(hit)] += hit
+        for e in (0.0, 0.5):
+            j = round((b + e) * beat * rate)
+            out[j:j + len(hat)] += hat
+    return corpus._stereo(corpus._norm(out)), rate
+
+
+@pytest.mark.parametrize("bpm", [76.0, 88.0])
+def test_a_slow_song_with_eighth_hats_is_not_doubled(bpm):
+    """The eighths are a pulse twice the beat's speed, and the tempo prior (140) liked it: 32 of
+    100 tapped pop songs read double. The beat is the pulse with a pulse under it and every other
+    eighth taller."""
+    got = reported_tempo(*eighths_song(bpm))
+    assert got == pytest.approx(bpm, rel=0.06), f"{bpm} BPM came back as {got:.1f}"

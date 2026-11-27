@@ -11,6 +11,16 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Slow songs are no longer read at double speed (2026-11-27).** A third of the tapped pop songs
+came out at double tempo: an 80 BPM ballad with hats on the eighths read as 160. Double time still
+lights every beat, so the score hid it, but with beat first every off-beat hit got through too, and
+the beat stood barely twice as tall as the off-beat. Now a fast reading (140 BPM or more) is halved
+when nothing pulses under it (half its period is the sixteenths of a slow song, not the eighths of
+a fast one), every other pulse stands clearly taller, and the shorter pulses are steady. 100 pop
+songs: right tempo on 78, was 61; read double on 14, was 32; beat F 0.70 -> 0.79. On the 22 songs
+that changed, the beat stands out of the off-beat 3.9x, was 2.0; 1-4% fewer beats show, because
+fewer off-beat hits punch. Notes in `docs/code-notes/spektr_audio/audio/tempo.md`.
+
 **The beat lands a frame sooner (2026-11-27).** The hit detector waited for each attack to peak
 and then a hop more to be sure: a kick came out 18 ms late, just past a 60 fps frame, so the
 picture showed it at 33 ms. cliamp showed it at 17. Now a band fires the moment its rise clears the

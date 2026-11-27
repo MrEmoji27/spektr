@@ -854,6 +854,16 @@ reads at half (a 227 BPM song read as 114) catches fewer beats: the bars fall in
 tempo it believes, which is a whole real beat. Known, left alone: the fixes cost more than they
 gave (`docs/code-notes/spektr_audio/react.md`).
 
+**Double or half tempo (2026-11-27).** The off-beats flash as hard as the beats and the tempo spektr
+shows is twice what you tap: it read the eighths as the beat. A fast reading (140 BPM or more) is
+halved only when nothing pulses under it, every other pulse is at least 1.25x taller, and the
+shorter ones are steady; it takes about 2 s of music to decide. Stays double on purpose when the
+two halves are about as loud: which one is the beat would be a coin toss, and double still lights
+every beat. Shows half of what you tap on a fast song (a 167 BPM song read as 84): every other beat
+is dim. That is the rule misfiring; it happens on 3 of 100 tapped pop songs. The synthetic cases
+are in `tests/test_tempo.py`: a kick-snare backbeat at 150 and 174 must stay, eighth hats at 76 and
+88 must halve.
+
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
 scores the detector on tracks where every hit is known.

@@ -116,3 +116,59 @@ hop on its own; it is in the 25% figure in `analysis.md` along with the rest.
 
 The autocorrelation behind `_update` is untouched. It runs every 0.25 s rather
 than every hop, and it is where the maths lives.
+
+## Octave: a beat has a pulse under it (2026-11-27)
+
+The whole tapped library replayed through the tracker alone (117 songs) showed the real weak part:
+32 of 100 RWC pop songs came out at double tempo. An 80 BPM ballad with hats on the eighths reads
+as 160, because the eighths are a clean pulse and the prior (140) likes 160 better than 80. Double
+time still lights every beat, so the old "lit" score hid it. The picture did not: with beat first,
+a double clock lets every off-beat hit through the grid, and the beat over the off-beat sat near 2
+on those songs, against 4 to 65 on the songs read right. Forcing the right level on them doubled
+it. A lower prior fixes the doubles and halves the fast songs, so the level is now chosen on
+evidence. `_octave` runs on each update for a pulse of 140 BPM or more whose half is 70 or more,
+and counts the slow beat when, averaged over 2 s, all three hold:
+
+1. **No pulse under it.** The autocorrelation at half the period is under `SUB_ON` (0.1; back over
+   `SUB_OFF`, 0.2). Half a real 170 BPM beat is its eighths, and they are there (median 0.26 on the
+   songs read right). Half a doubled reading is the sixteenths of a slow song, which most pop barely
+   plays (median -0.03 on the doubled songs). This split them where loudness alone did not.
+2. **Every other pulse stands taller** by `ALT_MIN` (1.25; kept down to `ALT_KEEP`, 1.1). Without
+   it the slow beat landed on the off-beat half the time: tempo right, beats wrong, worse than
+   double (four songs went from 0.97 of beats lit to 0.2-0.57).
+3. **The shorter pulses are a steady train** (`WEAK_EVEN`): the weaker of each pair at least 0.3 of
+   the other. Kick, snare, rest, snare stands taller on its snares, but its 1 and 3 are a kick and a
+   rest, not eighths. Without this, the 150 and 174 BPM backbeats in `tests/test_tempo.py` came back
+   at half.
+
+A flip sets the period and measures the phase fresh. The alternation is capped at `ALT_CAP` (3): one
+silent gap on a synthetic beat once made it a hundred-million-fold, and the average never came back.
+
+Measured on the replay (`lit` counts double as fine, so the level is counted on its own):
+
+| | right level | double | half | beat F (median / mean) | beats lit (mean) |
+|---|---|---|---|---|---|
+| 100 pop, before | 61 | 32 | 2 | 0.695 / 0.733 | 0.844 |
+| 100 pop, after | 78 | 14 | 3 | 0.789 / 0.763 | 0.826 |
+| 15 rwc-r, before | 10 | 4 | 0 | 0.861 / 0.801 | 0.878 |
+| 15 rwc-r, after | 11 | 3 | 0 | 0.861 / 0.816 | 0.875 |
+
+The picture, Bars against hand taps, on the 22 songs whose level changed: the beat over the
+off-beat 1.99 -> 3.90 (median; better on 18, worse on 4), beats hit 0.894 -> 0.885, bass kicks hit
+0.836 -> 0.799. A slow beat lets fewer off-beat hits punch and gives the bars a longer fall, so a
+few beats show less; the beat stands out twice as far. On the 24-song head-to-head sample and the
+three loops nothing moved but rwc-p094 (1.8 -> 4.3). The worst song: rwc-p046, a real 167 BPM song
+now read at 84 (beats hit 0.90 -> 0.75).
+
+Tried and dropped:
+
+- **Alternation alone** (halve when every other pulse is 1.2x taller): 32 doubles -> 6, but 2 halves
+  -> 10, one of them the Void EDM track. Real fast songs with a kick-snare backbeat alternate just as
+  much as slow songs with eighth hats.
+- **The kick deciding** (the taller pulses must carry more low band): on real songs it changed
+  nothing; on the synthetic backbeat the kick and snare looked alike in the low band.
+- **The range up to 240 BPM** for the 227 BPM song (rwc-p050): the prior still picks 114.
+
+Still wrong: 14 pop songs at double (the alternation is too small to pick the beat's half, so they
+stay fast on purpose: double lights every beat), 5 at 4:3 (a 90 BPM song read as 120), 3 at half,
+and the off-beat locks (rwc-p018, p038).

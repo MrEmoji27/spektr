@@ -23,6 +23,20 @@ LEAD_S = 0.02
 QUIET_LEVEL = 0.25
 QUIET_BEATS = 2.0
 LOW_WEIGHT = 0.0
+# Octave: a beat has a pulse under it. Half a real beat's period is still a pulse (its eighths);
+# half a doubled reading's period is the sixteenths of a slower song, which most songs barely play.
+SUB_FAST_BPM = 140.0    # only a pulse this fast is a halving candidate...
+SUB_SLOW_BPM = 70.0     # ...and only when its half is at least this
+SUB_ON = 0.1            # autocorrelation at half the period under this: count the slow beat
+SUB_OFF = 0.2           # and back to the fast one over this
+SUB_AVG_S = 2.0         # that autocorrelation is averaged over this long
+ALT_MIN = 1.25          # and every other fast pulse must stand this much taller, or which one is
+                        # the beat is a coin toss: the fast pulse at least lights every beat
+ALT_KEEP = 1.1          # (once slow, it stays slow down to this)
+ALT_CAP = 3.0           # (one silent gap must not count as a hundredfold)
+WEAK_EVEN = 0.3         # and the shorter ones must be a steady pulse (the weaker of each pair at
+                        # least this share of the other): kick-snare-rest-snare stands taller on
+                        # its snares, but its 1 and 3 are a kick and a rest, not eighths
 
 
 class BeatTracker:
@@ -47,6 +61,9 @@ class BeatTracker:
         self._weak = 0
         self._quiet = 0.0
         self.epoch = 0
+        self._sub = 1.0
+        self._alt = 1.0
+        self._slow = False
 
     @property
     def tempo_bpm(self) -> float:
@@ -129,6 +146,9 @@ class BeatTracker:
             self._lose()
             return
         self._weak = 0
+        flipped = self._octave(lag, ac)
+        if self._slow:
+            lag *= 2.0
         new = lag / self.hop_rate
         if self.period <= 0.0:
             self.period = new
@@ -138,6 +158,10 @@ class BeatTracker:
         cur = self.period * self.hop_rate
         if abs(new - self.period) <= 0.05 * self.period:
             self.period = 0.7 * self.period + 0.3 * new
+        elif flipped:
+            self.period = new
+            self.phase = self._measure(self._phase_env(), lag)
+            return
         else:
             i = int(round(cur)) - lo
             held = score[i] if 0 <= i < score.size else 0.0
@@ -147,17 +171,49 @@ class BeatTracker:
         err = (measured - self.phase + 0.5) % 1.0 - 0.5
         self.phase += PHASE_GAIN * err
 
+    def _octave(self, lag: float, ac: np.ndarray) -> bool:
+        """Choose between the pulse at ``lag`` and half its tempo; True when the choice flipped.
+
+        Slow when, averaged over ``SUB_AVG_S``: there is no pulse under it (the autocorrelation at
+        half of ``lag``), every other pulse stands taller (``ALT_MIN``), and the shorter ones are
+        a steady train (``WEAK_EVEN``)."""
+        bpm = 60.0 * self.hop_rate / lag
+        was = self._slow
+        if bpm < SUB_FAST_BPM or bpm / 2.0 < SUB_SLOW_BPM or 2.0 * lag > ac.size - 1:
+            self._slow, self._sub, self._alt = False, 1.0, 1.0
+            return was
+        k = 1.0 - math.exp(-UPDATE_S / SUB_AVG_S)
+        sub = float(np.interp(0.5 * lag, np.arange(ac.size), ac))
+        self._sub += (sub - self._sub) * k
+        env = self._phase_env()
+        sums = self._comb(env, 2.0 * lag)
+        top = int(np.argmax(sums))
+        other = int(round(top + lag))
+        near = lambda a, at: float(np.take(a, np.arange(at - 2, at + 3), mode="wrap").max())
+        alt = min(ALT_CAP, near(sums, top) / max(near(sums, other), 1e-6))
+        bar = self._comb(env, 4.0 * lag)
+        a, b = near(bar, other), near(bar, int(round(top + 3.0 * lag)))
+        if min(a, b) < WEAK_EVEN * max(a, b):
+            alt = 1.0
+        self._alt += (alt - self._alt) * k
+        self._slow = (self._sub < (SUB_OFF if was else SUB_ON)
+                      and self._alt > (ALT_KEEP if was else ALT_MIN))
+        return was != self._slow
+
     def _phase_env(self) -> np.ndarray:
         return self._window(self._env) + LOW_WEIGHT * self._window(self._low)
 
-    def _measure(self, env: np.ndarray, lag: float) -> float:
+    def _comb(self, env: np.ndarray, lag: float) -> np.ndarray:
+        """For each offset within one period, the envelope there and every period before it."""
         n = env.size
         beats = max(1, int(COMB_S * self.hop_rate / lag))
         offsets = np.arange(int(lag))
         idx = (n - 1 - offsets[:, None] - np.arange(beats)[None, :] * lag).round().astype(int)
         weights = COMB_DECAY ** np.arange(beats)
-        sums = np.where(idx >= 0, env[np.clip(idx, 0, n - 1)], 0.0) @ weights
-        return float(np.argmax(sums)) / lag
+        return np.where(idx >= 0, env[np.clip(idx, 0, n - 1)], 0.0) @ weights
+
+    def _measure(self, env: np.ndarray, lag: float) -> float:
+        return float(np.argmax(self._comb(env, lag))) / lag
 
     def _lose(self) -> None:
         self._weak += 1

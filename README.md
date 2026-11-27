@@ -759,7 +759,10 @@ listens for every hit in five bands, low to air (the kick, each note of a bassli
 on a 21 ms window, each band against its own recent past. Each hit lifts the bars in its band
 and fires the modes' effects if it is a big one. Settings (c), **react to**: hits (the default)
 or beat, the old way, only the big ones. `spektr --react beat`. When it knows the tempo, the beat
-comes first: the hits between the beats show at a third of their strength.
+comes first: the hits between the beats show at a third of their strength. So the tempo has to be
+the one you tap: a slow song with hats on the eighths is not read at double speed (the beat is the
+pulse with nothing under it and every other pulse taller). On 100 tapped pop songs it gets the
+tempo you tap on 78; the rest are mostly double, which still lights every beat.
 
 On synthetic acid with every hit known (`python tools/acid_bench.py`), it hears 90 to 99% of
 the hits; the onset detector before it heard 12 to 36%. A band fires the moment its rise clears

@@ -94,7 +94,7 @@ strength grows, so a kick that starts at 0.5 and peaks at 0.9 still counts as bi
 Numbers. Acid bench (tools/acid_bench.py, 3 tracks) delay 16.7 -> 6.2 ms at 48 kHz, 17.1 -> 4.6 at
 96, 17.9 -> 7.1 at 44.1; F within 0.012 of before either way (48k .832/.902/.799 -> .820/.897/.794),
 kick recall 0.95 -> 1.0 on track 2. Hits a second +0-4% on real songs; beats covered unchanged.
-Head to head, 24 songs, Bars (docs/internal/head-to-head.md): picture latency median 11.5 -> 3 ms,
+Head to head, 24 songs, Bars, against hand taps: picture latency median 11.5 -> 3 ms,
 contrast 4.30 -> 6.39, bass hit 0.81 -> 0.84, bass latency 17.5 -> 10.5. Rave loop 33 -> 17 ms,
 metal 24 -> 19 and hit 0.81 -> 1.0. `PEAK_S` is gone.
 
