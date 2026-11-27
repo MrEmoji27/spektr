@@ -16,10 +16,13 @@ came out at double tempo: an 80 BPM ballad with hats on the eighths read as 160.
 lights every beat, so the score hid it, but with beat first every off-beat hit got through too, and
 the beat stood barely twice as tall as the off-beat. Now a fast reading (140 BPM or more) is halved
 when nothing pulses under it (half its period is the sixteenths of a slow song, not the eighths of
-a fast one), every other pulse stands clearly taller, and the shorter pulses are steady. 100 pop
-songs: right tempo on 78, was 61; read double on 14, was 32; beat F 0.70 -> 0.79. On the 22 songs
-that changed, the beat stands out of the off-beat 3.9x, was 2.0; 1-4% fewer beats show, because
-fewer off-beat hits punch. Notes in `docs/code-notes/spektr_audio/audio/tempo.md`.
+a fast one), every other pulse stands clearly taller, and the shorter pulses are steady. On the 22
+songs that changed, the beat stands out of the off-beat 3.9x, was 2.0; 1-4% fewer beats show,
+because fewer off-beat hits punch. The same idea went into the tempo score itself: a beat has its
+eighths under it, a dotted-eighth pulse has nothing there, so a 90 BPM song is no longer read as
+120 (4:3; it was on 5 songs). 100 pop songs: right tempo on 79, was 61; double on 18, was 32 (the
+4:3 songs went to double, which lights every beat); 4:3 on none, was 5; beat F 0.70 -> 0.81.
+Notes in `docs/code-notes/spektr_audio/audio/tempo.md`.
 
 **The beat lands a frame sooner (2026-11-27).** The hit detector waited for each attack to peak
 and then a hop more to be sure: a kick came out 18 ms late, just past a 60 fps frame, so the

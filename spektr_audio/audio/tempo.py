@@ -8,7 +8,7 @@ import numpy as np
 ENV_S = 8.0
 MIN_S = 2.0
 UPDATE_S = 0.25
-PRIOR_BPM = 140.0
+PRIOR_BPM = 150.0
 PRIOR_OCTAVES = 0.9
 SWITCH_RATIO = 1.15
 # Phase: a long comb (8 s, slow decay) measures it steadily, so the clock can follow it closely.
@@ -23,6 +23,8 @@ LEAD_S = 0.02
 QUIET_LEVEL = 0.25
 QUIET_BEATS = 2.0
 LOW_WEIGHT = 0.0
+SUB_WEIGHT = 0.25       # the score adds this much of the autocorrelation at half the lag: a beat
+                        # has its eighths under it, a dotted-eighth lag (4:3) has nothing there
 # Octave: a beat has a pulse under it. Half a real beat's period is still a pulse (its eighths);
 # half a doubled reading's period is the sixteenths of a slower song, which most songs barely play.
 SUB_FAST_BPM = 140.0    # only a pulse this fast is a halving candidate...
@@ -132,7 +134,8 @@ class BeatTracker:
         lags = np.arange(lo, hi + 1)
         bpm = 60.0 * self.hop_rate / lags
         prior = np.exp(-0.5 * (np.log2(bpm / PRIOR_BPM) / PRIOR_OCTAVES) ** 2)
-        score = (ac[lags] + 0.5 * ac[np.minimum(2 * lags, n - 1)]) * prior
+        score = (ac[lags] + 0.5 * ac[np.minimum(2 * lags, n - 1)]
+                 + SUB_WEIGHT * ac[lags // 2]) * prior
         best = int(np.argmax(score))
         lag = float(lags[best])
         if 0 < best < lags.size - 1:

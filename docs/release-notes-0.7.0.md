@@ -66,7 +66,8 @@ on the beat, and an app that looks like one thing from the first frame to the la
 - **Slow songs keep their speed.** A ballad with hats on every eighth used to be read
   at double tempo, so the off-beats flashed as hard as the beats. Now the beat is the
   pulse with nothing under it and every other pulse taller. On 100 tapped pop songs
-  the tempo is the one you tap on 78, against 61 before.
+  the tempo is the one you tap on 79, against 61 before, and none is read at
+  4:3 (a 90 BPM song as 120), against 5.
 - **Beats arrive on time.** They reach the picture within a few tens of
   milliseconds of the real one.
 - **It is measured, not hoped for.** On 40 labelled songs from the RWC music

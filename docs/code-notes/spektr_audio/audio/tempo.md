@@ -170,5 +170,40 @@ Tried and dropped:
 - **The range up to 240 BPM** for the 227 BPM song (rwc-p050): the prior still picks 114.
 
 Still wrong: 14 pop songs at double (the alternation is too small to pick the beat's half, so they
-stay fast on purpose: double lights every beat), 5 at 4:3 (a 90 BPM song read as 120), 3 at half,
-and the off-beat locks (rwc-p018, p038).
+stay fast on purpose: double lights every beat), 5 at 4:3 (a 90 BPM song read as 120; fixed
+below), 3 at half, and the off-beat locks (rwc-p018, p038).
+
+### The pulse under it, in the score (same day)
+
+Five pop songs read at 4:3: a 90 BPM song as 120. The tracker had picked a lag of three quarters
+of a beat (a dotted-eighth pattern), and the prior liked 120 more than 90. The autocorrelation at
+the real beat was as high or higher (rwc-p081: 0.43 against 0.39); half the real beat is its
+eighths (+0.3), half the 3/4 lag is nothing (-0.2). So the score now adds `SUB_WEIGHT` (0.25) of
+the autocorrelation at half each lag, and `PRIOR_BPM` went 140 -> 150 to hold the fast songs, which
+the new term pulls toward half.
+
+| 100 pop | right level | double | half | 4:3 | beat F (median / mean) | beats lit (mean) |
+|---|---|---|---|---|---|---|
+| octave rule alone | 78 | 14 | 3 | 5 | 0.789 / 0.763 | 0.826 |
+| plus the score term | 79 | 18 | 3 | 0 | 0.809 / 0.779 | 0.844 |
+
+The 4:3 songs go to double, not to the tapped tempo: double lights every beat, 4:3 lights a third.
+rwc-r: F 0.816 -> 0.809, lit 0.875 -> 0.855. The picture on the 12 songs that changed: beats hit
+0.838 -> 0.859 (mean; better on 5, worse on none), the beat over the off-beat 3.60 -> 3.83, bass
+kicks hit 0.724 -> 0.746. Loops identical. Weight 0.5 got more songs to the right level (87) but
+halved the fast ones.
+
+What stays wrong, and why it is left:
+
+- **The off-beat locks** (rwc-p018, p038, p085, p074; tempo right, the clock half a beat off).
+  On these songs the off-beat is louder than the beat in nearly every band; only the lowest band
+  (the kick) points at the beat (p018: 2.05x). But on 38 of 100 songs read right the low band
+  points at the off-beat (bass on the "and"). Blending the kick into the phase choice fixed 2 and
+  broke 8 at its best weight. People tap these beats from the harmony and the words; a loudness
+  tracker does not see them.
+- **Fast songs read at half** (rwc-p041 200, p050 227, r012 200). Doubling a reading when the pulse
+  under it is strong and even was the obvious rule. On both measures (the autocorrelation at half
+  the lag, how much taller the beat is than its half) they sit among the songs read right at
+  100-115. No line separates them.
+- **The halving's own misses**: rwc-p085 halved onto the off-beat (beats lit 0.97 -> 0.30), rwc-p046
+  a real 167 BPM song halved (0.73 -> 0.42). Against about 17 songs the rule put right.

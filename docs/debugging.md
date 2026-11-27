@@ -860,7 +860,10 @@ halved only when nothing pulses under it, every other pulse is at least 1.25x ta
 shorter ones are steady; it takes about 2 s of music to decide. Stays double on purpose when the
 two halves are about as loud: which one is the beat would be a coin toss, and double still lights
 every beat. Shows half of what you tap on a fast song (a 167 BPM song read as 84): every other beat
-is dim. That is the rule misfiring; it happens on 3 of 100 tapped pop songs. The synthetic cases
+is dim. That is the rule misfiring; it happens on 3 of 100 tapped pop songs. A tempo a third
+fast (120 on a 90 BPM song) was a dotted-eighth lag winning; the score now counts the eighths
+under a beat, and no tapped song reads 4:3 any more. The beat half a beat off all song, tempo right:
+the off-beat is louder than the beat on that song (offbeat guitar or keys); known, not fixed. The synthetic cases
 are in `tests/test_tempo.py`: a kick-snare backbeat at 150 and 174 must stay, eighth hats at 76 and
 88 must halve.
 
