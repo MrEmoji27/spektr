@@ -215,12 +215,13 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
         when {
             error != null -> ErrorView(error)
             engine == null || palette == null -> if (introDone) LoadingView() else Unit
+            EngineManager.debugClean -> Unit                 // a clean clip: the picture alone
             else -> Crossfade(targetState = capturing && !CaptureController.gliding, modifier = shifted,
                 animationSpec = tween(if (CaptureController.gliding) 900 else 300), label = "controls") { live ->
                 if (live) CaptureView(engine, palette, onStopCapture) else IdleView(engine, palette, onStartCapture)
             }
         }
-        if (introDone && palette != null) AccessNote(palette)
+        if (introDone && palette != null && !EngineManager.debugClean) AccessNote(palette)
         if (!introDone && error == null) {
             StartScreen(
                 ramp = EngineManager.introRamp,

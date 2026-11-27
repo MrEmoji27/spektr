@@ -64,3 +64,6 @@ own pace.
 
 The application context: the wind-down outlives the activity if the user leaves meanwhile.
 
+
+`--ez clean true` (2026-11-27): the picture alone, no controls, hero or access note
+(`EngineManager.debugClean`), for recording a clip with scrcpy. Used for the Higanbana clip.

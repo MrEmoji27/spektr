@@ -144,6 +144,8 @@ object EngineManager {
 
     /** Debug (`--ef dotpx 1.5`): screen pixels a dot for every GPU scene; 0 lets each steer itself. */
     @Volatile var debugDotPx = 0f
+    /** Debug builds: the picture alone, no controls or hero (`--ez clean true`), for recording a clip. */
+    var debugClean by mutableStateOf(false)
     private var gpuDotsOn = false
     private var listeningOn = true
 

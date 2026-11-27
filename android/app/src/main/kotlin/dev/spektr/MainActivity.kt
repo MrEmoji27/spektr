@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("herolang")?.let { EngineManager.debugHeroLanguage(it) }
         val gpuTest = intent.getBooleanExtra("gputest", false)
         EngineManager.debugDotPx = intent.getFloatExtra("dotpx", 0f)
+        EngineManager.debugClean = intent.getBooleanExtra("clean", false)
         lifecycleScope.launch {
             while (EngineManager.engine == null) kotlinx.coroutines.delay(100)
             mode?.let { EngineManager.selectMode(it) }
