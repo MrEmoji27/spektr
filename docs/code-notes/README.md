@@ -103,6 +103,7 @@ where the note sat when it was moved.
 | [`spektr_audio/audio/hits.py`](spektr_audio/audio/hits.md) | new |
 | [`spektr_audio/react.py`](spektr_audio/react.md) | new |
 | [`spektr_audio/termcaps.py`](spektr_audio/termcaps.md) | new |
+| [`spektr_audio/termenv.py`](spektr_audio/termenv.md) | new |
 | [`spektr_audio/render/sixel.py`](spektr_audio/render/sixel.md) | new |
 | [`tools/acid_bench.py`](tools/acid_bench.md) | new |
 | [`spektr_audio/doctor.py`](spektr_audio/doctor.md) | new |

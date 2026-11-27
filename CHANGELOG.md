@@ -11,6 +11,37 @@ port version that is.
 
 ## spektr 0.7.0
 
+**spektr knows where it runs (2026-11-27).** Four bits of code each guessed the terminal on their
+own: the doctor, the glow, the double-size lyric rows, the sixel tricks. Now one module does it
+(`termenv.py`): the terminal (Windows Terminal, Windows Terminal as the default terminal, the old
+console, VS Code, WezTerm, kitty, Ghostty, mintty, Konsole and more), the shell, tmux or screen,
+and ssh. It reads the variables terminals set, then the processes spektr was started from. The
+shell used to be read off `PSModulePath`, which every child of PowerShell inherits, so cmd opened
+from PowerShell was called PowerShell. Under tmux the terminal was called "tmux". Over ssh the
+glow tried to edit a settings file on the wrong machine. All fixed. The doctor now writes its fixes
+in your shell's own syntax (`$env:X='1'`, `set X=1`, `export X=1`, `set -x X 1`), and says when you
+are on ssh. And spektr refuses to start, with a sentence saying why, when it has no console to
+draw in or read keys from (output piped away, or an old mintty without a pseudo console), instead
+of an app nobody can see or quit.
+
+**The rainbow keeps the light (2026-11-27).** A mode says how bright a cell is with its colour
+index. The rainbow put the hue on that index, so the brightness was gone: the stars shone as bright
+as the moon, a fading trail changed colour instead of going dark. And it rebuilt the palette and
+repainted the whole screen every frame. Now the rainbow paints through a table of 16 hues, each in
+15 steps from dark to pale, the way every other theme's ramp runs: a cell keeps its brightness and
+takes its column's hue, the hues sliding sideways in time. The fields (Plasma, Chladni, Dither,
+the hearts) and the wild rides keep the old flowing loop, which is their look, but in whole steps.
+No more full repaints: with text, 117-136 KB a frame went to 20-42 KB, the main thread from 41% to
+25%, measured live at 190 x 50 and 144 frames a second. Android keeps the old rainbow for now.
+
+**Audio comes back by itself (2026-11-27).** If the device under spektr died (a USB DAC reset,
+Bluetooth headphones switched off, the laptop asleep) and came back with the same name, spektr sat
+on the dead stream for good, saying "nothing playing". A loopback pushes sound even in silence
+(47,600 samples a second, measured), so a stream that pushes nothing for 2 s is dead: spektr says
+so and opens the device again. With no device to open at all it looks again every 2 s, instead of
+giving up once. Also fixed: the "manual pick" status printed `{self._skip + 1}` instead of the
+number.
+
 **Scenes no longer forget themselves on their first frame (2026-11-26).** A mode's scratch
 (`ctx.scratch`) drops what was built for another size when it builds something new. Its test for
 "another size" also caught the modes' own named state, so the first new scratch key (the hit lights'

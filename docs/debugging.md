@@ -38,6 +38,7 @@ Start here if you do not want to read the whole thing.
 | A screen full of `?`, boxes, or random letters and digits | the terminal is not speaking UTF-8, or the font has no characters for the blocks | [Output encoding](#output-encoding), [Code page](#code-page), [Font](#font) |
 | Raw text like `[38;2;255;0;0m` everywhere | the terminal ignores colour codes | [Escape codes](#escape-codes) |
 | The picture works but colours are wrong, banded, or grey | the terminal has no 24-bit colour | [Colour](#colour) |
+| The rainbow theme looks different in Plasma than in Bars | on purpose: the flowing modes run the loop through the picture, the rest keep their light | [Colour](#colour) |
 | Everything is slow, flickers, or tears | the old Windows console window | [Terminal](#terminal) |
 | The modes marked `(o)` show boxes, the rest are fine | the font has no octant characters | [Font](#font) |
 | The picture is squashed or modes say they have no room | the window is too small | [Size](#size) |
@@ -84,6 +85,21 @@ Windows Terminal. It is fixed. `spektr --doctor` prints a **console host** line.
 `PseudoConsoleWindow` means a modern terminal. `ConsoleWindowClass` means the
 old window. If the line says the first and the warning still shows, open an
 issue and paste the line.
+
+**How spektr tells which terminal it is in.** One place, `termenv.py`. First the variables
+terminals set for the programs in them (`WT_SESSION`, `TERM_PROGRAM`, `KITTY_WINDOW_ID`,
+`KONSOLE_VERSION`, `VTE_VERSION`, `TERM`...). When those say nothing, the programs spektr was
+started from: `WindowsTerminal.exe`, `Code.exe`, `wezterm-gui.exe`, `mintty.exe` above a shell.
+On Windows, a pseudo console opened from the desktop is Windows Terminal as the default terminal
+(only Windows Terminal takes that hand-off); a pseudo console under a program spektr does not know
+is "a terminal on a pseudo console". The **shell** line comes from the nearest shell above spektr
+(`pwsh`, `powershell`, `cmd`, `bash`, `zsh`, `fish`, `nu`), so the fixes the doctor prints are in
+that shell's syntax. If the doctor names the wrong terminal, paste its **terminal**, **shell** and
+**console host** lines into an issue.
+
+**Over ssh?** The doctor says **remote: over ssh**. spektr hears the audio of the machine it
+runs on, not the one you sit at, and the glow switch is off there (the terminal's settings file
+is on your machine). Run spektr where the music plays.
 
 **Modes change or the picture jumps for no reason, over SSH or on a slow start?** spektr asks
 the terminal two questions before it starts and stops listening after 0.25 s. An answer that
@@ -197,6 +213,13 @@ colour band from blue to red; if it has stripes or steps, this is it.
 Ghostty or kitty on macOS. Elsewhere, any terminal made in the last ten years
 has it. If yours does and spektr still guesses wrong, set `COLORTERM=truecolor`.
 
+**The rainbow.** It is the one theme that moves. In most modes it keeps each cell's light (a dim
+star dim, the moon bright) and gives it its column's colour, the colours sliding sideways: 16 hues
+of 15 steps each. In the flowing modes (Plasma, Kaleidoscope, Maelstrom, Chladni, Dither, the
+hearts, the wild rides) it runs the whole loop through the picture instead, as it always did. Both
+move in whole steps, so the screen repaints only what changed. Up to 0.7.0 it repainted the whole
+screen every frame; if the rainbow was slow in text before, that is why.
+
 ## Locale
 
 **What it is.** On Linux and macOS, the locale tells programs which character
@@ -217,11 +240,17 @@ right answer. This is a visualiser.
 
 **What it is.** spektr must draw into a real terminal, not a file or a pipe.
 
-**What you see.** spektr refuses to start, or `--doctor` says "no".
+**What you see.** spektr refuses to start with "its output is piped or redirected" or "its
+input is piped or redirected", or `--doctor` says "no".
 
 **Fix.** Do not redirect spektr's output (`spektr > file.txt` and `spektr | ...`
 do not work). Run it directly. Some IDE "run" panels are not real terminals
 either; use their terminal tab instead.
+
+**"mintty (Git Bash) gives Windows programs pipes"?** An old Git Bash window hands Windows programs
+pipes, not a console, so no key would reach spektr. Run `winpty spektr-audio`, update Git for
+Windows (its mintty has a pseudo console now), or use Windows Terminal. On Windows `isatty` also
+says yes for `NUL`, so spektr asks the console itself.
 
 ## Listens to
 
@@ -250,6 +279,13 @@ tells you which ones actually carry sound, and how loud. Then:
   over the room's hum, which it learns (it falls at once, climbs over about
   10 s). A loud fan raises that floor. There is no tempo on the microphone, so
   the modes that play the beat run on their own clock.
+
+**It said "lost ... opening it again"?** The device stopped sending sound. Even with nothing
+playing a loopback sends silence, about 48,000 samples a second, so 2 s of nothing means the
+device went away: a USB DAC reset, Bluetooth headphones off, the laptop slept. spektr opens it
+again by itself. "no audio source, looking again" means there was nothing to open; it looks again
+every 2 s and picks the device up when it comes back. If it keeps saying "lost", the driver is
+resetting the device: check its power saving and the USB cable.
 
 **Is it hearing everything?** Measured live on 2026-11-25, sixel and glow on,
 190x50: sound arrived in blocks every 10 ms, Windows dropped none, the analyser

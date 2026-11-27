@@ -437,6 +437,12 @@ spektr runs the quick half of that check before it starts and warns you
 first. Turn it off in settings (**check on start**) or skip it once with
 `--no-check`.
 
+**It knows where it runs.** Which terminal (Windows Terminal, the old console, VS Code, WezTerm,
+kitty, Ghostty, mintty, Konsole and more), which shell, tmux or screen, and ssh. The doctor's
+fixes come in your shell's own words: `$env:X='1'` in PowerShell, `set X=1` in cmd, `export X=1`
+in bash. With no console to draw in (output piped away), spektr says so and stops, instead of
+starting where nobody can see it or quit it.
+
 **Crash reports.** If spektr crashes, it writes a plain text report saying why, tells you where,
 and the next start reminds you. `spektr --crash-report` prints the newest, to send with the bug.
 Nothing is sent anywhere on its own.
@@ -521,6 +527,14 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Audio came back only on a restart** after the device dropped out (a USB DAC reset,
+  Bluetooth headphones off, the laptop asleep). spektr now sees the stream die and opens it
+  again, and with nothing to open it keeps looking every 2 seconds.
+- **The rainbow theme forgot each mode's light.** Stars shone as bright as the moon, trails
+  changed colour instead of fading. Now it keeps the light and colours each column, the colours
+  sliding sideways; the flowing modes (Plasma, Chladni, Dither, the wild rides) keep the old
+  loop through the picture. It also stopped repainting the whole screen every frame: in text,
+  a quarter of the bytes and a third less work.
 - **Your settings survive updates.** spektr only ever writes the settings you change, onto
   the file as it is, and leaves the rest alone; if you change nothing, the file is not
   touched. A settings file with a typo used to be replaced with the defaults when you quit;

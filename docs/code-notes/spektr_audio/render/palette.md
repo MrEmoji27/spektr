@@ -566,3 +566,31 @@ picked by an OKLab distance; the user saw crimson ~ ruby, and with true black on
 the dark end) more pairs met. Each was then set beside its nearest theme as a swatch, plain and
 blackened, and six cut: crimson ~ ruby, azure ~ ice, cobalt ~ sapphire, gold ~ citrine, orchid ~
 magenta, teal ~ deep-sea. Judge colours by eye under true black, not by a number.
+
+## The rainbow's paint table (2026-11-27)
+
+The rainbow's 64-entry ramp was a loop of hues; the widget added a column shift and rebuilt the
+palette at a fractional phase every frame, then `forget()` the screen (the same indices meant new
+colours). Two faults: a mode's index is its brightness, and the loop threw it away; and the whole
+screen was written every frame (117-136 KB a frame in text at 190 x 50, measured live).
+
+Now `Palette(theme, table=True)` for an animated theme builds `_rainbow_table`: RAINBOW_HUES (16)
+hues taken round the theme's anchors, each in RAINBOW_LEVELS (15) steps, hue-major (entry `hue *
+15 + level`). Levels run as every theme's ramp does: 10% of the hue over the background up to the
+full hue at 45%, then up to 45% white. `rainbow_index(cidx, hue)` maps a mode's 0..63 index to its
+level, in the hue at `hue` (0..1); `rainbow_hues(w, phase)` gives each column its place on the
+loop, moving `phase` loops. 240 entries plus the background is 241 sixel registers, under the C
+writer's 257 (`_sixel.c` REGS).
+
+Because the table is longer than RAMP_STEPS, `make_strips` (render.py), `direct._pack` and
+`DirectScreen._escape`, and `pair_style` take the pair base from the palette's length, not the
+constant. For every other theme that length is 64 and nothing changes.
+
+Which modes get which (widget `_rainbow_style`): the families "fields" and "wild" keep the loop on
+their index ("loop"), in whole ramp steps; the rest get the table ("light"). The palette the
+picture is painted with is `_paint_palette()`; when it changes object (a mode switch between the
+two styles) the screen is drawn again. The UI (hero, splash) keeps the plain palette.
+
+Android still runs the old loop on every mode (`spektr_android._rainbow`): Kotlin takes a 64-colour
+ramp from `colours()`.
+

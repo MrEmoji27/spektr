@@ -382,8 +382,10 @@ you want to try the settings its maker runs every day. Eighty themes are built i
 `tangerine`, `indigo`, the light ones `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`, plus `auto`, which builds a ramp from whatever Textual theme your
 terminal is wearing.
 
-`rainbow` is animated. Its colours drift across the bands instead of sitting still, and the
-loop closes on itself so there is no seam to jump at.
+`rainbow` is animated. Its colours drift sideways in time, and the loop closes on itself so
+there is no seam to jump at. It keeps each mode's light: a dim star stays dim and the moon stays
+bright, each in its column's colour. The flowing modes (Plasma, Chladni, Dither, the hearts, the
+wild rides) instead run the whole loop through the picture.
 
 Two details matter more than they sound. Gradients are blended in linear light instead of
 straight sRGB, so the middle of a ramp does not go muddy. And the background is painted
@@ -549,6 +551,10 @@ change is slower and more deliberate.
 
 Run `spektr --doctor`. It names what is wrong on your machine and how to fix it, and every problem links to its section of **[docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md)**, which also has a table from what you see to what it is.
 
+It knows where it runs: which terminal (Windows Terminal, the old console, VS Code, WezTerm, kitty,
+Ghostty, mintty and more), which shell, tmux or screen, and ssh. Its fixes come in your shell's own
+words: `$env:X='1'` in PowerShell, `set X=1` in cmd, `export X=1` in bash.
+
 ## Command line
 
 ```
@@ -611,7 +617,9 @@ which is what the Stereo, VU, Needle and Gonio modes read.
 | **macOS** | Needs a loopback device such as BlackHole or Soundflower. Untested on real hardware. Setup in [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md). |
 
 It taps whatever your system calls the default output. Switch the output in Windows (headphones
-to speakers) and spektr follows it within a second. It will never pick your microphone on its own.
+to speakers) and spektr follows it within a second. If the device drops out (a USB DAC resets,
+Bluetooth headphones switch off, the laptop sleeps), spektr opens it again by itself once it is
+back. It will never pick your microphone on its own.
 If the picture is flat, run `spektr --diagnose`: it opens every candidate in turn and prints what
 it measured, which usually settles it.
 

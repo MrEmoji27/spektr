@@ -537,3 +537,23 @@ and the old loop returns. `device_names(kind)` feeds the settings page.
 Measured live the same day (a probe that hooks the ring, the analyser and the tick): blocks every 10.2 ms
 (p99 12.9, max 14.3), no soundcard discontinuity, no skipped hops, 4 ms from landing to the frame
 that covers it, the drawn frame 6.4 ms old, with sixel and glow on Chladni and in text on Bars.
+
+## A dead device is opened again (2026-11-27)
+
+Through 0.7.0 a stream that died under spektr (`AUDCLNT_E_DEVICE_INVALIDATED` in the pump, a USB
+DAC reset, Bluetooth off, sleep) left `_settle` looping on it, saying "nothing playing", until the
+default output's *name* changed. The same device back under the same name: stuck for good. And
+`_run_inner` gave up after one failed pass over the candidates.
+
+A loopback pushes even in silence (soundcard hands back zeros: 47,600 samples a second measured on
+the Chu2 DSP with nothing playing), so no pushes for `STALL_S` (2 s) means dead, as does a pump with
+`error` set, a dead pump thread, or a PortAudio stream with `active` False (`_stream_dead`).
+`_settle` then returns "retry"; so does `_run_inner` when nothing opened. `_run` loops on that:
+waits `RETRY_S` (2 s, `_wait_retry`, stops early on `stop`), drops the cached candidates (the
+device list is read afresh) and tries again. A loop, not recursion: a device gone for an hour is
+1,800 tries.
+
+Tests: `tests/test_capture_recovery.py` (dead, stalled, none then plugged, stop ends the retries).
+The old `check_takes_the_default_output_and_stays` fake stream pushed nothing; it pushes silence now,
+as a real one does.
+
