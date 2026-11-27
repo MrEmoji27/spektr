@@ -353,3 +353,23 @@ never past the screen's top and bottom (`_ts_reach`). Joining takes 1.2 s; under
 Tests: `tests/test_twin_storms_loop.py` (joins, never at a slow tempo, holds between, breaks off
 slowly, silence lets go, nothing jumps more than 0.2 a frame, the tablet's bytes on the loop).
 
+
+## Sized beats, not a metronome (2026-11-28)
+
+The user: some wild modes "just bouncing", the reaction tied to the high BPM. Probe
+(`wild_probe.py`, internal): five wild modes on three pop songs and Void/Acid. Each beat's motion
+did not follow the kick heard at it (correlation about 0.05); quiet beats moved as much as loud;
+the slam kept the picture zoomed 240 ms of a 385 ms beat. Without the slam Twin Storms had no beat
+contrast (1.00 to 1.06) and the same churn on every song: its spin was the BPM, its fling every beat.
+
+- `wild_beat` (`_shared.py`) sizes each beat: the kick (hits' low band, its light at the fire
+  0.35 + 0.65 x size) times the section (conductor intensity, 0.4 + 0.6 x). It takes a kick up to
+  0.15 of a beat early, waits up to 70 ms for a late one, and lands a kickless beat at 0.3.
+  Beat sizes on the five songs: 0.33 to 0.9 (were 0.8 or 1.0).
+- Slam envelope: 0.12 of a beat, at most 45 ms (was 0.22, 70 ms). Whole-picture zoom 68% of
+  frames to 39% on Void.
+- **Twin Storms**: throw 1.6 x size, flash and trades by size, the big trade (36) only on the
+  strongest beats. Rest spin 0.7 x (0.5 + 0.7 x intensity), not the tempo.
+- **Arc Storm**: the beat strikes the low arcs at its size (was 0.9 always). Arcs nobody struck
+  reshape every half bar, a bar when calm (were 8ths and quarters); with no tempo, as before.
+Clips: build/wild-2026-11-28/ (before top, after bottom, Void 100-130 s, drop at 23.9 s).

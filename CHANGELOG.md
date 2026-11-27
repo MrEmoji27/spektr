@@ -11,6 +11,24 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The wild modes follow the kick, not a metronome (2026-11-28).** The user: some wild modes "just
+bouncing", tied to the high BPM. Measured on five songs: each beat moved the picture the same
+amount whether the kick was hard, soft or missing, quiet beats as much as loud, and the slam held
+the whole picture zoomed for about 240 ms of a 385 ms beat. Without the slam Twin Storms showed no
+beat at all, and its spin was set by the BPM, so a fast song was one fast blur. Now each beat waits
+up to 70 ms for the kick (or takes one up to 0.15 of a beat early) and lands at the kick's size
+times the song's section; a beat with no kick lands small. The slam lasts 45 ms at most (was 70).
+Twin Storms throws, flashes and trades by that size and spins by the section, not the tempo. Arc
+Storm strikes its low arcs by that size, and arcs nobody struck hold their shape for half a bar
+(a bar when calm), not an eighth. Whole-picture zoom time down by about 45% (Void: 68% of frames
+to 39%). With react "beat" (no hit reading) every beat lands full, as before.
+
+**Crosscurrent on the tablet at 3x detail (2026-11-28).** User: coarse. Its shader worked out one
+dot per tablet braille dot and drew each as a big disc. The bridge now builds it on 3x the dots
+(GPU_FINE, as the new scenes); lines stay a dot wide, so a third as thick, and the lengths it keeps
+in dots (the hole, the strobe's dashes, the inner spokes) grow with it, so the tunnel keeps its
+shape. Discs a third the size.
+
 **Accelerando runs at the song's tempo, smoothly (2026-11-27).** It moved time a step on every
 beat, eased in 70 ms: the sun, moon and stars jumped and the user found it not smooth. Now the same
 step a beat is spread evenly over the beat, so the sky turns at a speed set by the BPM, a fast song

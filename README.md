@@ -138,8 +138,10 @@ downbeat, hardest on a drop, spent inside a third of a beat so the next lands cl
 sub-family slams its own way. Storms are struck: a punch and a jolt to the side. Rides surge: a
 bigger punch forward. Games snap: no zoom, the board stays readable; the blocks flare and bump a
 row. Crosscurrent is the flagship and hits hardest: every beat also throws its tunnel forward,
-kicks its spin and runs a sweep round its spokes. The beat comes from the beat clock. It is motion
-and a few steps of colour, never a whole-screen flash.
+kicks its spin and runs a sweep round its spokes. The beat comes from the beat clock; how hard it
+lands comes from the kick heard on it and the part of the song, so a hard kick in a peak slams
+and a beat with no kick barely moves. It is motion and a few steps of colour, never a
+whole-screen flash.
 
 Press `v` for a picker that previews each mode live as you arrow through it, and `/` to
 filter; it lists them family by family. The table below is in the order `n` and `p` cycle them,

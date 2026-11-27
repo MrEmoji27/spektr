@@ -255,8 +255,15 @@ SLAM_STYLES = {
 }
 SLAM_MODES = {"Crosscurrent": {"zoom": 0.14, "lift": 0.45, "shake": 0.006, "bump": 0}}
 SLAM_DROP = {"zoom": 0.16, "lift": 0.45}     # added on a drop
-SLAM_DECAY = 0.22          # of a beat; at most 70 ms
+SLAM_DECAY = 0.12          # of a beat; at most 45 ms (was 0.22 / 70 ms: zoomed 240 ms of a 385 ms beat)
+SLAM_DECAY_MAX_S = 0.045
 SLAM_DROP_S = 0.6
+#: A beat's size comes from the kick heard at it (the hits' low band) and the song's section (the
+#: conductor's intensity). The kick may land up to SLAM_EARLY of a beat before the clock's beat or
+#: SLAM_WAIT_S after it; a beat with no kick lands small (SLAM_BARE), at the end of the wait.
+SLAM_EARLY = 0.15
+SLAM_WAIT_S = 0.07
+SLAM_BARE = 0.3
 
 
 def _zoom_map(n: int, s: float, shift: float = 0.0) -> np.ndarray:
@@ -267,9 +274,14 @@ def _zoom_map(n: int, s: float, shift: float = 0.0) -> np.ndarray:
 
 
 def wild_beat(ctx) -> tuple[float, float, float, float]:
-    """The wild family's beat this frame: (the hit, 0 or 0.8-1; its envelope; the drop's; the
-    beat in seconds). Worked out once a frame in the mode's own state, so a mode may ask (as
+    """The wild family's beat this frame: (the hit, 0 or its size 0.1-1; its envelope; the drop's;
+    the beat in seconds). Worked out once a frame in the mode's own state, so a mode may ask (as
     Crosscurrent does, to throw itself forward) and the slam laid over it after asks the same.
+
+    Every beat lands, but not every beat the same: its size is the kick heard at it times the
+    song's section (a break small, a peak full). Every beat at one size read as the picture
+    bouncing to a metronome (user, 2026-11-28; probe: each beat's motion did not follow the kick).
+    Without a hit reading (react "beat"), every beat lands full, as before.
 
     The beat clock decides: on 115 hand-tapped songs its beats were 0.84 recall, 0.69 precision
     within 50 ms (0.84 / 0.83 on the 36 at 125-170 BPM); a lock chasing the kick hits was far worse
@@ -278,19 +290,51 @@ def wild_beat(ctx) -> tuple[float, float, float, float]:
     doubling on strong half-beat drums was tried and could not tell those songs from ordinary
     100-125 BPM songs with busy eighths. With no tempo, the onsets."""
     st = ctx.scratch("_slam", lambda: {"phase": None, "env": 0.0, "drop": 0.0, "drops": ctx.drops,
-                                       "frame": None, "hit": 0.0, "beat_s": 0.4})
+                                       "frame": None, "hit": 0.0, "beat_s": 0.4, "n": 0, "took": -1,
+                                       "wait": None, "low_seq": None})
     if st["frame"] == ctx.frame:
         return st["hit"], st["env"], st["drop"], st["beat_s"]
     st["frame"] = ctx.frame
     dt = max(ctx.dt, 0.0)
     beat_s = 60.0 / ctx.tempo_bpm if ctx.tempo_bpm > 0.0 else 0.4
     hit = 0.0
+    # The kick this frame: the hits' low band fired (its light at the fire is 0.35 + 0.65 x size).
+    kick = None
+    hits = ctx.hits
+    if hits is not None:
+        seq = int(np.asarray(hits.band_seq)[0])
+        if st["low_seq"] is not None and seq != st["low_seq"]:
+            kick = min(1.0, max(0.0, (float(np.asarray(hits.env)[0]) - 0.35) / 0.65))
+        st["low_seq"] = seq
     if not ctx.silent:
+        from .conductor import conduct
+
+        sect = 0.4 + 0.6 * float(conduct(ctx, st).intensity)
         if ctx.tempo_bpm > 0.0:
             phase = float(ctx.beat_phase)
             prev = st["phase"]
-            if prev is not None and phase < prev - 0.5:
-                hit = 1.0 if (ctx.bar_confidence >= 0.5 and ctx.beat_in_bar == 0) else 0.8
+            wrapped = prev is not None and phase < prev - 0.5
+            if wrapped:
+                st["n"] += 1
+            down = ctx.bar_confidence >= 0.5 and ctx.beat_in_bar == 0
+            size = sect * (1.0 if down else 0.85)
+            if kick is not None and st["took"] < st["n"] + 1 and phase >= 1.0 - SLAM_EARLY:
+                # The kick just ahead of the clock's beat: land now, the beat is spent.
+                hit, st["took"] = size * (0.45 + 0.55 * kick), st["n"] + 1
+            elif wrapped and st["took"] < st["n"]:
+                if hits is None:
+                    hit, st["took"] = (1.0 if down else 0.8), st["n"]
+                elif kick is not None:
+                    hit, st["took"] = size * (0.45 + 0.55 * kick), st["n"]
+                else:
+                    st["wait"] = (ctx.t + SLAM_WAIT_S, size)
+            elif st["wait"] is not None and st["took"] < st["n"]:
+                if kick is not None:
+                    hit, st["took"] = st["wait"][1] * (0.45 + 0.55 * kick), st["n"]
+                elif ctx.t >= st["wait"][0]:
+                    hit, st["took"] = st["wait"][1] * SLAM_BARE, st["n"]
+            if st["took"] >= st["n"]:
+                st["wait"] = None
             st["phase"] = phase
         elif ctx.onsets:
             hit = min(1.0, max(0.5, float(ctx.onset_strength)))
@@ -298,7 +342,8 @@ def wild_beat(ctx) -> tuple[float, float, float, float]:
         if ctx.drops != st["drops"]:
             st["drop"] = 1.0
     st["drops"] = ctx.drops
-    st["env"] = max(st["env"] * float(np.exp(-dt / min(0.07, SLAM_DECAY * beat_s))), hit)
+    tau = min(SLAM_DECAY_MAX_S, SLAM_DECAY * beat_s)
+    st["env"] = max(st["env"] * float(np.exp(-dt / tau)), hit)
     st["drop"] *= float(np.exp(-dt / (SLAM_DROP_S / 3.0)))
     if hit:
         st["side"] = -st.get("side", 1.0)

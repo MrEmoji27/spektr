@@ -19,6 +19,7 @@ def shader(P):
     depthCut, corner, cornerI, spin = P[6], P[7], P[8], P[9]
     shiftO, shiftI, kick, _lo = P[11], P[12], P[13], P[16]
     flash, bands = P[24:40], P[40:56]
+    fine = max(1.0, P[20])
     n = max(1, int(P[19]))
     r, c = np.mgrid[0:int(dr), 0:int(dc)].astype(np.float64)
     cy, cx = dr * 0.5, dc * 0.5
@@ -59,12 +60,13 @@ def shader(P):
             ty = np.where(uy > 1e-5, (dr - 1 - cy) / uy, np.where(uy < -1e-5, cy / -uy, 1e9))
         end = np.minimum(tx, ty) * np.sqrt(ux * ux + uy * uy)
         lead = dots - dots * hole / np.maximum(dist, 1e-3)
-        dash = np.mod(dots / 14 + P[15], 1)
-        piece = np.minimum(0.64 * 14, end - (dots - dash * 14))
-        keep = (lead < 14) | ((dash < 0.64) & (piece >= 6))
+        dl = 14 * fine
+        dash = np.mod(dots / dl + P[15], 1)
+        piece = np.minimum(0.64 * dl, end - (dots - dash * dl))
+        keep = (lead < dl) | ((dash < 0.64) & (piece >= 6 * fine))
         outer = outer & np.where(pulse > 0.2, keep, True)
     step = 2 * math.pi / 16
-    reach = np.where(k % 4 == 0, 2.5 / (4 * step), np.where(k % 2 == 0, 2.5 / (2 * step), 2.5 / step))
+    reach = fine * np.where(k % 4 == 0, 2.5 / (4 * step), np.where(k % 2 == 0, 2.5 / (2 * step), 2.5 / step))
     inner = (dist <= hole) & (dist * toSpoke <= 0.5) & (dots >= reach)
     fo = depth055 + shiftO
     co = np.floor(fo + 0.5)
@@ -135,3 +137,26 @@ def test_too_small_ships_nothing():
     kw = next(frames(1))
     kw.update(w=3, h=1)
     assert scenes.crosscurrent_gpu(Ctx(state={}, **kw)) is None
+
+
+def test_fine_keeps_the_shape_with_thinner_lines():
+    """GPU_FINE 3 (the tablet): the same tunnel, its lines a third as thick. Pooled back to the
+    screen's dots it covers the plain picture's lit dots, and lights fewer dots for its size."""
+    state1, state3 = {}, {}
+    cover = []
+    for k, kw in enumerate(frames(120)):
+        P1 = scenes.crosscurrent_gpu(Ctx(state=state1, **kw))
+        kw3 = dict(kw, w=W * 3, h=H * 3)
+        P3 = scenes.crosscurrent_gpu(Ctx(state=state3, **kw3), 3)
+        if k % 30:
+            continue
+        assert P3[20] == 3.0 and P1[20] == 1.0
+        a = shader(P1.astype(np.float64))
+        b = shader(P3.astype(np.float64))
+        pooled = b.reshape(a.shape[0], 3, a.shape[1], 3).any(axis=(1, 3))
+        near = a.copy()                       # the plain picture, a dot wider each way
+        near[1:] |= a[:-1]; near[:-1] |= a[1:]; near[:, 1:] |= a[:, :-1]; near[:, :-1] |= a[:, 1:]
+        cover.append(((a & pooled).sum() / max(1, a.sum()), (pooled & near).sum() / max(1, pooled.sum())))
+        assert b.mean() < 0.6 * a.mean(), "lines are thinner"
+    assert min(c for c, _ in cover) >= 0.6, cover
+    assert min(i for _, i in cover) >= 0.9, cover

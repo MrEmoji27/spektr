@@ -249,3 +249,9 @@ fine as the screen. Shaders are checked with glslang before they go to the devic
 `w` and `h` times the factor; the shaders read the design size from the floats, so nothing else
 changes. On the tablet's own 226 x 136 dots a dot was 11 px and the user found the scenes coarse;
 at 3x (678 x 408) they are drawn about as fine as the terminal draws them at sixel 2x.
+
+Crosscurrent (2026-11-28), the one dot mode, takes it too (3). `crosscurrent_gpu(ctx, fine)` puts
+the factor in head slot 20; `XC_FS` scales the lengths it keeps in dots (dash 14, piece 6, inner
+spoke start) by it, and the dots draw (`picture`, `isDots`) divides `uCellPx` by it, so the braille
+cells and their discs are that much smaller. Lines stay a dot wide: a third as thick.
+`tests/test_crosscurrent_gpu.py::test_fine_keeps_the_shape_with_thinner_lines`.

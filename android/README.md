@@ -222,7 +222,8 @@ Python runs only its music (`crosscurrent_gpu`, 56 numbers a frame, 1 to 2 ms) a
 GridRenderer's `XC_FS` asks every dot itself whether it is on a spoke or in a ring,
 into a texture one texel a dot; `DOTS_FS` draws that as braille cells, glow and
 all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
-120.
+120. It is worked out on 3 times the tablet's dots each way (lines a third as thick, discs a
+third the size): on the tablet's own dots it looked coarse.
 
 **42 modes are drawn by the GPU.** The same split for the thirteen lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Night Train, Accelerando, Spider Lily, Higanbana, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent. Python
 advances the music exactly as for the terminal and hands over its numbers; a shader works out

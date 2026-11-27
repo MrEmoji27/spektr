@@ -310,8 +310,11 @@ class GridRenderer(
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, dotTex[0])
             GLES30.glUniform1i(loc(prog, "uDots"), 0)
+            // A dot mode built finer than the cells (head slot 20, the bridge's GPU_FINE): as many
+            // braille cells each way inside one of the screen's, the discs as much smaller.
+            val fine = max(1f, v[20])
             GLES30.glUniform2f(loc(prog, "uGrid"), v[0] / 2f, v[1] / 4f)
-            GLES30.glUniform2f(loc(prog, "uCellPx"), i.cellW * scaleX, i.cellH * scaleY)
+            GLES30.glUniform2f(loc(prog, "uCellPx"), i.cellW * scaleX / fine, i.cellH * scaleY / fine)
             GLES30.glUniform2f(loc(prog, "uRamp"), v[17], v[18])
         } else if (field) {
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -3174,6 +3177,7 @@ void main() {
     float dc = uP[0], dr = uP[1], s = uP[2], maxR = uP[3], hole = uP[4], cut = uP[5];
     float depthCut = uP[6], corner = uP[7], cornerI = uP[8], spin = uP[9];
     float shiftO = uP[11], shiftI = uP[12], kick = uP[13], lo = uP[16];
+    float fine = max(1.0, uP[20]);
     float c = floor(gl_FragCoord.x), r = floor(gl_FragCoord.y);
     float cy = dr * 0.5, cx = dc * 0.5;
     float xx = c - cx, yy = r - cy;
@@ -3207,13 +3211,14 @@ void main() {
     bool outer = dist > hole && dist * toSpoke <= 0.55 + 0.45 * near;
     if (outer && uP[14] > 0.5 && pulse > 0.2) {
         float lead = dots - dots * hole / max(dist, 1e-3);
-        float dash = fract(dots / 14.0 + uP[15]);
-        float piece = min(0.64 * 14.0, spokeEnd(k, s, cx, cy, dc, dr) - (dots - dash * 14.0));
-        outer = lead < 14.0 || (dash < 0.64 && piece >= 6.0);
+        float dl = 14.0 * fine;
+        float dash = fract(dots / dl + uP[15]);
+        float piece = min(0.64 * dl, spokeEnd(k, s, cx, cy, dc, dr) - (dots - dash * dl));
+        outer = lead < dl || (dash < 0.64 && piece >= 6.0 * fine);
     }
     // The inner spokes, thinning into the hole.
     float step = TAU / 16.0;
-    float reach = (k % 4 == 0) ? 2.5 / (4.0 * step) : ((k % 2 == 0) ? 2.5 / (2.0 * step) : 2.5 / step);
+    float reach = fine * ((k % 4 == 0) ? 2.5 / (4.0 * step) : ((k % 2 == 0) ? 2.5 / (2.0 * step) : 2.5 / step));
     bool inner = dist <= hole && dist * toSpoke <= 0.5 && dots >= reach;
     float edge = dots * hole / max(dist, 1e-3);
     float fadeIn = pow(clamp((dots - reach) / max(edge - reach, 1e-3), 0.0, 1.0), 1.5);

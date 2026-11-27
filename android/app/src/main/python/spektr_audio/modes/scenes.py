@@ -1003,13 +1003,18 @@ XC_GPU_HEAD = 24
 XC_GPU_FLOATS = XC_GPU_HEAD + 16 + 16
 
 
-def crosscurrent_gpu(ctx: Ctx) -> np.ndarray | None:
+def crosscurrent_gpu(ctx: Ctx, fine: int = 1) -> np.ndarray | None:
     """Crosscurrent for a GPU: the music advanced exactly as for the dot picture, plus the corridor's
     constants, as ``XC_GPU_FLOATS`` float32. A shader then decides every dot itself.
 
     On the Android tablet the dot picture cost 6 to 11 ms of Python a frame, nearly all of it
     gathering index lists of dots; asked per dot on a GPU, the same tests are free. ``None`` when the
-    grid is too small to draw."""
+    grid is too small to draw.
+
+    ``fine``: the grid is this many times the screen's dots each way (the bridge's GPU_FINE). Lines
+    stay a dot wide, so they come out that many times thinner; the lengths the picture keeps in dots
+    (the hole's least size, the strobe's dashes, the inner spokes' start) grow with it, so the shape
+    is the same. Head slot 20 carries it to the shader."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 8 or dc < 8:
         return None
@@ -1019,10 +1024,10 @@ def crosscurrent_gpu(ctx: Ctx) -> np.ndarray | None:
     s = cy / max(cx, 1.0)
     max_r = max(1.0, cy - 1.0)
     step = 2.0 * math.pi / 16.0
-    hole = min(0.25 * max_r, max(0.07 * max_r, 3.0 / step))
+    hole = min(0.25 * max_r, max(0.07 * max_r, 3.0 * fine / step))
     cut = math.sqrt(2.0 * 3.5 * 0.55 * max_r)
     far = math.sqrt((cx * s) ** 2 + cy ** 2)        # polar_grid's largest distance: the corner dot
-    corner = 0.55 * max_r / (far - 6.0)
+    corner = 0.55 * max_r / (far - 6.0 * fine)
     steps = _XC_TURN_STEPS
     spin_idx = int(round(st["spin"] * steps)) & (steps - 1)
     rel0 = ((-spin_idx) & (steps - 1)) / steps
@@ -1037,7 +1042,7 @@ def crosscurrent_gpu(ctx: Ctx) -> np.ndarray | None:
         spin_idx / steps, float(-st["spin"]) % 1.0, st["out"] % 1.0, st["in"] % 1.0, st["kick"],
         1.0 if strobe_dark else 0.0, dash_shift,
         _faint_walk_point(ctx.palette, _TUNNEL_FADE_FLOOR, 3.0),
-        int(np.argmin(np.abs(cr - _TUNNEL_FADE_FLOOR))), int(np.argmax(cr)), n, 0.0, 0.0, 0.0, 0.0,
+        int(np.argmin(np.abs(cr - _TUNNEL_FADE_FLOOR))), int(np.argmax(cr)), n, float(fine), 0.0, 0.0, 0.0,
     ]
     assert len(head) == XC_GPU_HEAD
     return np.concatenate([np.asarray(head, dtype=np.float64), st["flash"], bands]).astype(np.float32)

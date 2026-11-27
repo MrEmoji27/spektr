@@ -7,6 +7,7 @@ import numpy as np
 
 from ..render import cell_max, pack_braille
 from . import Ctx, empty, mode
+from ._shared import wild_beat
 from .conductor import conduct as _conduct
 
 
@@ -318,10 +319,15 @@ def _storm_advance(ctx: Ctx, p: dict):
     side, rad = st["side"], st["rad"]
 
     eye = _TS_EYE * aspect
-    beat = m.beat and not ctx.silent
-    big = 1.6 if m.down else 1.0
+    # The family's beat, sized by the kick heard and the section (``wild_beat``): a full kick on
+    # the bar's first beat throws as hard as before (1.6), a beat with no kick barely stirs.
+    hit = 0.0 if ctx.silent else wild_beat(ctx)[0]
+    beat = hit > 0.0
+    big = 1.6 * hit
     st["whirl"] = max(_decay(st.get("whirl", 0.0), dt, 0.2 * m.beat_s), big if beat else 0.0)
-    speed = 0.0 if ctx.silent else 0.7 * (0.5 / m.beat_s) * (1.0 + 5.0 * st["whirl"])
+    # The resting spin follows the section, not the tempo: tied to the tempo, a fast song was a
+    # blur that looked the same all song (2026-11-28).
+    speed = 0.0 if ctx.silent else 0.7 * (0.5 + 0.7 * m.intensity) * (1.0 + 5.0 * st["whirl"])
     target = np.array([speed, -speed])
     if beat:
         st["spin"] = target.copy()
@@ -334,10 +340,11 @@ def _storm_advance(ctx: Ctx, p: dict):
         out = np.clip((rad - st["rest"]) / (0.6 * eye), 0.0, 1.0)
         push = big * rng.uniform(0.5, 1.3, _TS_N) * (1.0 - out)
         st["rv"] += np.minimum(room, push).astype(np.float32)
-        st["flash"][:] = 1.0
+        st["flash"][:] = min(1.0, hit / 0.7)
         facing = np.cos(st["th"]) * np.where(side == 0, 1.0, -1.0) > 0.8
         pool = np.flatnonzero(facing & (rad > eye * 0.4))
-        swaps = _TS_DOWN_TRADE if m.down else _TS_BEAT_TRADE
+        # The big trade on the strongest beats (a full kick on the bar's first beat in a peak).
+        swaps = _TS_DOWN_TRADE if hit >= 0.9 else int(_TS_BEAT_TRADE * min(1.0, hit / 0.6))
         # Joined, the loop itself carries every particle across the middle: no trading, until
         # the loop has mostly let go (a trade on it would leap the whole figure-eight).
         if pool.size and not st["looped"] and st["loop"] < 0.3:
@@ -526,7 +533,9 @@ def arc_storm(ctx: Ctx):
     st["flare"] *= math.exp(-dt / 0.12)
 
     struck = set()
-    on_beat = 0.9 if m.beat and not ctx.silent else 0.0
+    # The family's beat strikes the low arcs, sized by the kick heard and the section
+    # (``wild_beat``); it was 0.9 on every beat, loud or quiet, kick or none.
+    on_beat = 0.0 if ctx.silent else wild_beat(ctx)[0]
     for drum, s in (("kick", max(m.kick, on_beat)), ("snare", m.snare), ("hat", m.hat)):
         if s:
             for k in _AS_PARTS[drum]:
@@ -535,7 +544,13 @@ def arc_storm(ctx: Ctx):
     if m.drop:
         st["flare"][:] = 1.0
         struck.update(range(_AS_ARCS))
-    grid = 2 if m.intensity > 0.5 else 4
+    # Arcs nobody struck hold their shape for half a bar (a whole bar when calm): on 8ths a fast
+    # song reshaped all seven every 190 ms whatever it played, and the strikes drowned (2026-11-28).
+    # With no tempo the steps are the clock's eighths of a second, not 16ths: keep jumping there.
+    if ctx.tempo_bpm > 0.0:
+        grid = 8 if m.intensity > 0.5 else 16
+    else:
+        grid = 2 if m.intensity > 0.5 else 4
     step = m.sixteenth // grid
     regrid = step != st["step"]
     st["step"] = step

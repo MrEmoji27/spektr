@@ -904,3 +904,9 @@ the kick heard instead of the beat clock scored worse everywhere. A grid and sun
 kick (150 ms, then 80 and 50) scored worse than none: the fading colour changed cells every
 frame and some kicks land off the beat. Both `retro` and `retro_gpu` (Android) read this state;
 the shader did not change.
+## crosscurrent_gpu at a finer grid (2026-11-28)
+
+`crosscurrent_gpu(ctx, fine=1)`: the Android bridge hands it a context `fine` times the cells each
+way (GPU_FINE, 3 on the tablet). The hole's least size (3 dots) and the corner margin (6 dots) grow
+with `fine`; head slot 20 carries it to the shader for the dash and spoke lengths. At 1 the numbers
+are as before.

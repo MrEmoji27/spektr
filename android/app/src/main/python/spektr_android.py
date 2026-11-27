@@ -149,7 +149,10 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
 #: (2026-11-27). At 3x they have about the detail the terminal draws them at (sixel 2x).
 GPU_FINE = {"Night Train": 3, "Accelerando": 3, "Spider Lily": 3,
             # Higanbana only glows with the music; its lines are built once: it can afford more.
-            "Higanbana": 5}
+            "Higanbana": 5,
+            # A dot mode (GPU_DOT_NAMES): its shader decides each dot, drawn as braille discs; at the
+            # tablet's own dots the tunnel was big beads and thick rings (user, 2026-11-28).
+            "Crosscurrent": 3}
 
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
@@ -1318,7 +1321,9 @@ class Engine:
 
         if self._gpu_dots and name in GPU_DOT_NAMES:
             m0 = time.thread_time()
-            vals = _gpu_dots_fn()(ctx)
+            fine = GPU_FINE.get(name, 1)
+            gctx = dataclasses.replace(ctx, w=ctx.w * fine, h=ctx.h * fine) if fine > 1 else ctx
+            vals = _gpu_dots_fn()(gctx, fine)
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
                 out_bytes = b"".join((

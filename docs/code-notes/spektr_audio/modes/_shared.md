@@ -182,3 +182,10 @@ stand (horizon, ground, shore) still goes by the real height, so a tall screen g
 tower stretched out of the side. Used by Lanterns (hills, moon, glow), Breakers (moon, rollers),
 Lighthouse (headland, tower, glow, spray), Skyline (buildings, roofs, moon, masts, glow). Their GPU
 shaders work the same number out from the dot aspect they are sent.
+
+## wild_beat sizes its beats (2026-11-28)
+
+Each beat of the wild family lands at the kick heard at it times the song's section, not at one
+size: see code-notes modes/wild.md, "Sized beats, not a metronome". Without a hit reading (react
+"beat") every beat lands full, as before. `SLAM_EARLY`, `SLAM_WAIT_S`, `SLAM_BARE` set the window
+and the kickless size; `SLAM_DECAY`/`SLAM_DECAY_MAX_S` the slam's length.
