@@ -92,16 +92,21 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
-def _lines(make: dict, p: float, R: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _lines(make: dict, p: float, R: float, keep: list | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Every line of the flower at opening ``p`` (0 bud, 1 open): points (N, 3) in dots, each
     point's brightness and its place on the light's path (0 the heart, 1 an anther's tip). All
-    petals at once, all stamens at once: a redraw is a few dozen array operations."""
+    petals at once, all stamens at once: a redraw is a few dozen array operations. ``keep``: a
+    list that also gets every put as it came (points (..., n, 3) along a line, brightness, path), so
+    the GPU can draw lines through the samples (``higanbana_gpu``)."""
     up = np.array([0.0, 1.0, 0.0], np.float32)
     open_ = _ease(p * 1.15)
     unfold = _ease((p - 0.25) / 0.75)
     xyz, val, path = [], [], []
 
-    def put(points: np.ndarray, v, d) -> None:
+    def put(points: np.ndarray, v, d, dots: bool = False) -> None:
+        if keep is not None:
+            keep.append((points, np.broadcast_to(np.asarray(v, np.float32), points.shape[:-1]),
+                         np.broadcast_to(np.asarray(d, np.float32), points.shape[:-1]), dots))
         xyz.append(points.reshape(-1, 3))
         val.append(np.broadcast_to(np.asarray(v, np.float32), points.shape[:-1]).reshape(-1))
         path.append(np.broadcast_to(np.asarray(d, np.float32), points.shape[:-1]).reshape(-1))
@@ -164,8 +169,29 @@ def _lines(make: dict, p: float, R: float) -> tuple[np.ndarray, np.ndarray, np.n
                     1.0, 1.0)
 
     # The heart where the pedicels meet: a small knot.
-    put(ar["knot"] * (R * 0.05), 0.8, 0.05)
+    put(ar["knot"] * (R * 0.05), 0.8, 0.05, dots=True)
     return np.concatenate(xyz), np.concatenate(val), np.concatenate(path)
+
+
+def _stem(dr: int, cx: float, cy: float, R: float, aspect: float) -> list:
+    """The stem, a tube from the heart down off the bottom (two rims and a hatched inside, curving
+    a little), and two papery bracts under the head: each line's columns, rows, brightness and
+    light-path. The stem's path runs below zero, so a beat's light climbs it."""
+    out = []
+    n = max(10, int((dr - cy) / 0.6))
+    t = np.linspace(0.0, 1.0, n, dtype=np.float32)
+    stem_x = cx + R * (0.02 * np.sin(t * 2.0) + 0.1 * t * t)
+    stem_y = cy + R * 0.02 / aspect + t * (dr - cy)
+    w = np.maximum(2.0, R * 0.024 * (1.0 + 0.3 * t))
+    for frac, v in ((-1.0, 0.85), (1.0, 0.85), (-0.6, 0.5), (-0.2, 0.5), (0.2, 0.5), (0.6, 0.5)):
+        out.append((stem_x + w * frac, stem_y, np.full(n, v, np.float32), -0.45 * t))
+    for side in (-1.0, 1.0):
+        bt = np.linspace(0.0, 1.0, max(10, int(R * 0.35 / 0.6)), dtype=np.float32)
+        for off, v in ((0.0, 0.8), (0.5, 0.5), (1.0, 0.8)):
+            bx = cx + side * R * (0.02 + 0.28 * bt) * (1.0 - 0.3 * off)
+            by = cy + R * (0.06 + 0.34 * bt - 0.24 * bt * bt + 0.035 * off) / aspect
+            out.append((bx, by, np.full(bt.size, v, np.float32), np.full(bt.size, -0.05, np.float32)))
+    return out
 
 
 def _draw(dr: int, dc: int, aspect: float, p: float, make: dict) -> dict:
@@ -185,26 +211,12 @@ def _draw(dr: int, dc: int, aspect: float, p: float, make: dict) -> dict:
     # The stem: a tube from the heart down off the bottom, two rims and a hatched inside, curving
     # a little; two papery bracts under the head. Its light-path runs below zero, so a beat's
     # light climbs it.
-    n = max(10, int((dr - cy) / 0.6))
-    t = np.linspace(0.0, 1.0, n, dtype=np.float32)
-    stem_x = cx + R * (0.02 * np.sin(t * 2.0) + 0.1 * t * t)
-    stem_y = cy + R * 0.02 / aspect + t * (dr - cy)
-    w = np.maximum(2.0, R * 0.024 * (1.0 + 0.3 * t))
     xs_l, ys_l, vs_l, ps_l = [sx], [sy], [val], [path]
-    for frac, v in ((-1.0, 0.85), (1.0, 0.85), (-0.6, 0.5), (-0.2, 0.5), (0.2, 0.5), (0.6, 0.5)):
-        xs_l.append((stem_x + w * frac).astype(np.int32))
-        ys_l.append(stem_y.astype(np.int32))
-        vs_l.append(np.full(n, v, np.float32))
-        ps_l.append(-0.45 * t)
-    for side in (-1.0, 1.0):
-        bt = np.linspace(0.0, 1.0, max(10, int(R * 0.35 / 0.6)), dtype=np.float32)
-        for off, v in ((0.0, 0.8), (0.5, 0.5), (1.0, 0.8)):
-            bx = cx + side * R * (0.02 + 0.28 * bt) * (1.0 - 0.3 * off)
-            by = cy + R * (0.06 + 0.34 * bt - 0.24 * bt * bt + 0.035 * off) / aspect
-            xs_l.append(bx.astype(np.int32))
-            ys_l.append(by.astype(np.int32))
-            vs_l.append(np.full(bt.size, v, np.float32))
-            ps_l.append(np.full(bt.size, -0.05, np.float32))
+    for lx, ly, lv, lp in _stem(dr, cx, cy, R, aspect):
+        xs_l.append(lx.astype(np.int32))
+        ys_l.append(ly.astype(np.int32))
+        vs_l.append(lv)
+        ps_l.append(lp)
     x = np.concatenate(xs_l)
     y = np.concatenate(ys_l)
     v = np.concatenate(vs_l)
@@ -238,6 +250,138 @@ def _state(ctx: Ctx, dr: int, dc: int) -> dict:
     return st
 
 
+GPU_SEGS = 10       # a line's segments on the GPU: the petals curl hard
+
+
+def _thin(a: np.ndarray) -> np.ndarray:
+    """A line's samples (along the last axis) cut to GPU_SEGS segments."""
+    n = a.shape[-1]
+    if n <= GPU_SEGS + 1:
+        return a
+    return a[..., np.unique(np.linspace(0, n - 1, GPU_SEGS + 1).round().astype(np.int64))]
+
+
+def _gpu_geometry(dr: int, dc: int, aspect: float, p: float, make: dict) -> dict:
+    """The flower at opening ``p`` as the GPU draws it: line segments (ends' columns, rows,
+    brightness and light-path) and the heart's dots, laid out on the screen as ``_draw`` lays its
+    dots, half a dot back (the terminal truncates a sample to its dot, the GPU puts it where it is)."""
+    sh = scene_height(dr, dc, aspect)
+    R = sh * REACH
+    cx, cy = dc * 0.5, dr * 0.5
+    keep: list = []
+    xyz, _, _ = _lines(make, p, R, keep)
+    tilt = math.radians(18)
+    c, s = math.cos(tilt), math.sin(tilt)
+    z_all = xyz[:, 1] * s + xyz[:, 2] * c
+    z0, zs = float(z_all.min()), max(1e-6, float(z_all.max() - z_all.min()))
+    segs, dots = [], []
+
+    def line(x, y, v, d) -> None:
+        x, y, v, d = _thin(x), _thin(y), _thin(v), _thin(d)
+        if x.shape[-1] < 2:
+            return
+        cut = lambda a, k: a[..., k].reshape(-1)          # noqa: E731
+        segs.append(np.stack([cut(x, slice(None, -1)), cut(y, slice(None, -1)), cut(v, slice(None, -1)),
+                              cut(d, slice(None, -1)), cut(x, slice(1, None)), cut(y, slice(1, None)),
+                              cut(v, slice(1, None)), cut(d, slice(1, None))], 1))
+
+    for pts, v, d, isdots in keep:
+        y2 = pts[..., 1] * c - pts[..., 2] * s
+        depth = (pts[..., 1] * s + pts[..., 2] * c - z0) / zs
+        vv = v * (0.6 + 0.4 * depth)
+        x = cx + pts[..., 0] - 0.5
+        y = cy - y2 / aspect - 0.5
+        if isdots:
+            dots.append(np.stack([x.reshape(-1), y.reshape(-1), vv.reshape(-1), d.reshape(-1)], 1))
+        else:
+            line(x, y, vv, d)
+    for lx, ly, lv, lp in _stem(dr, cx, cy, R, aspect):
+        line(lx - 0.5, ly - 0.5, lv, lp)
+    return {"segs": np.concatenate(segs).astype(np.float32),
+            "dots": np.concatenate(dots).astype(np.float32) if dots else np.zeros((0, 4), np.float32)}
+
+
+def higanbana_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Higanbana for a GPU (the Android app), on the points path (``_points``, no background): the
+    flower advanced exactly as for the dots; its lines as segments and its heart as dots, each end
+    lit as ``_shade`` lights the dot there (the ember, the beat's wave climbing the light-path).
+    The geometry is kept once open, as the dots are; only the light is worked out each frame.
+    ``higanbana_gpu_bytes`` hands over the bytes. ``None`` when small."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 24 or dc < 32:
+        return None
+    st = _state(ctx, dr, dc)
+    _tick(ctx, st)
+    g = st.get("gpu")
+    if g is None or g["size"] != (dr, dc) or (g["p"] < 1.0 and (st["p"] - g["p"] >= 1.0 / (OPEN_S * 15.0)
+                                                                or st["p"] >= 1.0)):
+        g = st["gpu"] = _gpu_geometry(dr, dc, float(ctx.dot_aspect), st["p"], st["make"])
+        g["size"], g["p"] = (dr, dc), st["p"]
+    t = float(ctx.t)
+    sg, dt_ = g["segs"], g["dots"]
+
+    def lit(v, d):
+        return np.clip(_shade(st, d, t), 0.0, 1.0) * np.minimum(1.0, v / 0.95)
+
+    lines = np.stack([sg[:, 0], sg[:, 1], lit(sg[:, 2], sg[:, 3]), sg[:, 4], sg[:, 5], lit(sg[:, 6], sg[:, 7])], 1)
+    points = np.stack([dt_[:, 0], dt_[:, 1], lit(dt_[:, 2], dt_[:, 3]), np.zeros(len(dt_), np.float32)], 1)
+    lut = ctx.ramp(0.12 + 0.88 * np.arange(17, dtype=np.float32) / 16.0)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.01, 0, (), points=points, lines=lines)
+    return vals
+
+
+def higanbana_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``higanbana_gpu``: this frame's segments and dots, lit."""
+    st = ctx.state.get("lycoris")
+    return b"" if st is None else st.get("gpu_bytes", b"")
+
+
+def _tick(ctx: Ctx, st: dict) -> None:
+    """One frame of the music into the flower: open it (again, after a while away), the beat's
+    waves, the light."""
+    dt = min(max(ctx.dt, 0.0), 0.1)
+    t = float(ctx.t)
+    # Away a while (another mode on screen) and back: it opens again from the bud.
+    if t - st.get("seen", t) > 1.5:
+        st["p"], st["drawn"], st["drawn_p"], st["waves"] = 0.0, None, -1.0, []
+        st["gpu"] = None
+    st["seen"] = t
+    _hear(ctx, st)                                          # keeps st["loud"], the loudness
+    m = conduct(ctx, st)
+    if st["p"] < 1.0:
+        st["p"] = min(1.0, st["p"] + dt / OPEN_S)
+    # The light: an ember in silence, fuller with loudness; a wave on each beat.
+    if m.beat and not ctx.silent:
+        st["waves"].append((t, 0.6 + 0.4 * m.intensity))
+        st["waves"] = st["waves"][-3:]
+    want = EMBER + (0.0 if ctx.silent else LOUD_GAIN * st["loud"])
+    st["light"] += (want - st["light"]) * (1.0 - math.exp(-dt / 0.25))
+
+
+def _stale(st: dict) -> bool:
+    """Whether the drawing is due again. Opening: once, when the mode comes up. Redrawn 15 times a
+    second while it opens (it is slow, and a redraw is the costly part), then kept: the dots never
+    change again, only their light."""
+    return st["drawn"] is None or (st["drawn_p"] < 1.0 and (st["p"] - st["drawn_p"] >= 1.0 / (OPEN_S * 15.0)
+                                                            or st["p"] >= 1.0))
+
+
+def _shade(st: dict, lpath: np.ndarray, t: float) -> np.ndarray:
+    """The light at each place on the light's path: the ember, the beats' waves and afterglow."""
+    shade = np.full(lpath.shape, st["light"], np.float32)
+    for tb, size in st["waves"]:
+        age = t - tb
+        if age > WAVE_S * 3:
+            continue
+        front = age / WAVE_S * 1.45 - 0.45                   # from the stem's foot to the anthers
+        near = np.abs(lpath - front) < WAVE_W * 3.0
+        shade[near] += np.float32(0.7 * size) * np.exp(-((lpath[near] - front) / WAVE_W) ** 2)
+        shade[(lpath < front) & (lpath > -1.0)] += np.float32(AFTER * size * math.exp(-age / (WAVE_S * 1.5)))
+    return shade
+
+
 @mode("Higanbana", group="lofi", after="Spider Lily",
       blurb="one big red spider lily that opens when it comes up, then the music is its light: loud lights it full, every beat runs a wave of light up the stem and out to the anthers")
 def higanbana(ctx: Ctx):
@@ -245,22 +389,8 @@ def higanbana(ctx: Ctx):
     if dr < 24 or dc < 32:
         return empty(ctx.w, ctx.h)
     st = _state(ctx, dr, dc)
-    dt = min(max(ctx.dt, 0.0), 0.1)
-    t = float(ctx.t)
-    # Away a while (another mode on screen) and back: it opens again from the bud.
-    if t - st.get("seen", t) > 1.5:
-        st["p"], st["drawn"], st["drawn_p"], st["waves"] = 0.0, None, -1.0, []
-    st["seen"] = t
-    _hear(ctx, st)                                          # keeps st["loud"], the loudness
-    m = conduct(ctx, st)
-
-    # Opening: once, when the mode comes up. Redrawn 15 times a second while it opens (it is slow,
-    # and a redraw is the costly part), then kept: the dots never change again, only their light.
-    if st["p"] < 1.0:
-        st["p"] = min(1.0, st["p"] + dt / OPEN_S)
-    stale = st["drawn"] is None or (st["drawn_p"] < 1.0 and (st["p"] - st["drawn_p"] >= 1.0 / (OPEN_S * 15.0)
-                                                             or st["p"] >= 1.0))
-    if stale:
+    _tick(ctx, st)
+    if _stale(st):
         drawn = _draw(dr, dc, float(ctx.dot_aspect), st["p"], st["make"])
         y0, y1, x0, x1 = drawn["box"]
         heat = np.zeros((dr, dc), np.float32)
@@ -274,24 +404,9 @@ def higanbana(ctx: Ctx):
         st["drawn"]["path"] = lp.reshape(-1)[at]
         st["drawn_p"] = st["p"]
 
-    # The light: an ember in silence, fuller with loudness; a wave on each beat.
-    if m.beat and not ctx.silent:
-        st["waves"].append((t, 0.6 + 0.4 * m.intensity))
-        st["waves"] = st["waves"][-3:]
-    want = EMBER + (0.0 if ctx.silent else LOUD_GAIN * st["loud"])
-    st["light"] += (want - st["light"]) * (1.0 - math.exp(-dt / 0.25))
-
+    t = float(ctx.t)
     drawn = st["drawn"]
-    lpath = drawn["path"]
-    shade = np.full(lpath.shape, st["light"], np.float32)
-    for tb, size in st["waves"]:
-        age = t - tb
-        if age > WAVE_S * 3:
-            continue
-        front = age / WAVE_S * 1.45 - 0.45                   # from the stem's foot to the anthers
-        near = np.abs(lpath - front) < WAVE_W * 3.0
-        shade[near] += np.float32(0.7 * size) * np.exp(-((lpath[near] - front) / WAVE_W) ** 2)
-        shade[(lpath < front) & (lpath > -1.0)] += np.float32(AFTER * size * math.exp(-age / (WAVE_S * 1.5)))
+    shade = _shade(st, drawn["path"], t)
     full = np.zeros(dr * dc, np.float32)
     full[drawn["at"]] = np.clip(shade, 0.0, 1.0) * drawn["weight"]
     # The colour is the light: from deep ember to the top of the ramp.

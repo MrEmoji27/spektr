@@ -38,7 +38,7 @@ The biggest spektr yet. In short:
 - **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
   closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
 - **Eco watches your machine** and eases the frame rate on battery or under load.
-- **Android** draws at 60 to 120, draws 38 modes on the GPU at the screen's own detail, runs the
+- **Android** draws at 60 to 120, draws 42 modes on the GPU at the screen's own detail, runs the
   lyric modes, and got a focused round of its own. Tested on an 11.2-inch 2560x1536 tablet, in
   landscape, where it looks its best.
 

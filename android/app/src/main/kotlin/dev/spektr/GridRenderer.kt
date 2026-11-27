@@ -1424,7 +1424,8 @@ void main() {
         const val WARP_ID = 24
         const val STORMS_ID = 30
         const val SPIDER_ID = 41
-        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID, EMBER_ID, WARP_ID, STORMS_ID, SPIDER_ID)
+        const val HIGAN_ID = 42
+        val POINTS_IDS = setOf(SNOW_ID, RAIN_ID, EMBER_ID, WARP_ID, STORMS_ID, SPIDER_ID, HIGAN_ID)
 
         /** Constellations, one fragment a dot, at the screen's own detail: each star a round dot on
          *  its design dot (which star from uIds, its light from uWin), the lines between them as

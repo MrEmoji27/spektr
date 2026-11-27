@@ -45,7 +45,7 @@ two periods of 431 and 307 seconds so the path does not repeat soon. Nothing sit
 the same pixels for hours, and it is too slow to see. The GL renderers draw to the
 screen offset (`OledShift`); Compose moves the controls and the lyric overlays by
 the same amount, so the words stay on the grid's cells. Settings, oled protection:
-off holds everything still. The mode picker offers 85 of the engine's 105 modes, and the theme
+off holds everything still. The mode picker offers 86 of the engine's 105 modes, and the theme
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when
@@ -224,7 +224,7 @@ into a texture one texel a dot; `DOTS_FS` draws that as braille cells, glow and
 all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
 120.
 
-**41 modes are drawn by the GPU.** The same split for the twelve lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Night Train, Accelerando, Spider Lily, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent. Python
+**42 modes are drawn by the GPU.** The same split for the thirteen lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Night Train, Accelerando, Spider Lily, Higanbana, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent. Python
 advances the music exactly as for the terminal and hands over its numbers; a shader works out
 every pixel. Each mode's `<name>_gpu` sits beside its terminal drawing, and a numpy copy of
 each shader in `tests/test_<mode>_gpu.py` is checked against the terminal's picture. Four ways:
@@ -267,7 +267,7 @@ browser or file manager to install an APK.
 
 | what | needs | without it |
 |---|---|---|
-| the 38 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
+| the 42 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
 | Star Trails on the GPU | ES 3.2, or `GL_EXT_color_buffer_float` / `_half_float` | Star Trails in cells |
 | auto detail | `GL_EXT_disjoint_timer_query` | each scene stays at about 2.2 million dots for the screen |
 

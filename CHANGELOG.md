@@ -17,11 +17,12 @@ step a beat is spread evenly over the beat, so the sky turns at a speed set by t
 fast and a slow one slow; with no tempo, as at 100 BPM. Builds, drops and the new dawn after a rush
 are as before.
 
-**Night Train, Accelerando and Spider Lily on the Android GPU (2026-11-27).** The three scenes were desktop-only; on the tablet each now
+**The four new scenes on the Android GPU (2026-11-27).** Night Train, Accelerando, Spider Lily and Higanbana were desktop-only; on the tablet each now
 runs in a shader at the screen's own detail, 60 fps, 1.8 ms a frame, Python's share down to 0.5 ms.
 Accelerando's stars turn round the pole with whole trails, each read from its own ring. Spider
 Lily's flowers go as strokes over a riverbank shader, all of them drawn at once (19 ms a frame
-one by one, 4 ms together).
+one by one, 4 ms together). Higanbana's 3D flower goes as lines, kept once open, each end lit by
+the beat's wave as its dots are. All four at 60 fps on the tablet; the dot pictures are unchanged.
 Wires and roofs are smooth curves and lines are a few pixels thin, where the dot picture made them
 11 px bands.
 
