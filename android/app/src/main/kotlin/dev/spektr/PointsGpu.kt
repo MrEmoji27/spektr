@@ -9,7 +9,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The points path: scenes of many particles (Snow, Rain, Ember) at the screen's own detail.
+ * The points path: scenes of many particles (Snow, Rain, Ember, Spider Lily's flowers) at the screen's own detail.
  *
  * A frame (spektr_audio.modes._points): floats say the sizes, counts, threshold, background id,
  * the background's 32 numbers and the colours; bytes carry every point (column, row, light,
@@ -380,7 +380,76 @@ void main() {
     o = vec4(v, 0.0, 0.0, 1.0);
 }"""
 
+        /** Spider Lily's riverbank behind its flowers (spektr_audio.modes.higanbana._background):
+         *  the far bank's glow, stars by a hash, the moon with its seas and halo, the far hills,
+         *  the river's moonlit slices and current, the near bank's edge; dithered by a hash as the
+         *  terminal dithers by its grain. Lines are min(half a design dot, 1.5 screen dots) thick.
+         *  uB: scene height, dot aspect, far and near bank rows, moon x, y, radius, glow and halo
+         *  weights, time, the current's run, speck size. tests/test_spider_lily_gpu.py runs a
+         *  numpy copy of it. */
+        const val LILY_BG_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D uBg;
+uniform int uBgN;
+uniform vec4 uSize;
+uniform float uB[32];
+out vec4 o;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) { return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0; }
+float hill(float x) {
+    float u = x / uSize.x;
+    return uB[2] - uB[0] * (0.035 + 0.025 * sin(u * 5.1 + 1.0) + 0.015 * sin(u * 13.0 + 2.0)) - 0.5;
+}
+void main() {
+    vec2 p = gl_FragCoord.xy;
+    float dc = uSize.x, dr = uSize.y;
+    float X = (floor(p.x) + 0.5) / uSize.z * dc - 0.5;
+    float Y = (floor(p.y) + 0.5) / uSize.w * dr - 0.5;
+    float hw = min(0.5, 1.5 * dr / uSize.w);
+    float sh = uB[0], asp = uB[1], yf = uB[2], yn = uB[3], mx = uB[4], my = uB[5], mr = uB[6];
+    float gw = uB[7], haw = uB[8], t = uB[9], flow = uB[10], s = max(1.0, uB[11]);
+    float rr = floor(Y + 0.5);
+    float heat = rr < yf ? exp(-max(yf - Y, 0.0) / (sh * 0.045)) * gw : 0.0;
+    if (Y < yf - sh * 0.1 && Y >= 0.0 && X >= 0.0) {
+        if (h01(uvec2(floor(vec2(X, Y) / s + 0.5)), 7u) < 0.0018) heat = 0.5;
+    }
+    float gx = X - mx, gy = (Y - my) * asp;
+    if (abs(gx) <= 3.0 * mr && abs(gy) <= 3.0 * mr) {
+        float d = sqrt(gx * gx + gy * gy);
+        float disc = clamp(mr + 0.5 - d, 0.0, 1.0) * 0.95;
+        if (d < mr - 1.0 && (length(vec2(gx + 0.3 * mr, gy + 0.25 * mr)) < 0.32 * mr
+            || length(vec2(gx - 0.28 * mr, gy - 0.2 * mr)) < 0.25 * mr
+            || length(vec2(gx + 0.1 * mr, gy - 0.4 * mr)) < 0.18 * mr)) disc = 0.62;
+        float halo = d > mr ? exp(-max(d - mr, 0.0) / (mr * 0.32)) : 0.0;
+        heat = max(heat, max(disc, halo * haw));
+    }
+    if (rr <= yf) {
+        float top = hill(X);
+        float lo = min(top, min(hill(X - 1.0), hill(X + 1.0)));
+        if (Y >= top - hw) heat = 0.0;
+        if (Y >= lo - hw && Y <= top + hw) heat = 0.55;
+    }
+    if (rr >= yf + 1.0 && rr < yn) {
+        float depth = (rr - yf) / max(1.0, yn - yf);
+        float cx = mx + sin(rr * 0.6 + t * 1.4) * mr * 0.12 + sin(rr * 0.21 - t * 0.7) * mr * 0.08;
+        float half_ = mr * (0.55 + 0.9 * depth);
+        float c0 = floor(max(0.0, mx - mr * 1.8)), c1 = floor(min(dc, mx + mr * 1.8 + 1.0));
+        if (mod(floor(rr * 0.5), 2.0) == 0.0 && X >= c0 - 0.5 && X < c1 - 0.5 && abs(X - cx) < half_
+            && cos((X - cx) * 0.35 / (1.0 + depth) + rr * 1.3 + t * 1.8) > -0.35) heat = max(heat, 0.75);
+        if (mod(rr * 7.0, 11.0) == 0.0 && abs(Y - rr) < hw
+            && fract((X - flow * (0.6 + 0.8 * depth)) * (0.03 / (0.4 + depth)) + rr * 0.37) < 0.22) heat = max(heat, 0.6);
+    }
+    if (abs(Y - yn) < hw) heat = 0.55;
+    float v = h01(uvec2(p), 3u) < heat * 1.7 ? heat : 0.0;
+    o = vec4(v, 0.0, 0.0, 1.0);
+}"""
+
         /** Every scene's background by the id its frames carry. */
-        val BG_FS: Map<Int, String> = mapOf(1 to SNOW_BG_FS, 2 to RAIN_BG_FS, 3 to EMBER_BG_FS)
+        val BG_FS: Map<Int, String> = mapOf(1 to SNOW_BG_FS, 2 to RAIN_BG_FS, 3 to EMBER_BG_FS, 4 to LILY_BG_FS)
     }
 }

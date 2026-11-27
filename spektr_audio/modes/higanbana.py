@@ -230,7 +230,8 @@ class _Ink:
         self.dr, self.dc = dr, dc
         self.by: dict[float, list] = {}
 
-    def add(self, xs: np.ndarray, ys: np.ndarray, value: float) -> None:
+    def add(self, xs: np.ndarray, ys: np.ndarray, value: float, dots: bool = False, edge: bool = False,
+            blob: bool = False) -> None:
         xi = xs.astype(np.int32).ravel()
         yi = ys.astype(np.int32).ravel()
         ok = (xi >= 0) & (xi < self.dc) & (yi >= 0) & (yi < self.dr)
@@ -251,7 +252,7 @@ def _flower(ink: _Ink, f: dict, base_y: float, lean: float, p: float, sh: float,
     shp = f["shape"]
     reach = sh * 0.11 * shp["scale"]
     hx, hy = f["x"] + lean, f["y"]
-    step = 0.6
+    step = getattr(ink, "step", 0.6)
     # The stem: a gentle curve from the ground to the head.
     if stem and base_y > hy:
         n = int((base_y - hy) / step) + 2
@@ -280,8 +281,8 @@ def _flower(ink: _Ink, f: dict, base_y: float, lean: float, p: float, sh: float,
     py = hy + r * np.sin(ang) * flat_y / aspect
     ink.add(px, py, 0.85)
     w = reach * 0.05 * np.sin(t * math.pi) * ease             # a petal is widest half way out
-    ink.add(px + w * np.sin(ang), py - w * np.cos(ang) / aspect, 0.85)
-    ink.add(px - w * np.sin(ang), py + w * np.cos(ang) / aspect, 0.85)
+    ink.add(px + w * np.sin(ang), py - w * np.cos(ang) / aspect, 0.85, edge=True)
+    ink.add(px - w * np.sin(ang), py + w * np.cos(ang) / aspect, 0.85, edge=True)
     # Stamens: long, arching out then up, a grain of pollen at each tip; they come after the petals.
     sp = max(0.0, (p - 0.25) / 0.75)
     if sp > 0.0:
@@ -297,10 +298,10 @@ def _flower(ink: _Ink, f: dict, base_y: float, lean: float, p: float, sh: float,
         sy = hy + length * t * np.sin(ang) * flat_y / aspect
         ink.add(sx, sy, 0.6)
         ox, oy = _blob(max(1, int(reach * 0.018)))
-        ink.add(sx[:, -1:] + ox[None, :], sy[:, -1:] + oy[None, :], min(1.0, 0.85 + 0.15 * flash))
+        ink.add(sx[:, -1:] + ox[None, :], sy[:, -1:] + oy[None, :], min(1.0, 0.85 + 0.15 * flash), dots=True, blob=True)
     # The heart.
     ox, oy = _blob(max(1, int(reach * 0.06)))
-    ink.add(hx + ox, hy + oy, 0.9)
+    ink.add(hx + ox, hy + oy, 0.9, dots=True, blob=True)
 
 
 def _smalls(ink: _Ink, flowers: list, leans: np.ndarray, sh: float, aspect: float) -> None:
@@ -320,7 +321,7 @@ def _smalls(ink: _Ink, flowers: list, leans: np.ndarray, sh: float, aspect: floa
     for r in np.unique(k):
         sel = k == r
         ox, oy = _blob(int(r))
-        ink.add(hx[sel][:, None] + ox[None, :], y[sel][:, None] + oy[None, :], 0.85)
+        ink.add(hx[sel][:, None] + ox[None, :], y[sel][:, None] + oy[None, :], 0.85, dots=True, blob=True)
 
 
 def _lean(st: dict, x: float, dc: int, t: float, sh: float) -> float:
@@ -333,9 +334,9 @@ def _lean(st: dict, x: float, dc: int, t: float, sh: float) -> float:
     return lean + GUST * sh * st["gust"]
 
 
-def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
+def _background(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
+    """The sky, the moon, the far bank's hills, the river and the near bank's edge."""
     sc = st["scene"]
-    sh, aspect = sc["sh"], sc["aspect"]
     t = float(ctx.t)
     yf, yn = sc["yf"], sc["yn"]
     heat = np.zeros((dr, dc), dtype=np.float32)
@@ -355,11 +356,6 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
     band[rows >= hills[None, :]] = 0.0
     lo = np.minimum(hills, np.minimum(np.roll(hills, 1), np.roll(hills, -1)))
     band[(rows >= lo[None, :]) & (rows <= hills[None, :])] = 0.55
-    fx = sc["far_x"].astype(np.int32)
-    fy = hills[np.clip(fx, 0, dc - 1)] - 1
-    ink = _Ink(dr, dc)
-    for dy, dx in ((0, 0), (-1, 0), (-1, -1), (-1, 1)):
-        ink.add(fx + dx, fy + dy, 0.75)
 
     # The river: the moon's light in broken slices, the current's dashes, floating flowers.
     mx, my, mr = sc["moon"]
@@ -388,9 +384,24 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
     lines[dash] = np.maximum(lines[dash], 0.6)
     water[rows_c] = lines
     heat[yn, :] = 0.55                                     # the near bank's edge
+    return heat
+
+
+def _plants(ctx: Ctx, st: dict, dr: int, dc: int, ink) -> None:
+    """Everything that grows or floats, into ``ink`` (an ``_Ink`` for the dots, a ``_Strokes``
+    for the GPU): the far bank's tiny lilies, the flowers on the river, the field, the petals."""
+    sc = st["scene"]
+    sh, aspect = sc["sh"], sc["aspect"]
+    t = float(ctx.t)
+    hills = sc["hills"].astype(np.int32)
+    fx = sc["far_x"].astype(np.int32)
+    fy = hills[np.clip(fx, 0, dc - 1)] - 1
+    for dy, dx in ((0, 0), (-1, 0), (-1, -1), (-1, 1)):
+        ink.add(fx + dx, fy + dy, 0.75, dots=True)
+    draw = getattr(ink, "flower", _flower)      # _Strokes draws all its flowers at once
     for fl in st["floats"]:
         bob = math.sin(fl["bob"] * 1.3) * 0.6
-        _flower(ink, {"x": fl["x"], "y": fl["y"] + bob, "shape": fl["shape"]}, 0.0, 0.0, 1.0, sh, aspect,
+        draw(ink, {"x": fl["x"], "y": fl["y"] + bob, "shape": fl["shape"]}, 0.0, 0.0, 1.0, sh, aspect,
                 0.0, 0.0, flat_y=0.45, stem=False)
 
     # The field: small lilies, the note flowers, the big ones in front.
@@ -398,9 +409,9 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
     leans = np.array([_lean(st, f["x"], dc, t, sh) * 0.5 for f in sc["small"]], np.float32)
     _smalls(ink, sc["small"], leans, sh, aspect)
     for f in st["slots"]:
-        _flower(ink, f, dr, _lean(st, f["x"], dc, t, sh), f["p"], sh, aspect, pulse, f["flash"])
+        draw(ink, f, dr, _lean(st, f["x"], dc, t, sh), f["p"], sh, aspect, pulse, f["flash"])
     for f in sc["heroes"]:
-        _flower(ink, f, dr, _lean(st, f["x"], dc, t, sh) * 0.8, 1.0, sh, aspect, pulse, 0.0)
+        draw(ink, f, dr, _lean(st, f["x"], dc, t, sh) * 0.8, 1.0, sh, aspect, pulse, 0.0)
 
     # Petals the gust tore off: short curved slivers, fading.
     if st["petals"]:
@@ -417,8 +428,167 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
             sel = (fade >= lo_f) & (fade < hi_f)
             if sel.any():
                 ink.add(xs_p[sel], ys_p[sel], v)
+
+
+def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
+    heat = _background(ctx, st, dr, dc)
+    ink = _Ink(dr, dc)
+    _plants(ctx, st, dr, dc, ink)
     ink.lay(heat)
     return heat
+
+
+class _Strokes:
+    """What ``_plants`` draws, kept as strokes for a GPU instead of dots: a curve (samples along
+    the last axis) becomes line segments between its samples, a blob its dots as round points.
+    Places move back half a dot: the terminal truncates a sample to its dot (``_Ink``), the GPU
+    puts it where it is.
+
+    A line is already a dot wide on the GPU, so a curve needs few samples: ``step`` (the flowers
+    sample at it) and at most ``SEGS`` segments a curve; a petal's two edge curves (``edge``) are
+    left out, and a blob (``blob``, its offsets along the last axis) is one round point at its
+    middle. At the tablet's grid: about 4,000 segments a frame, not 12,500."""
+
+    step = 2.0
+    SEGS = 6
+
+    def __init__(self) -> None:
+        self.segs: list[np.ndarray] = []
+        self.dots: list[np.ndarray] = []
+        self.queue: list = []
+        self.look = (1.0, 1.0, 0.0)
+
+    def add(self, xs, ys, value: float, dots: bool = False, edge: bool = False, blob: bool = False) -> None:
+        if edge:
+            return
+        xs, ys = np.broadcast_arrays(np.asarray(xs, np.float32) - 0.5, np.asarray(ys, np.float32) - 0.5)
+        if blob:
+            xs, ys = xs.mean(axis=-1), ys.mean(axis=-1)
+        elif not dots and xs.ndim and xs.shape[-1] > self.SEGS + 1:
+            keep = np.unique(np.linspace(0, xs.shape[-1] - 1, self.SEGS + 1).round().astype(np.int64))
+            xs, ys = xs[..., keep], ys[..., keep]
+        if dots or blob or xs.ndim == 0 or xs.shape[-1] < 2:
+            n = xs.size
+            self.dots.append(np.stack([xs.ravel(), ys.ravel(), np.full(n, value, np.float32),
+                                       np.zeros(n, np.float32)], 1))
+            return
+        x0, y0 = xs[..., :-1].ravel(), ys[..., :-1].ravel()
+        x1, y1 = xs[..., 1:].ravel(), ys[..., 1:].ravel()
+        v = np.full(x0.size, value, np.float32)
+        self.segs.append(np.stack([x0, y0, v, x1, y1, v], 1))
+
+    def flower(self, _ink, f: dict, base_y: float, lean: float, p: float, sh: float, aspect: float,
+               pulse: float, flash: float, flat_y: float = 1.0, stem: bool = True) -> None:
+        """``_flower``, queued: ``finish`` draws every queued flower in one go."""
+        self.queue.append((f, base_y, lean, p, flash, flat_y, stem))
+        self.look = (sh, aspect, pulse)
+
+    def finish(self) -> None:
+        """Every queued flower's strokes, all flowers at once: ``_flower``'s curves at ``SEGS``
+        segments each (one numpy pass, not a dozen calls a flower: 19 ms a frame on the tablet,
+        one by one)."""
+        if not self.queue:
+            return
+        sh, aspect, pulse = self.look
+        q = self.queue
+        self.queue = []
+        t = np.linspace(0.0, 1.0, self.SEGS + 1, dtype=np.float32)
+        x = np.array([it[0]["x"] for it in q], np.float32)
+        y = np.array([it[0]["y"] for it in q], np.float32)
+        base = np.array([it[1] for it in q], np.float32)
+        lean = np.array([it[2] for it in q], np.float32)
+        p = np.array([it[3] for it in q], np.float32)
+        flash = np.array([it[4] for it in q], np.float32)
+        fy = np.array([it[5] for it in q], np.float32)[:, None, None]
+        stem = np.array([it[6] for it in q], bool)
+        reach = np.array([sh * 0.11 * it[0]["shape"]["scale"] for it in q], np.float32)
+        hx, hy = x + lean, y
+        # Stems: a gentle curve from the ground to the head.
+        s = stem & (base > hy)
+        if s.any():
+            self.add(x[s, None] + lean[s, None] * t * t, base[s, None] - (base[s] - hy[s])[:, None] * t, 0.6)
+        # Buds: a closed tip, three curves.
+        b = p <= 0.02
+        if b.any():
+            bw = reach[b, None] * 0.07 * np.sin(t * math.pi)
+            ty = hy[b, None] - t * reach[b, None] * 0.3 / aspect
+            for side in (-1.0, 0.0, 1.0):
+                self.add(hx[b, None] + side * bw, ty, 0.7)
+        o = ~b
+        if not o.any():
+            return
+        hx, hy, p, flash, fy, reach = hx[o], hy[o], p[o], flash[o], fy[o], reach[o]
+        shapes = [it[0]["shape"] for it, keep in zip(q, o) if keep]
+        ease = (1.0 - (1.0 - p) ** 3)[:, None, None]
+        tt = t[None, None, :]
+        a0 = np.stack([sh_["petals"] for sh_ in shapes])[:, :, None]
+        side = np.sign(np.cos(a0))
+        side = np.where(side == 0, 1.0, side)
+        ang = a0 + side * np.stack([sh_["curl"] for sh_ in shapes])[:, :, None] * tt * tt * ease
+        r = reach[:, None, None] * np.stack([sh_["plen"] for sh_ in shapes])[:, :, None] * tt * ease
+        self.add(hx[:, None, None] + r * np.cos(ang), hy[:, None, None] + r * np.sin(ang) * fy / aspect, 0.85)
+        sp = np.maximum(0.0, (p - 0.25) / 0.75)
+        st = sp > 0.0
+        if st.any():
+            se = (1.0 - (1.0 - sp[st]) ** 2)[:, None, None]
+            a0 = np.stack([sh_["stamens"] for sh_, k in zip(shapes, st) if k])[:, :, None]
+            up = -math.pi / 2 - ((a0 + math.pi) % TAU - math.pi)
+            up = (up + math.pi) % TAU - math.pi
+            ang = a0 + up * np.stack([sh_["bend"] for sh_, k in zip(shapes, st) if k])[:, :, None] * tt ** 3
+            length = (reach[st, None, None] * np.stack([sh_["slen"] for sh_, k in zip(shapes, st) if k])[:, :, None]
+                      * se * (1.0 + 0.07 * pulse))
+            sx = hx[st, None, None] + length * tt * np.cos(ang)
+            sy = hy[st, None, None] + length * tt * np.sin(ang) * fy[st] / aspect
+            self.add(sx, sy, 0.6)
+            tip = np.minimum(1.0, 0.85 + 0.15 * flash[st])
+            for v in np.unique(tip):
+                k = tip == v
+                self.add(sx[k, :, -1], sy[k, :, -1], float(v), dots=True)
+        self.add(hx, hy, 0.9, dots=True)
+
+    def lines(self) -> np.ndarray:
+        self.finish()
+        return np.concatenate(self.segs) if self.segs else np.zeros((0, 6), np.float32)
+
+    def points(self) -> np.ndarray:
+        self.finish()
+        return np.concatenate(self.dots) if self.dots else np.zeros((0, 4), np.float32)
+
+
+def spider_lily_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Spider Lily for a GPU (the Android app), on the points path (``_points``): the riverbank
+    advanced exactly as for the dots; the sky, moon, far bank and river are the background shader's
+    (``PointsGpu.LILY_BG_FS``, from 12 numbers), every flower its strokes (``_plants`` into
+    ``_Strokes``): petals, stamens, stems and torn petals as lines, hearts and pollen as dots.
+    ``spider_lily_gpu_bytes`` hands over the bytes. ``None`` when small.
+
+    Background numbers: the scene height, the dot aspect, the far and near bank rows, the moon's
+    x, y and radius, the glow's and the halo's weight, the time, how far the current has run
+    (columns), the speck size."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 24 or dc < 32:
+        return None
+    st = _state(ctx, dr, dc)
+    _advance(ctx, st, dr, dc)
+    sc = st["scene"]
+    strokes = _Strokes()
+    _plants(ctx, st, dr, dc, strokes)
+    t = float(ctx.t)
+    mx, my, mr = sc["moon"]
+    bg = (sc["sh"], sc["aspect"], sc["yf"], sc["yn"], mx, my, mr, 0.01 + 0.07 * st["glow"],
+          0.05 + 0.08 * st["glow"], t, t * CURRENT * dc, speck_block(sc["sh"]))
+    lut = ctx.ramp(0.4 + 0.6 * np.arange(17, dtype=np.float32) / 16.0)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.01, 4, bg, points=strokes.points(),
+                                         lines=strokes.lines())
+    return vals
+
+
+def spider_lily_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``spider_lily_gpu``: this frame's strokes (every frame; nothing is kept)."""
+    st = ctx.state.get("higanbana")
+    return b"" if st is None else st.get("gpu_bytes", b"")
 
 
 @mode("Spider Lily", group="lofi", after="Night Train",

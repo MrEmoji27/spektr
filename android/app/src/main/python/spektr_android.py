@@ -139,11 +139,13 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "JP Chords": (37, "jp_music", "jp_chords_gpu"),
                    "JP Tracker": (38, "jp_music", "jp_tracker_gpu"),
                    "Night Train": (39, "train", "night_train_gpu"),
-                   "Accelerando": (40, "accelerando", "accelerando_gpu")}
+                   "Accelerando": (40, "accelerando", "accelerando_gpu"),
+                   "Spider Lily": (41, "higanbana", "spider_lily_gpu")}
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Night Train": "night_train_gpu_bytes",
-                   "Accelerando": "accelerando_gpu_bytes", "Constellations": "constellations_gpu_bytes",
+                   "Accelerando": "accelerando_gpu_bytes",
+                   "Spider Lily": "spider_lily_gpu_bytes", "Constellations": "constellations_gpu_bytes",
                    "Star Trails": "star_trails_gpu_bytes", "Snow": "snow_gpu_bytes",
                    "Rain": "rain_gpu_bytes", "Ember": "ember_gpu_bytes",
                    "Kaleidoscope": "kaleidoscope_gpu_bytes", "Valentine": "valentine_gpu_bytes",
