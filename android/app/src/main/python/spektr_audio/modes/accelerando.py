@@ -1,9 +1,11 @@
 """Accelerando: a plain under a turning sky, where the music is the clock.
 
-Every beat moves time on a step, eased in 70 ms, so the sun, the moon and the stars jump along
-their paths and the sundial's shadow ticks round like a clock hand. The steps grow with the song;
+Time runs at the song's tempo: a step's worth of the day every beat, spread smoothly over the beat
+(user, 2026-11-27: it ticked a step a beat and did not look smooth), so a fast song turns the sky
+fast and a slow one slowly, and the sundial's shadow sweeps round like a clock hand. The steps grow
+with the song;
 a build hurries time, a drop sends whole days racing past, and when the rush is spent time settles
-on a new dawn. Each frame is a short exposure (``EXPO_S``): a tick leaves a brief smear, a racing
+on a new dawn. Each frame is a short exposure (``EXPO_S``): a slow sky leaves a short smear, a racing
 sun draws its whole arc and the stars draw rings round the pole. Light is the exposure's average,
 so the sky never flashes however fast the days go. The chord warms the horizon; in silence time
 stops."""
@@ -21,7 +23,7 @@ from .lanterns import _hear
 TAU = 2.0 * math.pi
 #: Where the ground starts, as a share of the height.
 HORIZON = 0.62
-#: Time moved on each beat, in days: from a calm song to the loudest part of one.
+#: Time moved over each beat, in days: from a calm song to the loudest part of one.
 STEP_CALM = 1.0 / 72.0
 STEP_PEAK = 1.0 / 16.0
 #: A beat's step is eased in this long (seconds), as Retro's.
@@ -172,14 +174,12 @@ def _advance(ctx: Ctx, st: dict) -> float:
     st["rush"] += (want - st["rush"]) * (1.0 - math.exp(-dt / tau))
     rush = st["rush"]
 
-    # The clock: a step a beat, eased; the rush's flow on top; a new dawn when a rush is spent.
+    # The clock: a step a beat, run smoothly at the song's tempo (with none, as at 100 BPM); the
+    # rush's flow on top; a new dawn when a rush is spent.
     if not ctx.silent:
         step = (STEP_CALM + (STEP_PEAK - STEP_CALM) * m.intensity) * (1.0 + 3.0 * rush)
-        if ctx.tempo_bpm > 0.0:
-            if m.beat:
-                st["day_to"] += step
-        else:
-            st["day_to"] += step / 0.6 * dt
+        beats_s = ctx.tempo_bpm / 60.0 if ctx.tempo_bpm > 0.0 else 1.0 / 0.6
+        st["day_to"] += step * beats_s * dt
         flow = FLOW_MAX * rush * rush * dt
         st["day"] += flow
         st["day_to"] += flow
@@ -410,7 +410,7 @@ def accelerando_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
 
 
 @mode("Accelerando", group="lofi", after="Breakers",
-      blurb="a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand, a drop sends days racing past")
+      blurb="a plain under a turning sky: time runs at the song's tempo and the sundial's shadow sweeps like a clock hand, a drop sends days racing past")
 def accelerando(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 20 or dc < 24:

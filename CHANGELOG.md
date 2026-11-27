@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Accelerando runs at the song's tempo, smoothly (2026-11-27).** It moved time a step on every
+beat, eased in 70 ms: the sun, moon and stars jumped and the user found it not smooth. Now the same
+step a beat is spread evenly over the beat, so the sky turns at a speed set by the BPM, a fast song
+fast and a slow one slow; with no tempo, as at 100 BPM. Builds, drops and the new dawn after a rush
+are as before.
+
 **Night Train and Accelerando on the Android GPU (2026-11-27).** The two scenes were desktop-only; on the tablet each now
 runs in a shader at the screen's own detail, 60 fps, 1.8 ms a frame, Python's share down to 0.5 ms.
 Accelerando's stars turn round the pole with whole trails, each read from its own ring.

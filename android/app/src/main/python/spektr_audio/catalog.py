@@ -89,7 +89,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Lighthouse', 'lofi', "a lighthouse over a night sea: its beam turns once a bar and flashes on the beat, every melody note puts a ship's light on the horizon, the downbeat throws spray off the rocks", False, 'lighthouse'),
     ('Static Shooting Star', 'lofi', 'a night sky over a ridge: every melody note sends a meteor across, the chord glows behind the hills', False, 'cosmos'),
     ('Breakers', 'lofi', "a beach at night: rollers come in from the horizon and break on the downbeat, every melody note is a glint on the water, the chord lights the moon's path", False, 'breakers'),
-    ('Accelerando', 'lofi', "a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand, a drop sends days racing past", False, 'accelerando'),
+    ('Accelerando', 'lofi', "a plain under a turning sky: time runs at the song's tempo and the sundial's shadow sweeps like a clock hand, a drop sends days racing past", False, 'accelerando'),
     ('Night Train', 'lofi', 'a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past', False, 'train'),
     ('Spider Lily', 'lofi', 'red spider lilies on a riverbank at night: every melody note unfurls a flower, every beat rolls a sway through the field, a drop lifts petals into the sky, the river carries a flower past', False, 'higanbana'),
     ('Higanbana', 'lofi', 'one big red spider lily that opens when it comes up, then the music is its light: loud lights it full, every beat runs a wave of light up the stem and out to the anthers', False, 'lycoris'),

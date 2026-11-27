@@ -16,3 +16,11 @@ each whole column of distance, so a fragment reads only the stars of its own rin
 Each star is drawn exactly where it is, its trail whole; the terminal snaps it to a block and
 samples the trail at 48 points. Lines (rim, hour marks, hatching, furrows, horizon) are
 `min(half a design dot, 1.5 screen dots)` thick. Tablet: 60 fps, 1.8 ms a frame, Python 0.5 ms.
+
+## At the song's tempo (2026-11-27)
+
+The user, watching it: "not smooth", and "its speed tied to the bpm of the song". The clock moved a
+step on every beat (`m.beat`), eased in `STEP_S`. Now `day_to` grows by `step * bpm / 60 * dt` every
+frame: the same distance a beat, laid evenly across it, so time runs at a speed the tempo sets.
+No tempo: 1/0.6 beats a second (100 BPM), as the old free-running fallback. The ease (`STEP_S`)
+stays and now only smooths changes of speed.
