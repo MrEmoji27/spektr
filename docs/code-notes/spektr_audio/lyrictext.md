@@ -1,7 +1,7 @@
 # `spektr_audio/lyrictext.py`
 
 Written for this project, not moved out of code (see [the index](../README.md)).
-Added 2026-10-03. Planned in `docs/superpowers/specs/2026-09-30-lyric-engine-and-now-line-design.md`.
+Added 2026-10-03.
 
 ## Why
 

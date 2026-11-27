@@ -27,7 +27,8 @@ def _tracked() -> list[str]:
 
 
 def test_nothing_under_docs_internal_is_tracked():
-    leaked = [p for p in _tracked() if p.startswith("docs/internal/")]
+    leaked = [p for p in _tracked()
+              if p.startswith(("docs/internal/", "docs/superpowers/"))]
     assert not leaked, (
         "internal planning documents are staged for the public repo: "
         + ", ".join(leaked)
@@ -84,7 +85,8 @@ def test_no_public_doc_links_to_an_internal_one():
         if rel not in _tracked():
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
-        if "docs/internal/" in text or "android-3d.md" in text:
+        if any(k in text for k in ("docs/internal/", "docs/superpowers/", "next-session.md",
+                                   "android-3d.md")):
             bad.append(rel)
     assert not bad, "public documents pointing at internal ones: " + ", ".join(bad)
 
