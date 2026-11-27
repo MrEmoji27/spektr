@@ -190,6 +190,7 @@ class Splash(Widget):
         glint_at = -0.3 + 1.6 * _smooth(g) if 0.0 <= g <= 1.0 else None
         dim = mix(bg, fg, 0.45 if _luminance(bg) > 0.4 else 0.3)
         hexes = getattr(palette, "hexes", None)
+        hue = palette.hue_now(max(gw, len(levels))) if hexes else None
         # A beat lifts the graph and the colours a little, then it dies in PULSE_S.
         kick = 0.25 * self.pulse if built >= 0 else 0.0
         rows = []
@@ -212,7 +213,7 @@ class Splash(Widget):
                 lit = levels[x] + kick >= lift - 0.5 / gh
                 if hexes and (lit or head):
                     level = 1.0 if head else min(1.0, 0.35 + 0.65 * float(levels[x]) + kick)
-                    colour = hexes[palette.index(level)]
+                    colour = hexes[int(palette.lit(palette.index(level), float(hue[x])))]
                     if not head and behind < TRAIL and sweep < gw:
                         colour = mix(colour, fg, 0.5 * (1.0 - behind / TRAIL))   # afterglow
                 else:
@@ -233,7 +234,7 @@ class Splash(Widget):
                     meter.append(" ")
                     continue
                 v = float(np.clip(v + kick, 0, 1))
-                meter.append(LEVELS[int(round(v * 8))], _style(hexes[palette.index(0.3 + 0.7 * v)]))
+                meter.append(LEVELS[int(round(v * 8))], _style(hexes[int(palette.lit(palette.index(0.3 + 0.7 * v), float(hue[x])))]))
         rows.append(meter)
         rows.append(Text(""))
         # The tagline comes up out of the background while the sweep crosses.

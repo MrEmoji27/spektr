@@ -277,8 +277,9 @@ def frame(name: str, group: str, w: int, h: int, t: float, bands, wave, energy: 
 
 
 def _to_text(G, L, K, palette, paper: str) -> list[Text]:
-    idx = palette.indices(L)
-    deco = mix(paper, palette.hexes[palette.index(0.55)], 0.5)
+    hue = palette.hue_now(G.shape[1])
+    idx = palette.lit(palette.indices(L), hue[None, :])
+    deco = mix(paper, palette.hexes[int(palette.lit(palette.index(0.55), float(hue[G.shape[1] // 2])))], 0.5)
     rows = []
     for y in range(G.shape[0]):
         row = Text(no_wrap=True, overflow="crop")

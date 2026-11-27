@@ -527,6 +527,7 @@ def all_themes(config_dir: Path | None = None) -> dict[str, Theme]:
 # little.
 
 RAINBOW_HUES = 16
+RAINBOW_SECONDS_PER_CYCLE = 10.7   # one turn of the hues
 RAINBOW_LEVELS = 15
 RAINBOW_SIZE = RAINBOW_HUES * RAINBOW_LEVELS
 _RAINBOW_MID = 0.45          # where on the levels the full colour is reached
@@ -699,6 +700,26 @@ class Palette:
 
     def style(self, norm: float) -> Style:
         return self.styles[self.index(norm)]
+
+    def lit(self, idx, hue=0.0):
+        """Ramp indices (0..63) as indices into ``hexes``, turned to ``hue`` (0..1, broadcast) for
+        an animated theme: in the rainbow's paint table, that brightness at that hue; on the
+        theme's own colour loop, moved that far round it. Anything drawn outside the picture (the
+        name card, the splash) goes through here: the palette is no longer rebuilt every frame,
+        so without it they stood still in a few fixed colours."""
+        if not self.theme.animated:
+            return idx
+        if self.table:
+            return rainbow_index(idx, hue)
+        shift = np.floor(np.asarray(hue, dtype=np.float64) * RAMP_STEPS).astype(np.int64)
+        return ((np.asarray(idx, dtype=np.int64) + shift) % RAMP_STEPS).astype(np.int32)
+
+    def hue_now(self, w: int):
+        """``w`` columns' hues now, turning as the picture's do (zeros for a still theme)."""
+        if not self.theme.animated:
+            return np.zeros(w)
+        import time
+        return rainbow_hues(w, time.monotonic() / RAINBOW_SECONDS_PER_CYCLE)
 
 
 def _C(hex_value: str):

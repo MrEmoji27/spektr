@@ -594,3 +594,13 @@ two styles) the screen is drawn again. The UI (hero, splash) keeps the plain pal
 Android still runs the old loop on every mode (`spektr_android._rainbow`): Kotlin takes a 64-colour
 ramp from `colours()`.
 
+
+### Outside the picture: `Palette.lit` (2026-11-27)
+
+The name card (`ui/namecard.py`) and the splash (`ui/splash.py`) paint with `palette.hexes` too.
+With the paint table, entry 40 is not "bright" but hue 2, level 10: they read it as a ramp and
+stood still in a few colours. With the plain loop nothing turns it any more (`set_phase` has no
+caller since the picture turns its own indices). `lit(idx, hue)` gives the entry for a brightness at
+a hue in either case; `hue_now(w)` gives the columns' hues on the same clock as the picture
+(`RAINBOW_SECONDS_PER_CYCLE`, moved here from the widget). Test:
+`tests/test_theme_background.py::test_the_name_card_turns_in_the_rainbow`.

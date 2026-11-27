@@ -258,3 +258,25 @@ def test_the_widget_toggles_live_and_the_setting_survives_a_restart(tmp_path):
 def test_the_setting_is_clamped_to_a_bool():
     assert config.Settings(transparent_background=1).clamp().transparent_background is True
     assert config.Settings(transparent_background=None).clamp().transparent_background is False
+
+
+@pytest.mark.parametrize("table", [False, True])
+def test_the_name_card_turns_in_the_rainbow(monkeypatch, table):
+    """The name card paints outside the picture. Once the palette stopped being rebuilt every
+    frame it stood still in a few colours; it reads its hues through ``Palette.lit`` now."""
+    import time
+
+    from spektr_audio.ui import namecard
+
+    pal = Palette(BUILTIN["rainbow"], table=table)
+    bands = np.full(32, 0.7)
+
+    def colours(at: float) -> set:
+        monkeypatch.setattr(time, "monotonic", lambda: at)
+        rows = namecard.frame("Bars", "", 60, 8, 1.0, bands, None, 0.6, 0.0, pal, "#000000")
+        return {str(span.style.color.triplet) for row in rows for span in row.spans
+                if span.style and span.style.color}
+
+    a, b = colours(100.0), colours(103.0)
+    assert len(a) >= 6, "the card should run through the hues across its width"
+    assert a != b, "the card should turn with time"
