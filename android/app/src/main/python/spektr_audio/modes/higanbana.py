@@ -446,8 +446,8 @@ class _Strokes:
 
     A line is already a dot wide on the GPU, so a curve needs few samples: ``step`` (the flowers
     sample at it) and at most ``SEGS`` segments a curve; a petal's two edge curves (``edge``) are
-    left out, and a blob (``blob``, its offsets along the last axis) is one round point at its
-    middle. At the tablet's grid: about 4,000 segments a frame, not 12,500."""
+    left out, and a blob (``blob``) is its dots, each a round point. About 4,400 segments a frame,
+    not 12,500."""
 
     step = 2.0
     SEGS = 6
@@ -462,9 +462,7 @@ class _Strokes:
         if edge:
             return
         xs, ys = np.broadcast_arrays(np.asarray(xs, np.float32) - 0.5, np.asarray(ys, np.float32) - 0.5)
-        if blob:
-            xs, ys = xs.mean(axis=-1), ys.mean(axis=-1)
-        elif not dots and xs.ndim and xs.shape[-1] > self.SEGS + 1:
+        if not (dots or blob) and xs.ndim and xs.shape[-1] > self.SEGS + 1:
             keep = np.unique(np.linspace(0, xs.shape[-1] - 1, self.SEGS + 1).round().astype(np.int64))
             xs, ys = xs[..., keep], ys[..., keep]
         if dots or blob or xs.ndim == 0 or xs.shape[-1] < 2:
@@ -541,10 +539,18 @@ class _Strokes:
             sy = hy[st, None, None] + length * tt * np.sin(ang) * fy[st] / aspect
             self.add(sx, sy, 0.6)
             tip = np.minimum(1.0, 0.85 + 0.15 * flash[st])
+            rp = np.maximum(1, (reach[st] * 0.018).astype(np.int32))
             for v in np.unique(tip):
-                k = tip == v
-                self.add(sx[k, :, -1], sy[k, :, -1], float(v), dots=True)
-        self.add(hx, hy, 0.9, dots=True)
+                for r in np.unique(rp):
+                    k = (tip == v) & (rp == r)
+                    if k.any():
+                        ox, oy = _blob(int(r))
+                        self.add(sx[k, :, -1, None] + ox, sy[k, :, -1, None] + oy, float(v), dots=True)
+        rh = np.maximum(1, (reach * 0.06).astype(np.int32))
+        for r in np.unique(rh):
+            k = rh == r
+            ox, oy = _blob(int(r))
+            self.add(hx[k, None] + ox, hy[k, None] + oy, 0.9, dots=True)
 
     def lines(self) -> np.ndarray:
         self.finish()

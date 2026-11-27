@@ -22,7 +22,10 @@ runs in a shader at the screen's own detail, 60 fps, 1.8 ms a frame, Python's sh
 Accelerando's stars turn round the pole with whole trails, each read from its own ring. Spider
 Lily's flowers go as strokes over a riverbank shader, all of them drawn at once (19 ms a frame
 one by one, 4 ms together). Higanbana's 3D flower goes as lines, kept once open, each end lit by
-the beat's wave as its dots are. All four at 60 fps on the tablet; the dot pictures are unchanged.
+the beat's wave as its dots are. All four at 60 fps on the tablet; the dot pictures are unchanged. Then the user, on the tablet: big, thick lines,
+"awful to look at". Built on the tablet's own dots (226 x 136) a dot is 11 px. The bridge now
+builds these four on three times the dots each way (`GPU_FINE`): about what the terminal draws
+them at, lines a few pixels thin, the far lilies and the stars fine. Still 60 fps.
 Wires and roofs are smooth curves and lines are a few pixels thin, where the dot picture made them
 11 px bands.
 

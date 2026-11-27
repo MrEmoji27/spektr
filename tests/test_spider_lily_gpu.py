@@ -129,7 +129,7 @@ def test_the_strokes_cover_what_the_terminal_lights():
     # Each way, nearly every lit place has the other's within two dots.
     assert (gpu & binary_dilation(dots, iterations=2)).sum() / gpu.sum() > 0.95
     assert (dots & binary_dilation(gpu, iterations=2)).sum() / dots.sum() > 0.9
-    assert m < 6000 and n < 1500                     # light enough to cross the bridge every frame
+    assert m < 6000 and n < 4500                     # light enough to cross the bridge every frame
 
 
 def test_the_kotlin_side_agrees():

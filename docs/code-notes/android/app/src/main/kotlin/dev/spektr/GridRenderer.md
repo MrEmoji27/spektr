@@ -241,3 +241,11 @@ of dots: `uploadTable` puts any scene's table (TABLE_IDS) into `skyTex[0]` as R3
 many rows as it needs. Python sends it only when the size is new; a frame without bytes keeps the
 last one. Lines are `hw = min(0.5, 1.5 * dr / uOut.y)` design dots half-wide, so the scene is as
 fine as the screen. Shaders are checked with glslang before they go to the device.
+
+## Finer than the tablet's cells (2026-11-27)
+
+`spektr_android.GPU_FINE`: GPU scenes the bridge builds on a finer grid, as a factor on the cells
+(Night Train, Accelerando, Spider Lily, Higanbana: 3). The mode gets a copy of the context with
+`w` and `h` times the factor; the shaders read the design size from the floats, so nothing else
+changes. On the tablet's own 226 x 136 dots a dot was 11 px and the user found the scenes coarse;
+at 3x (678 x 408) they are drawn about as fine as the terminal draws them at sixel 2x.

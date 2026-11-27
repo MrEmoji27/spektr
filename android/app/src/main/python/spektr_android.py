@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import struct
@@ -142,6 +143,12 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "Accelerando": (40, "accelerando", "accelerando_gpu"),
                    "Spider Lily": (41, "higanbana", "spider_lily_gpu"),
                    "Higanbana": (42, "lycoris", "higanbana_gpu")}
+#: GPU scenes built on a finer grid than the tablet's cells: this many times the dots each way.
+#: Built on the tablet's own dots (226 x 136) a design dot is 11 px: every line a dot thick, the
+#: hatching five dots apart, a flower's heart one bead, and the user found them big and coarse
+#: (2026-11-27). At 3x they have about the detail the terminal draws them at (sixel 2x).
+GPU_FINE = {"Night Train": 3, "Accelerando": 3, "Spider Lily": 3, "Higanbana": 3}
+
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Night Train": "night_train_gpu_bytes",
@@ -1286,12 +1293,14 @@ class Engine:
             shader_id, module, fn = GPU_FIELD_NAMES[name]
             mod = importlib.import_module(f"spektr_audio.modes.{module}")
             m0 = time.thread_time()
-            vals = getattr(mod, fn)(ctx)
+            fine = GPU_FINE.get(name, 1)
+            gctx = dataclasses.replace(ctx, w=ctx.w * fine, h=ctx.h * fine) if fine > 1 else ctx
+            vals = getattr(mod, fn)(gctx)
             extra = b""
             if vals is not None and name in GPU_FIELD_BYTES:
-                key = (name, ctx.dot_cols, ctx.dot_rows)
+                key = (name, gctx.dot_cols, gctx.dot_rows)
                 town = key != self._gpu_town
-                extra = getattr(mod, GPU_FIELD_BYTES[name])(ctx, town)
+                extra = getattr(mod, GPU_FIELD_BYTES[name])(gctx, town)
                 self._gpu_town = key
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
