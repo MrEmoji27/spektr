@@ -66,6 +66,8 @@ class Reaction:
         self._t = -1.0
         self._seen_accent = 0
         self._seen_hit = 0
+        self._seen_strength = 0.0
+        self._big_seq = -1          # the hit last counted as big: looked at no more
         self._punch_until = -1.0
         self._key: tuple | None = None
         self._env_avg = np.zeros(5)
@@ -109,6 +111,7 @@ class Reaction:
             self._seen_drop = drop
         if not hits_on or frame.silent:
             self._seen_hit = hits.seq
+            self._seen_strength = hits.strength
             self._seen_drop = drop
             return bands, left, right, punch
         if drop != self._seen_drop:
@@ -125,8 +128,12 @@ class Reaction:
             if len(tr) == len(left):
                 left = np.minimum(left * tr, 1.0)
                 right = np.minimum(right * tr, 1.0)
-        if hits.seq != self._seen_hit:
+        # A hit fires on its way up and its strength grows for a hop or two (audio/hits.py), so a
+        # hit is looked at again while it climbs, until it counts.
+        fresh = hits.seq != self._seen_hit
+        if fresh or (hits.seq != self._big_seq and hits.strength > self._seen_strength):
             self._seen_hit = hits.seq
+            self._seen_strength = hits.strength
             groups = hits.last_groups
             bpm_now = float(getattr(frame, "tempo_bpm", 0.0) or 0.0)
             ph = float(getattr(frame, "beat_phase", 0.0) or 0.0) % 1.0
@@ -138,6 +145,7 @@ class Reaction:
                 # the old levels read hotter (Plasma lost its theme, the meters sat in the red).
                 self._punch_until = now + HIT_PUNCH_S
                 self.extra += 1
+                self._big_seq = hits.seq
                 self._hit_strength = hits.strength
                 self._hit_newer = True
                 self._drop_newer = False

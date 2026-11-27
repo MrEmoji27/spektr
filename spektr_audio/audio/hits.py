@@ -17,8 +17,8 @@ NAMES = tuple(g[0] for g in GROUPS)
 N_MEL = 40
 WINDOW_S = 0.021      # the analysis window: short, so a sixteenth is sharp
 LAG_S = 0.0107        # the rise is taken against the frame this long ago (2 hops at 48 kHz)
-PEAK_S = 0.0054       # a peak is the highest within this either side (1 hop at 48 kHz)
 # ...against the loudest of each mel band and its two neighbours (SuperFlux): a pitch moving by one band is not a rise, a new note is.
+RAISE_S = 0.025       # a band fires on its way up; its light follows the rise this long after
 HISTORY_S = 0.5       # each band's threshold comes from this much of its own past
 K_DEV = 1.4           # threshold: median + K_DEV * mean deviation...
 PEAK_FRAC = 0.12      # ...and at least this share of the band's own recent loudest rise
@@ -103,9 +103,9 @@ class Hits:
         self._hi = 0
         self._filled = 0
         self._lag = max(1, int(round(LAG_S * hop_rate)))
-        self._side = max(1, int(round(PEAK_S * hop_rate)))
         self._past: list[np.ndarray] = []
-        self._recent = [np.zeros(n_g) for _ in range(2 * self._side + 1)]
+        self._recent = [np.zeros(n_g) for _ in range(2)]
+        self._ready = np.ones(n_g, dtype=bool)   # a band may fire: its last rise has turned down
         self._peak = np.full(n_g, 1e-6)
         self._peak_decay = 0.5 ** (1.0 / (PEAK_HOLD_S * hop_rate))
         self._decay = np.exp(-1.0 / (np.asarray(DECAY_S) * hop_rate))
@@ -135,6 +135,7 @@ class Hits:
         self._past.clear()
         for row in self._recent:
             row[:] = 0.0
+        self._ready[:] = True
         self._fast = None
 
     def feed(self, mono: np.ndarray, now: float) -> None:
@@ -170,24 +171,27 @@ class Hits:
         np.maximum(flux, self._peak * self._peak_decay, out=self._peak)
 
         if self._filled >= 16:
-            k = self._side
-            mid = recent[k]
-            t_mid = now - k * self._dt
-            # A local peak, out of its refractory time, first; the threshold only for those.
-            maybe = (mid > 1e-4) & (t_mid - self._t_band >= self._refractory)
-            for j in range(k):
-                maybe &= mid >= recent[j]
-            for j in range(k + 1, 2 * k + 1):
-                maybe &= mid > recent[j]
+            # Fire on the way up: the first hop a rising band clears its threshold, not a hop after
+            # its peak. Waiting for the peak cost ~12 ms on a kick (fired at +18 ms, one 60 fps
+            # frame too late; the flux is past half its peak at +7). One fire per peak: a band
+            # re-arms once its rise turns down. The strength grows to the peak's while it climbs.
+            new, prev = recent[-1], recent[-2]
+            self._ready |= new < prev
+            climbing = ~self._ready & (now - self._t_band <= RAISE_S) & (new > prev)
+            if climbing.any():
+                self._raise(climbing, new / np.maximum(self._peak, 1e-9))
+            maybe = (self._ready & (new > 1e-4) & (new > prev)
+                     & (now - self._t_band >= self._refractory))
             if maybe.any():
                 hist = self._hist[: self._filled]
                 n = hist.shape[0]
                 med = np.partition(hist, n // 2, axis=0)[n // 2]
                 dev = np.abs(hist - med).sum(axis=0) * (1.0 / n)
                 thresh = np.maximum(med + K_DEV * dev, PEAK_FRAC * self._peak)
-                fired = maybe & (mid > thresh)
+                fired = maybe & (new > thresh)
                 if fired.any():
-                    self._fire(fired, mid / np.maximum(self._peak, 1e-9), t_mid)
+                    self._ready &= ~fired
+                    self._fire(fired, new / np.maximum(self._peak, 1e-9), now)
         self._hist[self._hi] = flux
         self._hi = (self._hi + 1) % len(self._hist)
         self._filled = min(self._filled + 1, len(self._hist))
@@ -212,6 +216,14 @@ class Hits:
         while self._hit_times and t - self._hit_times[0] > 2.0:
             self._hit_times.pop(0)
         r.density = len(self._hit_times) / 2.0
+
+    def _raise(self, climbing: np.ndarray, size: np.ndarray) -> None:
+        """A band that fired on its way up is still climbing: its light and the hit's strength
+        follow it up to the peak. Same hit, same seq."""
+        r = self.reading
+        strength = np.clip(size, 0.0, 1.0)
+        r.env[climbing] = np.maximum(r.env[climbing], 0.35 + 0.65 * strength[climbing])
+        r.strength = max(r.strength, float(strength[climbing].max()))
 
     def _tone_and_change(self, logm: np.ndarray, mel: np.ndarray, now: float) -> None:
         r = self.reading

@@ -83,3 +83,12 @@ picture barely moved on the beat. The loss was here and in the analyser, not in 
 Offline, the Void stretch, glide, bass quarter of the bars: swing 0.276 -> 0.484 of the mean;
 mean 3 s after the drop over 3 s before 1.54x -> 1.69x. The whole-bar mean hides it on that track:
 it sidechains, so the mids duck on every kick.
+
+## A hit that grows into a big one (2026-11-27)
+
+The hit detector fires on the way up now (audio/hits.md) and the strength climbs to the peak's
+over a hop or two. `step` looks at a hit again while it climbs (`_seen_strength`) until it counts
+as big (`_big_seq`), so the punch lands a hop after the hit at most and never twice for one hit.
+Tried and dropped the same day: a 0.18 s cap on the release (p050 at 227 BPM, tempo read at 114,
+hit .77 -> .80, contrast median 6.4 -> 5.0) and doubling a tempo under 125 for react (p050 .86,
+contrast 3.2: slow songs punched on the off-beat). The octave is the tempo tracker's to settle.

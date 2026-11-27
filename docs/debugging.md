@@ -846,6 +846,14 @@ beats. Tap along and compare with the tempo spektr shows. No tempo yet (the firs
 free time): every hit at full strength, as before. Retro's floor and sun stripes move in a step on each
 beat and rest between, by design; with no tempo they slide.
 
+**Fires on the way up (2026-11-27).** A hit fires when its rise clears the threshold, about 6 ms
+into a kick, and its light grows to the peak's over the next hop or two. Before, it waited for the
+peak and a hop more: 18 ms, a 60 fps frame late. If a kick looks a frame late on a song, check
+react is on hits; with beat the old onset detector runs (about 27 ms). A song whose tempo spektr
+reads at half (a 227 BPM song read as 114) catches fewer beats: the bars fall in half a beat of the
+tempo it believes, which is a whole real beat. Known, left alone: the fixes cost more than they
+gave (`docs/code-notes/spektr_audio/react.md`).
+
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
 scores the detector on tracks where every hit is known.

@@ -27,8 +27,8 @@ It stays as it was: the beat tracker, the bar tracker, the drums and the accents
   (SuperFlux, Böck and Widmer 2013): a pitch moving one band is not a rise, a new note is.
 - Averaged into five bands (`GROUPS`): low 30-150 Hz, bass 150-500, mid 500-2500, high
   2500-7000, air 7000+.
-- Each band fires on a local peak (a hop either side) above the median of its own last half second
-  plus `K_DEV` mean deviations, and above `PEAK_FRAC` (0.12) of its own loudest recent rise,
+- Each band fires on its way up (since 2026-11-27, see below): the first hop its rise clears the
+  median of its own last half second plus `K_DEV` mean deviations, and above `PEAK_FRAC` (0.12) of its own loudest recent rise,
   outside its refractory time (`REFRACTORY_S`, 90 ms low down to 45 ms air: a kick's pitch falls
   ~160 to ~50 Hz in its first 50 ms and a slide glides ~60 ms, each read as a second rise in the
   next band over until the slow bands waited longer).
@@ -74,10 +74,29 @@ the onset detector, and resets it on the gate's silence. Every frame carries a c
 
 ## Rate-independent timing (2026-11-07, debug pass)
 
-`LAG_S` (10.7 ms) and `PEAK_S` (5.4 ms) replace a lag of 2 hops and a peak window of 1 hop. A hop
+`LAG_S` (10.7 ms) and `PEAK_S` (5.4 ms, gone since 2026-11-27) replace a lag of 2 hops and a peak window of 1 hop. A hop
 is 5.3 ms at 48 kHz but 2.7 ms at 96, where precision fell to 0.61 (0.72 at 48). Now, on acid-7:
 22.05 kHz R 0.99 P 0.77, 44.1 R 0.99 P 0.75, 48 R 0.99 P 0.72 (unchanged), 96 R 0.99 P 0.71.
 Silence: no hits in a 3 s gap, normal at once after it.
+
+## Fire on the way up (2026-11-27)
+
+The bands used to fire on a local peak, confirmed a hop later. On a kick the flux is past half its
+peak 7 ms in and peaks at 12; the hit came out at +18 ms. A 60 fps picture is drawn every 16.7 ms,
+so +18 missed a frame and the kick showed at +33. cliamp showed it at +17.
+
+Now a band fires the first hop its rise clears the threshold while still climbing (`_ready`: a band
+re-arms once its rise turns down, so one fire per peak; the refractory times stand). For
+`RAISE_S` (25 ms) after, while the rise keeps climbing, `_raise` lifts the band's light and the
+hit's strength toward the peak's. Same hit, same `seq`; react.py looks at a hit again while its
+strength grows, so a kick that starts at 0.5 and peaks at 0.9 still counts as big, once.
+
+Numbers. Acid bench (tools/acid_bench.py, 3 tracks) delay 16.7 -> 6.2 ms at 48 kHz, 17.1 -> 4.6 at
+96, 17.9 -> 7.1 at 44.1; F within 0.012 of before either way (48k .832/.902/.799 -> .820/.897/.794),
+kick recall 0.95 -> 1.0 on track 2. Hits a second +0-4% on real songs; beats covered unchanged.
+Head to head, 24 songs, Bars (docs/internal/head-to-head.md): picture latency median 11.5 -> 3 ms,
+contrast 4.30 -> 6.39, bass hit 0.81 -> 0.84, bass latency 17.5 -> 10.5. Rave loop 33 -> 17 ms,
+metal 24 -> 19 and hit 0.81 -> 1.0. `PEAK_S` is gone.
 
 ## Comments moved 2026-11-09 (fewer-comments sweep)
 

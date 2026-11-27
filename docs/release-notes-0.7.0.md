@@ -85,6 +85,13 @@ second on that track. Settings, **react to**: hits, or beat for the old way. **G
 (desktop) draws it band by band: a kick's shockwave, a bass note's ring, a mid's arc, a hat's
 spark.
 
+A hit fires the moment it rises past its threshold, not a hop after its peak: a kick is heard 6 ms
+in, where it took 18 and missed a 60 fps frame. Same hits, 10-13 ms sooner. Against cliamp and cava,
+on 24 songs with hand-tapped beats and the same audio into each: spektr's picture answers the beat
+in 3 ms (cliamp 10, cava 42), the beat stands out of the off-beat 6.4 times (cliamp 1.9, cava 4.4),
+and it catches 84% of the bass kicks (cliamp 73, cava 62). cliamp catches a few more beats over the
+whole picture (98% to 93%) because it moves on everything.
+
 ### The pads move now
 
 **Lanterns** is for music with no words: classical, instrumentals, lofi beats. A lake at

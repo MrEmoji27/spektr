@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The beat lands a frame sooner (2026-11-27).** The hit detector waited for each attack to peak
+and then a hop more to be sure: a kick came out 18 ms late, just past a 60 fps frame, so the
+picture showed it at 33 ms. cliamp showed it at 17. Now a band fires the moment its rise clears the
+threshold, and its light grows to the peak's a hop or two later. Same hits (F within 1% on the acid
+bench), 10-13 ms sooner at every sample rate. On 24 real songs against hand taps the picture
+answers the beat in 3 ms (median, was 11.5; cliamp 10), the beat stands out of the off-beat 6.4x
+(was 4.3; cliamp 1.9), and the bass catches 84% of kicks (was 81%; cliamp 73%, cava 62%).
+
 **spektr knows where it runs (2026-11-27).** Four bits of code each guessed the terminal on their
 own: the doctor, the glow, the double-size lyric rows, the sixel tricks. Now one module does it
 (`termenv.py`): the terminal (Windows Terminal, Windows Terminal as the default terminal, the old

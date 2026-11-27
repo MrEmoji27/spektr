@@ -762,7 +762,20 @@ or beat, the old way, only the big ones. `spektr --react beat`. When it knows th
 comes first: the hits between the beats show at a third of their strength.
 
 On synthetic acid with every hit known (`python tools/acid_bench.py`), it hears 90 to 99% of
-the hits; the onset detector before it heard 12 to 36%.
+the hits; the onset detector before it heard 12 to 36%. A band fires the moment its rise clears
+its threshold, not after the peak: a hit is heard about 6 ms in, so the kick reaches the very next
+frame at 60 fps.
+
+Against cliamp and cava on 24 songs with hand-tapped beats, same audio into each engine, Bars:
+
+| | beats hit | bass kicks hit | delay (median) | beat over off-beat |
+|---|---|---|---|---|
+| spektr | 0.93 | **0.84** | **3 ms** | **6.4x** |
+| cliamp | **0.98** | 0.73 | 10 ms | 1.9x |
+| cava | 0.86 | 0.62 | 42 ms | 4.4x |
+
+cliamp moves on everything, so it catches a beat more often but cannot tell it from the off-beat.
+cava is smooth and late (a 186 ms bass window and heavy smoothing).
 
 ### Kicks and drops
 
