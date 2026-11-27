@@ -379,6 +379,7 @@ class GridRenderer(
         if (f.h == RETRO_ID) uploadRow(f, v[0].toInt())
         if (f.h == JP_BARS_ID || f.h == JP_DRIFT_ID) uploadLed(f, v[0].toInt(), v[2].toInt())
         if (f.h in STYLED_IDS) uploadStyled(f, v[0].toInt(), v[1].toInt())
+        if (f.h in TABLE_IDS) uploadTable(f)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, fieldTex)
         if (w != fieldW || h != fieldH) {
             fieldW = w
@@ -418,7 +419,8 @@ class GridRenderer(
         GLES30.glUniform2f(loc(prog, "uOut"), w.toFloat(), h.toFloat())
         if (f.h == KAL_ID) GLES30.glUniform4fv(loc(prog, "uCut"), 144, kalCuts, 0)
         if (f.h == SKYLINE_ID || f.h == CHART_ID || f.h == KAL_ID || f.h == VAL_ID || f.h == LOCKET_ID ||
-            f.h == LOCKET_BEAT_ID || f.h == RETRO_ID || f.h == JP_BARS_ID || f.h == JP_DRIFT_ID || f.h in STYLED_IDS) {
+            f.h == LOCKET_BEAT_ID || f.h == RETRO_ID || f.h == JP_BARS_ID || f.h == JP_DRIFT_ID || f.h in STYLED_IDS ||
+            f.h in TABLE_IDS) {
             for ((unit, name) in listOf(3 to "uTown", 4 to "uIds", 5 to "uWin")) {
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + unit)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[unit - 3])
@@ -602,6 +604,24 @@ class GridRenderer(
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, 1024, 1, 0,
+            GLES30.GL_RED, GLES30.GL_FLOAT, buf)
+    }
+
+    /** A scene's float table (Night Train's skylines and streaks) into the town texture, R32F,
+     *  1024 wide, row by row. Sent once per size: a frame with no bytes keeps the last one. */
+    private fun uploadTable(f: FrameBuf) {
+        val b = f.bytes ?: return
+        val n = b.size / 4
+        if (n <= 0) return
+        val rows = (n + 1023) / 1024
+        val buf = ByteBuffer.allocateDirect(rows * 1024 * 4).order(ByteOrder.nativeOrder())
+        val src = ByteBuffer.wrap(b, 0, n * 4).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
+        while (src.hasRemaining()) buf.putFloat(src.get())
+        while (buf.hasRemaining()) buf.putFloat(0f)
+        buf.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, skyTex[0])
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R32F, 1024, rows, 0,
             GLES30.GL_RED, GLES30.GL_FLOAT, buf)
     }
 
@@ -2327,6 +2347,8 @@ void main() {
         const val JP_CHORDS_ID = 37
         const val JP_TRACKER_ID = 38
         val STYLED_IDS = setOf(JP_PANEL_ID, JP_CHORDS_ID, JP_TRACKER_ID)
+        /** Scenes whose static data is a float table in uTown (uploadTable). */
+        val TABLE_IDS = setOf(NTRAIN_ID)
 
         /** A glyph mode's cells drawn as shapes at the screen's own detail (jp_music.CELL_*): lamps
          *  merging with their like neighbours into solid pads, a brighter core, bars along a foot
@@ -2454,7 +2476,7 @@ void main() {
                 JP_BARS_ID to (JP_LED_FS to JP_LED_FLOATS), JP_DRIFT_ID to (JP_LED_FS to JP_LED_FLOATS),
                 JP_PULSE_ID to (JP_PULSE_FS to JP_PULSE_FLOATS), JP_SEQ_ID to (JP_SEQ_FS to JP_SEQ_FLOATS),
                 JP_PANEL_ID to (STYLED_FS to STYLED_FLOATS), JP_CHORDS_ID to (STYLED_FS to STYLED_FLOATS),
-                JP_TRACKER_ID to (STYLED_FS to STYLED_FLOATS))
+                JP_TRACKER_ID to (STYLED_FS to STYLED_FLOATS), NTRAIN_ID to (NIGHT_TRAIN_FS to NTRAIN_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,
@@ -2693,6 +2715,181 @@ void main() {
     bool lit = h01(pu, 3u) < heat * 1.7;
     int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
     o = vec4(lit ? uP[118 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
+        const val NTRAIN_ID = 39
+        /** Floats in a Night Train frame (spektr_audio.modes.train.GPU_FLOATS). */
+        const val NTRAIN_FLOATS = 193
+
+        /** Night Train, one fragment a dot, at the screen's own detail: the window, the sky and
+         *  moon, the mountains, the hills and their village, the wood, the ground, the poles and
+         *  wires and the passing train, from spektr_audio.modes.train's rules (_heat) at
+         *  fractional design dots. The skylines and the ballast's streaks are a float table in
+         *  uTown (1024 wide), sent once per size; stars and grain by a hash. uQ: see
+         *  night_train_gpu. tests/test_night_train_gpu.py runs a numpy copy of this shader. */
+        private const val NIGHT_TRAIN_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform vec4 uQ[49];
+uniform vec2 uOut;
+uniform sampler2D uTown;
+out vec4 o;
+float hw;    // a line's half width in design dots: half a dot, thinner on a fine screen
+float P(int i) { return uQ[i >> 2][i & 3]; }
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) { return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0; }
+float tab(int i) { return texelFetch(uTown, ivec2(i % 1024, i / 1024), 0).r; }
+float loopAt(int off, int n, float u) {
+    u = mod(u, float(n));
+    float i0 = floor(u);
+    int a = int(i0) % n;
+    int b = (a + 1) % n;
+    return mix(tab(off + a), tab(off + b), u - i0);
+}
+bool inside(float X, float Y) {
+    float dc = P(0), dr = P(1), asp = P(3), mx = P(12), my = P(13), rc = P(14);
+    float ix = max(max(mx + rc - X, X - (dc - 1.0 - mx - rc)), 0.0);
+    float iy = max(max(my + rc / asp - Y, Y - (dr - 1.0 - my - rc / asp)), 0.0) * asp;
+    return sqrt(ix * ix + iy * iy) <= rc - 1e-3 && X >= mx && X < dc - mx && Y >= my && Y < dr - my;
+}
+bool line(float Ys, float y) { return abs(Ys - y) < hw; }
+bool rowsOf(float Ys, float n) { return abs(Ys - n * floor(Ys / n + 0.5)) < hw; }
+float topOf(int off, int n, float base, float k, float x) {
+    // The terminal steps the scroll and the ridge to whole dots (int()); half a dot back, on average.
+    return base - loopAt(off, n, x + P(4) * k - 0.5) - 0.5;
+}
+float layer(float heat, float Ys, float X, int off, int n, float base, float k, float floorRow, float edge,
+            out float top) {
+    top = topOf(off, n, base, k, X);
+    float lo = min(top, min(topOf(off, n, base, k, X - 1.0), topOf(off, n, base, k, X + 1.0)));
+    if (Ys >= top - hw && Ys < floorRow) heat = 0.0;
+    if (Ys >= lo - hw && Ys <= top + hw && Ys < floorRow) heat = edge;
+    return heat;
+}
+float scene(float X, float Ys) {
+    float dc = P(0), dr = P(1), sh = P(2), asp = P(3), pos = P(4), speed = P(5), g = P(6), pp = P(8);
+    float yf = P(9), yh = P(10), yg = P(11);
+    int nf = int(P(18)), nh = int(P(19)), nt = int(P(20)), nhouse = int(P(21));
+    float rr = floor(Ys + 0.5);
+    float heat = 0.0;
+    // Sky: the horizon's glow, the stars, the moon and its two seas.
+    if (Ys < yh) heat = exp(-max(yh - Ys, 0.0) / (sh * 0.08)) * g;
+    float s = max(1.0, P(22));
+    if (Ys < dr * 0.5 - sh * 0.12 && Ys >= 0.0 && X >= 0.0) {
+        uvec2 b = uvec2(floor(vec2(X, Ys) / s + 0.5));
+        if (h01(b, 7u) < 0.0016) heat = 0.5;
+    }
+    float mxm = P(15), mym = P(16), mr = P(17);
+    float d = sqrt((X - mxm) * (X - mxm) + (Ys - mym) * asp * (Ys - mym) * asp);
+    float moon = clamp(mr + 0.5 - d, 0.0, 1.0) * 0.95 + (d > mr ? exp(-max(d - mr, 0.0) / (mr * 0.9)) * 0.16 : 0.0);
+    float s1 = length(vec2(X - mxm + 0.3 * mr, (Ys - mym) * asp + 0.2 * mr));
+    float s2 = length(vec2(X - mxm - 0.25 * mr, (Ys - mym) * asp - 0.3 * mr));
+    if ((s1 < 0.35 * mr || s2 < 0.28 * mr) && d < mr) moon = 0.6;
+    heat = max(heat, moon);
+    // Mountains, crawling; their ridge moonlit; hatched every ninth row.
+    float top;
+    heat = layer(heat, Ys, X, 0, nf, yf, 0.025, yg, 0.6, top);
+    if (Ys > top + 1.5 && Ys < yg && rowsOf(Ys, 9.0)) heat = 0.4;
+    // Hills, hatched every fifth row, and the village on them.
+    heat = layer(heat, Ys, X, nf, nh, yh, 0.1, yg, 0.55, top);
+    if (Ys > top + 1.5 && Ys < yg && rowsOf(Ys, 5.0)) heat = max(heat, 0.5);
+    for (int k = 0; k < 24; k++) {
+        if (k >= nhouse) break;
+        int i = 32 + 6 * k;
+        float cx = P(i), w = P(i + 1), base = P(i + 2), wall = P(i + 3), roof = P(i + 4), light = P(i + 5);
+        float a = cx - w * 0.5 - 0.5, b = cx + w * 0.5 + 0.5;
+        if (X < a - 0.5 || X >= b - 0.5) continue;
+        float topW = base - wall;
+        if (rr >= topW && rr < base) heat = 0.0;
+        if (line(Ys, topW)) heat = 0.35;
+        float u = abs((X - (a + b) * 0.5) / max(1.0, (b - a) * 0.5));
+        float ry = topW - roof * (1.0 - u) - 0.5;      // int() of it, on average
+        if (Ys >= ry && rr < topW) heat = 0.0;
+        if (line(Ys, ry)) heat = 0.5;
+        if (light > 0.0) {
+            float ww = max(1.0, floor((b - a) / 5.0));
+            float wy = topW + max(1.0, floor(wall / 3.0));
+            float wh = max(1.0, floor(wall / 3.0));
+            float mid = floor((a + b) * 0.5);
+            bool inWin = (X >= mid - ww * 2.0 - 0.5 && X < mid - ww - 0.5) || (X >= mid + ww - 0.5 && X < mid + 2.0 * ww - 0.5);
+            if (inWin && rr >= wy && rr < wy + wh) heat = light;
+        }
+    }
+    // The wood, faster.
+    heat = layer(heat, Ys, X, nf + nh, nt, yg, 0.4, yg, 0.5, top);
+    // The ground, and the ballast streaming past.
+    if (line(Ys, yg)) heat = 0.5;
+    int off = nf + nh + nt;
+    float blur = max(1.0, speed * 1.8 * 0.03 * 4.0);
+    for (int r = 0; r < 4; r++) {
+        float fr = float(r);
+        float y = yg + 2.0 + floor((dr - yg) * (0.12 + 0.18 * fr));
+        if (y >= dr || !line(Ys, y)) continue;
+        float period = dc * (0.08 + 0.04 * fr);
+        float u = X + pos * 1.8 * (1.0 + 0.3 * fr);
+        float ph = mod(u, period) / period;
+        int idx = int(mod(floor(u / period), 64.0));
+        float len = (0.15 + 0.5 * tab(off + r * 64 + idx)) * min(1.0, blur / period * 3.0 + 0.15);
+        if (ph < len) heat = 0.3 + 0.1 * fr;
+    }
+    // The poles: dark, lit on the moon's side; the arm, the insulators; the wires between.
+    float gap = 0.6 * dc;
+    float kk = floor((X + pos - dc * 0.5) / gap + 0.5);
+    float xc = kk * gap - pos + dc * 0.5;
+    float ptop = floor(yg - sh * 0.62);
+    float arm = floor(yg - sh * 0.62 + sh * 0.05);
+    float pw = max(1.0, sh * 0.011);
+    float pa = xc - pw - 0.5, pb = xc + pw + 0.5;
+    if (X >= pa - 0.5 && X < pb - 0.5 && rr >= ptop && rr < yg) {
+        heat = 0.0;
+        if (X >= pb - 0.5 - 2.0 * hw) heat = 0.75;
+        if (X < pa - 0.5 + 2.0 * hw) heat = 0.4;
+        if (line(Ys, ptop)) heat = 0.6;
+    }
+    float aw = floor(sh * 0.07);
+    if (abs(X - xc) <= aw + 0.5 && rr >= arm && rr < arm + max(1.0, floor(sh * 0.006))) heat = 0.55;
+    if ((abs(X - xc + aw * 0.8) <= 1.5 || abs(X - xc - aw * 0.8) <= 1.5) && rr >= arm - 2.0 && rr < arm) heat = 0.85;
+    float xa = floor((X + pos - dc * 0.5) / gap) * gap - pos + dc * 0.5;
+    float v = (X - xa) / gap;
+    float sag = sh * 0.06;
+    if (line(Ys, arm - 2.0 + sag * 4.0 * v * (1.0 - v) - 0.5)) heat = 0.6;
+    if (line(Ys, arm + sh * 0.03 + sag * 1.25 * 4.0 * v * (1.0 - v) - 0.5)) heat = 0.6;
+    // The train the other way: a dark body, its windows drawn out into streaks.
+    if (pp >= 0.0) {
+        float front = dc * (1.0 - pp * 4.2);
+        float topY = floor(yg - sh * 0.4);
+        if (X >= max(0.0, front) - 0.5 && X < min(dc, front + 3.0 * dc) - 0.5 && rr >= topY) {
+            float car = fract((X - front) / dc * 3.0);
+            bool lit = car > 0.04 && car < 0.96;
+            float body = line(Ys, topY) ? 0.5 : 0.0;
+            if (rr >= floor(topY + sh * 0.088) && rr < floor(topY + sh * 0.128)) body = lit ? 0.75 : 0.0;
+            if (line(Ys, floor(topY + sh * 0.048)) || line(Ys, floor(topY + sh * 0.168)) || line(Ys, floor(topY + sh * 0.32)))
+                body = lit ? 0.4 : 0.0;
+            if (!lit && rr > topY) body = 0.0;
+            heat = body;
+        }
+    }
+    return Ys < 0.0 ? 0.0 : heat;
+}
+void main() {
+    float dc = P(0), dr = P(1);
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    hw = min(0.5, 1.5 * dr / uOut.y);
+    float e = 2.0 * hw;
+    float heat = 0.0;
+    if (inside(X, Y)) {
+        bool rim = !(inside(X - e, Y) && inside(X + e, Y) && inside(X, Y - e) && inside(X, Y + e));
+        heat = rim ? 0.7 : scene(X, Y - P(7));
+    }
+    bool lit = h01(uvec2(p), 3u) < heat * 1.7;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? P(176 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
         /** Lanterns, one fragment a dot, at the screen's own detail. The scene's formulas are

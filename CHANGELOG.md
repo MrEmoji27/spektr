@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Night Train on the Android GPU (2026-11-27).** The scene was desktop-only; on the tablet it now
+runs in a shader at the screen's own detail, 60 fps, 1.8 ms a frame, Python's share down to 0.5 ms.
+Wires and roofs are smooth curves and lines are a few pixels thin, where the dot picture made them
+11 px bands.
+
 **Swarm: a morph where the dots fly (2026-11-27).** The user's idea: instead of drawing two
 pictures and dissolving one into the other, move half the old picture's dots and draw only the
 rest. Settings, morph: swarm (`--morph swarm`). At the switch, half the old picture's dots (an even

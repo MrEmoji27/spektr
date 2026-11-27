@@ -362,6 +362,80 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
     return heat
 
 
+GPU_HEAD = 32
+MAX_HOUSES = 24
+GPU_FLOATS = GPU_HEAD + 6 * MAX_HOUSES + 17
+
+
+def _houses_on_screen(st: dict, dr: int, dc: int) -> list:
+    """The houses in view this frame: centre column, width, base row, wall, roof, light."""
+    sc = st["scene"]
+    hill = sc["hill"]
+    loop = hill.size
+    yh = int(dr * HILL_LINE)
+    shift = st["pos"] * POLE_GAP * dc * HILLS
+    out = []
+    for i, h in enumerate(sc["houses"]):
+        sx = (h["x"] - shift) % loop
+        if sx > dc + h["w"]:
+            continue
+        if int(sx + h["w"] / 2) + 1 <= 0 or int(sx - h["w"] / 2) >= dc:
+            continue
+        base = int(yh - hill[int(h["x"]) % loop]) + 1
+        light = max(st["lit"].get(i, 0.0), 0.35 * h["dim"])
+        out.append((sx, h["w"], base, int(h["h"] * 0.55), int(h["h"] * 0.45 * h["roof"]) + 1, light))
+    return out[:MAX_HOUSES]
+
+
+def night_train_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Night Train for a GPU (the Android app): the journey advanced exactly as for the dots, then
+    ``GPU_FLOATS`` float32. The shader draws the window, the sky, the moon, the three layers of
+    country, the village, the ground, the poles and wires and the passing train at the screen's own
+    detail, from ``_heat``'s rules; the skylines and the ballast come once per size in
+    ``night_train_gpu_bytes``. ``tests/test_night_train_gpu.py`` holds the two to each other.
+
+    Head: design width and height, the scene height, the dot aspect, columns travelled by the
+    near layer, its speed in columns a second, the sky glow's weight, the jolt in rows, the passing
+    train's progress (-1: none), the far, hill and ground rows, the window's margins and corner,
+    the moon's x, y and radius, the three skyline loops' lengths, how many houses, the speck size.
+    Then each house: centre, width, base, wall, roof, light. Then the 17 colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 24 or dc < 32:
+        return None
+    st = _state(ctx, dr, dc)
+    _advance(ctx, st, dc)
+    sc = st["scene"]
+    sh = sc["sh"]
+    mx, my = sc["window"]
+    p = (float(ctx.t) - st["pass"]) / PASS_S if st["pass"] is not None else -1.0
+    head = [dc, dr, sh, sc["aspect"], st["pos"] * POLE_GAP * dc, st["speed"] * POLE_GAP * dc,
+            0.025 + 0.2 * st["glow"], st["jolt"] * JOLT * sh, p,
+            int(dr * FAR_LINE), int(dr * HILL_LINE), int(dr * GROUND), mx, my, sh * 0.09,
+            dc * 0.76, dr * 0.22, max(2.0, sh * 0.05),
+            sc["far"].size, sc["hill"].size, sc["trees"].size, 0, speck_block(sh)]
+    houses = _houses_on_screen(st, dr, dc)
+    head[21] = len(houses)
+    out = np.zeros(GPU_FLOATS, dtype=np.float64)
+    out[:len(head)] = head
+    for k, h in enumerate(houses):
+        out[GPU_HEAD + 6 * k:GPU_HEAD + 6 * k + 6] = h
+    out[GPU_HEAD + 6 * MAX_HOUSES:] = ctx.ramp(0.4 + 0.6 * np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
+def night_train_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``night_train_gpu``, when the size is new: the far, hill and tree skylines (a height a
+    column, round their loops) and the ballast's 4 x 64 streak lengths, float32 in that order."""
+    if not town:
+        return b""
+    st = ctx.state.get("train")
+    if st is None or st.get("scene") is None:
+        return b""
+    sc = st["scene"]
+    table = np.concatenate([sc["far"], sc["hill"], sc["trees"], sc["streaks"].reshape(-1)])
+    return np.asarray(table, dtype="<f4").tobytes()
+
+
 @mode("Night Train", group="lofi", after="Accelerando",
       blurb="a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past")
 def night_train(ctx: Ctx):

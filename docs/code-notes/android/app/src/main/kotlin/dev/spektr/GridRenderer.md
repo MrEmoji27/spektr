@@ -233,3 +233,11 @@ angle); both 81 floats (`POLAR_FLOATS`). Not yet seen on the tablet.
 29 Riptide (`RIPTIDE_FS`: both currents' wave lines and up to 6 shockwave bends per pixel) and 30
 Twin Storms (points path: each of 520 particles a streak back along its orbit, about 0.12 s, the
 terminal's short trail without a kept picture). Not yet seen on the tablet.
+
+## Night Train, and the float table (2026-11-27)
+
+`NIGHT_TRAIN_FS` (id 39, 193 floats as 49 vec4s). Its static data is a float table, not a texture
+of dots: `uploadTable` puts any scene's table (TABLE_IDS) into `skyTex[0]` as R32F, 1024 wide, as
+many rows as it needs. Python sends it only when the size is new; a frame without bytes keeps the
+last one. Lines are `hw = min(0.5, 1.5 * dr / uOut.y)` design dots half-wide, so the scene is as
+fine as the screen. Shaders are checked with glslang before they go to the device.
