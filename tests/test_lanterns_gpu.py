@@ -33,7 +33,7 @@ def _ctx(st, k, w=113 * 2, h=34 * 2, hush_from=None):
 
 def _sky(P, X, Y):
     """GridRenderer.LANTERNS_FS sky(), line for line, on arrays."""
-    dc, dr, yh, t, asp = P[0], P[1], P[2], P[3], P[7]
+    dc, dr, yh, asp = P[0], P[1], P[2], P[7]
     u = X / max(1.0, dc - 1.0)
     sh = min(dr, dc / (asp * 1.5))
     far = yh - sh * (0.13 + 0.07 * np.sin(u * 7.1 + 1.3) + 0.04 * np.sin(u * 17.0 + 0.4) + 0.02 * np.sin(u * 41.0))

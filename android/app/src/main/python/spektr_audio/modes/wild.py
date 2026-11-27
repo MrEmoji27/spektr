@@ -454,10 +454,9 @@ def twin_storms(ctx: Ctx):
     if dr < 8 or dc < 8:
         return empty(ctx.w, ctx.h)
     p = _plane(ctx)
-    aspect = p["aspect"]
 
     st, now = _storm_advance(ctx, p)
-    side, px, py, heat = now["side"], now["px"], now["py"], now["heat"]
+    px, py, heat = now["px"], now["py"], now["heat"]
     dt = max(ctx.dt, 0.0)
     st["trail"] *= np.float32(math.exp(-dt / _TS_TRAIL))
     col = np.round(px * (dr / 2) + dc / 2 - 0.5).astype(np.int32)

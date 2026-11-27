@@ -259,7 +259,7 @@ def jp_bars_gpu(ctx: Ctx):
     bulb's state (``LED_*``) for the shader, which draws real lamps at the screen's own detail. The
     bars lit, the peak lamps, the bulbs rising off: in that order, as the glyphs lay them."""
     m = _jp_bars_advance(ctx)
-    rows, nb, lv = m["rows"], m["nb"], m["lv"]
+    rows, lv = m["rows"], m["lv"]
     crest = crest_bulb(lv, rows)
     grid = np.where(lv[None, :] > bulb_thresholds(rows)[:, None], LED_LIT, LED_OFF).astype(np.int32)
     # The peak lamps, where peak_bulbs puts them: snapped to a bulb row, above the crest.
@@ -313,7 +313,7 @@ def jp_drift_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
 def jp_bars(ctx: Ctx):
     """The meter, blended with the note roll out of ``Keys``."""
     m = _jp_bars_advance(ctx)
-    rows, nb, col_band, active = m["rows"], m["nb"], m["col_band"], m["active"]
+    rows, col_band, active = m["rows"], m["col_band"], m["active"]
     levels, peaks, roll = m["levels"], m["peaks"], m["roll"]
     codes, cidx = bar_panel(ctx, rows, levels, active)
     peak_bulbs(ctx, codes, cidx, peaks, levels, rows)

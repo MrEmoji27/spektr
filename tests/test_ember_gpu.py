@@ -43,7 +43,7 @@ def test_the_bytes_carry_the_terminals_fire():
         P = LO.ember_gpu(ctx)
         n, nb = int(P[2]), int(P[4])
         f = np.frombuffer(LO.ember_gpu_bytes(ctx, False), "<f4").astype(np.float64)
-        pts, lv = f[:n * 4].reshape(n, 4), f[n * 4:]
+        lv = f[n * 4:]
         fire = ctx.scratch("ember", LO._ember_state)
         assert n == int((fire["y"] >= 0.0).sum()) and nb == int(P[0])
         sparks = max(sparks, n)

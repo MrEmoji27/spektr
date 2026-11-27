@@ -5,7 +5,6 @@ very bytes and numbers the app gets, must put every star where the Python pictur
 it the same light."""
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import numpy as np

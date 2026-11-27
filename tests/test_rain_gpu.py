@@ -41,7 +41,7 @@ def test_the_bytes_carry_the_terminals_rain():
         P = LO.rain_gpu(ctx)
         n, m = int(P[2]), int(P[3])
         f = np.frombuffer(LO.rain_gpu_bytes(ctx, False), "<f4").astype(np.float64)
-        pts, lines = f[:n * 4].reshape(n, 4), f[n * 4:n * 4 + m * 6].reshape(m, 6)
+        lines = f[n * 4:n * 4 + m * 6].reshape(m, 6)
         sky = ctx.scratch("rain", LO._rain_state)
         live = np.flatnonzero(sky["y"] >= 0.0)
         assert m == live.size and n == 3 * int((sky["sage"] >= 0.0).sum())

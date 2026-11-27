@@ -45,7 +45,6 @@ def test_a_fast_tempo_joins_the_storms_into_a_figure_eight():
     assert run[-1][0] > 0.97
     # On the loop: every particle near the lemniscate the loop is drawn on.
     pts = run[-1][1]
-    s = st[("twin_storms", 190, 50)]
     eye = WI._TS_EYE * WI._plane(_ctx({}, 0, 140)).get("aspect")
     t = np.linspace(0, 2 * np.pi, 4000)
     x, y, _, _ = WI._ts_lemniscate(t, WI._ts_reach(eye))
@@ -103,7 +102,7 @@ def test_the_tablets_streaks_end_where_the_loops_particles_are():
         P = WI.twin_storms_gpu(c)
     s = st[("twin_storms", 190, 50)]
     assert s["loop"] > 0.97
-    n, m = int(P[2]), int(P[3])
+    n = int(P[2])
     f = np.frombuffer(WI.twin_storms_gpu_bytes(c, False), "<f4").astype(np.float64)
     pts = f[:n * 4].reshape(n, 4)
     dr, dc = c.dot_rows, c.dot_cols

@@ -318,7 +318,7 @@ def _heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
     """The light of every dot: the sky's glow, the town, the stars, the windows, the masts' lamps,
     the plane, the traffic."""
     sc = st["scene"]
-    dr, dc = ctx.dot_rows, ctx.dot_cols
+    dc = ctx.dot_cols
     t = float(ctx.t)
     # The sky: the glow behind the town (the chord), a few stars; then the town itself.
     # Loud music lifts the glow too, so the town answers the level even with no chord to hear.

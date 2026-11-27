@@ -154,8 +154,21 @@ class BassReturn:
     hide the jump. The section tracker above wants a build first and missed two of the three
     drops in a 156 BPM EDM track; the bass coming back is what a drop is, build or not."""
 
-    __slots__ = ("_fast", "_hist", "_hi", "_n", "_peak", "_heard", "_t_drop", "_step", "seq",
-                 "strength", "_sub", "_sub_at", "_total")
+    __slots__ = (
+        "_fast",
+        "_heard",
+        "_hi",
+        "_hist",
+        "_n",
+        "_peak",
+        "_step",
+        "_sub",
+        "_sub_at",
+        "_t_drop",
+        "_total",
+        "seq",
+        "strength",
+    )
 
     def __init__(self) -> None:
         self.seq = 0

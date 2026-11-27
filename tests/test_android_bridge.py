@@ -762,6 +762,7 @@ def test_swatches_follow_true_black(engine):
 
 def test_lanterns_goes_to_the_gpu_as_numbers_while_the_gpu_view_is_up(engine):
     import numpy as np
+
     from spektr_audio.modes import lanterns
 
     engine.set_gpu_dots(True)

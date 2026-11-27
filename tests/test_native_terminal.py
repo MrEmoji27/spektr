@@ -262,7 +262,8 @@ def test_a_wide_character_cut_from_its_partner_is_blanked():
 
 
 def test_the_morph_leaves_no_wide_character_alone_after_mending():
-    from spektr_audio import dissolve, lyrictext as LT
+    from spektr_audio import dissolve
+    from spektr_audio import lyrictext as LT
 
     a = _lyric_frame("Lyrics", ["夜に駆ける 君と二人で", "沈むように溶けてゆくように"], "original", overlay=False)[0]
     b = _lyric_frame("Lyric Line", ["夜に駆ける 君と二人で"], "original", overlay=False)[0]

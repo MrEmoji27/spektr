@@ -7,9 +7,8 @@ import re
 
 import numpy as np
 
-from .. import __version__, fonts
+from .. import __version__, fonts, rtl
 from .. import lyrictext as LT
-from .. import rtl
 from ..render import SPACE
 from . import Ctx, empty, mode
 from . import boot as B

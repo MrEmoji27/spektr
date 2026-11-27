@@ -145,7 +145,6 @@ def retro(ctx: Ctx):
     grid = np.zeros((dr, dc), dtype=np.int8)
 
     sc, m = _retro_advance(ctx, horizon)
-    dt = max(ctx.dt, 0.0)
     sun_r = horizon * 0.85
     rd = (horizon - rows).astype(np.float64)
     above = (rows < horizon) & (rd <= sun_r)
