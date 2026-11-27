@@ -2348,7 +2348,7 @@ void main() {
         const val JP_TRACKER_ID = 38
         val STYLED_IDS = setOf(JP_PANEL_ID, JP_CHORDS_ID, JP_TRACKER_ID)
         /** Scenes whose static data is a float table in uTown (uploadTable). */
-        val TABLE_IDS = setOf(NTRAIN_ID)
+        val TABLE_IDS = setOf(NTRAIN_ID, ACCEL_ID)
 
         /** A glyph mode's cells drawn as shapes at the screen's own detail (jp_music.CELL_*): lamps
          *  merging with their like neighbours into solid pads, a brighter core, bars along a foot
@@ -2476,7 +2476,8 @@ void main() {
                 JP_BARS_ID to (JP_LED_FS to JP_LED_FLOATS), JP_DRIFT_ID to (JP_LED_FS to JP_LED_FLOATS),
                 JP_PULSE_ID to (JP_PULSE_FS to JP_PULSE_FLOATS), JP_SEQ_ID to (JP_SEQ_FS to JP_SEQ_FLOATS),
                 JP_PANEL_ID to (STYLED_FS to STYLED_FLOATS), JP_CHORDS_ID to (STYLED_FS to STYLED_FLOATS),
-                JP_TRACKER_ID to (STYLED_FS to STYLED_FLOATS), NTRAIN_ID to (NIGHT_TRAIN_FS to NTRAIN_FLOATS))
+                JP_TRACKER_ID to (STYLED_FS to STYLED_FLOATS), NTRAIN_ID to (NIGHT_TRAIN_FS to NTRAIN_FLOATS),
+                ACCEL_ID to (ACCELERANDO_FS to ACCEL_FLOATS))
         }
 
         /** Lighthouse, one fragment a dot, at the screen's own detail: the headland, the tower,
@@ -2890,6 +2891,158 @@ void main() {
     bool lit = h01(uvec2(p), 3u) < heat * 1.7;
     int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
     o = vec4(lit ? P(176 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+}"""
+
+        const val ACCEL_ID = 40
+        /** Floats in an Accelerando frame (spektr_audio.modes.accelerando.GPU_FLOATS). */
+        const val ACCEL_FLOATS = 49
+
+        /** Accelerando, one fragment a dot, at the screen's own detail: the sky's glow, the sun
+         *  and moon on their path with their streaks, the pillar and its lit edge, the dial (rim,
+         *  hour marks, hatching) and the shadow fan, the furrows, and the stars turning round the
+         *  pole with their trails, from spektr_audio.modes.accelerando's formulas. The stars come
+         *  once per size in uTown, sorted by distance from the pole with an index per whole
+         *  column of distance, so a fragment looks only at its own ring. uP: see accelerando_gpu.
+         *  tests/test_accelerando_gpu.py runs a numpy copy of this shader. */
+        private const val ACCELERANDO_FS = """#version 300 es
+precision highp float;
+precision highp int;
+uniform float uP[49];
+uniform vec2 uOut;
+uniform sampler2D uTown;
+out vec4 o;
+const float TAU = 6.2831853;
+float hw;
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
+}
+float h01(uvec2 p, uint s) { return float(pcg(p.x + pcg(p.y + pcg(s))) & 0xFFFFFFu) / 16777216.0; }
+float tab(int i) { return texelFetch(uTown, ivec2(i % 1024, i / 1024), 0).r; }
+bool inStretch(float phi, float lo, float hi) { return hi - lo >= TAU || mod(phi - lo, TAU) <= hi - lo; }
+float body(float X, float Y, float head, float radius, float light) {
+    float asp = uP[3], yh = uP[4], cx = uP[5], a = uP[6], b = uP[7], span = uP[10], slow = uP[25], rs = uP[8];
+    if (Y >= yh) return 0.0;
+    float x = X - cx, y = (yh - Y) * asp;
+    float phi = atan(y / b, -x / a);
+    float rho = sqrt((x / a) * (x / a) + (y / b) * (y / b));
+    float speed = sqrt(a * sin(phi) * a * sin(phi) + b * cos(phi) * b * cos(phi));
+    float off = (rho - 1.0) * a * b / max(speed, 1e-6);
+    float outv = 0.0;
+    float thin = radius * 0.35;
+    if (span * slow > 0.5 && abs(off) < rs * 0.35 + 2.0 && inStretch(phi, head - span - thin / slow, head)) {
+        float behind = mod(head - phi, TAU);
+        float along = behind <= span ? 0.0 : min(behind - span, TAU - behind) * speed;
+        outv = clamp(thin + 0.5 - sqrt(off * off + along * along), 0.0, 1.0) * 0.7 * light;
+    }
+    float margin = 2.6 * radius / slow;
+    if (abs(off) < rs * 2.2 + 2.0 && inStretch(phi, head - margin, head + margin)) {
+        float d = length(vec2(x + a * cos(head), y - b * sin(head)));
+        float core = clamp(radius + 0.5 - d, 0.0, 1.0) * 0.95;
+        float halo = d > radius ? exp(-max(d - radius, 0.0) / (radius * 0.6)) * 0.12 : 0.0;
+        outv = max(outv, max(core, halo) * light);
+    }
+    return outv;
+}
+float shadow(float X, float Y, float head, float span) {
+    float dc = uP[0], dr = uP[1], asp = uP[3], yh = uP[4], cx = uP[5], yb = uP[14], wb = uP[15], rx = uP[18], ry = uP[19];
+    bool inbox = Y >= max(yh, floor(yb - 1.0)) - 0.5 && Y < min(dr, floor(yb + ry + 2.0)) - 0.5
+        && X >= max(0.0, floor(cx - rx - 2.0)) - 0.5 && X < min(dc, floor(cx + rx + 3.0)) - 0.5;
+    if (!inbox) return 1.0;
+    int n = span < 0.15 ? 1 : min(6, int(ceil(span / 0.15)));
+    float box = 0.0;
+    for (int i = 0; i < 6; i++) {
+        if (i >= n) break;
+        float p = n > 1 ? head - span * float(i) / float(n - 1) : head;
+        float alt = sin(p);
+        if (alt < 0.06) continue;
+        float reach = min(1.0, 0.35 + 0.65 * (1.0 - alt));
+        float sx = rx * reach * cos(p), sy = ry * reach * alt;
+        float ln2 = sx * sx + sy * sy;
+        if (ln2 < 1.0) continue;
+        float u = clamp(((X - cx) * sx + (Y - yb) * sy) / ln2, 0.0, 1.0);
+        float width = wb * (0.9 - 0.4 * u);
+        float ex = X - cx - u * sx, ey = (Y - yb - u * sy) * asp;
+        if (ex * ex + ey * ey < width * width) box += 1.0;
+    }
+    return clamp(1.0 - (0.95 / float(n)) * box, 0.0, 1.0);
+}
+float stars(float X, float Y) {
+    float yh = uP[4], px = uP[20], py = uP[21], s = uP[22], turn = uP[23], night = uP[24], span = uP[10], asp = uP[3];
+    if (Y >= yh - 2.0 || X < 0.0 || night <= 0.02) return 0.0;
+    int nb = int(uP[27]);
+    float dx = X - px, dy = (Y - py) * asp;
+    float r = sqrt(dx * dx + dy * dy);
+    float th = atan(dy, dx);
+    float outv = 0.0;
+    float wide = max(hw * s, 0.5 * s);
+    int b0 = int(floor(r - wide)), b1 = int(floor(r + wide));
+    for (int b = b0; b <= b1; b++) {
+        if (b < 0 || b >= nb) continue;
+        int i0 = int(tab(b) + 0.5), i1 = int(tab(b + 1) + 0.5);
+        for (int i = i0; i < i1 && i < i0 + 16; i++) {
+            float sr = tab(nb + 1 + 2 * i), sa = tab(nb + 2 + 2 * i);
+            if (abs(r - sr) > wide) continue;
+            float d = mod(th - (sa + turn), TAU);
+            float arc = min(d, TAU - d) * sr;
+            if (arc <= 0.5 * s) outv = max(outv, 0.6 * night);
+            else if (d <= span) outv = max(outv, 0.45 * night);
+        }
+    }
+    return outv;
+}
+void main() {
+    float dc = uP[0], dr = uP[1], sh = uP[2], asp = uP[3], yh = uP[4], cx = uP[5];
+    float rs = uP[8], head = uP[9], span = uP[10], dl = uP[11], ml = uP[12], gw = uP[13];
+    float yb = uP[14], wb = uP[15], top = uP[16], cap = uP[17], rx = uP[18], ry = uP[19], g0 = uP[28];
+    vec2 p = floor(gl_FragCoord.xy);
+    float X = (p.x + 0.5) / uOut.x * dc - 0.5;
+    float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
+    hw = min(0.5, 1.5 * dr / uOut.y);
+    float rr = floor(Y + 0.5);
+    // The pillar: a tapered shaft, a pointed cap.
+    float tall = yb - top;
+    float climb = clamp((yb - Y) / max(1.0, tall), 0.0, 1.0);
+    float half_ = Y < top + cap ? 0.62 * wb * clamp((Y - top) / cap, 0.0, 1.0) : wb * (1.0 - 0.38 * climb);
+    float adx = abs(X - cx);
+    bool pillar = Y >= top && Y < yb && adx <= half_;
+    float heat = (Y < yh && Y >= g0 - 0.5 && !pillar) ? exp(-max(yh - Y, 0.0) / (sh * 0.045)) * gw : 0.0;
+    heat = max(heat, body(X, Y, head + 3.14159265, rs * 0.75, 0.8));
+    heat = max(heat, body(X, Y, head, rs, 1.0));
+    if (pillar) {
+        heat = 0.0;
+        if (adx > half_ - 2.0 * hw) {
+            float litEdge = 0.35 + 0.55 * dl;
+            bool sunLeft = cos(head) > 0.0;
+            heat = (X < cx) == sunLeft ? litEdge : 0.3;
+        }
+    }
+    if (abs(Y - yh) < hw) heat = max(heat, 0.25 + 0.2 * dl);
+    // The ground: the dial's rim and hour marks, the furrows, the hatched plate in daylight.
+    float e = sqrt(((X - cx) / rx) * ((X - cx) / rx) + ((Y - yb) / ry) * ((Y - yb) / ry));
+    float m = min(rx, ry * asp);
+    bool rim = abs(e - 1.0) * m < 1.4 * hw;
+    float ang = atan((Y - yb) / ry, (X - cx) / rx);
+    bool marks = e > 0.82 && e < 1.0 && abs(mod(ang / (TAU / 12.0) + 0.5, 1.0) - 0.5) * (TAU / 12.0) * e * m < 1.2 * hw;
+    bool furrow = false;
+    for (int j = 1; j <= 4; j++) {
+        float ystar = yh - 0.5 + (dr - yh) * 0.9 / float(j);
+        if (abs(Y - (ystar - 0.5)) < hw) furrow = true;
+    }
+    furrow = furrow && e > 1.08 && rr >= yh + 1.0 && rr < dr - 1.0;
+    float val = ((rim || marks) && !pillar) ? 1.6 : ((furrow && !pillar) ? 0.8 : 0.0);
+    if (rr <= yh) val = 0.0;
+    if (val > 0.0) heat = val * (0.14 + 0.4 * dl + 0.06 * ml);
+    if (dl > 0.0) {
+        if (e < 1.0 && abs(Y - 2.0 * floor(Y / 2.0 + 0.5)) < hw && !pillar && val == 0.0 && Y > yh) heat = 0.62 * dl;
+        heat *= shadow(X, Y, head, span);
+    }
+    float glim = pillar ? 0.0 : stars(X, Y);
+    heat = max(heat, glim);
+    bool lit = h01(uvec2(p), 3u) < heat * 1.7;
+    int q = int(floor(clamp(heat, 0.0, 1.0) * 16.0 + 0.5));
+    o = vec4(lit ? uP[32 + q] / 255.0 : 1.0, 0.0, 0.0, 1.0);
 }"""
 
         /** Lanterns, one fragment a dot, at the screen's own detail. The scene's formulas are

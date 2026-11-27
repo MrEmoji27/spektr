@@ -11,8 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
-**Night Train on the Android GPU (2026-11-27).** The scene was desktop-only; on the tablet it now
+**Night Train and Accelerando on the Android GPU (2026-11-27).** The two scenes were desktop-only; on the tablet each now
 runs in a shader at the screen's own detail, 60 fps, 1.8 ms a frame, Python's share down to 0.5 ms.
+Accelerando's stars turn round the pole with whole trails, each read from its own ring.
 Wires and roofs are smooth curves and lines are a few pixels thin, where the dot picture made them
 11 px bands.
 

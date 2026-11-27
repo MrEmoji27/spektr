@@ -345,6 +345,70 @@ def _heat(ctx: Ctx, st: dict, back: float) -> tuple[np.ndarray, tuple | None]:
     return heat, stars
 
 
+GPU_HEAD = 32
+GPU_FLOATS = GPU_HEAD + 17
+
+
+def _lights(st: dict, back: float) -> tuple[float, float, float, float]:
+    """The sun's place on its path (radians), the exposure's span, and the day- and moonlight:
+    as ``_heat`` works them out."""
+    head = TAU * (st["day"] - DAWN)
+    span = min(TAU, TAU * back)
+    samples = head - span * np.linspace(0.0, 1.0, 16)
+    daylight = float(np.clip(np.sin(samples) * 2.5, 0.0, 1.0).mean())
+    moonlight = float(np.clip(-np.sin(samples) * 2.5, 0.0, 1.0).mean())
+    return head, span, daylight, moonlight
+
+
+def accelerando_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Accelerando for a GPU (the Android app): the clock advanced exactly as for the dots, then
+    ``GPU_FLOATS`` float32. The shader draws the sky's glow, the sun and moon with their streaks,
+    the pillar, the dial with its shadow fan, the furrows and the turning stars at the screen's own
+    detail, from ``_scenery`` and ``_heat``'s formulas; the stars come once per size in
+    ``accelerando_gpu_bytes``. ``tests/test_accelerando_gpu.py`` holds the two to each other.
+
+    Head: design width and height, the scene height, the dot aspect, the horizon row, the centre
+    column, the path's half width and height (columns), the sun's radius, the sun's place, the
+    exposure's span, daylight, moonlight, the glow's weight, the pillar's foot row, half width,
+    top row and cap, the dial's radii, the pole's x and y, the speck size, the stars' turn, the
+    night, the path's slower radius, how many stars, how many radius buckets. Then the 17 colours."""
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 20 or dc < 24:
+        return None
+    st = _state(ctx, dr, dc)
+    back = _advance(ctx, st)
+    sc = st["scene"]
+    head, span, daylight, moonlight = _lights(st, back)
+    px, py = sc["pole"]
+    nb = int(math.ceil(sc["r_max"])) + 2
+    out = np.zeros(GPU_FLOATS, dtype=np.float64)
+    out[:29] = (dc, dr, scene_height(dr, dc, sc["aspect"]), sc["aspect"], sc["yh"], sc["cx"], sc["a"], sc["b"],
+                sc["rs"], head, span, daylight, moonlight, 0.02 + 0.1 * daylight + 0.2 * st["glow"],
+                sc["yb"], sc["wb"], sc["yb"] - sc["tall"], max(2.0, 2.2 * sc["wb"] / sc["aspect"]), sc["rx"],
+                sc["ry"], px, py, sc["s"], -TAU * st["day"], 1.0 - daylight, sc["slow"],
+                sc["star_r"].size, nb, sc["glow_from"])
+    out[GPU_HEAD:] = ctx.ramp(0.4 + 0.6 * np.arange(17, dtype=np.float32) / 16.0)
+    return out.astype(np.float32)
+
+
+def accelerando_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``accelerando_gpu``, when the size is new: the stars sorted by their distance from the
+    pole, as a table the shader can look one ring up in. First, per whole column of distance (the
+    buckets, ``ceil(r_max) + 2``), the index of its first star; then each star's distance and angle."""
+    if not town:
+        return b""
+    st = ctx.state.get("accelerando")
+    if st is None or st.get("scene") is None:
+        return b""
+    sc = st["scene"]
+    order = np.argsort(sc["star_r"], kind="stable")
+    r, a = sc["star_r"][order], sc["star_a"][order]
+    nb = int(math.ceil(sc["r_max"])) + 2
+    first = np.searchsorted(r, np.arange(nb + 1, dtype=np.float64))
+    table = np.concatenate([first.astype(np.float64), np.stack([r, a], 1).reshape(-1)])
+    return np.asarray(table, dtype="<f4").tobytes()
+
+
 @mode("Accelerando", group="lofi", after="Breakers",
       blurb="a plain under a turning sky: every beat moves time on and the sundial's shadow ticks like a clock hand, a drop sends days racing past")
 def accelerando(ctx: Ctx):
