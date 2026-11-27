@@ -70,7 +70,7 @@ def test_the_segments_cover_what_the_terminal_lights():
     dots[y0:y1, x0:x1] = drawn["value"] > 0.0
     assert (gpu & binary_dilation(dots, iterations=2)).sum() / gpu.sum() > 0.95
     assert (dots & binary_dilation(gpu, iterations=2)).sum() / dots.sum() > 0.9
-    assert len(lines) < 8000 and len(points) < 800          # light enough to cross every frame
+    assert len(lines) < 12000 and len(points) < 800         # light enough to cross every frame
 
 
 def test_a_beats_wave_climbs_the_flower():

@@ -25,7 +25,8 @@ one by one, 4 ms together). Higanbana's 3D flower goes as lines, kept once open,
 the beat's wave as its dots are. All four at 60 fps on the tablet; the dot pictures are unchanged. Then the user, on the tablet: big, thick lines,
 "awful to look at". Built on the tablet's own dots (226 x 136) a dot is 11 px. The bridge now
 builds these four on three times the dots each way (`GPU_FINE`): about what the terminal draws
-them at, lines a few pixels thin, the far lilies and the stars fine. Still 60 fps.
+them at, lines a few pixels thin, the far lilies and the stars fine. Still 60 fps. Higanbana, which only glows with the music,
+goes to 5x and 16 segments a curve: every petal's rims and veins drawn as separate fine lines.
 Wires and roofs are smooth curves and lines are a few pixels thin, where the dot picture made them
 11 px bands.
 

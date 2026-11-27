@@ -147,7 +147,9 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
 #: Built on the tablet's own dots (226 x 136) a design dot is 11 px: every line a dot thick, the
 #: hatching five dots apart, a flower's heart one bead, and the user found them big and coarse
 #: (2026-11-27). At 3x they have about the detail the terminal draws them at (sixel 2x).
-GPU_FINE = {"Night Train": 3, "Accelerando": 3, "Spider Lily": 3, "Higanbana": 3}
+GPU_FINE = {"Night Train": 3, "Accelerando": 3, "Spider Lily": 3,
+            # Higanbana only glows with the music; its lines are built once: it can afford more.
+            "Higanbana": 5}
 
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).

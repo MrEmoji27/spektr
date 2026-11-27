@@ -92,12 +92,14 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 
-def _lines(make: dict, p: float, R: float, keep: list | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _lines(make: dict, p: float, R: float, keep: list | None = None,
+           step: float = STEP) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Every line of the flower at opening ``p`` (0 bud, 1 open): points (N, 3) in dots, each
     point's brightness and its place on the light's path (0 the heart, 1 an anther's tip). All
     petals at once, all stamens at once: a redraw is a few dozen array operations. ``keep``: a
     list that also gets every put as it came (points (..., n, 3) along a line, brightness, path), so
-    the GPU can draw lines through the samples (``higanbana_gpu``)."""
+    the GPU can draw lines through the samples (``higanbana_gpu``). ``step``: how far apart the
+    samples are; the GPU keeps a petal's ``GPU_SEGS`` segments, so it samples at about that."""
     up = np.array([0.0, 1.0, 0.0], np.float32)
     open_ = _ease(p * 1.15)
     unfold = _ease((p - 0.25) / 0.75)
@@ -115,14 +117,14 @@ def _lines(make: dict, p: float, R: float, keep: list | None = None) -> tuple[np
     # Florets: a bud packs them upward; opening, they turn out to their own directions.
     dd = _unit(up[None, :] * (1.0 - open_) + ar["d"] * open_)
     base = dd * (R * 0.1 * (0.3 + 0.7 * open_))
-    k = max(4, int(R * 0.1 / STEP))
+    k = max(4, int(R * 0.1 / step))
     t = np.linspace(0.0, 1.0, k, dtype=np.float32)
     put(base[:, None, :] * t[None, :, None], 0.7, 0.1 * t[None, :])                 # pedicels
 
     # Petals: out from the floret, peeling back as it opens, curling hard; crinkled rims, a
     # midrib and veins.
     fi = ar["p_floret"]
-    n = max(8, int(R * 0.6 / STEP))
+    n = max(8, int(R * 0.6 / step))
     t = np.linspace(0.0, 1.0, n, dtype=np.float32)
     out = _unit(ar["a"][fi] * np.cos(ar["p_ang"])[:, None] + ar["b"][fi] * np.sin(ar["p_ang"])[:, None]
                 + dd[fi] * (0.55 + 1.5 * (1.0 - open_)))
@@ -144,7 +146,7 @@ def _lines(make: dict, p: float, R: float, keep: list | None = None) -> tuple[np
     # Stamens: long, out along the floret, sweeping up at the end; an anther or the pistil's knob.
     if unfold > 0.0:
         fs = ar["s_floret"]
-        m = max(10, int(R * 1.3 / STEP))
+        m = max(10, int(R * 1.3 / step))
         t = np.linspace(0.0, 1.0, m, dtype=np.float32)
         spread = (ar["s_spread"] * unfold)[:, None]
         d0 = _unit(dd[fs] + (ar["a"][fs] * np.cos(ar["s_ang"])[:, None] + ar["b"][fs] * np.sin(ar["s_ang"])[:, None]) * spread)
@@ -250,7 +252,7 @@ def _state(ctx: Ctx, dr: int, dc: int) -> dict:
     return st
 
 
-GPU_SEGS = 10       # a line's segments on the GPU: the petals curl hard
+GPU_SEGS = 16       # a line's segments on the GPU: the petals curl hard, and it is built once
 
 
 def _thin(a: np.ndarray) -> np.ndarray:
@@ -269,7 +271,7 @@ def _gpu_geometry(dr: int, dc: int, aspect: float, p: float, make: dict) -> dict
     R = sh * REACH
     cx, cy = dc * 0.5, dr * 0.5
     keep: list = []
-    xyz, _, _ = _lines(make, p, R, keep)
+    xyz, _, _ = _lines(make, p, R, keep, step=R * 0.6 / (GPU_SEGS + 1))
     tilt = math.radians(18)
     c, s = math.cos(tilt), math.sin(tilt)
     z_all = xyz[:, 1] * s + xyz[:, 2] * c
