@@ -11,6 +11,21 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Swarm: a morph where the dots fly (2026-11-27).** The user's idea: instead of drawing two
+pictures and dissolving one into the other, move half the old picture's dots and draw only the
+rest. Settings, morph: swarm (`--morph swarm`). At the switch, half the old picture's dots (an even
+half, in blue-noise order) take off left to right, arc, and land on the new picture's dots, the
+leftmost ink on the leftmost ink, so the shape travels across. The other half fade where they
+stand, and the new mode draws in around the arrivals. The old mode is not drawn at all during the
+morph: its last picture is read once at the switch, so a switch costs one mode's frame, not two
+(1.2-3.8 ms a frame at double detail, the same as clean). Dot pictures only; a switch to or from a
+text or block mode morphs the clean way. Clean stays the default until the user has seen it.
+
+**The name card and the splash turn in the rainbow again (2026-11-27).** Since the rainbow stopped
+rebuilding the palette every frame, the cards drawn outside the picture read the paint table as a
+plain ramp and stood still in a few fixed colours. They go through `Palette.lit` now: a hue per
+column, turning with the picture's.
+
 **Slow songs are no longer read at double speed (2026-11-27).** A third of the tapped pop songs
 came out at double tempo: an 80 BPM ballad with hats on the eighths read as 160. Double time still
 lights every beat, so the score hid it, but with beat first every off-beat hit got through too, and

@@ -1931,7 +1931,8 @@ class Spektr(App):
                 viz.set_morph,
                 "How one mode turns into the next. Clean sweeps the new mode in "
                 "with its own entrance; classic bends the two pictures into each "
-                "other, the way 0.5.5 did.",
+                "other, the way 0.5.5 did; swarm flies half the old picture's dots "
+                "into the new one while it draws in around them.",
             ),
             Setting(
                 "sensitivity",

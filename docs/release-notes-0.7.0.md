@@ -192,7 +192,8 @@ at the drop.
 
 **Changing mode.** The wild family (Riptide, Shatter, Tetris and the rest) has its own
 morph now: two jagged fronts clash in from the sides. The lyric modes draw themselves in
-instead of diving like the scenes.
+instead of diving like the scenes. And a third morph to pick in settings, swarm: half the old
+picture's dots fly across and land in the new mode while it draws in around them.
 
 **Locket Beat** sends its rings out about a quarter slower.
 

@@ -746,3 +746,25 @@ At double detail the classic morph was 27 ms a frame. Three quarters of it was `
 
 27 -> 13 ms. Same picture: `tests/test_classic_morph.py` keeps the old `_warp` and `_reached`
 and compares every kind pair, three sizes, gathers, pushes.
+
+## The swarm (2026-11-27)
+
+The user's idea: rearrange half the old picture's pixels and draw the rest, for a better switch
+and a lighter one. `Swarm(old)` reads the old picture once, at the switch:
+
+- Its dots below `SWARM_SHARE` (0.5) in the blue-noise rank fly; the rest stay and fade out by
+  `SWARM_FADE` (0.6), higher ranks last.
+- Fliers are kept column by column (`flatnonzero` of the transposed grid: x * R + y, no sort),
+  and flier *i* lands on the new picture's dot at the same place in the same order (quantile).
+  The leftmost ink lands on the leftmost ink, so the shape travels instead of scattering. The new
+  picture is read each frame (it is live), so the targets move with it; at the end every flier
+  sits on a dot of the new picture.
+- Each flier sets off at `SWARM_STAGGER` (0.35) times its column (70%) and its rank (30%), lands
+  by `SWARM_LAND` (0.9), smoothstep, arcing up by `SWARM_ARC` (0.12 of the height) times
+  0.5-1.5. Its colour goes from its old cell's to its target cell's on the way.
+- The new picture draws in by blue-noise rank over `SWARM_BUILD` (0.3-1.0).
+
+The widget (`_swarm_for`) makes it on the morph's first frame from `_frozen_old` and never calls
+`_outgoing`: the old mode is not drawn. Braille pictures only (`Swarm.usable`); otherwise the clean
+morph runs. Headless at 190x48, double detail, real analysed music: Flame -> Pulse 3.8 ms a frame
+(clean 3.7), Scatter -> Radial 1.2 (1.4), Pulse -> Sonar 3.5 (4.0). `tests/test_swarm_morph.py`.

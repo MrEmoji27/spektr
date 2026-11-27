@@ -43,7 +43,7 @@ from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
 from ..react import Plain, Reaction, beat_only
 from ..render import SPACE, direct, make_strips, sixel
-from ..render.palette import rainbow_hues, rainbow_index
+from ..render.palette import RAINBOW_SECONDS_PER_CYCLE, rainbow_hues, rainbow_index
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
@@ -69,7 +69,6 @@ OUTGOING_FULL_RATE = 0.5  # a morph draws the outgoing mode every frame while bo
 IDLE_FPS = 15
 IDLE_AFTER_S = 1.0
 
-RAINBOW_SECONDS_PER_CYCLE = 10.7
 
 TEMPO_REFERENCE = 120.0
 
@@ -485,6 +484,7 @@ class AudioVisualizer(Widget):
         self._old_last = (source, self._frozen_old) if self._frozen_old is not None else None
         self._old_rested = False
         self._old_fresh = self._old_last is not None
+        self._swarm = None
 
     def preview_mode(self, name: str) -> None:
         """Show a mode without committing to it — for the picker."""
@@ -1167,6 +1167,21 @@ class AudioVisualizer(Widget):
             self._states(scale // 2).pop(name, None)
             self._drawn = {d for d in self._drawn if d[0] != name}
 
+    def _swarm_for(self, new: tuple):
+        """This morph's swarm (dissolve.Swarm), made from the old mode's last picture on its first
+        frame; None when the two pictures are not both dots, and the morph goes the clean way."""
+        sw = getattr(self, "_swarm", None)
+        if sw is not None and sw.shape == new[0].shape:
+            return sw
+        old = self._frozen_old
+        if old is not None and old[0].shape != new[0].shape:
+            old = dissolve._refit(old, new[0].shape)
+        if not dissolve.Swarm.usable(old, new):
+            self._swarm = None
+            return None
+        self._swarm = dissolve.Swarm(old)
+        return self._swarm
+
     def _outgoing(self, name: str, frame, w: int, h: int, onsets: int, spent: bool = False) -> tuple:
         """The outgoing mode's picture: live if it fits, frozen if it does not.
 
@@ -1307,15 +1322,19 @@ class AudioVisualizer(Widget):
                     )
                 style = self._morph_style(frame, family)
                 eased = dissolve.ease(progress)
+                swarm = self._swarm_for(out) if self.settings.morph == "swarm" else None
                 # A clean morph has let go of the old picture by FADE_BY: stop drawing it.
                 spent = not style.travel and eased >= dissolve.FADE_BY
-                out = dissolve.blend(
-                    self._outgoing(self._dissolve_from, frame, w, h, onsets, spent),
-                    out, eased,
-                    gather=0.0 if family else dissolve.GATHER,
-                    push=self._dissolve_push,
-                    style=style,
-                )
+                if swarm is not None:
+                    out = swarm.frame(out, eased)
+                else:
+                    out = dissolve.blend(
+                        self._outgoing(self._dissolve_from, frame, w, h, onsets, spent),
+                        out, eased,
+                        gather=0.0 if family else dissolve.GATHER,
+                        push=self._dissolve_push,
+                        style=style,
+                    )
         # A wide character cut from its partner cell (the morph moves cells one by one; a plugin
         # may too) would push its row out of line on the terminal and leave letters behind.
         mended = LT.mend_wide(out[0])

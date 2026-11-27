@@ -484,7 +484,10 @@ rate in settings (`c`), or leave eco on auto.
 **A mode switch hitches?** The modes likeliest next are drawn once in the background so their
 first frame on screen is cheap: the next few in the list and the last one you left. A jump to a
 mode further away was not drawn ahead and can hitch once. The classic morph (settings, "morph") costs more than clean: about 13 ms a
-frame with pixels at double detail, against 1 for clean. On a slow machine pick clean.
+frame with pixels at double detail, against 1 for clean. On a slow machine pick clean or swarm:
+swarm never draws the old mode during the switch (its last picture flies), so it costs the new
+mode's frame and about 1 ms more. Swarm looks like a clean morph on a switch to or from a text or
+block mode: only dot pictures fly.
 
 ## The frame rate changes by itself
 

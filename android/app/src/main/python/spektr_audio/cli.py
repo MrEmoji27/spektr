@@ -31,7 +31,7 @@ start up
   --motion <m>         snappy or glide: reactive or smooth bars
   --react <r>          hits or beat: react to every hit in the sound, or only the big ones
   --pixels <p>         text or sixel: dot modes as characters, or as real pixels
-  --morph <m>          clean or classic: how one mode changes into the next
+  --morph <m>          clean, classic or swarm: how one mode changes into the next
   --bands <n>          how many bars: 8 to 64, or 0 to fit the terminal
   --fps <n>            frame rate cap, 15 to 240, or unlimited for the
                        display's own refresh rate (experimental)

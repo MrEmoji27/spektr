@@ -29,7 +29,7 @@ SOURCE_DEFAULT = "system"
 PIXELS_CHOICES = ("text", "sixel")
 PIXELS_DEFAULT = "text"
 
-MORPH_CHOICES = ("clean", "classic")
+MORPH_CHOICES = ("clean", "classic", "swarm")
 MORPH_DEFAULT = "clean"
 
 FPS_UNLIMITED = 0

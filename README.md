@@ -569,7 +569,7 @@ spektr --theme gruvbox  start with a given theme
 spektr --fps 30         cap the frame rate (15-240)
 spektr --fps unlimited  run at the detected display rate (experimental)
 spektr --motion glide   snappy or glide: reactive or smooth bars
-spektr --morph classic  clean or classic: how one mode changes into the next
+spektr --morph swarm    clean, classic or swarm: how one mode changes into the next
 spektr --react beat     hits or beat: react to every hit in the sound, or only the big ones
 spektr --pixels sixel   text or sixel: dot modes as characters, or as real pixels
 spektr --bands 24       how many bars, 8 to 64, or 0 to fit the terminal

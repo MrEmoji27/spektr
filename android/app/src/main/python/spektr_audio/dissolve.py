@@ -73,6 +73,14 @@ FADE_BY = 0.75
 
 GROW_HOLD = 0.55
 
+# The swarm morph (settings: morph "swarm"): half the old picture's dots fly to the new one.
+SWARM_SHARE = 0.5       # this share of the old picture's dots take off...
+SWARM_STAGGER = 0.35    # ...setting off over this much of the morph, left to right
+SWARM_LAND = 0.9        # and every one has landed by here
+SWARM_ARC = 0.12        # how high they arc on the way, as a share of the frame's height
+SWARM_BUILD = (0.3, 1.0)    # the new picture draws in around them, in blue-noise order, over this
+SWARM_FADE = 0.6        # the dots that stay behind are gone by here
+
 
 @dataclass(frozen=True)
 class Style:
@@ -665,3 +673,78 @@ def blend(old: tuple, new: tuple, progress: float,
     if kind_new == (2, True):
         return _dots(old, new, progress, gather, push, style)
     return _cells(old, new, progress, gather, push, style)
+
+
+class Swarm:
+    """One swarm morph: the old picture is read once, at the switch, and never drawn again.
+
+    Half its dots (``SWARM_SHARE``, the lowest blue-noise ranks, so an even half) take off and fly
+    to dots of the new picture; the other half fade where they are; the new picture draws in
+    around the arrivals. The old mode is not drawn during the morph at all, so a switch costs one
+    mode's frame, not two. Fliers keep their order across the frame: the leftmost ink of the old
+    picture lands on the leftmost ink of the new one, so the shape travels rather than scatters.
+    Braille frames only (``usable``); anything else morphs the clean way."""
+
+    def __init__(self, old: tuple) -> None:
+        codes, cidx = old[0], old[1]
+        self.shape = codes.shape
+        dots = _braille_dots(codes)
+        self.R, self.C = R, C = dots.shape
+        self.rank = rank = _rank(R, C)
+        fly = dots & (rank < SWARM_SHARE)
+        self.stay = dots & ~fly
+        f = np.flatnonzero(fly.T)                     # column by column: x * R + y
+        sx, sy = f // R, f % R
+        self.sx, self.sy = sx.astype(np.float32), sy.astype(np.float32)
+        n = f.size
+        self.q = ((np.arange(n, dtype=np.float32) + 0.5) / max(n, 1)).astype(np.float32)
+        self.col = cidx[sy // 4, sx // 2].astype(np.float32)
+        jitter = (rank[sy, sx] / SWARM_SHARE).astype(np.float32)
+        self.start = SWARM_STAGGER * (0.7 * self.sx / max(C - 1, 1) + 0.3 * jitter)
+        self.span = SWARM_LAND - self.start
+        self.lift = (0.5 + jitter) * np.float32(SWARM_ARC * R)
+        self.old_cidx = cidx
+
+    @staticmethod
+    def usable(old, new) -> bool:
+        return (old is not None and len(old) == 2 and len(new) == 2
+                and old[0].shape == new[0].shape and _braille(old[0]) and _braille(new[0]))
+
+    def frame(self, new: tuple, progress: float) -> tuple:
+        if progress >= 1.0:
+            return new
+        codes, cidx = new[0], new[1]
+        rows, cols = codes.shape
+        R, C = self.R, self.C
+        nd = _braille_dots(codes)
+        a, b = SWARM_BUILD
+        build = min(1.0, max(0.0, (progress - a) / (b - a)))
+        show_new = nd & (self.rank < np.float32(build))
+        fade = min(1.0, progress / SWARM_FADE)
+        show_old = self.stay & (self.rank >= np.float32(SWARM_SHARE + (1.0 - SWARM_SHARE) * fade))
+        grid = show_new | show_old
+        cnew = pack_braille(show_new) - BRAILLE_BASE
+        cold = pack_braille(show_old) - BRAILLE_BASE
+        colour = np.where(_POP[cnew] >= _POP[cold], cidx, self.old_cidx).astype(np.int32)
+        if self.sx.size:
+            t = np.flatnonzero(nd.T)
+            local = np.clip((progress - self.start) / self.span, 0.0, 1.0)
+            e = local * local * (3.0 - 2.0 * local)
+            if t.size:
+                ti = t[np.minimum((self.q * t.size).astype(np.int64), t.size - 1)]
+                tx, ty = (ti // R).astype(np.float32), (ti % R).astype(np.float32)
+                tcol = cidx[(ti % R) // 4, (ti // R) // 2].astype(np.float32)
+                live = slice(None)
+            else:
+                # Nothing to land on (a silent new mode): they rise and go out on the way.
+                tx, ty = self.sx, self.sy - np.float32(0.5 * R)
+                tcol = self.col
+                live = e < 0.6
+            x = self.sx + (tx - self.sx) * e
+            y = self.sy + (ty - self.sy) * e - self.lift * np.sin(np.float32(np.pi) * e)
+            xi = np.clip(np.rint(x), 0, C - 1).astype(np.int64)[live]
+            yi = np.clip(np.rint(y), 0, R - 1).astype(np.int64)[live]
+            grid[yi, xi] = True
+            c = (self.col + (tcol - self.col) * e)[live]
+            colour.reshape(-1)[(yi // 4) * cols + xi // 2] = np.rint(c).astype(np.int32)
+        return pack_braille(np.ascontiguousarray(grid)), colour
