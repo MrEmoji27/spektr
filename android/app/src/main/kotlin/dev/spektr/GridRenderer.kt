@@ -3058,6 +3058,9 @@ precision highp int;
 uniform float uP[97];
 uniform vec2 uOut;
 out vec4 o;
+// A ridge line's half width in design dots: a dot, or 2.5 screen dots where a design dot is bigger
+// (on the tablet a design dot is 11 px and the ridges were 22 px bands; the user: a little thick).
+float hw = 1.0;
 uint pcg(uint v) {
     uint state = v * 747796405u + 2891336453u;
     uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
@@ -3085,8 +3088,8 @@ float sky(float X, float Y) {
     float night = land ? 0.0 : moon;
     if (bf && !bn && up) night = 0.015;
     float still = 0.0;
-    if (abs(Y - far) < 1.0 && !bn && up) still = 0.85;
-    if (abs(Y - near) < 1.0 && near < yh - 1.0 && up) still = 0.55;
+    if (abs(Y - far) < hw && !bn && up) still = 0.85;
+    if (abs(Y - near) < hw && near < yh - 1.0 && up) still = 0.55;
     float glow = (up && !land) ? exp(-max(yh - Y, 0.0) / (sh * 0.09)) : 0.0;
     float heat = max(glow * uP[4], max(still, night * uP[12]));
     vec2 cell = floor(vec2(X, Y) + 0.5);
@@ -3128,6 +3131,7 @@ float water(float X, float Y) {
 }
 void main() {
     float dc = uP[0], dr = uP[1], yh = uP[2];
+    hw = min(1.0, 2.5 * dr / uOut.y);
     vec2 p = floor(gl_FragCoord.xy);
     float X = (p.x + 0.5) / uOut.x * dc - 0.5;
     float Y = (p.y + 0.5) / uOut.y * dr - 0.5;

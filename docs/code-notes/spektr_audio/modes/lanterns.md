@@ -101,3 +101,12 @@ shader (GridRenderer `LANTERNS_FS`) draws the lake from those at the screen's ow
 `tests/test_lanterns_gpu.py` runs a numpy copy of the shader's maths at every design dot against
 `_heat`: within 0.02 everywhere in the sky, under 1% of water dots further out (a row's whole-dot
 shift can round the other way). Stars are left out: the shader places them by a hash.
+
+## Thinner ridges on the tablet (2026-11-27)
+
+The user, on the tablet: the landscapes' lines feel a little thick. `LANTERNS_FS` drew a ridge where
+`abs(Y - ridge) < 1.0` design dots: two dots, and on the tablet a design dot is 11 px, so a 22 px
+band. The half width is now `min(1.0, 2.5 * dr / uOut.y)`: a dot where the screen is as coarse as
+the design (the terminal, the numpy copy in `tests/test_lanterns_gpu.py`), 2.5 screen dots on the
+tablet, about 7 px. Nothing else in the scene changed: building it on a finer grid (`GPU_FINE`, as
+the new scenes) would also have put nine times the stars in the sky and shrunk the water's ripples.
