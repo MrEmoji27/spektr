@@ -49,6 +49,9 @@ def test_flipping_react_mid_song_never_breaks_a_mode(name, frames, clock):
     viz = _widget(clock)
     viz.analyser = _Analyser()
     viz._fps = FPS
+    # The pacer reads the wall clock: under a loaded machine it retimes, and a retime needs a live
+    # event loop this test has none of (it failed once in a full run). Pace is not under test.
+    viz._pace = lambda: None
     viz.mode_name = name
     seqs = []
     t, i, tick = 0.0, 0, 0
@@ -73,6 +76,9 @@ def test_beat_hands_the_modes_no_hits_and_hits_does(frames, clock):
     viz = _widget(clock)
     viz.analyser = _Analyser()
     viz._fps = FPS
+    # The pacer reads the wall clock: under a loaded machine it retimes, and a retime needs a live
+    # event loop this test has none of (it failed once in a full run). Pace is not under test.
+    viz._pace = lambda: None
     seen = {}
     orig = M.get("Bars")
     real = orig.fn

@@ -47,6 +47,9 @@ class BeatTracker:
     def __init__(self, hop_rate: float, min_s: float = 1.0 / 3.0, max_s: float = 1.0) -> None:
         self.hop_rate = float(hop_rate)
         self.min_s, self.max_s = min_s, max_s
+        #: Added to the published phase: how far the evidence lags the beat. The hand-made flux
+        #: peaks about 20 ms after a hit (LEAD_S); the learned detector's activation less.
+        self.lead_s = LEAD_S
         self._size = int(ENV_S * self.hop_rate)
         # Twice the ring, written at both ends of every lap, so the last n
         # values are always one contiguous slice. np.roll copied the whole
@@ -73,11 +76,11 @@ class BeatTracker:
 
     @property
     def beat_phase(self) -> float:
-        return (self.phase + LEAD_S / self.period) % 1.0 if self._playing() else 0.0
+        return (self.phase + self.lead_s / self.period) % 1.0 if self._playing() else 0.0
 
     @property
     def position(self) -> float | None:
-        return self.phase + LEAD_S / self.period if self._playing() else None
+        return self.phase + self.lead_s / self.period if self._playing() else None
 
     def position_at(self, t: float) -> float | None:
         pos = self.position

@@ -873,6 +873,15 @@ are in `tests/test_tempo.py`: a kick-snare backbeat at 150 and 174 must stay, ei
 What fools it: a filter sweep with high resonance (a 303 after an accent) can read as extra hits
 in the mid and high bands, about one in four on synthetic acid. `python tools/acid_bench.py`
 scores the detector on tracks where every hit is known.
+## Learned beat detector
+
+A personal build can keep time on a small trained network (code-notes audio/learned.md). It runs
+only when `learned_beats.npz` is in the config folder (`%APPDATA%\spektr` on Windows,
+`~/.config/spektr` elsewhere, next to `config.json`).
+Beats worse with it? Set `SPEKTR_NO_LEARNED=1`, or delete the file: spektr goes back to its
+hand-made detector. A file from another build or a damaged one is ignored without a word. A model
+too slow for the machine (2 ms a hop, three in a row) is switched off for the session.
+
 ## Wild modes
 
 The wild family (storms, rides, games: Riptide to Tetris Wide) slams on every beat: a punch out

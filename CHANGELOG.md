@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**A learned beat detector, for a personal build (2026-11-28).** spektr can keep time on a small
+network as well as its hand-made onset signal: `spektr_audio/audio/learned.py`, trained by
+`tools/learnbeat/` against Beat This! on your own songs. It runs only when `learned_beats.npz` sits
+in the config folder; releases ship none, so for everyone else nothing changes (the analyser's
+frames are bit for bit the same). On 41 held-out songs, mixed 3 to 7 with today's signal, beat F
+against hand taps went from 0.75 to 0.87; two songs got worse, so it is not on by default.
+`SPEKTR_NO_LEARNED=1` switches it off.
+
 **The wild modes stop bouncing to the tempo (2026-11-28).** The user: some wild modes "just
 bouncing", tied to the high BPM. Measured on five songs: the slam held the whole picture zoomed
 for about 240 ms of a 385 ms beat, and Twin Storms' spin was set by the BPM, so a fast song was one

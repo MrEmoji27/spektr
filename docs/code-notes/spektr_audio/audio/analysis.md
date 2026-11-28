@@ -1612,3 +1612,10 @@ came in on full bars; now about 1.4x. The overshoot cut is unchanged.
 `VOICE_HIGH_HZ` (plan key includes it), the gate is the larger of the user's and
 `VOICE_GATE_X` times a learned room floor (`_room`: falls by `VOICE_ROOM_FALL` a hop, climbs by
 `VOICE_ROOM_RISE`), tempo and beat phase go out as 0, and no drops are fed.
+
+## The learned beat detector hook (2026-11-28)
+
+`_learned_step`, `LEARNED_MIX`, `LEARNED_LAG_S`, `LEARNED_LEAD_S`, `LEARNED_BUDGET_S`,
+`OnsetDetector.learned`: see code-notes audio/learned.md. The hit detector moved ahead of the onset
+detector in `_analyse_once`; without weights every frame is as before (analyser_equivalence
+IDENTICAL).

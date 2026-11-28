@@ -207,3 +207,9 @@ What stays wrong, and why it is left:
   100-115. No line separates them.
 - **The halving's own misses**: rwc-p085 halved onto the off-beat (beats lit 0.97 -> 0.30), rwc-p046
   a real 167 BPM song halved (0.73 -> 0.42). Against about 17 songs the rule put right.
+
+## `lead_s` per tracker (2026-11-28)
+
+`LEAD_S` became each tracker's `lead_s` (still 20 ms by default): the learned beat detector's
+activation lags a beat less than the hand-made flux, so the analyser gives its tracker
+`LEARNED_LEAD_S` when weights are loaded. `set_rate` keeps it when it rebuilds the tracker.

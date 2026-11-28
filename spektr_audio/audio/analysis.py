@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import os
 import threading
 import time
 from dataclasses import dataclass, field
@@ -36,7 +37,7 @@ def _rfft_rows(a: np.ndarray) -> np.ndarray:
     return np.fft.rfft(a, axis=-1)
 from .hits import HitReading, Hits  # noqa: E402
 from .sections import DROP_KICK_HZ, BassReturn  # noqa: E402
-from .tempo import BeatTracker  # noqa: E402
+from .tempo import LEAD_S, BeatTracker  # noqa: E402
 
 ANALYSES_PER_SEC = analyses_per_sec()
 WAVE_POINTS = 512
@@ -44,6 +45,17 @@ WAVE_POINTS = 512
 TEMPO_MIN_S = 60.0 / 210.0
 TEMPO_MAX_S = 1.0
 BEAT_LOOKBACK = 4
+#: A learned detector hop slower than this, three in a row, and it is switched off.
+LEARNED_BUDGET_S = 0.002
+#: With the learned detector the tracker runs on this share of its activation and the rest of
+#: today's beat strength: the two fail on different songs. 0.3 won on the held-out songs
+#: (tools/learnbeat/eval.py --mix 0.3 --raw, 2026-11-28); the learned signal alone locked the
+#: off-beat on more of them.
+LEARNED_MIX = 0.3
+#: How far the learned activation lags a beat (tempo.LEAD_S is the hand-made flux's 20 ms):
+#: measured by tools/learnbeat/eval.py (off_ms). The tracker's lead is the mix of the two.
+LEARNED_LAG_S = 0.004
+LEARNED_LEAD_S = LEARNED_MIX * LEARNED_LAG_S + (1.0 - LEARNED_MIX) * LEAD_S
 
 CHROMA_FOLLOW = 0.08
 
@@ -294,6 +306,9 @@ class OnsetDetector:
         self.hop_step = hop_seconds(samplerate)
         self._peak_decay = 0.996 ** (analyses_per_sec() / self.hop_rate)
         self._tracker = BeatTracker(self.hop_rate, TEMPO_MIN_S, TEMPO_MAX_S)
+        #: The learned detector's beat activation for this hop (the analyser sets it before
+        #: ``feed``), or None: the tracker then runs on the hand-made signal, as it always did.
+        self.learned: float | None = None
         self.seq = 0
         self.strength = 0.0
         self.last_t = 0.0
@@ -459,7 +474,11 @@ class OnsetDetector:
         self._hi = (self._hi + 1) % len(self._hist)
         self._filled = min(self._filled + 1, len(self._hist))
 
-        self.tempo_bpm, self.beat_phase = self._tracker.feed(self.beat_env, now, self.low_flux)
+        if self.learned is None:
+            self.tempo_bpm, self.beat_phase = self._tracker.feed(self.beat_env, now, self.low_flux)
+        else:
+            mixed = LEARNED_MIX * self.learned + (1.0 - LEARNED_MIX) * self.beat_env
+            self.tempo_bpm, self.beat_phase = self._tracker.feed(mixed, now, self.low_flux)
 
     def _scratch(self, width: int) -> dict:
         """The small working set the threshold pass needs, kept between hops.
@@ -604,7 +623,9 @@ class OnsetDetector:
         self._peak_decay = 0.996 ** (analyses_per_sec() / rate)
         self._hist = None
         self._win = []
+        lead = self._tracker.lead_s
         self._tracker = BeatTracker(rate, TEMPO_MIN_S, TEMPO_MAX_S)
+        self._tracker.lead_s = lead
 
     def reset_continuity(self) -> None:
         """Called when the input goes silent."""
@@ -625,6 +646,11 @@ class Analyser:
         self._get_sr = samplerate_getter
         self._onset = OnsetDetector(samplerate_getter())
         self._hits: Hits | None = None
+        #: The learned beat detector (audio/learned.py), loaded on the first hop from the config
+        #: folder; None (today's detector) without a weights file, or after a hop over budget.
+        self._learned = None
+        self._learned_tried = False
+        self._learned_slow = 0
         self._drums = {"kick": 0.0, "snare": 0.0, "hat": 0.0}
         self._bar_track = _bars.BarTracker()
         self._bar_epoch: tuple | None = None
@@ -849,6 +875,8 @@ class Analyser:
         if now > self._hold_until:
             quiet = np.zeros(self._bars)
             self._onset.reset_continuity()
+            if self._learned is not None:
+                self._learned.reset()
             if self._hits is not None:
                 self._hits.reset()
             if self._quiet_since is None:
@@ -909,11 +937,12 @@ class Analyser:
         raw_l *= plan.eq
         raw_r *= plan.eq
 
-        self._onset.feed(raw_l + raw_r, now)
         hits = self._hits
         if hits is None or hits.rate != sr:
             hits = self._hits = Hits(sr, analyses_per_sec(sr))
         hits.feed(mono, now)
+        self._onset.learned = self._learned_step(hits, sr)
+        self._onset.feed(raw_l + raw_r, now)
         self._fast_shape(hits, plan, sr, now)
         self._classify_drums()
         self._judge_accent(mono, sr, now)
@@ -1038,6 +1067,32 @@ class Analyser:
         out[:cut] = weights[:cut] @ lr_b
         out[cut:] = weights[cut:] @ lr_m
         self._transient = np.clip(np.exp(0.5 * TRANSIENT_DEPTH * out), TRANSIENT_MIN, TRANSIENT_MAX)
+
+    def _learned_step(self, hits: Hits, sr: int) -> float | None:
+        """This hop's beat activation from the learned detector, or None (today's detector).
+        Three hops in a row over LEARNED_BUDGET_S switch it off for the session: the picture
+        matters more than the model."""
+        if not self._learned_tried:
+            self._learned_tried = True
+            if not os.environ.get("SPEKTR_NO_LEARNED"):
+                from . import learned
+                model = learned.load()
+                if model is not None:
+                    self._learned = learned.Stream(model, analyses_per_sec(sr))
+                    self._onset._tracker.lead_s = LEARNED_LEAD_S
+        if self._learned is None or hits.power is None:
+            return None
+        t0 = time.perf_counter()
+        beat, _ = self._learned.step(hits.power)
+        if time.perf_counter() - t0 > LEARNED_BUDGET_S:
+            self._learned_slow += 1
+            if self._learned_slow >= 3:
+                self._learned = None
+                self._onset._tracker.lead_s = LEAD_S     # back to the hand-made flux's lead
+                return None
+        else:
+            self._learned_slow = 0
+        return beat
 
     def _hits_now(self) -> HitReading:
         """A copy of the hit reading for the frame: the analyser thread keeps changing its own."""
