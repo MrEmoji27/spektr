@@ -606,6 +606,9 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
 
 - **It draws at 60, up to 120**, where it drew 30, with the picture rendered by the graphics
   chip. A GPU glow sits over it. Crosscurrent is drawn by a shader and holds 120.
+- **Fine lines on a big screen.** Crosscurrent and the newest scenes are worked out on three
+  times the tablet's dots, and Constellations draws its lines a third as thick: thin lines,
+  not fat beads.
 - **The deck.** One floating bar at the bottom, where a thumb reaches: the mode with its family,
   the theme with a swatch, shuffle, smooth, settings, and start or stop in the theme's accent.
   While capturing it hides itself four seconds after the last touch.
