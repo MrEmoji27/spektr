@@ -933,6 +933,13 @@ Ghostty on Linux and macOS. Anywhere else it says "no glow here", and that is no
 Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows
 console cannot load one. If a crash left a shell glowing, `spektr --glow-off` takes it out.
 
+The terminal glows before spektr even starts? The PC froze or lost power while spektr had glow
+on. Glow is a shader path written into the terminal's own settings, and spektr takes it out when
+it closes; a watcher process takes it out if spektr itself dies. A frozen PC kills both, so the
+path stays and the terminal glows from boot. Run `spektr --glow-off`, or open and close spektr
+once: either takes it out. If it keeps happening, make Windows run `spektr --glow-off` at
+sign-in (Task Scheduler, trigger "At log on"); with no glow left behind it does nothing.
+
 Ghosts or wrong colours round a mode that fills the screen (Chladni, Plasma) with glow on: an
 older glow did that, glowing every colour into its neighbours. Update spektr; the shader file is
 rewritten when glow turns on.
