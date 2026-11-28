@@ -255,3 +255,11 @@ the factor in head slot 20; `XC_FS` scales the lengths it keeps in dots (dash 14
 spoke start) by it, and the dots draw (`picture`, `isDots`) divides `uCellPx` by it, so the braille
 cells and their discs are that much smaller. Lines stay a dot wide: a third as thick.
 `tests/test_crosscurrent_gpu.py::test_fine_keeps_the_shape_with_thinner_lines`.
+
+`spektr_android.GPU_THIN` (2026-11-28): thinner at the same layout, for modes whose layout grows
+with the grid (Constellations: stars by area, so GPU_FINE would give eight times the stars). The
+bridge calls the mode's `_gpu(ctx, thin=...)`; Constellations puts it in head slot 4 and `CHART_FS`
+draws lines `0.5 * mx / thin` across, stars (and a line's end stars, now round, not a square cell)
+`0.5 / sqrt(thin)` in radius. Tablet: lines 11 px -> about 3. Star Trails needs neither: `TrailsGpu`
+keeps its exposure at the field's own detail (about 1.3 px a texel), lines one texel.
+`tests/test_constellations_gpu.py::test_thin_draws_the_same_chart_finer`.

@@ -233,6 +233,8 @@ each shader in `tests/test_<mode>_gpu.py` is checked against the terminal's pict
 - **Formula scenes** (most): one fragment shader, the numbers as uniforms (GridRenderer).
 - **Textures sent once**: Skyline's town, Constellations' stars, Kaleidoscope's glass cuts,
   the hearts' outlines; then a few bytes a frame.
+- **Finer than the cells**: Crosscurrent and the four new scenes are worked out on 3x the
+  tablet's dots; Constellations keeps its sky and draws its lines a third as thick.
 - **Points** (`PointsGpu`): Snow, Rain, Ember, Warp, Twin Storms. A background pass, then every
   particle as a shaped point or a fading line, the brighter kept.
 - **A kept exposure** (`TrailsGpu`): Star Trails. The GPU fades its own picture and draws each

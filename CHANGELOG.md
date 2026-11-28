@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Constellations on the tablet with fine lines (2026-11-28).** User: coarse, like Crosscurrent was.
+Its lines were a design dot thick (11 px on the tablet) and a line's end stars lit a square cell.
+Now the lines are a third as thick, the stars smaller and always round (`GPU_THIN`, head slot 4).
+The chart is the same: Constellations places its stars by the grid's area, so a 3x grid would have
+been a different sky, eight times the stars. Star Trails needed nothing: its exposure is already
+drawn at the screen's own detail.
+
 **A learned beat detector, for a personal build (2026-11-28).** spektr can keep time on a small
 network as well as its hand-made onset signal: `spektr_audio/audio/learned.py`, trained by
 `tools/learnbeat/` against Beat This! on your own songs. It runs only when `learned_beats.npz` sits

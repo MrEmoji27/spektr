@@ -1446,6 +1446,10 @@ float P(int i) { return uQ[i >> 2][i & 3]; }
 void main() {
     float dc = P(0), dr = P(1);
     int lines = int(P(3));
+    // Thin (head slot 4, the bridge's GPU_THIN): lines that many times thinner, stars the root
+    // of it smaller; the chart itself (its stars, where they sit) is the same.
+    float thin = max(1.0, P(4));
+    float rs = 0.5 / sqrt(thin);
     vec2 p = floor(gl_FragCoord.xy);
     float X = (p.x + 0.5) / uOut.x * dc - 0.5;
     float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
@@ -1455,7 +1459,7 @@ void main() {
     if (col >= 0.0 && row >= 0.0 && col < dc && row < dr) {
         vec2 idv = texelFetch(uIds, ivec2(col, row), 0).rg;
         int id = int(idv.r * 255.0 + 0.5) + 256 * int(idv.g * 255.0 + 0.5);
-        if (id > 0 && length(vec2(X - col, Y - row)) <= 0.5) {
+        if (id > 0 && length(vec2(X - col, Y - row)) <= rs) {
             int k = id - 1;
             field = texelFetch(uWin, ivec2(k % 256, k / 256), 0).r;
         }
@@ -1474,10 +1478,10 @@ void main() {
             float mx = max(abs(u.x), abs(u.y));
             float along = (X - x0) * u.x + (Y - y0) * u.y;
             float across = (Y - y0) * u.x - (X - x0) * u.y;
-            if (along * mx >= -0.5 && (along - len) * mx <= 0.5 && abs(across) < 0.5 * mx) field = max(field, w);
+            if (along * mx >= -0.5 && (along - len) * mx <= 0.5 && abs(across) < 0.5 * mx / thin) field = max(field, w);
         }
         // Its two stars, brighter while it is up.
-        if ((row == y0 && col == x0) || (row == y1 && col == x1)) field = max(field, min(1.0, w + 0.2));
+        if (length(vec2(X - x0, Y - y0)) <= rs || length(vec2(X - x1, Y - y1)) <= rs) field = max(field, min(1.0, w + 0.2));
     }
     int q = int(floor(clamp(field, 0.0, 1.0) * 16.0 + 0.5));
     o = vec4(field > 0.04 ? P(304 + q) / 255.0 : 1.0, 0.0, 0.0, 1.0);

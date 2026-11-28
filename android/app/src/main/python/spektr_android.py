@@ -153,6 +153,11 @@ GPU_FINE = {"Night Train": 3, "Accelerando": 3, "Spider Lily": 3,
             # A dot mode (GPU_DOT_NAMES): its shader decides each dot, drawn as braille discs; at the
             # tablet's own dots the tunnel was big beads and thick rings (user, 2026-11-28).
             "Crosscurrent": 3}
+#: GPU modes drawn thinner without a finer grid: their layout scales with the grid (star counts
+#: by area), so a finer grid would be a different sky. The mode's ``thin`` makes its lines that
+#: many times thinner at the same layout (Constellations: lines a design dot thick, 11 px on the
+#: tablet; user, 2026-11-28). Star Trails needs none: its exposure is already at screen detail.
+GPU_THIN = {"Constellations": 3}
 
 #: Scenes that send bytes after their floats: ``fn(ctx, town)``, the town (their textures) when
 #: the size is new or the GPU lost its textures (``resend_gpu_static``).
@@ -1300,7 +1305,10 @@ class Engine:
             m0 = time.thread_time()
             fine = GPU_FINE.get(name, 1)
             gctx = dataclasses.replace(ctx, w=ctx.w * fine, h=ctx.h * fine) if fine > 1 else ctx
-            vals = getattr(mod, fn)(gctx)
+            if name in GPU_THIN:
+                vals = getattr(mod, fn)(gctx, thin=GPU_THIN[name])
+            else:
+                vals = getattr(mod, fn)(gctx)
             extra = b""
             if vals is not None and name in GPU_FIELD_BYTES:
                 key = (name, gctx.dot_cols, gctx.dot_rows)

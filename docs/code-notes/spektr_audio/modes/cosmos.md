@@ -1149,3 +1149,9 @@ did not move (`tools/mode_speed.py`: 0.000% for all five).
 Tests: `tests/test_shooting_star_gpu` lives in `test_static_shooting_star_gpu.py`;
 `test_supernova_gpu.py`, `test_constellations_gpu.py` (fed the real bytes) and
 `test_star_trails_gpu.py` (the vertex maths against Python's star places and light).
+
+## `constellations_gpu(ctx, thin)` (2026-11-28)
+
+`thin` goes in head slot 4 (1 = as the terminal draws). The Android bridge passes 3 (`GPU_THIN`):
+the tablet's shader draws the same chart with lines a third as thick and stars smaller. Not a
+finer grid: `_chart` sets the star count by the grid's area, so a 3x grid would be another sky.

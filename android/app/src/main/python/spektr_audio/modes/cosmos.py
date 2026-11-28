@@ -637,13 +637,14 @@ def _chart_heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
 CHART_GPU_FLOATS = 16 + 8 * _EDGE_CAP + 17
 
 
-def constellations_gpu(ctx: Ctx) -> np.ndarray | None:
+def constellations_gpu(ctx: Ctx, thin: float = 1.0) -> np.ndarray | None:
     """Constellations for a GPU (the Android app): the music advanced exactly as for the dot
     picture, then ``CHART_GPU_FLOATS`` float32. The stars are where the lines meet, so they are not
     a hash: ``constellations_gpu_bytes`` sends which star owns each design dot once, and each star's
     light every frame. ``None`` when small.
 
-    Head: design width and height, how many stars, how many lines, 0s. A line: its two ends
+    Head: design width and height, how many stars, how many lines, ``thin`` (lines that many times
+    thinner, stars the root of it smaller: the tablet's GPU_THIN; 1 draws as the terminal does), 0s. A line: its two ends
     (column, row), its weight, three 0s. Then the colour for each sixteenth of light."""
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 12 or dc < 16:
@@ -652,7 +653,7 @@ def constellations_gpu(ctx: Ctx) -> np.ndarray | None:
     now = st["gpu_now"] = _chart_advance(ctx, st)
     out = np.zeros(CHART_GPU_FLOATS, dtype=np.float64)
     lines = now["lines"][-_EDGE_CAP:]
-    out[:4] = (dc, dr, st["sy"].size, len(lines))
+    out[:5] = (dc, dr, st["sy"].size, len(lines), max(1.0, float(thin)))
     for k, line in enumerate(lines):
         out[16 + 8 * k:21 + 8 * k] = line
     out[16 + 8 * _EDGE_CAP:] = contrast_ramp(ctx.palette, np.arange(17) / 16.0)
