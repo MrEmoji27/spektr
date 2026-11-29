@@ -1,10 +1,11 @@
-"""The wild family's slam (modes/_shared.py ``wild_beat``, ``wild_slam``): every beat lands hard,
-the sub-families each their own way, Crosscurrent hardest; nothing outside the family touched."""
+"""The wild group's slam (modes/_shared.py ``wild_beat``, ``wild_slam``): every beat lands hard,
+storms and games each their own way, Crosscurrent hardest; no other mode touched."""
 from __future__ import annotations
 
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from spektr_audio.modes import Ctx
 from spektr_audio.modes import _shared as S
@@ -45,7 +46,7 @@ def test_silence_slams_nothing():
     assert _beats({}, [(k * 0.1) % 1.0 for k in range(40)], silent=True) == []
 
 
-def test_modes_outside_the_family_are_left_alone():
+def test_modes_outside_the_group_are_left_alone():
     pic = _picture()
     state = {}
     S.wild_beat(_ctx(state, 0, phase=0.9))
@@ -53,32 +54,31 @@ def test_modes_outside_the_family_are_left_alone():
     assert out is pic
 
 
-def _slammed(name, w=160, h=48):
+def _slammed(name, group="wild", w=160, h=48):
     state = {}
-    m = _mode(name)
+    m = _mode(name, group)
     S.wild_slam(m, _ctx(state, 0, phase=0.9, w=w, h=h), _picture(w, h))
     return S.wild_slam(m, _ctx(state, 1, phase=0.0, w=w, h=h), _picture(w, h))
 
 
-def test_each_sub_family_slams_its_own_way_and_crosscurrent_hardest():
+def test_storms_and_games_slam_their_own_way_and_crosscurrent_hardest():
     before_codes, before_cidx = _picture(160, 48)
     lit_before = int((before_codes != 0x2800).sum())
-    storm, ride, game, flagship = (_slammed(n) for n in ("Riptide", "Tunnel", "Tetris", "Crosscurrent"))
+    storm, game = _slammed("Riptide"), _slammed("Tetris")
+    flagship = _slammed("Crosscurrent", "scenes")
     grown = {n: int((o[0] != 0x2800).sum()) for n, o in
-             (("storm", storm), ("ride", ride), ("game", game), ("flagship", flagship))}
+             (("storm", storm), ("game", game), ("flagship", flagship))}
     assert grown["game"] == lit_before, "games do not zoom: the grid stays readable"
-    assert grown["ride"] > lit_before and grown["storm"] >= lit_before
-    assert grown["flagship"] > grown["ride"], "Crosscurrent punches hardest"
+    assert grown["storm"] >= lit_before
+    assert grown["flagship"] > grown["storm"], "Crosscurrent punches hardest"
     assert int(flagship[1].max()) > int(before_cidx.max()), "the lit cells flare up the ramp"
     assert not np.array_equal(game[0], before_codes), "games bump instead"
 
 
-def test_retro_is_a_scene_and_is_not_slammed():
-    """Retro is a calm sunset grid. Filed with the wild rides it was thrown at the viewer on
-    every beat (2026-11-29)."""
-    from spektr_audio.modes import families
-
-    assert families.place("Retro", "scenes") == ("night", "scenes")
+@pytest.mark.parametrize("name", ["Retro", "Tunnel", "Tunnel In", "Warp"])
+def test_the_scenes_are_not_slammed(name):
+    """Filed with the wild modes for three days, these were thrown at the viewer on every beat."""
     state, pic = {}, _picture(40, 12)
-    S.wild_slam(_mode("Retro", "scenes"), _ctx(state, 0, phase=0.9, w=40, h=12), pic)
-    assert S.wild_slam(_mode("Retro", "scenes"), _ctx(state, 1, phase=0.0, w=40, h=12), pic) is pic
+    m = _mode(name, "scenes")
+    S.wild_slam(m, _ctx(state, 0, phase=0.9, w=40, h=12), pic)
+    assert S.wild_slam(m, _ctx(state, 1, phase=0.0, w=40, h=12), pic) is pic

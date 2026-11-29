@@ -892,11 +892,12 @@ too slow for the machine (2 ms a hop, three in a row) is switched off for the se
 
 ## Wild modes
 
-Retro bounces on every beat: fixed 2026-11-29, update spektr. It was filed with the wild rides;
-it is a night scene.
+Retro, Tunnel, Tunnel In or Warp bounce on every beat: fixed 2026-11-29, update spektr. They
+were filed with the wild modes for a few days; they are scenes and are not slammed.
 
-The wild family (storms, rides, games: Riptide to Tetris Wide) slams on every beat: a punch out
-from the middle, a jolt for storms, a bump for games, a flare of colour. Slams land a beat apart
+The wild group (Riptide, Twin Storms, Arc Storm, Shatter, Tetris, Tetris Wide) and Crosscurrent
+slam on every beat: a punch out from the middle, a jolt for the storms, a bump for the Tetris
+boards, a flare of colour. Slams land a beat apart
 on a song and on every other beat of some very fast ones: the beat clock runs at half their
 tempo (it does on 2 of 115 tapped songs), and the slam follows the clock. No slams at all: no
 tempo yet (the first seconds of a song, or music with no steady beat); then it goes by the

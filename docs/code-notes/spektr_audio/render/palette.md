@@ -586,7 +586,7 @@ Because the table is longer than RAMP_STEPS, `make_strips` (render.py), `direct.
 `DirectScreen._escape`, and `pair_style` take the pair base from the palette's length, not the
 constant. For every other theme that length is 64 and nothing changes.
 
-Which modes get which (widget `_rainbow_style`): the families "fields" and "wild" keep the loop on
+Which modes get which (widget `_rainbow_style`): the groups "fields" and "wild" (less Spectro and VFD, plus the tunnels, Warp and Crosscurrent) keep the loop on
 their index ("loop"), in whole ramp steps; the rest get the table ("light"). The palette the
 picture is painted with is `_paint_palette()`; when it changes object (a mode switch between the
 two styles) the screen is drawn again. The UI (hero, splash) keeps the plain palette.

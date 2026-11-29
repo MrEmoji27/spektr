@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The mode families are gone (2026-11-29).** Folding the groups into nine families was a bad
+trade: it moved modes about and changed how some drew. The picker, and the tablet's, list and
+label the modes by group again. Tunnel, Tunnel In and Warp stop slamming on every beat; the wild
+group and Crosscurrent still do. The rainbow lies on each mode as before.
+
 **Needle on react beat (2026-11-29).** The new beat lifted the left and right levels, and
 Needle's biggest move came 80 ms after the beat. It takes them as they come now.
 

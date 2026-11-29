@@ -241,19 +241,18 @@ POST_GROUPS = frozenset(POST_MIX)
 _BLANK = (32, 0x2800)
 
 
-#: The wild family's slam (``wild_slam``), for fast music (rave, EDM, acid, metal, 130-200 BPM):
+#: The wild group's slam (``wild_slam``), for fast music (rave, EDM, acid, metal, 130-200 BPM):
 #: every beat lands hard, the downbeat harder, a drop hardest; a beat's slam is spent inside a
-#: third of the beat, so the next always lands on a settled picture. Each sub-family slams its
-#: own way: storms are struck (a punch and a jolt to the side), rides surge (a big punch forward,
-#: no jolt), games snap (no zoom, the grid must stay readable: a hard flare and a bump). Per mode,
-#: Crosscurrent, the family's flagship, hits hardest. Motion and a few steps of colour up the
-#: theme's ramp, never a whole-screen flash.
+#: third of the beat, so the next always lands on a settled picture. Storms are struck (a punch
+#: and a jolt to the side), games snap (no zoom, the grid must stay readable: a hard flare and a
+#: bump). Crosscurrent, filed with the scenes, is slammed too and hardest: the flagship. Motion
+#: and a few steps of colour up the theme's ramp, never a whole-screen flash.
 SLAM_STYLES = {
     "storms": {"zoom": 0.06, "lift": 0.35, "shake": 0.015, "bump": 0},
-    "rides": {"zoom": 0.10, "lift": 0.30, "shake": 0.0, "bump": 0},
     "games": {"zoom": 0.0, "lift": 0.55, "shake": 0.0, "bump": 1},
 }
 SLAM_MODES = {"Crosscurrent": {"zoom": 0.14, "lift": 0.45, "shake": 0.006, "bump": 0}}
+SLAM_GAMES = frozenset({"Tetris", "Tetris Wide"})
 SLAM_DROP = {"zoom": 0.16, "lift": 0.45}     # added on a drop
 SLAM_DECAY = 0.12          # of a beat; at most 45 ms (was 0.22 / 70 ms: zoomed 240 ms of a 385 ms beat)
 SLAM_DECAY_MAX_S = 0.045
@@ -315,19 +314,18 @@ def wild_beat(ctx) -> tuple[float, float, float, float]:
 
 
 def wild_slam(m, ctx, out):
-    """The wild family's slam laid over a finished picture (see SLAM_STYLES): each mode keeps its
-    own way of moving and gets its sub-family's slam on top, on the family's beat (``wild_beat``)."""
-    from . import families
-
+    """The wild group's slam laid over a finished picture (see SLAM_STYLES): each mode keeps its
+    own way of moving and gets its slam on top, on the shared beat (``wild_beat``). The wild
+    group, and the ``SLAM_MODES`` outside it."""
     if getattr(m, "is_plugin", False):
         return out
-    fam, sub = families.place(m.name, getattr(m, "group", ""))
-    if fam != "wild":
+    base = m.name.removesuffix(" (o)").removesuffix(" (q)")
+    if getattr(m, "group", "") != "wild" and base not in SLAM_MODES:
         return out
     _, env, drop, _ = wild_beat(ctx)
     if env < 0.01 and drop < 0.01:
         return out
-    style = SLAM_MODES.get(families._base(m.name)) or SLAM_STYLES.get(sub, SLAM_STYLES["storms"])
+    style = SLAM_MODES.get(base) or SLAM_STYLES["games" if base in SLAM_GAMES else "storms"]
     side = ctx.scratch("_slam", dict).get("side", 1.0)
 
     codes, cidx = np.asarray(out[0]), np.asarray(out[1])

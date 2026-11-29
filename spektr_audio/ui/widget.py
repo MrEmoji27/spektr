@@ -74,6 +74,12 @@ TEMPO_REFERENCE = 120.0
 MINI_BUDGET_MS = 3.0
 MINI_WARMUP = 5
 _BLANKS = (SPACE, 0x2800)
+#: Scenes by group that are rides all the same, and field modes that are really meters: what
+#: ``_rainbow_style`` adds to and takes from the fields and wild groups.
+RAINBOW_RIDES = frozenset({"Tunnel", "Tunnel In", "Crosscurrent", "Warp"})
+RAINBOW_READOUTS = frozenset({"Spectro", "VFD"})
+
+
 def rainbow_paint(codes, cidx, bidx, phase: float, style: str):
     """An animated theme's colours onto a picture, ``phase`` loops round, in whole ramp steps, so
     the palette never changes and the screen's own diff repaints only what moved (a palette rebuilt
@@ -1022,11 +1028,11 @@ class AudioVisualizer(Widget):
         and the wild rides, whose look is the hues flowing through the picture, take the loop on
         their own ramp index, as the rainbow always did. ``"light"``: every other mode keeps its
         brightness (the moon brighter than the stars), each column in its own hue (palette.py)."""
-        from ..modes import families
-
         m = mode_registry.get(self.mode_name)
-        fam = families.family(self.mode_name, getattr(m, "group", "") if m else "")
-        return "loop" if fam in ("fields", "wild") else "light"
+        base = self.mode_name.removesuffix(" (o)").removesuffix(" (q)")
+        flows = base in RAINBOW_RIDES or (
+            getattr(m, "group", "") in ("fields", "wild") and base not in RAINBOW_READOUTS)
+        return "loop" if flows else "light"
 
     def _animate_ramp(self, codes, cidx, bidx, w: int):
         """An animated theme's colours onto the picture (``rainbow_paint``)."""

@@ -114,36 +114,9 @@ If pip says `from versions: none`, your Python is older than 3.10. If a school o
 <sub>Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Star Trails, Supernova, JP Bars,
 JP Pulse, JP LED Wall, JP Stack and JP Sequencer. Pixels and glow on, Windows Terminal.</sub>
 
-### Families
-
-Nine families, each a kind of picture, each split into sub-families of close kin. The picker
-sorts the modes by them and labels each one, `night · scenes`; the tablet sections its modes by
-family. A family is the unit spektr's modes get tuned by: each should feel like itself.
-
-| family | sub-families |
-|---|---|
-| **meters** | *bars*: Bars, Bricks, Columns, Ladder, Mirror; *readouts*: Readout, Spectro, VFD; *needles*: Stereo, Needle, VU |
-| **traces** | *waves*: Wave, Scope, ECG, Strings; *phase*: Gonio, Gonio Beat, Helix |
-| **particles** | *sparks*: Scatter, Flame, Pulse, Fireworks, Bubbles; *orbits*: Arcs, Radial, Sonar, Orbit; *flocks*: Dune, Murmuration |
-| **fields** | *plasma*: Plasma, Kaleidoscope, Kaleidoscope Ultra, Maelstrom; *plates*: Chladni, Chladni Flow, Chladni Extreme; *dither*: Dither, Dither Storm, Dither Storm Extreme; *hearts*: Valentine, Locket, Locket Beat |
-| **wild** | *storms*: Riptide, Twin Storms, Arc Storm, Shatter; *rides*: Tunnel, Tunnel In, Crosscurrent, Warp; *games*: Tetris, Tetris Wide |
-| **night** | *scenes*: Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Accelerando, Night Train, Retro; *blooms*: Spider Lily, Higanbana; *cozy*: Vinyl, Rain, Snow, Ember; *sky*: Shooting Star, Constellations, Star Trails, Supernova, Auroras |
-| **lyric** | *lines*: Lyrics, Lyric Line, Bootleg, TTY; *figures*: Lyric Gonio, Lyric Gonio Hollow, Lyric Rain |
-| **jp** | *meters*: JP Bars, JP Drift, JP Stack, JP Pulse, JP LED Wall; *machines*: JP Sequencer, JP Chords, JP Panel, JP Tracker |
-| **toys** | *players*: Keys, Band, Boombox; *ascii*: ASCII Orb, Matrix, Boot |
-
-The wild family is tuned first, for fast music: rave, EDM, acid, metal. Every beat slams: the
-picture punches out from the middle and its lit cells flare up the theme's ramp, harder on the
-downbeat, hardest on a drop, spent inside a third of a beat so the next lands clean. Each
-sub-family slams its own way. Storms are struck: a punch and a jolt to the side. Rides surge: a
-bigger punch forward. Games snap: no zoom, the board stays readable; the blocks flare and bump a
-row. Crosscurrent is the flagship and hits hardest: every beat also throws its tunnel forward,
-kicks its spin and runs a sweep round its spokes. The beat comes from the beat clock. It is motion
-and a few steps of colour, never a whole-screen flash.
-
 Press `v` for a picker that previews each mode live as you arrow through it, and `/` to
-filter; it lists them family by family. The table below is in the order `n` and `p` cycle them,
-down the left column and then the right.
+filter. They are listed here in the order the picker cycles them, down the left
+column and then the right.
 
 | | | | |
 |---|---|---|---|
@@ -236,8 +209,16 @@ lightning across the whole screen, glass that breaks where a hit lands. They pla
 a kick, a snare and a hat each do their own thing, the bar sets the big moments, and they build
 with the song and break wide open at the drop.
 
-The night family (Vinyl, Rain, Snow, Ember, Lanterns, Skyline, Lighthouse, Static Shooting Star,
-Breakers, Accelerando, Night Train, Spider Lily, Higanbana and the sky) is a
+The wild group (those four and the two Tetris modes) and Crosscurrent slam on every beat, for
+rave, EDM, acid and metal: the picture punches out from the middle and its lit cells flare up the
+theme's ramp, harder on the downbeat, hardest on a drop, spent inside a third of a beat so the
+next lands clean. The four are struck with a jolt to the side; the Tetris boards do not zoom, so
+they stay readable, and flare and bump a row. Crosscurrent hits hardest: every beat also throws
+its tunnel forward, kicks its spin and runs a sweep round its spokes. The beat comes from the
+beat clock. It is motion and a few steps of colour, never a whole-screen flash.
+
+Vinyl, Rain, Snow, Ember, Lanterns, Skyline, Lighthouse, Static Shooting Star, Breakers, Accelerando,
+Night Train, Spider Lily and Higanbana are the lofi group, a
 shared *look* (warm objects, soft edges, nothing strobing) rather than a
 shared reactivity budget. Each one maps real band data into its geometry,
 so what the music changes is what the object is doing, not just how bright

@@ -194,3 +194,10 @@ The user: why is Retro bouncing. `wild_slam` goes by `families.place`, and the f
 had filed Retro under wild rides, so the sunset grid was zoomed 10% on every beat (and took the
 wild rainbow loop). It is in night scenes now. A family move changes how a mode is drawn:
 check `wild_slam` and `_rainbow_style` before moving one.
+
+## Families removed (2026-11-29)
+
+``modes/families.py`` (nine families over the groups, 2026-11-26) is gone: the user's call, the
+merge moved modes and changed how some drew. ``wild_slam`` goes by ``group == "wild"`` plus
+``SLAM_MODES`` (Crosscurrent, asked for as the flagship); the games style by ``SLAM_GAMES``. The
+"rides" style went with the rides' slam. Where an earlier note here says family, read group.
