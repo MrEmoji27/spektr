@@ -90,6 +90,7 @@ class GridRenderer(
 
     /** Star Trails' long exposure, kept on the GPU. */
     private val trails = TrailsGpu()
+    private val maelstrom = MaelstromGpu()
 
     /** The particle scenes' path (Snow, Rain, Ember). */
     private val points = PointsGpu()
@@ -167,10 +168,12 @@ class GridRenderer(
             if (timerOk) GLES30.glGenQueries(3, gpuTimer, 0)
             timerScene.fill(-1)
             trails.init()
+            maelstrom.init()
             points.init()
             // A scene this GPU cannot build goes back to the engine's cells, not to a blank screen.
             if (!points.ok) failed += POINTS_IDS
             if (!TrailsGpu.ok) failed += TRAILS_ID
+            if (!MaelstromGpu.ok) failed += MaelstromGpu.ID
             gpuFailed = failed
             GLES30.glGenTextures(3, skyTex, 0)
             for (tex in skyTex) {
@@ -393,6 +396,10 @@ class GridRenderer(
         }
         if (f.h == TRAILS_ID) {
             timed(TRAILS_ID) { trails.run(f, w, h, fieldTex, lanFbo[0]) }
+            return
+        }
+        if (f.h == MaelstromGpu.ID) {
+            timed(MaelstromGpu.ID) { maelstrom.run(f, w, h, fieldTex, lanFbo[0]) }
             return
         }
         if (f.h in POINTS_IDS) {

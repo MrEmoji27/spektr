@@ -152,3 +152,12 @@ font draws a grid of tofu, which is a thing to opt into rather than to
 discover when a mode you liked stops working. The two versions also keep
 separate sims in scratch, so switching between them never advances the
 other's fluid.
+
+## `maelstrom_gpu` (2026-11-29)
+
+The tablet keeps the fluid (`MaelstromGpu.kt`); this sends the music: `MAELSTROM_GPU_HEAD` floats
+(dt, bass, treble, burst or not, its row, column and angle, start afresh), 17 palette indexes up
+the ramp, the 96 bands. The bursts draw from `default_rng(131)` in the terminal's order, in a
+scratch of their own. Change a step of `_maelstrom` and the shaders change with it:
+`tests/test_maelstrom_gpu.py` runs the shaders' maths in numpy from this frame against
+`_maelstrom` for 30 frames.

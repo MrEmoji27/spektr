@@ -174,6 +174,35 @@ def _maelstrom(ctx: Ctx, octant: bool):
     return codes, cidx
 
 
+#: Floats before the ramp and the bands in a ``maelstrom_gpu`` frame, and the ramp's entries.
+MAELSTROM_GPU_HEAD = 8
+MAELSTROM_GPU_LUT = 17
+
+
+def maelstrom_gpu(ctx: Ctx):
+    """Maelstrom for a GPU (the Android app), which keeps the fluid itself and runs the passes
+    above as shaders: only the music goes over. ``MAELSTROM_GPU_HEAD`` float32 (the step in
+    seconds, the bass, the treble, whether a burst starts, its row, column and angle, whether the
+    fluid starts afresh), the palette index at ``MAELSTROM_GPU_LUT`` heights up the ramp, then the
+    ``_SIM_W`` bands along the floor. The bursts come from the terminal's own random stream.
+    ``None`` when small."""
+    if ctx.dot_rows < 16 or ctx.dot_cols < 16:
+        return None
+    st = ctx.scratch("maelstrom_gpu", lambda: {"rng": np.random.default_rng(131), "fresh": 1.0})
+    rng = st["rng"]
+    cy = cx = ang = 0.0
+    hit = bool(ctx.onsets)
+    if hit:
+        cy = rng.uniform(_SIM_H * 0.3, _SIM_H * 0.75)
+        cx = rng.uniform(_SIM_W * 0.2, _SIM_W * 0.8)
+        ang = rng.uniform(0.0, 2 * math.pi)
+    head = (min(max(ctx.dt, 0.0), 1.0 / 20.0), ctx.range(0.0, 0.15), ctx.range(0.6, 1.0),
+            float(hit), cy, cx, ang, st["fresh"])
+    st["fresh"] = 0.0
+    lut = np.ravel(ctx.ramp(np.linspace(0.0, 1.0, MAELSTROM_GPU_LUT, dtype=np.float32)))
+    return np.concatenate([head, lut, ctx.display_bands(_SIM_W)]).astype(np.float32)
+
+
 @mode("Maelstrom", group="fields", blurb="a real fluid sim, stirred by the music")
 def maelstrom(ctx: Ctx):
     return _maelstrom(ctx, octant=False)

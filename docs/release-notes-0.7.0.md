@@ -38,7 +38,7 @@ The biggest spektr yet. In short:
 - **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
   closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
 - **Eco watches your machine** and eases the frame rate on battery or under load.
-- **Android** draws at 60 to 120, draws 42 modes on the GPU at the screen's own detail, runs the
+- **Android** draws at 60 to 120, draws 43 modes on the GPU at the screen's own detail, runs the
   lyric modes, and got a focused round of its own. Tested on an 11.2-inch 2560x1536 tablet, in
   landscape, where it looks its best.
 
@@ -439,6 +439,8 @@ Shuffle also no longer overwrites the mode and theme you saved.
 **React to beat, remade.** It used to wait for loud accents, which came on about one beat in
 four and late. Now it takes the hit that lands with the beat: the bars pop once a beat, on time,
 and stay calm in between. Mode effects fire on most beats, several times as often as before.
+
+**Maelstrom on the tablet.** The whole fluid runs on the GPU: smoother, finer, 120 a second.
 
 **Rainbow on the tablet.** Animated themes are drawn by the GPU now, as sharp and fast as the rest.
 

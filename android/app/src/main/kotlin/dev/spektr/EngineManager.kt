@@ -120,7 +120,7 @@ object EngineManager {
         "Kaleidoscope", "Valentine", "Locket", "Locket Beat", "Tunnel", "Tunnel In",
         "Warp", "Auroras", "Retro", "Radial", "Arcs", "Riptide", "Needle", "JP Bars", "JP Drift", "JP Pulse", "JP Sequencer",
         "JP Chords", "JP Tracker",
-        "Twin Storms")
+        "Twin Storms", "Maelstrom")
     private const val GPU_FIELD_SCALE = 2
 
     /** Scenes the GPU draws one texel a dot (Skyline: its town is built at that size): their
@@ -1543,7 +1543,8 @@ object EngineManager {
                         }
                         val gpuDots = gpuDotsOn && mode in GPU_DOT_MODES
                         val gpuField = gpuDotsOn && mode in GPU_FIELD_MODES &&
-                            (mode != "Star Trails" || TrailsGpu.ok)
+                            (mode != "Star Trails" || TrailsGpu.ok) &&
+                            (mode != "Maelstrom" || MaelstromGpu.ok)
                         val s = when {
                             gpuField -> capScale(if (mode in GPU_OWN_SIZE_MODES) ownScale() else GPU_FIELD_SCALE, gridW, gridH)
                             smooth && !isScene && !gpuDots -> capScale(fieldScale, gridW, gridH)

@@ -142,7 +142,8 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "Night Train": (39, "train", "night_train_gpu"),
                    "Accelerando": (40, "accelerando", "accelerando_gpu"),
                    "Spider Lily": (41, "higanbana", "spider_lily_gpu"),
-                   "Higanbana": (42, "lycoris", "higanbana_gpu")}
+                   "Higanbana": (42, "lycoris", "higanbana_gpu"),
+                   "Maelstrom": (43, "maelstrom", "maelstrom_gpu")}
 #: GPU scenes built on a finer grid than the tablet's cells: this many times the dots each way.
 #: Built on the tablet's own dots (226 x 136) a design dot is 11 px: every line a dot thick, the
 #: hatching five dots apart, a flower's heart one bead, and the user found them big and coarse

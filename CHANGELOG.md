@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Maelstrom on the tablet's GPU (2026-11-29).** The tablet now keeps the fluid itself: every step
+of the sim is a shader pass over float pictures, on the same 96 x 54 grid in the same order, and
+Python sends only the music, a hundred-odd numbers a frame. Its share of a frame went from about
+7 ms to 0.3, the mode holds 120 fps, and the dye is drawn smooth at the screen's own detail
+instead of in dots. The terminal is as it was.
+
 **Rainbow on the tablet's GPU (2026-11-29).** Under an animated theme every GPU mode fell back
 to the CPU's cells, and Crosscurrent, drawn by the GPU, showed no rainbow at all. Now the shader
 that colours the frame turns the loop itself, so rainbow looks as sharp and runs as fast as any

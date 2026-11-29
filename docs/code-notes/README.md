@@ -50,6 +50,7 @@ where the note sat when it was moved.
 | [`spektr_audio/modes/jp_music.py`](spektr_audio/modes/jp_music.md) | 149 |
 | [`spektr_audio/modes/lyrics.py`](spektr_audio/modes/lyrics.md) | new |
 | [`spektr_audio/modes/lofi.py`](spektr_audio/modes/lofi.md) | 282 |
+| [`android/app/src/main/kotlin/dev/spektr/MaelstromGpu.kt`](android/app/src/main/kotlin/dev/spektr/MaelstromGpu.md) | new |
 | [`spektr_audio/modes/maelstrom.py`](spektr_audio/modes/maelstrom.md) | 100 |
 | [`spektr_audio/modes/particles.py`](spektr_audio/modes/particles.md) | 770 |
 | [`spektr_audio/modes/scenes.py`](spektr_audio/modes/scenes.md) | 479 |
