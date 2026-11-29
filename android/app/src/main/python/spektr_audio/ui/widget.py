@@ -55,8 +55,8 @@ SIXEL_FPS_HELD = 60     # ... up to this often once a mode is held and its pictu
 SIXEL_HOLD_S = 1.5      # ... held: this long since the switch, and no morph running
 SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for the terminal
 TEXT_BACKLOG = 2        # ... and a direct text frame is not built while more than this many wait
-SIXEL_DOUBLE_MS = 20.0  # a double-detail paint (mode, image, write) slower than this ...
-SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode gets pixels at single detail
+SIXEL_DOUBLE_MS = 30.0  # a paint (mode, image, write) at fine or double detail slower than this, too slow for SIXEL_FPS ...
+SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode steps down for the rest of this visit
 # The scenes of lines and shapes go finer: 8 x 16 dots to a cell, about a pixel and a quarter each
 # on a 10 x 20 cell, the detail the Android GPU draws them at. Slow at that, a scene steps down to
 # double. Not the particle scenes (Snow, Rain, Ember, Static Shooting Star): their flakes, drops,
@@ -216,6 +216,7 @@ class AudioVisualizer(Widget):
         self._sixel_text: set[str] = set()
         self._sixel_single: set[str] = set()
         self._sixel_coarse: set[str] = set()   # scenes too slow at fine detail: double instead
+        self._lyric_seen: tuple = ()           # the lyric mode, song and state last drawn (_lyrics_view)
         self._sixel_up = False
         self._sixel_t = -1.0
         self._pic_fps = SIXEL_FPS          # pictures of pixels a second now: SIXEL_FPS..SIXEL_FPS_HELD
@@ -379,6 +380,18 @@ class AudioVisualizer(Widget):
         """Whether pixels show ``name`` at the plain size: it draws text, or is too slow at double."""
         return name is not None and (name in self._sixel_text or name in self._sixel_single)
 
+    def _retry_detail(self, name: str) -> None:
+        """A mode stepped down while the machine was busy gets its full detail again on its next visit. The finer copy of its memory is stale by then: it starts over."""
+        stale = [k for k, slow in ((SIXEL_FINE, self._sixel_coarse), (2, self._sixel_single)) if name in slow]
+        if not stale:
+            return
+        self._sixel_coarse.discard(name)
+        self._sixel_single.discard(name)
+        self._sixel_slow_n = 0
+        for k in stale:
+            self._states(k).pop(name, None)
+        self._drawn = {d for d in self._drawn if d[0] != name}
+
     def _warmed(self, name: str, out: tuple) -> None:
         """A mode's warm frame at double detail: if it is not dots it will be shown as text at the plain size, so say so now and the next pass warms that size. Otherwise its first frame on screen is drawn twice."""
         self._warmed_plain(name, out)
@@ -395,6 +408,8 @@ class AudioVisualizer(Widget):
         """Name the mode that is coming next, so its memory is kept and its first frame drawn before it is shown."""
         if name == self.mode_name:
             name = None
+        if name is not None and name != self._dissolve_from:
+            self._retry_detail(name)
         self._upcoming = name
         self._refresh_mode_window(self._dissolve_from)
 
@@ -420,6 +435,7 @@ class AudioVisualizer(Widget):
         crash.scene(mode=name)
         if name != previous:
             crash.note(f"mode {name}")
+            self._retry_detail(name)
             self._pic_fps, self._held_from = SIXEL_FPS, time.monotonic()
             self._recent = [previous, *(n for n in self._recent if n not in (previous, name))][:3]
         if name == self._upcoming:
@@ -1064,9 +1080,16 @@ class AudioVisualizer(Widget):
         if view is None:
             return None
         try:
-            return view(tick=dt, silent=bool(getattr(frame, "silent", False)))
+            got = view(tick=dt, silent=bool(getattr(frame, "silent", False)))
         except Exception:  # noqa: BLE001 — a mode is never taken down by this
             return None
+        # A message ("searching") is plain text, the words that follow may be dots: a new song or
+        # state asks again whether pixels can draw this mode.
+        seen = (name, getattr(got, "track", None), getattr(got, "state", None))
+        if seen != self._lyric_seen:
+            self._lyric_seen = seen
+            self._sixel_text.discard(name)
+        return got
 
     def _render_mode(self, name: str, frame, w: int, h: int, onsets: int) -> tuple:
         m = mode_registry.get(name)
@@ -1147,7 +1170,7 @@ class AudioVisualizer(Widget):
         self._drawn.add((name, h, w))
         prev = self._mode_ms.get(m.name)
         self._mode_ms[m.name] = ms if prev is None else prev * 0.7 + ms * 0.3
-        if self._scale_now > 1 and (len(out) != 2 or not sixel.is_dots(out[0])):
+        if self._scale_now > 1 and (len(out) != 2 or not sixel.is_dots(out[0]) or ctx.overlay):
             self._sixel_text.add(m.name)
         return out
 
@@ -1534,7 +1557,10 @@ class AudioVisualizer(Widget):
         scale = self._sixel_scale() if pixels else 1
         codes, cidx, bidx, clear = self._rows(region, scale, self._picture(scale, pixels))
         skip = self._skip(region)
-        if bidx is None and pixels:
+        # Lines handed over as text (Ctx.overlay) cannot be written on an image: that frame goes as
+        # cells, drawn at the plain size, or the words are not shown at all.
+        native = pixels and bool(getattr(self, "_native_items", (1, []))[1])             and self.mode_name in mode_registry.LYRIC_MODES
+        if bidx is None and pixels and not native:
             if self._paint_sixel(region, codes, cidx, scale, skip):
                 self._shown = (region, codes, cidx, None, None, scale, True)
                 self._note_build(started)
@@ -1542,7 +1568,7 @@ class AudioVisualizer(Widget):
                     self._judge_double((time.perf_counter() - started) * 1000.0, scale)
                 return
         if scale > 1:
-            if bidx is None and sixel.is_dots(codes):
+            if bidx is None and not native and sixel.is_dots(codes):
                 codes, cidx = sixel.to_plain(codes, cidx, scale)
                 clear = None
             else:

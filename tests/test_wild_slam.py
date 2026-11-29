@@ -71,3 +71,14 @@ def test_each_sub_family_slams_its_own_way_and_crosscurrent_hardest():
     assert grown["flagship"] > grown["ride"], "Crosscurrent punches hardest"
     assert int(flagship[1].max()) > int(before_cidx.max()), "the lit cells flare up the ramp"
     assert not np.array_equal(game[0], before_codes), "games bump instead"
+
+
+def test_retro_is_a_scene_and_is_not_slammed():
+    """Retro is a calm sunset grid. Filed with the wild rides it was thrown at the viewer on
+    every beat (2026-11-29)."""
+    from spektr_audio.modes import families
+
+    assert families.place("Retro", "scenes") == ("night", "scenes")
+    state, pic = {}, _picture(40, 12)
+    S.wild_slam(_mode("Retro", "scenes"), _ctx(state, 0, phase=0.9, w=40, h=12), pic)
+    assert S.wild_slam(_mode("Retro", "scenes"), _ctx(state, 1, phase=0.0, w=40, h=12), pic) is pic

@@ -126,8 +126,8 @@ family. A family is the unit spektr's modes get tuned by: each should feel like 
 | **traces** | *waves*: Wave, Scope, ECG, Strings; *phase*: Gonio, Gonio Beat, Helix |
 | **particles** | *sparks*: Scatter, Flame, Pulse, Fireworks, Bubbles; *orbits*: Arcs, Radial, Sonar, Orbit; *flocks*: Dune, Murmuration |
 | **fields** | *plasma*: Plasma, Kaleidoscope, Kaleidoscope Ultra, Maelstrom; *plates*: Chladni, Chladni Flow, Chladni Extreme; *dither*: Dither, Dither Storm, Dither Storm Extreme; *hearts*: Valentine, Locket, Locket Beat |
-| **wild** | *storms*: Riptide, Twin Storms, Arc Storm, Shatter; *rides*: Tunnel, Tunnel In, Crosscurrent, Warp, Retro; *games*: Tetris, Tetris Wide |
-| **night** | *scenes*: Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Accelerando, Night Train; *blooms*: Spider Lily, Higanbana; *cozy*: Vinyl, Rain, Snow, Ember; *sky*: Shooting Star, Constellations, Star Trails, Supernova, Auroras |
+| **wild** | *storms*: Riptide, Twin Storms, Arc Storm, Shatter; *rides*: Tunnel, Tunnel In, Crosscurrent, Warp; *games*: Tetris, Tetris Wide |
+| **night** | *scenes*: Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Accelerando, Night Train, Retro; *blooms*: Spider Lily, Higanbana; *cozy*: Vinyl, Rain, Snow, Ember; *sky*: Shooting Star, Constellations, Star Trails, Supernova, Auroras |
 | **lyric** | *lines*: Lyrics, Lyric Line, Bootleg, TTY; *figures*: Lyric Gonio, Lyric Gonio Hollow, Lyric Rain |
 | **jp** | *meters*: JP Bars, JP Drift, JP Stack, JP Pulse, JP LED Wall; *machines*: JP Sequencer, JP Chords, JP Panel, JP Tracker |
 | **toys** | *players*: Keys, Band, Boombox; *ascii*: ASCII Orb, Matrix, Boot |
@@ -749,8 +749,9 @@ Accelerando, Night Train, Spider Lily, Higanbana) go to
 fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, where a cell is
 8 x 16 pixels or more. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay
-text, and so do the cells under a banner or an open panel; the rest of the picture stays pixels. A mode too slow to draw at double detail on your machine
-gets pixels at single detail instead. `spektr --pixels sixel`.
+text, and so do the cells under a banner or an open panel; the rest of the picture stays pixels. A mode too slow to hold 30 pictures a second on your machine
+steps down a detail until you leave it; the next visit tries full detail again. A lyric line in a
+script drawn as the terminal's own text shows as text, not pixels. `spektr --pixels sixel`.
 
 ### Every hit (react to)
 

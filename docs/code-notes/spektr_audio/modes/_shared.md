@@ -187,3 +187,10 @@ shaders work the same number out from the dot aspect they are sent.
 
 `SLAM_DECAY` 0.12 of a beat, at most `SLAM_DECAY_MAX_S` 45 ms (was 0.22 / 70 ms). Sizing each beat
 by the kick heard at it was tried and reverted the same day: see code-notes modes/wild.md.
+
+## Retro is not wild (2026-11-29)
+
+The user: why is Retro bouncing. `wild_slam` goes by `families.place`, and the family tree
+had filed Retro under wild rides, so the sunset grid was zoomed 10% on every beat (and took the
+wild rainbow loop). It is in night scenes now. A family move changes how a mode is drawn:
+check `wild_slam` and `_rainbow_style` before moving one.

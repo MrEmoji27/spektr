@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Pixels keep their detail, and the lyric modes show their words (2026-11-29).** Three faults, all
+with pixels on. Fine scenes fell to the coarse picture and stayed: a paint over 20 ms for half a
+second stepped a mode down until pixels were chosen again, and Breakers needs 20.4 ms on an idle
+machine. The limit is 30 ms (what 30 pictures a second allows) and a step down lasts one visit.
+Lyric Line, Lyric Gonio and Hollow showed nothing in native script: the line is printed as the
+terminal's text, and the frame went out as an image. Such a frame goes as cells now. And Retro,
+filed with the wild rides since the families, slammed on every beat: it is a night scene.
+
 **Constellations on the tablet with fine lines (2026-11-28).** User: coarse, like Crosscurrent was.
 Its lines were a design dot thick (11 px on the tablet) and a line's end stars lit a square cell.
 Now the lines are a third as thick, the stars smaller and always round (`GPU_THIN`, head slot 4).

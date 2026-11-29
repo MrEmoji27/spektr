@@ -562,3 +562,117 @@ def test_every_band_is_painted_with_the_background_first_and_the_last_is_cut_to_
     # 4 cells of 10 x 17 pixels: 51 rows, so the ninth band has 3 rows, not 6
     tall = sixel.image(np.full((3, 4), 0x2800, dtype=np.int32), cidx, (10, 17), REGS)
     assert tall[:-2].rstrip("-").endswith("#0!40" + chr(63 + 0b111))
+
+
+def test_a_paint_that_still_holds_thirty_pictures_a_second_keeps_its_detail():
+    """Breakers paints at fine detail in about 20 ms: stepped down at 20 ms, it never stayed fine
+    (2026-11-29). 25 ms still fits the 33 ms between two pictures; 40 ms does not."""
+    from spektr_audio.ui import widget as W
+
+    viz = W.AudioVisualizer()
+    viz.mode_name = "Breakers"
+    for _ in range(W.SIXEL_SLOW_FRAMES * 3):
+        viz._judge_double(25.0, W.SIXEL_FINE)
+    assert viz._sixel_coarse == set()
+    for _ in range(W.SIXEL_SLOW_FRAMES):
+        viz._judge_double(40.0, W.SIXEL_FINE)
+    assert viz._sixel_coarse == {"Breakers"}
+
+
+def test_a_step_down_lasts_one_visit_not_until_pixels_are_chosen_again(tmp_path, monkeypatch):
+    import asyncio
+
+    from spektr_audio.ui import widget as W
+
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Lanterns")
+        async with app.run_test(size=(60, 20)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._dissolve_from = None
+            monkeypatch.setattr(W, "SIXEL_DOUBLE_MS", -1.0)    # a busy spell
+            for _ in range(2 * W.SIXEL_SLOW_FRAMES + 2):
+                _paint(viz, [])
+            seen["down"] = (set(viz._sixel_coarse), set(viz._sixel_single))
+            monkeypatch.setattr(W, "SIXEL_DOUBLE_MS", 1e9)     # the spell is over
+            viz.set_mode("Scatter")
+            viz.set_mode("Lanterns")
+            _paint(viz, [])
+            seen["back"] = viz._scale_now
+
+    asyncio.run(run())
+    assert seen["down"] == ({"Lanterns"}, {"Lanterns"})
+    assert seen["back"] == W.SIXEL_FINE
+
+
+def _lyric_view(state, line=""):
+    from spektr_audio import lyrics
+
+    if state != "ready":
+        return lyrics.LyricsView(state, "a - b")
+    return lyrics.LyricsView(state="ready", track="a - b", current=line, progress=0.5, synced=True,
+                             lines=(line,), position=1.0, index=0, times=(0.0,), duration=60.0,
+                             playing=True, exact=True)
+
+
+@pytest.mark.parametrize("mode", ["Lyric Line", "Lyric Gonio", "Lyric Gonio Hollow", "Bootleg", "TTY"])
+def test_a_line_handed_to_the_terminal_as_text_is_not_lost_under_pixels(tmp_path, mode):
+    """Native script hands a line over as text (Ctx.overlay). An image has no text on it, so such
+    a picture goes as cells: under sixel these modes showed no words at all (2026-11-29)."""
+    import asyncio
+
+    line = "नीला आसमान"              # a script no font here draws in dots
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, mode)
+        app.settings.lyrics_script = "native"
+        app.lyrics_view = lambda **kw: _lyric_view("ready", line)
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._timer.stop()
+            viz._dissolve_from = None
+            for _ in range(300):                   # ten seconds: past Bootleg's boot, TTY's typing
+                viz._dt = 1 / 30
+                viz._t0 -= 1 / 30
+                viz._frame += 1
+                _paint(viz, [])
+            viz._screen.forget()                   # the whole screen again, not just what changed
+            sent = []
+            _paint(viz, sent)
+            seen["sent"], seen["cells"] = "".join(sent), viz._shown
+
+    asyncio.run(run())
+    shown = re.sub("\x1b\[[0-9;?]*[A-Za-z]", "", seen["sent"])
+    assert "नीला" in shown
+
+
+def test_a_lyric_mode_shown_as_text_for_a_message_gets_pixels_again_with_the_words(tmp_path):
+    import asyncio
+
+    seen = {}
+    now = {"view": _lyric_view("searching")}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Lyric Gonio")
+        app.lyrics_view = lambda **kw: now["view"]
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._timer.stop()
+            viz._dissolve_from = None
+            for _ in range(5):
+                _paint(viz, [])
+            seen["message"] = set(viz._sixel_text)
+            now["view"] = _lyric_view("ready", "hold the line")
+            for _ in range(5):
+                viz._frame += 1
+                _paint(viz, [])
+            seen["words"] = (viz._scale_now, viz._sixel_up)
+
+    asyncio.run(run())
+    assert "Lyric Gonio" in seen["message"]
+    assert seen["words"] == (2, True)

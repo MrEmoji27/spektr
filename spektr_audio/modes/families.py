@@ -36,12 +36,12 @@ FAMILIES: dict[str, dict[str, tuple[str, ...]]] = {
     },
     "wild": {
         "storms": ("Riptide", "Twin Storms", "Arc Storm", "Shatter"),
-        "rides": ("Tunnel", "Tunnel In", "Crosscurrent", "Warp", "Retro"),
+        "rides": ("Tunnel", "Tunnel In", "Crosscurrent", "Warp"),
         "games": ("Tetris", "Tetris Wide"),
     },
     "night": {
         "scenes": ("Lanterns", "Skyline", "Lighthouse", "Breakers", "Static Shooting Star",
-                   "Accelerando", "Night Train"),
+                   "Accelerando", "Night Train", "Retro"),
         "blooms": ("Spider Lily", "Higanbana"),
         "cozy": ("Vinyl", "Rain", "Snow", "Ember"),
         "sky": ("Shooting Star", "Constellations", "Star Trails", "Supernova", "Auroras"),

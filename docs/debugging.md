@@ -884,6 +884,9 @@ too slow for the machine (2 ms a hop, three in a row) is switched off for the se
 
 ## Wild modes
 
+Retro bounces on every beat: fixed 2026-11-29, update spektr. It was filed with the wild rides;
+it is a night scene.
+
 The wild family (storms, rides, games: Riptide to Tetris Wide) slams on every beat: a punch out
 from the middle, a jolt for storms, a bump for games, a flare of colour. Slams land a beat apart
 on a song and on every other beat of some very fast ones: the beat clock runs at half their
@@ -901,14 +904,24 @@ Settings (`c`), **pixels**: sixel. Nothing changes? The terminal has to draw six
 spektr starts: Windows Terminal 1.22 or later, WezTerm, foot, xterm started with `-ti vt340`.
 `SPEKTR_NO_PROBE` set, or output not a terminal, means spektr never asks and stays text.
 
-Only the dot modes go as pixels. Bars, Readout, meters, lyrics and anything else with text or
-blocks in it stays text; that is the design, not a fault. A dot mode looks coarse with pixels on?
-It was too slow at double detail on this machine (20 ms a frame, half a second running) and
-dropped to single. Choose pixels again in settings to give it another go, or make the window
-smaller. The five fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl) take the same test
-at fine detail first and step down to double; a scene that looks like the others at double had
-too few pixels a cell (under 8 x 16, a small font) or was too slow. A step down starts the scene
-over: the lanterns in the air go. Busy machine (a video playing, a build) and it happens more.
+Only the dot modes go as pixels. Bars, Readout, meters and anything else with text or blocks in
+it stays text; that is the design, not a fault. So does a lyric line printed as the terminal's own
+text (lyrics script native, a script spektr cannot draw in dots).
+
+A dot mode looks coarse with pixels on? It could not hold 30 pictures a second (30 ms a frame, half
+a second running) and stepped down: fine to double, double to single. Switch away and back and it
+tries full detail again. The fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
+Accelerando, Night Train, Spider Lily, Higanbana) step down from fine first; one that always looks
+like the others at double has too few pixels a cell (under 8 x 16, a small font). A step down
+starts the scene over: the lanterns in the air go. A notice on screen also draws the picture as
+text until it leaves.
+
+Fine scenes drop to the coarse picture and stay there, even after choosing pixels again: fixed
+2026-11-29, update spektr. The limit was 20 ms, which Breakers needs on an idle machine, and a step
+down lasted until pixels were chosen again.
+
+Lyric Line, Lyric Gonio or Lyric Gonio Hollow show no words with pixels on: fixed 2026-11-29,
+update spektr. A line handed to the terminal as text was drawn under an image, which has no text.
 
 A scene jumps to a different picture (other lanterns, another moon) as a morph ends, or freezes
 for a fifth of a second there: fixed 2026-11-26, update spektr. The morph drew it from a second

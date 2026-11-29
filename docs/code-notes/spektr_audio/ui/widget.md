@@ -786,9 +786,18 @@ Three things keep it honest:
 - A mode that draws more than dots at double detail goes into `_sixel_text`, is drawn again at
   single for that one frame, and stays text. Bars in silence draws nothing, so it counts as dots
   until it draws its first bar.
-- A double-detail paint (mode, image, write) over `SIXEL_DOUBLE_MS` (20) for `SIXEL_SLOW_FRAMES`
-  (15) frames running puts the mode in `_sixel_single`: still pixels, single detail. Not judged
-  mid-morph.
+- A paint (mode, image, write) over `SIXEL_DOUBLE_MS` (30, under the 33 ms between two pictures
+  at `SIXEL_FPS`) for `SIXEL_SLOW_FRAMES` (15) frames running steps the mode down: fine to double
+  (`_sixel_coarse`), double to single (`_sixel_single`). Not judged mid-morph. It was 20 ms until
+  2026-11-29: Breakers paints at fine detail in 20.4 ms median on the user's idle PC (Accelerando
+  17.3, Lighthouse 17.0, Lanterns 16.1; at double all under 8), so fine scenes dropped and stayed.
+- `_retry_detail` (from `set_mode` and `expect`): a step down lasts one visit. It forgets the
+  stale finer copy of the mode's memory too.
+- Lines handed over as text (`Ctx.overlay`, lyrics) cannot be written on an image: `_paint` sends
+  such a frame as cells, and the mode goes into `_sixel_text`. Before 2026-11-29 it went as an
+  image and Lyric Line, Lyric Gonio and Hollow showed no words.
+- `_lyrics_view` takes a lyric mode out of `_sixel_text` on a new song or state, so a "searching"
+  message does not keep the words in text.
 - At most `_pic_fps` images a second: `SIXEL_FPS` (30) through a switch, up to `SIXEL_FPS_HELD`
   (60) once a mode is held and its picture fits. A tick that sends nothing hands its time on
   (`_dt_owed`), so modes that move by `ctx.dt` keep their speed.
@@ -958,7 +967,7 @@ More than dots at double detail: this mode stays text (until pixels change).
 ### AudioVisualizer._judge_double
 
 A double-detail paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode
-gets pixels at single detail instead (until pixels change). Not judged mid-morph: two
+gets pixels a detail down instead (until the next visit, `_retry_detail`). Not judged mid-morph: two
 modes are drawing then.
 
 ### AudioVisualizer._picture

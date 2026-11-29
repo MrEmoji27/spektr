@@ -541,6 +541,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- Pixels: a fine scene no longer falls to the coarse picture and stays there. Lyric Line, Lyric
+  Gonio and Hollow show native-script words with pixels on. Retro no longer bounces on every beat.
 - **Audio came back only on a restart** after the device dropped out (a USB DAC reset,
   Bluetooth headphones off, the laptop asleep). spektr now sees the stream die and opens it
   again, and with nothing to open it keeps looking every 2 seconds.
