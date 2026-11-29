@@ -49,6 +49,9 @@ BEAT_STRENGTH = 0.4     # ...when at least this strong
 BEAT_GAP = 0.6          # and this many beats after the last one
 BEAT_FADE_S = 0.12      # its pop dies with this time constant
 BEAT_LIFT = 1.0         # times HIT_GAIN
+#: Modes whose left and right levels "beat" leaves as they came: the lift made Needle's biggest
+#: move land 80 ms after the beat.
+BEAT_PLAIN_SIDES = frozenset({"Needle"})
 
 
 #: Families whose effects fire on the accents only, with react "hits" too: the JP modes are built to
@@ -112,8 +115,9 @@ class Reaction:
         return max(frame.flux, self._hit_flux) if self._hit_flux else frame.flux
 
     def step(self, frame, now: float, bands, left, right, punch: dict, hits_on: bool,
-             band_hz=None):
-        """The springs' targets and attack for this tick, with the hits in."""
+             band_hz=None, mode: str = ""):
+        """The springs' targets and attack for this tick, with the hits in. ``mode`` is the one
+        on screen (``BEAT_PLAIN_SIDES``)."""
         accent = frame.accent_seq
         if accent != self._seen_accent:
             if accent > self._seen_accent:
@@ -135,7 +139,10 @@ class Reaction:
             self._seen_drop = drop
             return bands, left, right, punch
         if not hits_on:
-            return self._beat_step(frame, hits, drop, now, bands, left, right, punch, band_hz)
+            out = self._beat_step(frame, hits, drop, now, bands, left, right, punch, band_hz)
+            if mode in BEAT_PLAIN_SIDES:
+                return out[0], left, right, out[3]
+            return out
         if drop != self._seen_drop:
             if drop > self._seen_drop:
                 self.drops += 1

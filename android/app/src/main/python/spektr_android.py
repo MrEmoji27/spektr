@@ -1199,7 +1199,7 @@ class Engine:
             self._plain.step(bands_t, dt, punch, PROFILES[self._motion])
         bands_t, bands_l_t, bands_r_t, punch = self._reaction.step(
             f, now, bands_t, bands_l_t, bands_r_t, punch, self.react_hits,
-            getattr(self._analyser, "_band_hz", None))
+            getattr(self._analyser, "_band_hz", None), mode=name)
         self._spring.step(bands_t, dt, **punch)
         self._peaks.step(self._spring.x, dt)
         self._stereo_l.step(bands_l_t, dt, **punch)

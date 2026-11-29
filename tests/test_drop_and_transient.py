@@ -146,3 +146,16 @@ def test_the_microphone_opens_only_on_an_exact_mic():
         assert config.Settings(source=junk).clamp().source == "system"
     assert config.Settings(source="mic").clamp().source == "mic"
     assert config.Settings(source_device=5).clamp().source_device == ""
+
+
+def test_beat_leaves_needles_sides_as_they_came():
+    tr = np.array([2.0, 0.5, 1, 1, 1, 1, 1, 1.0])
+    b = np.full(8, 0.4)
+    got = {}
+    for mode in ("Needle", "VU"):
+        r = Reaction()
+        r.step(_hit(0, 0.0, transient=tr), 0.0, b, b, b, {}, False, mode=mode)
+        got[mode] = r.step(_hit(1, 0.9, transient=tr), 1.0, b, b, b, {}, False, mode=mode)
+    assert np.array_equal(got["Needle"][1], b) and np.array_equal(got["Needle"][2], b)
+    assert not np.array_equal(got["VU"][1], b)
+    assert np.array_equal(got["Needle"][0], got["VU"][0])          # the bars are the same

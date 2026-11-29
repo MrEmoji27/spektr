@@ -116,3 +116,12 @@ beat 63/67% to 87/93%. Window tried at .12, .18, .25 (tighter won every measure)
 .4, .55, lift doubled (little change). Chosen on those same 32 songs, so a bit flattering; judged
 by eye against the old one in two windows. It trusts the beat clock: half a beat out, it is quiet
 or wrong.
+
+### `BEAT_PLAIN_SIDES` (2026-11-29)
+
+The all-modes audit had Needle weaker and later on the new beat. Needle reads the left and right
+levels; on 12 songs, with them lifted its biggest brightness change came 83 ms after the beat,
+with them as they came 33 ms (the old beat: 50), and the beat shows as clearly (contrast 2.72,
+old 2.59). VU and Stereo read the same levels and gain from the lift (8.35 and 7.40 against 3.80
+and 3.71 without), so the list is Needle alone. The bars, the fast attack and the fall cap are
+unchanged.

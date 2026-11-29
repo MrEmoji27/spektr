@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Needle on react beat (2026-11-29).** The new beat lifted the left and right levels, and
+Needle's biggest move came 80 ms after the beat. It takes them as they come now.
+
 **React to beat remade: once a beat, on time (2026-11-29).** The old one fired the modes on loud
 accents, which landed near about one beat in four, late, and left the bars as they came. Now the
 hit that lands with the beat clock pops the bars and fires the effects, once, and the picture is

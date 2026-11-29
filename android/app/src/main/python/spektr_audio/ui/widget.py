@@ -882,7 +882,7 @@ class AudioVisualizer(Widget):
             self._plain.step(bands_t, dt, punch, PROFILES[self._motion])
         bands_t, bands_l_t, bands_r_t, punch = self._reaction.step(
             frame, now, bands_t, bands_l_t, bands_r_t, punch, hits_on,
-            getattr(self.analyser, "_band_hz", None))
+            getattr(self.analyser, "_band_hz", None), mode=self.mode_name)
         self._spring.step(bands_t, dt, **punch)
         self._peaks.step(self._spring.x, dt)
         self._stereo_l.step(bands_l_t, dt, **punch)
