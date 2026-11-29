@@ -149,6 +149,11 @@ def _widget(clock):
             # this harness is here to exercise.
             return self
 
+        def set_interval(self, *a, **kw):
+            # No event loop here. On a loaded machine the frame pacer retimes, and a real timer
+            # then failed the test with "no running event loop" (twice on 2026-11-29).
+            return None
+
         def _direct_region(self):
             return Region(0, 0, WIDTH, HEIGHT)
 
