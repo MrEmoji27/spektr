@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Rainbow on the tablet's GPU (2026-11-29).** Under an animated theme every GPU mode fell back
+to the CPU's cells, and Crosscurrent, drawn by the GPU, showed no rainbow at all. Now the shader
+that colours the frame turns the loop itself, so rainbow looks as sharp and runs as fast as any
+theme. Found on the way: the tablet's GPU works some of that sum in 16 bits, where the column
+times 64 overflows at column 1024 and the rest of the screen went black. Divide first.
+
 **The mode families are gone (2026-11-29).** Folding the groups into nine families was a bad
 trade: it moved modes about and changed how some drew. The picker, and the tablet's, list and
 label the modes by group again. Tunnel, Tunnel In and Warp stop slamming on every beat; the wild

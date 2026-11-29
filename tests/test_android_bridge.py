@@ -721,6 +721,29 @@ def test_a_rainbow_frame_moves_on_its_own(engine, monkeypatch):
     assert (engine._rainbow_shift() - a) % spektr_android.RAMP_STEPS == spektr_android.RAMP_STEPS // 4
 
 
+@pytest.mark.parametrize("mode, planes", [("Plasma", 7), ("Crosscurrent", 6)])
+def test_a_gpu_frame_carries_the_rainbows_turn_for_its_shader(engine, monkeypatch, mode, planes):
+    """Under an animated theme the GPU draws too (it used to fall back to the CPU), and the header's
+    high byte says how far the loop has turned: 1 + the shift, 0 for a still theme."""
+    clock = [100.0]
+    monkeypatch.setattr(spektr_android.time, "monotonic", lambda: clock[0])
+    engine.set_gpu_dots(True)
+
+    def header():
+        got = spektr_android._HEADER.unpack_from(engine.render(mode, 80, 30), 0)
+        return got[2], got[4] & 0xFF, got[4] >> 8
+
+    engine.use_theme("gruvbox", False)
+    still = header()
+    assert still[0] == planes and still[2] == 0
+    engine.use_theme("rainbow", False)
+    engine._rainbow_t0 = clock[0]
+    clock[0] += spektr_android.RAINBOW_SECONDS_PER_CYCLE / 4
+    turned = header()
+    assert turned[:2] == still[:2]                       # the same shader, still on the GPU
+    assert turned[2] == 1 + spektr_android.RAMP_STEPS // 4
+
+
 def test_glide_stop_turns_the_music_down_to_silence(engine, monkeypatch):
     seen = []
     class Ring:

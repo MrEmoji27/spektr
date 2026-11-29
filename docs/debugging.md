@@ -907,6 +907,12 @@ Slams land between the beats for a stretch of a song? The beat clock has locked 
 right tempo, half a beat out. It happens on rolling basslines (a bass note on every off-beat
 eighth). The slam only follows the clock; the fix is in the tracker (audio/tempo.py).
 
+## Rainbow on the tablet
+
+Coarse blocks, or no rainbow at all on Crosscurrent, under an animated theme: update the app
+(2026-11-29). Part of the screen black under rainbow, cut straight down: a shader working in 16
+bits; report the tablet and the mode.
+
 ## Pixels
 
 Settings (`c`), **pixels**: sixel. Nothing changes? The terminal has to draw sixel and say so when

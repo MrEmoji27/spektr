@@ -1274,7 +1274,7 @@ class Engine:
         self._overlay = ctx.overlay
         self._stage = ctx.stage
 
-        if self._gpu_dots and name in GPU_FIELD_NAMES and name not in self._gpu_off and not _animated(self._theme):
+        if self._gpu_dots and name in GPU_FIELD_NAMES and name not in self._gpu_off:
             import importlib
 
             shader_id, module, fn = GPU_FIELD_NAMES[name]
@@ -1295,7 +1295,7 @@ class Engine:
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
                 out_bytes = b"".join((
-                    _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals), shader_id),
+                    _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals), shader_id | self._gpu_turn()),
                     np.ascontiguousarray(vals, dtype="<f4").tobytes(),
                     extra,
                 ))
@@ -1312,7 +1312,7 @@ class Engine:
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
                 out_bytes = b"".join((
-                    _HEADER.pack(_MAGIC, WIRE_VERSION, 6, len(vals), 1),
+                    _HEADER.pack(_MAGIC, WIRE_VERSION, 6, len(vals), 1 | self._gpu_turn()),
                     np.ascontiguousarray(vals, dtype="<f4").tobytes(),
                 ))
                 spent = time.monotonic() - began
@@ -1339,6 +1339,12 @@ class Engine:
         self._stats_render += spent
         self._stats_render_max = max(self._stats_render_max, spent)
         return out_bytes
+
+    def _gpu_turn(self) -> int:
+        """An animated theme's turn for a GPU frame, in the header's high byte: 0 for a still
+        theme, else 1 + ``_rainbow_shift``. The shader that colours the frame turns the loop and
+        spreads it across the width, as ``_rainbow`` does to a grid."""
+        return (1 + self._rainbow_shift()) << 8 if _animated(self._theme) else 0
 
     def _pack_scene(self, scene: int, f, energy: float, t: float) -> bytes:
         """One scene frame: ``planes == 5``, a flat block of float32."""

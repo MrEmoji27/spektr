@@ -901,3 +901,10 @@ subtle drift on some modes. Reverted (0f6f57e).
 Tests: `test_on_the_home_screen_a_few_flat_modes_breathe`, `test_the_drift_is_faint`,
 `test_modes_outside_the_list_keep_their_own_quiet` in `tests/test_android_bridge.py`.
 
+### Engine._gpu_turn (2026-11-29)
+
+GPU frames under an animated theme. Until now the field path was skipped for them (CPU cells) and
+the dot path took no turn at all. The header's ``h`` is 16 bits: the low byte the shader id (1 for
+a dot frame), the high byte 0 for a still theme or ``1 + _rainbow_shift()``. Kotlin's colouring
+passes (field, dots, the JP words) add it, spread one full turn across the width: the same picture
+``_rainbow`` makes of a grid.

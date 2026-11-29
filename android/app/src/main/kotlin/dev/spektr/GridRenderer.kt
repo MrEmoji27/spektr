@@ -267,7 +267,7 @@ class GridRenderer(
         GLES30.glDisable(GLES30.GL_BLEND)
         val dim = CaptureController.brightness()
         picture(i, field, viewW.toFloat(), viewH.toFloat(), br, bgG, bb, dim)
-        if (f.isGpuField && f.h in STYLED_IDS && textProg != 0 && uploadText(f, i)) drawText(dim)
+        if (f.isGpuField && f.h in STYLED_IDS && textProg != 0 && uploadText(f, i)) drawText(dim, f.turn)
 
         if (i.glow <= 0f) return
         ensureGlow()
@@ -302,6 +302,7 @@ class GridRenderer(
         GLES30.glUniform2f(loc(prog, "uView"), w, h)
         GLES30.glUniform3f(loc(prog, "uBg"), br, bg, bb)
         GLES30.glUniform1f(loc(prog, "uDim"), dim)
+        GLES30.glUniform1i(loc(prog, "uTurn"), f.turn)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, palTex)
         GLES30.glUniform1i(loc(prog, "uPal"), 1)
@@ -675,7 +676,7 @@ class GridRenderer(
     }
 
     /** The words over the picture, blended, at the viewport already set. */
-    private fun drawText(dim: Float) {
+    private fun drawText(dim: Float, turn: Int) {
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
         GLES30.glUseProgram(textProg)
@@ -693,6 +694,7 @@ class GridRenderer(
         GLES30.glUniform2f(loc(textProg, "uAtlasSize"), atlasW.toFloat(), atlasH.toFloat())
         GLES30.glUniform1f(loc(textProg, "uSlotCols"), slotCols.toFloat())
         GLES30.glUniform1f(loc(textProg, "uDim"), dim)
+        GLES30.glUniform1i(loc(textProg, "uTurn"), turn)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -2449,6 +2451,7 @@ uniform vec2 uSlot;
 uniform vec2 uAtlasSize;
 uniform float uSlotCols;
 uniform float uDim;
+uniform int uTurn;
 in vec2 vUv;
 out vec4 o;
 void main() {
@@ -2462,7 +2465,9 @@ void main() {
     vec2 at = vec2(mod(slot, uSlotCols), floor(slot / uSlotCols)) * uSlot;
     float a = texture(uAtlas, (at + sub) / uAtlasSize).r;
     if (a < 0.01) discard;
-    o = vec4(texelFetch(uPal, ivec2(int(c.b), 0), 0).rgb * uDim, a);
+    int k = int(c.b);
+    if (uTurn > 0) k = (k + int(floor(cell.x / uGrid.x * 64.0 + 0.5)) + uTurn - 1) & 63;
+    o = vec4(texelFetch(uPal, ivec2(k, 0), 0).rgb * uDim, a);
 }"""
 
         /** Every GPU field scene's shader and float count, by the id its frames carry
@@ -3270,6 +3275,7 @@ uniform vec2 uCellPx;
 uniform vec2 uRamp;
 uniform vec3 uBg;
 uniform float uDim;
+uniform int uTurn;
 in vec2 vUv;
 out vec4 o;
 void main() {
@@ -3288,6 +3294,7 @@ void main() {
     float rad = min(uCellPx.x / 2.0, uCellPx.y / 4.0) * 0.36;
     float a = lit * clamp(rad + 0.5 - length(off), 0.0, 1.0);
     int idx = int(floor(uRamp.x + (uRamp.y - uRamp.x) * clamp(v, 0.0, 1.0) + 0.5));
+    if (uTurn > 0) idx = (idx + int(floor(cell.x / uGrid.x * 64.0 + 0.5)) + uTurn - 1) & 63;
     vec3 fg = texelFetch(uPal, ivec2(idx, 0), 0).rgb;
     o = vec4(mix(uBg, fg, a) * uDim, 1.0);
 }"""
@@ -3300,11 +3307,15 @@ uniform vec2 uView;
 uniform vec2 uSize;
 uniform vec3 uBg;
 uniform float uDim;
+uniform int uTurn;
 in vec2 vUv;
 out vec4 o;
 vec3 col(ivec2 p) {
     p = clamp(p, ivec2(0), ivec2(uSize) - 1);
     int k = int(texelFetch(uField, p, 0).r * 255.0 + 0.5);
+    // An animated theme: its loop turned, one full turn across the width (the bridge's _rainbow).
+    // Divide before multiplying: this GPU may work in 16 bits, where x * 64 overflows at x = 1024.
+    if (uTurn > 0 && k != 255) k = (k + int(floor(float(p.x) / uSize.x * 64.0 + 0.5)) + uTurn - 1) & 63;
     return k == 255 ? uBg : texelFetch(uPal, ivec2(k, 0), 0).rgb;
 }
 void main() {

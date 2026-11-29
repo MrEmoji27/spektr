@@ -42,3 +42,8 @@ A GPU field mode's numbers (`isGpuField`): floats, read like `planes == 6`. Lant
 
 A `planes == 7` frame may carry bytes after its floats (`bytes`): Skyline's window lights every
 frame, and its town when sent. `planes == 6` still must end at the floats.
+
+### `turn` (2026-11-29)
+
+A GPU frame's `h` is two bytes: the shader id below, an animated theme's turn above (0: still).
+`parse` splits them, so `h` stays the id for everything that reads it.

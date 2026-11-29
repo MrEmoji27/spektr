@@ -440,6 +440,8 @@ Shuffle also no longer overwrites the mode and theme you saved.
 four and late. Now it takes the hit that lands with the beat: the bars pop once a beat, on time,
 and stay calm in between. Mode effects fire on most beats, several times as often as before.
 
+**Rainbow on the tablet.** Animated themes are drawn by the GPU now, as sharp and fast as the rest.
+
 **Glide, remade.** The smooth motion setting was slow: a kick showed half its height, late. Now
 a big hit pops at once, small ones swell, and the bars float down in about half a second, sooner
 on fast songs.

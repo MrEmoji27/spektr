@@ -15,6 +15,9 @@ class FrameBuf(
     /** A GPU field scene's bytes after its floats (`planes == 7`): Skyline's window lights, and its
      *  town when it is sent. */
     val bytes: ByteArray? = null,
+    /** A GPU frame under an animated theme: 1 + how far round its loop it has turned, in ramp
+     *  steps. 0: a still theme. The colouring shader applies it (`uTurn`). */
+    val turn: Int = 0,
 ) {
     /** Native-script lines to shape over the grid ([LyricOverlay]), when the lyric script is native. */
     @Volatile var overlay: String? = null
@@ -77,13 +80,15 @@ class FrameBuf(
                 return FrameBuf(w, 1, 5, IntArray(0), null, null, floats)
             }
             if (planes == 6 || planes == 7) {
-                if ((planes == 6 && h != 1) || (planes == 7 && h > 64) || w > 1024) return null
+                val id = h and 0xFF
+                val turn = h shr 8
+                if ((planes == 6 && id != 1) || (planes == 7 && (id == 0 || id > 64)) || turn > 64 || w > 1024) return null
                 val tail = data.size - (HEADER_SIZE + w * 4)
                 if (tail < 0 || (planes == 6 && tail != 0)) return null
                 val floats = FloatArray(w)
                 bb.asFloatBuffer().get(floats)
                 val bytes = if (tail > 0) data.copyOfRange(HEADER_SIZE + w * 4, data.size) else null
-                return FrameBuf(w, h, planes, IntArray(0), null, null, floats, bytes)
+                return FrameBuf(w, id, planes, IntArray(0), null, null, floats, bytes, turn)
             }
             val expected = HEADER_SIZE + cells * 4 + cells + if (planes == 3) cells else 0
             if (data.size != expected) return null

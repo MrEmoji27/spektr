@@ -263,3 +263,11 @@ draws lines `0.5 * mx / thin` across, stars (and a line's end stars, now round, 
 `0.5 / sqrt(thin)` in radius. Tablet: lines 11 px -> about 3. Star Trails needs neither: `TrailsGpu`
 keeps its exposure at the field's own detail (about 1.3 px a texel), lines one texel.
 `tests/test_constellations_gpu.py::test_thin_draws_the_same_chart_finer`.
+
+### `uTurn` (2026-11-29)
+
+In `FIELD_FS`, `DOTS_FS` and `TEXT_FS`: an animated theme's turn from the frame (`FrameBuf.turn`,
+0 for a still theme), added to the palette index with one turn spread across the width, `& 63`.
+Write it `x / width * 64.0`, never `x * 64.0 / width`: on the TB132FU the product is worked in 16
+bits and overflows at x = 1024, and everything right of that column came out black. The glsl check
+cannot see it; only the tablet can.
