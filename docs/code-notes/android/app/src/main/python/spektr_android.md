@@ -875,7 +875,7 @@ An animated theme on Android as on the desktop (``widget._animate_ramp``): the l
 
 ## GPU_FIELD_NAMES (2026-11-24)
 
-Lanterns, while the GPU view is up and the theme is not animated (an animated theme turns its
+Lanterns, while the GPU view is up (until 2026-11-29 not under an animated theme, which turned its
 colours here, in the picture): `lanterns.lanterns_gpu` instead of the mode, sent as `planes == 7`.
 
 `GPU_FIELD_NAMES` maps a mode to (shader id, module, function): Lanterns 1, Breakers 2. The

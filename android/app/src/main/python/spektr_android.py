@@ -110,8 +110,8 @@ from spektr_audio.capture import RingBuffer
 #: comes in on first use (``_gpu_dots_fn``) and stays only while needed.
 GPU_DOT_NAMES = {"Crosscurrent"}
 #: Modes the GPU draws whole at the screen's own detail from their numbers (``planes == 7``):
-#: the mode's music is advanced here, the scene drawn by GridRenderer's shader. Not for an
-#: animated theme, whose colours turn here, in the picture.
+#: the mode's music is advanced here, the scene drawn by GridRenderer's shader. Under an animated
+#: theme the shader turns the colours too (``_gpu_turn``).
 GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, "breakers", "breakers_gpu"),
                    "Lighthouse": (3, "lighthouse", "lighthouse_gpu"), "Skyline": (4, "skyline", "skyline_gpu"),
                    "Static Shooting Star": (5, "cosmos", "static_shooting_star_gpu"),

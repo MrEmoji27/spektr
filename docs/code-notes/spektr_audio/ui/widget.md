@@ -876,7 +876,7 @@ because a bare widget in tests has no app and `self.app` raises.
 `_tick` calls `self._reaction.step` (spektr_audio/react.py) just before the springs, with the
 `react` setting and `Analyser._band_hz`. Both `Ctx` builds take `onset_seq`, `onset_strength`
 and `flux` from the reaction, and `onsets` is differenced from `_reaction.seq`, not
-`frame.accent_seq`. With react "beat" that is the accents, as before. `ctx.hits` carries the
+`frame.accent_seq`. With react "beat" they are the beats it took (react.py), once a beat. `ctx.hits` carries the
 frame's hit reading.
 
 ## Text frames wait on a backlog (2026-11-07)
