@@ -10,8 +10,8 @@ the same table.
 
 The rest is the physics: ``spread`` may only ever raise a bar (it is a
 maximum against a leak, not an average), a flat field must be a fixed point,
-and the glide profile really must be slower than snappy — a profile toggle
-that doesn't change the response is a row that lies.
+and the glide profile really must move differently from snappy — a big hit up
+at once, a small one swelling, a fall that floats and then clears.
 """
 
 from __future__ import annotations
@@ -107,36 +107,77 @@ def _height_after(profile: str, hold: float, tail: float) -> float:
     return float(spring.x.mean())
 
 
-def test_glide_rises_more_slowly_than_snappy():
-    """The whole point of the profile: transients swell instead of snapping."""
-    spring = Spring(4, **PROFILES["glide"])
-    snappy = Spring(4, **PROFILES["snappy"])
-    target = np.full(4, 1.0)
-    for _ in range(int(0.15 / DT)):
-        spring.step(target, DT)
-        snappy.step(target, DT)
-    assert spring.x.mean() < snappy.x.mean()
+def _kick(profile: str, fps: int = 60, release: float | None = None) -> np.ndarray:
+    """One bar through an 80 ms burst and a second of nothing."""
+    spring = Spring(1, **PROFILES[profile])
+    on = round(0.08 * fps)
+    levels = [1.0] * on + [0.0] * fps
+    return np.array([float(spring.step(np.array([v]), 1.0 / fps, release=release)[0]) for v in levels])
 
 
-def test_glide_falls_more_slowly_than_snappy():
-    """And bars sink lazily rather than collapsing — cava's gravity look."""
+@pytest.mark.parametrize("fps", [30, 60, 144])
+def test_glide_pops_a_kick_at_once_and_to_nearly_full_height(fps):
+    """The old glide showed .02 of a kick on its first frame and .47 at best."""
+    y = _kick("glide", fps)
+    assert y[0] > 0.15 or fps > 60
+    assert y.max() >= 0.85
+
+
+def test_glide_swells_a_small_rise():
+    """The same time after a small step and a big one, the small one is less of the way there."""
+    def share(step: float) -> float:
+        spring = Spring(1, **PROFILES["glide"])
+        for _ in range(3):
+            spring.step(np.array([step]), DT)
+        return float(spring.x[0]) / step
+
+    assert share(0.05) < 0.4
+    assert share(0.8) > 0.6
+
+
+def test_glide_floats_longer_than_snappy_and_then_clears():
     assert _height_after("glide", 0.6, 0.3) > _height_after("snappy", 0.6, 0.3)
+    assert _height_after("glide", 0.6, 0.7) < 0.1
 
+
+@pytest.mark.parametrize("fps", [30, 144])
+def test_glide_falls_in_the_same_time_whatever_the_frame_rate(fps):
+    def half_ms(rate: int) -> float:
+        y = _kick("glide", rate)
+        top = int(y.argmax())
+        return 1000.0 * int(np.argmax(y[top:] < 0.5 * y.max())) / rate
+
+    assert half_ms(fps) == pytest.approx(half_ms(60), abs=40)
+
+
+def test_a_short_beat_cuts_the_float_short():
+    """react hands half a beat as ``release``: at 156 BPM the bar is down before the next kick."""
+    beat = 60.0 / 156
+    y = _kick("glide", release=0.5 * beat)
+    assert y[round((0.08 + beat) * 60)] < 0.1
+    assert _kick("glide")[round((0.08 + beat) * 60)] > y[round((0.08 + beat) * 60)]
+
+
+def test_retuning_to_glide_starts_from_where_the_bars_are():
+    spring = Spring(2, **PROFILES["snappy"])
+    for _ in range(60):
+        spring.step(np.array([0.8, 0.8]), DT)
+    spring.retune(**PROFILES["glide"])
+    assert spring.step(np.array([0.8, 0.8]), DT) == pytest.approx([0.8, 0.8], abs=0.01)
 
 # ── live application through the widget ──────────────────────────────────────
 
 def test_set_motion_retunes_the_live_springs():
     """Switching profiles changes the constants in place, not just the label."""
     viz, settings = _viz()
-    before = viz._spring._wa
+    assert viz._spring._fall_s is None
     settled = viz.set_motion("glide")
     assert settled == "glide"
     assert settings.motion == "glide"
     assert viz._motion == "glide"
-    assert viz._spring._wa == pytest.approx(5.0 / PROFILES["glide"]["attack"])
+    assert viz._spring._fall_s == PROFILES["glide"]["fall_s"]
     # Stereo follows the main spring — one personality at a time.
-    assert viz._stereo_l._wa == pytest.approx(viz._spring._wa)
-    assert before != viz._spring._wa
+    assert viz._stereo_l._fall_s == viz._spring._fall_s
 
 
 def test_set_motion_rejects_unknown_names_without_touching_anything():
@@ -150,7 +191,7 @@ def test_set_motion_rejects_unknown_names_without_touching_anything():
 def test_a_saved_profile_is_built_in_at_construction():
     viz, settings = _viz(motion="glide")
     assert viz._motion == "glide"
-    assert viz._spring._wa == pytest.approx(5.0 / PROFILES["glide"]["attack"])
+    assert viz._spring._fall_s == PROFILES["glide"]["fall_s"]
 
 
 # ── the panel binding ────────────────────────────────────────────────────────
@@ -175,71 +216,30 @@ def test_the_panel_row_applies_through_the_widget():
     row = next(r for r in rows if r.key == "motion")
     row.apply(row.choices[-1])
     assert app.settings.motion == row.choices[-1]
-    assert viz._spring._wa == pytest.approx(
-        5.0 / PROFILES[row.choices[-1]]["attack"]
-    )
+    assert viz._spring._fall_s == PROFILES[row.choices[-1]].get("fall_s")
 
 
 
-# ── accents punch through glide ──────────────────────────────────────────────
+# ── glide through the widget ─────────────────────────────────────────────────
 
-def _glide_widget(monkeypatch):
-    """An offline visualiser on glide, driven by a clock the test owns."""
+def test_glide_on_the_widget_needs_no_accent_to_show_a_hit(monkeypatch):
+    """A big hit gets up at once, accented or not: the old glide waited for the accent."""
     import time
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import reactivity as R
+
+    from spektr_audio.analysis import Frame
 
     now = [0.0]
     monkeypatch.setattr(time, "monotonic", lambda: now[0])
     viz = R._widget(now)
     viz.analyser = R._Analyser()
     viz.set_motion("glide")
-    return viz, now
-
-
-def _rise(monkeypatch, accented: bool, frames: int = 4) -> float:
-    """How high a hit gets in ``frames`` ticks at 60 fps, from a quiet bed."""
-    from spektr_audio.analysis import Frame
-
-    viz, now = _glide_widget(monkeypatch)
-    quiet = np.full(32, 0.05)
-    loud = np.full(32, 0.9)
-    for _ in range(40):
-        now[0] += 1 / 60
-        viz.analyser.frame = Frame(bands=quiet, bands_l=quiet, bands_r=quiet)
-        viz._tick()
-    hit = Frame(bands=loud, bands_l=loud, bands_r=loud,
-                accent_seq=1 if accented else 0)
-    for _ in range(frames):
-        now[0] += 1 / 60
-        viz.analyser.frame = hit
-        viz._tick()
-    return float(viz._spring.x.mean())
-
-
-def test_glide_lets_the_beat_through(monkeypatch):
-    """Glide rounds off transients, which is the point of it -- and what made
-    the kick and snare look mushy while the hats still set off every beat
-    effect. An accented hit rises at snappy's speed; the same level without
-    an accent keeps glide's."""
-    beat = _rise(monkeypatch, accented=True)
-    other = _rise(monkeypatch, accented=False)
-    assert beat >= 0.6, f"an accented hit only reached {beat:.2f}"
-    assert other < beat * 0.6, (beat, other)
-
-
-def test_the_punch_lasts_one_hit_not_the_passage(monkeypatch):
-    """Once the hit has landed, glide is glide again: a sustained rise long
-    after the accent must not be rushed."""
-    from spektr_audio.analysis import Frame
-    from spektr_audio.motion import GLIDE_PUNCH_S
-
-    viz, now = _glide_widget(monkeypatch)
-    quiet = np.full(32, 0.05)
-    frame = Frame(bands=quiet, bands_l=quiet, bands_r=quiet, accent_seq=1)
-    for _ in range(int((GLIDE_PUNCH_S + 0.3) * 60)):
-        now[0] += 1 / 60
-        viz.analyser.frame = frame
-        viz._tick()
-    assert now[0] >= viz._punch_until
+    for level, ticks in ((0.05, 40), (0.9, 4)):
+        bands = np.full(32, level)
+        for _ in range(ticks):
+            now[0] += 1 / 60
+            viz.analyser.frame = Frame(bands=bands, bands_l=bands, bands_r=bands)
+            viz._tick()
+    assert float(viz._spring.x.mean()) >= 0.6

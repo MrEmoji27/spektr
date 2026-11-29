@@ -13,7 +13,8 @@ With react "hits" (the default since 2026-11-07):
 - ``ctx.flux`` (``ctx.drive``) takes the loudest band light too.
 - The bars are multiplied by ``frame.transient`` first: the last 21 ms against each bar's own
   85-170 ms window (analysis.py ``_fast_shape``), so a kick pops and the bars fall between kicks.
-- With a tempo the springs fall in at most ``RELEASE_BEATS`` of a beat (``punch["release"]``).
+- With a tempo the springs fall in at most ``RELEASE_BEATS`` of a beat (``punch["release"]``);
+  glide, which floats, inside 0.9 of one (motion.py).
 - A drop (``frame.drop_seq``, audio/sections.py BassReturn) is an onset at full strength for every
   mode, JP too, with the fast attack and a flash that lifts every bar for ``DROP_FLASH_S``.
 
@@ -174,8 +175,8 @@ class Reaction:
             punch = {"attack": HIT_ATTACK_S, "attack_zeta": 0.85}
         bpm = float(getattr(frame, "tempo_bpm", 0.0) or 0.0)
         if bpm > 40.0:
-            # A bar that cannot fall between two kicks shows no kick: glide's 0.75 s release held
-            # the bars up through a 385 ms beat at 156 BPM.
+            # A bar that cannot fall between two kicks shows no kick: the old glide's 0.75 s
+            # release held the bars up through a 385 ms beat at 156 BPM.
             punch = dict(punch, release=RELEASE_BEATS * 60.0 / bpm)
         return bands, left, right, punch
 

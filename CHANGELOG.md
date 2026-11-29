@@ -11,6 +11,15 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Glide remade: pop, swell, float (2026-11-29).** The old glide smoothed the rise twice and fell
+for most of a second: a kick showed half its height, late, and was still up when the next one
+came. Now a big hit is up on the first frames at full height, a small one swells softly, and a
+bar holds, then drops under gravity in about half a second, sooner on a fast song. The shape of
+the fall is cava's. The wait for an accent is gone. Judged by eye against the old one. Measured
+on 32 songs with react beat it catches more beats than before (.54 to .66 hand tapped, .42 to
+.53 on pop playlists); with react hits about the same share, 8 to 13 ms later, and the picture
+now moves more between beats. Android too.
+
 **The maker's setup reacts to hits (2026-11-29).** It handed a new user motion glide and react beat.
 On 171 songs that pair caught about half the beats, about 60 ms late. snappy with hits caught nine
 in ten, 6 ms late. The setup now says snappy and hits. Your own settings are not touched.

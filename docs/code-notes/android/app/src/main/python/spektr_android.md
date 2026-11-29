@@ -157,12 +157,6 @@ The motion profile starts on snappy, the default, and is switched
 live by ``set_motion`` — same table as the desktop widget, so a
 profile means the same feel on both platforms.
 
-*Line 213, above `self._band_blend = Trace(tau=GLIDE_BLEND_TAU)`:*
-
-Glide's temporal pre-blends, one per spring exactly as the widget
-keeps them. Idle until glide is selected; re-seeded from live audio
-on the first glide frame.
-
 *Line 219, above `self._last_seq = -1`:*
 
 Last analyser sequence the trace was stepped for. The wave is only
@@ -319,8 +313,7 @@ Switch the motion profile, live — desktop settings' motion row.
 Same table and same conditioning as ``AudioVisualizer.set_motion``,
 so ``glide`` feels identical on both platforms. Springs are retuned
 in place rather than replaced, so position and velocity survive the
-switch; the pre-blends are dropped because history accumulated under
-one profile is history the other never saw. Returns what was taken,
+switch. Returns what was taken,
 so Kotlin can show the settled value rather than the ask.
 
 ## `Engine.mode_names`
@@ -403,8 +396,7 @@ profile, so a resize never silently resets the personality.
 *Line 531, above `if self._motion == "glide":`:*
 
 Motion profile conditioning, exactly as the widget's _tick does it:
-glide pre-blends temporally then spreads to neighbours; snappy
-feeds the raw spectrum straight through.
+glide spreads to neighbours; snappy feeds the raw spectrum straight through.
 
 *Line 549, above `onsets = max(0, f.onset_seq - self._last_onset_seq)`:*
 
@@ -861,7 +853,7 @@ on, as the screen will show them: the ramp's dark end blackened and the backgrou
 
 ### Engine.render
 
-The same smoothing as the desktop widget's _tick, glide's punch on an accent included.
+The same smoothing as the desktop widget's _tick.
 
 Modes hear accents and big hits, as on the desktop; the GLES scenes keep the raw onsets.
 

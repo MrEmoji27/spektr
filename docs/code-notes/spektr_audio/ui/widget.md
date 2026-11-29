@@ -67,7 +67,7 @@ already redirects the writes.
 *Line 123, above `self._motion = (`:*
 
 Which motion personality the bars move with — ``snappy`` (the
-default tuning) or ``glide`` (the slower, cava-like feel). The
+default tuning) or ``glide`` (pop, swell and float; motion.py). The
 setting is validated here rather than trusted, because a config
 written by a newer or older build may carry a profile this one
 does not know; falling back keeps the widget constructible.
@@ -78,17 +78,8 @@ Write the settled name back, so an unclamped Settings handed straight
 to the constructor still saves a value the next build will accept —
 the same write-back analyser.sensitivity gets two lines above.
 
-*Line 140, above `self._band_blend = Trace(tau=GLIDE_BLEND_TAU)`:*
-
-Temporal pre-blends for the glide profile — cava's noise-reduction
-analogue, one per spring so stereo stays independent. Idle (value
-None) while snappy is selected, and re-seeded from live audio on
-the first glide frame, so switching profiles never replays history.
-
 *Line 147, above `self._painted_nothing = False`:*
 
-The beat counter as glide last saw it, and when the punch-through
-it started runs out. See :data:`GLIDE_PUNCH_S`.
 Idle pacing: whether the last direct frame wrote nothing, since when
 the widget has been silent and still, and the rate it idled from
 (None while not idling). See ``_pace_idle``.
@@ -388,8 +379,6 @@ Returns what was taken (the clamped name), so a row can show the
 settled value rather than the ask. The springs are retuned in place
 rather than replaced: position and velocity survive, so toggling
 mid-song eases into the new character instead of resetting the bars.
-The glide pre-blends are dropped, not carried — a blend accumulated
-under one profile is history the other profile never saw.
 
 *Line 710, above `self._strips = None`:*
 
@@ -437,10 +426,6 @@ Silent frames carry the same length as live ones, so this only runs
 when the setting actually changes — not every time the music pauses.
 
 *Line 770, above `self._mode_state.clear()  # cached geometry is sized for the old count`:*
-
-The blends re-seed themselves from live audio on their next step
-(Trace treats a shape change as a fresh start), which is the right
-behaviour here too: a resized blend has no honest past.
 
 *Line 773, on `self._mode_state.clear()`:*
 
@@ -521,18 +506,8 @@ alternative is a shape mismatch the moment someone changes it.
 
 *Line 902, above `punch = {}`:*
 
-Motion profile: glide conditions the targets before the springs see
-them — temporal pre-blend first (cava's noise-reduction analogue),
-then the neighbour spread (its monstercat analogue) — so transients
-arrive softened and energy leans outward from hot bands. snappy,
-the default, feeds the raw spectrum straight through; the branch is
-per frame but costs one attribute compare.
-
-Except on a beat. For GLIDE_PUNCH_S after one, the raw spectrum
-goes past the pre-blend and the springs rise at snappy's speed, so
-the kick and snare land while the hats and everything between hits
-still glide. The blends keep following the audio throughout, so
-nothing jumps when the punch ends.
+Motion profile: glide spreads each hot band into its neighbours before the springs see it;
+snappy feeds the raw spectrum straight through. The rest of glide is in ``Spring``.
 
 *Line 946, above `if self._frame % 30 == 0:`:*
 

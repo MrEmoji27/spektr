@@ -198,8 +198,7 @@ Seven short choices: one joined control, as the other rows.
 
 Motion is how the bars move, not what they measure: the analysis is
 upstream of it and identical under both profiles. "glide" is the
-slower, centred character — cava's smoothing reproduced without its
-frame-rate coupling.
+centred character: pop on a big hit, swell on a small one, float down.
 
 Log scale: the useful range is multiplicative — 0.5 and 2.0 are the
 same size of change in opposite directions — and a linear slider

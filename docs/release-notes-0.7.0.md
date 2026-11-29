@@ -436,6 +436,10 @@ does, `s` turns shuffle on instead.
 A new shuffle timing called **on the bar**: a switch waits for the next bar to start.
 Shuffle also no longer overwrites the mode and theme you saved.
 
+**Glide, remade.** The smooth motion setting was slow: a kick showed half its height, late. Now
+a big hit pops at once, small ones swell, and the bars float down in about half a second, sooner
+on fast songs.
+
 **A first start of its own.** A new install no longer opens on classic: spektr picks one of the
 dark themes at random and keeps it. Then it asks, once, whether to try the maker's setup, the
 settings I run every day: unlimited frame rate, header and footer that hide themselves, eco off,

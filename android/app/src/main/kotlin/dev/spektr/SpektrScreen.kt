@@ -1676,9 +1676,8 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}, page: 
 
         SettingRow(
             "motion",
-            "How the bars move. \"snappy\" chases every hit; \"glide\" rises lazily, " +
-                "sinks for most of a second and lets a hot bar lean into its neighbours — " +
-                "the relaxed look people know from cava.",
+            "How the bars move. \"snappy\" chases every hit; \"glide\" pops on a big hit, " +
+                "swells on a small one, floats down and lets a hot bar lean into its neighbours.",
             palette,
         ) {
             ChoiceRow(palette) {

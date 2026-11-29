@@ -30,8 +30,6 @@ from ..config import (
 )
 from ..modes import Ctx, hit_post, wild_slam
 from ..motion import (
-    GLIDE_BLEND_TAU,
-    GLIDE_PUNCH_S,
     PROFILES,
     Peaks,
     Spring,
@@ -150,14 +148,9 @@ class AudioVisualizer(Widget):
         self._spring, self._stereo_l, self._stereo_r = self._new_springs(N_BANDS)
         self._peaks = Peaks(N_BANDS)
         self._trace = Trace(tau=0.028)
-        self._band_blend = Trace(tau=GLIDE_BLEND_TAU)
-        self._stereo_l_blend = Trace(tau=GLIDE_BLEND_TAU)
-        self._stereo_r_blend = Trace(tau=GLIDE_BLEND_TAU)
         self._painted_nothing = False
         self._still_since: float | None = None
         self._idle_from: int | None = None
-        self._glide_accent_seq = 0
-        self._punch_until = -1.0
         self._reaction = Reaction()
         self._plain = Plain()
 
@@ -709,8 +702,6 @@ class AudioVisualizer(Widget):
             for spring in (self._spring, self._stereo_l, self._stereo_r):
                 spring.retune(**PROFILES[name])
             self._plain.retune(PROFILES[name])
-            for blend in (self._band_blend, self._stereo_l_blend, self._stereo_r_blend):
-                blend.value = None
             self._strips = None
             self._refresh_unless_direct()
         return name
@@ -880,23 +871,9 @@ class AudioVisualizer(Widget):
             self._resize_bands(len(frame.bands))
 
         punch = {}
-        if self._motion == "glide":
-            if frame.accent_seq != self._glide_accent_seq:
-                self._glide_accent_seq = frame.accent_seq
-                self._punch_until = now + GLIDE_PUNCH_S
-            blended = (
-                self._band_blend.step(frame.bands, dt),
-                self._stereo_l_blend.step(frame.bands_l, dt),
-                self._stereo_r_blend.step(frame.bands_r, dt),
-            )
-            if now < self._punch_until:
-                blended = tuple(
-                    np.maximum(b, raw) for b, raw in
-                    zip(blended, (frame.bands, frame.bands_l, frame.bands_r))
-                )
-                fast = PROFILES["snappy"]
-                punch = {"attack": fast["attack"], "attack_zeta": fast["attack_zeta"]}
-            bands_t, bands_l_t, bands_r_t = (spread(b) for b in blended)
+        if self._motion == "glide":    # a hot band fattens its neighbours; motion.py does the rest
+            bands_t, bands_l_t, bands_r_t = (
+                spread(b) for b in (frame.bands, frame.bands_l, frame.bands_r))
         else:
             bands_t, bands_l_t, bands_r_t = frame.bands, frame.bands_l, frame.bands_r
 

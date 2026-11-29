@@ -191,8 +191,6 @@ from spektr_audio import lyrics as _lyrics
 from spektr_audio import lyrictext as LT
 from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
 from spektr_audio.motion import (
-    GLIDE_BLEND_TAU,
-    GLIDE_PUNCH_S,
     PROFILES,
     Peaks,
     Spring,
@@ -562,17 +560,12 @@ class Engine:
         self._stereo_l = Spring(resolved, **params)
         self._stereo_r = Spring(resolved, **params)
         self._trace = Trace(tau=0.028)
-        self._band_blend = Trace(tau=GLIDE_BLEND_TAU)
-        self._stereo_l_blend = Trace(tau=GLIDE_BLEND_TAU)
-        self._stereo_r_blend = Trace(tau=GLIDE_BLEND_TAU)
         self._last_seq = -1
         self._last_onset_seq = 0
         self._last_accent_seq = 0
         self._reaction = Reaction()
         self._plain = Plain()
         self.react_hits = True
-        self._glide_accent_seq = 0
-        self._punch_until = 0.0
 
     #: Android's display priority (nice -8, as Process.THREAD_PRIORITY_URGENT_DISPLAY). At nice 0
     #: the scheduler parked the analyser on the 2.0 GHz cores next to idle 2.6 GHz ones.
@@ -957,8 +950,6 @@ class Engine:
             for spring in (self._spring, self._stereo_l, self._stereo_r):
                 spring.retune(**PROFILES[name])
             self._plain.retune(PROFILES[name])
-            for blend in (self._band_blend, self._stereo_l_blend, self._stereo_r_blend):
-                blend.value = None
         return name
 
     def mode_names(self) -> list[str]:
@@ -1200,19 +1191,7 @@ class Engine:
 
         punch = {}
         if self._motion == "glide":
-            if f.accent_seq != self._glide_accent_seq:
-                self._glide_accent_seq = f.accent_seq
-                self._punch_until = now + GLIDE_PUNCH_S
-            blended = (
-                self._band_blend.step(f.bands, dt),
-                self._stereo_l_blend.step(f.bands_l, dt),
-                self._stereo_r_blend.step(f.bands_r, dt),
-            )
-            if now < self._punch_until:
-                blended = tuple(np.maximum(b, raw) for b, raw in zip(blended, (f.bands, f.bands_l, f.bands_r)))
-                fast = PROFILES["snappy"]
-                punch = {"attack": fast["attack"], "attack_zeta": fast["attack_zeta"]}
-            bands_t, bands_l_t, bands_r_t = (spread(b) for b in blended)
+            bands_t, bands_l_t, bands_r_t = (spread(b) for b in (f.bands, f.bands_l, f.bands_r))
         else:
             bands_t, bands_l_t, bands_r_t = f.bands, f.bands_l, f.bands_r
 

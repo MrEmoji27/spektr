@@ -143,7 +143,7 @@ TIPS: list[Tip] = [
      lambda app: not app.settings.shuffle),
     ("lyrics", "Lyrics: press C and turn on lyrics lookup, then pick Lyric Line.",
      lambda app: not app.settings.lyrics_lookup),
-    ("glide", "Press C and set motion to glide: bars that swell and settle.",
+    ("glide", "Press C and set motion to glide: bars that pop and float down.",
      lambda app: app.settings.motion != "glide"),
     ("eco", "Keep eco on auto: it eases off on battery and you will not see it.",
      lambda app: app.settings.eco == "auto"),

@@ -30,12 +30,9 @@ Integration step. Longer frames are split into several of these.
 
 Motion personalities, as keyword arguments for :class:`Spring`.
 
-Both are expressed in seconds and damping ratios, so neither depends on
-the frame rate — deliberately *not* cava's gravity/integral filters, which
-are framerate-dependent by construction (``framerate_mod = 66/framerate``).
-The point of ``glide`` is to reproduce cava's *feel* — the lazy,
-centre-weighted look — without importing the bug that motivated this
-module in the first place.
+Both are expressed in seconds, so neither depends on the frame rate. cava's own filters are
+counted per frame (``framerate_mod = 66/framerate``); glide borrows their shape and writes it
+against time.
 
 *Line 36, above `"snappy": dict(attack=0.09, release=0.30, attack_zeta=0.85, release_zeta=1.0),`:*
 
@@ -43,39 +40,38 @@ The tuning everything else was calibrated against. Kept as written
 parameters rather than a bare constructor call so a profile is one
 table entry, not a branch somewhere in the widget.
 
-*Line 40, above `"glide": dict(attack=0.24, release=0.75, attack_zeta=0.95, release_zeta=1.05),`:*
+### `"glide": dict(soft=0.13, fall_s=0.55)` (remade 2026-11-29)
 
-Slower to rise (a kick swells rather than snaps), overdamped on the
-fall so bars sink without overshoot, and paired with the pre-blend and
-neighbour spread below — between them the transients get rounded off
-and the sustained middle of the spectrum accumulates height, which is
-exactly why cava reads as busier in the centre.
+Judged by eye against the old glide, side by side. A big rise is up at once, a small one swells
+(``soft``), and a falling bar holds, then drops under gravity and is gone in ``fall_s``.
 
-*Line 48, above `GLIDE_BLEND_TAU = 0.06`:*
+The old glide (pre-blend, 0.24 s attack, 0.75 s release, snappy's attack for 120 ms after an
+accent) showed .02 of a kick on its first frame, .47 at best, and was still .10 up 770 ms later.
+On 32 songs with react "beat" it caught about half the beats. The pre-blend and the accent punch
+are gone.
 
-Temporal pre-blend applied to band targets in the ``glide`` profile, in
-seconds. This is cava's noise-reduction smoothing done dt-correctly: the
-raw spectrum is exponential-blended toward the spring's target before the
-spring sees it, so a one-frame transient arrives already softened.
+Two steps were tried on the way: cava 1.0.0's smoothing as it is (quick and clean, but four times
+as restless on small noise), then that with the soft small rise and the longer fall, which won.
 
-*Line 54, above `GLIDE_SPREAD_DECAY = 0.62`:*
+### `GLIDE_SPREAD_DECAY = 0.62`
 
-Spatial neighbour decay for the ``glide`` profile — cava's monstercat
-filter. Each bar's level leaks to its neighbours multiplied by this per
-cell of distance, taken as a maximum, so a hot band fattens the ones
-beside it instead of standing alone.
+Neighbour decay for glide, cava's monstercat filter (which cava ships switched off). Each bar's
+level leaks to its neighbours multiplied by this per cell of distance, taken as a maximum, so a
+hot band fattens the ones beside it instead of standing alone.
 
-*Line 60, above `GLIDE_PUNCH_S = 0.12`:*
+### `GLIDE_TAU`, `GLIDE_SMALL`, `GLIDE_BIG`, `GLIDE_HOLD_S`, `GLIDE_FALL_RELEASES`
 
-How long after a beat glide rises at snappy's speed, in seconds.
+``GLIDE_TAU`` 0.0454 s is cava's integral filter (keeps .693 of the gap each 1/60 s): 31% of a
+step on the first frame. A rise under ``GLIDE_SMALL`` of full height takes ``soft``, one over
+``GLIDE_BIG`` takes ``GLIDE_TAU``, between them in proportion. The size is measured from where
+the rise began, so a big rise does not slow down near its top. A falling bar holds its peak for
+``GLIDE_HOLD_S``. With a tempo react.py hands half a beat as ``release``, and the fall is over
+inside ``GLIDE_FALL_RELEASES`` of those, 0.9 of a beat.
 
-Glide rounds off every transient, and a kick is over in about 80 ms, so on
-glide the kick and snare never quite arrived while the hats kept setting
-off every beat effect -- a picture moving to the background of the song.
-A beat (an accented onset, see :mod:`spektr_audio.audio.accent`) now skips the
-pre-blend and rises on snappy's attack for this long: long enough for the
-hit to land, short enough that a swell that starts after it still swells.
-The fall, the spread and everything that is not a beat are glide as before.
+### `Spring._glide_step`
+
+``peak * (1 - (t / fall_s)^2)``, then the filter. ``attack`` (a hit's 0.03 s, read against
+snappy's 0.09 s) quickens only the rise. A target above the falling level ends the fall.
 
 ## `Spring`
 
@@ -88,8 +84,7 @@ little life on transients, above makes it sluggish.
 ## `Spring.step`
 
 Advance by ``dt``. ``attack`` and ``attack_zeta`` override the
-rise for this step only -- how glide lets a beat through at snappy's
-speed without being retuned (see :data:`GLIDE_PUNCH_S`).
+rise for this step only -- how react.py gets a hit up without retuning.
 
 *Line 124, above `self.v[(self.x <= 0.0) & (self.v < 0.0)] = 0.0`:*
 
@@ -128,5 +123,6 @@ smoothed differently at different frame rates just like the bars did.
 
 ## `Spring.step(release=...)` (2026-11-25)
 
-A ceiling, not a setting: the faster of it and the spring's own release. react.py hands half a
-beat when the tempo is known, so glide (0.75 s) can still fall between two kicks at 156 BPM.
+A ceiling, not a setting: for snappy the faster of it and the spring's own release; for glide a
+cap on ``fall_s`` (see ``GLIDE_FALL_RELEASES``). react.py hands half a beat when the tempo is
+known, so a bar can fall between two kicks.

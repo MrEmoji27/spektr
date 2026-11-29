@@ -825,8 +825,10 @@ air; beat reacts only to the big ones, as before 0.7.0. If the picture looks bus
 on a song, try beat; if a dense song looks dead, check it is on hits. Gonio Beat shows the
 kicks it hears: each one punches the trace and leaves an echo of its shape.
 
-Said yes to the maker's setup before 2026-11-29? It set motion glide and react beat, which catch
-fewer beats, later. Change **motion** to snappy and **react to** to hits.
+Said yes to the maker's setup before 2026-11-29? It set motion glide and react beat. Beat catches
+fewer beats, later: change **react to** to hits, and **motion** to snappy if you want the sharpest
+picture. Glide was remade the same day: a big hit pops at once, small ones swell, bars float down.
+Glide still catching less than snappy is expected: it holds a body between beats.
 
 **Kicks and drops (2026-11-25).** With hits, three things in the engine, for every mode:
 
@@ -834,8 +836,8 @@ fewer beats, later. Change **motion** to snappy and **react to** to hits.
   156 BPM EDM track the bass bars moved 0.1 dB from before a beat to after it. Each bar now
   carries how far the last 21 ms stand over its own window, so a kick pops and the bars fall
   between kicks.
-- With a tempo the bars fall in at most half a beat, whatever the motion setting. Glide's
-  0.75 s fall held them up through a 385 ms beat.
+- With a tempo the bars fall fast enough to show the next kick: snappy in at most half a beat,
+  glide inside 0.9 of one. The old glide's 0.75 s fall held them up through a 385 ms beat.
 - A drop is the bass back at full after seconds away. Every mode gets it as a full-strength
   beat with a flash. It finds the drops in the test EDM track 70 to 150 ms late, and fires
   about once in two minutes on pop (a chorus coming in on the bass). A drop that fades in

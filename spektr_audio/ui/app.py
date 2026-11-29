@@ -1604,8 +1604,8 @@ class Spektr(App):
                 ("", "or when the song changes."),
                 ("", "s starts it; c chooses what and when."),
                 ("motion", "snappy bars jump to the music; glide ones"),
-                ("", "swell and settle, like cava. the main hits"),
-                ("", "punch through glide either way."),
+                ("", "pop on a big hit, swell on a small one"),
+                ("", "and float down."),
                 ("morph", "how one mode becomes the next. clean"),
                 ("", "sweeps the new one in its own way;"),
                 ("", "classic bends the two into each other."),
@@ -1899,8 +1899,8 @@ class Spektr(App):
                 config.MOTION_CHOICES,
                 lambda v: v,
                 viz.set_motion,
-                "How the picture moves. Snappy jumps to every hit; glide eases "
-                "between them, and still snaps to the main hits.",
+                "How the picture moves. Snappy jumps to every hit; glide pops on "
+                "big ones, swells on small ones and floats down.",
             ),
             Setting(
                 "react",
