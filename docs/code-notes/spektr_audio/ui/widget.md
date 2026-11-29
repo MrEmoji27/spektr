@@ -941,7 +941,8 @@ direct (double-detail) one on every switch.
 What the modes' hit effects fire on, and the hits into the bars: react.py.
 
 Pixels (render/sixel.py): the modes seen drawing more than dots, which stay at one
-braille cell per cell; the ones too slow at double detail, which get pixels at single.
+braille cell per cell; the ones too slow at fine or double detail, which get pixels a detail
+down for that visit; and the lyric mode, song and state last drawn (`_lyric_seen`).
 
 ### AudioVisualizer.on_mount
 
@@ -962,13 +963,19 @@ the timer needs a running app; on the way out it is gone
 
 ### AudioVisualizer._render_mode
 
-More than dots at double detail: this mode stays text (until pixels change).
+More than dots at double detail, or lines handed over as text (`Ctx.overlay`): this mode is
+text, until pixels change; a lyric mode until its next song or state (`_lyrics_view`).
 
 ### AudioVisualizer._judge_double
 
-A double-detail paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode
+A fine or double paint took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode
 gets pixels a detail down instead (until the next visit, `_retry_detail`). Not judged mid-morph: two
 modes are drawing then.
+
+### AudioVisualizer._retry_detail
+
+A step down lasts one visit. Forgets the stepped-down mark, the stale finer copy of the mode's
+memory and its warm sizes. Called for the mode being switched to and the one being warmed.
 
 ### AudioVisualizer._picture
 

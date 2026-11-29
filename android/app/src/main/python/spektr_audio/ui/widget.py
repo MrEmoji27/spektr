@@ -1175,7 +1175,7 @@ class AudioVisualizer(Widget):
         return out
 
     def _judge_double(self, ms: float, scale: int = 2) -> None:
-        """A pixels paint at ``scale`` took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode steps down, fine to double, double to single (until pixels change)."""
+        """A pixels paint at ``scale`` took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode steps down, fine to double, double to single (until the mode's next visit)."""
         if self._dissolve_from is not None:
             return
         name = self.mode_name

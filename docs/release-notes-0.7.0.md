@@ -390,7 +390,8 @@ draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm, Kons
 modes stop being braille and become real pixels, on a grid twice as wide and twice as tall: four
 times the dots. A moon is a disc, a hill is a line. Through a mode switch pictures go at 30 a
 second so the morph has room; once a mode has held for a second and a half they climb to 60 while
-a picture still fits. Modes made of text or blocks stay text. Off by default. Inside screen
+a picture still fits. A mode your machine cannot hold at 30 steps down a detail until you leave
+it. Modes made of text or blocks stay text. Off by default. Inside screen
 and zellij pixels stay off, since sixel does not get through them; inside tmux they are on only
 when tmux itself says it draws sixel (3.4 and later). `spektr --doctor` names the multiplexer.
 

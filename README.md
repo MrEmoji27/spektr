@@ -744,7 +744,7 @@ Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, 
 Konsole), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
 at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
-and it can draw that fast. Eight scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
+and it can draw that fast. Nine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
 Accelerando, Night Train, Spider Lily, Higanbana) go to
 fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, where a cell is
 8 x 16 pixels or more. spektr asks the terminal for
