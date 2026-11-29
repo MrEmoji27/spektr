@@ -570,7 +570,7 @@ spektr --fps 30         cap the frame rate (15-240)
 spektr --fps unlimited  run at the detected display rate (experimental)
 spektr --motion glide   snappy or glide: reactive or smooth bars
 spektr --morph swarm    clean, classic or swarm: how one mode changes into the next
-spektr --react beat     hits or beat: react to every hit in the sound, or only the big ones
+spektr --react beat     hits or beat: react to every hit in the sound, or once a beat
 spektr --pixels sixel   text or sixel: dot modes as characters, or as real pixels
 spektr --bands 24       how many bars, 8 to 64, or 0 to fit the terminal
 spektr --eco auto       (the default) watches battery and load, eases the frame rate by itself
@@ -759,7 +759,7 @@ On dense, fast music, acid above all, the beat is a fraction of what is going on
 listens for every hit in five bands, low to air (the kick, each note of a bassline, every hat),
 on a 21 ms window, each band against its own recent past. Each hit lifts the bars in its band
 and fires the modes' effects if it is a big one. Settings (c), **react to**: hits (the default)
-or beat, the old way, only the big ones. `spektr --react beat`. When it knows the tempo, the beat
+or beat, one pop a beat on the hit that lands with it, calm in between. `spektr --react beat`. When it knows the tempo, the beat
 comes first: the hits between the beats show at a third of their strength. So the tempo has to be
 the one you tap: a slow song with hats on the eighths is not read at double speed (the beat is the
 pulse with nothing under it and every other pulse taller). On 100 tapped pop songs it gets the

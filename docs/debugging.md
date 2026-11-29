@@ -821,14 +821,17 @@ worked, because it was pasted, not run from a file.
 ## Hits
 
 Settings (`c`), **react to**: hits (the default) reacts to every hit in five bands, low to
-air; beat reacts only to the big ones, as before 0.7.0. If the picture looks busier than you like
+air; beat pops once a beat, on the hit that lands with the beat clock. If the picture looks busier than you like
 on a song, try beat; if a dense song looks dead, check it is on hits. Gonio Beat shows the
 kicks it hears: each one punches the trace and leaves an echo of its shape.
 
-Said yes to the maker's setup before 2026-11-29? It set motion glide and react beat. Beat catches
-fewer beats, later: change **react to** to hits, and **motion** to snappy if you want the sharpest
-picture. Glide was remade the same day: a big hit pops at once, small ones swell, bars float down.
-Glide still catching less than snappy is expected: it holds a body between beats.
+**Beat pops in the wrong place, or hardly at all?** With react beat the picture trusts the beat
+clock: a pop needs a hit within 0.12 of a beat of it. A song where the clock sits half a beat out
+(rolling-bass EDM is the known case) pops rarely or off the beat. Use hits for that song.
+
+Said yes to the maker's setup before 2026-11-29? It set motion glide and react beat. Both were
+remade that day. Glide catching a little less than snappy is expected: it holds a body between
+beats.
 
 **Kicks and drops (2026-11-25).** With hits, three things in the engine, for every mode:
 
@@ -844,7 +847,8 @@ Glide still catching less than snappy is expected: it holds a body between beats
   over seconds is not one it hears.
 
 The auto-gain also climbs slower (about 2.5x), so a quiet build does not fill the bars before
-the drop lands. With beat, none of this happens: the picture is the old one.
+the drop lands. With beat the bars are sharpened and lifted on the beat only; the fall cap and the drop
+work as with hits.
 
 **Beat first (2026-11-26).** With a tempo, the hits between the beats (hats, bass notes) light the
 modes at a third of their strength, and only a big hit near a beat fires a mode's effects. A
@@ -856,9 +860,8 @@ beat and rest between, by design; with no tempo they slide.
 
 **Fires on the way up (2026-11-27).** A hit fires when its rise clears the threshold, about 6 ms
 into a kick, and its light grows to the peak's over the next hop or two. Before, it waited for the
-peak and a hop more: 18 ms, a 60 fps frame late. If a kick looks a frame late on a song, check
-react is on hits; with beat the old onset detector runs (about 27 ms). A song whose tempo spektr
-reads at half (a 227 BPM song read as 114) catches fewer beats: the bars fall in half a beat of the
+peak and a hop more: 18 ms, a 60 fps frame late. Both react settings use these hits. A song whose
+tempo spektr reads at half (a 227 BPM song read as 114) catches fewer beats: the bars fall in half a beat of the
 tempo it believes, which is a whole real beat. Known, left alone: the fixes cost more than they
 gave (`docs/code-notes/spektr_audio/react.md`).
 

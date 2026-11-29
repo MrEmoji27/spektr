@@ -79,7 +79,59 @@ def test_the_transient_reaches_the_bars_with_hits_and_not_with_beat():
     hits, *_ = Reaction().step(_frame(1, transient=tr), 0.0, b, b, b, {}, True)
     beat, *_ = Reaction().step(_frame(1, transient=tr), 0.0, b, b, b, {}, False)
     assert hits[0] > 0.75 and hits[1] < 0.25
-    assert np.array_equal(beat, b)
+    assert np.array_equal(beat, b)                     # no hit yet, so no beat: as they came
+
+
+def _hit(seq, strength, phase=0.0, bpm=120.0, **kw):
+    f = _frame(seq, **kw)
+    f.hits = HitReading(seq=seq, strength=strength)
+    f.tempo_bpm, f.beat_phase = bpm, phase
+    return f
+
+
+def _beats(frames_at):
+    r, b = Reaction(), np.full(8, 0.4)
+    for t, f in frames_at:
+        r.step(f, t, f.bands, b, b, {}, False)
+    return r
+
+
+def test_beat_takes_the_hit_by_the_clock_and_no_other():
+    on = _beats([(0.0, _hit(0, 0.0)), (0.1, _hit(1, 0.9, phase=0.97))])
+    off = _beats([(0.0, _hit(0, 0.0)), (0.1, _hit(1, 0.9, phase=0.5))])
+    weak = _beats([(0.0, _hit(0, 0.0)), (0.1, _hit(1, 0.2, phase=0.0))])
+    assert (on.beats, off.beats, weak.beats) == (1, 0, 0)
+    assert on.onset_seq(_hit(1, 0.9)) == 1 and on.onset_strength(_hit(1, 0.9)) == 0.9
+
+
+def test_beat_fires_once_a_beat():
+    r = _beats([(0.0, _hit(0, 0.0)), (0.5, _hit(1, 0.8)), (0.55, _hit(2, 0.9, phase=0.1)),
+                (1.0, _hit(3, 0.8))])
+    assert r.beats == 2
+
+
+def test_beat_pops_the_bars_on_the_beat_and_lets_them_be_after():
+    tr = np.array([2.0, 0.5, 1, 1, 1, 1, 1, 1.0])
+    r, b = Reaction(), np.full(8, 0.4)
+    r.step(_hit(0, 0.0, transient=tr), 0.0, b, b, b, {}, False)
+    on, *_, punch = r.step(_hit(1, 0.9, transient=tr), 1.0, b, b, b, {}, False)
+    after, *_ = r.step(_hit(1, 0.9, phase=0.5, transient=tr), 2.0, b, b, b, {}, False)
+    assert on[0] > 0.75 and on[1] < 0.25
+    assert punch["attack"] < 0.09 and abs(punch["release"] - 0.25) < 1e-9
+    assert np.array_equal(after, b)
+
+
+def test_beat_without_a_tempo_takes_the_big_hits():
+    r = _beats([(0.0, _hit(0, 0.0, bpm=0.0)), (0.3, _hit(1, 0.5, bpm=0.0)), (0.6, _hit(2, 0.9, bpm=0.0))])
+    assert r.beats == 1
+
+
+def test_beat_without_a_hit_reading_keeps_the_accents():
+    f = Frame(seq=1, silent=False, bands=np.full(8, 0.4), accent_seq=3)
+    f.hits = None
+    r = Reaction()
+    r.step(f, 0.0, f.bands, f.bands, f.bands, {}, False)
+    assert r.onset_seq(f) == 3
 
 
 def test_with_a_tempo_the_bars_fall_within_half_a_beat():

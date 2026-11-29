@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**React to beat remade: once a beat, on time (2026-11-29).** The old one fired the modes on loud
+accents, which landed near about one beat in four, late, and left the bars as they came. Now the
+hit that lands with the beat clock pops the bars and fires the effects, once, and the picture is
+calm in between. Bars on 32 songs: jumps on .92 of hand-tapped beats against .89, 5 ms after
+against 36, and the beat stands out about three times as sharply. Effects fire on most beats now,
+several times as often as before. It trusts the beat clock, so a song the clock reads half a beat
+out pops rarely.
+
 **Glide remade: pop, swell, float (2026-11-29).** The old glide smoothed the rise twice and fell
 for most of a second: a kick showed half its height, late, and was still up when the next one
 came. Now a big hit is up on the first frames at full height, a small one swells softly, and a

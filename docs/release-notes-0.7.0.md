@@ -86,7 +86,7 @@ second. Now it listens for every hit in five bands, low to air, on a 21 ms windo
 against its own recent past: the kick, each note of a bassline, a 303's slides, every hat. On
 synthetic acid with every hit known it hears 90 to 99% of them, where it heard 12 to 36%. Each
 hit lifts the bars in its own band and the big ones fire the modes' effects, four to six times a
-second on that track. Settings, **react to**: hits, or beat for the old way. **Gonio Beat**
+second on that track. Settings, **react to**: hits, or beat for one pop a beat. **Gonio Beat**
 (desktop) draws it band by band: a kick's shockwave, a bass note's ring, a mid's arc, a hat's
 spark.
 
@@ -435,6 +435,10 @@ does, `s` turns shuffle on instead.
 
 A new shuffle timing called **on the bar**: a switch waits for the next bar to start.
 Shuffle also no longer overwrites the mode and theme you saved.
+
+**React to beat, remade.** It used to wait for loud accents, which came on about one beat in
+four and late. Now it takes the hit that lands with the beat: the bars pop once a beat, on time,
+and stay calm in between. Mode effects fire on most beats, several times as often as before.
 
 **Glide, remade.** The smooth motion setting was slow: a kick showed half its height, late. Now
 a big hit pops at once, small ones swell, and the bars float down in about half a second, sooner

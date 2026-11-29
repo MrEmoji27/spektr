@@ -384,7 +384,8 @@ install (no file, or an empty one) still gets a whole file.
 
 ## `react` (2026-11-07)
 
-`REACT_CHOICES` ("hits", "beat"), default "hits": what the picture reacts to (react.py). Junk
+`REACT_CHOICES` ("hits", "beat"), default "hits": what the picture reacts to (react.py; "beat"
+remade 2026-11-29, once a beat). Junk
 falls back to the default. `--react` sets it; settings, "react to".
 
 ## First start (2026-11-07)

@@ -14,8 +14,8 @@ MOTION_CHOICES = ("snappy", "glide")
 MOTION_DEFAULT = "snappy"
 
 #: What the picture reacts to. "hits" (since 2026-11-07): every attack the hit detector hears, in
-#: five bands, straight into the bars and the modes' hit effects (audio/hits.py). "beat": only the
-#: big accents, as through 0.7.0.
+#: five bands, straight into the bars and the modes' hit effects (audio/hits.py). "beat": one
+#: reaction a beat, from the hit that lands by the beat clock (react.py).
 REACT_CHOICES = ("hits", "beat")
 REACT_DEFAULT = "hits"
 

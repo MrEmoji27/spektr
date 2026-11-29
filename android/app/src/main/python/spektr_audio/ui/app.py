@@ -1610,7 +1610,7 @@ class Spektr(App):
                 ("", "sweeps the new one in its own way;"),
                 ("", "classic bends the two into each other."),
                 ("react to", "hits: every hit, low to high, as it"),
-                ("", "lands. beat: only the big ones, as before."),
+                ("", "lands. beat: once a beat, calm between."),
                 ("eco", "auto watches battery, load and cores and"),
                 ("", "eases the frame rate by itself. on always"),
                 ("", "runs light: 30 fps, fewer bars. off never."),
@@ -1910,7 +1910,7 @@ class Spektr(App):
                 viz.set_react,
                 "What the picture reacts to. Hits: every attack in the sound, low to high, as it "
                 "lands: the kick, each note of a bassline, every hat. Made for dense, fast music "
-                "such as acid. Beat: only the big hits, as before.",
+                "such as acid. Beat: one pop a beat, calm in between.",
             ),
             Setting(
                 "pixels",

@@ -7,7 +7,7 @@ start up
   --mode <name>        start in a given mode (see --list-modes)
   --theme <name>       start with a given theme (see --list-themes)
   --motion <m>         snappy or glide: reactive or smooth bars
-  --react <r>          hits or beat: react to every hit in the sound, or only the big ones
+  --react <r>          hits or beat: react to every hit in the sound, or once a beat
   --pixels <p>         text or sixel: dot modes as characters, or as real pixels
   --morph <m>          clean, classic or swarm: how one mode changes into the next
   --bands <n>          how many bars: 8 to 64, or 0 to fit the terminal

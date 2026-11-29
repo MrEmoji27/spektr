@@ -134,7 +134,7 @@ class Frame:
     hits: HitReading = field(default_factory=HitReading)
     #: Per bar, how far the last 21 ms stand over the bar's own long window (magnitude ratio,
     #: about 0.35-3): the kick the 85-170 ms windows smear flat. None until the history fills.
-    #: React "hits" multiplies the bars by it (react.py); "beat" leaves the bars as they were.
+    #: React "hits" multiplies the bars by it (react.py); "beat" only on the beat.
     transient: np.ndarray | None = None
     #: Drops heard (audio/sections.py BassReturn): the bass back at full after seconds away.
     drop_seq: int = 0

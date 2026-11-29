@@ -19,8 +19,7 @@ With the `react` setting on "hits" (the default):
   2026-11-26). A hit without the low band needs `BIG_HIT_WIDE` bands.
 - `ctx.flux`: the louder of the old flux and 0.8 of the loudest band light.
 
-With "beat" the targets pass as they came and `seq` moves with the accents alone: the picture is
-0.7.0's.
+With "beat" see "React beat, once a beat" below.
 
 Tuned on the user's acid track, Bars, 4 s at 62 s and at 150 s, through the real widget
 (`tests/reactivity.py`'s driver): frame-to-frame motion 0.026 to 0.056, effects 7 to 15-24 in
@@ -49,7 +48,7 @@ the fast attack reaching true peaks), with frame-to-frame motion 0.056 to 0.059.
   and the Android bridge take `ctx.energy` from it, so energy stays loudness, not loudness plus
   lift. `bands_for` hands the `POST_GROUPS` families (fields) these plain bands too: their own code
   reads the bands as loudness, and they react through `hit_post` instead. With "beat" both come
-  from the main spring as before.
+  from the main spring: one lift a beat is mild.
 - Measuring trap: a script that builds two widgets one after another must reset its patched
   clock first. The second widget's `_t0` was the first run's end, its `ctx.t` went negative, and
   every mode animated on `ctx.t` (Plasma) looked different for no reason but run order.
@@ -78,7 +77,8 @@ picture barely moved on the beat. The loss was here and in the analyser, not in 
   adds `drops` before the beat-only cut), `onset_strength` 1.0 until the next accent or big hit,
   the fast attack for `DROP_PUNCH_S`, and every bar lifted `DROP_LIFT` dying over `DROP_FLASH_S`.
 - The first frame a Reaction sees sets `_seen_drop` without firing: a mode switch mid-song does
-  not replay an old drop. With react "beat" or a silent frame none of this runs.
+  not replay an old drop. A silent frame runs none of this. With react "beat" the transient
+  applies on the beat only (below); the release cap and the drop work as here.
 
 Offline, the Void stretch, glide, bass quarter of the bars: swing 0.276 -> 0.484 of the mean;
 mean 3 s after the drop over 3 s before 1.54x -> 1.69x. The whole-bar mean hides it on that track:
@@ -92,3 +92,27 @@ as big (`_big_seq`), so the punch lands a hop after the hit at most and never tw
 Tried and dropped the same day: a 0.18 s cap on the release (p050 at 227 BPM, tempo read at 114,
 hit .77 -> .80, contrast median 6.4 -> 5.0) and doubling a tempo under 125 for react (p050 .86,
 contrast 3.2: slow songs punched on the off-beat). The octave is the tempo tracker's to settle.
+
+## React beat, once a beat (2026-11-29)
+
+Until now "beat" passed the bands as they came and fired the modes on the accents. An accent
+landed within -50..150 ms of 28% of beats on 20 tapped songs and 19% of 12 playlist songs, 28-39
+ms late, so the picture waited for something that mostly did not come. A hit lands by nearly every
+beat, a little early.
+
+`_beat_step`: a hit of `BEAT_STRENGTH` (0.4) or more with the clock's phase within `BEAT_WINDOW`
+(0.12) of a beat, `BEAT_GAP` (0.6 beat) after the last, is the beat. It counts in `beats` (the
+modes' onset), pops the bars (`frame.transient` and the hit lift, both weighted by
+`exp(-since / BEAT_FADE_S)`), and takes the fast attack for `HIT_PUNCH_S`. Between beats the bars
+pass as they came. With a tempo the release cap is on. No tempo: hits of `BIG_HIT` or more. A hit
+still climbing is looked at again until it is taken. `ctx.hits` stays None, as before.
+
+`_gated` says which count `onset_seq` reads. A frame with no hit reading (tests, previews) and the
+`BEAT_ONLY` families keep the accents.
+
+Bars, snappy, old beat to new (hit share, delay, beat contrast): tapped .89 36 ms 2.9 to .92 5 ms
+7.9; playlist .85 45 ms 2.9 to .94 13 ms 9.8. Beats given an effect 28/20% to 84/87%, effects on a
+beat 63/67% to 87/93%. Window tried at .12, .18, .25 (tighter won every measure), strength at .25,
+.4, .55, lift doubled (little change). Chosen on those same 32 songs, so a bit flattering; judged
+by eye against the old one in two windows. It trusts the beat clock: half a beat out, it is quiet
+or wrong.

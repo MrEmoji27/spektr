@@ -18,7 +18,11 @@ With react "hits" (the default since 2026-11-07):
 - A drop (``frame.drop_seq``, audio/sections.py BassReturn) is an onset at full strength for every
   mode, JP too, with the fast attack and a flash that lifts every bar for ``DROP_FLASH_S``.
 
-With "beat" everything passes as it came and the onsets are the accents alone, as through 0.7.0.
+With "beat" (remade 2026-11-29) the picture reacts once a beat. The first hit of ``BEAT_STRENGTH``
+or more landing within ``BEAT_WINDOW`` of the beat clock's beat pops the bars (transient and lift,
+dying over ``BEAT_FADE_S``) and is the onset the modes hear; between beats the bars pass as they
+came. Without a tempo, the big hits are the onsets. Drops and the release cap as above. The
+``BEAT_ONLY`` families, and a frame with no hit reading, keep the accents.
 """
 from __future__ import annotations
 
@@ -39,6 +43,13 @@ DROP_FLASH_S = 0.22     # ...dying with this time constant
 DROP_PUNCH_S = 0.2      # and the springs keep the fast attack this long
 RELEASE_BEATS = 0.5     # with a tempo, the springs fall in at most this much of a beat
 
+# react "beat": one reaction a beat, taken from the hit that lands by the beat clock.
+BEAT_WINDOW = 0.12      # a hit this close to the clock's beat (share of a beat) can be it...
+BEAT_STRENGTH = 0.4     # ...when at least this strong
+BEAT_GAP = 0.6          # and this many beats after the last one
+BEAT_FADE_S = 0.12      # its pop dies with this time constant
+BEAT_LIFT = 1.0         # times HIT_GAIN
+
 
 #: Families whose effects fire on the accents only, with react "hits" too: the JP modes are built to
 #: play the beat (a pad show on every beat), and big hits between the beats blurred it (their
@@ -54,9 +65,9 @@ class Reaction:
     """One per picture. ``step`` once a tick, before the springs; the Ctx reads ``onset_seq``,
     ``onset_strength`` and ``flux`` of the frame it draws.
 
-    Those three start from the frame (its accents and flux) and add only what the hits brought, so
-    a frame drawn without a tick in between still reads true, and with react "beat" they are the
-    frame's own numbers, bit for bit.
+    With react "hits" those three start from the frame (its accents and flux) and add only what
+    the hits brought, so a frame drawn without a tick in between still reads true. With "beat" the
+    onsets are the beats this took (and the drops).
     """
 
     def __init__(self) -> None:
@@ -78,8 +89,13 @@ class Reaction:
         self._seen_drop: int | None = None
         self._drop_t = -1e9
         self._drop_newer = False
+        self.beats = 0           # beats taken with react "beat", counted as onsets
+        self._beat_t = -1e9
+        self._gated = False      # onsets come from ``beats``, not from the accents
 
     def onset_seq(self, frame, m=None) -> int:
+        if self._gated and not beat_only(m):
+            return self.beats + self.drops
         base = frame.accent_seq + self.drops
         return base if beat_only(m) else base + self.extra
 
@@ -88,6 +104,8 @@ class Reaction:
             return 1.0
         if beat_only(m):
             return frame.accent_strength
+        if self._gated:
+            return self._hit_strength
         return self._hit_strength if self._hit_newer else frame.accent_strength
 
     def flux(self, frame) -> float:
@@ -105,16 +123,19 @@ class Reaction:
             self._seen_accent = accent
         self._hit_flux = 0.0
         hits = getattr(frame, "hits", None)
+        self._gated = not hits_on and hits is not None
         if hits is None:
             return bands, left, right, punch
         drop = getattr(frame, "drop_seq", 0)
         if self._seen_drop is None:
             self._seen_drop = drop
-        if not hits_on or frame.silent:
+        if frame.silent:
             self._seen_hit = hits.seq
             self._seen_strength = hits.strength
             self._seen_drop = drop
             return bands, left, right, punch
+        if not hits_on:
+            return self._beat_step(frame, hits, drop, now, bands, left, right, punch, band_hz)
         if drop != self._seen_drop:
             if drop > self._seen_drop:
                 self.drops += 1
@@ -180,6 +201,61 @@ class Reaction:
             punch = dict(punch, release=RELEASE_BEATS * 60.0 / bpm)
         return bands, left, right, punch
 
+    def _beat_step(self, frame, hits, drop, now, bands, left, right, punch, band_hz):
+        """React "beat": as it came between beats, popped on the hit that is the beat."""
+        if drop != self._seen_drop:
+            if drop > self._seen_drop:
+                self.drops += 1
+                self._drop_t = self._beat_t = now
+                self._drop_newer = True
+            self._seen_drop = drop
+        bpm = float(getattr(frame, "tempo_bpm", 0.0) or 0.0)
+        period = 60.0 / bpm if bpm > 40.0 else 0.0
+        if hits.seq != self._big_seq and (hits.seq != self._seen_hit
+                                          or hits.strength > self._seen_strength):
+            self._seen_hit = hits.seq
+            self._seen_strength = hits.strength
+            if period:
+                ph = float(getattr(frame, "beat_phase", 0.0) or 0.0) % 1.0
+                take = (min(ph, 1.0 - ph) <= BEAT_WINDOW and hits.strength >= BEAT_STRENGTH
+                        and now - self._beat_t >= BEAT_GAP * period)
+            else:       # no tempo yet: the big hits
+                take = hits.strength >= BIG_HIT and now - self._beat_t >= BIG_HIT_GAP_S
+            if take:
+                self.beats += 1
+                self._beat_t = now
+                self._big_seq = hits.seq
+                self._hit_strength = max(hits.strength, 0.6)
+                self._drop_newer = False
+        env = np.asarray(hits.env, dtype=np.float64)
+        dt = 0.0 if self._t_last is None else min(0.25, max(0.0, now - self._t_last))
+        self._t_last = now
+        self._env_avg += (env - self._env_avg) * (1.0 - np.exp(-dt / LIFT_AVG_S))
+        since = now - self._beat_t
+        w = float(np.exp(-since / BEAT_FADE_S)) if 0.0 <= since < 5.0 * BEAT_FADE_S else 0.0
+        self._hit_flux = 0.8 * float(env.max()) * w
+        which, gain = self._band_map(len(bands), band_hz)
+        lift = BEAT_LIFT * w * gain * np.clip(env - LIFT_KEEP * self._env_avg, 0.0, 1.0)[which]
+        tr = getattr(frame, "transient", None)
+        if w > 0.0 and tr is not None and len(tr) == len(bands):
+            sharp = 1.0 + w * (tr - 1.0)
+            bands = np.minimum(bands * sharp, 1.0)
+            if len(tr) == len(left):
+                left = np.minimum(left * sharp, 1.0)
+                right = np.minimum(right * sharp, 1.0)
+        dropped = now - self._drop_t
+        if 0.0 <= dropped < 5.0 * DROP_FLASH_S:
+            lift = np.maximum(lift, DROP_LIFT * float(np.exp(-dropped / DROP_FLASH_S)))
+        if float(lift.max()) > 1e-3:
+            bands = bands + lift * (1.0 - np.clip(bands, 0.0, 1.0))
+            left = left + lift * (1.0 - np.clip(left, 0.0, 1.0))
+            right = right + lift * (1.0 - np.clip(right, 0.0, 1.0))
+        if 0.0 <= since < HIT_PUNCH_S:
+            punch = dict(punch, attack=HIT_ATTACK_S, attack_zeta=0.85)
+        if period:
+            punch = dict(punch, release=RELEASE_BEATS * period)
+        return bands, left, right, punch
+
     def _band_map(self, n: int, band_hz):
         """Which hit band each display band is in, and how far a hit there lifts it."""
         hz = band_hz if band_hz is not None and len(band_hz) == n else np.geomspace(40.0, 14000.0, n)
@@ -196,8 +272,8 @@ class Plain:
 
     The hits lift the bands toward the top, and modes tuned on ``ctx.energy`` (Plasma's
     brightness, a launch rate) read that lift as extra loudness: on a dense acid track Plasma lost
-    its theme to orange. With react "hits" the energy comes from this spring instead; with "beat"
-    the caller keeps using its own, so "beat" is the old picture exactly."""
+    its theme to orange. With react "hits" the energy comes from this spring instead; with "beat",
+    one lift a beat, the caller keeps using its own."""
 
     def __init__(self) -> None:
         self.spring = None
