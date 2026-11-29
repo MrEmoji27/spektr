@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The beat clock holds its place through loud off-beats (2026-11-29).** The clock re-read where
+the beat sits four times a second and followed most of whatever it read, so a few bars of loud
+off-beats could throw it half a beat out. A jump bigger than 0.4 of a beat must now be asked for
+16 times running, four seconds, before the clock moves. On 171 songs beats lit went from .818 to
+.830: 18 songs better, 4 worse. Where the clock really is half a beat out, putting it right can
+take those four seconds longer.
+
 **Maelstrom on the tablet's GPU (2026-11-29).** The tablet now keeps the fluid itself: every step
 of the sim is a shader pass over float pictures, on the same 96 x 54 grid in the same order, and
 Python sends only the music, a hundred-odd numbers a frame. Its share of a frame went from about

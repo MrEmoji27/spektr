@@ -440,6 +440,9 @@ Shuffle also no longer overwrites the mode and theme you saved.
 four and late. Now it takes the hit that lands with the beat: the bars pop once a beat, on time,
 and stay calm in between. Mode effects fire on most beats, several times as often as before.
 
+**Fewer off-beat slips.** The beat clock no longer jumps half a beat for a few bars of loud
+off-beats.
+
 **Maelstrom on the tablet.** The whole fluid runs on the GPU: smoother, finer, 120 a second.
 
 **Rainbow on the tablet.** Animated themes are drawn by the GPU now, as sharp and fast as the rest.

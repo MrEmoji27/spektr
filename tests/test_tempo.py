@@ -128,3 +128,42 @@ def test_a_slow_song_with_eighth_hats_is_not_doubled(bpm):
     eighth taller."""
     got = reported_tempo(*eighths_song(bpm))
     assert got == pytest.approx(bpm, rel=0.06), f"{bpm} BPM came back as {got:.1f}"
+
+def _locked(bpm: float = 120.0, seconds: float = 15.0):
+    """A tracker held on a plain pulse train, its onset strength fed straight in."""
+    from spektr_audio.audio.tempo import BeatTracker
+
+    rate = 187.5
+    tr = BeatTracker(rate, TEMPO_MIN_S, TEMPO_MAX_S)
+    every = rate * 60.0 / bpm
+    for k in range(int(seconds * rate)):
+        tr.feed(1.0 if k % every < 2.0 else 0.05, k / rate)
+    assert tr.tempo_bpm == pytest.approx(bpm, rel=0.03)
+    return tr
+
+
+def _moved(tr, off: float) -> float:
+    """One clock update asked for a beat ``off`` of a beat from where it is: how far it went."""
+    tr._measure = lambda env, lag: (tr.phase + off) % 1.0
+    before = tr.phase
+    tr._update()
+    return (tr.phase - before + 0.5) % 1.0 - 0.5
+
+
+def test_a_half_beat_jump_must_be_asked_for_four_seconds():
+    from spektr_audio.audio.tempo import PHASE_GAIN, PHASE_HOLD
+
+    tr = _locked()
+    held = [_moved(tr, 0.48) for _ in range(PHASE_HOLD - 1)]
+    assert held == pytest.approx([0.0] * (PHASE_HOLD - 1), abs=1e-9)
+    assert _moved(tr, 0.48) == pytest.approx(PHASE_GAIN * 0.48, abs=1e-6)
+
+
+def test_a_small_correction_is_followed_at_once_and_starts_the_count_again():
+    from spektr_audio.audio.tempo import PHASE_GAIN, PHASE_HOLD
+
+    tr = _locked()
+    for _ in range(PHASE_HOLD - 1):
+        _moved(tr, 0.48)
+    assert _moved(tr, 0.2) == pytest.approx(PHASE_GAIN * 0.2, abs=1e-6)
+    assert _moved(tr, 0.48) == pytest.approx(0.0, abs=1e-9)

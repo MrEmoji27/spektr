@@ -903,6 +903,10 @@ tempo (it does on 2 of 115 tapped songs), and the slam follows the clock. No sla
 tempo yet (the first seconds of a song, or music with no steady beat); then it goes by the
 onsets. The slam is motion and a few colour steps, never a whole-screen flash.
 
+The beat takes some seconds to come right after a break? The clock waits 4 s before it will jump
+half a beat (since 2026-11-29), so that a few bars of loud off-beats cannot move it. A clock that
+really was half a beat out is put right that much later.
+
 Slams land between the beats for a stretch of a song? The beat clock has locked the off-beat:
 right tempo, half a beat out. It happens on rolling basslines (a bass note on every off-beat
 eighth). The slam only follows the clock; the fix is in the tracker (audio/tempo.py).

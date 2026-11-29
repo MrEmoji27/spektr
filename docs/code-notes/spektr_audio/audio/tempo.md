@@ -213,3 +213,25 @@ What stays wrong, and why it is left:
 `LEAD_S` became each tracker's `lead_s` (still 20 ms by default): the learned beat detector's
 activation lags a beat less than the hand-made flux, so the analyser gives its tracker
 `LEARNED_LEAD_S` when weights are loaded. `set_rate` keeps it when it rebuilds the tracker.
+
+## `PHASE_JUMP`, `PHASE_HOLD` (2026-11-29)
+
+A correction of near half a beat is usually a few bars of loud off-beats (a build, a hat pattern),
+not a clock that was wrong. With a held tempo (period within 5% of the last), a phase error past
+``PHASE_JUMP`` (0.4 of a beat) is ignored until ``PHASE_HOLD`` (16) updates running ask for it,
+4 s at ``UPDATE_S``. Anything smaller, a new tempo, an octave flip or a lost lock starts the count
+again, and a new tempo takes its phase as it comes.
+
+Chosen on 75 hand-tapped songs from 74 single changes, the only one that held everywhere; 40
+holdout songs and 56 playlist songs after:
+
+| set | beats lit | F | songs better / worse |
+|---|---|---|---|
+| tune 75 | .859 to .872 | .800 to .816 | 6 / 0 |
+| holdout 40 | .820 to .838 | .751 to .771 | 5 / 1 |
+| playlist 56 | .760 to .768 (noise) | .696 to .710 | 7 / 3 |
+| all 171 | .818 to .830 | .754 to .771 | 18 / 4 |
+
+(better or worse: a song moving more than .05.) Every cell of the grid hold 6..48, jump 0.2..0.45
+was positive on the tune songs. 16 / 0.4 was preferred among five after seeing holdout and
+playlist; the five differ little. Hold 20, jump 0.3 peaks higher on tune and hurts more songs.

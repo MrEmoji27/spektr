@@ -14,6 +14,11 @@ SWITCH_RATIO = 1.15
 # Phase: a long comb (8 s, slow decay) measures it steadily, so the clock can follow it closely.
 # Swept on 117 hand-tapped songs, 2026-11-26 (was 0.3 / 4.0 / 0.8): beats lit 0.77 -> 0.81.
 PHASE_GAIN = 0.7
+# A correction of near half a beat is usually a few bars of loud off-beats, not a clock that was
+# wrong: past PHASE_JUMP of a beat the comb must ask PHASE_HOLD updates in a row (4 s) first.
+# Swept on 75 hand-tapped songs, 2026-11-29, checked on 40 more and 56 playlist songs.
+PHASE_JUMP = 0.4
+PHASE_HOLD = 16
 COMB_S = 8.0
 COMB_DECAY = 0.9
 LOCK_MIN = 0.11
@@ -69,6 +74,7 @@ class BeatTracker:
         self._sub = 1.0
         self._alt = 1.0
         self._slow = False
+        self._asked = 0         # updates in a row that wanted a jump past PHASE_JUMP
 
     @property
     def tempo_bpm(self) -> float:
@@ -160,13 +166,16 @@ class BeatTracker:
             self.period = new
             self.phase = self._measure(self._phase_env(), lag)
             self.epoch += 1
+            self._asked = 0
             return
+        before = self.period
         cur = self.period * self.hop_rate
         if abs(new - self.period) <= 0.05 * self.period:
             self.period = 0.7 * self.period + 0.3 * new
         elif flipped:
             self.period = new
             self.phase = self._measure(self._phase_env(), lag)
+            self._asked = 0
             return
         else:
             i = int(round(cur)) - lo
@@ -175,6 +184,12 @@ class BeatTracker:
                 self.period = new
         measured = self._measure(self._phase_env(), self.period * self.hop_rate)
         err = (measured - self.phase + 0.5) % 1.0 - 0.5
+        # a new tempo takes its phase as it comes; a held one resists a half-beat jump
+        if abs(self.period - before) <= 0.05 * before and abs(err) > PHASE_JUMP:
+            self._asked += 1
+            if self._asked < PHASE_HOLD:
+                return
+        self._asked = 0
         self.phase += PHASE_GAIN * err
 
     def _octave(self, lag: float, ac: np.ndarray) -> bool:
@@ -222,6 +237,7 @@ class BeatTracker:
         return float(np.argmax(self._comb(env, lag))) / lag
 
     def _lose(self) -> None:
+        self._asked = 0
         self._weak += 1
         if self._weak >= LOSE_AFTER:
             self.period = 0.0
