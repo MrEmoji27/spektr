@@ -50,7 +50,7 @@ def test_the_preset_is_the_makers_settings_panel():
     s.clamp()
     assert {k: getattr(s, k) for k in presets.SETTINGS} == presets.SETTINGS, "every value is valid"
     assert set(presets.differs(config.Settings())) == {
-        "fps", "motion", "react", "chrome_mode", "lyrics_lookup", "eco", "banner_style"}
+        "fps", "chrome_mode", "lyrics_lookup", "eco", "banner_style"}
 
 
 def _first_start(tmp_path, keys):

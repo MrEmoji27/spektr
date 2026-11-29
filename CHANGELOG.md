@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The maker's setup reacts to hits (2026-11-29).** It handed a new user motion glide and react beat.
+On 171 songs that pair caught about half the beats, about 60 ms late. snappy with hits caught nine
+in ten, 6 ms late. The setup now says snappy and hits. Your own settings are not touched.
+
 **Pixels keep their detail, and the lyric modes show their words (2026-11-29).** Three faults, all
 with pixels on. Fine scenes fell to the coarse picture and stayed: a paint over 20 ms for half a
 second stepped a mode down until pixels were chosen again, and Breakers needs 20.4 ms on an idle
@@ -943,8 +947,8 @@ real terminal, every frame of the animation on time.
 **A first start of its own.** A new install no longer opens on classic: spektr picks one of the
 dark themes at random (never a light one, which would flood a dark terminal with white) and keeps
 it. Then it asks, once, whether to try the maker's setup: the settings spektr's author runs every
-day (unlimited frame rate, glide, react to beat, header and footer that hide themselves, eco off,
-banners that just say the name, lyrics looked up online). Yes or no, it is never asked again, and
+day (unlimited frame rate, header and footer that hide themselves, eco off, banners that just say
+the name, lyrics looked up online). Yes or no, it is never asked again, and
 `c` changes any of it.
 
 **NO_COLOR and a resize.** With `NO_COLOR` set, going full screen crashed spektr: Textual's

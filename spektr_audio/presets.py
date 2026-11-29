@@ -6,7 +6,8 @@ one ``config.first_theme`` already picked: these are settings, not a look. Asked
 saves the settings file, and a file that exists means it is not a first start any more.
 
 Taken from the author's settings panel, 2026-11-07. Every row, not only the ones that differ from
-the defaults today, so the preset stays the same when a default moves.
+the defaults today, so the preset stays the same when a default moves. Motion and react moved to
+snappy and hits on 2026-11-29: glide with beat caught about half the beats, late.
 """
 from __future__ import annotations
 
@@ -15,8 +16,8 @@ NAME = "the maker's setup"
 SETTINGS: dict = {
     "fps": 0,                       # unlimited: follows the display
     "bands": 16,
-    "motion": "glide",
-    "react": "beat",
+    "motion": "snappy",
+    "react": "hits",
     "pixels": "text",
     "morph": "clean",
     "sensitivity": 1.0,
@@ -45,8 +46,6 @@ SETTINGS: dict = {
 #: What the panel lists: the rows where the preset differs from spektr's own defaults, in words.
 SAYS = (
     ("frame rate", "unlimited"),
-    ("motion", "glide"),
-    ("react to", "beat"),
     ("header + footer", "auto"),
     ("eco mode", "off"),
     ("banner style", "name"),

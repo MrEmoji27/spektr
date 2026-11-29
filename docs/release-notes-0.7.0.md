@@ -438,7 +438,9 @@ Shuffle also no longer overwrites the mode and theme you saved.
 
 **A first start of its own.** A new install no longer opens on classic: spektr picks one of the
 dark themes at random and keeps it. Then it asks, once, whether to try the maker's setup, the
-settings I run every day. Yes or no, it never asks again, and `c` changes any of it.
+settings I run every day: unlimited frame rate, header and footer that hide themselves, eco off,
+banners that just say the name, lyrics looked up online. Motion and react stay snappy and hits.
+Yes or no, it never asks again, and `c` changes any of it.
 
 ### When something looks wrong
 

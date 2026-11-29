@@ -825,6 +825,9 @@ air; beat reacts only to the big ones, as before 0.7.0. If the picture looks bus
 on a song, try beat; if a dense song looks dead, check it is on hits. Gonio Beat shows the
 kicks it hears: each one punches the trace and leaves an echo of its shape.
 
+Said yes to the maker's setup before 2026-11-29? It set motion glide and react beat, which catch
+fewer beats, later. Change **motion** to snappy and **react to** to hits.
+
 **Kicks and drops (2026-11-25).** With hits, three things in the engine, for every mode:
 
 - The bars are cut from long windows (170 ms for the bass), which smear a kick flat: on a
