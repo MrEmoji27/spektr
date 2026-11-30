@@ -10,6 +10,7 @@ from textual.containers import Vertical
 from textual.widget import Widget
 from textual.widgets import Label, OptionList, Static
 
+from . import keys
 from .pickers import fit as _fit
 from .pickers import markup_safe
 
@@ -97,12 +98,16 @@ class SettingsPanel(Widget):
             yield Label(self._title, id="title")
             yield OptionList(id="rows")
             yield Static("", id="about")
-            yield Label(self._hint, id="hint")
+            yield Label(keys.hint(self._hint), id="hint")
 
     def on_mount(self) -> None:
         rows = self.query_one("#rows", OptionList)
         rows.add_options([self._row_text(i) for i in range(len(self._settings))])
-        rows.styles.max_height = len(self._settings)
+        # The keys under the list stay on screen: the list scrolls before they are pushed off,
+        # and what a row does gets the rows left (title 2, rule 1, keys 3, edge 1).
+        tall = self.app.size.height
+        rows.styles.max_height = max(4, min(len(self._settings), tall - 14))
+        self.query_one("#about").styles.max_height = max(3, min(12, tall - int(rows.styles.max_height.value) - 8))
         at = next((i for i, s in enumerate(self._settings) if s.key == self._start), 0)
         rows.highlighted = at if self._settings else None
         rows.focus()

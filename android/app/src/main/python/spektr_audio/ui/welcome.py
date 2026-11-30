@@ -15,6 +15,7 @@ from textual.widget import Widget
 from textual.widgets import Label, Static
 
 from .. import presets
+from . import keys
 
 
 class WelcomePanel(Widget):
@@ -44,7 +45,7 @@ class WelcomePanel(Widget):
         with Vertical(id="panel"):
             yield Label("welcome to spektr", id="title")
             yield Static(text, id="about")
-            yield Label("y / enter  try it  ·  n / esc  no thanks", id="hint")
+            yield Label(keys.hint("y / enter try it · n / esc no thanks"), id="hint")
 
     def on_mount(self) -> None:
         self.focus()

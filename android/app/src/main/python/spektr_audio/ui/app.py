@@ -335,6 +335,13 @@ class Spektr(App):
         border-left: tall $accent;
         padding: 0 1;
     }
+    /* A panel with a short list ends where its words end: run to the floor, it was a band of
+       empty card under the keys. The long pickers keep the full height for their lists. */
+    SettingsPanel > #panel, NamePrompt > #panel, HelpPanel > #panel, WelcomePanel > #panel {
+        height: auto;
+        max-height: 100%;
+        border-bottom: tall $accent 30%;
+    }
     /* Picker lists fifty mode names; SettingsPanel holds eight rows with short
        notes. Both used to share one 32-wide rule, which was fine for the
        settings notes and far too narrow for what the mode picker showed then —
@@ -360,8 +367,8 @@ class Spektr(App):
        scrolls and the explanation keeps its room. */
     SettingsPanel #about {
         height: auto;
-        max-height: 8;
-        padding: 1 1 0 1;
+        max-height: 12;
+        padding: 0 1;
         border-top: solid $accent 30%;
         color: $text-muted;
     }
@@ -399,7 +406,7 @@ class Spektr(App):
     Picker #about, NamePrompt #about, HelpPanel #about {
         height: auto;
         max-height: 8;
-        padding: 1 1 0 1;
+        padding: 0 1;
         border-top: solid $accent 30%;
         color: $text-muted;
     }
@@ -409,8 +416,14 @@ class Spektr(App):
         height: 1fr;
         scrollbar-size-vertical: 1;
     }
+    SettingsPanel OptionList, HelpPanel OptionList {
+        height: auto;
+    }
+    /* The keys: their own row, set apart from what the row does, each key a cap (ui/keys.py). */
     Picker #hint, SettingsPanel #hint, NamePrompt #hint, HelpPanel #hint, WelcomePanel #hint {
         color: $text-muted;
+        padding: 0 1;
+        margin: 1 0;
     }
     WelcomePanel #about {
         height: auto;

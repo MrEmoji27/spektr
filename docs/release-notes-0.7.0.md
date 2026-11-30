@@ -368,7 +368,8 @@ Pressing a key ten times (say `m` through the modes) gives one note that changes
 <sub>Postcards on Skyline, `blade-runner`: the audio check, and a sensitivity change (`]`).</sub>
 
 If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in a
-block font, moving the mode's own way. Every mode has its own: Maelstrom whirls, Snow snows
+font of its own, moving the mode's own way. Variations of one mode share a font and
+move apart. Maelstrom whirls, Snow snows
 on it, Tetris drops the letters in one by one, ECG draws a heartbeat under it, JP LED Wall
 lights pads around it.
 
@@ -569,6 +570,11 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Panel text came out double size.** With a big lyric line up, opening settings or switching
+  lyrics to smooth left two rows of the screen double size, and the panel's text on them was
+  doubled and pushed left. Rows go back to normal first now.
+- **Panels.** Every key line shows its keys as small caps in the theme's accent. Short panels end
+  where their words end, and no explanation is cut off any more.
 - Pixels: a fine scene no longer falls to the coarse picture and stays there. Lyric Line, Lyric
   Gonio and Hollow show native-script words with pixels on. Retro no longer bounces on every beat.
 - **Audio came back only on a restart** after the device dropped out (a USB DAC reset,

@@ -13,6 +13,7 @@ from textual.widgets import Input, Label, OptionList, Static
 from textual.widgets.option_list import Option
 
 from ..palette import resolve_colour
+from . import keys
 
 ROW_WIDTH = 41
 
@@ -79,7 +80,7 @@ class Picker(Widget):
             yield Input(placeholder="filter…", id="filter")
             yield OptionList(id="list")
             yield Static("", id="about")
-            yield Label("↑↓ preview · ⏎ keep · esc cancel", id="hint")
+            yield Label(keys.hint("↑↓ preview · ⏎ keep · esc cancel"), id="hint")
 
     def on_mount(self) -> None:
         self.query_one("#about", Static).display = bool(self._about)
@@ -192,8 +193,9 @@ class LoadoutPicker(Picker):
             yield Input(placeholder="filter…", id="filter")
             yield OptionList(id="list")
             yield Static("", id="about")
-            yield Label("space pick · a all · n none · / filter\n"
-                        "s save · d delete · ⏎ apply · esc cancel", id="hint")
+            yield Label(keys.hint("space pick · a all · n none\n"
+                                  "/ filter · s save · d delete\n"
+                                  "⏎ apply · esc cancel"), id="hint")
 
     def on_mount(self) -> None:
         self._repopulate()
@@ -406,7 +408,7 @@ class NamePrompt(Widget):
             yield Input(placeholder=self._placeholder, id="name")
             if self._about:
                 yield Static(markup_safe(self._about), id="about")
-            yield Label("⏎ save · esc cancel", id="hint")
+            yield Label(keys.hint("⏎ save · esc cancel"), id="hint")
 
     def on_mount(self) -> None:
         self.query_one("#name", Input).focus()
@@ -526,10 +528,10 @@ class HelpPanel(Widget):
 
     def _hint(self) -> str:
         if len(self._pages) == 1:
-            return "↑↓ move · esc close"
+            return keys.hint("↑↓ move · esc close")
         n = len(self._pages)
         back, ahead = self._pages[(self._page - 1) % n][0], self._pages[(self._page + 1) % n][0]
-        return f"← {markup_safe(back)} · {markup_safe(ahead)} → · ↑↓ move · esc close"
+        return keys.hint(f"← {markup_safe(back)} · {markup_safe(ahead)} → · ↑↓ move · esc close")
 
     def on_mount(self) -> None:
         self._fill()
@@ -542,6 +544,7 @@ class HelpPanel(Widget):
         rows.add_options([
             Option(line, disabled=full is None) for line, full in entries
         ])
+        rows.styles.max_height = max(4, min(len(entries), self.app.size.height - 14))
         first = next((i for i, full in enumerate(self._full) if full is not None), None)
         if first is not None:
             rows.highlighted = first

@@ -11,6 +11,19 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Panels read better (2026-12-01).** Every panel's key line shows its keys as small caps in the
+theme's accent, on a row of its own. The blank row above each explanation is gone, short panels
+end where their words end, and a long explanation is no longer cut off.
+
+**No more double-size panel text (2026-12-01).** With a big lyric line on screen, opening a panel
+or switching lyrics to smooth left two rows double size: the panel's text there came out doubled
+and shoved left.
+
+**Every name card has its own font (2026-12-01).** A mode's name card font had to fit the card,
+or it quietly fell back to a shared one, so many modes looked alike. Each mode now has a font
+that fits, and no two modes share one. Variations of one mode (the Chladnis, the Kaleidoscopes,
+the lyric modes) share a font and each moves its own way.
+
 **The words leave during an instrumental (2026-12-01).** A sung line stays a moment, then three
 dots fill until the next words. Before, the last line sat there for the whole break.
 
