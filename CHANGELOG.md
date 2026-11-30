@@ -29,8 +29,8 @@ the song, lines ahead of the singer. The timed copy is taken now and written in 
 **Real text for lyrics on the desktop (2026-11-30).** Lyrics, Lyric Line and TTY now write as the
 Android app does: smooth text in the system's fonts, every script shaped (Urdu and Arabic joined
 and right to left), a sweep to the pixel, the word and chorus glow, the dots, the progress bar and
-the paused drift. Needs pixels on sixel, on Windows. Two new lyric settings: **lyric text**
-(real, grid) and **lyric size** (normal to huge). Grid is the old drawing.
+the paused drift. Needs pixels on sixel, on Windows. New setting **lyric size** (normal to huge);
+which letters are used is set by **lyric style** (see above).
 
 **The beat clock holds its place through loud off-beats (2026-11-29).** The clock re-read where
 the beat sits four times a second and followed most of whatever it read, so a few bars of loud
