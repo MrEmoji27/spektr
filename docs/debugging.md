@@ -707,9 +707,9 @@ volume label syntax is incorrect.`
 
 **What it is.** My bug. The 0.6.0 installer names a Start Menu shortcut
 "what am I listening to?", and Windows does not allow `?` in a file name. It
-fails on every PC. Fixed in 0.6.5.
+fails on every PC. Fixed in 0.7.0.
 
-**Fix.** Until 0.6.5, use the one-line install or `spektr.exe` on its own. Both
+**Fix.** Until 0.7.0 is out, use the one-line install or `spektr.exe` on its own. Both
 are in the README.
 
 ### Python too old
