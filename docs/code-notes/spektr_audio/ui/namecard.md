@@ -17,18 +17,12 @@ list (`_plan`, cached on the list).
 - The variant counts how many modes took that effect before. It turns the direction
   (`dir`), the speed (`speed`), the spatial frequency (`k`), the colour axis (across,
   down, diagonal) and the font rotation, so two whirls never look the same.
-- **Fonts (2026-12-01):** `MODE_FONTS` names one font per mode, picked by hand to suit it.
-  Rules, each held by a test in `tests/test_banner.py`:
-  - Every mode's name fits its font at the full card, 7 rows by 50 columns. A font that did
-    not fit fell back silently to the first one in `fonts.FONTS` that did, so many modes ended
-    up in the same face. That was the "fonts repeat" bug.
-  - No two modes share a font, unless both are in one of the `FAMILIES` (variations of one
-    mode: the Chladni six, the Kaleidoscopes, the Dithers, the (o) twins, the lyric modes...).
-    `FONT_TWINS` lists font files that draw the same letters; they count as one font.
-  - Inside a family each member has its own effect, so they still tell apart.
-  - A roomy effect never gets a font over 5 rows.
-  The maker's own picks are kept where they fit; the few that do
-  not fit (DOS Rebel, Epic, Broadway, Fire Font-k) or are not shipped got the nearest one.
+- **Fonts (2026-12-01, second pass).** One look for every card, the user's pick from rendered
+  previews: pixel blocks. `CARD_FONTS` = RubiFont, then miniwi (the same quarter-block letters,
+  smaller) for a name too long for it; `font_of(name)` is the first that fits 7 x 50 (80 names
+  RubiFont, 25 miniwi). A family's members share it and tell apart by their effects (`FAMILIES`,
+  each member its own effect). The first pass that day, a hand-picked font per mode from 370
+  FIGlet faces, was called hideous: looks go by the user's eye, not by fit rules.
 - A plugin added later is not in the cached plan; `look_of` hashes its name instead.
 
 ## The letters

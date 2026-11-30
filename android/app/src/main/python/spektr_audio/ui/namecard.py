@@ -69,8 +69,8 @@ PICK = {
     "Boombox": "meter", "ASCII Orb": "whirl", "Sonar (o)": "stars",
 }
 
-# Variations of one mode: they may share a name card font (MODE_FONTS). Every other mode has
-# its own font.
+# Variations of one mode: one font for every card, so a family's members tell apart by their
+# effects alone. No two members of one share an effect.
 FAMILIES = (
     ("Ladder", "Mirror"), ("Scope", "Scope (o)"), ("ECG", "ECG (o)"), ("Gonio", "Gonio Beat"),
     ("Radial", "Radial (o)"), ("Sonar", "Sonar (o)"), ("Tunnel", "Tunnel In"), ("Tetris", "Tetris Wide"),
@@ -81,13 +81,24 @@ FAMILIES = (
     ("Valentine", "Valentine (o)"), ("Locket", "Locket Beat"), ("Maelstrom", "Maelstrom (o)"),
     ("Shooting Star", "Static Shooting Star"),
 )
-# Font files that draw the same letters: one counts as the other.
-FONT_TWINS = (
-    ("alligator", "alligator2", "alligator3"), ("crawford", "crawford2"), ("stampate", "stampatello"),
-    ("tubes-regular", "tubes-smushed"), ("sblood", "smpoison"), ("cosmic", "cosmike"),
-    ("nancyj", "nancyj-improved", "nancyj-underlined"), ("fire-font-k", "fire-font-s"), ("banner", "oldbanner"),
-    ("maxfour", "fourtops"), ("cursive", "slscript"), ("greek", "ntgreek"),
-)
+
+#: Every card in one look, pixel blocks (the user's pick, 2026-12-01, after a font per mode was
+#: called hideous): RubiFont, and for a name too long for it (Murmuration, Kaleidoscope Ultra,
+#: Dither Storm Extreme...) miniwi, the same quarter-block letters smaller. At the full card
+#: (7 x 50) 80 names take RubiFont and 25 miniwi; a smaller card falls to the next that fits.
+CARD_FONTS = ("rubifont", "miniwi")
+
+
+def font_of(name: str, max_h: int = 7, max_w: int = 50) -> str | None:
+    """The card font ``name`` is drawn in at ``max_h`` x ``max_w``: the first of CARD_FONTS that fits."""
+    for key in CARD_FONTS:
+        font = fonts.load(key)
+        line = fonts.prepare(_shown_name(name), font) if font is not None else None
+        art = fonts.render(key, line) if line else None
+        if art is not None and art.height <= max_h and art.width <= max_w:
+            return key
+    return None
+
 
 FONT_ORDER = ("rubifont", "pagga", "colossal", "ansi-compact")
 FONT_SPARE = ("future-smooth", "kban", "ansi-shadow")
@@ -95,113 +106,6 @@ ALL_FONTS = FONT_ORDER + FONT_SPARE + ("cyberlarge", "def-leppard", "delta-corps
 
 SPECTRUM_MODES = {"Bars", "Bricks", "Columns", "Ladder", "Mirror", "Readout"}
 
-MODE_FONTS = {
-    "Bars": "alligator",
-    "Bricks": "ansi-shadow",
-    "Columns": "mono9",
-    "Ladder": "ogre",
-    "Mirror": "ogre",
-    "Readout": "lcd",
-    "Stereo": "bigchief",
-    "Wave": "slant",
-    "Scope": "standard",
-    "Scope (o)": "standard",
-    "ECG": "wavy",
-    "ECG (o)": "wavy",
-    "Strings": "4max",
-    "Helix": "broadway-kb",
-    "Gonio": "hollywood",
-    "Scatter": "kontoslant",
-    "Flame": "5lineoblique",
-    "Pulse": "lineblocks",
-    "Arcs": "rounded",
-    "Dune": "relief",
-    "Ember": "shaded-blocky",
-    "Gonio Beat": "drpepper",
-    "Bubbles": "bubble",
-    "Radial": "doom",
-    "Radial (o)": "doom",
-    "Sonar": "puffy",
-    "Sonar (o)": "puffy",
-    "Orbit": "crawford2",
-    "Fireworks": "dietcola",
-    "Murmuration": "maxiwi",
-    "Retro": "banner3",
-    "Auroras": "script",
-    "Keys": "keyboard",
-    "Band": "rammstein",
-    "Boombox": "computer",
-    "ASCII Orb": "alphabet",
-    "Tunnel": "larry3d",
-    "Tunnel In": "cricket",
-    "Crosscurrent": "swan",
-    "Riptide": "cola",
-    "Twin Storms": "invita",
-    "Arc Storm": "rubifont",
-    "Shatter": "graffiti",
-    "Tetris": "trek",
-    "Tetris Wide": "tubes-regular",
-    "Warp": "speed",
-    "Matrix": "stellar",
-    "Boot": "os2",
-    "Lyrics": "eftifont",
-    "Lyric Line": "eftifont",
-    "Bootleg": "eftifont",
-    "TTY": "eftifont",
-    "Lyric Gonio": "eftifont",
-    "Lyric Gonio Hollow": "eftifont",
-    "Lyric Rain": "eftifont",
-    "Spectro": "fender",
-    "Plasma": "kban",
-    "Plasma (o)": "kban",
-    "Chladni": "bigfig",
-    "Chladni (o)": "bigfig",
-    "Chladni Flow": "bigfig",
-    "Chladni Flow (o)": "bigfig",
-    "Chladni Extreme": "bigfig",
-    "Chladni Extreme (o)": "bigfig",
-    "VFD": "bright",
-    "Needle": "thin",
-    "VU": "usaflag",
-    "Kaleidoscope": "contessa",
-    "Kaleidoscope (o)": "contessa",
-    "Kaleidoscope Ultra (o)": "contessa",
-    "Dither": "whimsy",
-    "Dither Storm": "pagga",
-    "Dither Storm Extreme": "mini",
-    "Valentine": "stop",
-    "Valentine (o)": "stop",
-    "Locket": "varsity",
-    "Locket Beat": "slide",
-    "Maelstrom": "big",
-    "Maelstrom (o)": "big",
-    "Vinyl": "o8",
-    "Rain": "lean",
-    "Snow": "sub-zero",
-    "Lanterns": "greek",
-    "Skyline": "stacey",
-    "Lighthouse": "rectangles",
-    "Static Shooting Star": "straight",
-    "Shooting Star": "straight",
-    "Breakers": "gothic",
-    "Accelerando": "smslant",
-    "Night Train": "cursive",
-    "Spider Lily": "thorned",
-    "Higanbana": "santaclara",
-    "Constellations": "shimrod",
-    "Star Trails": "cybermedium",
-    "Supernova": "elite",
-    "JP Bars": "halfiwi",
-    "JP Drift": "eftitalic",
-    "JP Stack": "kompaktblk",
-    "JP Pulse": "bell",
-    "JP Sequencer": "geist-pixel",
-    "JP LED Wall": "terminus-dots",
-    "JP Chords": "stampatello",
-    "JP Panel": "ansi-compact",
-    "JP Tracker": "tombstone",
-    "None": "thick",
-}
 ROOMY = frozenset({"bob", "snow", "drop", "fire", "scope", "beat"})
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
 
@@ -236,12 +140,7 @@ def look_of(name: str, group: str = "") -> tuple[str, int]:
 
 @lru_cache(maxsize=128)
 def _art(text: str, max_h: int, max_w: int, start: int, mode_name: str = ""):
-    to_try = []
-    if mode_name in MODE_FONTS:
-        banner_font = MODE_FONTS[mode_name]
-        if banner_font in fonts.BANNER_FONTS or banner_font in fonts.FONTS:
-            to_try.append(banner_font)
-    to_try.extend(fonts.FONTS.keys())
+    to_try = list(CARD_FONTS) + [k for k in fonts.FONTS if k not in CARD_FONTS]
     for key in to_try:
         font = fonts.load(key)
         if font is None:

@@ -52,7 +52,7 @@ def test_registered_in_the_lyric_family_after_lyric_gonio():
     from spektr_audio.ui import namecard
 
     assert namecard.PICK["Lyric Rain"] != namecard.PICK["Lyric Line"]   # one family font, own motion
-    assert namecard.MODE_FONTS["Lyric Rain"] == namecard.MODE_FONTS["Lyric Line"]
+    assert namecard.font_of("Lyric Rain") == namecard.font_of("Lyric Line")
 
 
 def test_falls_while_playing():

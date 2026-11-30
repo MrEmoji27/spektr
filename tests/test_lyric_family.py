@@ -27,8 +27,8 @@ def test_the_lyric_modes_are_one_family():
 
 
 def test_the_family_shares_one_name_card_font():
-    fonts_used = {namecard.MODE_FONTS.get(n) for n in FAMILY}
-    assert len(fonts_used) == 1 and None not in fonts_used
+    fonts_used = {namecard.font_of(n) in namecard.CARD_FONTS for n in FAMILY}
+    assert fonts_used == {True}
 
 
 def _view(progress, position, duration, index=2):
