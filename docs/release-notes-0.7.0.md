@@ -359,8 +359,7 @@ Each is framed in your theme's accent, with its title in the frame and the mode 
 named along the bottom edge, and the picture is the real mode, drawn small, moving with the
 music. A note slides in from the right, a warning overshoots and settles, an error lands
 with a shake; the text types itself in, a note's edge pulses on the beat, and a shrinking
-line shows how long it has left. The frame itself plays: its top edge is the spectrum, its
-sides are level meters, its corners flash on the beat. A note stays 4 seconds, a warning 6, an error 10, never
+line shows how long it has left. A note stays 4 seconds, a warning 6, an error 10, never
 under 3, longer when there is a lot to read. Hover to hold one; click to send it away.
 Pressing a key ten times (say `m` through the modes) gives one note that changes, not ten.
 

@@ -16,7 +16,7 @@ from textual.message import Message
 from textual.widget import Widget
 
 from ..render.palette import _luminance, contrast_ratio, hex_to_rgb, mix, rgb_to_hex
-from . import bannerframe, namecard
+from . import namecard
 
 BODY = 50
 TAG_MAX = 10
@@ -314,20 +314,8 @@ class Banner(Widget):
             self._look, self._restyled, self._beat = look, {}, -1
         return self._card
 
-    def _framed(self) -> bool:
-        """A plain note wears the music's frame (bannerframe); a warning or an error, and
-        barebones, keep the plain box."""
-        return self.severity == "information" and not self._bare() and bool(self._feed())
-
     def _dress(self, pulse: float = 0.0) -> None:
         c = self._colours()
-        if self._framed():
-            if self._beat != ("framed", c["paper"]):
-                self._beat = ("framed", c["paper"])
-                self.styles.border = ("none", "black")
-                self.styles.padding = (0, 0)
-                self.styles.background = c["paper"]
-            return
         self._edge, self._ink = c["edge"], c["ink"]
         level = int(round(max(0.0, min(1.0, pulse)) * BEAT_STEPS))
         lit = self.severity == "error" and not self._bare() and blink_at(time.monotonic() - self.arrived)
@@ -361,7 +349,7 @@ class Banner(Widget):
         self._last = now
         if self.remaining <= 0:
             self.dismiss()
-        if not self._pictured() and not self._framed():
+        if not self._pictured():
             self._dress()
             width = max(1, self.content_size.width or BODY)
             bar = int(round(width * max(0.0, self.remaining) / max(1e-6, self.life)))
@@ -400,9 +388,6 @@ class Banner(Widget):
         now = time.monotonic()
         feed = self._feed()
         width = max(1, self.content_size.width or BODY)
-        framed = self._framed()
-        if framed:
-            width = max(1, width - 2 * bannerframe.SIDE)
         c = self._colours()
         lines = []
         viz = getattr(self.app, "viz", None)
@@ -427,16 +412,6 @@ class Banner(Widget):
             lines.extend(namecard.frame(viz.mode_name, group, width, self._picture_rows(), now - self.born,
                                         bands, wave, energy, pulse, palette, c["paper"], boost))
         lines.append(reveal(_body(self.text, self.markup, c["ink"]), now - self.born))
-        if framed:
-            body = []
-            for line in lines:
-                body.extend(line.wrap(self.app.console, width) if isinstance(line, Text) else [line])
-            icon = ICON.get(self.severity, ICON["information"])
-            title = f"{icon} {self.heading}" if self.heading else icon
-            theme = getattr(getattr(viz, "palette", None), "name", "")
-            tag = f"{getattr(viz, 'mode_name', '')} · {theme}" if viz is not None else ""
-            return Group(*bannerframe.frame(body, width, title, tag, feed,
-                                            max(0.0, self.remaining) / max(1e-6, self.life), c["ink"], c["dim"]))
         full = int(round(width * max(0.0, self.remaining) / max(1e-6, self.life)))
         bar = Text("━" * full, style=Style(color=c["edge"]))
         bar.append("─" * (width - full), style=Style(color=c["dim"]))

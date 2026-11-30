@@ -22,10 +22,6 @@ recorder held. Every recorder is closed first now. The Linux test run exits agai
 **Lyric Line's spectrum backdrop works with real text (2026-12-01).** The setting did nothing
 once the words were drawn as smooth text: the faint bars now sit under them.
 
-**Banners wear the music (2026-12-01).** A note's frame is drawn by the sound now: the top edge
-is the spectrum, the sides are level meters, the corners flash on the beat and the bottom edge
-counts down. Warnings and errors keep their plain box.
-
 **Panels read better (2026-12-01).** Every panel's key line shows its keys as small caps in the
 theme's accent, on a row of its own. The blank row above each explanation is gone, short panels
 end where their words end, and a long explanation is no longer cut off.
