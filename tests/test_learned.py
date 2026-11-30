@@ -1,6 +1,7 @@
 """The learned beat detector (audio/learned.py): hop by hop must equal the whole song at once,
 features and network both, because the trainer uses the one and the app the other."""
 import numpy as np
+import pytest
 
 from spektr_audio.audio import learned
 
@@ -27,6 +28,7 @@ def _power(n=300):
 
 
 def test_stream_equals_whole_song(tmp_path):
+    pytest.importorskip("scipy")      # the whole-song features are training only; the app never needs it
     model = learned.Model(_random_model(tmp_path))
     power = _power()
     whole = model.run(learned.features(np.log(power + 1e-10)))
