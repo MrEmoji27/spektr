@@ -42,7 +42,13 @@ from ..plugins import BadModeOutput, Quarantine, validate
 from ..react import Plain, Reaction, beat_only
 from ..render import SPACE, direct, make_strips, sixel, textraster
 from ..render import stage as text_stage
-from ..render.palette import RAINBOW_SECONDS_PER_CYCLE, rainbow_hues, rainbow_index
+from ..render.palette import (
+    RAINBOW_SECONDS_PER_CYCLE,
+    hex_to_rgb,
+    rainbow_hues,
+    rainbow_index,
+    rgb_to_hex,
+)
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
@@ -1792,6 +1798,45 @@ class AudioVisualizer(Widget):
         if self._dissolve_from is not None:
             k = min(k, self._pixel_scale(self._dissolve_from), 2)
         return k
+
+    def glass_colour(self, sx: int, sy: int) -> str | None:
+        """The picture's colour in screen cell (``sx``, ``sy``) as last drawn: the lit dots' colours
+        over the background, by how much of the cell they cover. For a glass banner's letters
+        (ui/banner.py): a cell is pixels or a letter, never both, so a letter's cell takes the
+        colour the picture had there and the black bars go. None off the picture."""
+        shown = getattr(self, "_shown", None)
+        if shown is None:
+            return None
+        region, codes, cidx, bidx = shown[0], shown[1], shown[2], shown[3]
+        r, c = sy - region.y, sx - region.x
+        if not (0 <= r < region.height and 0 <= c < region.width) or codes is None:
+            return None
+        s = max(1, int(codes.shape[0]) // max(1, region.height))
+        pal = self._paint_palette()
+        hexes = pal.hexes
+        back = np.array(hex_to_rgb(getattr(pal.theme, "bg", None) or "#000000"), dtype=np.float64)
+        total = np.zeros(3)
+        n = 0
+        for y in range(r * s, min((r + 1) * s, codes.shape[0])):
+            for x in range(c * s, min((c + 1) * s, codes.shape[1])):
+                code = int(codes[y, x])
+                under = back
+                if bidx is not None and 0 <= int(bidx[y, x]) < len(hexes):
+                    under = np.array(hex_to_rgb(hexes[int(bidx[y, x])]), dtype=np.float64)
+                if code in (32, 0x2800) or not 0 <= int(cidx[y, x]) < len(hexes):
+                    cover = 0.0
+                elif 0x2800 <= code <= 0x28FF:
+                    cover = bin(code - 0x2800).count("1") / 8.0
+                elif code in (0x2580, 0x2584, 0x258C, 0x2590):      # half blocks
+                    cover = 0.5
+                else:
+                    cover = 1.0
+                fg = np.array(hex_to_rgb(hexes[int(cidx[y, x])]), dtype=np.float64) if cover else under
+                total += under + (fg - under) * cover
+                n += 1
+        if not n:
+            return None
+        return rgb_to_hex(tuple(int(round(v)) for v in total / n))
 
     def _rows(self, region, scale: int, picture: tuple) -> tuple:
         """The rows of a picture (drawn at ``scale``) that the direct region shows."""
