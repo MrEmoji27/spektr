@@ -24,6 +24,10 @@ TTY's face (2026-12-01): Press Start 2P, the user's pick from seven mockups. Shi
 letters, so such a line is typed in Consolas (`tty_face`). The tablet still types in its system
 monospace until the font system is redone.
 
+First live look (user, 2026-12-01): the romanised line showed with **second line** off, because
+the sheet always carries it for the tablet, which filters it itself (`_stage_words`). And an open
+settings panel covered the right end of the words (`_stage_width`).
+
 TTY keeps its terminal (2026-12-01). The first cut painted the picture over the whole screen and
 lost the prompt, title and foot the tablet keeps. Now only the band's rows are pixels; the rows
 round it go out as text (`_paint_stage(grid=...)`). With a note up, or before the first line, the

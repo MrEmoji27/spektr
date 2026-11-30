@@ -1320,6 +1320,28 @@ class AudioVisualizer(Widget):
             return True
         return scale == 1 and not sheet["message"] and sheet["index"] >= 0
 
+    def _stage_words(self) -> dict:
+        """The sheet as it is drawn: the reading under a line only with "second line" on."""
+        sheet = self._stage_sheet
+        if self.settings.lyric_reading or not sheet.get("roman"):
+            return sheet
+        return {**sheet, "roman": ()}
+
+    def _stage_width(self, region) -> int:
+        """The columns the words are laid out in: all of ``region``, or what an open side panel
+        on the right leaves, so no word runs under it."""
+        panel = getattr(self.app, "_overlay", None)
+        if panel is None:
+            return region.width
+        try:
+            inner = panel.query("#panel")
+            box = inner.first().region if inner else panel.region
+        except Exception:  # noqa: BLE001 — a panel half gone
+            return region.width
+        free = box.x - region.x
+        beside = box.width and box.x + box.width >= region.x + region.width
+        return free if beside and free >= region.width // 3 else region.width
+
     def _paint_stage(self, region, skip=None, force: tuple | None = None, riding: bool = False,
                      grid: tuple | None = None) -> None:
         """The words as a sixel picture: only the rows of cells that changed, and ``force``
@@ -1337,10 +1359,12 @@ class AudioVisualizer(Widget):
         now = time.monotonic()
         dt = min(0.1, max(0.0, now - getattr(self, "_stage_at", now)))
         self._stage_at = now
-        can = self._stage.draw(self._stage_sheet, region.width * cw, rows * ch, (cw, ch),
+        can = self._stage.draw(self._stage_words(), self._stage_width(region) * cw, rows * ch, (cw, ch),
                                [sixel._rgb(hx) for hx in pal.hexes], bg, now, dt,
                                self.settings.lyric_sweep, self.settings.word_pop,
                                self.settings.lyric_size, self._style_of(self.mode_name))
+        if can.w < region.width * cw:
+            can.img = np.pad(can.img, ((0, 0), (0, region.width * cw - can.w)))
         table = can.table()
         lut = np.array([(r << 16) | (g << 8) | b for r, g, b in table], dtype=np.int32)
         packed = lut[can.img]

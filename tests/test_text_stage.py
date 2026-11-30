@@ -118,3 +118,37 @@ def test_tty_types_in_its_pixel_face_and_falls_back_for_other_scripts():
     assert stage.tty_face("The night train hums") == (stage.TTY_FACE, 400)
     assert stage.tty_face(LINES[1], 700) == (stage.MONO, 700)
     assert stage.tty_face(LINES[2], 700) == (stage.MONO, 700)
+
+
+@drawn
+@pytest.mark.parametrize("px", [100, 200, 340, 420])
+def test_big_letters_stay_smooth(px):
+    """GDI hands very big text back in black and white (the user saw jagged edges, 2026-12-01)."""
+    mask, pad = textraster.mask("Ag \u0914\u0930", px, 800)
+    w, h = textraster.size("Ag \u0914\u0930", px, 800)
+    assert mask.shape == (h + 2 * pad, w + 2 * pad)
+    assert len(np.unique(mask)) > 6 and mask.max() > 200
+
+
+def test_the_reading_shows_only_with_second_line_on():
+    from types import SimpleNamespace
+
+    from spektr_audio.ui.widget import AudioVisualizer
+
+    for on, want in ((False, ()), (True, ("aur kya",))):
+        viz = SimpleNamespace(settings=config.Settings(lyric_reading=on), _stage_sheet={"roman": ("aur kya",)})
+        assert AudioVisualizer._stage_words(viz)["roman"] == want
+
+
+def test_words_keep_clear_of_a_side_panel():
+    from types import SimpleNamespace
+
+    from textual.geometry import Region
+
+    from spektr_audio.ui.widget import AudioVisualizer
+
+    whole = Region(0, 0, 190, 48)
+    for box, want in ((None, 190), (Region(142, 0, 48, 48), 142), (Region(40, 5, 100, 30), 190)):
+        panel = None if box is None else SimpleNamespace(query=lambda _q: [], region=box)
+        viz = SimpleNamespace(app=SimpleNamespace(_overlay=panel))
+        assert AudioVisualizer._stage_width(viz, whole) == want

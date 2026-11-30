@@ -10,6 +10,10 @@ import numpy as np
 
 _BOLD_QUALITY = 4                     # ANTIALIASED_QUALITY: grey edges, no colour fringes
 _SINGLE, _NOPREFIX, _CALC, _RTL = 0x20, 0x800, 0x400, 0x20000
+#: From about 280 px GDI stops smoothing and hands back black and white. From this size a line is
+#: drawn ``_OVER`` times as big and averaged down.
+_BIG = 160
+_OVER = 3
 #: Masks kept; the oldest go first.
 _KEEP = 256
 #: Fonts spektr brings (spektr_audio/fonts, SIL OFL), loaded for this process only.
@@ -154,4 +158,24 @@ def mask(text: str, px: int, weight: int = 400, family: str = "Segoe UI",
     """``text`` as grey coverage and the margin round it: its box starts ``margin`` pixels in."""
     flags = _RTL if rtl else 0
     key = (text, family, int(px), weight, flags)
-    return _cached(_masks, key, lambda: _engine().mask(text, family, int(px), weight, flags), _KEEP)
+    return _cached(_masks, key, lambda: _draw(text, family, int(px), weight, flags), _KEEP)
+
+
+def _draw(text: str, family: str, px: int, weight: int, flags: int) -> tuple[np.ndarray, int]:
+    """One line's mask, smoothed by hand when it is too big for GDI to do it."""
+    engine = _engine()
+    if px < _BIG:
+        return engine.mask(text, family, px, weight, flags)
+    w, h = size(text, px, weight, family, bool(flags & _RTL))
+    pad = max(2, px // 3)
+    big, margin = engine.mask(text, family, px * _OVER, weight, flags)
+    rows, cols = (h + 2 * pad) * _OVER, (w + 2 * pad) * _OVER
+    # Cut the big picture to the small one's box, its margin ``_OVER`` times ``pad``.
+    shift = margin - pad * _OVER
+    frame = np.zeros((rows, cols), np.uint16)
+    top, left = max(0, shift), max(0, shift)
+    part = big[top:top + rows - max(0, -shift), left:left + cols - max(0, -shift)]
+    y, x = max(0, -shift), max(0, -shift)
+    frame[y:y + part.shape[0], x:x + part.shape[1]] = part
+    small = frame.reshape(rows // _OVER, _OVER, cols // _OVER, _OVER).sum(axis=(1, 3))
+    return (small // (_OVER * _OVER)).astype(np.uint8), pad
