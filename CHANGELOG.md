@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The words leave during an instrumental (2026-12-01).** A sung line stays a moment, then three
+dots fill until the next words. Before, the last line sat there for the whole break.
+
 **Font styles (2026-12-01).** Real-text lyrics take a style by name: clean, bold, rounded, serif,
 handwritten, pixel, terminal. The face follows the song's script. A mode that a style does not
 suit says so and shows clean. TTY has its own, pixel by default. The **lyric text** setting is

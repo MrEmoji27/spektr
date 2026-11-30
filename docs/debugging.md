@@ -327,6 +327,12 @@ the grid draws the words. Words wrong or slow: set the style to terminal and com
 (rounded has no Hindi, pixel only Latin), or the face lacks one of its letters, or the mode
 refuses the style (the row says why).
 
+**A line leaves while it is still being sung.** The file gives a line's start, not its end: spektr
+guesses how long singing it takes (at least six seconds), and calls a long wait after that a
+break. A very slow, drawn-out line can be taken for one.
+
+**No spectrum behind Lyric Line.** The backdrop is drawn in the terminal style only, so far.
+
 **What it is.** The Lyrics mode draws the words of the song. There are none
 inside the music, so spektr asks [lrclib.net](https://lrclib.net) for them,
 using the title and the artist your system already knows. The words that come

@@ -35,6 +35,11 @@ measure at every size tried. Picking a **lyric line font** switches lyric style 
 changed nothing on screen. The app froze once while fonts were being changed; not reproduced
 headless.
 
+Review (same night): a leaving line faded along the ramp, whose low end is still a colour, so on a
+light or rainbow theme the old words sat on top of the new. Both now fade through the background
+(`_mix`). Rainbow stood still: the words took the painter's table; they now turn the ramp as the
+tablet does (`_stage_turn`). Not done: **lyric line backdrop** has no effect on real text.
+
 TTY keeps its terminal (2026-12-01). The first cut painted the picture over the whole screen and
 lost the prompt, title and foot the tablet keeps. Now only the band's rows are pixels; the rows
 round it go out as text (`_paint_stage(grid=...)`). With a note up, or before the first line, the

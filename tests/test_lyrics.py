@@ -818,7 +818,8 @@ def test_a_view_carries_the_index_times_and_duration_the_mode_scrolls_by(app_for
     _ready(app, [(0.0, "one"), (4.0, ""), (8.0, "three")])
     app._follow_song(_Song(position=5.0, duration=200.0, playing=True))
     view = app.lyrics_view()
-    assert view.lines == ("one", "", "three") and view.times == (0.0, 4.0, 8.0)
+    outro = 8.0 + lyrics.SUNG_MIN_S + lyrics.BREAK_HOLD_S       # a long wait follows the last line
+    assert view.lines == ("one", "", "three", "") and view.times == (0.0, 4.0, 8.0, outro)
     assert view.index == 1 and view.duration == 200.0
 
 
@@ -1649,3 +1650,25 @@ def test_the_last_guard_drops_times_past_the_players_length(monkeypatch):
     monkeypatch.setattr(lyrics, "_jiosaavn", lambda *a, **k: (None, False))
     found = lyrics.fetch("Made Up Song", "Nobody", 5.0, 204.0)
     assert found is not None and not found.synced and len(found.lines) == 2
+
+
+def test_an_instrumental_part_does_not_keep_the_last_line_up():
+    found = lyrics.Lyrics([(10.0, "a short line"), (60.0, "the next one"), (66.0, "and on")], True, 120.0, {})
+    shown = lyrics.with_breaks(found, 120.0)
+    gap = 10.0 + lyrics.SUNG_MIN_S + lyrics.BREAK_HOLD_S
+    assert shown == [(10.0, "a short line"), (gap, ""), (60.0, "the next one"), (66.0, "and on"),
+                     (66.0 + lyrics.SUNG_MIN_S + lyrics.BREAK_HOLD_S, "")]
+    index, progress = lyrics.line_at(shown, (gap + 60.0) / 2)
+    assert index == 1 and abs(progress - 0.5) < 0.01                  # the dots, half full
+
+
+def test_lines_close_together_and_untimed_words_get_no_break():
+    close = lyrics.Lyrics([(1.0, "one"), (9.0, "two"), (17.0, "three")], True, 22.0, {})
+    assert lyrics.with_breaks(close, 22.0) == close.lines
+    plain = lyrics.Lyrics([(0.0, "one"), (4.0, "two")], False, 200.0, {})
+    assert lyrics.with_breaks(plain, 200.0) == plain.lines
+
+
+def test_a_files_own_late_blank_is_not_doubled():
+    found = lyrics.Lyrics([(0.0, "sung"), (30.0, ""), (50.0, "again")], True, 56.0, {})
+    assert [t for _w, t in lyrics.with_breaks(found, 56.0)] == ["sung", "", "again"]

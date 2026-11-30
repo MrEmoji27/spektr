@@ -68,6 +68,10 @@ LAST_LINE_S = 6.0
 SUNG_MIN_S = LAST_LINE_S
 
 SUNG_PER_CELL_S = 0.15
+#: A line that has been sung stays this long, then, if the next is still at least ``BREAK_MIN_S``
+#: off, it leaves and the break's dots fill until the words come back.
+BREAK_HOLD_S = 1.0
+BREAK_MIN_S = 4.0
 
 _TAG = re.compile(r"\[(\d{1,3}):([0-5]?\d)(?:[.:](\d{1,3}))?\]")
 
@@ -1101,12 +1105,43 @@ def snap_sweep(text: str, progress: float, how: str) -> float:
     return done / total
 
 
+def with_breaks(found: Lyrics, length: float = 0.0) -> list[tuple[float, str]]:
+    """``found``'s lines with a blank one wherever the singing stops for a while: an instrumental
+    part showed the last words until the next came (user, 2026-12-01). ``length``: the song's, for
+    the part after the last line. Untimed words are left alone."""
+    lines = list(found.lines)
+    if not found.synced:
+        return lines
+    end = float(length or found.duration or 0.0)
+    out, skip = [], False
+    for i, (when, text) in enumerate(lines):
+        if skip:
+            skip = False                      # a blank of the file's own, inside the break just made
+            continue
+        out.append((when, text))
+        if not text.strip():
+            continue
+        after = lines[i + 1][0] if i + 1 < len(lines) else end
+        sung = _sung_s(text)
+        marks = found.marks.get((when, text))
+        if marks:
+            sung = max(sung, marks[-1] - when + SUNG_MIN_S / 3)
+        quiet = when + sung + BREAK_HOLD_S
+        if after - quiet >= BREAK_MIN_S:
+            out.append((quiet, ""))
+            skip = i + 1 < len(lines) - 1 and not lines[i + 1][1].strip()
+    return out
+
+
 def sweep_span(lines, index: int) -> float:
-    """How long the sweep across line ``index`` runs: to the next line, never longer than it takes to sing."""
+    """How long the sweep across line ``index`` runs: to the next line, never longer than it takes to
+    sing. A blank line's runs the whole wait: its dots fill until the words come back."""
     start = float(lines[index][0])
     end = float(lines[index + 1][0]) if index + 1 < len(lines) else start + LAST_LINE_S
-    text = lines[index][1] if len(lines[index]) > 1 else ""
-    return min(end - start, _sung_s(str(text)))
+    text = str(lines[index][1]) if len(lines[index]) > 1 else ""
+    if len(lines[index]) > 1 and not text.strip() and index + 1 < len(lines):
+        return end - start
+    return min(end - start, _sung_s(text))
 
 
 def convert_native(got: Lyrics | None) -> Lyrics | None:

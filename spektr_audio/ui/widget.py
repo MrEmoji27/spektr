@@ -1323,9 +1323,19 @@ class AudioVisualizer(Widget):
     def _stage_words(self) -> dict:
         """The sheet as it is drawn: the reading under a line only with "second line" on."""
         sheet = self._stage_sheet
-        if self.settings.lyric_reading or not sheet.get("roman"):
-            return sheet
-        return {**sheet, "roman": ()}
+        if not self.settings.lyric_reading and sheet.get("roman"):
+            sheet = {**sheet, "roman": ()}
+        return sheet
+
+    def _stage_turn(self, words: dict) -> tuple[dict, Palette]:
+        """The sheet and the palette to draw it from. An animated theme turns the words' ramp, as
+        on the tablet (spektr_android._stage_levels); the painter's table has other indices."""
+        if not getattr(self.palette.theme, "animated", False):
+            return words, self._paint_palette()
+        n = len(self.palette.hexes)
+        turn = (time.monotonic() - self._t0) / RAINBOW_SECONDS_PER_CYCLE
+        shift = int(turn * 48) * n // 48 % n                 # 48 steps a turn: fewer repaints
+        return {**words, "levels": tuple((v + shift) % n for v in words["levels"])}, self.palette
 
     def _stage_width(self, region) -> int:
         """The columns the words are laid out in: all of ``region``, or what an open side panel
@@ -1354,12 +1364,12 @@ class AudioVisualizer(Widget):
         rows = region.height - (1 if grid is None and at_bottom and not fit else 0)
         if rows <= 0:
             return
-        pal = self._paint_palette()
+        words, pal = self._stage_turn(self._stage_words())
         bg = sixel._rgb(getattr(getattr(pal, "theme", None), "bg", None) or "#000000")
         now = time.monotonic()
         dt = min(0.1, max(0.0, now - getattr(self, "_stage_at", now)))
         self._stage_at = now
-        can = self._stage.draw(self._stage_words(), self._stage_width(region) * cw, rows * ch, (cw, ch),
+        can = self._stage.draw(words, self._stage_width(region) * cw, rows * ch, (cw, ch),
                                [sixel._rgb(hx) for hx in pal.hexes], bg, now, dt,
                                self.settings.lyric_sweep, self.settings.word_pop,
                                self.settings.lyric_size, self._style_of(self.mode_name))

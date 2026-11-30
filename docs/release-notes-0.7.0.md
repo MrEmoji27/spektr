@@ -200,6 +200,8 @@ picture's dots fly across and land in the new mode while it draws in around them
 
 ### Live lyrics
 
+In an instrumental part the last line leaves and three dots fill until the words come back.
+
 Timed words are taken over untimed ones even when they are in another script, so a song does not
 run ahead because its only timed copy is in Hindi letters.
 

@@ -1466,9 +1466,10 @@ class Spektr(App):
         cached = getattr(self, "_lyric_rows_cache", None)
         if cached is not None and cached[0] == key and cached[1] is found:
             return cached[2]
-        words = tuple(line for _when, line in found.lines)
+        shown = lyrics.with_breaks(found, span)
+        words = tuple(line for _when, line in shown)
         if found.synced:
-            times = tuple(when for when, _line in found.lines)
+            times = tuple(when for when, _line in shown)
         else:
             step = span / len(words) if span else lyrics.UNSYNCED_STEP_S
             times = tuple(i * step for i in range(len(words)))
@@ -2195,7 +2196,7 @@ class Spektr(App):
                 lyric_fonts(),
                 _font_label,
                 self._set_lyric_line_font,
-                "The font in the Lyric Line mode; picking one sets lyric style to terminal. Pixel is spektr's own block letters, "
+                "The font in the Lyric Line mode; picking one sets lyric style to terminal (the backdrop row also shows only there). Pixel is spektr's own block letters, "
                 "sized to fit. The rest are FIGlet and TheDraw fonts from patorjk.com. "
                 "Big fonts need a big window: a line that does not fit drops to pixel, "
                 "then to plain text. Add your own: drop .flf, .tlf or .tdf files into "

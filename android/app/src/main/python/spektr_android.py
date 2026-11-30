@@ -404,9 +404,10 @@ class _Words:
         key = (id(found), span)
         if self._rows is not None and self._rows[0] == key:
             return self._rows[1]
-        words = tuple(line for _when, line in found.lines)
+        shown = _lyrics.with_breaks(found, span)
+        words = tuple(line for _when, line in shown)
         if found.synced:
-            times = tuple(when for when, _line in found.lines)
+            times = tuple(when for when, _line in shown)
         else:
             step = span / len(words) if span else _lyrics.UNSYNCED_STEP_S
             times = tuple(i * step for i in range(len(words)))

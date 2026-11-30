@@ -308,6 +308,13 @@ times them by the median of every upload (`_retime`). Timing always ranks first:
 the song's own script over timed romaji were tried and read as junk. A miss is appended to
 `MISS_LOG` (set by the app: config dir on desktop, the app's files on Android), never sent.
 
+## Breaks (2026-12-01)
+
+`with_breaks` adds a blank line where the singing stops: after the line's sung time and
+`BREAK_HOLD_S`, if `BREAK_MIN_S` or more remain. Every lyric mode already draws a blank line as a
+wait, so they all follow. A blank line's sweep span is the whole wait. Used by the desktop's and
+the tablet's row builders, not stored in `Lyrics`.
+
 ## Timed beats untimed, also against words in hand (2026-12-01)
 
 Not native: the exact lookup could hand over untimed Latin words, and the search then only swapped

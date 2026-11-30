@@ -79,9 +79,11 @@ def test_the_app_builds_the_song_rows_once_not_every_frame():
     again = Spektr._lyric_rows(host, found, 100.0)
     assert first is again, "the same words, the same tuple"
     words, times, pairs = first
-    assert words == ("one", "two") and times == (1.0, 4.0) and pairs == [(1.0, "one"), (4.0, "two")]
+    outro = 4.0 + lyrics.SUNG_MIN_S + lyrics.BREAK_HOLD_S       # a long wait follows the last line
+    assert words == ("one", "two", "") and times == (1.0, 4.0, outro)
+    assert pairs == [(1.0, "one"), (4.0, "two"), (outro, "")]
     other = lyrics.Lyrics([(1.0, "one")], True, 100.0)
-    assert Spektr._lyric_rows(host, other, 100.0)[0] == ("one",), "a new song is built afresh"
+    assert Spektr._lyric_rows(host, other, 100.0)[0] == ("one", ""), "a new song is built afresh"
 
 
 @pytest.mark.parametrize("name", FAMILY)

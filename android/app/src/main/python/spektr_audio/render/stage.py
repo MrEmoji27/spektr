@@ -143,6 +143,12 @@ def sung_clusters(block: Block, progress: float) -> int:
     return int(math.floor(min(1.0, max(0.0, progress)) * len(block.clusters) + 1e-6))
 
 
+def _mix(a: tuple, b: tuple, share: float) -> tuple:
+    """``a`` moved ``share`` of the way to ``b``, in eighths (a picture holds only so many colours)."""
+    t = round(min(1.0, max(0.0, share)) * 8) / 8
+    return tuple(int(round(x + (y - x) * t)) for x, y in zip(a, b))
+
+
 class Canvas:
     """An indexed picture: 0 the background, then ``STEPS`` shades of each colour used."""
 
@@ -512,7 +518,7 @@ class Stage:
             if e >= 1.0:
                 self.leaving = None
             else:
-                c = self._rgb(min(1.0, 0.40 * gain * (1.0 - e)))
+                c = _mix(self._rgb(min(1.0, 0.40 * gain)), can.bg, e)
                 self._block(can, old, left, int((can.h - old.height) / 2 - rise * e), colw, "c", c, c, 0)
         b = self.shown
         if b is None:
@@ -520,8 +526,8 @@ class Stage:
             self._dots(can, can.w / 2, can.h / 2, ch * 1.4, min(1.0, max(0.0, fill)))
             return
         seen = 0.25 + 0.75 * e
-        hi = self._rgb(min(1.0, gain * seen))
-        lo = self._rgb(min(1.0, 0.40 * gain * seen))
+        hi = _mix(can.bg, self._rgb(min(1.0, gain)), seen)
+        lo = _mix(can.bg, self._rgb(min(1.0, 0.40 * gain)), seen)
         roman = s.get("roman") or ()
         said = roman[index] if 0 <= index < len(roman) else ""
         under = Block(said, int(max(ch * 0.7, b.px * 0.26)), colw, 400) if said.strip() else None
