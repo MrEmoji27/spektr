@@ -557,3 +557,21 @@ Tests: `tests/test_capture_recovery.py` (dead, stalled, none then plugged, stop 
 The old `check_takes_the_default_output_and_stays` fake stream pushed nothing; it pushes silence now,
 as a real one does.
 
+## Exit with recorders open (2026-12-01)
+
+On Linux soundcard's own exit handler drains and disconnects PulseAudio under the mainloop lock.
+A `_LoopbackStream` pump still inside `rec.record` waits on that same lock. With streams left
+open the process either never exited (the Linux test run: 4241 passed, then a hang with 54
+threads) or aborted (three captures open: SIGABRT, exit 134). Now every stream joins `_OPEN`
+and every `Capture` joins `_CAPTURES` (weak sets); `load_soundcard` registers
+`_close_open_streams` once, after soundcard's import, so it runs first (atexit is last in, first
+out). It stops every capture (no reopen behind it), joins their threads, then stops and joins
+every stream. Repro, 6 runs each: 3 and 6 captures left open, all exit 0 (before: 134 and a
+hang). Test: `tests/test_capture_exit.py`.
+
+Two more holes, found on the next Linux run (still hung): the handler was registered only by
+`load_soundcard`, so a stream made from a device got another way never registered it; now
+`_hook_exit` runs from `_LoopbackStream.__init__` too, once soundcard is in `sys.modules`. And a
+pump that will not leave `record` after the join still deadlocks soundcard's drain: then
+`_close_open_streams` takes `soundcard.pulseaudio._pulse._shutdown` off the exit list
+(`atexit.unregister`). It only drains and disconnects; the OS closes the socket at exit.

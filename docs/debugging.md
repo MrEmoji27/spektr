@@ -831,6 +831,15 @@ system provides: PortAudio and libpulse (PipeWire gives you libpulse through
 `sudo apt install libportaudio2 libpulse0`. No sudo, on a lab PC? Then only the
 person who runs it can add them. Ask.
 
+### spektr will not quit on Linux
+
+**What you see.** You quit, the screen comes back, but the process sits there, or ends with
+`Aborted`. Fixed 2026-12-01.
+
+**What it is.** The audio library's own exit step waited for a lock that an open recorder
+held. spektr now closes every recorder before that step runs. If you still see it, run
+`spektr --doctor` and send the output.
+
 ### Scripts disabled
 
 **What you see.** `uninstall.ps1 cannot be loaded because running scripts is

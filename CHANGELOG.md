@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Linux: no hang or abort at exit (2026-12-01).** With audio recorders still open at exit, the
+process could wait forever or abort: the audio library's exit step needed a lock an open
+recorder held. Every recorder is closed first now. The Linux test run exits again.
+
 **Lyric Line's spectrum backdrop works with real text (2026-12-01).** The setting did nothing
 once the words were drawn as smooth text: the faint bars now sit under them.
 

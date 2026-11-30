@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import atexit
 import os
 import sys
 import threading
 import time
+import weakref
 from collections import deque
 from typing import Callable, NamedTuple, Optional
 
@@ -27,9 +29,51 @@ _HRESULTS = {
 }
 
 
+_OPEN: "weakref.WeakSet[_LoopbackStream]" = weakref.WeakSet()
+_CAPTURES: "weakref.WeakSet[Capture]" = weakref.WeakSet()
+_HOOKED = False
+
+
+def _close_open_streams() -> None:
+    """At exit, before soundcard's own exit handler: stop every recorder still open and wait for
+    its thread. On Linux soundcard's handler takes PulseAudio's lock, which a recorder in the
+    middle of ``record`` is waiting on: with streams left open the process hung for good or
+    aborted (three open: SIGABRT). The test suite left some open; a crash in the app can too."""
+    for cap in list(_CAPTURES):          # first: no capture may open a new stream behind us
+        cap.stop_asked = True
+        cap._running = False
+    for cap in list(_CAPTURES):
+        t = cap._thread
+        if t is not None and t.is_alive() and t is not threading.current_thread():
+            t.join(timeout=1.0)
+    streams = list(_OPEN)
+    for st in streams:
+        st.stop()
+    for st in streams:
+        st.close()
+    if any(st._thread.is_alive() for st in streams):
+        # A recorder that will not come out of record() holds PulseAudio's lock for good: skip
+        # soundcard's drain-and-disconnect, the one step that waits on it. The OS closes the
+        # connection when the process ends.
+        pulse = getattr(sys.modules.get("soundcard.pulseaudio"), "_pulse", None)
+        if pulse is not None:
+            atexit.unregister(pulse._shutdown)
+
+
+def _hook_exit() -> None:
+    """Register ``_close_open_streams`` once, and only once soundcard is imported: atexit runs
+    last in, first out, so it must come after soundcard's own handler to run before it."""
+    global _HOOKED
+    if not _HOOKED and "soundcard" in sys.modules:
+        atexit.register(_close_open_streams)
+        _HOOKED = True
+
+
 def load_soundcard():
     """Import ``soundcard``, with the shutdown crash patched out."""
     import soundcard as sc
+
+    _hook_exit()
 
     try:
         from soundcard import mediafoundation as _mf
@@ -231,6 +275,8 @@ class _LoopbackStream:
         self.pushed = 0
         self.opened = False
         self._ready = threading.Event()
+        _OPEN.add(self)
+        _hook_exit()                     # a device can come from soundcard without load_soundcard
         self._thread = threading.Thread(target=self._pump, daemon=True)
         self._thread.start()
         self._ready.wait(timeout=5.0)
@@ -379,6 +425,7 @@ class Capture:
         self.notes: list[str] = []
         self._thread: threading.Thread | None = None
         self._session = 0
+        _CAPTURES.add(self)
 
     #: Set by stop(): a start that was put off (the app starts capture after its first frame)
     #: must not undo a stop that came first.
