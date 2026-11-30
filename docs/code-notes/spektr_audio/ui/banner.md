@@ -176,6 +176,15 @@ drawn small, 3 to 7 rows by the window's height (`PICTURE_ROWS`, `_picture_rows`
 screen's background in its styles swapped for the card's surface (`_on_card`), so the picture
 sits on the card; then the message; then the countdown. The border colour pulses with the beat.
 
+**The music's frame (2026-12-01).** A plain note (`_framed`: information, not barebones, a feed)
+drops the CSS border and padding and draws its own frame round the rows (`ui/bannerframe.py`):
+the top edge is the spectrum with the title cut into it, the sides are a level meter each, the
+corners light on the beat, the bottom edge is the time left with the mode and theme cut into it.
+Every style wears it, minimal too. Warnings and errors keep the CSS box above. It costs about
+0.4 ms a frame: the inner rows are wrapped, not repainted. Tried against it and dropped: no box,
+the card fading into the screen, and a drifting glow behind the words. On a mode that fills the
+screen (Plasma) both were a dark box.
+
 **The layer.** The rack used Textual's private `_toastrack` layer, which only exists while
 Textual's own notifications are enabled; without it the rack fell under the panels. spektr's
 screen now declares its own top layer, `banners` (`Screen { layers: base overlay banners; }`).

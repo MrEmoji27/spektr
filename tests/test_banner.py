@@ -523,8 +523,8 @@ def test_a_banner_shows_the_real_mode_small_in_the_theme(tmp_path):
             await pilot.pause(0.6)
             card = next(b for b in _banners(app) if b.heading == "listening")
             lines = [r.plain for r in card.render().renderables]
-            seen["head"] = f"{card.border_title} {card.border_subtitle}"
-            seen["picture"] = len(lines) - 2
+            seen["head"] = f"{lines[0]} {lines[-1]}"          # the music's frame: title on top, tag below
+            seen["picture"] = len(lines) - 3                   # top edge, the words, bottom edge
 
     asyncio.run(run())
     assert seen["rows"] == banner.MINI_ROWS and seen["cached"]
@@ -745,7 +745,7 @@ def test_the_banner_style_setting_picks_the_picture(tmp_path, style):
             seen["live"] = bool(calls)
 
     asyncio.run(run())
-    picture = len(seen["lines"]) - 2
+    picture = len(seen["lines"]) - 3                   # the frame's two edges and the words
     if style == "minimal":
         assert picture == 0 and not seen["live"]
     else:
@@ -795,3 +795,28 @@ def test_a_mode_that_draws_nothing_small_gets_its_name_instead(tmp_path):
 
     asyncio.run(run())
     assert seen["mini"] is None and seen["picture"]
+
+
+def test_a_plain_note_wears_the_music_frame_and_a_warning_does_not(tmp_path):
+    """The top edge is the spectrum, the sides meters, the bottom the time left (bannerframe)."""
+    seen = {}
+
+    async def run() -> None:
+        app = _app(tmp_path)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.notify("x", title="note", timeout=30)
+            app.notify("y", title="careful", severity="warning", timeout=30)
+            await pilot.pause(0.6)
+            note = next(b for b in _banners(app) if b.heading == "note")
+            warn = next(b for b in _banners(app) if b.heading == "careful")
+            seen["note"] = [r.plain for r in note.render().renderables]
+            seen["warn"] = [getattr(r, "plain", "") for r in warn.render().renderables]
+
+    asyncio.run(run())
+    rows = seen["note"]
+    assert rows[0].startswith("╭") and rows[0].endswith("╮") and "note" in rows[0]
+    assert rows[-1].startswith("╰") and rows[-1].endswith("╯")
+    assert all(r[0] in "│┃" and r[-1] in "│┃" for r in rows[1:-1])
+    assert len({len(r) for r in rows}) == 1                  # every row the same width
+    assert not seen["warn"][0].startswith("╭")
