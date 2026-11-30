@@ -786,9 +786,10 @@ def test_a_mode_that_draws_nothing_small_gets_its_name_instead(tmp_path):
     assert seen["mini"] is None and seen["picture"]
 
 
-def test_a_minimal_note_is_a_subtitle_on_the_modes_own_background(tmp_path):
-    """The user's pick (2026-12-01): no box, no bar, a strip of the screen's background as wide as
-    the words, bottom right. A warning keeps its box."""
+def test_a_minimal_note_is_glass_the_mode_runs_round_its_letters(tmp_path):
+    """The user's pick (2026-12-01): no box, no bar, no strip. Only the cells under the letters
+    are dark and left to Textual; the picture takes every other cell, the gap between the words
+    too. A warning keeps its box."""
     seen = {}
 
     async def run() -> None:
@@ -800,17 +801,21 @@ def test_a_minimal_note_is_a_subtitle_on_the_modes_own_background(tmp_path):
             await pilot.pause(0.8)
             note = next(b for b in _banners(app) if b.heading == "mode")
             warn = next(b for b in _banners(app) if b.heading == "warn")
-            seen["text"] = note.render().plain
+            line = note.render()
+            seen["text"] = line.plain
+            seen["dark"] = [line.get_style_at_offset(app.console, i).bgcolor is not None
+                            for i in range(len(line.plain))]
             seen["border"] = note.styles.border.top[0]
-            seen["width"] = note.outer_size.width
-            seen["bg"] = note.styles.background.hex.lower()
-            seen["screen"] = (app.viz.palette.theme.bg or "#000000").lower()
+            seen["clear"] = note.styles.background.a == 0
+            seen["boxes"] = [(r.width, r.height) for r in note.glass_boxes()]
+            seen["regions"] = app.banner_regions()
+            seen["note_box"] = note.region
             seen["warn_border"] = warn.styles.border.top[0]
-            seen["right"] = note.region.right == app.size.width
 
     asyncio.run(run())
     assert seen["text"] == "mode  Lanterns"
-    assert seen["border"] in ("", "none")
-    assert seen["width"] == len("mode  Lanterns") + 2         # the words and a space each side
-    assert seen["bg"] == seen["screen"]
+    assert seen["dark"] == [True] * 4 + [False] * 2 + [True] * 8    # dark under letters, clear between
+    assert seen["border"] in ("", "none") and seen["clear"]
+    assert seen["boxes"] == [(4, 1), (8, 1)]
+    assert seen["note_box"] not in seen["regions"]                 # the picture is not cut out whole
     assert seen["warn_border"] not in ("", "none")

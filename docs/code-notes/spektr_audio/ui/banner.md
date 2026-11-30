@@ -200,7 +200,7 @@ blank mode (`off` group) gets no picture at all.
 |---|---|
 | `postcard` (default) | the live mini view; the name card when there is none |
 | `name` | always the name card; `mini_frame` is never called, so it costs less |
-| `minimal` | a subtitle (`_strip`, 2026-12-01): no border, no bar, the title and words on the screen's background, as wide as the words; warnings and errors keep the box |
+| `minimal` | glass (`glass()`, 2026-12-01): no border, no bar, no strip; the picture runs round the letters, only their cells dark; warnings and errors keep the box |
 
 `Banner._style()` reads it on every frame, so a change shows on the cards already up.
 Barebones still wins: plainer than `minimal`, with no motion either.
@@ -241,4 +241,16 @@ as before; no countdown. Each note stands in its own `_Lane` (full width, aligne
 rack aligned its rows as one block, so a narrow strip under a wide note sat at the wide one's
 left edge. The rack keeps its notes in `_notes`: a note mounts inside its lane a moment later,
 and a query missed it, so a quick repeat stacked twice.
+
+## Minimal is glass (2026-12-01, the same day)
+
+The user, seeing the strip: "go deeper with the blend and do glass". `glass()` replaced `_strip`:
+the note's background is transparent and only runs of letters carry the mode's background
+(`glass_runs`: a single space keeps a phrase together, two or more let the mode through).
+`glass_boxes()` hands the app one 1-row Region per run, and `app.banner_regions` gives those, not
+the note's box, to the picture's skip mask (`widget._skip`): the direct writer and the sixel
+painter already cut round any cell (free runs per row), and `ride_along` puts the picture back
+over Textual's paint of the note's blank cells inside the same write, so the mode runs up to
+every letter with no flicker. Textual alone (no direct writing: other terminals, headless tests)
+cannot show another widget through blank cells: there the note reads as the strip did.
 

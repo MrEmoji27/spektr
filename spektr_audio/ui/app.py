@@ -605,7 +605,10 @@ class Spektr(App):
         pixels when pixels are on; Textual draws only inside them. A panel used to hand the whole
         screen back to Textual, so every mode dropped from pixels to text while one was open."""
         rack = getattr(self, "_banners", None)
-        boxes = [] if rack is None else [b.region for b in rack.query(banner.Banner)]
+        boxes = []
+        for b in ([] if rack is None else rack.query(banner.Banner)):
+            # Glass (minimal): only the letters' cells are Textual's; the picture runs round them.
+            boxes.extend(b.glass_boxes() if b.glass() else [b.region])
         panel = self._overlay
         if panel is not None:
             inner = panel.query("#panel")
@@ -2261,8 +2264,8 @@ class Spektr(App):
                 self._set_banner_style,
                 "How a banner looks. postcard: the mode playing live and small above the "
                 "words, or its name, animated, when it cannot draw that small. name: always "
-                "the animated name, never the live mode. minimal: a subtitle, the words alone "
-                "on a strip of the mode's own background, no box, no bar. Warnings and errors "
+                "the animated name, never the live mode. minimal: glass, the words alone on the "
+                "mode, which runs round every letter; only the cells under the letters go dark. Warnings and errors "
                 "keep their box. Barebones goes plainer still.",
             ),
             Setting(

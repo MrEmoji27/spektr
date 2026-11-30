@@ -314,23 +314,37 @@ class Banner(Widget):
             self._look, self._restyled, self._beat = look, {}, -1
         return self._card
 
-    def _strip(self) -> bool:
-        """A plain note in the minimal style is a subtitle (the user's pick, 2026-12-01): no box,
-        no bar, the words on a strip of the mode's own background just as wide as they are, so on
-        a dark scene it is gone but for the words. Warnings and errors keep their box."""
+    def glass(self) -> bool:
+        """A plain note in the minimal style is glass (the user's pick, 2026-12-01, after a
+        subtitle strip): no box, no bar, no strip. The words sit on the mode itself; only the
+        cells under the letters are dark, so they read, and the picture runs up to every letter
+        and through the gaps between the words (``glass_boxes``: the app leaves only those cells
+        to Textual). Warnings and errors keep their box."""
         return self.severity == "information" and self._style() == "minimal" and not self._bare()
+
+    def glass_boxes(self) -> list:
+        """The screen cells this note's letters take, one row run each: what the picture leaves."""
+        from textual.geometry import Region
+
+        if not self.is_mounted:
+            return []
+        at = self.content_region
+        return [Region(at.x + x0, at.y + y, x1 - x0, 1) for y, x0, x1 in getattr(self, "_runs", ())
+                if y < at.height and x0 < at.width]
+
+    def _screen_bg(self) -> str:
+        feed = self._feed()
+        return (getattr(getattr(feed[5], "theme", None), "bg", None) if feed else None) or "#000000"
 
     def _dress(self, pulse: float = 0.0) -> None:
         c = self._colours()
-        if self._strip():
-            feed = self._feed()
-            screen = (getattr(getattr(feed[5], "theme", None), "bg", None) if feed else None) or "#000000"
-            if self._beat != ("strip", screen):
-                self._beat = ("strip", screen)
+        if self.glass():
+            if self._beat != "glass":
+                self._beat = "glass"
                 self.styles.border = ("none", "black")
                 self.styles.padding = (0, 1)
                 self.styles.width = "auto"
-                self.styles.background = screen
+                self.styles.background = "transparent"
                 self.border_title = self.border_subtitle = ""
             return
         self._edge, self._ink = c["edge"], c["ink"]
@@ -409,7 +423,7 @@ class Banner(Widget):
 
     def render(self):
         now = time.monotonic()
-        if self._strip():
+        if self.glass():
             c = self._colours()
             body = _body(self.text, self.markup, c["ink"])
             line = Text(no_wrap=True)
@@ -417,7 +431,18 @@ class Banner(Widget):
                 line.append(self.heading, Style(color=c["edge"], bold=True))
                 line.append("\n" if "\n" in body.plain else "  ")
             line.append_text(body)
-            return reveal(line, now - self.born)
+            line = reveal(line, now - self.born)
+            # Dark only under the words: a run of letters (single spaces inside a run stay with it,
+            # so a word or a short phrase reads as one); two or more spaces let the mode through.
+            self._runs = glass_runs(line.plain)
+            dark = Style(bgcolor=self._screen_bg())
+            at = 0
+            for y, row in enumerate(line.plain.split("\n")):
+                for yy, x0, x1 in self._runs:
+                    if yy == y:
+                        line.stylize(dark, at + x0, at + x1)
+                at += len(row) + 1
+            return line
         feed = self._feed()
         width = max(1, self.content_size.width or BODY)
         c = self._colours()
@@ -449,6 +474,24 @@ class Banner(Widget):
         bar.append("─" * (width - full), style=Style(color=c["dim"]))
         lines.append(bar)
         return Group(*lines)
+
+
+def glass_runs(plain: str) -> list[tuple[int, int, int]]:
+    """(row, first column, past the last) of each run of letters in ``plain``; a single space
+    joins two runs, two or more part them."""
+    runs = []
+    for y, row in enumerate(plain.split("\n")):
+        x = 0
+        n = len(row)
+        while x < n:
+            if row[x] == " ":
+                x += 1
+                continue
+            start = x
+            while x < n and (row[x] != " " or (x + 1 < n and row[x + 1] != " " and x > start)):
+                x += 1
+            runs.append((y, start, x))
+    return runs
 
 
 def reveal(body: Text, age: float) -> Text:
