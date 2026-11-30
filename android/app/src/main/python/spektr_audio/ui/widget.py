@@ -10,7 +10,7 @@ from textual.reactive import reactive
 from textual.strip import Strip
 from textual.widget import Widget
 
-from .. import crash, dissolve, termcaps, termenv
+from .. import crash, dissolve, fontstyles, termcaps, termenv
 from .. import display as display_probe
 from .. import lyrictext as LT
 from .. import modes as mode_registry
@@ -1295,15 +1295,20 @@ class AudioVisualizer(Widget):
             return False
 
     def _stage_wanted(self, name: str) -> bool:
-        """Lyrics, Lyric Line and TTY as real text in pixels (render/stage.py): "lyric text" real,
-        sixel on, a system that can draw text, the mode on screen and not mid-morph."""
-        if (name not in STAGE_MODES or self.settings.lyric_text != "real" or name != self.mode_name
+        """Lyrics, Lyric Line and TTY as real text in pixels (render/stage.py): a style other than
+        terminal, sixel on, a system that can draw text, the mode on screen and not mid-morph."""
+        if (name not in STAGE_MODES or self._style_of(name) == "terminal" or name != self.mode_name
                 or self._dissolve_from is not None or not textraster.available()):
             return False
         try:
             return self._painting_directly() and self._sixel_wanted()
         except Exception:  # noqa: BLE001 — a bare widget with no app
             return False
+
+    def _style_of(self, name: str) -> str:
+        """The font style ``name`` draws (fontstyles): TTY has its own, the rest share one."""
+        chosen = self.settings.tty_style if name == "TTY" else self.settings.lyric_style
+        return fontstyles.effective(chosen, name)
 
     def _stage_takes(self, scale: int) -> bool:
         """Whether this frame's sheet goes out as real text. TTY keeps its terminal in the grid and
@@ -1335,7 +1340,7 @@ class AudioVisualizer(Widget):
         can = self._stage.draw(self._stage_sheet, region.width * cw, rows * ch, (cw, ch),
                                [sixel._rgb(hx) for hx in pal.hexes], bg, now, dt,
                                self.settings.lyric_sweep, self.settings.word_pop,
-                               self.settings.lyric_size)
+                               self.settings.lyric_size, self._style_of(self.mode_name))
         table = can.table()
         lut = np.array([(r << 16) | (g << 8) | b for r, g, b in table], dtype=np.int32)
         packed = lut[can.img]

@@ -12,7 +12,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import Footer, Header
 
-from .. import __version__, config, fonts, lyrics, nowplaying
+from .. import __version__, config, fonts, fontstyles, lyrics, nowplaying
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
@@ -46,7 +46,7 @@ LYRICS_POLL_SECONDS = 1.0
 #: How far ``[`` and ``]`` move the words against the music, in seconds.
 LYRICS_NUDGE_S = 0.5
 #: The settings rows that live on the lyrics page, in the order it shows them.
-LYRIC_ROWS = ("lyrics_lookup", "lyric_text", "lyric_size", "lyrics_script", "native_letters", "lyric_sweep", "word_pop", "lyric_reading",
+LYRIC_ROWS = ("lyrics_lookup", "lyric_style", "tty_style", "lyric_size", "lyrics_script", "native_letters", "lyric_sweep", "word_pop", "lyric_reading",
               "lyrics_delay", "lyrics_align", "lyric_line_backdrop", "lyric_line_font")
 #: The settings rows that live on the source page.
 SOURCE_ROWS = ("source_input", "source_device", "source_live")
@@ -1743,10 +1743,24 @@ class Spektr(App):
             self.settings.lyric_sweep = choice
             self._save_settings()
 
-    def _set_lyric_text(self, choice: str) -> None:
-        """Real text in pixels, or the grid's letters, for Lyrics, Lyric Line and TTY."""
-        if choice in config.LYRIC_TEXTS:
-            self.settings.lyric_text = choice
+    def _style_label(self, style: str) -> str:
+        """A lyric style as its row names it: with why the mode on screen will not take it."""
+        try:
+            mode = self.viz.mode_name
+        except Exception:  # noqa: BLE001 — no widget yet, or on the way out
+            mode = ""
+        return fontstyles.label(style, mode if mode != "TTY" else "")
+
+    def _set_lyric_style(self, choice: str) -> None:
+        """The font style of Lyrics and Lyric Line."""
+        if choice in fontstyles.STYLES:
+            self.settings.lyric_style = choice
+            self._save_settings()
+
+    def _set_tty_style(self, choice: str) -> None:
+        """TTY's own font style."""
+        if choice in fontstyles.offered("TTY"):
+            self.settings.tty_style = choice
             self._save_settings()
 
     def _set_lyric_size(self, choice: str) -> None:
@@ -2105,14 +2119,23 @@ class Spektr(App):
                 "Chinese) stays smooth under word.",
             ),
             Setting(
-                "lyric_text",
-                "lyric text",
-                config.LYRIC_TEXTS,
+                "lyric_style",
+                "lyric style",
+                fontstyles.STYLES,
+                self._style_label,
+                self._set_lyric_style,
+                "The font of Lyrics and Lyric Line. spektr picks the face for the song's language. "
+                "Handwritten and pixel are for Lyric Line only; Lyrics shows clean for them. "
+                "Terminal is the terminal's own letters. The others need pixels on sixel, on Windows.",
+            ),
+            Setting(
+                "tty_style",
+                "tty style",
+                fontstyles.offered("TTY"),
                 lambda v: v,
-                self._set_lyric_text,
-                "How Lyrics, Lyric Line and TTY write. Real: smooth text in the system's own fonts, "
-                "every script shaped, as on Android; needs pixels on sixel, on Windows. Grid: the "
-                "terminal's letters, with the lyric line font below.",
+                self._set_tty_style,
+                "TTY's own font: pixel, clean, or the terminal's letters. It takes no other style: "
+                "it is a terminal.",
             ),
             Setting(
                 "lyric_size",
@@ -2120,7 +2143,7 @@ class Spektr(App):
                 config.LYRIC_SIZES,
                 lambda v: v,
                 self._set_lyric_size,
-                "How big the words are with lyric text real, in Lyrics and Lyric Line.",
+                "How big the words are in Lyrics and Lyric Line, in any style but terminal.",
             ),
             Setting(
                 "word_pop",
@@ -2308,7 +2331,8 @@ class Spektr(App):
             "lyrics_align": s.lyrics_align,
             "lyric_sweep": s.lyric_sweep,
             "word_pop": s.word_pop,
-            "lyric_text": s.lyric_text,
+            "lyric_style": s.lyric_style,
+            "tty_style": s.tty_style,
             "lyric_size": s.lyric_size,
             "lyric_reading": s.lyric_reading,
             "native_letters": s.native_letters,

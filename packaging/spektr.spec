@@ -81,7 +81,8 @@ for package in (
 # never load a mode at all.
 hiddenimports += collect_submodules("spektr_audio.modes")
 datas += collect_data_files("spektr_audio.data")
-datas += collect_data_files("spektr_audio.fonts")
+# The .ttf faces are for real text, which only Windows draws.
+datas += collect_data_files("spektr_audio.fonts", excludes=[] if sys.platform == "win32" else ["*.ttf"])
 datas += collect_data_files("spektr_audio.shaders")
 hiddenimports.append("spektr_audio.render._runs")
 hiddenimports.append("spektr_audio.render._sixel")  # C sixel encoder; numpy fallback otherwise

@@ -203,9 +203,10 @@ picture's dots fly across and land in the new mode while it draws in around them
 Timed words are taken over untimed ones even when they are in another script, so a song does not
 run ahead because its only timed copy is in Hindi letters.
 
-**Real text.** With pixels on sixel (Windows), Lyrics, Lyric Line and TTY write in the system's
-own fonts, as on Android: every script shaped, a smooth sweep, glow on the word being sung. Set
-**lyric size** to taste, or **lyric text: grid** for the terminal's letters.
+**Real text.** With pixels on sixel (Windows), Lyrics, Lyric Line and TTY write real text, as on
+Android: every script shaped, a smooth sweep, glow on the word being sung. Six styles under
+**lyric style** (clean, bold, rounded, serif, handwritten, pixel) and **terminal** for the
+terminal's own letters. TTY types in a pixel face. **Lyric size** to taste.
 
 The **Lyrics** mode reads your player's real position once a second, so the words
 follow a seek, a pause or a new song by themselves. The line being sung is bright

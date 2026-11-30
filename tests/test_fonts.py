@@ -266,7 +266,9 @@ def test_the_fonts_are_packaged_with_the_wheel_and_the_exe():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '"spektr_audio.fonts"' in pyproject and "*.flf" in pyproject and "*.tdf" in pyproject
     spec = (ROOT / "packaging" / "spektr.spec").read_text(encoding="utf-8")
-    assert 'collect_data_files("spektr_audio.fonts")' in spec
+    assert 'collect_data_files("spektr_audio.fonts"' in spec
+    assert "*.ttf" in pyproject                       # the real-text faces; only Windows' exe takes them
+    assert '[] if sys.platform == "win32" else ["*.ttf"]' in spec
 
 
 def test_each_figlet_font_keeps_its_credits():

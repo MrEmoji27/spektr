@@ -16,6 +16,9 @@ at the width of the sung letters, from the right for right-to-left lines.
 The widget sends only the rows of cells that changed (`_paint_stage`). A still line costs nothing.
 Measured at 190x48, 10x20 cells: draw 1 ms (Lyric Line 8-12), changed rows encoded in 2-25 ms.
 
+Styles (2026-12-01): `styled()` asks `fontstyles` for the line's face and takes it only if it has
+every letter. A new song or style lays everything out again.
+
 TTY's face (2026-12-01): Press Start 2P, the user's pick from seven mockups. Shipped in
 `spektr_audio/fonts` (SIL OFL), loaded for this process only. It has no Indian, Arabic or Japanese
 letters, so such a line is typed in Consolas (`tty_face`). The tablet still types in its system

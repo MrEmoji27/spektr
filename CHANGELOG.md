@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Font styles (2026-12-01).** Real-text lyrics take a style by name: clean, bold, rounded, serif,
+handwritten, pixel, terminal. The face follows the song's script. A mode that a style does not
+suit says so and shows clean. TTY has its own, pixel by default. The **lyric text** setting is
+gone: **terminal** is what grid was.
+
 **TTY's real text is a pixel face (2026-12-01).** On the desktop TTY now types in Press Start 2P.
 Lines in letters it does not have are typed in Consolas.
 

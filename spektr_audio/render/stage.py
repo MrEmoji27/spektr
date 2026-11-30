@@ -9,6 +9,7 @@ import unicodedata
 
 import numpy as np
 
+from .. import fontstyles
 from .. import lyrictext as LT
 from . import textraster as TR
 
@@ -28,14 +29,27 @@ SIZES = {"normal": 1.0, "large": 1.3, "larger": 1.6, "huge": 2.0}
 ROWS = 40
 COLOURS = 31
 SANS, MONO = "Segoe UI", "Consolas"
-#: TTY's own face, a pixel font spektr brings (the user's pick, 2026-12-01), and its one weight.
-#: A line it has no letters for (Hindi, Urdu, Japanese) is typed in ``MONO``.
+#: TTY's pixel face (the user's pick, 2026-12-01).
 TTY_FACE = "Press Start 2P"
 
 
-def tty_face(text: str, weight: int = 400) -> tuple[str, int]:
+def _has(family: str, text: str) -> bool:
+    """Whether ``family`` can write all of ``text`` (joiners are not letters)."""
+    return TR.covers(text.replace("\u200c", "").replace("\u200d", ""), family)
+
+
+def styled(style: str, text: str, mode: str, weight: int, japanese: bool = False) -> tuple[str, int]:
+    """The family and weight for ``text``: the style's face for its script when that face has
+    every letter, else the system's (``MONO`` for TTY, ``SANS`` elsewhere) at ``weight``."""
+    got = fontstyles.face(style, text, mode, japanese)
+    if got and _has(got[0], text):
+        return got
+    return (MONO if mode == "TTY" else SANS), weight
+
+
+def tty_face(text: str, weight: int = 400, style: str = "pixel") -> tuple[str, int]:
     """The family and weight TTY types ``text`` in."""
-    return (TTY_FACE, 400) if TR.covers(text, TTY_FACE) else (MONO, weight)
+    return styled(style, text, "TTY", weight)
 
 
 def right_to_left(text: str) -> bool:
@@ -219,6 +233,8 @@ class Stage:
         self.tty = None
         self.tty_changed = 0.0
         self._big: dict = {}
+        self.styled = None
+        self.style, self.japanese = "clean", False
 
     # ── shared pieces ──────────────────────────────────────────────────────
 
@@ -262,7 +278,7 @@ class Stage:
                 if p1 > p0:
                     c0, c1 = ((pad + width - p1, pad + width - p0) if b.rtl else (pad + p0, pad + p1))
                     spread = max(1, int(round(b.px * 0.05)))
-                    halo = _soft(m[:, c0:c1], spread, 0.62 * pop)
+                    halo = _soft(m[:, c0:c1], spread, 0.62 * pop * min(1.0, b.px / 60.0))   # small type: gentler
                     can.blit(halo, rx + c0 - 2 * spread, ry - 2 * spread, hi, under=True)
 
     def _pop(self, b: Block, sung: int, key, now: float, how: str, sweep: str) -> tuple[float, tuple]:
@@ -305,9 +321,17 @@ class Stage:
     # ── the three pictures ─────────────────────────────────────────────────
 
     def draw(self, sheet: dict, w: int, h: int, cell: tuple, ramp: list, bg: tuple, now: float, dt: float,
-             sweep: str = "smooth", pop: str = "glow", size: str = "normal") -> Canvas:
+             sweep: str = "smooth", pop: str = "glow", size: str = "normal",
+             style: str = "") -> Canvas:
         """``sheet`` (``Ctx.stage``) as a ``w`` x ``h`` picture; ``cell`` is a cell's pixel size."""
         self.sheet, self.ramp = sheet, ramp
+        style = style or ("pixel" if sheet["kind"] == "tty" else "clean")
+        if (sheet["id"], style) != self.styled:      # a new song or style: lay everything out again
+            self.styled = (sheet["id"], style)
+            self.japanese = LT.language(sheet["lines"]) == "ja"
+            self.key, self._big = None, {}
+            self.line = None
+        self.style = style
         can = Canvas(w, h, bg)
         ch = max(cell[1], h // ROWS)
         cw = ch // 2
@@ -391,7 +415,8 @@ class Stage:
         def get(i: int):
             # Only the lines near the screen are laid out: a long song's rest never is.
             if self.blocks[i] is None:
-                self.blocks[i] = Block(lines[i], int(ch * 0.95), colw, 500)
+                family, weight = styled(self.style, lines[i], "Lyrics", 500, self.japanese)
+                self.blocks[i] = Block(lines[i], int(ch * 0.95), colw, weight, family)
                 said = roman[i] if i < len(roman) else ""
                 self.reads[i] = Block(said, int(ch * 0.55), colw, 400) if said.strip() else False
             return self.blocks[i], self.reads[i]
@@ -455,16 +480,17 @@ class Stage:
         if got is None:
             rows, room = 3 + int(scale - 1.0 + 0.5), h * min(0.92, 0.7 + 0.22 * (scale - 1.0))
             lo, hi = 8, max(9, int(h * 0.32 * scale))
+            family, weight = styled(self.style, text, "Lyric Line", 800, self.japanese)
             while hi - lo > 2:
                 mid = (lo + hi) // 2
-                b = Block(text, mid, int(w * 0.92), 800)
+                b = Block(text, mid, int(w * 0.92), weight, family)
                 if len(b.rows) <= rows and b.height <= room and b.width <= w * 0.92:
                     lo = mid
                 else:
                     hi = mid
             if len(self._big) > 64:
                 self._big.clear()
-            got = self._big[key] = Block(text, lo, int(w * 0.92), 800)
+            got = self._big[key] = Block(text, lo, int(w * 0.92), weight, family)
         return got
 
     def _line(self, can: Canvas, ch: int, now: float, resting: bool, sweep: str, pop: str,
@@ -537,7 +563,7 @@ class Stage:
         if key != self.key:
             size = ch * 3.2
             while True:
-                family, weight = tty_face(text, 700)
+                family, weight = tty_face(text, 700, self.style)
                 b = Block(text, int(size), colw, weight, family)
                 if (len(b.rows) <= 3 and b.height <= band_h * 0.5) or size <= ch * 0.9:
                     break
@@ -574,7 +600,7 @@ class Stage:
         ease = 1.0 - (1.0 - moved) ** 2
         px = int(ch * 0.95)
         row_h = ch * 1.25
-        line_h = TR.size("Ag", px, 400, TTY_FACE)[1]
+        line_h = TR.size("Ag", px, 400, tty_face("Ag", 400, self.style)[0])[1]
         k, j = 0, i - 1
         while j >= 0 and k < len(TTY_RANKS):
             t = lines[j]
@@ -587,7 +613,7 @@ class Stage:
             if y < y0:
                 break
             rtl = right_to_left(t)
-            family = tty_face(t)[0]
+            family = tty_face(t, 400, self.style)[0]
             if TR.size(t, px, 400, family, rtl)[0] > colw:
                 cs = LT.clusters(t)
                 while cs and TR.size("".join(cs) + "...", px, 400, family, rtl)[0] > colw:

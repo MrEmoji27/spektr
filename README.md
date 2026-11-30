@@ -346,10 +346,12 @@ Still frames of a few of them, straight from the render path: **[docs/gallery.md
 
 ## Real text lyrics
 
-On Windows, with pixels on sixel, **Lyrics**, **Lyric Line** and **TTY** write in the system's
-own fonts, like the Android app. Every script is shaped. Two settings on the lyrics page:
-**lyric text** (real or grid) and **lyric size** (normal, large, larger, huge). The lyric line
-font setting belongs to grid. Other terminals and systems use grid.
+On Windows, with pixels on sixel, **Lyrics**, **Lyric Line** and **TTY** write real text, like the
+Android app. Every script is shaped. Pick a **lyric style** on the lyrics page: clean, bold,
+rounded, serif, handwritten, pixel or terminal. spektr takes the face that fits the song's
+language. Handwritten and pixel are for Lyric Line only; Lyrics shows clean for them. TTY has its
+own **tty style**: pixel, clean or terminal. **Lyric size** goes from normal to huge. Terminal is
+the terminal's own letters, and what other terminals and systems always use.
 
 ## Themes
 

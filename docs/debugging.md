@@ -319,9 +319,13 @@ words are spread evenly and drift). Some songs have one timed copy, made for one
 cut of the song starts its words elsewhere. `[` and `]` move the words half a second a press.
 
 **Real text or grid?** Lyrics, Lyric Line and TTY write real text only when all hold: Windows,
-**pixels** on sixel, **lyric text** real, no pop-up notice up, not mid-morph. Otherwise the grid
-draws the words. Words wrong or slow in real text: set **lyric text** to grid and compare.
-The grid's **lyric line font** does nothing under real text.
+**pixels** on sixel, the style is not **terminal**, no pop-up notice up, not mid-morph. Otherwise
+the grid draws the words. Words wrong or slow: set the style to terminal and compare. The grid's
+**lyric line font** is used by terminal only.
+
+**A line shows in a plain face though a style is picked.** The style has no face for that script
+(rounded has no Hindi, pixel only Latin), or the face lacks one of its letters, or the mode
+refuses the style (the row says why).
 
 **What it is.** The Lyrics mode draws the words of the song. There are none
 inside the music, so spektr asks [lrclib.net](https://lrclib.net) for them,

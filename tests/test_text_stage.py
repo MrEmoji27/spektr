@@ -49,8 +49,8 @@ def test_indexed_sixel_draws_the_picture_it_was_given():
 
 
 def test_settings_keep_only_known_choices():
-    s = config.Settings(lyric_text="nonsense", lyric_size="vast").clamp()
-    assert (s.lyric_text, s.lyric_size) == ("real", "normal")
+    s = config.Settings(lyric_style="nonsense", tty_style="serif", lyric_size="vast").clamp()
+    assert (s.lyric_style, s.tty_style, s.lyric_size) == ("clean", "pixel", "normal")
     assert tuple(stage.SIZES) == config.LYRIC_SIZES
 
 

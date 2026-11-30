@@ -667,7 +667,7 @@ def test_a_line_handed_to_the_terminal_as_text_is_not_lost_under_pixels(tmp_path
     async def run() -> None:
         app = _sixel_app(tmp_path, mode)
         app.settings.lyrics_script = "native"
-        app.settings.lyric_text = "grid"           # real text has its own test below
+        app.settings.lyric_style = app.settings.tty_style = "terminal"   # real text: tested below
         app.lyrics_view = lambda **kw: _lyric_view("ready", line)
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.pause(0.3)
