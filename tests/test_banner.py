@@ -175,7 +175,57 @@ def test_every_mode_has_its_own_name_animation():
     assert set(plan) == set(modes.names())
     assert len(set(plan.values())) == len(plan)                       # no two modes share one
     assert {effect for effect, _ in plan.values()} == set(namecard.EFFECTS)
-    assert plan["Maelstrom"][0] == "whirl" and plan["Maelstrom (o)"][0] == "whirl"
+    assert plan["Maelstrom"][0] == "whirl"
+
+
+def _font_height(name):
+    from spektr_audio import fonts
+
+    key = namecard.MODE_FONTS[name]
+    font = fonts.load(key)
+    art = fonts.render(key, fonts.prepare(namecard._shown_name(name), font))
+    return art.height, art.width
+
+
+def test_every_mode_has_a_font_that_fits_the_full_card():
+    """At the user's size (7 rows, 50 wide) each name is drawn in its own font, never a fallback.
+    A font that did not fit used to fall back silently: many modes ended in the same face."""
+    from spektr_audio import fonts, modes
+
+    for m in modes.MODES:
+        key = namecard.MODE_FONTS.get(m.name)
+        assert key and fonts.load(key) is not None, m.name
+        h, w = _font_height(m.name)
+        assert h <= 7 and w <= 50, (m.name, key, h, w)
+        chars, _ = namecard._art(namecard._shown_name(m.name), 7, 50, 0, m.name)
+        own = fonts.render(key, fonts.prepare(namecard._shown_name(m.name), fonts.load(key)))
+        assert chars.shape == own.chars.shape, (m.name, "fell back")
+
+
+def test_no_two_modes_share_a_font_outside_a_family():
+    twin = {k: t[0] for t in namecard.FONT_TWINS for k in t}
+    family = {n: f for f in namecard.FAMILIES for n in f}
+    owner = {}
+    for name, key in namecard.MODE_FONTS.items():
+        look = twin.get(key, key)
+        if look in owner:
+            assert family.get(name) is not None and family.get(name) == family.get(owner[look]), (name, owner[look], key)
+        owner.setdefault(look, name)
+
+
+def test_a_family_shares_a_font_but_each_member_moves_its_own_way():
+    plan = namecard.plan()
+    for fam in namecard.FAMILIES:
+        effects = [plan[n][0] for n in fam]
+        assert len(set(effects)) == len(effects), fam
+
+
+def test_a_roomy_effect_never_gets_a_tall_font():
+    """bob, snow, drop... move the name up and down: they draw it in two rows less."""
+    plan = namecard.plan()
+    for name, (effect, _) in plan.items():
+        if effect in namecard.ROOMY:
+            assert _font_height(name)[0] <= 5, (name, effect)
 
 
 @pytest.mark.parametrize("h", [1, 3, 5, 7])

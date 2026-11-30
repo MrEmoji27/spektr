@@ -51,7 +51,7 @@ def test_registered_in_the_lyric_family_after_lyric_gonio():
     assert names.index("Lyric Rain") == names.index("Lyric Gonio Hollow") + 1
     from spektr_audio.ui import namecard
 
-    assert namecard.PICK["Lyric Rain"] == namecard.PICK["Lyric Line"]
+    assert namecard.PICK["Lyric Rain"] != namecard.PICK["Lyric Line"]   # one family font, own motion
     assert namecard.MODE_FONTS["Lyric Rain"] == namecard.MODE_FONTS["Lyric Line"]
 
 

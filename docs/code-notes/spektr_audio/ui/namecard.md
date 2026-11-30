@@ -10,24 +10,31 @@ moving in a way that belongs to that mode alone. Called from `Banner.render` (se
 same (effect, variant) pair, and font assignment uses semantic grouping. Built once per mode
 list (`_plan`, cached on the list).
 
-- `PICK` names the effect for modes with an obvious one: Maelstrom whirls, Snow snows,
+- `PICK` names the effect for every mode: Maelstrom whirls, Snow snows,
   Tetris drops its letters in, ECG gets a heartbeat line, JP LED Wall lights pads, Boot types.
-- The rest take an effect from their group's `PREFER` list, the least used one first, so
+- A mode not in `PICK` (a new one) takes an effect from its group's `PREFER` list, the least used one first, so
   the 21 effects spread out (3 to 6 modes each) instead of piling onto one.
 - The variant counts how many modes took that effect before. It turns the direction
   (`dir`), the speed (`speed`), the spatial frequency (`k`), the colour axis (across,
   down, diagonal) and the font rotation, so two whirls never look the same.
-- **Font assignment (2026-10-05):** `MODE_FONTS` (86 modes mapped to 61 unique fonts) groups
-  modes by visual behaviour (spiral, scope, particle, chaotic, geometric, liquid, tech, JP,
-  energy, organic, abstract, bars, column, misc) and assigns fonts from contextually
-  appropriate ranges within the 350 available BANNER_FONTS. Modes with the same semantic
-  group may share a font if semantically appropriate (e.g., JP modes get fonts from the JP
-  range); modes with different behaviour never do. Lookup: `fonts.load(MODE_FONTS[mode])`.
+- **Fonts (2026-12-01):** `MODE_FONTS` names one font per mode, picked by hand to suit it.
+  Rules, each held by a test in `tests/test_banner.py`:
+  - Every mode's name fits its font at the full card, 7 rows by 50 columns. A font that did
+    not fit fell back silently to the first one in `fonts.FONTS` that did, so many modes ended
+    up in the same face. That was the "fonts repeat" bug.
+  - No two modes share a font, unless both are in one of the `FAMILIES` (variations of one
+    mode: the Chladni six, the Kaleidoscopes, the Dithers, the (o) twins, the lyric modes...).
+    `FONT_TWINS` lists font files that draw the same letters; they count as one font.
+  - Inside a family each member has its own effect, so they still tell apart.
+  - A roomy effect never gets a font over 5 rows.
+  The maker's own picks are kept where they fit; the few that do
+  not fit (DOS Rebel, Epic, Broadway, Fire Font-k) or are not shipped got the nearest one.
 - A plugin added later is not in the cached plan; `look_of` hashes its name instead.
 
 ## The letters
 
-`_art(text, max_h, max_w, start)` looks up the font from MODE_FONTS and renders the text in it.
+`_art(text, max_h, max_w, start)` looks up the font from MODE_FONTS (it may be in `fonts.BANNER_FONTS`
+or `fonts.FONTS`; before 2026-12-01 a font from `FONTS` was skipped) and renders the text in it.
 If the font cannot draw a character (e.g., a digit), or if the result doesn't fit, fallback
 is pixel letters. Effects that need room to move (`ROOMY`: bob, snow, drop, fire, scope, beat)
 ask for two spare rows when the picture has five or more. The text is first checked against
