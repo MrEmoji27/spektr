@@ -4,8 +4,8 @@ Text to a grey coverage mask with Windows GDI through ctypes. `DrawTextW` gives 
 left and font fallback for free: Hindi, Urdu, Japanese, Malayalam, Korean, Tamil all came out
 right with Segoe UI asked for (2026-11-30). Pillow here has no raqm, so it cannot shape.
 
-Very big type: from about 280 px GDI stops smoothing. From 160 px a line is drawn three times as
-big and averaged down (`_draw`).
+Very big type: from about 280 px GDI stops smoothing. From 200 px a line is drawn twice as
+big and averaged down (`_draw`): three times took 40 ms a line.
 
 Windows only: `available()` says so, and the modes fall back to the grid. Masks and sizes are
 cached, oldest out first. Fonts are made once and kept.

@@ -28,6 +28,13 @@ First live look (user, 2026-12-01): the romanised line showed with **second line
 the sheet always carries it for the tablet, which filters it itself (`_stage_words`). And an open
 settings panel covered the right end of the words (`_stage_width`).
 
+Second live look (same night). The halo round the sung word and round a chorus is gone: "weird
+glow". They brighten instead (`_lift`), which also costs nothing; the halo was a blur of the whole
+big line every frame. A new big line is sized from one reference measure (`_fit`), not a fresh
+measure at every size tried. Picking a **lyric line font** switches lyric style to terminal, or it
+changed nothing on screen. The app froze once while fonts were being changed; not reproduced
+headless.
+
 TTY keeps its terminal (2026-12-01). The first cut painted the picture over the whole screen and
 lost the prompt, title and foot the tablet keeps. Now only the band's rows are pixels; the rows
 round it go out as text (`_paint_stage(grid=...)`). With a note up, or before the first line, the

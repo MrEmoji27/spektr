@@ -1956,7 +1956,9 @@ class AudioVisualizer(Widget):
             rows = (0, h)
         skip = self._skip(region)
         if pixels and self._stage_sent is not None:      # the words as real text
-            if self._stage_takes(scale):
+            if self._terminal_busy(SIXEL_BACKLOG):
+                self._stage_sent = None          # the next tick sends it all, when there is room
+            elif self._stage_takes(scale):
                 grid = (codes, cidx, bidx, clear) if self._stage_sheet["kind"] == "tty" else None
                 self._paint_stage(region, skip, rows, riding=True, grid=grid)
                 self._sixel_t = sent

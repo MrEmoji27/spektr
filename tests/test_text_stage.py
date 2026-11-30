@@ -127,7 +127,7 @@ def test_big_letters_stay_smooth(px):
     mask, pad = textraster.mask("Ag \u0914\u0930", px, 800)
     w, h = textraster.size("Ag \u0914\u0930", px, 800)
     assert mask.shape == (h + 2 * pad, w + 2 * pad)
-    assert len(np.unique(mask)) > 6 and mask.max() > 200
+    assert len(np.unique(mask)) >= 5 and mask.max() > 200
 
 
 def test_the_reading_shows_only_with_second_line_on():

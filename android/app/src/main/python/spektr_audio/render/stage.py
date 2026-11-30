@@ -29,6 +29,8 @@ SIZES = {"normal": 1.0, "large": 1.3, "larger": 1.6, "huge": 2.0}
 ROWS = 40
 COLOURS = 31
 SANS, MONO = "Segoe UI", "Consolas"
+#: The size the big line is measured at while its own is searched for.
+_REF = 100
 #: TTY's pixel face (the user's pick, 2026-12-01).
 TTY_FACE = "Press Start 2P"
 
@@ -129,28 +131,16 @@ class Block:
             return 0
         if sung >= b:
             return self.widths[row]
-        return min(self.widths[row], self._width("".join(self.clusters[a:sung])))
+        part = "".join(self.clusters[a:sung])
+        wide = self._width(part)
+        if part.endswith(" "):
+            wide = (wide + self._width(part.rstrip())) // 2
+        return min(self.widths[row], wide)
 
 
 def sung_clusters(block: Block, progress: float) -> int:
     """How many of the line's clusters are lit at ``progress`` (the engine already snapped it)."""
     return int(math.floor(min(1.0, max(0.0, progress)) * len(block.clusters) + 1e-6))
-
-
-def _soft(mask: np.ndarray, r: int, strength: float) -> np.ndarray:
-    """A soft halo round ``mask``, ``r`` pixels deep: blurred twice, lifted, at ``strength``.
-    The result is ``2 * r`` pixels bigger on every side."""
-    out = np.pad(mask, 2 * r).astype(np.float32)
-    size = 2 * r + 1
-    for _ in range(2):
-        for axis in (0, 1):
-            pad = [(r + 1, r) if k == axis else (0, 0) for k in (0, 1)]
-            total = np.cumsum(np.pad(out, pad), axis=axis, dtype=np.float32)
-            lead = [slice(None)] * 2
-            lag = [slice(None)] * 2
-            lead[axis], lag[axis] = slice(size, None), slice(None, -size)
-            out = (total[tuple(lead)] - total[tuple(lag)]) / size
-    return np.minimum(out * 2.4, 255.0 * strength).astype(np.uint8)
 
 
 class Canvas:
@@ -178,10 +168,8 @@ class Canvas:
                 out.append(tuple(b + (v - b) * s // STEPS for v, b in zip(c, self.bg)))
         return out
 
-    def blit(self, mask: np.ndarray, x: int, y: int, rgb: tuple, clip: tuple | None = None,
-             under: bool = False) -> None:
-        """Lay grey ``mask`` at (x, y) in ``rgb``; ``clip`` is (first column, past) of the mask.
-        ``under``: a halo, which never dims or recolours what is there."""
+    def blit(self, mask: np.ndarray, x: int, y: int, rgb: tuple, clip: tuple | None = None) -> None:
+        """Lay grey ``mask`` at (x, y) in ``rgb``; ``clip`` is (first column, past) of the mask."""
         c0, c1 = clip if clip else (0, mask.shape[1])
         c0, c1 = max(c0, -x, 0), min(c1, self.w - x, mask.shape[1])
         r0, r1 = max(0, -y), min(mask.shape[0], self.h - y)
@@ -190,11 +178,7 @@ class Canvas:
         step = (mask[r0:r1, c0:c1].astype(np.uint16) * STEPS + 127) // 255
         base = self.colour(rgb)
         view = self.img[y + r0:y + r1, x + c0:x + c1]
-        new = (base - 1 + step).astype(np.uint8)
-        put = step > 0
-        if under:
-            put &= (view == 0) | ((view >= base) & (view < new))
-        np.copyto(view, new, where=put)
+        np.copyto(view, (base - 1 + step).astype(np.uint8), where=step > 0)
 
     def fill(self, x0: int, y0: int, x1: int, y1: int, rgb: tuple) -> None:
         x0, y0 = max(0, x0), max(0, y0)
@@ -246,8 +230,9 @@ class Stage:
 
     def _block(self, can: Canvas, b: Block, x: int, y: int, colw: int, align: str, lo: tuple, hi: tuple,
                sung: int, glow: float = 0.0, pop: float = 0.0, pop_span: tuple = (0, 0)) -> None:
-        """One wrapped line: ``lo``, and ``hi`` over the first ``sung`` clusters, glowing for a
-        chorus, the word just reached (``pop_span``) glowing while ``pop`` is above 0."""
+        """One wrapped line: ``lo``, and ``hi`` over the first ``sung`` clusters, lifted for a
+        chorus (``glow``), the word just reached (``pop_span``) brighter while ``pop`` is above 0.
+        No halo: on big letters it read as a smeared outline with a hard edge (user, 2026-12-01)."""
         for r, (a, _end, text) in enumerate(b.rows):
             top = y + r * b.line_h
             if top > can.h or top + b.line_h < -b.line_h:
@@ -268,18 +253,21 @@ class Stage:
                 lit, rest = (0, pad + cut), (pad + cut, m.shape[1])
             if rest:
                 can.blit(m, rx, ry, lo, rest)
-            can.blit(m, rx, ry, hi, lit)
-            if glow > 0.0:
-                spread = max(1, int(round(b.px * 0.05 * glow)))
-                halo = _soft(m[:, lit[0]:lit[1]], spread, 0.39 * glow)
-                can.blit(halo, rx + lit[0] - 2 * spread, ry - 2 * spread, hi, under=True)
+            can.blit(m, rx, ry, self._lift(can, hi, 0.25 * glow), lit)
             if pop > 0.0:
                 p0, p1 = b.cut(r, pop_span[0]), b.cut(r, min(sung, pop_span[1]))
                 if p1 > p0:
-                    c0, c1 = ((pad + width - p1, pad + width - p0) if b.rtl else (pad + p0, pad + p1))
-                    spread = max(1, int(round(b.px * 0.05)))
-                    halo = _soft(m[:, c0:c1], spread, 0.62 * pop * min(1.0, b.px / 60.0))   # small type: gentler
-                    can.blit(halo, rx + c0 - 2 * spread, ry - 2 * spread, hi, under=True)
+                    word = (pad + width - p1, pad + width - p0) if b.rtl else (pad + p0, pad + p1)
+                    can.blit(m, rx, ry, self._lift(can, hi, 0.75 * pop), word)
+
+    def _lift(self, can: Canvas, rgb: tuple, amount: float) -> tuple:
+        """``rgb`` moved ``amount`` of the way to white (to black on a light theme), in quarters so
+        a picture does not fill up with near-twin colours."""
+        step = round(min(1.0, max(0.0, amount)) * 4) / 4
+        if step <= 0.0:
+            return rgb
+        end = 255 if sum(can.bg) < 384 else 0
+        return tuple(int(round(v + (end - v) * step)) for v in rgb)
 
     def _pop(self, b: Block, sung: int, key, now: float, how: str, sweep: str) -> tuple[float, tuple]:
         """How strongly the word the sweep just reached glows, and its clusters."""
@@ -483,11 +471,14 @@ class Stage:
             family, weight = styled(self.style, text, "Lyric Line", 800, self.japanese)
             while hi - lo > 2:
                 mid = (lo + hi) // 2
-                b = Block(text, mid, int(w * 0.92), weight, family)
-                if len(b.rows) <= rows and b.height <= room and b.width <= w * 0.92:
+                # Measured at one size and scaled: every size asked for costs the system's time.
+                k = _REF / mid
+                b = Block(text, _REF, int(w * 0.92 * k), weight, family)
+                if len(b.rows) <= rows and b.height / k <= room and b.width / k <= w * 0.92:
                     lo = mid
                 else:
                     hi = mid
+            lo = int(lo * 0.98)               # letters do not scale to the pixel
             if len(self._big) > 64:
                 self._big.clear()
             got = self._big[key] = Block(text, lo, int(w * 0.92), weight, family)

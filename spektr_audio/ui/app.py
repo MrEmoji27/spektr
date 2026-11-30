@@ -2195,7 +2195,7 @@ class Spektr(App):
                 lyric_fonts(),
                 _font_label,
                 self._set_lyric_line_font,
-                "The font in the Lyric Line mode. Pixel is spektr's own block letters, "
+                "The font in the Lyric Line mode; picking one sets lyric style to terminal. Pixel is spektr's own block letters, "
                 "sized to fit. The rest are FIGlet and TheDraw fonts from patorjk.com. "
                 "Big fonts need a big window: a line that does not fit drops to pixel, "
                 "then to plain text. Add your own: drop .flf, .tlf or .tdf files into "
@@ -2464,6 +2464,9 @@ class Spektr(App):
         """The font Lyric Line draws the words in."""
         if choice in lyric_fonts():
             self.settings.lyric_line_font = choice
+            # These are the terminal style's letters: picking one that nothing then drew looked
+            # like a dead setting (user, 2026-12-01).
+            self.settings.lyric_style = "terminal"
             self._save_settings()
 
     def _set_fine_modes(self, on: bool) -> None:

@@ -12,8 +12,8 @@ _BOLD_QUALITY = 4                     # ANTIALIASED_QUALITY: grey edges, no colo
 _SINGLE, _NOPREFIX, _CALC, _RTL = 0x20, 0x800, 0x400, 0x20000
 #: From about 280 px GDI stops smoothing and hands back black and white. From this size a line is
 #: drawn ``_OVER`` times as big and averaged down.
-_BIG = 160
-_OVER = 3
+_BIG = 200
+_OVER = 2
 #: Masks kept; the oldest go first.
 _KEEP = 256
 #: Fonts spektr brings (spektr_audio/fonts, SIL OFL), loaded for this process only.
