@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import binary_dilation
+from dilate import binary_dilation
 
 from spektr_audio.modes import Ctx
 from spektr_audio.modes import higanbana as H

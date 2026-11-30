@@ -205,7 +205,7 @@ def test_the_stars_are_where_the_terminals_are():
         theirs = theirs.reshape(dr, dc)
         assert mine.sum() > 0 and theirs.sum() > 0
         # Each of the shader's star dots is within two dots of one of the terminal's.
-        from scipy.ndimage import binary_dilation
+        from dilate import binary_dilation
         near = binary_dilation(theirs, iterations=2)
         assert (mine & near).sum() / mine.sum() > 0.9
         assert 0.5 < mine.sum() / theirs.sum() < 2.0
