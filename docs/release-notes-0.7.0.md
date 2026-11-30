@@ -388,8 +388,8 @@ where to read more.
 <sub>A warning and an error, in the theme's warning and error colours.</sub>
 
 Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
-name), **name** (always the animated name) or **minimal** (no picture at all, just the
-framed words and the countdown).
+name), **name** (always the animated name) or **minimal** (a subtitle: the words alone on a
+strip of the mode's own background, no box, no bar; on a dark scene only the words show).
 
 ![minimal banner: listening, words only](shots/banner_status_minimal.webp)
 

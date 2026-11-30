@@ -200,7 +200,7 @@ blank mode (`off` group) gets no picture at all.
 |---|---|
 | `postcard` (default) | the live mini view; the name card when there is none |
 | `name` | always the name card; `mini_frame` is never called, so it costs less |
-| `minimal` | no picture, and the border does not pulse; frame, title, words, countdown |
+| `minimal` | a subtitle (`_strip`, 2026-12-01): no border, no bar, the title and words on the screen's background, as wide as the words; warnings and errors keep the box |
 
 `Banner._style()` reads it on every frame, so a change shows on the cards already up.
 Barebones still wins: plainer than `minimal`, with no motion either.
@@ -228,3 +228,17 @@ kinda messy". Three things were wrong in it.
 A card with no picture (a warning, an error, the minimal style, barebones) changes only while
 its text types in and when its countdown line loses a cell. `_tick` now refreshes it only then,
 instead of 20 times a second. Postcards still redraw every tick: their picture moves.
+
+## Minimal is a subtitle (2026-12-01)
+
+The user: "the whole goal is to keep it minimal", the box did not blend in. Picked from two
+previews (glass, the words painted into the picture, or a subtitle strip): the strip. `_strip()`
+is a plain note in the minimal style; `_dress` drops the border, pads one column a side, sets
+`width: auto` and the background to the mode's own (`palette.theme.bg`), so on a dark scene only
+the words show and on a full-colour one (Plasma) it reads as a film subtitle. `render` gives the
+title in the accent, two spaces, the words (a many-line note: the title on its own row); typed in
+as before; no countdown. Each note stands in its own `_Lane` (full width, aligned right): the
+rack aligned its rows as one block, so a narrow strip under a wide note sat at the wide one's
+left edge. The rack keeps its notes in `_notes`: a note mounts inside its lane a moment later,
+and a query missed it, so a quick repeat stacked twice.
+

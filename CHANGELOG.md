@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Minimal banners are subtitles (2026-12-01).** In the minimal style a note is the words alone on
+a strip of the mode's own background, bottom right: no box, no countdown bar. On a dark scene only
+the words show. Warnings and errors keep their box. Name cards are pixel blocks, one look for all.
+
 **Word pop "jump" on the desktop (2026-12-01).** As on the Android app, and the default on both:
 the word the sweep reaches hops up and glows, and a kick swells the sung line a touch. Smooth
 text only; the terminal style glows.

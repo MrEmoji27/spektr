@@ -728,13 +728,15 @@ def test_the_banner_style_setting_picks_the_picture(tmp_path, style):
             app.notify("[b]source[/b]  x", title="listening", timeout=30)
             await pilot.pause(0.6)
             card = next(b for b in _banners(app) if b.heading == "listening")
-            seen["lines"] = [r.plain for r in card.render().renderables]
+            got = card.render()
+            seen["lines"] = got.plain.split("\n") if hasattr(got, "plain") else [r.plain for r in got.renderables]
             seen["live"] = bool(calls)
 
     asyncio.run(run())
     picture = len(seen["lines"]) - 2
-    if style == "minimal":
-        assert picture == 0 and not seen["live"]
+    if style == "minimal":                       # a subtitle: the words alone, no picture, no bar
+        assert seen["lines"][0].startswith("listening") and not seen["live"]
+        assert not any(set(r) <= set("━─") and r for r in seen["lines"])
     else:
         assert picture >= banner.PICTURE_ROWS[0]
         assert seen["live"] == (style == "postcard")
@@ -782,3 +784,33 @@ def test_a_mode_that_draws_nothing_small_gets_its_name_instead(tmp_path):
 
     asyncio.run(run())
     assert seen["mini"] is None and seen["picture"]
+
+
+def test_a_minimal_note_is_a_subtitle_on_the_modes_own_background(tmp_path):
+    """The user's pick (2026-12-01): no box, no bar, a strip of the screen's background as wide as
+    the words, bottom right. A warning keeps its box."""
+    seen = {}
+
+    async def run() -> None:
+        app = _bare_app(tmp_path, banner_style="minimal")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause(0.2)
+            app.notify("Lanterns", title="mode", timeout=30)
+            app.notify("careful", title="warn", severity="warning", timeout=30)
+            await pilot.pause(0.8)
+            note = next(b for b in _banners(app) if b.heading == "mode")
+            warn = next(b for b in _banners(app) if b.heading == "warn")
+            seen["text"] = note.render().plain
+            seen["border"] = note.styles.border.top[0]
+            seen["width"] = note.outer_size.width
+            seen["bg"] = note.styles.background.hex.lower()
+            seen["screen"] = (app.viz.palette.theme.bg or "#000000").lower()
+            seen["warn_border"] = warn.styles.border.top[0]
+            seen["right"] = note.region.right == app.size.width
+
+    asyncio.run(run())
+    assert seen["text"] == "mode  Lanterns"
+    assert seen["border"] in ("", "none")
+    assert seen["width"] == len("mode  Lanterns") + 2         # the words and a space each side
+    assert seen["bg"] == seen["screen"]
+    assert seen["warn_border"] not in ("", "none")

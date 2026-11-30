@@ -2261,8 +2261,9 @@ class Spektr(App):
                 self._set_banner_style,
                 "How a banner looks. postcard: the mode playing live and small above the "
                 "words, or its name, animated, when it cannot draw that small. name: always "
-                "the animated name, never the live mode. minimal: no picture at all, just "
-                "the framed words and the countdown. Barebones goes plainer still.",
+                "the animated name, never the live mode. minimal: a subtitle, the words alone "
+                "on a strip of the mode's own background, no box, no bar. Warnings and errors "
+                "keep their box. Barebones goes plainer still.",
             ),
             Setting(
                 "memory",

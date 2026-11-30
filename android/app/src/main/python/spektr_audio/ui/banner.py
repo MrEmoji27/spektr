@@ -294,7 +294,7 @@ class Banner(Widget):
                 self._motion.stop()
                 self._motion = None
             if self.leaving:
-                self.remove()
+                self._gone()
             else:
                 self.styles.max_height = None
 
@@ -314,8 +314,25 @@ class Banner(Widget):
             self._look, self._restyled, self._beat = look, {}, -1
         return self._card
 
+    def _strip(self) -> bool:
+        """A plain note in the minimal style is a subtitle (the user's pick, 2026-12-01): no box,
+        no bar, the words on a strip of the mode's own background just as wide as they are, so on
+        a dark scene it is gone but for the words. Warnings and errors keep their box."""
+        return self.severity == "information" and self._style() == "minimal" and not self._bare()
+
     def _dress(self, pulse: float = 0.0) -> None:
         c = self._colours()
+        if self._strip():
+            feed = self._feed()
+            screen = (getattr(getattr(feed[5], "theme", None), "bg", None) if feed else None) or "#000000"
+            if self._beat != ("strip", screen):
+                self._beat = ("strip", screen)
+                self.styles.border = ("none", "black")
+                self.styles.padding = (0, 1)
+                self.styles.width = "auto"
+                self.styles.background = screen
+                self.border_title = self.border_subtitle = ""
+            return
         self._edge, self._ink = c["edge"], c["ink"]
         level = int(round(max(0.0, min(1.0, pulse)) * BEAT_STEPS))
         lit = self.severity == "error" and not self._bare() and blink_at(time.monotonic() - self.arrived)
@@ -369,10 +386,16 @@ class Banner(Widget):
         self.left_at = time.monotonic()
         self._left_rows = max(FOLDED, int(self.region.height)) if self.is_mounted else FOLDED
         if self._bare():
-            self.remove()
+            self._gone()
             return
         if self._motion is None and self.is_mounted:
             self._motion = self.set_interval(1 / MOTION_FPS, self._move)
+
+    def _gone(self) -> None:
+        """Off the screen, with the lane it stood in."""
+        self.gone = True
+        lane = self.parent
+        (lane if isinstance(lane, _Lane) else self).remove()
 
     def on_click(self, event: events.Click) -> None:
         event.stop()
@@ -386,6 +409,15 @@ class Banner(Widget):
 
     def render(self):
         now = time.monotonic()
+        if self._strip():
+            c = self._colours()
+            body = _body(self.text, self.markup, c["ink"])
+            line = Text(no_wrap=True)
+            if self.heading:
+                line.append(self.heading, Style(color=c["edge"], bold=True))
+                line.append("\n" if "\n" in body.plain else "  ")
+            line.append_text(body)
+            return reveal(line, now - self.born)
         feed = self._feed()
         width = max(1, self.content_size.width or BODY)
         c = self._colours()
@@ -462,6 +494,28 @@ def _body(message: str, markup: bool, ink: str) -> Text:
     return Text(message, style=Style(color=ink))
 
 
+class _Lane(Container):
+    """One note's row in the rack, right-aligned: the rack aligns its rows as one block, so a
+    narrow subtitle under a wide note sat at the wide one's left edge, not at the right."""
+
+    DEFAULT_CSS = """
+    _Lane {
+        width: 1fr;
+        height: auto;
+        layout: horizontal;
+        align: right top;
+        background: transparent;
+    }
+    """
+
+    def __init__(self, banner: "Banner"):
+        super().__init__()
+        self._banner = banner
+
+    def compose(self):
+        yield self._banner
+
+
 class BannerRack(Container):
     """Where banners stack, bottom right, above everything else."""
 
@@ -483,17 +537,21 @@ class BannerRack(Container):
         """Show a notice: a newer one of the same kind takes the old one's place."""
         key = key_of(notice.title, notice.message)
         life = life_for(notice.severity, notice.timeout, notice.message)
-        for banner in self.query(Banner):
+        # Its own list: a note is mounted inside its lane a moment later, so a query here missed
+        # one raised a moment ago and the same note stacked twice.
+        self._notes = [b for b in getattr(self, "_notes", []) if not getattr(b, "gone", False)]
+        for banner in self._notes:
             if banner.kind == key and banner.severity == notice.severity and not banner.leaving:
                 banner.renew(notice.message, notice.title, life, notice.markup)
                 return banner
-        live = [b for b in self.query(Banner) if not b.leaving]
+        live = [b for b in self._notes if not b.leaving]
         for old in live[: max(0, len(live) - MAX_SHOWN + 1)]:
             old.dismiss()
         banner = Banner(notice.message, notice.title, notice.severity, life, notice.markup, key)
-        self.mount(banner)
+        self._notes.append(banner)
+        self.mount(_Lane(banner))
         return banner
 
     @property
     def showing(self) -> bool:
-        return bool(self.query(Banner))
+        return any(not getattr(b, "gone", False) for b in getattr(self, "_notes", [])) or bool(self.query(Banner))
