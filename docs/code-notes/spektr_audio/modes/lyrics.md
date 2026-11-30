@@ -100,7 +100,7 @@ The user asked for most of it here. What cells can do is in; what they cannot is
   two things have somewhere to go: the pop and the chorus.
 - **Chorus.** `_repeats` counts how often the same words came before. Each time adds 0.06, three
   times at most (`_CHORUS`). The fourth chorus is at full light.
-- **Word pop** (`_pop`, `ctx.lyric_pop == "glow"`). A word pops once, the moment the sweep's head
+- **Word pop** (`_pop`, `ctx.lyric_pop` "glow" or "jump": cells cannot hop, so jump glows here). A word pops once, the moment the sweep's head
   reaches it: its sung cells at full light, its unsung cells lit 0.35 ahead. It cools in 0.32 s
   (`_POP_S`, the app's number). Under the line sweep the whole line pops once. A row with no
   spaces (Japanese, Chinese) pops a character at a time (`_word_cells`). State is per line:

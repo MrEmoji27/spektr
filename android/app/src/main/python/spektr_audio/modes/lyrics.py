@@ -414,7 +414,7 @@ def pop_sweep(ctx: Ctx, row: int, chars, sung: np.ndarray, synced: bool = True) 
     one per entry of ``sung``. Back comes the same shape, to light by. With the pop off, or no
     timing, it is ``sung`` untouched. With it on, a sung letter rests at ``_SUNG_SHARE``; the word
     the sweep has just reached is at 1, lit a little ahead, and cools over ``_POP_S``."""
-    if not synced or getattr(ctx, "lyric_pop", "off") != "glow" or chars is None or len(chars) != len(sung):
+    if not synced or getattr(ctx, "lyric_pop", "off") not in ("glow", "jump") or chars is None or len(chars) != len(sung):
         return sung
     st = ctx.scratch("lyric_pop", dict)
     line, t = int(getattr(ctx.lyric, "index", -1)), float(ctx.t)
@@ -520,7 +520,7 @@ def lyrics(ctx: Ctx):
     marks = st.get("native") or [False] * len(rows)
     reps, reads = _song_notes(st, lines, col_w, bool(getattr(ctx, "lyric_reading", False)) and not native)
     off = _offsets(rows, reads)
-    popping = getattr(ctx, "lyric_pop", "off") == "glow"
+    popping = getattr(ctx, "lyric_pop", "off") in ("glow", "jump")
 
     target = float(max(index, 0))
     if index < 0:

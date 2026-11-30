@@ -2165,10 +2165,11 @@ class Spektr(App):
                 config.WORD_POPS,
                 lambda v: v,
                 self._set_word_pop,
-                "What the word the sweep reaches does, in every lyric mode. Glow: it burns at full "
-                "light, lit a little ahead of the sweep, then cools to the rest of the sung words. "
-                "Off: the sweep alone. In the Lyrics mode a chorus that comes back is lit brighter "
-                "each time, either way. (The Android app can also hop the word up; cells cannot move.)",
+                "What the word the sweep reaches does, in every lyric mode, as on the Android app. "
+                "Jump: it hops up and burns at full light, and a kick swells the line a touch; with "
+                "the terminal style cells cannot move, so there it glows. Glow: it burns at full "
+                "light in place, lit a little ahead of the sweep, then cools to the rest of the sung "
+                "words. Off: the sweep alone. A chorus that comes back is lit brighter each time.",
             ),
             Setting(
                 "lyric_reading",

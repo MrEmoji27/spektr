@@ -166,3 +166,40 @@ def test_the_spectrum_backdrop_shows_under_real_text_and_only_when_asked():
     assert lit[:200].mean() > 0.4                           # loud bands: bars along the left
     assert lit.sum() < bars.w                               # gaps between the bars
     assert (bars.img[floor] > 0).sum() > (plain.img[floor] > 0).sum()
+
+
+def _ink_rows(can, x0, x1):
+    """The rows that hold ink between two columns."""
+    return np.flatnonzero(can.img[:, x0:x1].any(axis=1))
+
+
+@drawn
+def test_jump_hops_the_word_the_sweep_reached_and_glow_keeps_it_in_line():
+    """Word pop "jump", as the Android app: the word just reached is cut out and drawn raised."""
+    sheet = _sheet("line", 0, progress=0.3)
+
+    def tops(pop):
+        can = stage.Stage().draw(sheet, 800, 480, (10, 20), RAMP, (0, 0, 0), 10.0, 0.016, pop=pop)
+        body = can.img[60:]                                  # below the track name
+        cols = np.flatnonzero(body.any(axis=0))
+        return {int(c): int(np.flatnonzero(body[:, c])[0]) for c in cols}
+
+    glow, jump = tops("glow"), tops("jump")
+    both = sorted(set(glow) & set(jump))
+    raised = [c for c in both if jump[c] < glow[c]]
+    assert raised                                            # the popped word sits higher
+    assert len(raised) < len(both) * 0.8                     # the rest of the line stays put
+
+
+@drawn
+def test_a_kick_swells_the_sung_line_only_under_jump():
+    calm = _sheet("line", 0, progress=0.3, kick=0.0)
+    kick = _sheet("line", 0, progress=0.3, kick=1.0)
+
+    def width(sheet, pop):
+        can = stage.Stage().draw(sheet, 800, 480, (10, 20), RAMP, (0, 0, 0), 10.0, 0.016, pop=pop)
+        cols = np.flatnonzero(can.img.any(axis=0))
+        return cols[-1] - cols[0]
+
+    assert width(kick, "jump") > width(calm, "jump")
+    assert width(kick, "glow") == width(calm, "glow")

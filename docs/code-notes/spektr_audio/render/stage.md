@@ -52,4 +52,14 @@ lost the prompt, title and foot the tablet keeps. Now only the band's rows are p
 round it go out as text (`_paint_stage(grid=...)`). With a note up, or before the first line, the
 sheet is not used at all and the grid draws everything (`_stage_takes`).
 
-Not matched yet: the tablet's per-mode font picker, word pop "jump" and its kick swell.
+**Word pop "jump" (2026-12-01), as LyricStage.kt.** The default now, as on the tablet. `_block`
+takes `jump` and `swell`: the word the sweep just reached is cleared out of its line
+(`Canvas.clear`) and drawn again raised by `pop` x 12 % of the line height (pop eases (1-t)^2 over
+`POP_S` = 0.32 s, the tablet's number); its sung part takes the glow. A kick (`sheet["kick"]`)
+swells the sung line by `KICK_SWELL` = 3.5 % (the big line by 0.7 of that), about the column's
+middle: the text is drawn at the rounded bigger pixel size (masks are cached per size). Glow and
+off keep the line still. The grid (terminal style) cannot move cells: jump glows there.
+
+Not matched on purpose: the tablet still draws a halo round the sung words (taken off here,
+user 2026-12-01); the tablet's per-mode Google fonts (the agreed plan, docs font system: the
+tablet gets the named styles on top and keeps its fonts below).

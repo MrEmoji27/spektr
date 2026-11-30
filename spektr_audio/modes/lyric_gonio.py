@@ -325,7 +325,7 @@ def _draw(ctx: Ctx, hollow: bool):
         ly = cy + (pys[pick] - cy) * punch - by * wob / da
         fx = fx + (lx - fx) * ease
         fy = fy + (ly - fy) * ease
-        if synced and path is not None and getattr(ctx, "lyric_pop", "off") == "glow" and len(big) <= chars:
+        if synced and path is not None and getattr(ctx, "lyric_pop", "off") in ("glow", "jump") and len(big) <= chars:
             # The path counts a letter number for every row's end as well: pad the words to match.
             lit = pop_sweep(ctx, 0, big.ljust(chars), np.clip(progress * chars - np.arange(chars), 0.0, 1.0))
             ink *= (UNSUNG + (1.0 - UNSUNG) * lit[np.clip(owner[pick], 0, chars - 1)]).astype(np.float32)

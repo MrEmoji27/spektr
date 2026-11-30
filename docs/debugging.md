@@ -1039,8 +1039,9 @@ open; close the panel and it comes back.
 goes to black, "morph" dissolves the picture and brings it back, "glide" lets the music fade out
 and settles straight into the home screen.
 
-**A word hops when the sweep reaches it.** Settings, lyrics, word pop: "glow" keeps it still,
-"off" drops it.
+**A word hops when the sweep reaches it.** That is word pop "jump", the default on the desktop
+and the tablet (smooth text only; the terminal style cannot move letters). Settings, lyrics,
+word pop: "glow" keeps it still, "off" drops it.
 
 **The start screen wears the wrong colours.** It wears the theme that was on screen when you
 left, a shuffled one too. Pick the theme, leave and come back.

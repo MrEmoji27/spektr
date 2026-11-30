@@ -206,7 +206,8 @@ Timed words are taken over untimed ones even when they are in another script, so
 run ahead because its only timed copy is in Hindi letters.
 
 **Real text.** With pixels on sixel (Windows), Lyrics, Lyric Line and TTY write real text, as on
-Android: every script shaped, a smooth sweep, glow on the word being sung. Six styles under
+Android: every script shaped, a smooth sweep, the word being sung hopping up and glowing
+(word pop **jump**, the default on both; **glow** keeps it in place). Six styles under
 **lyric style** (clean, bold, rounded, serif, handwritten, pixel) and **terminal** for the
 terminal's own letters. TTY types in a pixel face. **Lyric size** to taste.
 

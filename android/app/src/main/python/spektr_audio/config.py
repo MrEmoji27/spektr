@@ -73,8 +73,8 @@ LYRIC_SWEEPS = ("smooth", "word", "line")
 LYRIC_SWEEP_DEFAULT = "smooth"
 #: What the word the sweep reaches does. The app can hop it ("jump"); cells cannot move, so here
 #: it burns brighter and cools, or is left alone.
-WORD_POPS = ("glow", "off")
-WORD_POP_DEFAULT = "glow"
+WORD_POPS = ("jump", "glow", "off")      # as the Android app: jump hops the word up (real text)
+WORD_POP_DEFAULT = "jump"
 #: How big real text is in Lyrics and Lyric Line.
 LYRIC_SIZES = ("normal", "large", "larger", "huge")
 LYRIC_SIZE_DEFAULT = "normal"

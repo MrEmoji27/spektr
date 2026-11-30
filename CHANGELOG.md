@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Word pop "jump" on the desktop (2026-12-01).** As on the Android app, and the default on both:
+the word the sweep reaches hops up and glows, and a kick swells the sung line a touch. Smooth
+text only; the terminal style glows.
+
 **Linux: no hang or abort at exit (2026-12-01).** With audio recorders still open at exit, the
 process could wait forever or abort: the audio library's exit step needed a lock an open
 recorder held. Every recorder is closed first now. The Linux test run exits again.

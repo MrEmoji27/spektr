@@ -17,6 +17,7 @@ SCROLL_TAU_S = 0.16
 ANCHOR = 0.40
 RISE_S = 0.28
 POP_S = 0.32
+KICK_SWELL = 0.035                 # as LyricStage.kt: a kick grows the sung line this much, under jump
 SAVER_AFTER_S = 4.0
 SAVER_LINES_PER_S = 0.22
 SAVER_LINE_S = 4.0
@@ -186,6 +187,13 @@ class Canvas:
         view = self.img[y + r0:y + r1, x + c0:x + c1]
         np.copyto(view, (base - 1 + step).astype(np.uint8), where=step > 0)
 
+    def clear(self, x0: int, y0: int, x1: int, y1: int) -> None:
+        """Back to the background: the hole a jumping word leaves in its line."""
+        x0, y0 = max(0, x0), max(0, y0)
+        x1, y1 = min(self.w, x1), min(self.h, y1)
+        if x1 > x0 and y1 > y0:
+            self.img[y0:y1, x0:x1] = 0
+
     def fill(self, x0: int, y0: int, x1: int, y1: int, rgb: tuple) -> None:
         x0, y0 = max(0, x0), max(0, y0)
         x1, y1 = min(self.w, x1), min(self.h, y1)
@@ -235,22 +243,31 @@ class Stage:
         return ramp[min(max(0, i), len(ramp) - 1)]
 
     def _block(self, can: Canvas, b: Block, x: int, y: int, colw: int, align: str, lo: tuple, hi: tuple,
-               sung: int, glow: float = 0.0, pop: float = 0.0, pop_span: tuple = (0, 0)) -> None:
+               sung: int, glow: float = 0.0, pop: float = 0.0, pop_span: tuple = (0, 0),
+               jump: bool = False, swell: float = 1.0) -> None:
         """One wrapped line: ``lo``, and ``hi`` over the first ``sung`` clusters, lifted for a
         chorus (``glow``), the word just reached (``pop_span``) brighter while ``pop`` is above 0.
+        ``jump`` (word pop "jump", as LyricStage.kt): that word is cut out of the line and drawn
+        raised by ``pop`` x 12 % of the line's height. ``swell`` grows the whole block about the
+        column's middle (a kick, under jump): the text is drawn at the rounded bigger size.
         No halo: on big letters it read as a smeared outline with a hard edge (user, 2026-12-01)."""
+        px = max(6, int(round(b.px * swell))) if swell != 1.0 else b.px
+        f = px / b.px
+        lh = b.line_h * f
+        y = int(round(y - (lh - b.line_h) * len(b.rows) / 2))
+        cx = x + colw / 2
         for r, (a, _end, text) in enumerate(b.rows):
-            top = y + r * b.line_h
-            if top > can.h or top + b.line_h < -b.line_h:
+            top = int(round(y + r * lh))
+            if top > can.h or top + lh < -lh:
                 continue
-            m, pad = TR.mask(text, b.px, b.weight, b.family, b.rtl)
-            rx = b.x_of(r, x, colw, align) - pad
+            m, pad = TR.mask(text, px, b.weight, b.family, b.rtl)
+            rx = int(round(cx + (b.x_of(r, x, colw, align) - cx) * f)) - pad
             ry = top - pad
-            cut = b.cut(r, sung)
+            cut = int(round(b.cut(r, sung) * f))
             if cut <= 0:
                 can.blit(m, rx, ry, lo)
                 continue
-            width = b.widths[r]
+            width = int(round(b.widths[r] * f))
             if cut >= width:
                 lit, rest = (0, m.shape[1]), None
             elif b.rtl:
@@ -261,10 +278,18 @@ class Stage:
                 can.blit(m, rx, ry, lo, rest)
             can.blit(m, rx, ry, self._lift(can, hi, 0.25 * glow), lit)
             if pop > 0.0:
-                p0, p1 = b.cut(r, pop_span[0]), b.cut(r, min(sung, pop_span[1]))
+                p0 = int(round(b.cut(r, pop_span[0]) * f))
+                p1 = int(round(b.cut(r, min(sung, pop_span[1])) * f))
                 if p1 > p0:
                     word = (pad + width - p1, pad + width - p0) if b.rtl else (pad + p0, pad + p1)
-                    can.blit(m, rx, ry, self._lift(can, hi, 0.75 * pop), word)
+                    lift = int(round(pop * lh * 0.12)) if jump else 0
+                    if lift:
+                        whole_end = int(round(b.cut(r, pop_span[1]) * f))
+                        whole = ((pad + width - whole_end, pad + width - p0) if b.rtl
+                                 else (pad + p0, pad + whole_end))
+                        can.clear(rx + whole[0], ry, rx + whole[1], ry + m.shape[0])
+                        can.blit(m, rx, ry - lift, lo, whole)
+                    can.blit(m, rx, ry - lift, self._lift(can, hi, 0.75 * pop), word)
 
     def _lift(self, can: Canvas, rgb: tuple, amount: float) -> tuple:
         """``rgb`` moved ``amount`` of the way to white (to black on a light theme), in quarters so
@@ -466,7 +491,10 @@ class Stage:
             if live and s["synced"]:
                 sung = sung_clusters(b, s["progress"])
                 k_pop, span = self._pop(b, sung, (s["id"], i), now, pop, sweep)
-                self._block(can, b, left, int(y), colw, align, lo, hi, sung, self._chorus(i), k_pop, span)
+                jump = pop == "jump"
+                swell = 1.0 + KICK_SWELL * float(s.get("kick", 0.0)) if jump else 1.0
+                self._block(can, b, left, int(y), colw, align, lo, hi, sung, self._chorus(i), k_pop, span,
+                            jump, swell)
             elif live:
                 self._block(can, b, left, int(y), colw, align, hi, hi, len(b.clusters), self._chorus(i))
             else:
@@ -561,7 +589,10 @@ class Stage:
         if synced:
             sung = sung_clusters(b, progress)
             k_pop, span = self._pop(b, sung, (s["id"], index), now, pop, sweep)
-            self._block(can, b, left, top, colw, "c", lo, hi, sung, self._chorus(index), k_pop, span)
+            jump = pop == "jump"
+            swell = 1.0 + 0.7 * KICK_SWELL * float(s.get("kick", 0.0)) if jump else 1.0
+            self._block(can, b, left, top, colw, "c", lo, hi, sung, self._chorus(index), k_pop, span,
+                        jump, swell)
         else:
             self._block(can, b, left, top, colw, "c", hi, hi, len(b.clusters), self._chorus(index))
         if under:
