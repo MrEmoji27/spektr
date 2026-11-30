@@ -308,6 +308,12 @@ times them by the median of every upload (`_retime`). Timing always ranks first:
 the song's own script over timed romaji were tried and read as junk. A miss is appended to
 `MISS_LOG` (set by the app: config dir on desktop, the app's files on Android), never sent.
 
+## Timed beats untimed, also against words in hand (2026-12-01)
+
+Not native: the exact lookup could hand over untimed Latin words, and the search then only swapped
+them for a timed **Latin** copy. A song whose one timed copy was in Devanagari stayed untimed and
+ran ahead. Now, still untimed after the search's first pick, any timed copy of this song is taken.
+
 ## The catalogues hear the own-script half (2026-11-08)
 
 First real miss off the tablet: YouTube Music named a Doraemon song "少年期 - Shounenki" by

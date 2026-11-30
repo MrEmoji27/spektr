@@ -889,6 +889,12 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
                                    or (better.synced and not found.synced)):
             if not native or _script_ok(better, True) or found is None:
                 found = better
+        if not native and found is not None and not found.synced:
+            # Timing ranks first: a timed copy in an Indian script (written in Latin letters on
+            # screen anyway) beats untimed Latin words, which run lines ahead of the singer.
+            timed = _choose(results, title, artist, None, float(duration or 0.0))
+            if timed is not None and timed.synced:
+                found = timed
         if native and found is not None:
             found = _retime(found, results, title, artist, float(duration or 0.0))
         worth_keeping = worth_keeping and answered

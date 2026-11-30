@@ -314,6 +314,10 @@ costs nothing.
 
 ## Lyrics
 
+**The words run a line or more ahead for the whole song.** Check the lyrics are timed (untimed
+words are spread evenly and drift). Some songs have one timed copy, made for one cut: another
+cut of the song starts its words elsewhere. `[` and `]` move the words half a second a press.
+
 **Real text or grid?** Lyrics, Lyric Line and TTY write real text only when all hold: Windows,
 **pixels** on sixel, **lyric text** real, no pop-up notice up, not mid-morph. Otherwise the grid
 draws the words. Words wrong or slow in real text: set **lyric text** to grid and compare.

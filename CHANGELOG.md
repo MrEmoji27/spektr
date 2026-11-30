@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Timed words win, whatever their script (2026-12-01).** In lyrics script **original**, a song
+whose only timed copy was in Hindi letters showed untimed Latin words instead, spread evenly over
+the song, lines ahead of the singer. The timed copy is taken now and written in Latin letters.
+
 **Real text for lyrics on the desktop (2026-11-30).** Lyrics, Lyric Line and TTY now write as the
 Android app does: smooth text in the system's fonts, every script shaped (Urdu and Arabic joined
 and right to left), a sweep to the pixel, the word and chorus glow, the dots, the progress bar and

@@ -200,6 +200,9 @@ picture's dots fly across and land in the new mode while it draws in around them
 
 ### Live lyrics
 
+Timed words are taken over untimed ones even when they are in another script, so a song does not
+run ahead because its only timed copy is in Hindi letters.
+
 **Real text.** With pixels on sixel (Windows), Lyrics, Lyric Line and TTY write in the system's
 own fonts, as on Android: every script shaped, a smooth sweep, glow on the word being sung. Set
 **lyric size** to taste, or **lyric text: grid** for the terminal's letters.

@@ -1026,6 +1026,14 @@ def test_timed_beats_untimed_and_latin_beats_devanagari_in_a_search(route, _isol
     assert got is not None and got.synced and got.lines[0][1] == "latin one"
 
 
+def test_timed_devanagari_beats_untimed_latin_words_already_in_hand(route, _isolated_config_dir):
+    """The exact lookup had untimed Latin words; the only timed upload is in Devanagari, which the
+    grid writes in Latin letters anyway. Untimed words run lines ahead of the singer (2026-12-01)."""
+    route([("api/get", _rec(synced=False)), ("api/search", [_rec(synced=False), _rec(lines=DEVA)])])
+    got = lyrics.fetch("Tere Vaaste", "Varun Jain")
+    assert got is not None and got.synced and got.lines[0][1] == DEVA[0]
+
+
 def test_a_hindi_title_finds_the_song_by_its_latin_spelling(route, _isolated_config_dir):
     calls = route([("api/search", [_rec("Tum Hi Ho", "Arijit Singh")])])
     got = lyrics.fetch("तुम ही हो", "Arijit Singh")
