@@ -16,6 +16,11 @@ at the width of the sung letters, from the right for right-to-left lines.
 The widget sends only the rows of cells that changed (`_paint_stage`). A still line costs nothing.
 Measured at 190x48, 10x20 cells: draw 1 ms (Lyric Line 8-12), changed rows encoded in 2-25 ms.
 
+TTY's face (2026-12-01): Press Start 2P, the user's pick from seven mockups. Shipped in
+`spektr_audio/fonts` (SIL OFL), loaded for this process only. It has no Indian, Arabic or Japanese
+letters, so such a line is typed in Consolas (`tty_face`). The tablet still types in its system
+monospace until the font system is redone.
+
 TTY keeps its terminal (2026-12-01). The first cut painted the picture over the whole screen and
 lost the prompt, title and foot the tablet keeps. Now only the band's rows are pixels; the rows
 round it go out as text (`_paint_stage(grid=...)`). With a note up, or before the first line, the

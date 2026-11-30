@@ -4,6 +4,7 @@ from __future__ import annotations
 import ctypes
 import sys
 from collections import OrderedDict
+from pathlib import Path
 
 import numpy as np
 
@@ -11,6 +12,8 @@ _BOLD_QUALITY = 4                     # ANTIALIASED_QUALITY: grey edges, no colo
 _SINGLE, _NOPREFIX, _CALC, _RTL = 0x20, 0x800, 0x400, 0x20000
 #: Masks kept; the oldest go first.
 _KEEP = 256
+#: Fonts spektr brings (spektr_audio/fonts, SIL OFL), loaded for this process only.
+_OWN = Path(__file__).resolve().parents[1] / "fonts"
 
 
 def available() -> bool:
@@ -49,6 +52,11 @@ class _GDI:
         self.flush = sig(gdi.GdiFlush, W.BOOL)
         self.draw = sig(user.DrawTextW, ctypes.c_int, W.HDC, W.LPCWSTR, ctypes.c_int,
                         ctypes.POINTER(W.RECT), W.UINT)
+        add = sig(gdi.AddFontResourceExW, ctypes.c_int, W.LPCWSTR, W.DWORD, ctypes.c_void_p)
+        for path in sorted(_OWN.glob("*.ttf")):
+            add(str(path), 0x10, None)                # FR_PRIVATE
+        self.glyphs = sig(gdi.GetGlyphIndicesW, W.DWORD, W.HDC, W.LPCWSTR, ctypes.c_int,
+                          ctypes.POINTER(W.WORD), W.DWORD)
         self.dc = self.make_dc(None)
         self.colour(self.dc, 0xFFFFFF)
         self.mode(self.dc, 1)                         # transparent
@@ -69,6 +77,14 @@ class _GDI:
             got = self.make_font(-px, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, _BOLD_QUALITY, 0, family)
             self.fonts[key] = got
         return got
+
+    def covers(self, text: str, family: str) -> bool:
+        self.select(self.dc, self.font(family, 24, 400))
+        n = len(text.encode("utf-16-le")) // 2
+        found = (self.W.WORD * max(1, n))()
+        if self.glyphs(self.dc, text, n, found, 1) == 0xFFFFFFFF:      # 1: mark what is missing
+            return False
+        return all(found[i] != 0xFFFF for i in range(n))
 
     def size(self, text: str, family: str, px: int, weight: int, flags: int) -> tuple[int, int]:
         self.select(self.dc, self.font(family, px, weight))
@@ -100,6 +116,7 @@ class _GDI:
 _gdi: _GDI | None = None
 _sizes: OrderedDict = OrderedDict()
 _masks: OrderedDict = OrderedDict()
+_covered: OrderedDict = OrderedDict()
 
 
 def _engine() -> _GDI:
@@ -111,13 +128,18 @@ def _engine() -> _GDI:
 
 def _cached(store: OrderedDict, key, make, keep: int):
     got = store.get(key)
-    if got is None:
+    if got is None:                       # (False is an answer: only None means not asked yet)
         got = store[key] = make()
         while len(store) > keep:
             store.popitem(last=False)
     else:
         store.move_to_end(key)
     return got
+
+
+def covers(text: str, family: str) -> bool:
+    """Whether ``family`` has a letter of its own for every character of ``text``."""
+    return _cached(_covered, (text, family), lambda: _engine().covers(text, family), 2048)
 
 
 def size(text: str, px: int, weight: int = 400, family: str = "Segoe UI", rtl: bool = False) -> tuple[int, int]:

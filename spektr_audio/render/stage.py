@@ -28,6 +28,14 @@ SIZES = {"normal": 1.0, "large": 1.3, "larger": 1.6, "huge": 2.0}
 ROWS = 40
 COLOURS = 31
 SANS, MONO = "Segoe UI", "Consolas"
+#: TTY's own face, a pixel font spektr brings (the user's pick, 2026-12-01), and its one weight.
+#: A line it has no letters for (Hindi, Urdu, Japanese) is typed in ``MONO``.
+TTY_FACE = "Press Start 2P"
+
+
+def tty_face(text: str, weight: int = 400) -> tuple[str, int]:
+    """The family and weight TTY types ``text`` in."""
+    return (TTY_FACE, 400) if TR.covers(text, TTY_FACE) else (MONO, weight)
 
 
 def right_to_left(text: str) -> bool:
@@ -529,7 +537,8 @@ class Stage:
         if key != self.key:
             size = ch * 3.2
             while True:
-                b = Block(text, int(size), colw, 700, MONO)
+                family, weight = tty_face(text, 700)
+                b = Block(text, int(size), colw, weight, family)
                 if (len(b.rows) <= 3 and b.height <= band_h * 0.5) or size <= ch * 0.9:
                     break
                 size *= 0.9
@@ -557,7 +566,7 @@ class Stage:
                 at = rx + (b.widths[r] - cut if b.rtl else cut)
             else:
                 r, at = 0, can.w // 2
-            cell_w = TR.size("M", b.px, 700, MONO)[0]
+            cell_w = TR.size("M", b.px, b.weight, b.family)[0]
             x0 = int(at - cell_w * 0.85 if b.rtl else at + cell_w * 0.15)
             can.fill(x0, int(top + r * b.line_h + b.line_h * 0.12), x0 + int(cell_w * 0.62),
                      int(top + (r + 1) * b.line_h - b.line_h * 0.08), hi)
@@ -565,7 +574,7 @@ class Stage:
         ease = 1.0 - (1.0 - moved) ** 2
         px = int(ch * 0.95)
         row_h = ch * 1.25
-        line_h = TR.size("Ag", px, 400, MONO)[1]
+        line_h = TR.size("Ag", px, 400, TTY_FACE)[1]
         k, j = 0, i - 1
         while j >= 0 and k < len(TTY_RANKS):
             t = lines[j]
@@ -578,12 +587,13 @@ class Stage:
             if y < y0:
                 break
             rtl = right_to_left(t)
-            if TR.size(t, px, 400, MONO, rtl)[0] > colw:
+            family = tty_face(t)[0]
+            if TR.size(t, px, 400, family, rtl)[0] > colw:
                 cs = LT.clusters(t)
-                while cs and TR.size("".join(cs) + "…", px, 400, MONO, rtl)[0] > colw:
+                while cs and TR.size("".join(cs) + "...", px, 400, family, rtl)[0] > colw:
                     cs.pop()
-                t = "".join(cs) + "…"
-            tw = TR.size(t, px, 400, MONO, rtl)[0]
-            m, pad = TR.mask(t, px, 400, MONO, rtl)
+                t = "".join(cs) + "..."
+            tw = TR.size(t, px, 400, family, rtl)[0]
+            m, pad = TR.mask(t, px, 400, family, rtl)
             can.blit(m, (can.w - tw) // 2 - pad, int(y) - pad, self._rgb(min(1.0, level)))
             k += 1

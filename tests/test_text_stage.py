@@ -111,3 +111,10 @@ def test_urdu_sweeps_from_the_right():
     block = stage.Block(LINES[2], 40, 700, 500)
     assert block.rtl
     assert 0 < block.cut(0, 3) < block.widths[0]
+
+
+@drawn
+def test_tty_types_in_its_pixel_face_and_falls_back_for_other_scripts():
+    assert stage.tty_face("The night train hums") == (stage.TTY_FACE, 400)
+    assert stage.tty_face(LINES[1], 700) == (stage.MONO, 700)
+    assert stage.tty_face(LINES[2], 700) == (stage.MONO, 700)

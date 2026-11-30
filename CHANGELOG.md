@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**TTY's real text is a pixel face (2026-12-01).** On the desktop TTY now types in Press Start 2P.
+Lines in letters it does not have are typed in Consolas.
+
 **Timed words win, whatever their script (2026-12-01).** In lyrics script **original**, a song
 whose only timed copy was in Hindi letters showed untimed Latin words instead, spread evenly over
 the song, lines ahead of the singer. The timed copy is taken now and written in Latin letters.
