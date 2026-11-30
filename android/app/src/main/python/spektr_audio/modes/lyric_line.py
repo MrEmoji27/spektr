@@ -365,6 +365,11 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
 
     if getattr(ctx, "stage", None) is not None:
         stage_sheet(ctx, "line", boost)
+        # The desktop's real text is one picture over the whole mode: the bars go in it too
+        # (render/stage.py _backdrop). On Android the grid below keeps them.
+        ctx.stage["backdrop"] = ctx.backdrop
+        ctx.stage["bands"] = tuple(float(v) for v in np.asarray(ctx.bands, dtype=np.float64)) if ctx.bands is not None else ()
+        ctx.stage["pulse"] = float(ctx.pulse)
         codes, cidx = empty(w, h)
         if ctx.backdrop == "spectrum":
             _backdrop(ctx, codes, cidx)

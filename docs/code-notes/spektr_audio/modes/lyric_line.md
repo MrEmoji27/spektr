@@ -82,7 +82,8 @@ letters and between the words of plain type. The bars are `░`, two cells apart
 window of 90 or more columns), as tall as the band they stand for (`resample_bands`), and
 drawn in the dimmest part of the ramp (`_BACKDROP_LOW` to `_BACKDROP_TOP`, 0.10 to 0.34), a
 little brighter on the beat and nearer the floor, so they never fight the words. Messages
-(`_say`) and the paused tag have no bars.
+(`_say`) and the paused tag have no bars. With real text on (desktop sixel, a style other than
+terminal) the bars are drawn by `render/stage.py` from `ctx.stage["bands"]` (2026-12-01).
 
 ## Things to know
 

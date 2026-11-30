@@ -314,6 +314,30 @@ class Stage:
 
     # ── the three pictures ─────────────────────────────────────────────────
 
+    def _backdrop(self, can: Canvas, cell: tuple) -> None:
+        """Lyric Line's "spectrum" backdrop: faint bars that move with the music, under the words,
+        laid out as the grid lays them (modes/lyric_line.py _backdrop): one bar every 2 or 3 cells,
+        floor up, a dim ramp colour. Before this the setting did nothing with real text on."""
+        bands = self.sheet.get("bands") or ()
+        if not len(bands) or not self.ramp:
+            return
+        from ..analysis import resample_bands
+
+        cw = max(1, int(cell[0]))
+        cols = can.w // cw
+        step = 3 if cols >= 90 else 2
+        n = max(4, cols // step)
+        levels = np.clip(resample_bands(np.asarray(bands, dtype=np.float64), n) * 1.4, 0.0, 1.0)
+        lift = 0.7 + 0.5 * float(self.sheet.get("pulse", 0.0))
+        rgb = self._rgb(min(0.34, 0.10 + 0.22 * lift))      # through the levels: the rainbow is a paint table
+        for i, v in enumerate(levels):
+            tall = int(v * can.h)
+            if tall <= 0:
+                continue
+            x0 = i * step * cw
+            mask = np.full((tall, (step - 1) * cw), 64, np.uint8)       # faint, as the grid's ░
+            can.blit(mask, x0, can.h - tall, rgb)
+
     def draw(self, sheet: dict, w: int, h: int, cell: tuple, ramp: list, bg: tuple, now: float, dt: float,
              sweep: str = "smooth", pop: str = "glow", size: str = "normal",
              style: str = "") -> Canvas:
@@ -342,6 +366,8 @@ class Stage:
             self._tty(can, ch, now)
             return can
         elif sheet["kind"] == "line":
+            if sheet.get("backdrop") == "spectrum":
+                self._backdrop(can, cell)
             self._line(can, ch, now, resting, sweep, pop, scale)
         else:
             if resting:

@@ -38,7 +38,14 @@ headless.
 Review (same night): a leaving line faded along the ramp, whose low end is still a colour, so on a
 light or rainbow theme the old words sat on top of the new. Both now fade through the background
 (`_mix`). Rainbow stood still: the words took the painter's table; they now turn the ramp as the
-tablet does (`_stage_turn`). Not done: **lyric line backdrop** has no effect on real text.
+tablet does (`_stage_turn`).
+
+**The spectrum backdrop (2026-12-01).** The real text is one picture over the whole mode, so the
+grid's bars under Lyric Line were never seen: the setting did nothing. `draw_line` now puts
+`backdrop`, `bands` and `pulse` in the sheet and `Stage._backdrop` lays the same bars into the
+canvas before the words: one every 2 or 3 cells, floor up, the ramp's dim end (through
+`_rgb`, so the rainbow turns), at a quarter strength like the grid's `░`. The tablet ignores the
+new keys: its grid still draws the bars under its own stage.
 
 TTY keeps its terminal (2026-12-01). The first cut painted the picture over the whole screen and
 lost the prompt, title and foot the tablet keeps. Now only the band's rows are pixels; the rows

@@ -152,3 +152,17 @@ def test_words_keep_clear_of_a_side_panel():
         panel = None if box is None else SimpleNamespace(query=lambda _q: [], region=box)
         viz = SimpleNamespace(app=SimpleNamespace(_overlay=panel))
         assert AudioVisualizer._stage_width(viz, whole) == want
+
+
+@drawn
+def test_the_spectrum_backdrop_shows_under_real_text_and_only_when_asked():
+    """It did nothing with real text on: the picture covered the grid that drew it."""
+    bands = tuple([0.8] * 8 + [0.1] * 8)
+    plain = _draw(stage.Stage(), _sheet("line", 1, backdrop="black", bands=bands))
+    bars = _draw(stage.Stage(), _sheet("line", 1, backdrop="spectrum", bands=bands))
+    floor = slice(470, 480)                                  # the bottom rows, under the words
+    assert not plain.img[floor].any()
+    lit = bars.img[floor].any(axis=0)
+    assert lit[:200].mean() > 0.4                           # loud bands: bars along the left
+    assert lit.sum() < bars.w                               # gaps between the bars
+    assert (bars.img[floor] > 0).sum() > (plain.img[floor] > 0).sum()

@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyric Line's spectrum backdrop works with real text (2026-12-01).** The setting did nothing
+once the words were drawn as smooth text: the faint bars now sit under them.
+
 **Banners wear the music (2026-12-01).** A note's frame is drawn by the sound now: the top edge
 is the spectrum, the sides are level meters, the corners flash on the beat and the bottom edge
 counts down. Warnings and errors keep their plain box.

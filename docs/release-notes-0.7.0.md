@@ -571,6 +571,7 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Lyric Line's spectrum backdrop** did nothing with smooth text. The faint bars show now.
 - **Panel text came out double size.** With a big lyric line up, opening settings or switching
   lyrics to smooth left two rows of the screen double size, and the panel's text on them was
   doubled and pushed left. Rows go back to normal first now.
