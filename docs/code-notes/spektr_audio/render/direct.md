@@ -153,3 +153,11 @@ Terminal only) and the cells span the whole width, since the size belongs to the
 row has half the columns. `_tall` holds the rows made double; when a line goes, `over_begin`
 queues `ESC # 5` for its rows (`take_undo`, sent before the frame) and marks the whole row to be
 written again. `single_all` resets every one at once when Textual takes the screen.
+
+**A row stays double only while its line prints (2026-12-01).** The size belongs to the whole
+row, so anything else written on it comes out double too. Two ways a row stayed double with no
+line on it: a panel opened over the line (`text_over` skipped it, the items had not changed, so
+`over_begin` undid nothing), and the frame went out as pixels (stage or sixel) after a text frame
+(only the text path sent `take_undo`). The settings panel's own rows came out double and shoved
+left. Now `over_begin(items, skip)` drops rows whose line crosses a Textual cell even when the
+items are the same (`_unwant`), and the widget sends `single_all` before any picture frame.

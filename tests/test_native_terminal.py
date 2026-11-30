@@ -193,6 +193,25 @@ def test_double_rows_go_back_to_single_when_the_line_goes():
     assert s.single_all().count("\x1b#5") == 2              # Textual takes over: every one
 
 
+def test_a_panel_over_a_double_row_puts_it_back_to_single():
+    """The size belongs to the whole row: left double under an open panel, the panel's own text
+    on that row came out double and shifted (settings open, lyric font changed)."""
+    import numpy as np
+
+    s, pal = Screen(), _palette()
+    s.double_ok = True
+    codes, cidx = _blank(10, 40)
+    s.frame(codes, cidx, None, pal)
+    line = [(4, 0, 30, "abcd", 3, 9, 0, "c", 2)]
+    s.over_begin(line)
+    s.text_over(pal)
+    panel = np.zeros((10, 40), dtype=bool)
+    panel[:, 30:] = True
+    assert s.over_begin(line, panel) is False                  # the same line, but now covered
+    assert s.take_undo().count("\x1b#5") == 2
+    assert "\x1b#3" not in s.text_over(pal, panel)
+
+
 def test_double_lines_only_in_windows_terminal_and_not_through_a_multiplexer():
     from spektr_audio import termcaps
 

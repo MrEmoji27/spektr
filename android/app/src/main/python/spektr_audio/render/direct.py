@@ -138,23 +138,30 @@ class Screen:
         out, self._undo = self._undo, ""
         return out
 
-    def _double_rows(self, items) -> set[int]:
-        """The screen rows ``items`` print at double size."""
+    def _double_rows(self, items, skip=None) -> set[int]:
+        """The screen rows ``items`` print at double size. A line that would cross a cell Textual
+        owns (``skip``: a panel, a banner) is not printed, so its rows are not wanted double."""
         if not self.double_ok:
             return set()
         out: set[int] = set()
         for it in items:
             tall = int(it[8]) if len(it) > 8 else 1
             if tall >= 2:
-                top = self.y + 1 + int(it[0]) + (tall - 2) // 2
+                row = int(it[0]) + (tall - 2) // 2
+                if skip is not None and skip[max(0, row):row + 2].any():
+                    continue
+                top = self.y + 1 + row
                 out.update((top, top + 1))
         return out
 
-    def over_begin(self, items) -> bool:
+    def over_begin(self, items, skip=None) -> bool:
         """Before ``frame``: when the lines printed over the cells (``text_over``) change, the cells
         under the old ones are drawn again, blank, so no old letter stays, and rows no longer
-        wanted double go back to single (``take_undo``). True when they changed."""
+        wanted double go back to single (``take_undo``). True when they changed. A row stays
+        double only while its line prints: a panel opening over it puts it back to single, or
+        the panel's own text comes out double too."""
         items = tuple(items or ())
+        self._unwant(self._tall - self._double_rows(items, skip))
         if items == self._over:
             return False
         keys = self._keys
@@ -165,17 +172,22 @@ class Screen:
                 y0, y1, x0, x1 = max(0, y0), min(rows, y1), max(0, x0), min(cols, x1)
                 if y1 > y0 and x1 > x0:
                     keys[y0:y1, x0:x1] = -2
-        gone = self._tall - self._double_rows(items)
-        if gone:
-            self._undo += "".join(MOVE.format(y, 1) + SINGLE for y in sorted(gone))
-            self._tall -= gone
-            if keys is not None:
-                for y in gone:
-                    ly = y - 1 - self.y
-                    if 0 <= ly < keys.shape[0]:
-                        keys[ly, :] = -2          # the whole row drawn again, at single size
+        self._unwant(self._tall - self._double_rows(items, skip))
         self._over = items
         return True
+
+    def _unwant(self, gone: set[int]) -> None:
+        """These double rows go back to single before the next frame, and are drawn again."""
+        if not gone:
+            return
+        self._undo += "".join(MOVE.format(y, 1) + SINGLE for y in sorted(gone))
+        self._tall -= gone
+        keys = self._keys
+        if keys is not None:
+            for y in gone:
+                ly = y - 1 - self.y
+                if 0 <= ly < keys.shape[0]:
+                    keys[ly, :] = -2              # the whole row drawn again, at single size
 
     def text_over(self, palette, skip=None) -> str:
         """After ``frame``: the lines a mode handed over as text (``Ctx.overlay``, lyrics script

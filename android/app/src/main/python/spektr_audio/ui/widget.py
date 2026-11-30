@@ -1708,6 +1708,14 @@ class AudioVisualizer(Widget):
         scale = self._sixel_scale() if pixels else 1
         codes, cidx, bidx, clear = self._rows(region, scale, self._picture(scale, pixels))
         skip = self._skip(region)
+        if pixels and (getattr(self._screen, "_tall", None) or getattr(self._screen, "_undo", "")):
+            # A picture goes out next, not text: rows a big lyric line made double must go back
+            # to single first, or the panel's text on them comes out double (switching lyrics
+            # from terminal to smooth with the settings open did it).
+            undo = self._screen.single_all()
+            if undo:
+                self.app._driver.write(undo)
+                self._screen.forget()
         if pixels and self._stage_takes(scale):
             grid = (codes, cidx, bidx, clear) if self._stage_sheet["kind"] == "tty" else None
             self._paint_stage(region, skip, grid=grid)
@@ -1734,7 +1742,7 @@ class AudioVisualizer(Widget):
         if self._sixel_up:
             self._screen.forget()
             self._sixel_up = False
-        moved = self._screen.over_begin(self._native_now())
+        moved = self._screen.over_begin(self._native_now(), skip)
         frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self._paint_palette(), clear, skip)
         if frame or moved:
             frame += self._screen.text_over(self.palette, skip)
@@ -1977,7 +1985,7 @@ class AudioVisualizer(Widget):
             if self._paint_sixel(region, codes, cidx, scale, skip, rows):
                 self._sixel_t = sent
             return
-        self._screen.over_begin(self._native_now())
+        self._screen.over_begin(self._native_now(), skip)
         frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self._paint_palette(), clear, skip)
         if frame:
             self.app._driver.write(frame + self._screen.text_over(self.palette, skip))

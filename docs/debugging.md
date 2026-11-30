@@ -323,6 +323,11 @@ cut of the song starts its words elsewhere. `[` and `]` move the words half a se
 the grid draws the words. Words wrong or slow: set the style to terminal and compare. The grid's
 **lyric line font** is used by terminal only.
 
+**Panel text comes out double size, at the left edge.** Fixed 2026-12-01. A big lyric line in
+the terminal style makes its two rows double size, and the size belongs to the whole row: a
+panel opened over it, or a switch to smooth real text, left the rows double, so the panel's text
+on them was doubled and shoved left. Rows now go back to single size first.
+
 **A line shows in a plain face though a style is picked.** The style has no face for that script
 (rounded has no Hindi, pixel only Latin), or the face lacks one of its letters, or the mode
 refuses the style (the row says why).

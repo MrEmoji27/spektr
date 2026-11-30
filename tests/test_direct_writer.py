@@ -270,7 +270,7 @@ def test_the_direct_writer_puts_every_row_where_textual_would(tmp_path):
 
                 double_ok = False
 
-                def over_begin(self, items):
+                def over_begin(self, items, skip=None):
                     return False
 
                 def take_undo(self):
