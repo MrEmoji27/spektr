@@ -198,6 +198,9 @@ async def main() -> int:
             await pilot.pause()
             await pilot.press("escape")  # close (enter is eaten by OptionList)
             await pilot.pause()
+            if app._overlay is not None:  # "source" opens a page of its own: that one went back
+                await pilot.press("escape")
+                await pilot.pause()
             if app._overlay is not None:
                 problems.append("settings panel did not close")
         mark(
