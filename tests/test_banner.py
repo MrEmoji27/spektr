@@ -819,3 +819,35 @@ def test_a_minimal_note_is_glass_the_mode_runs_round_its_letters(tmp_path):
     assert seen["boxes"] == [(4, 1), (8, 1)]
     assert seen["note_box"] not in seen["regions"]                 # the picture is not cut out whole
     assert seen["warn_border"] not in ("", "none")
+
+
+def test_a_glass_letter_takes_the_pictures_colour_under_it_dimmed_only_to_read():
+    """A cell is pixels or a letter, never both: black under each letter read as bars. The
+    letter's cell takes the picture's colour there instead, pulled toward the background only as
+    far as the ink needs (contrast 4.5)."""
+    from spektr_audio.render.palette import contrast_ratio
+
+    deep = banner._glass_style("#5a0a14", "#000000", "#f0e0e0").bgcolor.triplet.hex
+    bright = banner._glass_style("#ff4060", "#000000", "#f0e0e0").bgcolor.triplet.hex
+    assert deep == "#5a0a14"                               # already dark enough: the picture's own
+    assert bright != "#ff4060" and contrast_ratio("#f0e0e0", bright) >= 4.5
+
+
+def test_the_widget_reads_the_pictures_colour_in_a_cell():
+
+
+    from textual.geometry import Region
+
+    from spektr_audio.render.palette import Palette
+    from spektr_audio.ui.widget import AudioVisualizer
+
+    viz = AudioVisualizer(settings=config.Settings())
+    viz.palette = Palette(BUILTIN["hot-pink"])
+    top = len(viz.palette.hexes) - 1
+    codes = np.array([[0x28FF, 0x2800], [0x28FF, 0x2800]], dtype=np.int64)     # one cell full, one empty
+    cidx = np.full((2, 2), top, dtype=np.int64)
+    viz._shown = (Region(10, 5, 2, 2), codes, cidx, None, None, 1, True)
+    lit, empty = viz.glass_colour(10, 5), viz.glass_colour(11, 5)
+    assert lit == viz.palette.hexes[top].lower() or lit.lower() == viz.palette.hexes[top].lower()
+    assert empty.lower() == (viz.palette.theme.bg or "#000000").lower()
+    assert viz.glass_colour(50, 50) is None

@@ -382,6 +382,9 @@ class Banner(Widget):
             self.dismiss()
         if not self._pictured():
             self._dress()
+            if self.glass():
+                self.refresh()               # the letters' cells follow the picture under them
+                return
             width = max(1, self.content_size.width or BODY)
             bar = int(round(width * max(0.0, self.remaining) / max(1e-6, self.life)))
             if bar != self._bar or now - self.born < REVEAL_S + 0.1:
@@ -435,12 +438,17 @@ class Banner(Widget):
             # Dark only under the words: a run of letters (single spaces inside a run stay with it,
             # so a word or a short phrase reads as one); two or more spaces let the mode through.
             self._runs = glass_runs(line.plain)
-            dark = Style(bgcolor=self._screen_bg())
-            at = 0
+            screen = self._screen_bg()
+            viz = getattr(self.app, "viz", None)
+            pick = getattr(viz, "glass_colour", None)
+            at, box = 0, self.content_region
             for y, row in enumerate(line.plain.split("\n")):
                 for yy, x0, x1 in self._runs:
-                    if yy == y:
-                        line.stylize(dark, at + x0, at + x1)
+                    if yy != y:
+                        continue
+                    for x in range(x0, x1):
+                        under = pick(box.x + x, box.y + y) if pick is not None else None
+                        line.stylize(_glass_style(under or screen, screen, c["ink"]), at + x, at + x + 1)
                 at += len(row) + 1
             return line
         feed = self._feed()
@@ -474,6 +482,17 @@ class Banner(Widget):
         bar.append("─" * (width - full), style=Style(color=c["dim"]))
         lines.append(bar)
         return Group(*lines)
+
+
+@lru_cache(maxsize=4096)
+def _glass_style(under: str, screen: str, ink: str) -> Style:
+    """A letter cell's background: the picture's colour there, pulled toward the screen's
+    background only as far as the letters need to read (contrast 4.5 with the ink)."""
+    for k in (0.0, 0.2, 0.4, 0.55, 0.7, 0.85, 1.0):
+        bg = mix(under, screen, k) if k else under
+        if contrast_ratio(ink, bg) >= 4.5:
+            return Style(bgcolor=bg)
+    return Style(bgcolor=screen)
 
 
 def glass_runs(plain: str) -> list[tuple[int, int, int]]:
