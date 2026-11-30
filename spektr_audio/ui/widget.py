@@ -40,11 +40,15 @@ from ..palette import AUTO, RAMP_STEPS, Palette, all_themes, theme_from_textual
 from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
 from ..react import Plain, Reaction, beat_only
-from ..render import SPACE, direct, make_strips, sixel
+from ..render import SPACE, direct, make_strips, sixel, textraster
+from ..render import stage as text_stage
 from ..render.palette import RAINBOW_SECONDS_PER_CYCLE, rainbow_hues, rainbow_index
 from . import governor as eco_governor
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
+
+#: The lyric modes whose words can be drawn as real text, as on Android (spektr_android.STAGE_MODES).
+STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "TTY"})
 
 SLOW_MODE_MS = 11.0
 PACE_CLIMB = 0.8        # the pacer steps the rate up when a frame fits this share of the next step's budget
@@ -217,6 +221,9 @@ class AudioVisualizer(Widget):
         self._sixel_coarse: set[str] = set()   # scenes too slow at fine detail: double instead
         self._lyric_seen: tuple = ()           # the lyric mode, song and state last drawn (_lyrics_view)
         self._sixel_up = False
+        self._stage_sheet: dict | None = None   # the mode's words for real text (Ctx.stage)
+        self._stage = text_stage.Stage()
+        self._stage_sent: tuple | None = None   # (where, pixels) of the words on screen
         self._sixel_t = -1.0
         self._pic_fps = SIXEL_FPS          # pictures of pixels a second now: SIXEL_FPS..SIXEL_FPS_HELD
         self._held_from = self._t0         # when the mode on screen came in
@@ -1087,6 +1094,7 @@ class AudioVisualizer(Widget):
             states = self._states(self._scale_now)
             state = states.get(name, {})
         dt = getattr(self, "_dt", 1.0 / self._fps)
+        staged = self._stage_wanted(name)
         ctx = Ctx(
             w=w,
             h=h,
@@ -1128,8 +1136,9 @@ class AudioVisualizer(Widget):
             lyric_reading=self.settings.lyric_reading,
             lyric_line_font=self.settings.lyric_line_font,
             bare=self.settings.barebones,
-            overlay=[] if self._native_wanted(name) else None,
+            overlay=[] if not staged and self._native_wanted(name) else None,
             overlay_big=False,
+            stage={} if staged else None,
         )
 
         self._warmer.claim(name)
@@ -1149,6 +1158,7 @@ class AudioVisualizer(Widget):
 
         if name == self.mode_name:
             self._native_items = (self._scale_now, ctx.overlay or [])
+            self._stage_sheet = ctx.stage or None
         ms = (time.perf_counter() - t0) * 1000.0
         self._drawn.add((name, h, w))
         prev = self._mode_ms.get(m.name)
@@ -1283,6 +1293,93 @@ class AudioVisualizer(Widget):
             return self._painting_directly()
         except Exception:  # noqa: BLE001 — a bare widget with no app
             return False
+
+    def _stage_wanted(self, name: str) -> bool:
+        """Lyrics, Lyric Line and TTY as real text in pixels (render/stage.py): "lyric text" real,
+        sixel on, a system that can draw text, the mode on screen and not mid-morph."""
+        if (name not in STAGE_MODES or self.settings.lyric_text != "real" or name != self.mode_name
+                or self._dissolve_from is not None or not textraster.available()):
+            return False
+        try:
+            return self._painting_directly() and self._sixel_wanted()
+        except Exception:  # noqa: BLE001 — a bare widget with no app
+            return False
+
+    def _paint_stage(self, region, skip=None, force: tuple | None = None, riding: bool = False) -> None:
+        """The words as a sixel picture: only the rows of cells that changed, and ``force``
+        (first, past the last), which Textual has just painted over. ``riding``: inside Textual's
+        own write."""
+        cw, ch = self.app.termcaps.cell_px
+        at_bottom = region.y + region.height >= self.app.size.height
+        fit = at_bottom and termenv.detect().local_wt
+        rows = region.height - (1 if at_bottom and not fit else 0)
+        if rows <= 0:
+            return
+        pal = self._paint_palette()
+        bg = sixel._rgb(getattr(getattr(pal, "theme", None), "bg", None) or "#000000")
+        now = time.monotonic()
+        dt = min(0.1, max(0.0, now - getattr(self, "_stage_at", now)))
+        self._stage_at = now
+        can = self._stage.draw(self._stage_sheet, region.width * cw, rows * ch, (cw, ch),
+                               [sixel._rgb(hx) for hx in pal.hexes], bg, now, dt,
+                               self.settings.lyric_sweep, self.settings.word_pop,
+                               self.settings.lyric_size)
+        table = can.table()
+        lut = np.array([(r << 16) | (g << 8) | b for r, g, b in table], dtype=np.int32)
+        packed = lut[can.img]
+        where = (region.x, region.y, region.width, region.height, None if skip is None else skip.tobytes())
+        sent = self._stage_sent
+        if sent is None or sent[0] != where or not self._sixel_up:
+            changed = np.ones(rows, dtype=bool)
+        else:
+            changed = (packed != sent[1]).reshape(rows, ch, -1).any(axis=(1, 2))
+            if force is not None:
+                changed[max(0, force[0]):force[1]] = True
+        self._stage_sent = (where, packed)
+        if not changed.any():
+            return
+        wipe = self._sixel_wipe(region)
+        parts = [f"\x1b[0;48;2;{bg[0]};{bg[1]};{bg[2]}m"]
+        busy = np.zeros((rows, region.width), dtype=bool) if skip is None else skip[:rows]
+        r = 0
+        while r < rows:
+            if not changed[r]:
+                r += 1
+                continue
+            end = r + 1
+            while end < rows and changed[end] and (busy[end] == busy[r]).all():
+                end += 1
+            free = ~busy[r]
+            edges = np.flatnonzero(np.diff(np.concatenate(([0], free.astype(np.int8), [0]))))
+            for c0, c1 in zip(edges[0::2].tolist(), edges[1::2].tolist()):
+                part = can.img[r * ch:end * ch, c0 * cw:c1 * cw]
+                last = fit and end == region.height
+                if last:                      # whole bands only on the terminal's last row
+                    part = part[:part.shape[0] // 6 * 6]
+                if not part.size:
+                    continue
+                picture = sixel.indexed(part, table)
+                if last:
+                    picture = sixel.on_last_row(picture)
+                for k in range(r, end if wipe else r):
+                    parts.append(direct.MOVE.format(region.y + k + 1, region.x + c0 + 1) + f"\x1b[{c1 - c0}X")
+                parts.append(direct.MOVE.format(region.y + r + 1, region.x + c0 + 1) + picture)
+            r = end
+        if rows < region.height:
+            parts.append(direct.MOVE.format(region.y + region.height, region.x + 1) + f"\x1b[{region.width}X")
+        self._screen.forget()
+        payload = "".join(parts)
+        app = self.app
+        if riding:
+            app._driver.write(payload)
+            return
+        if getattr(app, "_sync_available", False):
+            payload = "\x1b[?2026h" + payload + "\x1b[?2026l"
+        app._driver.write(payload)
+        app._driver.flush()
+        self._sixel_up = True
+        self._pic_sent(getattr(self, "_pic_tick", now))
+        self._painted_nothing = False
 
     def _native_now(self) -> list:
         """This frame's lines for ``Screen.text_over``: none at double detail (the cells are not
@@ -1540,6 +1637,12 @@ class AudioVisualizer(Widget):
         scale = self._sixel_scale() if pixels else 1
         codes, cidx, bidx, clear = self._rows(region, scale, self._picture(scale, pixels))
         skip = self._skip(region)
+        if pixels and self._stage_sheet is not None and self._stage_wanted(self.mode_name):
+            self._paint_stage(region, skip)
+            self._shown = (region, None, None, None, None, 1, True)
+            self._note_build(started)
+            return
+        self._stage_sent = None
         # Lines handed over as text (Ctx.overlay) cannot be written on an image: that frame goes as
         # cells, drawn at the plain size, or the words are not shown at all.
         native = pixels and bool(getattr(self, "_native_items", (1, []))[1])             and self.mode_name in mode_registry.LYRIC_MODES
@@ -1790,6 +1893,11 @@ class AudioVisualizer(Widget):
         else:
             rows = (0, h)
         skip = self._skip(region)
+        if codes is None:                      # the words as real text
+            if self._stage_sheet is not None and self._stage_wanted(self.mode_name):
+                self._paint_stage(region, skip, rows, riding=True)
+                self._sixel_t = sent
+            return
         if pixels:
             if self._paint_sixel(region, codes, cidx, scale, skip, rows):
                 self._sixel_t = sent

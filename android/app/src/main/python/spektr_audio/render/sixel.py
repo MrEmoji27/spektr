@@ -211,6 +211,41 @@ def image_numpy(codes: np.ndarray, cidx: np.ndarray, cell_px: tuple[int, int], r
     return head + _filled(body, w, h) + "\x1b\\"
 
 
+def indexed(img: np.ndarray, table: list) -> str:
+    """An indexed picture (``img`` of registers, 0 the background; ``table`` their RGB) as sixel.
+
+    For real text (render/stage.py): mostly background, a few shades a band."""
+    h, w = img.shape
+    regs = "".join(f"#{i};2;{r * 100 // 255};{g * 100 // 255};{b * 100 // 255}" for i, (r, g, b) in enumerate(table))
+    weights = (1 << np.arange(6, dtype=np.uint8))[:, None]
+    bands = []
+    for y in range(0, h, 6):
+        block = img[y:y + 6]
+        cols = np.flatnonzero(block.any(axis=0))
+        if not cols.size:
+            bands.append("")
+            continue
+        end = int(cols[-1]) + 1
+        block = block[:, :end]
+        used = np.flatnonzero(np.bincount(block.ravel(), minlength=1))
+        used = used[used > 0]
+        # One row of six bits per register present, all at once.
+        bits = ((block[None, :, :] == used[:, None, None].astype(np.uint8))
+                * weights[None, :block.shape[0], :]).sum(axis=1, dtype=np.uint8)
+        parts = []
+        for reg, row in zip(used.tolist(), bits):
+            lit = np.flatnonzero(row)
+            row = row[:int(lit[-1]) + 1]
+            starts = np.flatnonzero(np.concatenate(([True], row[1:] != row[:-1])))
+            counts = np.diff(np.append(starts, row.size))
+            out = [f"#{reg}"]
+            for value, n in zip((row[starts] + 63).tolist(), counts.tolist()):
+                out.append(f"!{n}{chr(value)}" if n > 3 else chr(value) * n)
+            parts.append("".join(out))
+        bands.append("$".join(parts))
+    return f'\x1bP0;0;0q"1;1;{w};{h}' + regs + _filled("-".join(bands), w, h) + "\x1b\\"
+
+
 def is_dots(codes: np.ndarray) -> bool:
     """Whether a frame is braille and blanks only: what ``image`` can draw."""
     return bool(((codes == 32) | ((codes >= BRAILLE) & (codes <= BRAILLE + 0xFF))).all())

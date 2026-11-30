@@ -1,0 +1,113 @@
+"""Real text for Lyrics, Lyric Line and TTY (render/stage.py), the desktop twin of LyricStage.kt."""
+from __future__ import annotations
+
+import re
+
+import numpy as np
+import pytest
+
+from spektr_audio import config
+from spektr_audio.render import sixel, stage, textraster
+from spektr_audio.ui.widget import STAGE_MODES
+
+drawn = pytest.mark.skipif(not textraster.available(), reason="real text needs Windows GDI")
+
+
+def _decode(picture: str, w: int, h: int) -> np.ndarray:
+    """The registers of a sixel image: enough of the format for what ``indexed`` writes."""
+    body = picture.split("q", 1)[1][:-2]
+    body = re.sub(r'"1;1;\d+;\d+', "", body)
+    body = re.sub(r"#\d+;2;\d+;\d+;\d+", "", body)
+    out = np.zeros((h + 6, w), np.uint8)
+    x = y = reg = 0
+    for m in re.finditer(r"#(\d+)|!(\d+)(.)|([$\-])|(.)", body):
+        if m.group(1):
+            reg = int(m.group(1))
+            continue
+        if m.group(4):
+            x = 0
+            y += 6 if m.group(4) == "-" else 0
+            continue
+        n, ch = (int(m.group(2)), m.group(3)) if m.group(2) else (1, m.group(5))
+        bits = ord(ch) - 63
+        for k in range(6):
+            if bits >> k & 1:
+                out[y + k, x:x + n] = reg
+        x += n
+    return out[:h]
+
+
+def test_indexed_sixel_draws_the_picture_it_was_given():
+    img = np.zeros((20, 40), np.uint8)
+    img[2:9, 3:30] = 1
+    img[5:17, 10:12] = 2
+    img[19, 39] = 3
+    table = [(0, 0, 0), (255, 0, 0), (0, 255, 0), (0, 0, 255)]
+    picture = sixel.indexed(img, table)
+    assert picture.startswith("\x1bP") and picture.endswith("\x1b\\")
+    assert np.array_equal(_decode(picture, 40, 20), img)
+
+
+def test_settings_keep_only_known_choices():
+    s = config.Settings(lyric_text="nonsense", lyric_size="vast").clamp()
+    assert (s.lyric_text, s.lyric_size) == ("real", "normal")
+    assert tuple(stage.SIZES) == config.LYRIC_SIZES
+
+
+def test_stage_modes_match_the_tablet():
+    from pathlib import Path
+
+    bridge = (Path(__file__).parents[1] / "android/app/src/main/python/spektr_android.py").read_text(encoding="utf-8")
+    line = re.search(r"^STAGE_MODES = frozenset\(\{(.*)\}\)", bridge, re.M).group(1)
+    assert set(re.findall(r'"([^"]+)"', line)) == set(STAGE_MODES)
+
+
+LINES = ("The night train hums along the river", "यह रात बहुत लंबी है", "یہ رات بہت لمبی ہے", "")
+
+
+def _sheet(kind: str, index: int = 0, progress: float = 0.5, **over) -> dict:
+    sheet = dict(kind=kind, id="a", lines=LINES, message="", track="A Maker", index=index, progress=progress,
+                 synced=True, exact=True, playing=1, position=5.0, duration=60.0, lead=2.0, align="left",
+                 gain=1.0, levels=tuple(range(21)), kick=0.0, repeats=(0, 0, 0, 0), roman=("",) * 4)
+    sheet.update(over)
+    return sheet
+
+
+RAMP = [(10 + i * 11, 40, 200 - i * 9) for i in range(21)]
+
+
+def _draw(st, sheet, now=10.0):
+    return st.draw(sheet, 800, 480, (10, 20), RAMP, (0, 0, 0), now, 0.016)
+
+
+@drawn
+@pytest.mark.parametrize("kind", ["list", "line", "tty"])
+@pytest.mark.parametrize("index", [0, 1, 2, 3])
+def test_every_kind_draws_every_script(kind, index):
+    can = _draw(stage.Stage(), _sheet(kind, index))
+    assert can.img.any()
+    assert can.img.max() < len(can.table()) <= 1 + stage.STEPS * stage.COLOURS
+
+
+@drawn
+def test_the_sweep_moves_only_the_line_being_sung():
+    st = stage.Stage()
+    before = _draw(st, _sheet("list", progress=0.2), 10.0)
+    after = _draw(st, _sheet("list", progress=0.6), 11.0)
+    colours = [np.array(c.table())[c.img] for c in (before, after)]
+    rows = np.flatnonzero((colours[0] != colours[1]).any(axis=(1, 2)))
+    assert rows.size and rows.max() - rows.min() < 80
+
+
+@drawn
+def test_a_long_line_wraps_inside_the_width():
+    block = stage.Block("a long line of words that cannot sit on one row " * 3, 24, 300, 500)
+    assert len(block.rows) > 1 and block.width <= 300
+    assert " ".join(t for _a, _b, t in block.rows).split() == block.text.split()
+
+
+@drawn
+def test_urdu_sweeps_from_the_right():
+    block = stage.Block(LINES[2], 40, 700, 500)
+    assert block.rtl
+    assert 0 < block.cut(0, 3) < block.widths[0]

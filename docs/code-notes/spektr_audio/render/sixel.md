@@ -4,6 +4,9 @@ Real pixels for the dot modes (2026-11-07). One job: a frame of braille cells in
 out. `image(codes, cidx, cell_px, regs, scale)` returns the image, or None when any cell holds
 something that is not braille or blank. Text and blocks need a font; those frames stay text.
 
+`indexed(img, table)` is the second way in: a picture of register numbers, for real text
+(`stage.py`). Same band format, same painted background.
+
 ## The format
 
 `ESC P 0;0;0 q`, a raster size, the colour registers, then the picture six pixel rows at a time.

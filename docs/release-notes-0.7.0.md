@@ -200,6 +200,10 @@ picture's dots fly across and land in the new mode while it draws in around them
 
 ### Live lyrics
 
+**Real text.** With pixels on sixel (Windows), Lyrics, Lyric Line and TTY write in the system's
+own fonts, as on Android: every script shaped, a smooth sweep, glow on the word being sung. Set
+**lyric size** to taste, or **lyric text: grid** for the terminal's letters.
+
 The **Lyrics** mode reads your player's real position once a second, so the words
 follow a seek, a pause or a new song by themselves. The line being sung is bright
 and lit as far as the song has got, the lines around it fade away, and three dots

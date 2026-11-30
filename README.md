@@ -344,6 +344,13 @@ heaviest of them is Chladni Extreme.
 
 Still frames of a few of them, straight from the render path: **[docs/gallery.md](https://github.com/MrEmoji27/spektr/blob/main/docs/gallery.md)**.
 
+## Real text lyrics
+
+On Windows, with pixels on sixel, **Lyrics**, **Lyric Line** and **TTY** write in the system's
+own fonts, like the Android app. Every script is shaped. Two settings on the lyrics page:
+**lyric text** (real or grid) and **lyric size** (normal, large, larger, huge). The lyric line
+font setting belongs to grid. Other terminals and systems use grid.
+
 ## Themes
 
 <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/themes.gif"

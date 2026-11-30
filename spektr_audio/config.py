@@ -73,6 +73,12 @@ LYRIC_SWEEP_DEFAULT = "smooth"
 #: it burns brighter and cools, or is left alone.
 WORD_POPS = ("glow", "off")
 WORD_POP_DEFAULT = "glow"
+#: How Lyrics, Lyric Line and TTY write: "real" text in pixels (sixel, Windows), or "grid" letters.
+LYRIC_TEXTS = ("real", "grid")
+LYRIC_TEXT_DEFAULT = "real"
+#: How big real text is in Lyrics and Lyric Line.
+LYRIC_SIZES = ("normal", "large", "larger", "huge")
+LYRIC_SIZE_DEFAULT = "normal"
 #: The words run this far behind the player's clock (ms, either way), in steps: a Bluetooth
 #: headset plays 150 to 250 ms late.
 LYRICS_DELAY_STEP_MS = 50
@@ -133,6 +139,8 @@ class Settings:
     lyrics_align: str = LYRICS_ALIGN_DEFAULT
     lyric_sweep: str = LYRIC_SWEEP_DEFAULT
     word_pop: str = WORD_POP_DEFAULT
+    lyric_text: str = LYRIC_TEXT_DEFAULT
+    lyric_size: str = LYRIC_SIZE_DEFAULT
     lyric_reading: bool = False     # a line in another script gets its reading in Latin letters under it
     native_letters: bool = False    # with lyrics script native: romanised Indian words in their own script
     lyrics_delay_ms: int = 0
@@ -185,6 +193,10 @@ class Settings:
             self.lyric_sweep = LYRIC_SWEEP_DEFAULT
         if self.word_pop not in WORD_POPS:
             self.word_pop = WORD_POP_DEFAULT
+        if self.lyric_text not in LYRIC_TEXTS:
+            self.lyric_text = LYRIC_TEXT_DEFAULT
+        if self.lyric_size not in LYRIC_SIZES:
+            self.lyric_size = LYRIC_SIZE_DEFAULT
         self.lyric_reading = self.lyric_reading is True
         delay = _clamp_number(self.lyrics_delay_ms, -LYRICS_DELAY_MAX_MS, LYRICS_DELAY_MAX_MS, 0)
         self.lyrics_delay_ms = int(round(delay / LYRICS_DELAY_STEP_MS)) * LYRICS_DELAY_STEP_MS

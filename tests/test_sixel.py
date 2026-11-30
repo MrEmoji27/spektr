@@ -10,7 +10,7 @@ from spektr_audio import config
 from spektr_audio import modes as M
 from spektr_audio.modes import Ctx
 from spektr_audio.palette import BUILTIN, Palette
-from spektr_audio.render import sixel
+from spektr_audio.render import sixel, textraster
 from spektr_audio.ui.widget import FINE_MODES
 
 PAL = Palette(BUILTIN["gruvbox"])
@@ -617,6 +617,42 @@ def _lyric_view(state, line=""):
                              playing=True, exact=True)
 
 
+@pytest.mark.skipif(not textraster.available(), reason="real text needs Windows GDI")
+@pytest.mark.parametrize("mode", ["Lyric Line", "Lyrics", "TTY"])
+def test_real_text_goes_out_as_pixels(tmp_path, mode):
+    """With lyric text real, the three stage modes send their words as a sixel picture, once:
+    a frame that changed nothing sends nothing."""
+    import asyncio
+    import time
+
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, mode)
+        app.lyrics_view = lambda **kw: _lyric_view("ready", "नीला")
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._timer.stop()
+            viz._dissolve_from = None
+            for _ in range(60):
+                viz._dt = 1 / 30
+                viz._frame += 1
+                _paint(viz, [])
+            time.sleep(0.5)                        # the rise and the word's glow are over
+            _paint(viz, [])
+            viz._stage_sent = None
+            first, again = [], []
+            _paint(viz, first)
+            viz._pic_early = lambda tick: False
+            _paint(viz, again)
+            seen["first"], seen["again"], seen["shown"] = "".join(first), "".join(again), viz._shown
+
+    asyncio.run(run())
+    assert "P" in seen["first"] and seen["again"] == ""
+    assert seen["shown"][1] is None
+
+
 @pytest.mark.parametrize("mode", ["Lyric Line", "Lyric Gonio", "Lyric Gonio Hollow", "Bootleg", "TTY"])
 def test_a_line_handed_to_the_terminal_as_text_is_not_lost_under_pixels(tmp_path, mode):
     """Native script hands a line over as text (Ctx.overlay). An image has no text on it, so such
@@ -629,6 +665,7 @@ def test_a_line_handed_to_the_terminal_as_text_is_not_lost_under_pixels(tmp_path
     async def run() -> None:
         app = _sixel_app(tmp_path, mode)
         app.settings.lyrics_script = "native"
+        app.settings.lyric_text = "grid"           # real text has its own test below
         app.lyrics_view = lambda **kw: _lyric_view("ready", line)
         async with app.run_test(size=(80, 24)) as pilot:
             await pilot.pause(0.3)

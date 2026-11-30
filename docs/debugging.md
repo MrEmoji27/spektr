@@ -314,6 +314,11 @@ costs nothing.
 
 ## Lyrics
 
+**Real text or grid?** Lyrics, Lyric Line and TTY write real text only when all hold: Windows,
+**pixels** on sixel, **lyric text** real, no pop-up notice up, not mid-morph. Otherwise the grid
+draws the words. Words wrong or slow in real text: set **lyric text** to grid and compare.
+The grid's **lyric line font** does nothing under real text.
+
 **What it is.** The Lyrics mode draws the words of the song. There are none
 inside the music, so spektr asks [lrclib.net](https://lrclib.net) for them,
 using the title and the artist your system already knows. The words that come

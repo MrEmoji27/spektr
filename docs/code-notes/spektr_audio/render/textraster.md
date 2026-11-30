@@ -1,0 +1,8 @@
+# `spektr_audio/render/textraster.py`
+
+Text to a grey coverage mask with Windows GDI through ctypes. `DrawTextW` gives shaping, right to
+left and font fallback for free: Hindi, Urdu, Japanese, Malayalam, Korean, Tamil all came out
+right with Segoe UI asked for (2026-11-30). Pillow here has no raqm, so it cannot shape.
+
+Windows only: `available()` says so, and the modes fall back to the grid. Masks and sizes are
+cached, oldest out first. Fonts are made once and kept.

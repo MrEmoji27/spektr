@@ -46,7 +46,7 @@ LYRICS_POLL_SECONDS = 1.0
 #: How far ``[`` and ``]`` move the words against the music, in seconds.
 LYRICS_NUDGE_S = 0.5
 #: The settings rows that live on the lyrics page, in the order it shows them.
-LYRIC_ROWS = ("lyrics_lookup", "lyrics_script", "native_letters", "lyric_sweep", "word_pop", "lyric_reading",
+LYRIC_ROWS = ("lyrics_lookup", "lyric_text", "lyric_size", "lyrics_script", "native_letters", "lyric_sweep", "word_pop", "lyric_reading",
               "lyrics_delay", "lyrics_align", "lyric_line_backdrop", "lyric_line_font")
 #: The settings rows that live on the source page.
 SOURCE_ROWS = ("source_input", "source_device", "source_live")
@@ -1743,6 +1743,18 @@ class Spektr(App):
             self.settings.lyric_sweep = choice
             self._save_settings()
 
+    def _set_lyric_text(self, choice: str) -> None:
+        """Real text in pixels, or the grid's letters, for Lyrics, Lyric Line and TTY."""
+        if choice in config.LYRIC_TEXTS:
+            self.settings.lyric_text = choice
+            self._save_settings()
+
+    def _set_lyric_size(self, choice: str) -> None:
+        """How big real text is."""
+        if choice in config.LYRIC_SIZES:
+            self.settings.lyric_size = choice
+            self._save_settings()
+
     def _set_word_pop(self, choice: str) -> None:
         """What the word the sweep reaches does in the Lyrics mode."""
         if choice in config.WORD_POPS:
@@ -2093,6 +2105,24 @@ class Spektr(App):
                 "Chinese) stays smooth under word.",
             ),
             Setting(
+                "lyric_text",
+                "lyric text",
+                config.LYRIC_TEXTS,
+                lambda v: v,
+                self._set_lyric_text,
+                "How Lyrics, Lyric Line and TTY write. Real: smooth text in the system's own fonts, "
+                "every script shaped, as on Android; needs pixels on sixel, on Windows. Grid: the "
+                "terminal's letters, with the lyric line font below.",
+            ),
+            Setting(
+                "lyric_size",
+                "lyric size",
+                config.LYRIC_SIZES,
+                lambda v: v,
+                self._set_lyric_size,
+                "How big the words are with lyric text real, in Lyrics and Lyric Line.",
+            ),
+            Setting(
                 "word_pop",
                 "word pop",
                 config.WORD_POPS,
@@ -2278,6 +2308,8 @@ class Spektr(App):
             "lyrics_align": s.lyrics_align,
             "lyric_sweep": s.lyric_sweep,
             "word_pop": s.word_pop,
+            "lyric_text": s.lyric_text,
+            "lyric_size": s.lyric_size,
             "lyric_reading": s.lyric_reading,
             "native_letters": s.native_letters,
             "eco": s.eco,
