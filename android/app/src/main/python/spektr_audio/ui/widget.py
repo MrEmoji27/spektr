@@ -1305,14 +1305,26 @@ class AudioVisualizer(Widget):
         except Exception:  # noqa: BLE001 — a bare widget with no app
             return False
 
-    def _paint_stage(self, region, skip=None, force: tuple | None = None, riding: bool = False) -> None:
+    def _stage_takes(self, scale: int) -> bool:
+        """Whether this frame's sheet goes out as real text. TTY keeps its terminal in the grid and
+        only hands over the sung lines: with a note up, or before the first line, the grid has it all."""
+        sheet = self._stage_sheet
+        if sheet is None or not self._stage_wanted(self.mode_name):
+            return False
+        if sheet["kind"] != "tty":
+            return True
+        return scale == 1 and not sheet["message"] and sheet["index"] >= 0
+
+    def _paint_stage(self, region, skip=None, force: tuple | None = None, riding: bool = False,
+                     grid: tuple | None = None) -> None:
         """The words as a sixel picture: only the rows of cells that changed, and ``force``
         (first, past the last), which Textual has just painted over. ``riding``: inside Textual's
-        own write."""
+        own write. ``grid`` (codes, colours, backgrounds, clear): TTY's terminal, written as text
+        round the words' band."""
         cw, ch = self.app.termcaps.cell_px
         at_bottom = region.y + region.height >= self.app.size.height
         fit = at_bottom and termenv.detect().local_wt
-        rows = region.height - (1 if at_bottom and not fit else 0)
+        rows = region.height - (1 if grid is None and at_bottom and not fit else 0)
         if rows <= 0:
             return
         pal = self._paint_palette()
@@ -1327,20 +1339,33 @@ class AudioVisualizer(Widget):
         table = can.table()
         lut = np.array([(r << 16) | (g << 8) | b for r, g, b in table], dtype=np.int32)
         packed = lut[can.img]
-        where = (region.x, region.y, region.width, region.height, None if skip is None else skip.tobytes())
+        outside = np.zeros(rows, dtype=bool)       # rows that are the grid's, not the picture's
+        around = b""
+        if grid is not None:
+            top = region.y - self.content_region.y
+            first, past = (int(round(share * self.size.height)) - top for share in self._stage_sheet["band"])
+            outside[:] = True
+            outside[max(0, first):max(0, past)] = False
+            around = b"".join(a[outside[:len(a)]].tobytes() for a in grid if a is not None)
+        where = (region.x, region.y, region.width, region.height, None if skip is None else skip.tobytes(),
+                 outside.tobytes())
         sent = self._stage_sent
-        if sent is None or sent[0] != where or not self._sixel_up:
+        fresh = sent is None or sent[0] != where or not self._sixel_up
+        if fresh:
             changed = np.ones(rows, dtype=bool)
         else:
             changed = (packed != sent[1]).reshape(rows, ch, -1).any(axis=(1, 2))
             if force is not None:
                 changed[max(0, force[0]):force[1]] = True
-        self._stage_sent = (where, packed)
-        if not changed.any():
+        changed &= ~outside
+        again = grid is not None and (fresh or force is not None or sent[2] != around)
+        self._stage_sent = (where, packed, around)
+        if not changed.any() and not again:
             return
         wipe = self._sixel_wipe(region)
         parts = [f"\x1b[0;48;2;{bg[0]};{bg[1]};{bg[2]}m"]
         busy = np.zeros((rows, region.width), dtype=bool) if skip is None else skip[:rows]
+        busy = busy | outside[:, None]
         r = 0
         while r < rows:
             if not changed[r]:
@@ -1368,6 +1393,13 @@ class AudioVisualizer(Widget):
         if rows < region.height:
             parts.append(direct.MOVE.format(region.y + region.height, region.x + 1) + f"\x1b[{region.width}X")
         self._screen.forget()
+        if again:
+            codes, cidx, bidx, clear = grid
+            under = np.repeat(~outside[:, None], region.width, axis=1)
+            if skip is not None:
+                under |= skip
+            parts.append(self._screen.take_undo()
+                         + self._screen.frame(codes, cidx, bidx, self._paint_palette(), clear, under))
         payload = "".join(parts)
         app = self.app
         if riding:
@@ -1637,9 +1669,10 @@ class AudioVisualizer(Widget):
         scale = self._sixel_scale() if pixels else 1
         codes, cidx, bidx, clear = self._rows(region, scale, self._picture(scale, pixels))
         skip = self._skip(region)
-        if pixels and self._stage_sheet is not None and self._stage_wanted(self.mode_name):
-            self._paint_stage(region, skip)
-            self._shown = (region, None, None, None, None, 1, True)
+        if pixels and self._stage_takes(scale):
+            grid = (codes, cidx, bidx, clear) if self._stage_sheet["kind"] == "tty" else None
+            self._paint_stage(region, skip, grid=grid)
+            self._shown = (region, codes, cidx, bidx, clear, 1, True)
             self._note_build(started)
             return
         self._stage_sent = None
@@ -1893,9 +1926,10 @@ class AudioVisualizer(Widget):
         else:
             rows = (0, h)
         skip = self._skip(region)
-        if codes is None:                      # the words as real text
-            if self._stage_sheet is not None and self._stage_wanted(self.mode_name):
-                self._paint_stage(region, skip, rows, riding=True)
+        if pixels and self._stage_sent is not None:      # the words as real text
+            if self._stage_takes(scale):
+                grid = (codes, cidx, bidx, clear) if self._stage_sheet["kind"] == "tty" else None
+                self._paint_stage(region, skip, rows, riding=True, grid=grid)
                 self._sixel_t = sent
             return
         if pixels:

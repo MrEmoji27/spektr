@@ -646,11 +646,13 @@ def test_real_text_goes_out_as_pixels(tmp_path, mode):
             _paint(viz, first)
             viz._pic_early = lambda tick: False
             _paint(viz, again)
-            seen["first"], seen["again"], seen["shown"] = "".join(first), "".join(again), viz._shown
+            seen["first"], seen["again"], seen["staged"] = "".join(first), "".join(again), viz._stage_sent
 
     asyncio.run(run())
     assert "P" in seen["first"] and seen["again"] == ""
-    assert seen["shown"][1] is None
+    assert seen["staged"] is not None
+    if mode == "TTY":                     # its terminal stays: the prompt goes out as text round the words
+        assert "spektr" in re.sub("\x1b\\[[0-9;?]*[A-Za-z]", "", seen["first"].split("\x1b\\")[-1])
 
 
 @pytest.mark.parametrize("mode", ["Lyric Line", "Lyric Gonio", "Lyric Gonio Hollow", "Bootleg", "TTY"])
