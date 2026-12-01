@@ -160,11 +160,11 @@ def stars(P, table, X, Y, hw=0.5):
     return np.where((Y < yh - 2) & (X >= 0), out, 0.0)
 
 
-def _frames(steps=(60, 300, 580, 620, 860), drop_at=500):
+def _frames(steps=(60, 300, 580, 620, 860), drop_at=500, tempo=124.0):
     st = {}
     out = []
     for k in range(max(steps) + 1):
-        ctx = _ctx(st, k)
+        ctx = _ctx(st, k, tempo=tempo)
         if k == drop_at:
             st["accelerando"]["rush"] = 1.0
         P = A.accelerando_gpu(ctx)
@@ -180,7 +180,7 @@ def _frames(steps=(60, 300, 580, 620, 860), drop_at=500):
 
 def test_the_shaders_maths_give_the_terminals_light():
     spans, days = [], []
-    for P, table, heat, _ in _frames():
+    for P, table, heat, _ in _frames(tempo=175.0):          # fast: the sky turns through day and night
         dr, dc = heat.shape
         y, x = np.mgrid[0:dr, 0:dc].astype(np.float64)
         twin = shade(P, x, y)

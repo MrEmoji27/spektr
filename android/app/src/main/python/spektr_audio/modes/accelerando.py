@@ -1,11 +1,10 @@
 """Accelerando: a plain under a turning sky, where the music is the clock.
 
-Time runs at the song's tempo: a step's worth of the day every beat, spread smoothly over the beat
-(user, 2026-11-27: it ticked a step a beat and did not look smooth), so a fast song turns the sky
-fast and a slow one slowly, and the sundial's shadow sweeps round like a clock hand. The steps grow
-with the song;
-a build hurries time, a drop sends whole days racing past, and when the rush is spent time settles
-on a new dawn. Each frame is a short exposure (``EXPO_S``): a slow sky leaves a short smear, a racing
+Time runs at a pace set by the tempo (user, 2026-12-01): ordinary music turns the sky a day a
+minute, smoothly; from 120 BPM it speeds up on a square, eight times at 180 and over, so fast music
+drives it crazy, like the wild modes without their slam. A build hurries it and a drop sends days
+racing past, but only on fast music (``wild``); when a rush is spent time settles on a new dawn.
+The sundial's shadow sweeps round like a clock hand. Each frame is a short exposure (``EXPO_S``): a slow sky leaves a short smear, a racing
 sun draws its whole arc and the stars draw rings round the pole. Light is the exposure's average,
 so the sky never flashes however fast the days go. The chord warms the horizon; in silence time
 stops."""
@@ -23,9 +22,15 @@ from .lanterns import _hear
 TAU = 2.0 * math.pi
 #: Where the ground starts, as a share of the height.
 HORIZON = 0.62
-#: Time moved over each beat, in days: from a calm song to the loudest part of one.
-STEP_CALM = 1.0 / 72.0
-STEP_PEAK = 1.0 / 16.0
+#: The clock's pace, in days a second, set by the tempo (user, 2026-12-01: "tied to the bpm so high
+#: bpm songs will drive it crazy ... at usual music it will go at a smooth pace"; it ran a day in
+#: 8-36 s on instrumentals, a step a beat grew with every BPM and with the loudness). PACE_CALM up
+#: to PACE_FROM_BPM, growing on a square up to PACE_WILD times at PACE_TO_BPM and over.
+PACE_CALM = 1.0 / 60.0          # a day a minute
+PACE_FROM_BPM, PACE_TO_BPM = 120.0, 180.0
+PACE_WILD = 8.0
+#: How much the music's intensity bends the pace, either way (0.85x calm, 1.15x at its peak).
+PACE_SWAY = 0.15
 #: A beat's step is eased in this long (seconds), as Retro's.
 STEP_S = 0.07
 #: Each frame shows where things were over the last EXPO_S seconds.
@@ -136,6 +141,55 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     }
 
 
+def pace(bpm: float) -> float:
+    """Days a second at ``bpm`` before the rush: a day a minute for ordinary music, racing on fast."""
+    if bpm <= 0.0:
+        return PACE_CALM
+    k = min(1.0, max(0.0, (bpm - PACE_FROM_BPM) / (PACE_TO_BPM - PACE_FROM_BPM)))
+    return PACE_CALM * (1.0 + (PACE_WILD - 1.0) * k * k)
+
+
+def wild(bpm: float) -> float:
+    """0 at PACE_FROM_BPM and under, 1 at PACE_TO_BPM and over, on a square: how far a song may
+    drive the clock crazy. The rush (builds, drops) is scaled by it: on a laid-back instrumental read at 137 BPM
+    the section reading still found builds and a drop, and the sky ran five days in 15 s."""
+    k = min(1.0, max(0.0, (bpm - PACE_FROM_BPM) / (PACE_TO_BPM - PACE_FROM_BPM)))
+    return k * k
+
+
+#: The clock, shared by the copies of the mode's state one widget keeps (a detail each: plain,
+#: double, fine; and the banner's small picture), by the owner the widget writes in each
+#: (``state["_owner"]``). A mode moved to another detail "starts over" there: on a resume after a
+#: pause the sky jumped back to dawn (user, 2026-12-01). It moves once a frame. A state with no
+#: owner (tests, the audit's quiet and loud copies) keeps its own.
+CLOCK_KEYS = ("day", "day_to", "rush", "high", "settle", "build_t", "seen_drops", "hist")
+_CLOCKS: dict = {}
+
+
+def _take_clock(ctx: Ctx, st: dict) -> bool:
+    """Bring ``st`` up to its owner's clock if another copy moved it later. True when this
+    frame's move is made already: then this copy only draws."""
+    c = _CLOCKS.get(ctx.state.get("_owner"))
+    if c is None or not 0.0 <= float(ctx.t) - c["t"] < 5.0:
+        return False
+    if st.get("clock_t") != c["t"]:
+        for k in CLOCK_KEYS:
+            st[k] = list(c[k]) if k == "hist" else c[k]
+        st["clock_t"] = c["t"]
+    return c["frame"] == ctx.frame
+
+
+def _give_clock(ctx: Ctx, st: dict) -> None:
+    owner = ctx.state.get("_owner")
+    if owner is None:
+        return
+    c = _CLOCKS.setdefault(owner, {})
+    for k in CLOCK_KEYS:
+        c[k] = list(st[k]) if k == "hist" else st[k]
+    c["frame"], c["t"] = ctx.frame, float(ctx.t)
+    st["clock_t"] = c["t"]
+
+
 def _state(ctx: Ctx, dr: int, dc: int) -> dict:
     st = ctx.state.get("accelerando")
     if st is None:
@@ -157,6 +211,8 @@ def _advance(ctx: Ctx, st: dict) -> float:
     _, _, chord = _hear(ctx, st)
     st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * (1.0 - math.exp(-dt / 0.8))
     m = conduct(ctx, st)
+    if _take_clock(ctx, st):                         # each copy hears the music; the clock is shared
+        return _exposure(st, t)
 
     # The rush: how hurried time is.
     drop = m.drop or ctx.drops != st["seen_drops"]
@@ -168,18 +224,18 @@ def _advance(ctx: Ctx, st: dict) -> float:
         want = BUILD_FROM + (BUILD_TO - BUILD_FROM) * min(1.0, st["build_t"] / BUILD_S)
     else:
         want = RUSH_OF.get(m.section, 0.0)
-    if drop and not ctx.silent:
-        st["rush"] = 1.0
+    if drop and not ctx.silent and wild(float(ctx.tempo_bpm)) > 0.0:
+        st["rush"] = max(st["rush"], wild(float(ctx.tempo_bpm)))
+    want *= wild(float(ctx.tempo_bpm))
     tau = RUSH_UP_S if want > st["rush"] else RUSH_DOWN_S
     st["rush"] += (want - st["rush"]) * (1.0 - math.exp(-dt / tau))
     rush = st["rush"]
 
-    # The clock: a step a beat, run smoothly at the song's tempo (with none, as at 100 BPM); the
-    # rush's flow on top; a new dawn when a rush is spent.
+    # The clock: the tempo's pace, run smoothly (with no tempo, the calm pace); the music's
+    # intensity bends it a little; the rush's flow on top; a new dawn when a rush is spent.
     if not ctx.silent:
-        step = (STEP_CALM + (STEP_PEAK - STEP_CALM) * m.intensity) * (1.0 + 3.0 * rush)
-        beats_s = ctx.tempo_bpm / 60.0 if ctx.tempo_bpm > 0.0 else 1.0 / 0.6
-        st["day_to"] += step * beats_s * dt
+        sway = 1.0 + PACE_SWAY * (2.0 * float(m.intensity) - 1.0)
+        st["day_to"] += pace(float(ctx.tempo_bpm)) * sway * (1.0 + 3.0 * rush) * dt
         flow = FLOW_MAX * rush * rush * dt
         st["day"] += flow
         st["day_to"] += flow
@@ -196,9 +252,14 @@ def _advance(ctx: Ctx, st: dict) -> float:
     ease = SETTLE_S if st["settle"] > 0.0 else STEP_S
     st["day"] += (st["day_to"] - st["day"]) * (1.0 - math.exp(-dt / ease)) if dt > 0 else 0.0
 
-    # The exposure: where the clock stood EXPO_S ago.
+    st["hist"].append((t, st["day"]))
+    _give_clock(ctx, st)
+    return _exposure(st, t)
+
+
+def _exposure(st: dict, t: float) -> float:
+    """How far back, in days, this frame's exposure reaches: where the clock stood EXPO_S ago."""
     hist = st["hist"]
-    hist.append((t, st["day"]))
     while len(hist) > 2 and hist[1][0] <= t - EXPO_S:
         hist.pop(0)
     t0, d0 = hist[0]
@@ -410,7 +471,7 @@ def accelerando_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
 
 
 @mode("Accelerando", group="lofi", after="Breakers",
-      blurb="a plain under a turning sky: time runs at the song's tempo and the sundial's shadow sweeps like a clock hand, a drop sends days racing past")
+      blurb="a plain under a turning sky: a day a minute to ordinary music, racing on fast songs, the sundial's shadow sweeping like a clock hand")
 def accelerando(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 20 or dc < 24:

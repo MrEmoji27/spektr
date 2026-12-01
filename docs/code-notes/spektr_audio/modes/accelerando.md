@@ -24,3 +24,27 @@ step on every beat (`m.beat`), eased in `STEP_S`. Now `day_to` grows by `step * 
 frame: the same distance a beat, laid evenly across it, so time runs at a speed the tempo sets.
 No tempo: 1/0.6 beats a second (100 BPM), as the old free-running fallback. The ease (`STEP_S`)
 stays and now only smooths changes of speed.
+
+## Pace by the tempo, one clock (2026-12-01)
+
+The user: "tied to the bpm so high bpm songs will drive it crazy and its kinda like the wild mode
+just wont slam and at usual music it will go at a smooth pace but rn its fast paced even for an
+instrumental song", and "pausing and resume again is reseting the movement progress".
+
+Measured (docs probe accel_pause, Pigalle, read at 137 BPM): five days in 15 s. A step a beat grew
+with every BPM and with the loudness, and the section reading found builds and a drop on a
+laid-back instrumental, so the rush ran too.
+
+- `pace(bpm)`: `PACE_CALM` (a day a minute) up to 120 BPM, then on a square to `PACE_WILD` (8x)
+  at 180. The music's intensity bends it +-15 % (`PACE_SWAY`).
+- `wild(bpm)`: the same 120-180 range on a square; the rush's target and a drop's kick are scaled
+  by it, so builds and drops race only on fast music.
+- One clock per widget (`_CLOCKS`, by the `_owner` the widget writes in every state copy it
+  makes, `ui/widget.py _blank_state`): the widget keeps a copy of the mode a detail and one for
+  the banner's picture, and a mode moved to another detail "starts over" there, so the sky jumped
+  back to dawn. The clock moves once a frame; a copy that wakes takes it up. A state with no owner
+  (tests, the audit's quiet and loud pair) keeps its own.
+
+After: Pigalle three quarters of a day in 30 s, acid (159 BPM) three days, a pause holds the day.
+Tests: tests/test_accelerando_clock.py.
+

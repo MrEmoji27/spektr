@@ -119,7 +119,7 @@ def test_the_scenic_lift_leaves_faint_glows_alone():
     c.run(4.0, 0.05)
     c.run(0.6, 0.30)                           # a swell: there is a lift to give
     top = RAMP_STEPS - 1
-    faint, bright = int(top * 0.15), int(top * 0.6)
+    faint, bright = int(top * 0.53), int(top * 0.85)      # Lanterns' moon halo, its disc
     codes = np.full((4, 8), 0x28FF, dtype=np.int64)
     cidx = np.array([[faint] * 4 + [bright] * 4] * 4, dtype=np.int64)
     state: dict = {}

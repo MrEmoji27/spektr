@@ -73,3 +73,11 @@ two screen pixels a dot like the other scenes: the town is a picture, not a form
 `GridRenderer.SKYLINE_FS` draws it; `tests/test_skyline_gpu.py` runs a numpy copy of the shader
 on the very bytes the app gets (none of the dots off by more than 0.02; stars left out, they
 come from a hash). Tablet: 60 fps, render 1.9 ms, engine 0.6 ms a frame.
+
+## Detail fixes (2026-12-01)
+
+The user's screenshot: a dark dot inside the crescent and a red brick in the sky. The stars were
+written over the sky (``flat[star_at] = ...``), so a star inside the moon's disc punched a dim dot
+in it: no star within the moon's disc now, and a star only ever brightens. The plane was a solid
+2-by-1 block: now a thin dim body (one dot row, three units) and its lamp at the nose on the blink.
+

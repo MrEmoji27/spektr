@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Accelerando by the tempo (2026-12-01).** A day a minute to ordinary music, racing up to eight
+times on songs of 180 BPM and over; builds and drops hurry it only on fast music. A pause no longer
+sends the sky back to dawn. **Skyline:** no dark dot in the moon, and the plane is a plane, not a
+block. **Lanterns:** the moon keeps its size under the scenic swell.
+
 **Mode tuning by family (2026-12-01).** The scenic modes (the lofi group) follow the music's own
 level, so a quiet piece moves them as a loud one does: a swell rises, holds, and fades over a
 second or two, and a kick breathes in and out within its beat, where before every hit flickered

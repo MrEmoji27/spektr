@@ -261,7 +261,12 @@ SCENIC_LIFT = 0.45              # the colour lift for a swell over the song's ow
 #: over SCENIC_GLOW_FADE_S, a breath on the beat. Without it a loud, squashed track ("i was born
 #: to be alone": its loud and quiet parts 1.2x apart) gave a flat swell and the scene stood still.
 SCENIC_GLOW_LIFT = 0.22
-SCENIC_LIT = 0.35                  # the swell and the glow lift only cells at least this far up the ramp
+#: The swell and the glow lift a cell by how bright the mode drew it: nothing at SCENIC_LIT_FROM of
+#: the ramp or below, all of it from SCENIC_LIT_FULL. A cut at 0.35 still lifted Lanterns' moon halo
+#: (its faintest dots sit at 0.53: the mode starts every colour at 0.4) and the moon kept looking
+#: bigger (user, 2026-12-01, twice).
+SCENIC_LIT_FROM = 0.7
+SCENIC_LIT_FULL = 0.9
 SCENIC_GLOW_RISE_S = 0.08
 SCENIC_GLOW_FADE_S = 0.5           # at most; with a tempo, SCENIC_GLOW_FADE_BEATS of a beat:
 SCENIC_GLOW_FADE_BEATS = 0.35      # a breath ends before the next beat (0.5 s held a 104 BPM
@@ -479,12 +484,14 @@ def hit_post(m, ctx, out):
         return out
     lit = (codes != _BLANK[0]) & (codes != _BLANK[1])
     cidx = cidx.copy()
-    if m.group in SCENIC:
-        # Only what the mode already lit up: the lift gives the cool end a share of its room too,
-        # and held on a scene it raised the faint halos (Lanterns' moon looked bigger, the user
-        # saw it at once). Faint glows stay as faint as the mode drew them.
-        lit = lit & (cidx >= int(round((RAMP_STEPS - 1) * SCENIC_LIT)))
-    hit_lift(cidx, lit, lift)
+    if m.group in SCENIC and lift > 0.004:
+        # Only what the mode drew bright: the lift gives the cool end a share of its room too, and
+        # held on a scene it raised the faint halos. Faint glows stay as the mode drew them.
+        top = RAMP_STEPS - 1
+        weight = np.clip((cidx / top - SCENIC_LIT_FROM) / (SCENIC_LIT_FULL - SCENIC_LIT_FROM), 0.0, 1.0)
+        hit_lift(cidx, lit & (weight > 0.0), lift * weight)
+    else:
+        hit_lift(cidx, lit, lift)
     if shine > 0.05:
         # A sprinkle of the already bright cells, not any lit cell: on a field where everything
         # is lit, glitter anywhere reads as noise.

@@ -349,9 +349,9 @@ class AudioVisualizer(Widget):
     def _refresh_mode_window(self, extra: str | None = None) -> None:
         previous = self._mode_state
         window = self._mode_window(extra)
-        self._mode_state = {name: previous.get(name, {}) for name in window}
-        self._mode_state2 = {name: self._mode_state2.get(name, {}) for name in window}
-        self._mode_state4 = {name: self._mode_state4.get(name, {}) for name in window}
+        self._mode_state = {name: previous.get(name) or self._blank_state() for name in window}
+        self._mode_state2 = {name: self._mode_state2.get(name) or self._blank_state() for name in window}
+        self._mode_state4 = {name: self._mode_state4.get(name) or self._blank_state() for name in window}
         self._drawn = {d for d in self._drawn if d[0] in self._mode_state}
         for name in window:
             mode_registry.ensure_loaded(name)
@@ -383,6 +383,12 @@ class AudioVisualizer(Widget):
                 continue
             self._warmer.request(name, state, w * k, h * k, self.palette,
                                  self._warmed if k > 1 else self._warmed_plain)
+
+    def _blank_state(self) -> dict:
+        """A mode's working memory, new. It names its owner: the copies one widget keeps of a mode
+        (a detail each, the banner's picture) can share what must not start over, such as
+        Accelerando's clock."""
+        return {"_owner": id(self)}
 
     def _states(self, scale: int) -> dict[str, dict]:
         """The modes' working memory for pictures drawn at ``scale``: plain, double or fine."""
@@ -1098,7 +1104,7 @@ class AudioVisualizer(Widget):
         if state is None:
             self._refresh_mode_window(self._dissolve_from)
             states = self._states(self._scale_now)
-            state = states.get(name, {})
+            state = states.get(name) or self._blank_state()
         dt = getattr(self, "_dt", 1.0 / self._fps)
         staged = self._stage_wanted(name)
         ctx = Ctx(
@@ -1601,7 +1607,7 @@ class AudioVisualizer(Widget):
 
             frame = Frame()
         if self._mini_states.get("name") != name:
-            self._mini_states = {"name": name, "state": {}}
+            self._mini_states = {"name": name, "state": self._blank_state()}
         lyric = None
         if name in mode_registry.LYRIC_MODES:
             view = getattr(getattr(self, "app", None), "lyrics_view", None)

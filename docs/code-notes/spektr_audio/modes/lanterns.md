@@ -110,3 +110,12 @@ band. The half width is now `min(1.0, 2.5 * dr / uOut.y)`: a dot where the scree
 the design (the terminal, the numpy copy in `tests/test_lanterns_gpu.py`), 2.5 screen dots on the
 tablet, about 7 px. Nothing else in the scene changed: building it on a finer grid (`GPU_FINE`, as
 the new scenes) would also have put nine times the stars in the sky and shrunk the water's ripples.
+
+## The moon looked bigger (2026-12-01)
+
+Not the mode: the scenic family's lift (modes/_shared.py hit_post) raised the faint halo round the
+moon (its dots sit at 0.53 of the ramp; the mode starts every colour at 0.4), and held on a scene
+the halo read as part of the disc. The lift now starts at 0.7 of the ramp (`SCENIC_LIT_FROM`).
+Bright cells round the moon (docs probe moon_probe, Reverie): 75 median before the family tuning,
+75 after.
+

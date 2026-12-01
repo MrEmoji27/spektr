@@ -156,7 +156,9 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     still = np.maximum(still, np.where(land, 0.0, moon)).astype(np.float32)
     s = speck_block(sh)
     br, bc, blocks = speck_grid(dr, dc, s)
-    stars = blocks(rng.random((br, bc)) < 0.0012) & ~land & (y < dr * 0.5)
+    # No star in front of the moon: one written over its disc punched a dark dot in the crescent
+    # (user, 2026-12-01).
+    stars = blocks(rng.random((br, bc)) < 0.0012) & ~land & (y < dr * 0.5) & (d1 > mr + 1.5)
     star_at = np.flatnonzero(stars)
 
     # Masts on the tallest buildings, each with a lamp: a small disc that the blink swells.
@@ -325,7 +327,8 @@ def _heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
     heat = sc["glow"] * np.float32(now["sky"])
     np.maximum(heat, sc["still"], out=heat)
     flat = heat.reshape(-1)
-    flat[sc["star_at"]] = 0.2 + 0.1 * np.sin(sc["star_phase"] + np.float32(t * 1.7))
+    stars = sc["star_at"]
+    flat[stars] = np.maximum(flat[stars], 0.2 + 0.1 * np.sin(sc["star_phase"] + np.float32(t * 1.7)))
     flat[sc["win_px"]] = now["shine"][sc["win_of"]]
     lamp = np.float32(now["lamp"])
     for _tip, _cx, rows, cols, disc in sc["masts"]:
@@ -333,8 +336,14 @@ def _heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
         np.maximum(patch, disc * lamp, out=patch)
     unit = sc["unit"]
     px, py, v = now["plane"]
-    if 0 <= px < dc - unit:
-        heat[py:py + unit, px:px + 2 * unit] = v
+    if 0 <= px < dc - 4 * unit:
+        # A plane at night: a thin dim body and its lamp at the nose on the blink. It was a solid
+        # block and read as a stray brick in the sky (user, 2026-12-01).
+        row = py + unit // 2
+        body = heat[row, px:px + 3 * unit]
+        np.maximum(body, np.float32(0.3), out=body)
+        nose = heat[py:py + unit, px + 3 * unit:px + 4 * unit]
+        np.maximum(nose, np.float32(v), out=nose)
     _draw_traffic(heat, unit, now["tail"], now["cars"], dc)
     return heat
 
