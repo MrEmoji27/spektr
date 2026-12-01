@@ -238,6 +238,83 @@ POST_MIX = {
     "jp": (0.25, 0.0, 1.0),      # beat-first: the kick only, nothing between the beats
 }
 POST_GROUPS = frozenset(POST_MIX)
+
+#: Mode tuning by family (2026-12-01, the user's brief): the scenic modes (group "lofi") are for
+#: laid-back instrumentals that do not punch through. On them the hit detector still fires 11-17
+#: times a second, and the kick pump flickered with every hit and was gone in 0.08 s: the light
+#: moved in a sliver (0.04-0.09 of the ramp) and Lanterns, Skyline, Higanbana stood still 92-99 %
+#: of frames. They take a swell instead (``scenic_swell``): the loudness against the song's own
+#: recent peak, so a quiet piece reaches as far as a loud one, rising in SCENIC_ATTACK_S, held
+#: SCENIC_HOLD_S, falling away over SCENIC_RELEASE_S. It feeds ``ctx.energy`` (``family_in``) and the
+#: colour lift (``hit_post``); the glitter is off, it read as noise on a calm scene.
+SCENIC = frozenset({"lofi"})
+SCENIC_ATTACK_S = 0.25
+SCENIC_HOLD_S = 0.4
+SCENIC_RELEASE_S = 1.6
+SCENIC_REF_RISE_S = 1.5         # the song's peak: follows a louder passage in this...
+SCENIC_REF_FALL_S = 20.0        # ...and lets go of it this slowly
+SCENIC_FLOOR = 0.01             # below this loudness the reference stops falling: silence is not levelled up
+SCENIC_ENERGY = 0.35            # the energy the swell maps to at full: Lanterns' own scale (loud / 0.35)
+SCENIC_LIFT = 0.45              # the colour lift for a swell over the song's own average (a
+#                                 steady song gets none: the floor stays where the mode put it)
+#: A kick lifts a scenic picture gently and lets it go: it rises in SCENIC_GLOW_RISE_S and fades
+#: over SCENIC_GLOW_FADE_S, a breath on the beat. Without it a loud, squashed track ("i was born
+#: to be alone": its loud and quiet parts 1.2x apart) gave a flat swell and the scene stood still.
+SCENIC_GLOW_LIFT = 0.22
+SCENIC_LIT = 0.35                  # the swell and the glow lift only cells at least this far up the ramp
+SCENIC_GLOW_RISE_S = 0.08
+SCENIC_GLOW_FADE_S = 0.5           # at most; with a tempo, SCENIC_GLOW_FADE_BEATS of a beat:
+SCENIC_GLOW_FADE_BEATS = 0.35      # a breath ends before the next beat (0.5 s held a 104 BPM
+#                                    song's floor up 0.05 of the ramp, beat after beat)
+_SWELL = {"frame": None, "ref": SCENIC_FLOOR, "env": 0.0, "held": -1.0, "avg": 0.0, "t": 0.0,
+          "glow": 0.0, "aim": 0.0, "kick": None}
+
+
+def scenic_swell(ctx) -> tuple[float, float, float]:
+    """The scenic family's swell this frame, 0..1, and its lift over the song's average (stepped
+    once a frame, shared by every scenic mode, so a switch keeps the song's level)."""
+    st = _SWELL
+    if st["frame"] == ctx.frame:
+        return st["env"], max(0.0, st["env"] - st["avg"]), st["glow"]
+    st["frame"] = ctx.frame
+    dt = min(max(float(ctx.dt), 0.0), 0.25)
+    st["t"] += dt
+    loud = 0.0 if ctx.silent else float(ctx.energy)
+    ref = st["ref"]
+    tau = SCENIC_REF_RISE_S if loud > ref else SCENIC_REF_FALL_S
+    st["ref"] = max(SCENIC_FLOOR, ref + (loud - ref) * (1.0 - math.exp(-dt / tau)))
+    level = min(1.0, loud / st["ref"])
+    env = st["env"]
+    if level >= env:
+        env += (level - env) * (1.0 - math.exp(-dt / SCENIC_ATTACK_S))
+        st["held"] = st["t"] + SCENIC_HOLD_S
+    elif st["t"] >= st["held"]:
+        env += (level - env) * (1.0 - math.exp(-dt / SCENIC_RELEASE_S))
+    st["env"] = env
+    st["avg"] += (env - st["avg"]) * (1.0 - math.exp(-dt / 8.0))
+    fade = SCENIC_GLOW_FADE_S
+    if ctx.tempo_bpm > 0.0:
+        fade = min(fade, SCENIC_GLOW_FADE_BEATS * 60.0 / float(ctx.tempo_bpm))
+    st["aim"] *= math.exp(-dt / fade)
+    hits = getattr(ctx, "hits", None)
+    if hits is not None and not ctx.silent:
+        seq = int(np.asarray(hits.band_seq)[0])
+        if st["kick"] is not None and seq != st["kick"]:
+            st["aim"] = max(st["aim"], min(1.0, float(ctx.hit_env()[0])))
+        st["kick"] = seq
+    if st["aim"] > st["glow"]:
+        st["glow"] += (st["aim"] - st["glow"]) * (1.0 - math.exp(-dt / SCENIC_GLOW_RISE_S))
+    else:
+        st["glow"] = st["aim"]
+    return env, max(0.0, env - st["avg"]), st["glow"]
+
+
+def family_in(m, ctx) -> None:
+    """What a family hears, set on ``ctx`` before the mode draws: the scenic modes take the swell
+    as their loudness, so a quiet piece moves them as a loud one does and they fade gracefully."""
+    if getattr(m, "group", None) in SCENIC and not getattr(m, "is_plugin", False):
+        env, _, glow = scenic_swell(ctx)
+        ctx.energy = SCENIC_ENERGY * min(1.0, 0.85 * env + 0.3 * glow)
 _BLANK = (32, 0x2800)
 
 
@@ -257,6 +334,21 @@ SLAM_DROP = {"zoom": 0.16, "lift": 0.45}     # added on a drop
 SLAM_DECAY = 0.12          # of a beat; at most 45 ms (was 0.22 / 70 ms: zoomed 240 ms of a 385 ms beat)
 SLAM_DECAY_MAX_S = 0.045
 SLAM_DROP_S = 0.6
+#: The slam grows with the tempo (2026-12-01, the user's brief: "the wild modes need to react wildly
+#: at high bpm"): SLAM_SLOW times at SLAM_SLOW_BPM or less, SLAM_FAST times at SLAM_FAST_BPM or more.
+#: The kicks between the beats were tried as small slams too and dropped: on acid's rolling
+#: bassline the low band fires every 16th, Twin Storms' darkest frames rose from 0.41 to 0.53 of
+#: the ramp and its range halved (a wall, not a storm).
+SLAM_SLOW, SLAM_SLOW_BPM = 0.6, 100.0
+SLAM_FAST, SLAM_FAST_BPM = 1.4, 160.0
+
+
+def slam_scale(bpm: float) -> float:
+    """How hard the wild family slams at ``bpm`` (1.0 with no tempo)."""
+    if bpm <= 0.0:
+        return 1.0
+    k = min(1.0, max(0.0, (bpm - SLAM_SLOW_BPM) / (SLAM_FAST_BPM - SLAM_SLOW_BPM)))
+    return SLAM_SLOW + (SLAM_FAST - SLAM_SLOW) * k
 
 
 def _zoom_map(n: int, s: float, shift: float = 0.0) -> np.ndarray:
@@ -327,6 +419,8 @@ def wild_slam(m, ctx, out):
         return out
     style = SLAM_MODES.get(base) or SLAM_STYLES["games" if base in SLAM_GAMES else "storms"]
     side = ctx.scratch("_slam", dict).get("side", 1.0)
+    grow = slam_scale(float(ctx.tempo_bpm))
+    env = min(1.5, env * grow)
 
     codes, cidx = np.asarray(out[0]), np.asarray(out[1])
     rest = tuple(out[2:])
@@ -377,10 +471,19 @@ def hit_post(m, ctx, out):
     pump, sprinkle, bright = POST_MIX[m.group]
     lift = pump * float(pop[0]) + flash
     shine = float(max(pop[3], pop[4]))
+    if m.group in SCENIC:
+        _, over, glow = scenic_swell(ctx)
+        lift = SCENIC_LIFT * over + SCENIC_GLOW_LIFT * glow + flash
+        shine = 0.0
     if lift <= 0.004 and shine <= 0.05:
         return out
     lit = (codes != _BLANK[0]) & (codes != _BLANK[1])
     cidx = cidx.copy()
+    if m.group in SCENIC:
+        # Only what the mode already lit up: the lift gives the cool end a share of its room too,
+        # and held on a scene it raised the faint halos (Lanterns' moon looked bigger, the user
+        # saw it at once). Faint glows stay as faint as the mode drew them.
+        lit = lit & (cidx >= int(round((RAMP_STEPS - 1) * SCENIC_LIT)))
     hit_lift(cidx, lit, lift)
     if shine > 0.05:
         # A sprinkle of the already bright cells, not any lit cell: on a field where everything

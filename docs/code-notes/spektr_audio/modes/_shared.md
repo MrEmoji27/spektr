@@ -201,3 +201,34 @@ check `wild_slam` and `_rainbow_style` before moving one.
 merge moved modes and changed how some drew. ``wild_slam`` goes by ``group == "wild"`` plus
 ``SLAM_MODES`` (Crosscurrent, asked for as the flagship); the games style by ``SLAM_GAMES``. The
 "rides" style went with the rides' slam. Where an earlier note here says family, read group.
+
+## Mode tuning by family (2026-12-01)
+
+The user's brief: "the wild modes need to react wildly at high bpm and scenic modes are for low
+layed back instrumentals that do not punch thru so i want these modes to react to such music and
+hold that visual reactivity elegantly and fade gracefully". Scenic = the lofi group. Judged in
+old/new trial windows on the user's own playlist; the user: "the lofi and wild family are ok".
+
+**Scenic (group lofi).** Measured first (docs probe family_probe, 30 s of Pigalle, Reverie,
+i was born to be alone, Adagio for Strings): the hit detector fires 11-17 times a second even on
+soft music, the kick pump flickered with each hit and was gone in 0.08 s, the light moved in a
+sliver (0.04-0.09 of the ramp) and Lanterns, Skyline, Higanbana stood still 92-99 % of frames.
+Now `scenic_swell` (stepped once a frame, shared by every scenic mode so a switch keeps the song's
+level): the loudness against the song's own peak (`SCENIC_REF_RISE_S` 1.5 s up, 20 s down,
+`SCENIC_FLOOR` so silence is not levelled up), rising in 0.25 s, held 0.4 s, falling over 1.6 s.
+`family_in` hands it to the mode as `ctx.energy` (Lanterns' own scale: 0.35 at full, plus a third
+of the glow). `hit_post` gives scenic modes a lift for a swell over the song's 8 s average
+(`SCENIC_LIFT`, a steady song gets none) and a beat glow: a kick eases in over 0.08 s and is spent
+within a third of a beat (`SCENIC_GLOW_FADE_BEATS`; 0.5 s held a 104 BPM song's floor up), no
+glitter. Only cells already 0.35 up the ramp are lifted (`SCENIC_LIT`): lifting the faint halo
+round Lanterns' moon made the moon look bigger. Result: light range 1.5-3.5x on soft pieces,
+swells hold and fade over seconds.
+
+**Wild.** The slam grows with the tempo (`slam_scale`): 0.6x at 100 BPM or less, 1.4x at 160 or
+more. Small slams on the kicks between the beats were tried and dropped: on acid's rolling
+bassline the low band fires every 16th and Twin Storms became a wall (darkest frames 0.41 to
+0.53, range halved).
+
+Both reach the tablet: `family_in` is called in spektr_android.py on the grid and the GPU path.
+Tests: tests/test_family_tuning.py.
+

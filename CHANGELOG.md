@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Mode tuning by family (2026-12-01).** The scenic modes (the lofi group) follow the music's own
+level, so a quiet piece moves them as a loud one does: a swell rises, holds, and fades over a
+second or two, and a kick breathes in and out within its beat, where before every hit flickered
+and was gone. The wild modes slam harder the faster the song: calmer at 100 BPM, hardest from 160.
+
 **Minimal banners are glass (2026-12-01).** In the minimal style a note is the words alone on the
 mode, bottom right: no box, no countdown bar, no strip. The picture runs up to every letter; only
 the cells under the letters go dark. Warnings and errors keep their box. Name cards are pixel blocks, one look for all.

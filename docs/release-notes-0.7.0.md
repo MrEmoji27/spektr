@@ -571,6 +571,9 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Scenic modes on quiet music.** Lanterns, Skyline and the other lofi scenes stood still on
+  soft pieces and flickered on every hit. They follow the song's own level now, and swell and fade.
+- **Wild modes by tempo.** The slam grows with the BPM: wild on fast music, calmer on slow songs.
 - **Linux: quitting could hang or abort** when an audio recorder was still open. Fixed.
 - **Lyric Line's spectrum backdrop** did nothing with smooth text. The faint bars show now.
 - **Panel text came out double size.** With a big lyric line up, opening settings or switching

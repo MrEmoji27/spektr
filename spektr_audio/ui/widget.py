@@ -28,7 +28,7 @@ from ..config import (
     REACT_CHOICES,
     Settings,
 )
-from ..modes import Ctx, hit_post, wild_slam
+from ..modes import Ctx, family_in, hit_post, wild_slam
 from ..motion import (
     PROFILES,
     Peaks,
@@ -1150,6 +1150,7 @@ class AudioVisualizer(Widget):
         self._warmer.claim(name)
         t0 = time.perf_counter()
         try:
+            family_in(m, ctx)
             out = wild_slam(m, ctx, hit_post(m, ctx, m.fn(ctx)))
             if m.is_plugin:
                 out = validate(out, w, h)
@@ -1637,6 +1638,7 @@ class AudioVisualizer(Widget):
         )
         t0 = time.perf_counter()
         try:
+            family_in(m, ctx)
             out = hit_post(m, ctx, m.fn(ctx))
             if m.is_plugin:
                 out = validate(out, w, h)

@@ -190,7 +190,7 @@ from spektr_audio import dissolve as _dissolve
 from spektr_audio import romantonative as _native
 from spektr_audio import lyrics as _lyrics
 from spektr_audio import lyrictext as LT
-from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, hit_post
+from spektr_audio.modes import LYRIC_MODES, MODES, Ctx, android_offered, family_in, hit_post
 from spektr_audio.motion import (
     PROFILES,
     Peaks,
@@ -1281,6 +1281,8 @@ class Engine:
 
             shader_id, module, fn = GPU_FIELD_NAMES[name]
             mod = importlib.import_module(f"spektr_audio.modes.{module}")
+            if mode is not None:
+                family_in(mode, ctx)          # the scenic swell reaches the GPU scenes too
             m0 = time.thread_time()
             fine = GPU_FINE.get(name, 1)
             gctx = dataclasses.replace(ctx, w=ctx.w * fine, h=ctx.h * fine) if fine > 1 else ctx
@@ -1323,6 +1325,7 @@ class Engine:
                 return out_bytes
 
         m0 = time.thread_time()
+        family_in(mode, ctx)
         out = self._transit(mode, hit_post(mode, ctx, mode.fn(ctx)))
         self._stats_mode += time.thread_time() - m0
         codes, cidx = out[0], out[1]
