@@ -1281,3 +1281,11 @@ down. Night Train (40, 60), taken out of FINE_MODES: at fine it gave 22 pictures
 190 x 50 (its picture 9.6 ms to draw, 75 KB), at double a steady 40 (48 KB). The user: "lock at 60
 fps and a min of 40". The other fine scenes give 20-30 at that size: the next speed item.
 
+## glass_colour (2026-12-01)
+
+`glass_colour(sx, sy)`: the picture's colour in a screen cell as last drawn (`_shown`): the cell
+covers `scale x scale` cells of the frame; each counts its lit dots' colour over the background
+(`bidx` if the mode set one, else the theme's), by coverage (braille: dots / 8, a half block 0.5,
+other glyphs whole). None off the picture or with no frame yet. For glass banners (ui/banner.py).
+Also `_blank_state`: every mode state the widget makes names its owner (`_owner`), so the copies
+one widget keeps of a mode (a detail each, the banner's picture) can share a clock (Accelerando).

@@ -27,8 +27,8 @@ second or two, and a kick breathes in and out within its beat, where before ever
 and was gone. The wild modes slam harder the faster the song: calmer at 100 BPM, hardest from 160.
 
 **Minimal banners are glass (2026-12-01).** In the minimal style a note is the words alone on the
-mode, bottom right: no box, no countdown bar, no strip. The picture runs up to every letter; only
-the cells under the letters go dark. Warnings and errors keep their box. Name cards are pixel blocks, one look for all.
+mode, bottom right: no box, no countdown bar, no strip. The picture runs up to every letter; each letter's
+cell takes the picture's own colour under it, darkened only as far as the letter needs to read. Warnings and errors keep their box. Name cards are pixel blocks, one look for all.
 
 **Word pop "jump" on the desktop (2026-12-01).** As on the Android app, and the default on both:
 the word the sweep reaches hops up and glows, and a kick swells the sung line a touch. Smooth

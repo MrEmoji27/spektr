@@ -220,8 +220,9 @@ level): the loudness against the song's own peak (`SCENIC_REF_RISE_S` 1.5 s up, 
 of the glow). `hit_post` gives scenic modes a lift for a swell over the song's 8 s average
 (`SCENIC_LIFT`, a steady song gets none) and a beat glow: a kick eases in over 0.08 s and is spent
 within a third of a beat (`SCENIC_GLOW_FADE_BEATS`; 0.5 s held a 104 BPM song's floor up), no
-glitter. Only cells already 0.35 up the ramp are lifted (`SCENIC_LIT`): lifting the faint halo
-round Lanterns' moon made the moon look bigger. Result: light range 1.5-3.5x on soft pieces,
+glitter. A cell is lifted by how bright the mode drew it: nothing at 0.7 of the ramp or below, all from
+0.9 (`SCENIC_LIT_FROM`, `SCENIC_LIT_FULL`): lifting the faint halo round Lanterns' moon (its dots
+at 0.53; a first cut at 0.35 still caught it) made the moon look bigger. Result: light range 1.5-3.5x on soft pieces,
 swells hold and fade over seconds.
 
 **Wild.** The slam grows with the tempo (`slam_scale`): 0.6x at 100 BPM or less, 1.4x at 160 or

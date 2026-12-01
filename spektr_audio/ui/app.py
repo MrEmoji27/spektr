@@ -2267,7 +2267,7 @@ class Spektr(App):
                 "How a banner looks. postcard: the mode playing live and small above the "
                 "words, or its name, animated, when it cannot draw that small. name: always "
                 "the animated name, never the live mode. minimal: glass, the words alone on the "
-                "mode, which runs round every letter; only the cells under the letters go dark. Warnings and errors "
+                "mode, which runs round every letter; a letter's cell takes the picture's colour under it. Warnings and errors "
                 "keep their box. Barebones goes plainer still.",
             ),
             Setting(

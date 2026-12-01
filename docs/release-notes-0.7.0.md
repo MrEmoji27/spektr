@@ -368,8 +368,8 @@ Pressing a key ten times (say `m` through the modes) gives one note that changes
 
 <sub>Postcards on Skyline, `blade-runner`: the audio check, and a sensitivity change (`]`).</sub>
 
-If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in a
-font of its own, moving the mode's own way. Variations of one mode share a font and
+If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in pixel
+blocks (one look for every mode), moving the mode's own way. Variations of one mode share a font and
 move apart. Maelstrom whirls, Snow snows
 on it, Tetris drops the letters in one by one, ECG draws a heartbeat under it, JP LED Wall
 lights pads around it.
@@ -389,7 +389,8 @@ where to read more.
 
 Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
 name), **name** (always the animated name) or **minimal** (glass: the words alone on the
-mode, no box, no bar; the picture runs up to every letter, only the cells under the letters go dark).
+mode, no box, no bar; the picture runs up to every letter, and each letter's cell takes the picture's colour under it,
+darkened only enough to read).
 
 ![minimal banner: listening, words only](shots/banner_status_minimal.webp)
 

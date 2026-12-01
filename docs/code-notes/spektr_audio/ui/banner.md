@@ -254,3 +254,14 @@ over Textual's paint of the note's blank cells inside the same write, so the mod
 every letter with no flicker. Textual alone (no direct writing: other terminals, headless tests)
 cannot show another widget through blank cells: there the note reads as the strip did.
 
+## Glass letters take the picture's colour (2026-12-01, later)
+
+The user's screenshot of the first glass: the picture ran round the words, but each run of letters
+sat on black cells that read as bars. A terminal cell is pixels or a letter, never both, so each
+letter's cell now takes the colour the picture had there (`AudioVisualizer.glass_colour(x, y)`:
+the lit dots' colours over the background, by how much of the cell they cover, from the last
+frame drawn), pulled toward the screen's background only as far as the ink needs to read
+(`_glass_style`: the first of 0, 0.2 ... 1.0 of the way that gives contrast 4.5). A glass note
+refreshes every tick (`_tick`), so the cells follow the picture. With Textual alone (no direct
+writing) there is no last frame: the cells take the screen's background, as before. The user:
+"now its perfect with the minimal banners".
