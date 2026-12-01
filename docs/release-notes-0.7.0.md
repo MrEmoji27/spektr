@@ -571,6 +571,10 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Accelerando** runs a day a minute to ordinary music and races only on fast songs; a pause no
+  longer sends the sky back to dawn. **Skyline:** no dark dot in the moon, a plane that reads as
+  one. **Lanterns:** the moon keeps its size. **Arc Storm:** lightning flashes and dies away
+  instead of hanging. **Night Train** holds 40 to 60 pictures a second.
 - **Scenic modes on quiet music.** Lanterns, Skyline and the other lofi scenes stood still on
   soft pieces and flickered on every hit. They follow the song's own level now, and swell and fade.
 - **Wild modes by tempo.** The slam grows with the BPM: wild on fast music, calmer on slow songs.

@@ -484,6 +484,14 @@ _AS_FORK_S = 0.25
 _AS_BOLT_S = 0.22
 
 _AS_PARTS = {"kick": (0, 1), "snare": (2, 3, 4), "hat": (5, 6)}
+#: An arc's light is mostly its strike's flash; a band's loudness alone leaves a faint arc only
+#: when loud (AS_RESIDUAL x level). Unstruck arcs ease toward their next shape over AS_CRAWL_S.
+#: Before (2026-12-01, user: "the arc storm feels odd"): every arc drawn every frame at 0.22 or
+#: more, its shape held for half a bar then swapped, so the lightning hung still like neon (71 % of
+#: frames unchanged on acid) and jumped.
+_AS_RESIDUAL = 0.35
+_AS_FLASH = 0.8
+_AS_CRAWL_S = 0.15
 
 
 def _arc_path(rng, dc: int, base: float, reach: float) -> np.ndarray:
@@ -520,7 +528,7 @@ def arc_storm(ctx: Ctx):
         return empty(ctx.w, ctx.h)
     st = ctx.scratch("arc_storm", lambda: {
         "glow": np.zeros((dr, dc), np.float32), "paths": [None] * _AS_ARCS,
-        "flare": np.zeros(_AS_ARCS), "forks": [], "bolts": [], "step": -1,
+        "flare": np.zeros(_AS_ARCS), "forks": [], "bolts": [], "step": -1, "aims": [None] * _AS_ARCS,
         "rng": np.random.default_rng(11),
         "rows": np.arange(dr, dtype=np.float64)[:, None],
     })
@@ -564,8 +572,13 @@ def arc_storm(ctx: Ctx):
         if k in struck or regrid or st["paths"][k] is None:
             base = dr - gap * (k + 1)
             reach = gap * (0.25 + 1.0 * lv + 0.8 * flare) * (0.6 + 0.6 * m.intensity)
-            st["paths"][k] = _arc_path(rng, dc, base, reach)
-        heat = np.float32(min(1.0, 0.22 + 0.6 * lv + 0.45 * flare))
+            st["aims"][k] = _arc_path(rng, dc, base, reach)
+            if k in struck or st["paths"][k] is None:
+                st["paths"][k] = st["aims"][k].copy()        # a strike snaps to its new shape
+        if st["aims"][k] is not None and st["paths"][k] is not None:
+            # Unstruck, an arc crawls toward its next shape instead of holding still, then jumping.
+            st["paths"][k] += (st["aims"][k] - st["paths"][k]) * (1.0 - math.exp(-dt / _AS_CRAWL_S))
+        heat = np.float32(min(1.0, _AS_RESIDUAL * lv + _AS_FLASH * flare))
         line = _raster(st["paths"][k], dr, st["rows"])
         np.maximum(glow, np.where(line, heat, np.float32(0.0)), out=glow)
         if k in struck and rng.random() < 0.4 + 0.6 * flare:

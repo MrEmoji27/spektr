@@ -557,7 +557,8 @@ spektr --device 7       force a capture device by index
 spektr --mode Retro     start in a given visualiser
 spektr --theme gruvbox  start with a given theme
 spektr --fps 30         cap the frame rate (15-240)
-spektr --fps unlimited  run at the detected display rate (experimental)
+spektr --fps unlimited  run at the detected display rate (experimental; some modes
+                        keep their own rate: Night Train holds 40-60, big scenes draw fewer)
 spektr --motion glide   snappy or glide: reactive or smooth bars
 spektr --morph swarm    clean, classic or swarm: how one mode changes into the next
 spektr --react beat     hits or beat: react to every hit in the sound, or once a beat

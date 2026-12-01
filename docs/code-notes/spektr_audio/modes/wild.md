@@ -383,3 +383,15 @@ Void's low band fires on every 16th at one strength, so "the kick's size" was no
 shrank to about 0.43. `wild_beat` is back to 1.0 on the bar's first beat, 0.8 on the others, on
 every wrap of the clock. Kept: the shorter slam, Twin Storms' spin by the section, Arc Storm's
 held arcs. The off-beat lock is the tracker's (audio/tempo.py) to fix.
+
+## Arc Storm flashes and crawls (2026-12-01)
+
+The user: "the arc storm feels odd". Every arc was drawn every frame at 0.22 of light or more, and
+an arc nobody struck held its shape for half a bar, then swapped it (the 2026-11-28 fix against
+reshaping on every 8th): the lightning hung still like neon, 47 % of frames unchanged on acid, and
+jumped. Now an arc's light is mostly its strike's flash (`_AS_FLASH` x the flare, which dies in
+0.12 s); the band's level alone leaves a faint arc only when loud (`_AS_RESIDUAL` 0.35). Struck,
+an arc snaps to a new shape; unstruck, it eases toward its next shape (`aims`, `_AS_CRAWL_S`
+0.15 s) instead of holding then jumping. On acid (docs probe family_probe): movement 4.5x, still
+frames 47 % to 23 %, light range 0.16 to 0.40.
+

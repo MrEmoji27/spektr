@@ -1270,3 +1270,14 @@ script is native, it is not morphing, and we write the screen ourselves. Textual
 place free text, so there the mode gets None and falls back to Latin letters. `_render_mode` keeps
 the lines (`_native_items`, with the scale); `_paint` and `ride_along` call `over_begin` before
 `frame` and add `text_over` after it. Not at double detail.
+
+## A mode's own frame band (2026-12-01)
+
+`MODE_FPS` = {name: (floor, ceiling)}. In the band: `_retime` caps the ticks at the ceiling (they
+leave the picture its time), `_pic_floor` is the fewest pictures a second (set on the switch, the
+pacer's floor for pictures and ticks), and `_judge_double` calls a paint slow at 1000/floor ms
+(25 at 40) instead of `SIXEL_DOUBLE_MS`, so a mode that cannot hold the floor steps its detail
+down. Night Train (40, 60), taken out of FINE_MODES: at fine it gave 22 pictures a second at
+190 x 50 (its picture 9.6 ms to draw, 75 KB), at double a steady 40 (48 KB). The user: "lock at 60
+fps and a min of 40". The other fine scenes give 20-30 at that size: the next speed item.
+

@@ -546,6 +546,13 @@ On a desktop on mains power with processors to spare it does nothing at all.
 spektr ticks a little slower (6 fps at a time) and climbs back once frames fit again. With pixels
 pictures have their own rate: 30 a second through a mode switch, climbing toward 60 once a mode
 has held the screen for a second and a half and a picture takes under half the time between two.
+
+**Some modes do not run at the rate you set.** A mode can hold its own band whatever the frame
+rate setting says (`MODE_FPS` in the widget): Night Train holds 40 to 60 pictures a second, its
+ticks capped at 60 even on unlimited, and draws at double detail, because at fine detail it gave
+22. The fine-detail scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl, Accelerando, Spider
+Lily, Higanbana) cost the most to draw and send: on a 190 x 50 window with sixel they come out at
+20 to 30 pictures a second (measured 2026-12-01), however high the setting.
 A heavy mode (Scatter) stays near 30, Flame and Pulse near 40; that is the rule working, not a
 fault. When a
 picture gets too slow, the picture rate comes down first and the ticks only after. Press `p` to

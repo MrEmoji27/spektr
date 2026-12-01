@@ -65,12 +65,17 @@ SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for 
 TEXT_BACKLOG = 2        # ... and a direct text frame is not built while more than this many wait
 SIXEL_DOUBLE_MS = 30.0  # a paint (mode, image, write) at fine or double detail slower than this, too slow for SIXEL_FPS ...
 SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode steps down for the rest of this visit
+#: Modes held to a frame band whatever the fps setting: (floor, ceiling) pictures a second. The
+#: ticks go no faster than the ceiling, so they leave the picture its time; the picture rate never
+#: settles under the floor, and a paint too slow for the floor steps the detail down instead (user,
+#: 2026-12-01: Night Train "lock at 60 fps and a min of 40"; at unlimited it gave 22 at fine detail).
+MODE_FPS = {"Night Train": (40, 60)}
 # The scenes of lines and shapes go finer: 8 x 16 dots to a cell, about a pixel and a quarter each
 # on a 10 x 20 cell, the detail the Android GPU draws them at. Slow at that, a scene steps down to
 # double. Not the particle scenes (Snow, Rain, Ember, Static Shooting Star): their flakes, drops,
 # sparks and stars are sized in dots and would shrink to specks; the GPU keeps them their size.
 SIXEL_FINE = 4
-FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl", "Accelerando", "Night Train", "Spider Lily", "Higanbana"})
+FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl", "Accelerando", "Spider Lily", "Higanbana"})
 OUTGOING_FULL_RATE = 0.5  # a morph draws the outgoing mode every frame while both modes fit in this share of a frame
 
 
@@ -454,7 +459,7 @@ class AudioVisualizer(Widget):
         if name != previous:
             crash.note(f"mode {name}")
             self._retry_detail(name)
-            self._pic_fps, self._held_from = SIXEL_FPS, time.monotonic()
+            self._pic_fps, self._held_from = self._pic_floor(name), time.monotonic()
             self._recent = [previous, *(n for n in self._recent if n not in (previous, name))][:3]
         if name == self._upcoming:
             self._upcoming = None
@@ -463,6 +468,8 @@ class AudioVisualizer(Widget):
         else:
             self._dissolve_from = None
         self.mode_name = name
+        if MODE_FPS.get(name) != MODE_FPS.get(previous) and self._timer is not None:
+            self._retime(self._target_fps)       # into or out of a mode's frame band
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
         if remember:
@@ -869,6 +876,11 @@ class AudioVisualizer(Widget):
             self._target_fps = self._resolve_fps(self.settings.fps)
             self._retime(self._target_fps)
 
+    def _pic_floor(self, name: str | None = None) -> int:
+        """The fewest pictures of pixels a second for a mode: its band's floor (MODE_FPS) or SIXEL_FPS."""
+        band = MODE_FPS.get(name or self.mode_name)
+        return max(SIXEL_FPS, band[0]) if band else SIXEL_FPS
+
     def _retime(self, fps: int, *, requested: bool = False) -> None:
         """Re-pace the render timer."""
         resolved = self._resolve_fps(fps)
@@ -878,6 +890,9 @@ class AudioVisualizer(Widget):
             self.settings.fps = int(fps)
             self._idle_from = None
             self._still_since = None
+        band = MODE_FPS.get(self.mode_name)
+        if band:
+            resolved = min(resolved, band[1])
         if self._timer is not None and resolved == self._fps:
             return
         fps = self._fps = resolved
@@ -952,9 +967,10 @@ class AudioVisualizer(Widget):
         if self._idle_from is not None or self._build_ms is None:
             return
         if self._build_ms > self._pace_budget(self._fps):
-            if self._sixel_up and self._pic_fps > SIXEL_FPS:
-                self._pic_fps = max(SIXEL_FPS, self._pic_fps - 6)
-            elif self._fps > 30:
+            floor = self._pic_floor()
+            if self._sixel_up and self._pic_fps > floor:
+                self._pic_fps = max(floor, self._pic_fps - 6)
+            elif self._fps > max(30, self._pic_floor()):
                 self._retime(self._fps - 6)
         elif (self._fps < self._target_fps
               and self._build_ms < self._pace_budget(self._fps + 6) * PACE_CLIMB):
@@ -1187,7 +1203,8 @@ class AudioVisualizer(Widget):
         name = self.mode_name
         if name != getattr(self, "_sixel_slow_mode", None):
             self._sixel_slow_mode, self._sixel_slow_n = name, 0
-        self._sixel_slow_n = n = self._sixel_slow_n + 1 if ms > SIXEL_DOUBLE_MS else 0
+        too_slow = min(SIXEL_DOUBLE_MS, 1000.0 / self._pic_floor(name))
+        self._sixel_slow_n = n = self._sixel_slow_n + 1 if ms > too_slow else 0
         if n >= SIXEL_SLOW_FRAMES:
             (self._sixel_coarse if scale > 2 else self._sixel_single).add(name)
             self._sixel_slow_n = 0

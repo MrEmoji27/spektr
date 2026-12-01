@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Arc Storm flashes (2026-12-01).** The lightning hung on screen like neon and jumped every half
+bar. Now a strike flashes and dies away, and the arcs crawl between strikes. **Night Train** holds
+40 to 60 pictures a second whatever the frame rate setting (it gave 22 at fine detail), drawn at
+double detail. The settings note and the debugging guide say which modes keep their own rate.
+
 **Accelerando by the tempo (2026-12-01).** A day a minute to ordinary music, racing up to eight
 times on songs of 180 BPM and over; builds and drops hurry it only on fast music. A pause no longer
 sends the sky back to dawn. **Skyline:** no dark dot in the moon, and the plane is a plane, not a

@@ -1908,7 +1908,9 @@ class Spektr(App):
 
         def about_fps() -> str:
             text = ("How often the picture is redrawn. Motion is timed in seconds, "
-                    "so this only changes how smooth it looks.")
+                    "so this only changes how smooth it looks. Some modes keep their own rate "
+                    "whatever this says: Night Train holds 40 to 60, and the big scenes draw "
+                    "fewer pictures when the machine cannot keep up.")
             if s.fps != config.FPS_UNLIMITED:
                 return text + " Unlimited follows your display, if you have power to spare."
             got, detected = viz.unlimited_info()
