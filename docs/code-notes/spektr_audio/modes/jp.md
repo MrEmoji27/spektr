@@ -597,3 +597,48 @@ the terminal's at most. Bulbs are ring segments lit in `zone` of their radius wi
 steps brighter; unlit ones dark lenses; peaks thin arcs. `tests/test_jp_pulse_gpu.py` compares
 the lit bulbs and peaks dot for dot with a dot of slack at the edges.
 
+## The deck's face (2026-12-03)
+
+The flat meters drew only their ladder, so they read as bar charts with gaps in them. A car
+stereo's faceplate also prints the scale and a small display. Three things were added, and only
+where they fit.
+
+**The strips.** `panel_rows(h)` gives the ladder its rows: two above for the display and a clear
+row under it, two below for the scale's ruler and labels. A screen shorter than eight rows is all
+ladder, as before. JP Bars, JP Drift and JP Stack lose four rows of bulbs to the strips (25 bulbs
+to 23 at 50 rows). `_panel_frame` lays the ladder on the screen under the strips.
+
+**The display.** `panel_display` prints the mode word at the left (`SPECTRUM`, `LEVEL`, `STACK`),
+an elapsed clock in the middle when there is room, and two five bulb channel meters at the right,
+each in the ladder's zones. Under 24 cells the meters become `L` and `R` lamps, coloured by their
+channel's level. The levels are the mean of `bands_l` and `bands_r`, doubled, because a spectrum's
+mean sits near a third of full scale. The clock and the word are printed in `recede_index`; the
+clock is in a warm step of the ramp.
+
+**The scale.** `panel_scale` prints 63, 125, 250, 500, 1k, 2k, 4k, 8k and 16k under the bars, five
+labels under 56 cells and three under 28, and a ruled line with a tick under each label above
+them. The labels are spread evenly under the active bars, as a graphic equalizer prints them, not
+placed at their measured Hz positions: the 27 bars are log spaced, and the nine labels are the
+faceplate's, not a scale drawing of the FFT.
+
+**Stack's peak.** JP Stack now holds a peak lamp per band, as JP Bars does: the level jumps to a
+new high, holds `_PEAK_HOLD_S`, then falls under `_PEAK_GRAVITY` until it meets the stack. It is
+drawn as ▂ two bulbs above the stack, on an unlit bulb only, in the ladder's colour there.
+
+**Pulse's hub.** The empty hub holds a small display: `PEAK` over the loudest spoke's peak as a
+two digit figure, and two two bulb channel meters when the dial has the room (`max_r` at least
+45). In silence the value reads `--` in the recede colour, so a silent dial still paints nothing
+but unlit bulbs.
+
+**What the GPU gets.** The strips are the terminal's. `_jp_bars_advance` and `_jp_drift_advance`
+take the ladder's `rows`: the terminal passes the screen less its strips (`panel_rows`), the
+tablet's `jp_bars_gpu` and `jp_drift_gpu` pass nothing and keep the whole height, as before, so the
+shader on the tablet sees exactly what it saw (not checked on the tablet; nothing there changed).
+`tests/test_jp_led_gpu.py` draws the terminal four rows taller so its ladder is the GPU's, and
+compares the bulbs.
+
+**Why.** The unlit lattice already said "hardware". What it did not say was which box this is.
+Printed text does that at a glance, the way a head unit's face does, and it costs no reaction:
+the strips are static except the clock and the channel meters, and the clock changes once a
+second.
+

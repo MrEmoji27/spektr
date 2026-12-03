@@ -6,7 +6,7 @@ import numpy as np
 from ..audio.drums import named
 from ..render import SPACE
 from . import Ctx, empty, mode
-from .jp import _LED, _OFF, _PEAK, _TRAIL, recede_index, zone
+from .jp import _LED, _OFF, _PEAK, _TRAIL, channel_levels, recede_index, stamp_meter, zone
 
 _STEPS = 16
 
@@ -610,14 +610,23 @@ def jp_panel(ctx: Ctx):
         "cur": np.zeros((len(_ROWS), _STEPS), np.float32),
         "prev": np.zeros((len(_ROWS), _STEPS), np.float32),
         "flash": np.full(_STEPS, -99.0),
-        "last": 0.0, "count": 0, "last_beat": 0.0, "idle": 0.0,
+        "last": 0.0, "count": 0, "last_beat": 0.0, "idle": 0.0, "bars": 0,
+        "metered": False, "lv": 0.0, "rv": 0.0,
     })
     phase, known, beating = _playhead(ctx, st)
     if phase < st["last"] - 0.5:
         st["prev"] = st["cur"].copy()
         st["cur"][:] = 0.0
+        if known:
+            st["bars"] += 1
     st["last"] = phase
     step = int(phase * _STEPS) % _STEPS
+
+    ph = float(ctx.beat_phase) % 1.0
+    near_beat = min(ph, 1.0 - ph) < 0.16
+    if not st["metered"] or (ctx.onsets and (ctx.tempo_bpm <= 0.0 or near_beat)):
+        st["lv"], st["rv"] = channel_levels(ctx)
+        st["metered"] = True
 
     if ctx.onsets:
         strength = 0.55 + 0.45 * min(1.0, float(ctx.onset_strength))
@@ -651,6 +660,14 @@ def jp_panel(ctx: Ctx):
         on = beating and b == beat
         codes[disp, c] = _LED if on else _OFF
         cidx[disp, c] = (hot if b == 0 and known else group_c[b]) if on else recede
+
+    bar_row = disp + 1
+    _text(codes, cidx, bar_row, x0, "L", recede)
+    stamp_meter(ctx, codes, cidx, bar_row, x0 + 1, st["lv"], 8)
+    _text(codes, cidx, bar_row, x0 + 10, "R", recede)
+    stamp_meter(ctx, codes, cidx, bar_row, x0 + 11, st["rv"], 8)
+    count = f"BAR {st['bars'] + 1:03d}" if known else "BAR ---"
+    _text(codes, cidx, bar_row, x1 - len(count), count, group_c[2] if known else recede)
 
     for s in range(_STEPS):
         left = x0 + s * (pad_w + gap)

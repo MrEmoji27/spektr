@@ -42,6 +42,14 @@ and a 20 ms picture took 40 ms on the CPU itself. Measured live: down at 11.6 s,
 21.6 s, 30 pictures a second after. **Glow** drops its faintest light (`FLOOR`): the fine scenes'
 thousands of tiny dots summed to a grainy fog between them. **Lanterns:** the far hills' specks are
 single dots again, as fine as the sky's; as 2 x 2 blocks they read twice as thick.
+**The JP meters wear a deck's face (2026-12-03).** JP Bars, JP Drift and JP Stack print what a
+head unit prints: a frequency scale (63 to 16k) with a tick ruler under the bars, and a display
+strip above them with a mode word, an elapsed clock and two segmented left and right channel
+meters. JP Stack also gets peak lamps that hold and drop. JP Pulse shows `PEAK` and a two digit
+reading in its hub, with two small channel meters. JP Panel gets a bar counter and two eight
+bulb channel meters, sampled on the beat. JP LED Wall gets a two row display with the song's
+section, a clock and channel meters, and its unlit pads take the family's measured recede
+colour. The strips cost the terminal's ladders four rows; the tablet's GPU ladders keep the whole height. Goldens moved for the six modes.
 
 **The fine scenes hold 30 pictures a second (2026-12-03).** With pixels on, Vinyl, Accelerando,
 Spider Lily, Higanbana and Breakers came out at 15 a second, Lanterns and Lighthouse at 18 to 26,

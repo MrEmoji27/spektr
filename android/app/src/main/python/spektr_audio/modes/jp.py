@@ -68,6 +68,18 @@ _STACK_FALL_S = 0.6
 _STACK_SPAWN_S = 0.08
 _STACK_SHED_S = 0.9
 
+#: The printed strips a panel wears: a display row above the ladder (and a clear row under it),
+#: and the scale's tick ruler and labels under it.
+_PANEL_HEAD = 2
+_PANEL_FOOT = 2
+_PANEL_MIN_H = 8
+
+#: The scale printed under a graphic equalizer's bars.
+_FREQ_LABELS = ("63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
+
+#: Bulbs in each of the two channel meters on the display strip.
+_CHANNEL_BULBS = 5
+
 
 def _drift_rest(levels: np.ndarray) -> np.ndarray:
     """The height a Drift pile settles at under a steady level."""
@@ -127,6 +139,106 @@ def ladder_colours(ctx: Ctx, rows: int) -> np.ndarray:
     return ctx.ramp(zone(np.linspace(1.0, 0.0, rows)))
 
 
+def panel_rows(h: int) -> tuple[int, int, int]:
+    """``(head, rows, foot)``: the display strip above a ladder, the ladder's own rows, and the
+    scale under it. A screen too short for printed text is all ladder."""
+    if h < _PANEL_MIN_H:
+        return 0, h, 0
+    return _PANEL_HEAD, h - _PANEL_HEAD - _PANEL_FOOT, _PANEL_FOOT
+
+
+def stamp(codes, cidx, row: int, col: int, s: str, colour: int) -> None:
+    """Write ``s`` into a frame at ``row``, ``col``, clipped to the frame."""
+    h, w = codes.shape
+    if not 0 <= row < h:
+        return
+    for i, ch in enumerate(s):
+        c = col + i
+        if 0 <= c < w and ch != " ":
+            codes[row, c] = ord(ch)
+            cidx[row, c] = colour
+
+
+def channel_levels(ctx: Ctx) -> tuple[float, float]:
+    """How loud each side is, 0..1: the mean of its own spectrum."""
+    if ctx.silent:
+        return 0.0, 0.0
+    left = float(np.mean(np.asarray(ctx.bands_l, dtype=np.float32)))
+    right = float(np.mean(np.asarray(ctx.bands_r, dtype=np.float32)))
+    return min(1.0, max(0.0, left * 2.0)), min(1.0, max(0.0, right * 2.0))
+
+
+def stamp_meter(ctx: Ctx, codes, cidx, row: int, col: int, level: float, n: int) -> None:
+    """A horizontal meter of ``n`` bulbs, in the ladder's zones, low at its left end."""
+    if not 0 <= row < codes.shape[0]:
+        return
+    ladder = np.asarray(ladder_colours(ctx, n), dtype=np.int32)[::-1]
+    lit = int(round(min(1.0, max(0.0, level)) * n))
+    rec = recede_index(ctx.palette)
+    for i in range(n):
+        c = col + i
+        if 0 <= c < codes.shape[1]:
+            codes[row, c] = _LED if i < lit else _OFF
+            cidx[row, c] = int(ladder[i]) if i < lit else rec
+
+
+def panel_display(ctx: Ctx, codes, cidx, row: int, word: str) -> None:
+    """The deck's display above the ladder: the mode word, a clock, and the channel meters."""
+    w = codes.shape[1]
+    rec = recede_index(ctx.palette)
+    value = int(np.asarray(ctx.ramp(np.float32(0.8))))
+    stamp(codes, cidx, row, 0, word, rec)
+
+    left, right = channel_levels(ctx)
+    meter = _CHANNEL_BULBS
+    block = meter + 1
+    span = block * 2 + 1
+    if w >= len(word) + span + 3:
+        x = w - span
+        stamp(codes, cidx, row, x, "L", rec)
+        stamp_meter(ctx, codes, cidx, row, x + 1, left, meter)
+        stamp(codes, cidx, row, x + block + 1, "R", rec)
+        stamp_meter(ctx, codes, cidx, row, x + block + 2, right, meter)
+        clock = f"{int(ctx.t) // 60:02d}:{int(ctx.t) % 60:02d}"
+        cx = (w - len(clock)) // 2
+        if cx > len(word) + 1 and cx + len(clock) < x - 2:
+            stamp(codes, cidx, row, cx, clock, value)
+    elif w >= len(word) + 4:
+        hot_l = int(np.asarray(ctx.ramp(np.float32(0.45 + 0.55 * left))))
+        hot_r = int(np.asarray(ctx.ramp(np.float32(0.45 + 0.55 * right))))
+        stamp(codes, cidx, row, w - 3, "L", hot_l)
+        stamp(codes, cidx, row, w - 1, "R", hot_r)
+
+
+def panel_scale(ctx: Ctx, codes, cidx, row: int, active: np.ndarray) -> None:
+    """The printed frequency scale under the bars: a ruled line with a tick under each label,
+    then the labels themselves."""
+    cols = np.flatnonzero(active)
+    if cols.size < 2 or not 0 <= row < codes.shape[0]:
+        return
+    w = codes.shape[1]
+    lo, hi = int(cols[0]), int(cols[-1])
+    span = hi - lo
+    if span >= 56:
+        names = _FREQ_LABELS
+    elif span >= 28:
+        names = _FREQ_LABELS[::2]
+    else:
+        names = _FREQ_LABELS[::4]
+    rec = recede_index(ctx.palette)
+    ticks = [lo + int(round(span * i / max(1, len(names) - 1))) for i in range(len(names))]
+    ruler = row - 1
+    if 0 <= ruler < codes.shape[0]:
+        codes[ruler, lo:hi + 1] = ord("─")
+        cidx[ruler, lo:hi + 1] = rec
+        for at in ticks:
+            codes[ruler, at] = ord("┴")
+            cidx[ruler, at] = rec
+    for name, at in zip(names, ticks):
+        start = min(max(0, at - (len(name) - 1) // 2), max(0, w - len(name)))
+        stamp(codes, cidx, row, start, name, rec)
+
+
 def bar_panel(ctx: Ctx, rows: int, levels: np.ndarray, active: np.ndarray,
               heat: np.ndarray | None = None, unlit: bool = True):
     """The ladder itself — ``(codes, cidx)`` of shape ``(rows, ctx.w)``."""
@@ -167,10 +279,12 @@ def peak_bulbs(ctx: Ctx, codes, cidx, peaks: np.ndarray, levels: np.ndarray,
     cidx[rr, cols] = ladder_colours(ctx, rows)[rr]
 
 
-def _jp_bars_advance(ctx: Ctx) -> dict:
+def _jp_bars_advance(ctx: Ctx, rows: int | None = None) -> dict:
     """One frame of JP Bars' meter: the levels, the peak lamps held and dropping, the bulbs that
-    peel off the bars and rise (the roll). The glyphs and the tablet's GPU both draw from this."""
-    rows, w = ctx.h, ctx.w
+    peel off the bars and rise (the roll). The glyphs and the tablet's GPU both draw from this.
+    ``rows``: the ladder's height; the terminal leaves room for its printed strips, the tablet's
+    GPU draws the ladder the whole height, as before (its shader has no strips)."""
+    rows, w = (ctx.h if rows is None else rows), ctx.w
     n = ctx.n_display
     col_band, active = band_columns(w, n)
     lv = ctx.display_bands(n)
@@ -308,13 +422,25 @@ def jp_drift_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
     return b"" if st is None else st.get("gpu_bytes", b"")
 
 
+def _panel_frame(ctx: Ctx, head: int, rows: int, sub_c, sub_x):
+    """Put a ladder's picture on the screen, with the deck's display above it and its scale under
+    it. The strips are left off a screen too short to hold them."""
+    rec = recede_index(ctx.palette)
+    codes = np.full((ctx.h, ctx.w), SPACE, dtype=np.int32)
+    cidx = np.full((ctx.h, ctx.w), rec, dtype=np.int32)
+    codes[head:head + rows] = sub_c
+    cidx[head:head + rows] = sub_x
+    return codes, cidx
+
+
 @mode("JP Bars", group="jp",
       blurb="a segmented LED meter whose bars peel off and rise, with peak lamps that hold and drop")
 def jp_bars(ctx: Ctx):
     """The meter, blended with the note roll out of ``Keys``."""
-    m = _jp_bars_advance(ctx)
+    m = _jp_bars_advance(ctx, panel_rows(ctx.h)[1])
     rows, col_band, active = m["rows"], m["col_band"], m["active"]
     levels, peaks, roll = m["levels"], m["peaks"], m["roll"]
+    head, _, _ = panel_rows(ctx.h)
     codes, cidx = bar_panel(ctx, rows, levels, active)
     peak_bulbs(ctx, codes, cidx, peaks, levels, rows)
 
@@ -325,13 +451,19 @@ def jp_bars(ctx: Ctx):
     sub_c[show] = _LED
     sub_x[show] = np.broadcast_to(ladder_colours(ctx, rows)[rws][:, None], show.shape)[show]
     codes[rws], cidx[rws] = sub_c, sub_x
+
+    codes, cidx = _panel_frame(ctx, head, rows, codes, cidx)
+    if head:
+        panel_display(ctx, codes, cidx, 0, "SPECTRUM")
+    if head + rows < ctx.h:
+        panel_scale(ctx, codes, cidx, ctx.h - 1, active)
     return codes, cidx
 
 
-def _jp_drift_advance(ctx: Ctx) -> dict:
+def _jp_drift_advance(ctx: Ctx, rows: int | None = None) -> dict:
     """One frame of JP Drift's meter: the levels, the bulbs breaking off and falling, the caps
     they land in, melting. The glyphs and the tablet's GPU both draw from this."""
-    rows, w = ctx.h, ctx.w
+    rows, w = (ctx.h if rows is None else rows), ctx.w
     n = ctx.n_display
     col_band, active = band_columns(w, n)
     lv = ctx.display_bands(n)
@@ -400,9 +532,10 @@ def _jp_drift_advance(ctx: Ctx) -> dict:
       blurb="the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts")
 def jp_drift(ctx: Ctx):
     """The meter, blended with the rain out of ``Rain``."""
-    m = _jp_drift_advance(ctx)
+    m = _jp_drift_advance(ctx, panel_rows(ctx.h)[1])
     rows, nb, col_band, active = m["rows"], m["nb"], m["col_band"], m["active"]
     levels, crest, cap, y, band = m["levels"], m["crest"], m["cap"], m["y"], m["band"]
+    head, _, _ = panel_rows(ctx.h)
     codes, cidx = bar_panel(ctx, rows, levels, active)
     rws = bulb_row_index(rows)
     sub_c, sub_x = codes[rws], cidx[rws]
@@ -427,6 +560,11 @@ def jp_drift(ctx: Ctx):
                 sub_x[bulb, cols_b[hit]] = ladder[bulb]
 
     codes[rws], cidx[rws] = sub_c, sub_x
+    codes, cidx = _panel_frame(ctx, head, rows, codes, cidx)
+    if head:
+        panel_display(ctx, codes, cidx, 0, "LEVEL")
+    if head + rows < ctx.h:
+        panel_scale(ctx, codes, cidx, ctx.h - 1, active)
     return codes, cidx
 
 
@@ -434,7 +572,7 @@ def jp_drift(ctx: Ctx):
       blurb="the meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris")
 def jp_stack(ctx: Ctx):
     """The meter, grown a bulb at a time by pieces that fall from the top and stack."""
-    rows, w = ctx.h, ctx.w
+    rows, w = panel_rows(ctx.h)[1], ctx.w
     n = ctx.n_display
     col_band, active = band_columns(w, n)
     lv = ctx.display_bands(n)
@@ -447,17 +585,32 @@ def jp_stack(ctx: Ctx):
         "stack": np.zeros(n, dtype=np.int32),
         "cool": np.zeros(n, dtype=np.float32),
         "shed": np.zeros(n, dtype=np.float32),
+        "pk": np.zeros(n, dtype=np.float32),
+        "pv": np.zeros(n, dtype=np.float32),
+        "hold": np.zeros(n, dtype=np.float32),
         "nb": nb,
     })
     if st["stack"].shape != (n,) or st["nb"] != nb:
         st.update(stack=np.zeros(n, dtype=np.int32), cool=np.zeros(n, dtype=np.float32),
-                  shed=np.zeros(n, dtype=np.float32), nb=nb)
+                  shed=np.zeros(n, dtype=np.float32), pk=np.zeros(n, dtype=np.float32),
+                  pv=np.zeros(n, dtype=np.float32), hold=np.zeros(n, dtype=np.float32), nb=nb)
         st["y"][:] = -1.0
 
     dt = max(ctx.dt, 0.0)
     y, v, band = st["y"], st["v"], st["band"]
     stack, cool, shed = st["stack"], st["cool"], st["shed"]
     target = np.clip(crest_bulb(lv, rows) + 1, 0, nb)
+
+    step = np.float32(dt)
+    pk, pv, hold = st["pk"], st["pv"], st["hold"]
+    lvf = lv.astype(np.float32)
+    up = lvf >= pk
+    pk[up], pv[up], hold[up] = lvf[up], 0.0, np.float32(_PEAK_HOLD_S)
+    hold[~up] -= step
+    falling = ~up & (hold <= 0.0)
+    pv[falling] += np.float32(_PEAK_GRAVITY) * step
+    pk[falling] -= pv[falling] * step
+    np.maximum(pk, lvf, out=pk)
 
     live = y >= 0.0
     if live.any():
@@ -496,16 +649,34 @@ def jp_stack(ctx: Ctx):
     recede = recede_index(ctx.palette)
     codes = np.where(lit, _LED, np.where(panel, _OFF, SPACE)).astype(np.int32)
     cidx = np.where(lit, cidx, recede).astype(np.int32)
+    ladder = ladder_colours(ctx, rows)
+    rws = bulb_row_index(rows)
 
     flying = np.flatnonzero(y >= 0.0)
     if flying.size:
-        rws = bulb_row_index(rows)
-        ladder = ladder_colours(ctx, rows)
         for b, bulb in zip(band[flying], np.clip(np.floor(y[flying]).astype(np.int32), 0, nb - 1)):
             cols_b = np.flatnonzero((col_band == b) & active)
             hit = cols_b[codes[rws[bulb], cols_b] != _LED]
             codes[rws[bulb], hit] = _LED
             cidx[rws[bulb], hit] = ladder[rws[bulb]]
+
+    on_row = bulb_rows(rows)
+    r = rows - 1 - np.floor(np.clip(pk, 0.0, 0.999) * rows).astype(np.int32)
+    r = np.where(on_row[r], r, r + 1)
+    r_col = r[col_band]
+    k_col = (rows - 1 - r_col) // 2
+    show = active & (pk[col_band] > _QUIET) & (k_col > stack[col_band] + 1) \
+        & (codes[r_col, np.arange(w)] == _OFF)
+    cols = np.flatnonzero(show)
+    codes[r_col[cols], cols] = _PEAK
+    cidx[r_col[cols], cols] = ladder[r_col[cols]]
+
+    head, _, _ = panel_rows(ctx.h)
+    codes, cidx = _panel_frame(ctx, head, rows, codes, cidx)
+    if head:
+        panel_display(ctx, codes, cidx, 0, "STACK")
+    if head + rows < ctx.h:
+        panel_scale(ctx, codes, cidx, ctx.h - 1, active)
     return codes, cidx
 
 
@@ -630,6 +801,31 @@ def _jp_pulse_masks(ctx: Ctx, m: dict):
     return lit, peak, unlit, geo["warm"]
 
 
+def _pulse_readout(ctx: Ctx, codes, cidx, m: dict) -> None:
+    """The dial's little display in the hub: ``PEAK`` over the loudest spoke's reading."""
+    _, _, max_r = _polar(ctx)
+    if max_r < 30:
+        return
+    n = m["n"]
+    peaks = np.asarray(ctx.display_peaks(n), dtype=np.float32)
+    top = float(peaks.max()) if peaks.size else 0.0
+    rec = recede_index(ctx.palette)
+    if ctx.silent or top <= _QUIET:
+        value, colour = "--", rec
+    else:
+        value = f"{int(round(min(1.0, top) * 99)):02d}"
+        colour = int(np.asarray(ctx.ramp(np.float32(1.0))))
+    cx, cy = ctx.w // 2, ctx.h // 2
+    stamp(codes, cidx, cy - 1, cx - 2, "PEAK", rec)
+    stamp(codes, cidx, cy, cx - 1, value, colour)
+    if max_r >= 45:
+        lv, rv = channel_levels(ctx)
+        stamp(codes, cidx, cy + 1, cx - 3, "L", rec)
+        stamp_meter(ctx, codes, cidx, cy + 1, cx - 2, lv, 2)
+        stamp(codes, cidx, cy + 1, cx + 1, "R", rec)
+        stamp_meter(ctx, codes, cidx, cy + 1, cx + 2, rv, 2)
+
+
 @mode("JP Pulse", group="jp",
       blurb="the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat")
 def jp_pulse(ctx: Ctx):
@@ -637,11 +833,13 @@ def jp_pulse(ctx: Ctx):
     dr, dc = ctx.dot_rows, ctx.dot_cols
     if dr < 16 or dc < 16:
         return empty(ctx.w, ctx.h)
-    lit, peak, unlit, warm = _jp_pulse_masks(ctx, _jp_pulse_advance(ctx))
+    m = _jp_pulse_advance(ctx)
+    lit, peak, unlit, warm = _jp_pulse_masks(ctx, m)
     codes = pack_braille(lit | peak | unlit)
 
     heat = np.full(lit.shape, np.float32(-1.0), dtype=np.float32)
     np.copyto(heat, warm, where=lit | peak)
     hot = cell_max(heat)
     cidx = np.where(hot < 0.0, recede_index(ctx.palette), ctx.ramp(hot)).astype(np.int32)
+    _pulse_readout(ctx, codes, cidx, m)
     return codes, cidx

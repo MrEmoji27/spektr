@@ -444,3 +444,19 @@ rules with round corners. Then `TEXT_FS` blends the words over it from the app's
 the whole layout, about 2 ms; the gain is the picture. `tests/test_jp_styled_gpu.py` turns the
 bytes back into the terminal's glyphs and colours, every frame.
 
+## JP Panel's meters and counter (2026-12-03)
+
+The row under JP Panel's display was empty. It now carries what the front of a drum machine
+carries: two eight bulb channel meters at the left, and a `BAR nnn` counter at the right, or
+`BAR ---` until the bar is known. The counter adds one each time the bar phase wraps while the
+bar is known, and starts at one.
+
+The meters are sampled on an onset within 0.16 of a beat and held until the next one. Moving
+them every frame dropped the reactivity harness's beat ratio from 3.0 to 1.95: the panel is
+otherwise still between beats, so the meters' own motion became the picture's motion. Held on
+the beat they change with the beat, as the pads do, and the ratio reads 2.7.
+
+The meters use `stamp_meter` from [`jp`](jp.md), so their segments follow the ladder's zones:
+cool at the left, hot at the right. The bar counter is in the group colour, or recede when no
+bar is known.
+
