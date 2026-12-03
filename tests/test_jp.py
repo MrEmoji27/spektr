@@ -87,10 +87,11 @@ def _silence(t):
 
 
 def _quiet_picture(name, codes, cidx, pal=PAL):
-    """What is left on screen that is not an unlit bulb."""
+    """What is left on screen that is not an unlit bulb or the panel's printed text."""
     recede = K.recede_index(pal)
     if name in FLAT:
-        return int(np.count_nonzero((codes != SPACE) & (codes != K._OFF)))
+        lit = (codes == K._LED) | (codes == K._PEAK) | (codes == K._TRAIL)
+        return int(np.count_nonzero(lit))
     return int(np.count_nonzero((codes != SPACE) & (cidx != recede)))
 
 
@@ -315,11 +316,12 @@ def test_peaks_and_trails_never_cover_a_lit_bulb():
         pk = np.maximum(pk - 0.6 * DT, sm)
         ctx = _ctx(120, 40, state, t, sm.copy(), pk.copy())
         codes = fn(ctx)[0]
+        head, rows, _ = K.panel_rows(40)
         col_band, active = M.band_columns(120, ctx.n_display)
         levels = np.where(active, ctx.display_bands(ctx.n_display)[col_band], 0.0)
-        lit_rows = K.crest_bulb(levels, 40) + 1              # bulbs lit per column
+        lit_rows = K.crest_bulb(levels, rows) + 1            # bulbs lit per column
         for c in np.flatnonzero(active & (lit_rows > 0)):
-            rws = K.bulb_row_index(40)[: lit_rows[c]]
+            rws = head + K.bulb_row_index(rows)[: lit_rows[c]]
             assert np.all(codes[rws, c] == K._LED), f"column {c} lost a lit bulb at frame {f}"
 
 

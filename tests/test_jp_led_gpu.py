@@ -50,11 +50,30 @@ def test_the_bytes_are_the_terminals_bulbs(name):
     for k in range(360):
         ca = _ctx(a, k)
         P = gpu(ca)
-        codes, cidx = term(_ctx(b, k))
-        gc, gx = _glyphs(P, nbytes(ca, False), ca.w, ca.h)
-        assert (gc == codes).all(), f"frame {k}"
-        shown = codes != SPACE
-        assert (gx[shown] == cidx[shown]).all(), f"frame {k}"
-        lamps += int((codes == JP._PEAK).sum())
-        lits += int((codes == JP._LED).sum())
+        # The tablet draws the ladder the whole height; the terminal prints its strips above and
+        # below it, so the terminal's screen is that much taller for the same ladder.
+        tall = ca.h + JP._PANEL_HEAD + JP._PANEL_FOOT
+        codes, cidx = term(_ctx(b, k, h=tall))
+        head = JP.panel_rows(tall)[0]
+        rows = int(P[1])
+        assert rows == ca.h
+        ladder_c, ladder_x = codes[head:head + rows], cidx[head:head + rows]
+        gc, gx = _glyphs(P, nbytes(ca, False), ca.w, rows)
+        assert (gc == ladder_c).all(), f"frame {k}"
+        shown = ladder_c != SPACE
+        assert (gx[shown] == ladder_x[shown]).all(), f"frame {k}"
+        lamps += int((ladder_c == JP._PEAK).sum())
+        lits += int((ladder_c == JP._LED).sum())
     assert lamps > 50 and lits > 1000
+
+
+def test_the_tablet_keeps_its_full_ladder_and_the_terminal_prints_its_strips():
+    """The display strip and the scale are the terminal's: the tablet's shader has none, so its
+    ladder stays the whole height, as it was."""
+    st: dict = {}
+    ca = _ctx(st, 0, w=113, h=34)
+    P = JP.jp_bars_gpu(ca)
+    head, rows, foot = JP.panel_rows(ca.h)
+    assert head == 2 and foot == 2 and int(P[1]) == ca.h
+    codes, _ = JP.jp_bars(_ctx({}, 0, w=113, h=34))
+    assert all(chr(int(c)) != " " for c in codes[0][:8]), "the display strip is empty"

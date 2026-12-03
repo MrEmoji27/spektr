@@ -112,3 +112,14 @@ Rendered frames of a fake song (calm, build, groove, peak, break) through the re
 measured lit pads per section (calm 33, groove 48, build 58, peak 38 of 128 on average,
 the whole grid only on the five strobe frames). Not yet seen in a real terminal with real
 music.
+
+## The display strip (2026-12-03)
+
+The top two rows are a display now: the song's section (`CALM`, `BUILD`, `GROOVE`, `PEAK`,
+`BREAK`) at the left in a hot step of the ramp, an elapsed clock at the right, and two eight
+bulb channel meters under them. `TOP` cell rows are reserved in `_layout`; the pad grid is built
+and centred in the rest, so it is a little shorter than before.
+
+Unlit pads now use `recede_index` rather than the ramp's low end. On gruvbox, index 0 is the
+brightest colour on the ramp, so the ghost grid was the loudest thing on the wall; the measured
+recede colour is quiet on every theme (see [`jp`](jp.md)).

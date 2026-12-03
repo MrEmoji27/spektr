@@ -572,6 +572,11 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **The JP meters look like a deck now.** JP Bars, JP Drift and JP Stack print a frequency scale
+  and a tick ruler under their bars, and a display strip above them with a mode word, a clock and
+  two segmented channel meters. JP Stack gets peak lamps. JP Pulse shows PEAK and a reading in its
+  hub. JP Panel gets a bar counter and channel meters. JP LED Wall gets a section display and
+  channel meters, and its unlit pads are quiet on every theme.
 - **Accelerando** runs a day a minute to ordinary music and races only on fast songs; a pause no
   longer sends the sky back to dawn. **Skyline:** no dark dot in the moon, a plane that reads as
   one. **Lanterns:** the moon keeps its size. **Arc Storm:** lightning flashes and dies away
