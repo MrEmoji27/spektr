@@ -65,6 +65,19 @@ SIXEL_BACKLOG = 1       # ... and not while more than this many writes wait for 
 TEXT_BACKLOG = 2        # ... and a direct text frame is not built while more than this many wait
 SIXEL_DOUBLE_MS = 30.0  # a paint (mode, image, write) at fine or double detail slower than this, too slow for SIXEL_FPS ...
 SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode steps down for the rest of this visit
+# ... unless the machine was busy, not the mode heavy: other programs took SIXEL_BUSY of the machine
+# or more over the slow run. Then, once SIXEL_RETRY_S has gone, SIXEL_CALM_FRAMES paints in a row
+# were under half of too slow, and the others' load is down to SIXEL_EASED of what it was (or
+# SIXEL_QUIET), the detail goes back up one step. Falling again within twice the wait doubles it, to
+# SIXEL_RETRY_MAX_S (user, 2026-12-03: Lanterns stayed coarse after one spell of heavy load). Not the
+# paint's own CPU time: under load this laptop's cores slow down, and a 20 ms paint took 40 ms on
+# the CPU itself, never starved.
+SIXEL_BUSY = 0.35
+SIXEL_EASED = 0.6
+SIXEL_QUIET = 0.2
+SIXEL_RETRY_S = 10.0
+SIXEL_RETRY_MAX_S = 80.0
+SIXEL_CALM_FRAMES = 60
 #: Modes held to a frame band whatever the fps setting: (floor, ceiling) pictures a second. The
 #: ticks go no faster than the ceiling, so they leave the picture its time; the picture rate never
 #: settles under the floor, and a paint too slow for the floor steps the detail down instead (user,
@@ -93,6 +106,24 @@ _BLANKS = (SPACE, 0x2800)
 #: ``_rainbow_style`` adds to and takes from the fields and wild groups.
 RAINBOW_RIDES = frozenset({"Tunnel", "Tunnel In", "Crosscurrent", "Warp"})
 RAINBOW_READOUTS = frozenset({"Spectro", "VFD"})
+
+
+class _LoadRun:
+    """Other programs' share of the machine over a run of paints: the whole machine's busy share
+    (power_probe.MachineLoad) less this process's own CPU time."""
+
+    def __init__(self) -> None:
+        self._meter = power_probe.MachineLoad()
+        self._meter.sample()
+        self._cpu, self._t = time.process_time(), time.perf_counter()
+
+    def others(self) -> float | None:
+        busy = self._meter.sample()
+        wall = time.perf_counter() - self._t
+        if busy is None or wall <= 0.0:
+            return None
+        own = (time.process_time() - self._cpu) / (wall * power_probe.cores())
+        return max(0.0, busy - own)
 
 
 def rainbow_paint(codes, cidx, bidx, phase: float, style: str):
@@ -230,6 +261,9 @@ class AudioVisualizer(Widget):
         self._sixel_text: set[str] = set()
         self._sixel_single: set[str] = set()
         self._sixel_coarse: set[str] = set()   # scenes too slow at fine detail: double instead
+        # A mode stepped down while the machine was busy: name -> {"at", "wait", "busy", "calm", "run", "back"}
+        self._sixel_down: dict[str, dict] = {}
+        self._slow_run: _LoadRun | None = None   # other programs' load over the running slow paints
         self._lyric_seen: tuple = ()           # the lyric mode, song and state last drawn (_lyrics_view)
         self._sixel_up = False
         self._stage_sheet: dict | None = None   # the mode's words for real text (Ctx.stage)
@@ -410,6 +444,7 @@ class AudioVisualizer(Widget):
             return
         self._sixel_coarse.discard(name)
         self._sixel_single.discard(name)
+        self._sixel_down.pop(name, None)
         self._sixel_slow_n = 0
         for k in stale:
             self._states(k).pop(name, None)
@@ -1206,21 +1241,80 @@ class AudioVisualizer(Widget):
         return out
 
     def _judge_double(self, ms: float, scale: int = 2) -> None:
-        """A pixels paint at ``scale`` took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode steps down, fine to double, double to single (until the mode's next visit)."""
+        """A pixels paint at ``scale`` took ``ms``: ``SIXEL_SLOW_FRAMES`` slow ones running and the mode steps down, fine to double, double to single. For the rest of the visit if the mode is heavy; if other programs had the machine, back up once they let go (``_detail_back``)."""
         if self._dissolve_from is not None:
             return
         name = self.mode_name
         if name != getattr(self, "_sixel_slow_mode", None):
             self._sixel_slow_mode, self._sixel_slow_n = name, 0
         too_slow = min(SIXEL_DOUBLE_MS, 1000.0 / self._pic_floor(name))
+        self._detail_back(name, ms, too_slow)
+        if scale < 2:
+            return
         self._sixel_slow_n = n = self._sixel_slow_n + 1 if ms > too_slow else 0
-        if n >= SIXEL_SLOW_FRAMES:
-            (self._sixel_coarse if scale > 2 else self._sixel_single).add(name)
-            self._sixel_slow_n = 0
-            # The coarser detail's copy of the mode is stale (a warm frame, or the last time it was
-            # shown there): it starts over rather than jump back to then.
-            self._states(scale // 2).pop(name, None)
-            self._drawn = {d for d in self._drawn if d[0] != name}
+        if n == 1:
+            self._slow_run = _LoadRun()
+        if n < SIXEL_SLOW_FRAMES:
+            return
+        (self._sixel_coarse if scale > 2 else self._sixel_single).add(name)
+        self._sixel_slow_n = 0
+        # The coarser detail's copy of the mode is stale (a warm frame, or the last time it was
+        # shown there): it starts over rather than jump back to then.
+        self._states(scale // 2).pop(name, None)
+        self._drawn = {d for d in self._drawn if d[0] != name}
+        busy = self._slow_run.others() if self._slow_run is not None else None
+        self._slow_run = None
+        was = self._sixel_down.get(name)
+        open_ = was is not None and was["back"] is None       # still down from this same spell
+        if busy is None or busy < SIXEL_BUSY:
+            if not open_:
+                self._sixel_down.pop(name, None)               # heavy on its own: down for the visit
+            return
+        now = time.monotonic()
+        wait = SIXEL_RETRY_S
+        if was is not None and was["back"] is not None and now - was["back"] < 2.0 * was["wait"]:
+            wait = min(SIXEL_RETRY_MAX_S, was["wait"] * 2.0)  # fell again soon after coming back
+        elif open_:
+            wait = was["wait"]
+        busy = max(busy, was["busy"]) if open_ else busy
+        self._sixel_down[name] = {"at": now, "wait": wait, "busy": busy, "calm": 0, "run": None, "back": None}
+
+    def _detail_back(self, name: str, ms: float, too_slow: float) -> None:
+        """A mode stepped down while other programs had the machine goes back up a step: its wait is
+        over, the last SIXEL_CALM_FRAMES paints were quick, and the others have let go. That step's
+        memory is stale: it starts over."""
+        down = self._sixel_down.get(name)
+        if down is None or down["back"] is not None:
+            return
+        if ms >= 0.5 * too_slow:
+            down["calm"], down["run"] = 0, None
+            return
+        if down["run"] is None:
+            down["run"] = _LoadRun()
+        down["calm"] += 1
+        if time.monotonic() - down["at"] < down["wait"] or down["calm"] < SIXEL_CALM_FRAMES:
+            return
+        others = down["run"].others()
+        down["calm"], down["run"] = 0, None                   # the next look is over a fresh run
+        if others is None or others > max(SIXEL_QUIET, SIXEL_EASED * down["busy"]):
+            return
+        if name in self._sixel_single:
+            self._sixel_single.discard(name)
+            back = SIXEL_FINE if name in FINE_MODES and name not in self._sixel_coarse else 2
+        elif name in self._sixel_coarse:
+            self._sixel_coarse.discard(name)
+            back = SIXEL_FINE
+        else:
+            self._sixel_down.pop(name, None)
+            return
+        self._states(back).pop(name, None)
+        self._drawn = {d for d in self._drawn if d[0] != name}
+        self._sixel_slow_n = 0
+        now = time.monotonic()
+        if name in self._sixel_single or name in self._sixel_coarse:
+            down["at"] = now                                  # one more step to go, after another wait
+        else:
+            down["back"] = now
 
     def _swarm_for(self, new: tuple):
         """This morph's swarm (dissolve.Swarm), made from the old mode's last picture on its first
@@ -1770,8 +1864,7 @@ class AudioVisualizer(Widget):
             if self._paint_sixel(region, codes, cidx, scale, skip):
                 self._shown = (region, codes, cidx, None, None, scale, True)
                 self._note_build(started)
-                if scale > 1:
-                    self._judge_double((time.perf_counter() - started) * 1000.0, scale)
+                self._judge_double((time.perf_counter() - started) * 1000.0, scale)
                 return
         if scale > 1:
             if bidx is None and not native and sixel.is_dots(codes):
@@ -2001,6 +2094,7 @@ class AudioVisualizer(Widget):
         self._sixel_text.clear()
         self._sixel_single.clear()
         self._sixel_coarse.clear()
+        self._sixel_down.clear()
         self._sixel_slow_n = 0
         self._screen.forget()
         self._invalidate()

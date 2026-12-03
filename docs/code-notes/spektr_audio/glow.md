@@ -51,3 +51,9 @@ quit has already removed the marker: the watcher finds nothing and exits. Tests 
 `start_watcher` (cli.py, before the app) starts the same hidden watcher whether the glow is on or
 not; `session_on` still calls `_watch_from`, which starts it once per run. `watch` now also calls
 `termguard.after` first, to give the terminal back after a hard death (termguard.md).
+
+**FLOOR in the shaders (2026-12-03).** Glow under FLOOR is dropped, the rest stretched back to full,
+and STRENGTH went 0.8 to 0.9 to keep the bright halos. Measured on a numpy copy of the shader
+(probes pixel_look.py) at 190 x 50: Lanterns' sky fog between dots 5.6 -> ~4 levels of 255;
+Scatter's brightest halo 18 -> ~15. Any cut that clears fine-dot fog also trims sparse halos:
+the two sit at the same levels, and a smaller radius did not help.

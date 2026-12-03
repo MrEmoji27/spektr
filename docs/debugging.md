@@ -969,8 +969,11 @@ it stays text; that is the design, not a fault. So does a lyric line printed as 
 text (lyrics script native, a script spektr cannot draw in dots).
 
 A dot mode looks coarse with pixels on? It could not hold 30 pictures a second (30 ms a frame, half
-a second running) and stepped down: fine to double, double to single. Switch away and back and it
-tries full detail again. The fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
+a second running) and stepped down: fine to double, double to single. If other programs had the
+machine then (a third of it or more), it climbs back a step at a time: ten seconds on, once the
+load is down to 60% of what it was, after two seconds of quick pictures. Falls again soon after?
+The wait doubles, up to 80 s. A mode slow on an idle machine stays down; switch away and back and
+it tries full detail again. The fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
 Accelerando, Night Train, Spider Lily, Higanbana) step down from fine first; one that always looks
 like the others at double has too few pixels a cell (under 8 x 16, a small font). A step down
 starts the scene over: the lanterns in the air go. A notice on screen also draws the picture as
@@ -1005,6 +1008,12 @@ Settings (`c`), glow, needs a terminal that runs a pixel shader: Windows Termina
 Ghostty on Linux and macOS. Anywhere else it says "no glow here", and that is not a fault to fix:
 Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows
 console cannot load one. If a crash left a shell glowing, `spektr --glow-off` takes it out.
+
+The fine scenes look soft or foggy with glow on? Each of thousands of tiny dots spills a little
+light, and summed it fills the dark between them. `FLOOR` in `shaders/glow.hlsl` (glow.glsl for
+Ghostty) drops glow fainter than it; raise it for crisper fine scenes, at the cost of the faint
+halo round sparse dots (Scatter). `STRENGTH` is how bright the rest glows. The terminal reloads
+the shader by itself; spektr copies the package's shader over its own copy at every start.
 
 The terminal glows before spektr even starts? The PC froze or lost power while spektr had glow
 on. Glow is a shader path written into the terminal's own settings, and spektr takes it out when

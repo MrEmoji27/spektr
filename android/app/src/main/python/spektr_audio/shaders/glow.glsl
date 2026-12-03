@@ -19,9 +19,10 @@
 // fills the screen with colour does not glow into itself (glow.hlsl says more).
 
 #define RADIUS     16.0              // reach of the glow, in pixels
-#define STRENGTH   0.8               // 0 is off, 1.5 is a lot
+#define STRENGTH   0.9               // 0 is off, 1.5 is a lot
 #define TAPS       32
 #define KNEE       0.15              // a colour dimmer than this does not glow: the background stays dark
+#define FLOOR      0.02              // glow fainter than this is dropped: the fog of fine dots (glow.hlsl)
 
 const float GOLDEN = 2.39996323;     // the golden angle: a spiral that fills a disc evenly
 
@@ -46,7 +47,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
         sum += max(c - base.rgb, vec3(0.0)) * k * w;   // only what is brighter than here spills
         weight += w;
     }
-    vec3 glow = clamp(sum / weight * STRENGTH, 0.0, 1.0);
+    vec3 glow = clamp(max(sum / weight * STRENGTH - FLOOR, 0.0) / (1.0 - FLOOR), 0.0, 1.0);
     vec3 lit = 1.0 - (1.0 - base.rgb) * (1.0 - glow);
     fragColor = vec4(lit, base.a);
 }

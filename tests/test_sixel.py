@@ -607,6 +607,104 @@ def test_a_step_down_lasts_one_visit_not_until_pixels_are_chosen_again(tmp_path,
     assert seen["back"] == W.SIXEL_FINE
 
 
+def _down_viz(monkeypatch, name="Lanterns"):
+    """A widget, a clock, and ``load``: other programs' share of the machine, as _LoadRun reads it."""
+    import time as _time
+
+    from spektr_audio.ui import widget as W
+
+    now, load = [100.0], [0.0]
+    monkeypatch.setattr(_time, "monotonic", lambda: now[0])
+
+    class Run:
+        def others(self):
+            return load[0]
+
+    monkeypatch.setattr(W, "_LoadRun", Run)
+    viz = W.AudioVisualizer()
+    viz.mode_name = name
+    return viz, now, load, W
+
+
+def _spell(viz, W, scale, ms=45.0):
+    for _ in range(W.SIXEL_SLOW_FRAMES):
+        viz._judge_double(ms, scale)
+
+
+def _calm(viz, W, scale, n=None, ms=6.0):
+    for _ in range(n or W.SIXEL_CALM_FRAMES):
+        viz._judge_double(ms, scale)
+
+
+def test_a_step_down_from_a_busy_machine_comes_back_once_it_is_calm(monkeypatch):
+    """One spell of heavy load left Lanterns coarse for the whole visit (user, 2026-12-03). Slow
+    while other programs had the machine, it goes back up once they let go: after the wait and a
+    run of quick paints, never before."""
+    viz, now, load, W = _down_viz(monkeypatch)
+    load[0] = 0.9
+    _spell(viz, W, W.SIXEL_FINE)
+    assert viz._sixel_coarse == {"Lanterns"}
+    load[0] = 0.1
+    _calm(viz, W, 2, W.SIXEL_CALM_FRAMES * 2)
+    assert viz._sixel_coarse == {"Lanterns"}, "not before the wait"
+    viz._judge_double(25.0, 2)                         # a paint over half of too slow: a new run
+    now[0] += W.SIXEL_RETRY_S
+    _calm(viz, W, 2, W.SIXEL_CALM_FRAMES - 1)
+    assert viz._sixel_coarse == {"Lanterns"}, "not before a whole calm run"
+    _calm(viz, W, 2, 1)
+    assert viz._sixel_coarse == set(), "back to fine"
+
+
+def test_a_mode_too_heavy_for_the_machine_stays_down_for_the_visit(monkeypatch):
+    viz, now, load, W = _down_viz(monkeypatch)
+    load[0] = 0.05                                     # nothing else running: the mode is heavy
+    _spell(viz, W, W.SIXEL_FINE)
+    now[0] += W.SIXEL_RETRY_S * 10
+    _calm(viz, W, 2, W.SIXEL_CALM_FRAMES * 3)
+    assert viz._sixel_coarse == {"Lanterns"}
+
+
+def test_still_busy_means_another_run_and_falling_again_soon_doubles_the_wait(monkeypatch):
+    viz, now, load, W = _down_viz(monkeypatch)
+    load[0] = 0.9
+    _spell(viz, W, W.SIXEL_FINE)
+    now[0] += W.SIXEL_RETRY_S
+    load[0] = 0.7                                      # quick paints, but the load is still on
+    _calm(viz, W, 2)
+    assert viz._sixel_coarse == {"Lanterns"}
+    load[0] = 0.3                                      # eased to a third: a video, a browser
+    _calm(viz, W, 2)
+    assert viz._sixel_coarse == set()
+    now[0] += 1.0
+    load[0] = 0.9
+    _spell(viz, W, W.SIXEL_FINE)                       # straight back into the load
+    assert viz._sixel_coarse == {"Lanterns"} and viz._sixel_down["Lanterns"]["wait"] == 2 * W.SIXEL_RETRY_S
+    now[0] += W.SIXEL_RETRY_S
+    load[0] = 0.0
+    _calm(viz, W, 2)
+    assert viz._sixel_coarse == {"Lanterns"}, "the doubled wait holds"
+    now[0] += W.SIXEL_RETRY_S
+    _calm(viz, W, 2)
+    assert viz._sixel_coarse == set()
+
+
+def test_two_steps_down_come_back_one_at_a_time(monkeypatch):
+    viz, now, load, W = _down_viz(monkeypatch)
+    load[0] = 0.9
+    _spell(viz, W, W.SIXEL_FINE)
+    _spell(viz, W, 2)
+    assert viz._sixel_coarse == {"Lanterns"} and viz._sixel_single == {"Lanterns"}
+    load[0] = 0.0
+    now[0] += W.SIXEL_RETRY_S
+    _calm(viz, W, 1)
+    assert viz._sixel_single == set() and viz._sixel_coarse == {"Lanterns"}, "single back to double"
+    _calm(viz, W, 2)
+    assert viz._sixel_coarse == {"Lanterns"}, "a fresh wait for the next step"
+    now[0] += W.SIXEL_RETRY_S
+    _calm(viz, W, 2)
+    assert viz._sixel_coarse == set()
+
+
 def _lyric_view(state, line=""):
     from spektr_audio import lyrics
 

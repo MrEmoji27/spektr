@@ -102,9 +102,10 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     a = np.arange(dc, dtype=np.float32)[None, :] * np.float32(0.21) + rows * np.float32(1.9)
     grain = rng.random((dr, dc)).astype(np.float32)
     if s > 1:
-        # One grain a block where stars and specks are, so each lights whole.
-        coarse = stars | far_body
-        grain[coarse] = blocks(rng.random((br, bc)).astype(np.float32))[coarse]
+        # One grain a block where the stars are, so each lights whole. The far range's moonlit
+        # specks stay one dot each, as fine as the moon's haze: as blocks they read twice as thick
+        # as the sky's dots (user, 2026-12-03, at fine detail).
+        grain[stars] = blocks(rng.random((br, bc)).astype(np.float32))[stars]
     return {
         "yh": yh, "mr": mr, "ridges": ridges, "night": night, "glow": glow,
         "star_at": star_at, "star_phase": star_phase.ravel()[star_at],

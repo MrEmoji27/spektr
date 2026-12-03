@@ -1307,3 +1307,22 @@ covers `scale x scale` cells of the frame; each counts its lit dots' colour over
 other glyphs whole). None off the picture or with no frame yet. For glass banners (ui/banner.py).
 Also `_blank_state`: every mode state the widget makes names its owner (`_owner`), so the copies
 one widget keeps of a mode (a detail each, the banner's picture) can share a clock (Accelerando).
+
+## `AudioVisualizer._judge_double` and `_detail_back`: back up after load
+
+A step down used to last the whole visit. One spell of heavy load (user, 2026-12-03) left Lanterns
+on double or single dots until a mode switch. Now the slow run is judged: `_LoadRun` reads the
+whole machine's busy share (`power_probe.MachineLoad`, the eco governor's reader) less this
+process's own CPU time. Others at `SIXEL_BUSY` (a third) or more: the load did it, and the step
+is recorded in `_sixel_down`. `_detail_back` then takes one step back when `SIXEL_RETRY_S` has
+gone, `SIXEL_CALM_FRAMES` paints in a row were under half of too slow, and the others' share over
+that run is down to `SIXEL_EASED` of what it was (or `SIXEL_QUIET`). Two steps down come back one
+at a time, each after its own wait. Falling again within twice the wait doubles it, to 80 s.
+
+Why not the paint's own CPU time (thread_time against wall time)? Tried first. Under full load the
+paint was never starved: it took 40 ms on the CPU itself, twice its 20 ms, because the laptop's
+cores slow down when every one is busy. And Windows counts thread CPU time in 15.6 ms steps.
+
+Live (load_detail probe, 32 busy processes for 6 s): stepped down at 11.6 s, back to fine at 21.6 s,
+then 30 pictures a second at 21 ms. Tests: test_sixel.py, `*_busy_machine_*`, `*_too_heavy_*`,
+`*_doubles_the_wait`, `*_one_at_a_time`.

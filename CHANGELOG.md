@@ -11,6 +11,17 @@ port version that is.
 
 ## spektr 0.7.0
 
+**A spell of load no longer leaves a scene coarse (2026-12-03).** A busy machine stepped Lanterns
+down from fine dots to double, then single, and it stayed there for the rest of the visit. Now
+spektr reads how much of the machine other programs took during the slow pictures. A third or
+more and it was the load, not the mode: ten seconds on, once their share has eased and two seconds
+of pictures came quick, the detail climbs back a step. Falling again soon after doubles the wait.
+The paint's own CPU time was no use as the sign: under full load this laptop's cores slow down,
+and a 20 ms picture took 40 ms on the CPU itself. Measured live: down at 11.6 s, back to fine at
+21.6 s, 30 pictures a second after. **Glow** drops its faintest light (`FLOOR`): the fine scenes'
+thousands of tiny dots summed to a grainy fog between them. **Lanterns:** the far hills' specks are
+single dots again, as fine as the sky's; as 2 x 2 blocks they read twice as thick.
+
 **The fine scenes hold 30 pictures a second (2026-12-03).** With pixels on, Vinyl, Accelerando,
 Spider Lily, Higanbana and Breakers came out at 15 a second, Lanterns and Lighthouse at 18 to 26,
 with the computer two thirds idle. Two rules cut the rate twice: a slow mode painted only every

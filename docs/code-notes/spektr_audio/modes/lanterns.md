@@ -119,3 +119,8 @@ the halo read as part of the disc. The lift now starts at 0.7 of the ramp (`SCEN
 Bright cells round the moon (docs probe moon_probe, Reverie): 75 median before the family tuning,
 75 after.
 
+**Far-range specks are single dots (2026-12-03).** At fine detail they shared the stars' 2 x 2 block
+grid, so they read twice as thick as the moon's haze above them (user). Stars stay blocks: they
+are meant to look like stars. The specks are a dither of a faint level, and a dither at the dot
+size covers the same share of the hill, finer.
+

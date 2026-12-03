@@ -741,7 +741,7 @@ fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, w
 8 x 16 pixels or more. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay
 text, and so do the cells under a banner or an open panel; the rest of the picture stays pixels. A mode too slow to hold 30 pictures a second on your machine
-steps down a detail until you leave it; the next visit tries full detail again. A lyric line in a
+steps down a detail. If other programs had the machine, it climbs back once they let go; if the mode is just heavy, the next visit tries full detail again. A lyric line in a
 script drawn as the terminal's own text shows as text, not pixels. `spektr --pixels sixel`.
 
 ### Every hit (react to)

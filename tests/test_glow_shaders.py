@@ -18,7 +18,7 @@ def _defines(path: Path) -> dict[str, str]:
 
 def test_both_shaders_ship_with_the_same_settings():
     hlsl, glsl = _defines(HERE / "glow.hlsl"), _defines(HERE / "glow.glsl")
-    assert set(hlsl) == {"RADIUS", "STRENGTH", "TAPS", "KNEE"}
+    assert set(hlsl) == {"RADIUS", "STRENGTH", "TAPS", "KNEE", "FLOOR"}
     assert hlsl == glsl, "one glow, two languages"
 
 

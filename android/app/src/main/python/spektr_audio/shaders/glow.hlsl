@@ -20,13 +20,19 @@
 // lifted and shifted colour, and the sparse taps dragged faint copies of every line beside it.
 // Dots on a dark background glow the same either way.
 //
+// FLOOR (2026-12-03): the scenes at fine detail lay thousands of one-pixel dots, each spilling
+// a little. Summed, the spill lifted the dark between them into an even, grainy fog and the
+// picture read mushy. Glow under FLOOR goes, the rest is stretched back to full: the halo of a
+// line, a moon or a bar stays, the fog between fine dots does not.
+//
 // Cost is TAPS texture reads a pixel, every frame. 32 at 1440p is nothing for a real GPU. On a
 // weak laptop GPU, drop TAPS to 12 and RADIUS to 10.
 
 #define RADIUS   16.0   // reach of the glow, in pixels at 100% scale
-#define STRENGTH 0.8    // 0 is off, 1.5 is a lot
+#define STRENGTH 0.9    // 0 is off, 1.5 is a lot
 #define TAPS     32
 #define KNEE     0.15   // a colour dimmer than this does not glow: the theme's background stays dark
+#define FLOOR    0.02   // glow fainter than this is dropped: the fog a field of fine dots sums to
 
 Texture2D shaderTexture;
 SamplerState samplerState;
@@ -61,7 +67,7 @@ float4 main(float4 pos : SV_POSITION, float2 tex : TEXCOORD) : SV_TARGET {
         sum += max(c - base.rgb, 0.0) * k * w;   // only what is brighter than here spills
         weight += w;
     }
-    float3 glow = saturate(sum / weight * STRENGTH);
+    float3 glow = saturate(max(sum / weight * STRENGTH - FLOOR, 0.0) / (1.0 - FLOOR));
     float3 lit = 1.0 - (1.0 - base.rgb) * (1.0 - glow);
     return float4(lit, base.a);
 }

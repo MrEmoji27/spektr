@@ -403,8 +403,8 @@ draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm, Kons
 modes stop being braille and become real pixels, on a grid twice as wide and twice as tall: four
 times the dots. A moon is a disc, a hill is a line. Through a mode switch pictures go at 30 a
 second so the morph has room; once a mode has held for a second and a half they climb to 60 while
-a picture still fits. A mode your machine cannot hold at 30 steps down a detail until you leave
-it. Modes made of text or blocks stay text. Off by default. Inside screen
+a picture still fits. A mode your machine cannot hold at 30 steps down a detail; after a spell
+of heavy load it climbs back by itself. Modes made of text or blocks stay text. Off by default. Inside screen
 and zellij pixels stay off, since sixel does not get through them; inside tmux they are on only
 when tmux itself says it draws sixel (3.4 and later). `spektr --doctor` names the multiplexer.
 
@@ -578,6 +578,10 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   instead of hanging. **Night Train** holds 40 to 60 pictures a second.
 - **The fine scenes with pixels** (Lanterns, Skyline, Lighthouse, Breakers, Vinyl, Accelerando,
   Spider Lily, Higanbana) hold 30 pictures a second. Some gave 15 with the computer mostly idle.
+- **Heavy load no longer leaves a scene coarse.** A spell of load stepped Lanterns down to coarse
+  dots for the rest of the visit. It comes back to full detail about ten seconds after the load goes.
+- **Glow is cleaner on the fine scenes:** the faint fog between thousands of tiny dots is gone.
+  **Lanterns:** the specks on the far hills are as fine as the sky's.
 - **Scenic modes on quiet music.** Lanterns, Skyline and the other lofi scenes stood still on
   soft pieces and flickered on every hit. They follow the song's own level now, and swell and fade.
 - **Wild modes by tempo.** The slam grows with the BPM: wild on fast music, calmer on slow songs.
