@@ -5,6 +5,7 @@ import textwrap
 import time
 from functools import lru_cache
 
+import numpy as np
 from rich.console import Group
 from rich.errors import MarkupError
 from rich.style import Style
@@ -315,12 +316,14 @@ class Banner(Widget):
         return self._card
 
     def glass(self) -> bool:
-        """A plain note in the minimal style is glass (the user's pick, 2026-12-01, after a
-        subtitle strip): no box, no bar, no strip. The words sit on the mode itself; only the
-        cells under the letters are dark, so they read, and the picture runs up to every letter
-        and through the gaps between the words (``glass_boxes``: the app leaves only those cells
-        to Textual). Warnings and errors keep their box."""
-        return self.severity == "information" and self._style() == "minimal" and not self._bare()
+        """Every note in the minimal style is glass (the user's pick, 2026-12-01, after a subtitle
+        strip): no box, no bar, no strip. The words sit on the mode itself; only the cells under
+        the letters are dark, so they read, and the picture runs up to every letter and through
+        the gaps between the words (``glass_boxes``: the app leaves only those cells to Textual).
+        A warning or an error is glass too (2026-12-03: the box broke the minimal look), marked
+        by a stripe down its left edge in its colour that shortens as its time runs out
+        (``alert_rows``), and a heading with its sign in that colour."""
+        return self._style() == "minimal" and not self._bare()
 
     def glass_boxes(self) -> list:
         """The screen cells this note's letters take, one row run each: what the picture leaves."""
@@ -430,11 +433,16 @@ class Banner(Widget):
             c = self._colours()
             body = _body(self.text, self.markup, c["ink"])
             line = Text(no_wrap=True)
+            alert = self.severity in ("warning", "error")
             if self.heading:
-                line.append(self.heading, Style(color=c["edge"], bold=True))
-                line.append("\n" if "\n" in body.plain else "  ")
+                head = f"{ICON[self.severity]} {self.heading}" if alert else self.heading
+                flash = self.severity == "error" and blink_at(now - self.arrived)
+                line.append(head, Style(color=c["edge"], bold=True, reverse=flash))
+                line.append("\n" if "\n" in body.plain or alert else "  ")
             line.append_text(body)
             line = reveal(line, now - self.born)
+            if alert:
+                line = alert_rows(line, c["edge"], c["dim"], max(0.0, self.remaining) / max(1e-6, self.life))
             # Dark only under the words: a run of letters (single spaces inside a run stay with it,
             # so a word or a short phrase reads as one); two or more spaces let the mode through.
             self._runs = glass_runs(line.plain)
@@ -518,6 +526,25 @@ def glass_runs(plain: str) -> list[tuple[int, int, int]]:
                 x += 1
             runs.append((y, start, x))
     return runs
+
+
+STRIPE = "▌ "
+
+
+def alert_rows(text: Text, edge: str, dim: str, left: float) -> Text:
+    """A warning or error in glass: each row starts with a stripe in the alert's colour. The stripe
+    is the time left, as the box's bar was: rows from the top go dim as ``left`` (1 to 0) runs down."""
+    rows = text.split("\n", allow_blank=True)
+    n = len(rows)
+    lit_from = n - int(np.ceil(left * n))
+    out = Text(no_wrap=True)
+    for y, row in enumerate(rows):
+        if y:
+            out.append("\n")
+        out.append(STRIPE[0], Style(color=edge if y >= lit_from else dim, bold=True))
+        out.append(STRIPE[1:])
+        out.append_text(row)
+    return out
 
 
 def reveal(body: Text, age: float) -> Text:

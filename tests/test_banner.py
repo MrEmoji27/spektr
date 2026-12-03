@@ -790,7 +790,8 @@ def test_a_mode_that_draws_nothing_small_gets_its_name_instead(tmp_path):
 def test_a_minimal_note_is_glass_the_mode_runs_round_its_letters(tmp_path):
     """The user's pick (2026-12-01): no box, no bar, no strip. Only the cells under the letters
     are dark and left to Textual; the picture takes every other cell, the gap between the words
-    too. A warning keeps its box."""
+    too. A warning is glass as well (2026-12-03): a stripe in its colour down its left, its sign
+    by its heading."""
     seen = {}
 
     async def run() -> None:
@@ -812,6 +813,7 @@ def test_a_minimal_note_is_glass_the_mode_runs_round_its_letters(tmp_path):
             seen["regions"] = app.banner_regions()
             seen["note_box"] = note.region
             seen["warn_border"] = warn.styles.border.top[0]
+            seen["warn_text"] = warn.render().plain
 
     asyncio.run(run())
     assert seen["text"] == "mode  Lanterns"
@@ -819,7 +821,22 @@ def test_a_minimal_note_is_glass_the_mode_runs_round_its_letters(tmp_path):
     assert seen["border"] in ("", "none") and seen["clear"]
     assert seen["boxes"] == [(4, 1), (8, 1)]
     assert seen["note_box"] not in seen["regions"]                 # the picture is not cut out whole
-    assert seen["warn_border"] not in ("", "none")
+    assert seen["warn_border"] in ("", "none")
+    assert seen["warn_text"].split("\n") == ["▌ ▲ warn", "▌ careful"]
+
+
+def test_a_glass_alerts_stripe_is_its_time_left():
+    """No bar in minimal: the stripe goes dim from the top as a warning's time runs out."""
+    from rich.text import Text
+
+    def lit(left):
+        out = banner.alert_rows(Text("a\nb\nc\nd"), "#ff0000", "#333333", left)
+        rows = out.split("\n")
+        return [r.spans[0].style.color.triplet.hex == "#ff0000" for r in rows]
+
+    assert lit(1.0) == [True] * 4
+    assert lit(0.5) == [False, False, True, True]
+    assert lit(0.01) == [False, False, False, True]
 
 
 def test_a_glass_letter_takes_the_pictures_colour_under_it_dimmed_only_to_read():

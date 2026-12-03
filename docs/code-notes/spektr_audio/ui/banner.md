@@ -270,3 +270,10 @@ writing) there is no last frame: the cells take the screen's background, as befo
 picture on screen shrunk into the card (ui/postcard.md). Only when that gives nothing (a lyric
 mode, no picture yet) does it fall to `mini_frame`, then the name card. The flash on a renewed
 note bolds the card's rows, as it did the mini view's.
+
+**Minimal alerts are glass (2026-12-03).** `glass()` is true for every severity in the minimal style
+(barebones excepted). A warning or error gets `alert_rows`: a `▌` stripe leading each row in the
+card's edge colour (the warning or error colour), dim for the rows from the top as the note's time
+runs out, the time bar the box had. The heading carries the sign (`ICON`) and, for an error, flashes
+reversed during `blink_at`. The stripe is joined to the words by one space, so `glass_runs` keeps it
+in the same dark run. Tests: `test_a_minimal_note_is_glass_...`, `test_a_glass_alerts_stripe_is_its_time_left`.

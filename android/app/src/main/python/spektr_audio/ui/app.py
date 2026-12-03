@@ -59,6 +59,7 @@ _KEY_HELP = {
     "cycle_mode": "next mode",
     "cycle_mode(-1)": "previous mode",
     "pick_mode": "pick a mode from the list",
+    "pick_font": "the font of a lyric mode, previewed live",
     "loadout": "choose which modes are offered",
     "pick_theme": "pick a theme from the list",
     "settings": "settings: motion, morph, eco, shuffle and more",
@@ -82,7 +83,7 @@ _KEY_HELP = {
 #: The help panel's pages: (name, the section headings on it). Left and right turn them.
 HELP_PAGES = (
     ("start here", ("start here", "worth trying", "when it goes wrong")),
-    ("keys", ("keys", "in a picker: v, t", "in the loadout: l", "in the settings panel: c")),
+    ("keys", ("keys", "in a picker: v, t, F", "in the loadout: l", "in the settings panel: c")),
     ("what things are", ("what these mean",)),
     ("now", ("now",)),
     ("files", ("files", "more")),
@@ -442,6 +443,7 @@ class Spektr(App):
         Binding("v", "pick_mode", "Modes"),
         Binding("l", "loadout", "Loadout"),
         Binding("t", "pick_theme", "Themes"),
+        Binding("F", "pick_font", "Font", show=False),
         Binding("c", "settings", "Settings"),
         Binding("T", "cycle_theme", "Next theme", show=False),
         Binding("f", "toggle_chrome", "Full screen", show=False),
@@ -950,6 +952,73 @@ class Spektr(App):
                 labels=labels,
                 about=about,
             ),
+            done,
+        )
+
+    def action_pick_font(self) -> None:
+        """The font of the mode on screen, picked from a list that previews as you move, as the
+        tablet's font sheet does (user, 2026-12-03: the settings rows were not elegant). Lyrics and
+        Lyric Line take a style (and Lyric Line a grid font too); TTY takes its own. Any other mode
+        draws its own letters: a note says so."""
+        viz = self.viz
+        mode = viz.mode_name
+        s = self.settings
+        if mode not in fontstyles.REFUSED:
+            self.notify(f"font — {mode} draws its own letters. Fonts are for Lyrics, Lyric Line "
+                        "and TTY: switch to one and press F.", timeout=5)
+            return
+        tty = mode == "TTY"
+        styles = list(fontstyles.offered(mode))
+        items = list(styles)
+        labels, about, display = {}, {}, {}
+        grid = mode == "Lyric Line"
+        if grid:
+            for key in lyric_fonts():
+                items.append("grid:" + key)
+                display["grid:" + key] = "letters: " + _font_label(key)
+                labels["grid:" + key] = "grid"
+                about["grid:" + key] = ("Drawn in the grid's own cells, in this letter font: Latin "
+                                        "only. A line in another script is written in real text.")
+        for style in styles:
+            faces = fontstyles.FACES.get(style, {})
+            labels[style] = faces.get("latin", ("system",))[0] if style != "terminal" else "grid"
+            if style == "terminal":
+                about[style] = ("The grid's own letters, drawn by your terminal's font: any script "
+                                "your font has." + (" Pick a letter font under it." if grid else ""))
+            else:
+                by_script = ", ".join(f"{k}: {v[0]}" for k, v in faces.items()) or "the system's face"
+                about[style] = (f"Real text, any size, drawn by spektr. Faces by the song's script: "
+                                f"{by_script}; the rest in Clean.")
+        was = (s.lyric_style, s.tty_style, s.lyric_line_font)
+        if tty:
+            current = s.tty_style
+        elif grid and s.lyric_style == "terminal":
+            current = "grid:" + s.lyric_line_font
+        else:
+            current = s.lyric_style
+
+        def put(choice: str) -> None:
+            if choice.startswith("grid:"):
+                s.lyric_line_font, s.lyric_style = choice[5:], "terminal"
+            elif tty:
+                s.tty_style = choice
+            else:
+                s.lyric_style = choice
+            viz.redraw()
+
+        def done(choice: str | None) -> None:
+            if choice is None:
+                s.lyric_style, s.tty_style, s.lyric_line_font = was
+                viz.redraw()
+                return
+            put(choice)
+            self._save_settings()
+            shown = display.get(choice, choice)
+            self.notify(f"font — {shown}", timeout=2)
+
+        self._open_overlay(
+            Picker(f"font  {mode}", items, current=current, on_preview=put, labels=labels,
+                   about=about, display=display),
             done,
         )
 
@@ -1589,7 +1658,7 @@ class Spektr(App):
                 for b in self.BINDINGS
                 if b.description
             ]),
-            ("in a picker: v, t", [
+            ("in a picker: v, t, F", [
                 ("↑ ↓", "move, and it previews as you go"),
                 ("type", "filter the list"),
                 ("enter", "keep it"),

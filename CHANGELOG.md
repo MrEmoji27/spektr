@@ -11,6 +11,15 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Minimal warnings, and a font picker (2026-12-03).** In the minimal banner style, warnings and
+errors still came as the full framed box, out of place among glass notes. Now they are glass too:
+the words on the mode, a stripe down the left in the warning or error colour, the sign by the
+heading, an error's heading flashing once on arrival; the stripe dims from the top as its time
+runs out, since minimal has no bar. **F** opens the font of the mode on screen in a list that
+previews as you move, as the tablet's font sheet does: the styles that mode takes, each with its
+faces by script; Lyric Line's grid letters too. Enter keeps it, Esc puts the old one back. Before,
+a font was three rows deep in the settings panel and showed only after you closed it.
+
 **Banners: names you can read, postcards that fit (2026-12-03).** Name cards: eleven of the
 twenty-one effects broke the name (letters turned to pads, scrolled off, dissolved, flashed into
 blocks, typed out slowly); now every effect shows the whole name, lit, once its quick entrance is

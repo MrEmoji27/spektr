@@ -496,6 +496,7 @@ tip drifts through the empty end of the footer; settings (`c`), **tips**, turns 
 | `c` | Settings, frame rate, bands, sensitivity, gate, source page | | `g` `G` | Noise gate down / up |
 | `m` / `space` | Next mode (`M` for previous) | | `r` | Reload themes and plugins from disk |
 | `T` | Next theme | | `p` | Frame time and FPS |
+| `F` | Font of a lyric mode (Lyrics, Lyric Line, TTY), live preview | | | |
 | `f` | Hide header and footer, full-screen visual | | `h` / `?` | Help, every key, and what each thing means |
 | `q` | Quit | `Ctrl`+`S` | Shuffle now: the next mode (and theme) right away, whether or not shuffle is on |
 

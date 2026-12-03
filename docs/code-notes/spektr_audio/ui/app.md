@@ -902,3 +902,15 @@ settings shows one **source** row (`→ open`), the page shows **listen to**, **
 input, so it is read fresh on each step (`capture.device_names`), and the panel's own values
 never go stale. A change calls `viz.set_source` (the widget sets the analyser's voice profile)
 and saves.
+
+## `Spektr.action_pick_font` (F, 2026-12-03)
+
+The tablet has a font sheet per mode; the desktop had three settings rows (lyric style, TTY style,
+lyric line font), seen only after the panel closed. User: "the font change is not elegant as it is
+in the android tab". Now F opens a `Picker` for the mode on screen: the styles it takes
+(`fontstyles.offered`), each tagged with its Latin face and an about line naming its face per
+script; Lyric Line also lists the grid letter fonts (`grid:<key>`: style terminal plus that font).
+Moving previews at once (`put` sets the setting and redraws); Esc restores all three settings as
+they were; Enter saves. A mode that draws its own letters gets a note naming the three that take a
+font. The terminal cannot draw each row in its own typeface, so the preview is the mode itself,
+live behind the list. Tests: tests/test_font_picker.py.

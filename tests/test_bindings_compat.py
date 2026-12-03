@@ -35,6 +35,7 @@ EXPECTED = [
 #: Keys added since 0.5.0. Adding one is fine; changing or removing one of EXPECTED is not.
 NEW = [
     ("ctrl+s", "shuffle_now"),      # 0.6.5: shuffle right now
+    ("F", "pick_font"),             # 0.7.0: the font picker, as the tablet's font sheet
 ]
 
 

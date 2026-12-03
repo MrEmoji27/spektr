@@ -209,7 +209,9 @@ run ahead because its only timed copy is in Hindi letters.
 Android: every script shaped, a smooth sweep, the word being sung hopping up and glowing
 (word pop **jump**, the default on both; **glow** keeps it in place). Six styles under
 **lyric style** (clean, bold, rounded, serif, handwritten, pixel) and **terminal** for the
-terminal's own letters. TTY types in a pixel face. **Lyric size** to taste.
+terminal's own letters. TTY types in a pixel face. **Lyric size** to taste. Press **F** on a
+lyric mode to pick its font from a list that shows each one on screen as you move, as the
+tablet's font sheet does.
 
 The **Lyrics** mode reads your player's real position once a second, so the words
 follow a seek, a pause or a new song by themselves. The line being sung is bright
@@ -381,7 +383,10 @@ it, Lyric Line runs marquee bulbs round its name, JP LED Wall lights pads around
 
 Warnings and errors never carry a picture: they are there to be read, so they come as plain
 framed letters in the warning or error colour, with a tag column and a dim line saying
-where to read more.
+where to read more. In the **minimal** style they are glass like every other note, the words on
+the mode with no box: a stripe down the left in the warning or error colour marks them, the
+sign (▲ or ■) leads the heading, an error's heading flashes once, and the stripe dims from the
+top as the time runs out.
 
 ![a warning banner: song titles](shots/banner_warning.webp)
 ![an error banner: mode stopped](shots/banner_error.webp)
