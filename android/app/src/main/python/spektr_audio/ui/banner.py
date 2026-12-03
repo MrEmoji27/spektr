@@ -459,8 +459,15 @@ class Banner(Widget):
         style = self._style()
         bare = not self._pictured()
         live = feed and not bare and style == "postcard" and hasattr(viz, "mini_frame")
-        mini = viz.mini_frame(width, self._picture_rows()) if live else None
-        if mini:
+        card = viz.postcard(width, self._picture_rows(), c["paper"]) if live and hasattr(viz, "postcard") else None
+        mini = None if card or not live else viz.mini_frame(width, self._picture_rows())
+        if card:
+            if self.flash_until > now:
+                card = [row.copy() for row in card]
+                for row in card:
+                    row.stylize(Style(bold=True))
+            lines.extend(card)
+        elif mini:
             boost = max(0.0, self.flash_until - now) / FLASH_S
             screen_bg = feed[5].theme.bg or "#000000"
             for s in mini:

@@ -356,8 +356,9 @@ never covers the picture. Settings, **tips**, turns it off.
 
 The pop-up notes are spektr's own now: small animated postcards of what you are watching.
 Each is framed in your theme's accent, with its title in the frame and the mode and theme
-named along the bottom edge, and the picture is the real mode, drawn small, moving with the
-music. A note slides in from the right, a warning overshoots and settles, an error lands
+named along the bottom edge, and the picture is the screen itself, shrunk into the card: a live
+thumbnail of the mode in two-colour half blocks, moving with the music. It always fits, whatever
+the mode, the detail or pixels on or off. A note slides in from the right, a warning overshoots and settles, an error lands
 with a shake; the text types itself in, a note's edge pulses on the beat, and a shrinking
 line shows how long it has left. A note stays 4 seconds, a warning 6, an error 10, never
 under 3, longer when there is a lot to read. Hover to hold one; click to send it away.
@@ -368,11 +369,11 @@ Pressing a key ten times (say `m` through the modes) gives one note that changes
 
 <sub>Postcards on Skyline, `blade-runner`: the audio check, and a sensitivity change (`]`).</sub>
 
-If a mode cannot be drawn that small, the postcard shows the mode's name instead, big, in pixel
-blocks (one look for every mode), moving the mode's own way. Variations of one mode share a font and
-move apart. Maelstrom whirls, Snow snows
-on it, Tetris drops the letters in one by one, ECG draws a heartbeat under it, JP LED Wall
-lights pads around it.
+The lyric modes draw their words small instead, and before a picture is drawn the postcard shows
+the mode's name: big capitals in pixel blocks, always readable, moving the mode's own way round
+the letters, never through them. Variations of one mode share a font and move apart. Maelstrom
+whirls, Snow snows round it, Tetris drops the letters in one by one, ECG draws a heartbeat beside
+it, Lyric Line runs marquee bulbs round its name, JP LED Wall lights pads around it.
 
 ![name banner: Skyline written big with stars around it](shots/banner_status_name.webp)
 
@@ -387,7 +388,7 @@ where to read more.
 
 <sub>A warning and an error, in the theme's warning and error colours.</sub>
 
-Pick the look in settings, under **banner style**: **postcard** (the live mode, or its
+Pick the look in settings, under **banner style**: **postcard** (the screen in small, or the
 name), **name** (always the animated name) or **minimal** (glass: the words alone on the
 mode, no box, no bar; the picture runs up to every letter, and each letter's cell takes the picture's colour under it,
 darkened only enough to read).

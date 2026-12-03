@@ -106,6 +106,16 @@ ALL_FONTS = FONT_ORDER + FONT_SPARE + ("cyberlarge", "def-leppard", "delta-corps
 
 SPECTRUM_MODES = {"Bars", "Bricks", "Columns", "Ladder", "Mirror", "Readout"}
 
+#: A card's variant picks its own small glyphs, so two modes with one effect differ at a glance:
+#: the dots of a whirl, a ripple or a twinkle, and the line a scan draws.
+DECO = ("·", "•", "∙", "◦", "˙", "°", "▪", "▫", "◇", "+")   # all in Cascadia Mono: no fallback needed
+SCAN = ("─", "━", "┄", "╌", "═", "┈", "╍", "┅")
+
+#: Letters are never dimmer than this (0..1 up the ramp): the name must read in every frame.
+READ_FLOOR = 0.45
+#: Entrances, from the banner's birth: letters typed, dropped or flown in, then held still.
+TYPE_S, DROP_S, ASSEMBLE_S = 0.45, 0.55, 0.4
+
 ROOMY = frozenset({"bob", "snow", "drop", "fire", "scope", "beat"})
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
 
@@ -158,7 +168,9 @@ def _art(text: str, max_h: int, max_w: int, start: int, mode_name: str = ""):
 
 
 def _shown_name(name: str) -> str:
-    return name[:-4] if name.endswith(" (o)") else name
+    """The name as the card spells it: capitals (small pixel letters read far better upper case),
+    without the " (o)" of an alternate."""
+    return (name[:-4] if name.endswith(" (o)") else name).upper()
 
 
 def _grid(name: str, effect: str, v: int, w: int, h: int):
@@ -206,12 +218,23 @@ def frame(name: str, group: str, w: int, h: int, t: float, bands, wave, energy: 
         e=float(np.clip(energy * 2.0, 0.0, 1.0)), p=float(np.clip(pulse, 0.0, 1.0)),
         levels=levels, wave=wv, grad=(grad + t * 0.04 * (1 + v % 2)) % 1.0,
         seed=(sum(name.encode("utf-8")) * 2654435761) & 0xFFFFFFFF,
+        dot=ord(DECO[v % len(DECO)]), rule=ord(SCAN[v % len(SCAN)]),
     )
     out_g, L, K = EFFECT_FN[effect](g)
+    # Whatever the effect, a letter that shows is bright enough to read (READ_FLOOR), and inside
+    # the word's box there is nothing but letters: rain, stars, lines and dots pass behind the word.
+    letter = (K == 1) & (out_g != BLANK) & (out_g == G)
+    L = np.where(letter, np.maximum(L, READ_FLOOR), L)
+    clutter = ~_outside(g) & ~g.M & (out_g != BLANK) & (out_g != ord("▌"))
+    if effect not in ("bob", "assemble", "drop", "glitch"):      # those move the letters themselves
+        out_g = np.where(clutter, BLANK, out_g)
+        K = np.where(clutter, 0, K)
     if name in SPECTRUM_MODES:
         rng = np.random.default_rng((int(g.t * 20) * 1103 + g.seed) & 0xFFFFFFFF)
-        sparkle = (out_g != BLANK) & (rng.random((g.h, g.w)) < 0.08 + 0.04 * g.e)
-        L = np.where(sparkle, np.minimum(L + 0.3, 1.0), L)
+        # Sparks round the word, never on it or in its gaps: the name must read.
+        sparkle = _outside(g) & (out_g == BLANK) & (rng.random((g.h, g.w)) < 0.05 + 0.04 * g.e)
+        L = np.where(sparkle, 0.95, L)
+        K = np.where(sparkle, 1, K)
         out_g = np.where(sparkle, ord("✦"), out_g)
     return _to_text(out_g, np.clip(L + boost, 0.0, 1.0), K, palette, paper)
 
@@ -237,6 +260,12 @@ def _to_text(G, L, K, palette, paper: str) -> list[Text]:
             row.append("".join(run), _style(colour) if colour else None)
         rows.append(row)
     return rows
+
+
+def _outside(g) -> np.ndarray:
+    """Cells clear of the word's box (a cell of margin each side): where decoration may go without
+    crowding the letters."""
+    return ~((g.yy >= g.y0) & (g.yy < g.y0 + g.ah) & (g.xx >= g.x0 - 1) & (g.xx <= g.x0 + g.aw))
 
 
 def _base(g, lo: float = 0.38) -> np.ndarray:
@@ -278,31 +307,38 @@ def _whirl(g):
          - g.t * 0.5 * g.speed * g.dir) % 1.0
     swirl = 0.5 + 0.5 * np.cos(2 * np.pi * s)
     deco = s < 0.10 + 0.08 * g.e
-    G = np.where(deco & ~g.M, ord("·"), g.G)
+    G = np.where(deco & ~g.M, getattr(g, "dot", ord("·")), g.G)
     L = np.where(g.M, 0.3 + 0.7 * swirl * (0.6 + 0.4 * g.e) + 0.2 * g.p, 0.0)
     return G, L, _kinds(g.M, deco)
 
 
 def _meter(g):
+    """Each column of the name lit up to the music's level there, like a meter; the unlit part of a
+    letter stays readable, a step dimmer, and the level's top row runs on past the letters as ticks."""
     idle = (0.55 + 0.45 * np.sin(g.xx[0] * 0.25 * g.k - g.t * 2.5 * g.speed)) * max(0.0, 1.0 - g.e * 4)
     lv = np.clip(np.maximum(g.levels, idle), 0.0, 1.0)
     fill = np.ceil(lv * g.ah)
     if g.dir > 0:
-        lit = g.yy >= (g.y0 + g.ah - fill)[None, :]
+        top = (g.y0 + g.ah - fill).astype(np.int64)
+        lit = g.yy >= top[None, :]
     else:
-        lit = g.yy < (g.y0 + fill)[None, :]
-    L = np.where(lit, 0.45 + 0.55 * lv[None, :], 0.2)
-    K = np.where(g.M, np.where(lit, 1, 2), 0)
-    return g.G, L, K
+        top = (g.y0 + fill - 1).astype(np.int64)
+        lit = g.yy <= top[None, :]
+    tick = _outside(g) & (g.yy == np.clip(top, 0, g.h - 1)[None, :]) & (fill > 0)[None, :] & (g.xx % 2 == 0)
+    G = np.where(tick, ord("▔") if g.dir > 0 else ord("▁"), g.G)
+    L = np.where(g.M, np.where(lit, 0.55 + 0.45 * lv[None, :], READ_FLOOR), 0.0)
+    return G, L, _kinds(g.M, tick)
 
 
 def _bob(g):
+    """The letters ride a slow wave, a row up or down at most, so the word still reads."""
     room = g.h - g.ah
-    amp = room / 2.0 * (0.6 + 0.4 * g.e)
-    off = np.rint(amp * np.sin(g.xx[0] * 0.3 * g.k - g.t * 3.0 * g.speed * g.dir)).astype(np.int64)
+    amp = min(1.0, room / 2.0) * (0.6 + 0.4 * g.e)
+    off = np.rint(amp * np.sin(g.own.clip(0) * 0.9 * g.k - g.t * 3.0 * g.speed * g.dir)).astype(np.int64)
+    off = np.where(g.own >= 0, off, 0)
     G = _shift_cols(g, off)
     M = G != BLANK
-    L = np.where(M, 0.4 + 0.6 * (0.5 + 0.5 * np.sin(g.xx * 0.15 - g.t * 2.0 * g.dir)), 0.0)
+    L = np.where(M, 0.5 + 0.5 * (0.5 + 0.5 * np.sin(g.xx * 0.15 - g.t * 2.0 * g.dir)), 0.0)
     return G, L, M.astype(np.int64)
 
 
@@ -323,7 +359,7 @@ def _sparkle(g):
     roll = rng.random((g.h, g.w))
     flash = g.M & (roll < 0.06 + 0.25 * g.e + 0.2 * g.p)
     twinkle = ~g.M & (roll < 0.015 + 0.05 * g.e)
-    G = np.where(twinkle, np.where(roll < 0.006, ord("•"), ord("·")), g.G)
+    G = np.where(twinkle, np.where(roll < 0.006, ord("•"), getattr(g, "dot", ord("·"))), g.G)
     L = np.where(g.M, np.where(flash, 1.0, _base(g)), 0.85)
     return G, L, (g.M | twinkle).astype(np.int64)
 
@@ -343,36 +379,47 @@ def _rain(g):
 
 
 def _glitch(g):
-    step = int(g.t * (3 + 6 * g.e) * g.speed)
+    """Whole and still between beats; on a beat a short tear (a row pulled a cell aside) and static
+    round the letters, gone within a tenth of a second."""
+    step = int(g.t * 12)
     rng = np.random.default_rng((step * 31 + g.seed) & 0xFFFFFFFF)
-    hit = rng.random() < 0.35 + 0.5 * g.p
-    shift = rng.integers(-2, 3, size=g.h) * g.dir if hit else np.zeros(g.h, dtype=np.int64)
-    G = _shift_rows(g, shift)
-    noise = (rng.random((g.h, g.w)) < (0.05 + 0.12 * g.e if hit else 0.0)) & (G != BLANK)
+    hit = g.p > 0.75 or (g.t < 0.25 and step % 2 == 0)
+    G = g.G
+    if hit:
+        shift = np.zeros(g.h, dtype=np.int64)
+        shift[rng.integers(0, g.h)] = g.dir
+        G = _shift_rows(g, shift)
+    noise = (G == BLANK) & _outside(g) & (rng.random((g.h, g.w)) < (0.06 + 0.1 * g.e if hit else 0.012))
     blocks = np.array([ord("░"), ord("▒"), ord("▓")])[rng.integers(0, 3, size=(g.h, g.w))]
     G = np.where(noise, blocks, G)
-    M = G != BLANK
-    L = np.where(noise, 1.0, _base(g))
-    return G, L, M.astype(np.int64)
+    M = (G != BLANK) & ~noise
+    L = np.where(noise, 0.7, np.where(M, _base(g, 0.5) + (0.3 if hit else 0.0), 0.0))
+    return G, L, _kinds(M, noise)
 
 
 def _scan(g):
+    """A scan line sweeps down past the name: it lights the row it crosses, and draws itself in the
+    gaps between the letters."""
     period = g.h + 2
     ys = (g.t * 1.6 * g.speed) % period - 1
     if g.dir < 0:
         ys = g.h - 1 - ys
     glow = np.exp(-((g.yy - ys) ** 2) / 1.5)
     line = ~g.M & (np.abs(g.yy - ys) < 0.5)
-    G = np.where(line, ord("─"), g.G)
-    L = np.where(g.M, (0.3 + 0.7 * glow) * np.where(g.yy % 2, 0.85, 1.0), 0.0)
+    G = np.where(line, getattr(g, "rule", ord("─")), g.G)
+    L = np.where(g.M, (0.5 + 0.5 * glow) * np.where(g.yy % 2, 0.9, 1.0), 0.0)
     return G, L, _kinds(g.M, line)
 
 
 def _shine(g):
+    slant = (0.0, 1.5, 3.0, -1.5)[g.v % 4]          # the variant tilts the beam and sets its width
+    width = (3.0, 5.0, 9.0)[(g.v // 4) % 3]
     span = g.w + 3 * g.h + 10
     pos = (g.t * 14.0 * g.speed) % span - 5
     x = g.xx if g.dir > 0 else g.w - 1 - g.xx
-    glow = np.exp(-((x + g.yy * 1.5 - pos) ** 2) / 5.0)
+    glow = np.exp(-((x + g.yy * slant - pos) ** 2) / width)
+    if g.v % 3 == 2:                                  # and some get a second, fainter beam behind
+        glow = np.maximum(glow, 0.5 * np.exp(-((x + g.yy * slant - pos + span / 2) % span - span / 2) ** 2 / width))
     L = np.where(g.M, 0.35 + 0.65 * glow + 0.2 * g.e, 0.0)
     return g.G, L, g.M.astype(np.int64)
 
@@ -385,7 +432,7 @@ def _ripple(g):
     ring = np.minimum(np.abs(r - R), np.abs(r - (R + maxr / 2.0) % maxr))
     glow = np.exp(-ring ** 2 / 0.6)
     deco = ~g.M & (ring < 0.45)
-    G = np.where(deco, ord("·"), g.G)
+    G = np.where(deco, getattr(g, "dot", ord("·")), g.G)
     L = np.where(g.M, 0.3 + 0.7 * glow + 0.15 * g.p, 0.0)
     return G, L, _kinds(g.M, deco)
 
@@ -396,52 +443,61 @@ def _ease(f: float) -> float:
 
 
 def _assemble(g):
-    u = (g.t * g.speed / 4.0) % 1.0
-    k = 1.0 - _ease(u / 0.35) if u < 0.35 else 0.0 if u < 0.75 else _ease((u - 0.75) / 0.25)
+    """The letters fly in from scattered places as the banner opens (ASSEMBLE_S), then hold; a
+    beat after that knocks them a cell off and back."""
+    k = 1.0 - _ease(g.t / ASSEMBLE_S) if g.t < ASSEMBLE_S else 0.0
     ys, xs = np.nonzero(g.M)
     rng = np.random.default_rng(g.seed)
     dx = rng.uniform(-g.w / 2.0, g.w / 2.0, len(xs))
     dy = rng.uniform(-g.h, g.h, len(ys))
     if g.dir < 0:
         dx = np.abs(dx) + g.w / 3.0
+    if k == 0.0 and g.p > 0.85:
+        dx, dy, k = np.sign(dx), np.zeros_like(dy), 1.0
     ny, nx = np.rint(ys + dy * k).astype(np.int64), np.rint(xs + dx * k).astype(np.int64)
     ok = (ny >= 0) & (ny < g.h) & (nx >= 0) & (nx < g.w)
     G = np.full((g.h, g.w), BLANK, dtype=np.int64)
     G[ny[ok], nx[ok]] = g.G[ys[ok], xs[ok]]
     M = G != BLANK
-    L = np.where(M, _base(g) * (1.0 - 0.4 * k) + 0.2 * (1.0 - k), 0.0)
+    L = np.where(M, _base(g, 0.5) * (1.0 - 0.3 * k) + 0.2 * (1.0 - k), 0.0)
     return G, L, M.astype(np.int64)
 
 
 def _type(g):
-    reveal = max(1.2, 0.07 * g.aw) / g.speed
-    u = g.t % (reveal + 2.0)
-    upto = g.x0 + int(g.aw * min(1.0, u / reveal))
+    """Typed out as the banner opens, fast (TYPE_S), then held with a blinking cursor after it."""
+    reveal = TYPE_S / g.speed
+    upto = g.x0 + int(g.aw * min(1.0, g.t / reveal))
     shown = g.M & (g.xx < upto)
     G = np.where(shown, g.G, BLANK)
-    cursor = (g.xx == min(upto, g.w - 1)) & (g.yy >= g.y0) & (g.yy < g.y0 + g.ah)
-    if u < reveal or int(g.t * 3) % 2 == 0:
-        G = np.where(cursor, ord("▌"), G)
-    else:
+    at = min(upto + (1 if g.t >= reveal else 0), g.w - 1)
+    cursor = (g.xx == at) & (g.yy >= g.y0) & (g.yy < g.y0 + g.ah) & ~g.M
+    if not (g.t < reveal or int(g.t * 2.5) % 2 == 0):
         cursor = np.zeros_like(cursor)
-    L = np.where(cursor, 1.0, _base(g, 0.45))
+    G = np.where(cursor, ord("▌"), G)
+    L = np.where(cursor, 1.0, _base(g, 0.5))
     return G, L, ((G != BLANK) | cursor).astype(np.int64)
 
 
 def _marquee(g):
-    period = max(g.w, g.aw + 8)
-    band = np.full((g.h, period), BLANK, dtype=np.int64)
-    band[:, :g.aw] = g.G[:, g.x0:g.x0 + g.aw]
-    off = int(g.t * 7.0 * g.speed) % period * g.dir
-    G = np.roll(band, off + (g.w - g.aw) // 2, axis=1)[:, :g.w]
-    under = g.y0 + g.ah
-    dots = np.zeros((g.h, g.w), dtype=bool)
-    if under < g.h:
-        dots[under] = (g.xx[0] + int(g.t * 5) * g.dir) % 3 == 0
-    G = np.where(dots & (G == BLANK), ord("·"), G)
-    M = (G != BLANK) & ~dots
-    L = np.where(M, 0.4 + 0.6 * (0.5 + 0.5 * np.sin(g.xx * 0.2 + g.t * 2.0)), 0.0)
-    return G, L, _kinds(M, dots)
+    """A theatre marquee: bulbs chase round a frame about the name, and a light runs along the
+    letters. The letters stay put."""
+    top, bot = g.y0 - 1, g.y0 + g.ah
+    left, right = g.x0 - 2, g.x0 + g.aw + 1
+    ring = np.zeros((g.h, g.w), dtype=bool)
+    if 0 <= top:
+        ring[top, max(0, left):min(g.w, right + 1)] = True
+    if bot < g.h:
+        ring[bot, max(0, left):min(g.w, right + 1)] = True
+    for x in (left, right):
+        if 0 <= x < g.w:
+            ring[max(0, top):min(g.h, bot + 1), x] = True
+    ring &= ~g.M
+    order = np.where(g.yy == top, g.xx, np.where(g.yy == bot, 3 * g.w - g.xx, np.where(g.xx == right, g.w + g.yy, 4 * g.w - g.yy)))
+    on = ring & (((order - int(g.t * 8.0 * g.speed) * g.dir) % 3) == 0)
+    G = np.where(ring, np.where(on, ord("●"), ord("·")), g.G)
+    run = 0.5 + 0.5 * np.sin(g.xx * 0.35 - g.t * 5.0 * g.speed * g.dir)
+    L = np.where(g.M, 0.5 + 0.5 * run, np.where(on, 1.0, 0.45))
+    return G, L, np.where(g.M, 1, np.where(on, 1, np.where(ring, 2, 0)))
 
 
 def _fire(g):
@@ -459,22 +515,33 @@ def _fire(g):
 
 
 def _dissolve(g):
+    """The name in an ordered dither of light: a soft front of brightness moves through it, and the
+    same dither crumbles in the space round the letters. Every letter stays whole."""
     B = BAYER[g.yy % 4, g.xx % 4]
     th = np.clip(0.55 + 0.45 * np.sin(g.t * 1.4 * g.speed + g.xx * 0.08 * g.dir) + 0.3 * g.e, 0.1, 1.05)
-    show = g.M & (B < th)
-    hidden = g.M & ~show
-    G = np.where(hidden, ord("░"), g.G)
-    L = np.where(show, _base(g, 0.4), 0.2)
-    K = np.where(show, 1, np.where(hidden, 2, 0))
-    return G, L, K
+    bright = B < th
+    near = np.zeros_like(g.M)
+    for dy in (-1, 0, 1):
+        for dx in (-2, -1, 0, 1, 2):
+            near |= np.roll(np.roll(g.M, dy, 0), dx, 1)
+    crumb = near & ~g.M & (B < th * 0.35)
+    G = np.where(crumb, ord("░"), g.G)
+    L = np.where(g.M, np.where(bright, _base(g, 0.55), 0.5), 0.0)
+    return G, L, _kinds(g.M, crumb)
 
 
 def _strobe(g):
-    fill = int(g.t * g.speed) % 2 == 1 or g.p > 0.65
-    solid = (ord("█"), ord("▓"), ord("▒"))[g.v % 3]
-    G = np.where(g.M & fill, solid, g.G)
-    L = np.where(g.M, 0.95 if fill else _base(g, 0.4), 0.0)
-    return G, L, g.M.astype(np.int64)
+    """On the beat the name flashes white-hot and a block outline snaps on round it; between beats
+    a slow pulse. The letters never turn to blocks."""
+    flash = g.p > 0.65 or (int(g.t * g.speed * 2) % 4 == 0 and g.e < 0.05)
+    edge = np.zeros_like(g.M)
+    for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        edge |= np.roll(np.roll(g.M, dy, 0), dx, 1)
+    edge &= ~g.M
+    solid = (ord("▪"), ord("·"), ord("▫"))[g.v % 3]
+    G = np.where(edge & flash, solid, g.G)
+    L = np.where(g.M, 1.0 if flash else 0.5 + 0.25 * (0.5 + 0.5 * np.sin(g.t * 4.0)), np.where(edge, 0.8, 0.0))
+    return G, L, np.where(g.M, 1, np.where(edge & flash, 2, 0))
 
 
 def _stars(g):
@@ -514,28 +581,28 @@ def _snow(g):
 
 
 def _drop(g):
+    """The letters fall into place one after another as the banner opens, quick (DROP_S for the
+    whole name), then hold; a strong beat after that bounces them a row."""
     letters = int(g.own.max()) + 1 if (g.own >= 0).any() else 1
-    gap = 0.18 / g.speed
-    fall = 0.3 / g.speed
-    cycle = letters * gap + fall + 1.6
-    u = g.t % cycle
-    clearing = u > cycle - 0.4
+    fall = 0.18 / g.speed
+    gap = max(0.0, DROP_S / g.speed - fall) / max(1, letters)
     offs = np.zeros(g.w, dtype=np.int64)
+    bounce = 1 if g.t > DROP_S / g.speed + 0.2 and g.p > 0.85 and g.y0 > 0 else 0
     for x in range(g.w):
         i = g.own[x]
         if i < 0:
             continue
-        f = u - i * gap
-        offs[x] = -(g.y0 + g.ah) if f < 0 else -int(round(max(0.0, 1.0 - f / fall) * (g.y0 + g.ah)))
+        f = g.t - i * gap
+        offs[x] = -(g.y0 + g.ah) if f < 0 else -int(round(max(0.0, 1.0 - f / fall) * (g.y0 + g.ah))) - bounce
     G = _shift_cols(g, offs)
-    if clearing and int(g.t * 10) % 2:
-        G = np.where(G != BLANK, ord("█"), G)
     M = G != BLANK
-    L = np.where(M, 1.0 if clearing else _base(g, 0.45), 0.0)
+    L = np.where(M, _base(g, 0.5), 0.0)
     return G, L, M.astype(np.int64)
 
 
 def _pads(g):
+    """A pad controller: a grid of pads round the name lights in patterns (a ring, a sweep, a
+    checker, a rise), and the letters in a pad's column brighten with it."""
     step = int(g.t * 4.0 * g.speed)
     shape = (g.v + step // 16) % 4
     s = step % 16
@@ -551,9 +618,9 @@ def _pads(g):
         lit = py >= g.h - 1 - (s % 8) * g.h / 8.0
     box = (g.yy >= g.y0) & (g.yy < g.y0 + g.ah) & (g.xx >= g.x0 - 1) & (g.xx <= g.x0 + g.aw)
     deco = ~g.M & ~box & (g.xx % 2 == 0)
-    G = np.where(deco, ord("·"), g.G)
-    L = np.where(lit, 1.0, 0.5)
-    K = np.where(g.M, np.where(lit, 1, 2), np.where(deco, np.where(lit, 1, 2), 0))
+    G = np.where(deco, np.where(lit, ord("■"), ord("·")), g.G)
+    L = np.where(g.M, np.where(lit, 1.0, 0.55), np.where(lit, 1.0, 0.4))
+    K = np.where(g.M, 1, np.where(deco, np.where(lit, 1, 2), 0))
     return G, L, K
 
 

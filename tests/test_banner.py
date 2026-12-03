@@ -723,8 +723,9 @@ def test_the_banner_style_setting_picks_the_picture(tmp_path, style):
             app.viz.set_mode("Plasma")
             await pilot.pause(0.1)
             calls = []
-            real = app.viz.mini_frame
+            real, shot = app.viz.mini_frame, app.viz.postcard
             app.viz.mini_frame = lambda w, h: (calls.append(1), real(w, h))[1]
+            app.viz.postcard = lambda w, h, paper: (calls.append(2), shot(w, h, paper))[1]
             app.notify("[b]source[/b]  x", title="listening", timeout=30)
             await pilot.pause(0.6)
             card = next(b for b in _banners(app) if b.heading == "listening")
@@ -851,3 +852,35 @@ def test_the_widget_reads_the_pictures_colour_in_a_cell():
     assert lit == viz.palette.hexes[top].lower() or lit.lower() == viz.palette.hexes[top].lower()
     assert empty.lower() == (viz.palette.theme.bg or "#000000").lower()
     assert viz.glass_colour(50, 50) is None
+
+
+@pytest.mark.parametrize("effect", namecard.EFFECTS)
+def test_every_name_card_effect_keeps_the_name_readable(effect):
+    """The name must read (user, 2026-12-03). After its entrance (typed, dropped, flown in), with no
+    beat to bounce it, every effect shows each letter cell of the name as its own glyph, lit at least
+    READ_FLOOR, in nearly every frame. Moves go to the light and to the cells round the word."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    W, H = 48, 7
+    G0, own, y0, x0, ah, aw = namecard._grid("Lanterns", effect, 1, W, H)
+    M0 = G0 != namecard.BLANK
+    yy, xx = np.mgrid[0:H, 0:W]
+    whole = []
+    for k in range(30, 120):
+        t = k / 30
+        g = SimpleNamespace(G=G0, M=M0, own=own, y0=y0, x0=x0, ah=ah, aw=aw, h=H, w=W, yy=yy, xx=xx,
+                            cy=(H - 1) / 2, cx=(W - 1) / 2, t=t, v=1, dir=1, speed=1.0, k=1.3, e=0.5, p=0.0,
+                            levels=np.full(W, 0.5), wave=np.sin(np.linspace(0, 9, W) + t),
+                            grad=(xx / (W - 1) + t * 0.04) % 1.0, seed=12345)
+        out, L, K = namecard.EFFECT_FN[effect](g)
+        letter = (out == G0) & (K == 1)
+        L = np.where(letter, np.maximum(L, namecard.READ_FLOOR), L)
+        if effect == "bob":                              # whole letters ride a row: each column keeps its glyphs, lit
+            ok = [sorted(out[:, x][out[:, x] != namecard.BLANK].tolist()) == sorted(G0[:, x][M0[:, x]].tolist())
+                  and bool((L[:, x][out[:, x] != namecard.BLANK] >= namecard.READ_FLOOR).all()) for x in range(W)]
+            whole.append(np.mean([ok[x] for x in range(W) if M0[:, x].any()]))
+            continue
+        whole.append((letter & (L >= namecard.READ_FLOOR))[M0].mean())
+    assert np.mean(np.array(whole) >= 0.98) >= 0.95, (effect, min(whole))

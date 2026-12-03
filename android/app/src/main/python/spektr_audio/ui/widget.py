@@ -50,6 +50,7 @@ from ..render.palette import (
     rgb_to_hex,
 )
 from . import governor as eco_governor
+from . import postcard as postcard_view
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
 
@@ -1711,6 +1712,29 @@ class AudioVisualizer(Widget):
         wave = self._trace.value if self._trace.value is not None else getattr(frame, "wave", None)
         bands = self._spring.x
         return (m.group if m else "off", bands, wave, float(np.mean(bands)), pulse, self.palette)
+
+    def postcard(self, w: int, h: int, paper: str) -> list | None:
+        """The picture on screen shrunk into a ``w`` x ``h`` card (ui/postcard.py): rows of Text, or
+        None for a lyric mode (its words read better drawn small: ``mini_frame``) or before a picture."""
+        name = self.mode_name
+        out = getattr(self, "_last_frame", None)
+        if (w < 4 or h < 1 or out is None or name in mode_registry.LYRIC_MODES or self.settings.barebones
+                or getattr(self, "_last_frame_mode", None) != name):
+            return None
+        codes, cidx = out[0], out[1]
+        bidx = out[2] if len(out) == 3 else None
+        key = (id(out), w, h, paper, self.palette.name)
+        cached = getattr(self, "_post_cache", (None, None))
+        if cached[0] == key:
+            return cached[1]
+        if getattr(self, "_post_mode", None) != name:
+            self._post_mode, self._post_top = name, None
+        v = postcard_view.light(codes, bidx)
+        self._post_top = postcard_view.crop_top(v, postcard_view.window(*v.shape, w, h), self._post_top)
+        bright, colour = postcard_view.thumbnail(codes, cidx, bidx, w, h, self._post_top)
+        rows = postcard_view.to_text(bright, colour, self._paint_palette().hexes, paper)
+        self._post_cache = (key, rows)
+        return rows
 
     def mini_frame(self, w: int, h: int) -> list | None:
         """The current mode drawn small in the current theme, for a banner: strips, or None."""

@@ -11,6 +11,18 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Banners: names you can read, postcards that fit (2026-12-03).** Name cards: eleven of the
+twenty-one effects broke the name (letters turned to pads, scrolled off, dissolved, flashed into
+blocks, typed out slowly); now every effect shows the whole name, lit, once its quick entrance is
+over (typing 0.45 s, dropping 0.55 s, flying in 0.4 s), and all the motion goes to the light on
+the letters and the space round the word. Names are in capitals: the small pixel letters of long
+names read far better. Cards that share an effect differ more: each gets its own dot glyph, scan
+line, beam angle and width. Postcards: before, the mode was drawn a second time at the banner's
+size, 48 x 7 cells; eleven modes could not and fell back to the name, and many came out as a line
+or a few specks. Now the postcard is the picture on screen shrunk into the card, in half blocks,
+two colour pixels a cell, cropped toward where the light is: every mode, any detail, text or
+sixel, about 1.3 ms a frame.
+
 **A spell of load no longer leaves a scene coarse (2026-12-03).** A busy machine stepped Lanterns
 down from fine dots to double, then single, and it stayed there for the rest of the visit. Now
 spektr reads how much of the machine other programs took during the slow pictures. A third or

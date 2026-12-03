@@ -58,3 +58,25 @@ Every effect moves on time alone, so a card is alive in silence; the music adds 
 
 About 0.4 ms a frame at 50 x 5 (median over all 88 modes, p95 0.55 ms). The first call for a
 font reads it from disk; `fonts.render` caches the art.
+
+## Readable first (2026-12-03)
+
+User: "names to be readable and unique animations". Measured first (each effect, 3 s, the share
+of the name's letter cells shown as their own glyph and lit): eleven effects broke the name. pads
+lit letters as pads; marquee scrolled the word off; meter and dissolve dimmed or hid parts; strobe
+turned letters to blocks; type, drop and assemble looped their entrance every few seconds; glitch
+tore and noised the letters; bob bent them per column; scan dimmed rows to 0.25.
+
+Now: every effect keeps each letter's glyph and lights it at READ_FLOOR (0.45) or more, after an
+entrance played once from the banner's birth (TYPE_S, DROP_S, ASSEMBLE_S). Motion goes to the
+light on the letters and to the cells round the word (`_outside`): inside the word's box there is
+nothing but letters, so rain, stars, lines and dots pass behind it. bob moves whole letters a row
+at most; glitch tears for a tenth of a second on a beat; strobe flashes the letters and an outline;
+marquee runs bulbs round a frame. Test: `test_every_name_card_effect_keeps_the_name_readable`.
+
+Names are drawn in capitals (`_shown_name`): miniwi's small mixed-case letters (Twin Storms,
+Crosscurrent) were hard to read; in capitals all the long names fit (44 wide at most).
+
+Two modes on one effect differed only in speed and direction. The variant now also picks the dot
+glyph (DECO), the scan line (SCAN), and a shine's slant, width and second beam. Every DECO glyph
+is in Cascadia Mono, so no font fallback is needed.

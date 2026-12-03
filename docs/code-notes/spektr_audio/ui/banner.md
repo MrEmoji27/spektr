@@ -198,7 +198,7 @@ blank mode (`off` group) gets no picture at all.
 
 | style | picture |
 |---|---|
-| `postcard` (default) | the live mini view; the name card when there is none |
+| `postcard` (default) | the screen shrunk into the card (`widget.postcard`, ui/postcard.md); a lyric mode's words drawn small (`mini_frame`); the name card when neither |
 | `name` | always the name card; `mini_frame` is never called, so it costs less |
 | `minimal` | glass (`glass()`, 2026-12-01): no border, no bar, no strip; the picture runs round the letters, only their cells dark; warnings and errors keep the box |
 
@@ -265,3 +265,8 @@ frame drawn), pulled toward the screen's background only as far as the ink needs
 refreshes every tick (`_tick`), so the cells follow the picture. With Textual alone (no direct
 writing) there is no last frame: the cells take the screen's background, as before. The user:
 "now its perfect with the minimal banners".
+
+**Postcard source (2026-12-03).** `render` asks `viz.postcard(width, rows, paper)` first: the
+picture on screen shrunk into the card (ui/postcard.md). Only when that gives nothing (a lyric
+mode, no picture yet) does it fall to `mini_frame`, then the name card. The flash on a renewed
+note bolds the card's rows, as it did the mini view's.
