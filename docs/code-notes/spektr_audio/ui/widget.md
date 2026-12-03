@@ -534,6 +534,24 @@ alternate ticks rather than dragging the whole UI down with it. The
 motion physics is unaffected — it's integrated in seconds, so this
 halves the sampling rate and changes nothing else.
 
+Not under pixels. There the picture schedule (`_pic_early`, `_pic_fps`, the pacer) already
+decides which tick paints. Halving on top cut it twice: the fine scenes came out at 15 pictures
+a second at 30 ticks with the main thread two thirds idle (2026-12-03, 190 x 50, sixel 2x,
+`tick_prof` probe). Test: `test_a_slow_mode_under_pixels_is_not_halved_again`.
+
+## `AudioVisualizer._pace`, under pixels
+
+At the picture floor and still over budget, the ticks go straight to the floor, not six down.
+A tick past the picture rate draws nothing under pixels, and a tick gap shorter than the paint
+makes the timer skip slots: Breakers at 48 ticks with a 22 ms paint gave 18 pictures. Six down
+per 45 ticks, at 30 to 50 ticks a second, took seconds to settle after every switch. The other
+half is in `set_mode`: a switch under pixels starts the ticks again from the target, so a fast
+mode after a slow one does not climb back six at a time.
+
+Measured after (same probe): Lanterns, Skyline, Lighthouse, Breakers, Vinyl, Accelerando,
+Spider Lily, Higanbana all 27 to 30 pictures a second (cap 30), main thread 45 to 75% busy.
+Before: 15 to 30. Scatter 59, Night Train 40, unchanged.
+
 *Line 975, on `return`:*
 
 last frame is still on the screen, untouched

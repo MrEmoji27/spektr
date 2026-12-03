@@ -551,8 +551,9 @@ has held the screen for a second and a half and a picture takes under half the t
 rate setting says (`MODE_FPS` in the widget): Night Train holds 40 to 60 pictures a second, its
 ticks capped at 60 even on unlimited, and draws at double detail, because at fine detail it gave
 22. The fine-detail scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl, Accelerando, Spider
-Lily, Higanbana) cost the most to draw and send: on a 190 x 50 window with sixel they come out at
-20 to 30 pictures a second (measured 2026-12-01), however high the setting.
+Lily, Higanbana) cost the most to draw and send: on a 190 x 50 window with sixel they hold 30
+pictures a second, ticking at 30 (measured 2026-12-03; it was 15 to 30 before a double cut was
+fixed), however high the setting. A mode that cannot hold 30 steps down a detail instead.
 A heavy mode (Scatter) stays near 30, Flame and Pulse near 40; that is the rule working, not a
 fault. When a
 picture gets too slow, the picture rate comes down first and the ticks only after. Press `p` to

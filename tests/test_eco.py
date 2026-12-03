@@ -503,7 +503,7 @@ def test_a_held_mode_gets_more_pictures_when_they_fit_and_a_switch_takes_them_ba
     assert _paced(viz, 9.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS_HELD - 6, "pictures down before ticks"
     viz._pic_fps = W.SIXEL_FPS
     assert _paced(viz, 14.0, 144) == [] and viz._pic_fps == W.SIXEL_FPS, "a heavy mode stays at the floor"
-    assert _paced(viz, 18.0, 144) == [138], "at the floor and still over: then ticks"
+    assert _paced(viz, 18.0, 144) == [W.SIXEL_FPS], "at the floor and still over: ticks to the floor at once"
 
     viz._pic_fps = W.SIXEL_FPS_HELD
     viz.set_mode("Bars")
@@ -552,3 +552,57 @@ def test_a_morph_frame_is_not_folded_into_the_pacers_average():
     viz._dissolve_from = None
     viz._note_build(_t.perf_counter() - 0.030)
     assert viz._build_ms > 5.0
+
+
+def _ticking(monkeypatch, sixel_up: bool, cost_ms: float) -> list:
+    """A widget on the direct path with a mode costing ``cost_ms``: which ticks paint."""
+    import numpy as np
+
+    from spektr_audio.analysis import Frame
+
+    class _Stub:
+        frame = Frame(bands=np.full(32, 0.5), bands_l=np.full(32, 0.5), bands_r=np.full(32, 0.5), silent=False)
+
+    viz = _viz(eco="off")
+    viz.analyser = _Stub()
+    viz._fps = viz._target_fps = 30
+    viz._sixel_up = sixel_up
+    viz._mode_ms[viz.mode_name] = cost_ms
+    painted = []
+    monkeypatch.setattr(viz, "_painting_directly", lambda: True)
+    monkeypatch.setattr(viz, "_under_splash", lambda: False)
+    monkeypatch.setattr(viz, "_paint", lambda: painted.append(viz._frame))
+    monkeypatch.setattr(viz, "_pace", lambda: None)
+    monkeypatch.setattr(viz, "_pace_idle", lambda *a: None)
+    for _ in range(10):
+        viz._tick()
+    return painted
+
+
+def test_a_slow_mode_under_pixels_is_not_halved_again(monkeypatch):
+    """A mode over SLOW_MODE_MS paints every other tick on text. Under pixels the picture schedule
+    rations paints already: halved on top, the fine scenes gave 15 pictures a second at 30 ticks
+    with the main thread two thirds idle (2026-12-03, live, 190x50 sixel)."""
+    from spektr_audio.ui import widget as W
+
+    slow = W.SLOW_MODE_MS + 5
+    assert len(_ticking(monkeypatch, False, slow)) == 5, "text: every other tick"
+    assert len(_ticking(monkeypatch, True, slow)) == 10, "pixels: every tick, the schedule decides"
+
+
+def test_a_switch_under_pixels_starts_the_ticks_again_from_the_target():
+    """The pacer drops a slow pixel mode's ticks to the floor at once; the next mode must not then
+    climb back six at a time, a step every 45 slow ticks."""
+    viz = _viz()
+    viz.set_mode("Bars")
+    seen = []
+    viz._timer = object()
+    viz._retime = lambda f, **k: seen.append(f)
+    viz._fps, viz._target_fps = 30, 144
+    viz._sixel_up = True
+    viz.set_mode("Scatter")
+    assert seen == [144]
+    seen.clear()
+    viz._sixel_up = False
+    viz.set_mode("Wave")
+    assert seen == [], "text: the pacer's own climb, as before"

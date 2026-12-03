@@ -468,8 +468,11 @@ class AudioVisualizer(Widget):
         else:
             self._dissolve_from = None
         self.mode_name = name
-        if MODE_FPS.get(name) != MODE_FPS.get(previous) and self._timer is not None:
-            self._retime(self._target_fps)       # into or out of a mode's frame band
+        # Into or out of a mode's frame band; or under pixels, where the pacer drops a slow mode's
+        # ticks to the floor at once, and a fast mode after it must not climb back six at a time.
+        if ((MODE_FPS.get(name) != MODE_FPS.get(previous) or (self._sixel_up and name != previous))
+                and self._timer is not None):
+            self._retime(self._target_fps)
         self._refresh_mode_window(self._dissolve_from)
         self._invalidate()
         if remember:
@@ -949,8 +952,11 @@ class AudioVisualizer(Widget):
         if self._under_splash():
             return
 
+        # A slow mode paints every other tick. Not under pixels: the picture schedule (_pic_early,
+        # _pic_fps, the pacer) rations those already, and halving on top cut the fine scenes to
+        # 15 pictures a second at 30 ticks with the main thread two thirds idle (2026-12-03).
         cost = self._mode_ms.get(self.mode_name, 0.0)
-        if cost > SLOW_MODE_MS and self._frame % 2:
+        if cost > SLOW_MODE_MS and not self._sixel_up and self._frame % 2:
             if self._painting_directly():
                 return
             self.refresh()
@@ -970,8 +976,11 @@ class AudioVisualizer(Widget):
             floor = self._pic_floor()
             if self._sixel_up and self._pic_fps > floor:
                 self._pic_fps = max(floor, self._pic_fps - 6)
-            elif self._fps > max(30, self._pic_floor()):
-                self._retime(self._fps - 6)
+            elif self._fps > max(30, floor):
+                # Under pixels a tick past the picture rate draws nothing, and a tick gap shorter
+                # than the paint makes the timer skip slots: Breakers at 48 ticks and a 22 ms paint
+                # gave 18 pictures, and six down per 45 slow ticks took seconds (2026-12-03).
+                self._retime(max(30, floor) if self._sixel_up else self._fps - 6)
         elif (self._fps < self._target_fps
               and self._build_ms < self._pace_budget(self._fps + 6) * PACE_CLIMB):
             self._retime(min(self._fps + 6, self._target_fps))

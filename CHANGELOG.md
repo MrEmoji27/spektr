@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The fine scenes hold 30 pictures a second (2026-12-03).** With pixels on, Vinyl, Accelerando,
+Spider Lily, Higanbana and Breakers came out at 15 a second, Lanterns and Lighthouse at 18 to 26,
+with the computer two thirds idle. Two rules cut the rate twice: a slow mode painted only every
+other tick, on top of the picture schedule that already decides when a picture goes; and the
+frame pacer came down six frames at a time, so after a switch it took seconds to settle, and in
+between the ticks came too fast for the picture and skipped. Now all of them hold 30. Profiled
+on a maximised 190 x 50 window with sixel at fine detail.
+
 **Arc Storm flashes (2026-12-01).** The lightning hung on screen like neon and jumped every half
 bar. Now a strike flashes and dies away, and the arcs crawl between strikes. **Night Train** holds
 40 to 60 pictures a second whatever the frame rate setting (it gave 22 at fine detail), drawn at
