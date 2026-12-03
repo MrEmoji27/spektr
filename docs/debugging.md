@@ -48,6 +48,7 @@ Start here if you do not want to read the whole thing.
 | spektr will not install, or will not start at all | the PC, the network, or the Python | [Installing](#installing) |
 | "settings file could not be read", your settings are back to defaults | the file has a typo in it | [Settings file](#settings-file) |
 | Dense music (acid, drum and bass) and the picture does not react, or reacts too much | the hits | [Hits](#hits) |
+| A banner shows the mode's name, not its picture, or a warning has no box | the banner style, or a lyric mode | [Banners](#banners) |
 | Android: a control or "what's new" is not where it was, or stop goes to black | the app's own settings | [Android app](#android-app) |
 
 ## Terminal
@@ -323,6 +324,12 @@ cut of the song starts its words elsewhere. `[` and `]` move the words half a se
 the grid draws the words. Words wrong or slow: set the style to terminal and compare. The grid's
 **lyric line font** is used by terminal only.
 
+**Changing the font.** On Lyrics, Lyric Line or TTY press `F`. A list opens, and the words change
+font as you move through it. Enter keeps the one on screen; Esc puts the old one back. Lyric Line
+also lists its grid letter fonts (`letters: ...`): picking one sets the style to terminal. Lyrics
+does not offer pixel; TTY offers its own three. On any other mode `F` only says which modes take a
+font: the rest draw their own letters. The same settings sit in `c` as before.
+
 **Panel text comes out double size, at the left edge.** Fixed 2026-12-01. A big lyric line in
 the terminal style makes its two rows double size, and the size belongs to the whole row: a
 panel opened over it, or a switch to smooth real text, left the rows double, so the panel's text
@@ -532,10 +539,11 @@ right now and why.
   in does not bring it back at once, on purpose.
 
 Eco only changes the frame rate and the bars. To also take away the extras (morphs between
-modes, banner animations and their mini view of the mode, the lyric modes easing a line in),
-turn on **barebones** in settings. It is a separate switch, so eco's auto mode never does it
-for you. To keep the motion but drop the banner's picture, set **banner style** to
-**minimal**; **name** keeps an animated name but never draws the live mode.
+modes, banner animations and the postcard's shrunk copy of the screen, the lyric modes easing a
+line in), turn on **barebones** in settings. It is a separate switch, so eco's auto mode never
+does it for you. To keep the motion but drop the banner's picture, set **banner style** to
+**minimal**; **name** keeps an animated name but never draws the live mode. See
+[Banners](#banners).
 
 **Fix.** Nothing is broken. To stop it, set eco to **off** in settings, or start with
 `spektr --eco off`. **on** keeps 30 fps and fewer bars all the time. A frame rate you set
@@ -558,6 +566,33 @@ A heavy mode (Scatter) stays near 30, Flame and Pulse near 40; that is the rule 
 fault. When a
 picture gets too slow, the picture rate comes down first and the ticks only after. Press `p` to
 see the frame time and the rate it runs at now.
+
+## Banners
+
+The banner is the card that says which mode came up, and the notes and warnings. **banner style**
+in settings (`c`) picks its look: **postcard**, **name** or **minimal**.
+
+**postcard** shows the screen shrunk into the card, live, whatever the mode draws with: text,
+blocks or sixel pixels all come out as half-block cells, so it always fits the card. The card
+follows where the picture is busiest and glides there, so a scene with its action at the bottom
+shows the bottom. Lyric modes are the exception: they write their words small instead, because
+a shrunk line of text is unreadable. The card shows the animated name instead when there is no
+picture yet (the first frame of a mode) or **barebones** is on.
+
+**name** is the mode's name in pixel letters, in capitals, with an animation of its own. Every
+animation shows the whole name lit after a short entrance (under half a second); the motion is
+round the word, not through it. Two modes that share an animation differ in their dots, lines and
+light. A name that reads half drawn for more than a second is a fault: say which mode.
+
+**minimal** has no card. A note is glass: dark cells under the letters only, the picture right up
+to them. Warnings and errors are glass too, since 2026-12-03 (before, they still popped up as the
+big box). They show their sign (`▲` warning, `■` error) and a stripe down the left edge in their
+colour. The stripe is the time left: its rows go dim from the top until it leaves. An error's
+heading flashes as it arrives.
+
+**The banner draws over pixels as text.** With pixels on, the cells under a banner are text for
+as long as it is up; the rest stays pixels. While it unfolds or folds, the whole picture is text
+for that moment. Minimal hands over only the cells under its letters.
 
 ## Installing
 
@@ -976,8 +1011,8 @@ The wait doubles, up to 80 s. A mode slow on an idle machine stays down; switch 
 it tries full detail again. The fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
 Accelerando, Night Train, Spider Lily, Higanbana) step down from fine first; one that always looks
 like the others at double has too few pixels a cell (under 8 x 16, a small font). A step down
-starts the scene over: the lanterns in the air go. A notice on screen also draws the picture as
-text until it leaves.
+starts the scene over: the lanterns in the air go. A notice unfolding or folding draws the picture
+as text for that moment; once it is up, only its own cells are text.
 
 Fine scenes drop to the coarse picture and stay there, even after choosing pixels again: fixed
 2026-11-29, update spektr. The limit was 20 ms, which Breakers needs on an idle machine, and a step
