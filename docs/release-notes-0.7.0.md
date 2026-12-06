@@ -34,7 +34,8 @@ The biggest spektr yet. In short:
 - **Every hit, on every mode.** Kick, snare and hats each land their own way, and the wild and
   scene modes play the beat.
 - **One look.** The whole app wears your theme. Banners are live postcards of the mode, there is a
-  startup screen, and there are 80 themes, 16 of them light.
+  startup screen, and there are 80 themes, 16 of them light. A new logo by Roshan (RRDOJ): a
+  white S cut in five, on blue, or on black in dark mode, on the program, the APK and the site.
 - **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
   closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
 - **Eco watches your machine** and eases the frame rate on battery or under load.

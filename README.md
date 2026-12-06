@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/spektr.png" width="96" alt="spektr icon" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/spektr-dark.png">
+  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/spektr.png" width="96" alt="spektr icon" />
+</picture>
 
 <sub>logo by Roshan (RRDOJ)</sub>
 
@@ -859,7 +862,7 @@ Without them they move risk quietly into your codebase, which is the worst place
 ### Credits
 
 **zemo**, author and maintainer.
-**Roshan (RRDOJ)**, the logo: a terminal prompt built out of spectrum bars.
+**Roshan (RRDOJ)**, the logo: an S cut into five pieces, white on blue, or on black in dark mode.
 
 The Lyric Line fonts are FIGlet and TheDraw fonts as served by
 [patorjk.com's Text to ASCII Art Generator](https://patorjk.com/software/taag/), each by

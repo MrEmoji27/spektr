@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**A new logo (2026-12-07).** Roshan (RRDOJ) drew a new one: a white S cut into five pieces, on
+blue, or on black. It replaces the prompt mark everywhere: the README (black in dark mode), the
+site and its tab icon (they follow the page's light or dark switch), the Windows program and
+installer icon, the Android launcher icon on blue, its themed-icon layer and the status-bar
+icon. `packaging/make_icon.py` makes all of them from the two pictures in `assets/`, tracing the
+mark into vectors for the SVGs and the Android shapes.
+
 **Minimal warnings, and a font picker (2026-12-03).** In the minimal banner style, warnings and
 errors still came as the full framed box, out of place among glass notes. Now they are glass too:
 the words on the mode, a stripe down the left in the warning or error colour, the sign by the

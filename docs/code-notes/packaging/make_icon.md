@@ -1,5 +1,19 @@
 # `packaging/make_icon.py`
 
+## The December logo (2026-12-07)
+
+Roshan sent a new logo as two 1024 px pictures: the white S on black and on blue (#0057FF), the
+mark in the same place on both. They are `assets/spektr-dark.png` and `assets/spektr.png` (the
+blue one keeps the old name, so the site's og:image and old links still land on the logo). The
+script now traces the mark (OpenCV contours, `approxPolyDP` within 0.8 px): 5 pieces, 151 points,
+0.2% of the ink off, all on edges. From the trace come the three SVGs (the favicon picks its
+field with `prefers-color-scheme`; the light and dark ones are for a page with its own switch),
+the Android monochrome and notification vectors, now written by the script instead of by hand.
+The .ico and the pre-8.0 launcher icon are the blue picture itself, the .ico with rounded
+corners. The adaptive foreground puts the mark 46 units wide on the 108 canvas: the S has two
+square corners, and at 46 its diagonal stays inside the 66-unit circle every launcher mask
+keeps. The launcher background is the blue. What is below describes the old prompt mark.
+
 Notes moved out of the code (see [the index](../README.md)). Grouped by where they sit.
 
 ## `(module)`

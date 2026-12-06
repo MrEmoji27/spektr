@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The logo's own field. Kept in step with BG in packaging/make_icon.py. -->
+<!-- The logo's blue field, read from assets/spektr.png by packaging/make_icon.py. -->
 <resources>
-    <color name="ic_launcher_background">#FF000000</color>
+    <color name="ic_launcher_background">#FF0057FF</color>
 </resources>
