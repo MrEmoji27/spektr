@@ -6,8 +6,9 @@ Roshan sent a new logo as two 1024 px pictures: the white S on black and on blue
 mark in the same place on both. They are `assets/spektr-dark.png` and `assets/spektr.png` (the
 blue one keeps the old name, so the site's og:image and old links still land on the logo). The
 script now traces the mark (OpenCV contours, `approxPolyDP` within 0.8 px): 5 pieces, 151 points,
-0.2% of the ink off, all on edges. From the trace come the three SVGs (the favicon picks its
-field with `prefers-color-scheme`; the light and dark ones are for a page with its own switch),
+0.2% of the ink off, all on edges. From the trace come the three SVGs: `assets/spektr.svg` (the
+favicon, picks its field with `prefers-color-scheme`), `assets/spektr-light.svg` and
+`assets/spektr-dark.svg` (for a page with its own switch, as the site has),
 the Android monochrome and notification vectors, now written by the script instead of by hand.
 The .ico and the pre-8.0 launcher icon are the blue picture itself, the .ico with rounded
 corners. The adaptive foreground puts the mark 46 units wide on the 108 canvas: the S has two
