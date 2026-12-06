@@ -27,6 +27,15 @@ previews as you move, as the tablet's font sheet does: the styles that mode take
 faces by script; Lyric Line's grid letters too. Enter keeps it, Esc puts the old one back. Before,
 a font was three rows deep in the settings panel and showed only after you closed it.
 
+**Postcards sharp and bigger (2026-12-07).** The postcard's picture came
+out blurry: half blocks, two pixels a cell, smeared a thin line and washed out a stipple. Now it is
+braille, eight dots a cell, four times the pixels. A line on screen stays an unbroken line one dot
+thin (a lit dot with five more touching on in one direction counts as a line); everything else is
+lit by its share of light against a blue-noise dither, so stipple stays fine dots, not dashes or a
+wash. Painted backgrounds stay solid blocks. The card takes the screen's shape too: 12 rows at
+190 x 50, where it had 7, never over a quarter of the window. A card costs about 15 ms at sixel 2x,
+so a new one is built at most 20 times a second.
+
 **Postcard words ride the edge (2026-12-07).** A postcard used to stack the picture, a line of
 text and a time bar. Now the picture fills the box and the words go on its top edge, where a title
 sits: they hold a moment so you can read them, then slide left along the edge and come back in

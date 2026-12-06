@@ -573,7 +573,10 @@ The banner is the card that says which mode came up, and the notes and warnings.
 in settings (`c`) picks its look: **postcard**, **name** or **minimal**.
 
 **postcard** shows the screen shrunk into the card, live, whatever the mode draws with: text,
-blocks or sixel pixels all come out as half-block cells, so it always fits the card. The card
+blocks or sixel pixels all come out as braille dots, so it always fits the card. A thin line stays
+one dot thin; a soft stipple stays sparse dots; a painted background stays solid. The card is as
+tall as the screen's shape asks at its width, up to a quarter of the window (12 rows at 190 x 50).
+A card is rebuilt at most 20 times a second. The card
 follows where the picture is busiest and glides there, so a scene with its action at the bottom
 shows the bottom. The words ride the top edge of the box: they sit where a title would for
 under a second, then slide left and come back round from the right. The bottom edge is the time

@@ -89,6 +89,9 @@ MODE_FPS = {"Night Train": (40, 60)}
 # double. Not the particle scenes (Snow, Rain, Ember, Static Shooting Star): their flakes, drops,
 # sparks and stars are sized in dots and would shrink to specks; the GPU keeps them their size.
 SIXEL_FINE = 4
+#: How many new postcards a second the banner gets (each costs ~15 ms at sixel 2x; ui/postcard.py).
+POSTCARD_FPS = 20
+
 FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl", "Accelerando", "Spider Lily", "Higanbana"})
 OUTGOING_FULL_RATE = 0.5  # a morph draws the outgoing mode every frame while both modes fit in this share of a frame
 
@@ -1724,8 +1727,11 @@ class AudioVisualizer(Widget):
         codes, cidx = out[0], out[1]
         bidx = out[2] if len(out) == 3 else None
         key = (id(out), w, h, paper, self.palette.name)
-        cached = getattr(self, "_post_cache", (None, None))
-        if cached[0] == key:
+        cached = getattr(self, "_post_cache", (None, None, 0.0))
+        now = time.monotonic()
+        # A card costs ~15 ms to build at sixel 2x: at most POSTCARD_FPS new ones a second.
+        if cached[0] == key or (cached[0] is not None and cached[0][1:] == key[1:]
+                                and now - cached[2] < 1.0 / POSTCARD_FPS):
             return cached[1]
         if getattr(self, "_post_mode", None) != name:
             self._post_mode, self._post_top = name, None
@@ -1733,7 +1739,7 @@ class AudioVisualizer(Widget):
         self._post_top = postcard_view.crop_top(v, postcard_view.window(*v.shape, w, h), self._post_top)
         bright, colour = postcard_view.thumbnail(codes, cidx, bidx, w, h, self._post_top)
         rows = postcard_view.to_text(bright, colour, self._paint_palette().hexes, paper)
-        self._post_cache = (key, rows)
+        self._post_cache = (key, rows, now)
         return rows
 
     def mini_frame(self, w: int, h: int) -> list | None:

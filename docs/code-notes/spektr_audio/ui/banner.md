@@ -285,6 +285,13 @@ clockwise: the bottom read backwards ("cissalc · sraB"). Any loop flips one sid
 keep to the top. `_full_rows` counts the box as picture + 2. Minimal banners: locked (user,
 2026-12-07, "glad with how they are").
 
+**Postcards use the room (2026-12-07).** The user: "blurry and all the detail is gone ... we
+still can use the available space ryt?" The screen card (`_screen_card`: postcard style, a live
+widget, not a lyric mode) no longer takes `_picture_rows` (3 to 7). `_postcard_rows(width)` gives
+it the screen's own shape at the card's width (`width * screen h / screen w`), within
+`POSTCARD_ROWS` (5, 16) and never past a quarter of the window: 12 rows at 190 x 50. The picture
+itself went to braille (ui/postcard.md). Name cards and lyric minis keep `_picture_rows`.
+
 **Minimal alerts are glass (2026-12-03).** `glass()` is true for every severity in the minimal style
 (barebones excepted). A warning or error gets `alert_rows`: a `▌` stripe leading each row in the
 card's edge colour (the warning or error colour), dim for the rows from the top as the note's time

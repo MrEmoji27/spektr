@@ -96,6 +96,9 @@ READ_CHARS = 40
 FPS = 20
 MINI_ROWS = 3
 PICTURE_ROWS = (3, 7)
+#: A postcard's picture: as many rows as the screen's shape asks at the card's width, at least the
+#: first, at most the second and never over a quarter of the window (2026-12-07: "use the space").
+POSTCARD_ROWS = (5, 16)
 MOTION_FPS = 60
 FOLD_S = 0.22
 FOLDED = 2
@@ -245,6 +248,26 @@ class Banner(Widget):
         lo, hi = PICTURE_ROWS
         return max(lo, min(hi, int(getattr(self.app.size, "height", 30)) // 6))
 
+    def _screen_card(self) -> bool:
+        """Whether this postcard shows the screen shrunk (``viz.postcard``), not a lyric mode's
+        own small drawing or a name card."""
+        viz = getattr(self.app, "viz", None)
+        if not self.crawls() or viz is None or not hasattr(viz, "postcard") or self._bare():
+            return False
+        from ..modes import LYRIC_MODES
+
+        return getattr(viz, "mode_name", "") not in LYRIC_MODES
+
+    def _postcard_rows(self, width: int) -> int:
+        """Rows for the shrunk screen at ``width``: the screen's own shape, within POSTCARD_ROWS
+        and a quarter of the window."""
+        viz = getattr(self.app, "viz", None)
+        sw = max(1, int(getattr(getattr(viz, "size", None), "width", 0) or 0))
+        sh = max(1, int(getattr(getattr(viz, "size", None), "height", 0) or 0))
+        lo, hi = POSTCARD_ROWS
+        cap = max(lo, min(hi, int(getattr(self.app.size, "height", 30)) // 4))
+        return max(lo, min(cap, int(round(width * sh / sw)))) if sw > 1 else lo
+
     def renew(self, message: str, title: str, life: float, markup: bool) -> None:
         """Take a newer notice of the same kind in place: flash, type it again, start the clock again."""
         self._take(message, title, life, markup)
@@ -278,6 +301,8 @@ class Banner(Widget):
     def _full_rows(self) -> int:
         """About how tall the banner is when open: its edge, the picture, the text, the bar."""
         picture = self._picture_rows() if self._pictured() and self._feed() else 0
+        if picture and self._screen_card():
+            picture = self._postcard_rows(max(1, (self.size.width or BODY + 4) - 2))
         if self.crawls() and picture:
             words_inside = not self._crawl_label(self.size.width or BODY + 4, picture + 2)[1]
             return picture + 2 + (self.text.count("\n") + 1 if words_inside else 0)
@@ -513,7 +538,8 @@ class Banner(Widget):
         style = self._style()
         bare = not self._pictured()
         live = feed and not bare and style == "postcard" and hasattr(viz, "mini_frame")
-        card = viz.postcard(width, self._picture_rows(), c["paper"]) if live and hasattr(viz, "postcard") else None
+        card = (viz.postcard(width, self._postcard_rows(width) if crawling else self._picture_rows(), c["paper"])
+                if live and hasattr(viz, "postcard") else None)
         mini = None if card or not live else viz.mini_frame(width, self._picture_rows())
         if card:
             if self.flash_until > now:

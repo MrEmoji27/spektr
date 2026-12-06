@@ -361,7 +361,8 @@ The pop-up notes are spektr's own now: small animated postcards of what you are 
 Each is framed in your theme's accent. The picture fills the frame and the words ride its top
 edge: they hold a moment, then slide along it and come round again, with the mode and theme
 after them. The picture is the screen itself, shrunk into the card: a live
-thumbnail of the mode in two-colour half blocks, moving with the music. It always fits, whatever
+thumbnail of the mode in braille, eight dots a cell, so a thin line stays a thin line, moving
+with the music. It takes the screen's shape, 12 rows on a maximised window. It always fits, whatever
 the mode, the detail or pixels on or off. A note slides in from the right, a warning overshoots and settles, an error lands
 with a shake; the text types itself in, a note's edge pulses on the beat, and the bottom
 edge shrinks to show how long it has left. A note stays 4 seconds, a warning 6, an error 10, never
