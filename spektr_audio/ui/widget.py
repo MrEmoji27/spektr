@@ -1733,14 +1733,12 @@ class AudioVisualizer(Widget):
         if cached[0] == key or (cached[0] is not None and cached[0][1:] == key[1:]
                                 and now - cached[2] < 1.0 / POSTCARD_FPS):
             return cached[1]
-        if getattr(self, "_post_mode", None) != name:
-            self._post_mode, self._post_top = name, None
-        v = postcard_view.light(codes, bidx)
-        self._post_top = postcard_view.crop_top(v, postcard_view.window(*v.shape, w, h), self._post_top)
-        hexes = self._paint_palette().hexes
-        bright, colour = postcard_view.thumbnail(codes, cidx, bidx, w, h, self._post_top,
-                                                 weight=postcard_view.weights(hexes))
-        rows = postcard_view.to_text(bright, colour, hexes, paper)
+        if getattr(self, "_post_mode", None) != (name, w, h):
+            self._post_mode, self._post_seen, self._post_box = (name, w, h), None, None
+        self._post_seen = postcard_view.remember(postcard_view.light(codes, bidx), self._post_seen)
+        self._post_box = postcard_view.frame(*codes.shape, w, h, self._post_seen, self._post_box)
+        bright, colour = postcard_view.thumbnail(codes, cidx, bidx, w, h, self._post_box)
+        rows = postcard_view.to_text(bright, colour, self._paint_palette().hexes, paper)
         self._post_cache = (key, rows, now)
         return rows
 

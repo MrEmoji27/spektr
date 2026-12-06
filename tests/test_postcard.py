@@ -34,9 +34,10 @@ def test_a_postcard_always_fits_the_card_whatever_the_detail(scale):
 
 def test_light_lands_where_it_is_on_screen():
     codes, cidx = _dots(50, 190, lit_rows=range(40, 50), lit_cols=slice(0, 40))     # bottom left block
-    card, _ = P.thumbnail(codes, cidx, None, 48, 7, top=50 - P.window(50, 190, 48, 7))
+    seen = P.remember(P.light(codes))
+    card, _ = P.thumbnail(codes, cidx, None, 48, 7, P.frame(50, 190, 48, 7, seen))
     dots = _lit(card)
-    assert dots[-6:, :12].mean() > 0.9 and not dots[:12, 40:].any()
+    assert dots[-6:, :12].mean() > 0.9 and not dots[:4, :].any()
 
 
 def test_a_thin_line_stays_a_thin_unbroken_line():
@@ -45,7 +46,7 @@ def test_a_thin_line_stays_a_thin_unbroken_line():
     codes = np.full((50, 190), BLANK, dtype=np.int32)
     codes[20, :] = BLANK + 0x01                            # one row of dots, the cell's top left
     codes[20, :] |= 0x08                                   # and top right: an unbroken line
-    card, _ = P.thumbnail(codes, np.full_like(codes, 5), None, 52, 13, top=0)
+    card, _ = P.thumbnail(codes, np.full_like(codes, 5), None, 52, 13, (0, 0, 50, 190))
     dots = _lit(card)
     hit = np.flatnonzero(dots.any(axis=1))
     assert len(hit) == 1, "one card dot thin"
@@ -61,7 +62,7 @@ def test_thin_stipple_stays_thin_dots_not_dashes():
     bits = np.zeros((50, 190), dtype=np.int32)
     for bit, (r, c) in enumerate(((0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 0), (3, 1))):
         bits |= field[r::4, c::2].astype(np.int32) << bit
-    card, _ = P.thumbnail(BLANK + bits, np.full_like(bits, 5), None, 52, 13, top=0)
+    card, _ = P.thumbnail(BLANK + bits, np.full_like(bits, 5), None, 52, 13, (0, 0, 50, 190))
     dots = _lit(card)
     assert 0.08 < dots.mean() < 0.5, "neither gone nor solid"
     runs = dots[:, 3:] & dots[:, 2:-1] & dots[:, 1:-2] & dots[:, :-3]
@@ -84,13 +85,35 @@ def test_text_and_painted_backgrounds_count_as_light():
     assert v[0, 0] == P.TEXT_LIGHT and v[3, 7] == 1.0 and v[1, 1] == 0.0
 
 
-def test_the_crop_glides_to_the_light_and_squashes_no_more_than_it_may():
-    take = P.window(50, 190, 48, 7)
-    assert take == round(7 * 190 / 48 * P.SQUASH) < 50
+def test_the_frame_glides_to_the_light_and_squashes_no_more_than_it_may():
+    top, left, ry, rx = P.frame(50, 190, 48, 7)
+    assert rx == 190 and ry == pytest.approx(7 * 190 / 48 * P.SQUASH) and ry < 50 and top == 0
     v = np.zeros((50, 190), dtype=np.float32)
     v[44:50] = 1.0                                         # all the light at the bottom (Bars)
-    assert P.crop_top(v, take, None) == 50 - take
-    assert 0.0 < P.crop_top(v, take, 0.0) < 50 - take, "glides, never jumps"
+    seen = P.remember(v)
+    box = P.frame(50, 190, 48, 7, seen)
+    assert box[0] + box[2] == pytest.approx(50)
+    glided = P.frame(50, 190, 48, 7, seen, (0.0, 0.0, 50.0, 190.0))
+    assert 0.0 < glided[0] < box[0], "glides, never jumps"
+
+
+def test_a_small_face_is_closed_in_on_and_a_corner_label_does_not_stop_it():
+    """JP Panel draws one strip of boxes across the middle: the card closes in on it, up to ZOOM."""
+    v = np.zeros((50, 190), dtype=np.float32)
+    v[22:30, 60:130] = 1.0
+    v[0, 0:8] = P.TEXT_LIGHT                               # a label in the corner
+    top, left, ry, rx = P.frame(50, 190, 52, 12, P.remember(v))
+    assert rx == pytest.approx(190 / P.ZOOM) and 50 < left + rx / 2 < 140 and top < 22 and top + ry > 30
+
+
+def test_the_frame_remembers_where_the_picture_was():
+    v = np.zeros((50, 190), dtype=np.float32)
+    v[:, :] = 1.0
+    seen = P.remember(v)
+    quiet = np.zeros_like(v)
+    quiet[20:30, 80:110] = 1.0                             # a quiet frame: only the middle lit
+    seen = P.remember(quiet, seen)
+    assert P.frame(50, 190, 52, 12, seen)[3] == 190, "one quiet frame does not zoom in"
 
 
 def test_a_lyric_mode_keeps_its_own_small_drawing():
@@ -126,15 +149,22 @@ def test_the_postcard_takes_the_rows_the_screen_shape_asks():
 
 def test_a_screen_of_unlit_pads_is_not_a_solid_card():
     """2026-12-07, the user: the JP postcards were broken. JP Bars fills the screen with `·` unlit
-    pads in a dim colour and `▆` LEDs; each glyph counted as a cell 60 % lit, so the card went
-    solid. Glyphs now light the dots of their own shape, as bright as their colour."""
+    pads and `▆` LEDs; each glyph counted as a cell 60 % lit, so the card went solid. Glyphs now
+    light the dots of their own shape; pads, which shrunk turn to noise, are a faint even grid."""
     codes = np.full((50, 190), ord("·"), dtype=np.int32)
     cidx = np.full((50, 190), 0, dtype=np.int32)              # the dim end of the ramp
     codes[10:50, 90:100] = ord("▆")                           # one lit LED ladder
     cidx[10:50, 90:100] = 7
-    weight = P.weights(["#202020"] + ["#808080"] * 6 + ["#ffffff"])
-    card, _ = P.thumbnail(codes, cidx, None, 52, 13, top=0, weight=weight)
+    card, _ = P.thumbnail(codes, cidx, None, 52, 13, (0, 0, 50, 190))
     dots = _lit(card)
-    assert dots.mean() < 0.35, "the unlit pads stay faint"
+    assert (card[:, :20] == BLANK + 0x04).all(), "the unlit pads: one faint dot a cell, no more"
     col = slice(round(90 / 190 * 104), round(100 / 190 * 104))
     assert dots[4 * 4:, col].mean() > 0.8, "the ladder is there, solid"
+
+
+def test_pads_are_a_faint_even_grid_not_noise():
+    """LED Wall's unlit `░` squares: one dim dot a card cell, in the same spot, nothing else."""
+    codes = np.full((50, 190), ord("░"), dtype=np.int32)
+    card, colour = P.thumbnail(codes, np.full_like(codes, 3), None, 52, 12, (0, 0, 50, 190))
+    assert (card == BLANK + 0x04).all(), "the same single dot in every cell"
+    assert (colour % P.LEVELS == 1).all(), "at the dimmest level"

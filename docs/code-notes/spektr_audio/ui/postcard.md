@@ -13,13 +13,14 @@ pixels. A one dot line became a smear a pixel tall, and a dim stipple a wash. Th
 modes are drawn in dots anyway.
 
 **How.** `dots` unpacks the picture into its screen dots, 4 x 2 a cell: braille by its own bits,
-a glyph in GLYPHS (blocks `▁`..`█`, half and quarter blocks, shades, `·` `•` `─` `│` and the like)
-by the dots of its shape, any other glyph lighting its cell evenly at TEXT_LIGHT, a painted
-background whole. A glyph's dots are as bright as its colour (`weights`: each palette colour's
-luminance against the brightest, square-rooted); braille keeps its dots whole. Why: the JP modes
-fill the screen with `·` unlit pads in a dim colour and `▆` LEDs. Counted as TEXT_LIGHT a cell,
-every card went solid (the user, 2026-12-07: "in the jp modes the postcard banner is broken").
-Only dots at least half lit can start a line (`chained`), so a grid of dim pads never does. `thumbnail`
+a glyph in GLYPHS (blocks `▁`..`█`, half and quarter blocks, shades, `•` `─` `│` and the like)
+by the dots of its shape, a pad (PADS: `·` `.` `∙` `░`, a panel's unlit cells) by none, any other
+glyph lighting its cell evenly at TEXT_LIGHT, a painted background whole. Why: the JP modes fill
+the screen with `·` pads and `▆` LEDs. Counted as TEXT_LIGHT a cell, every card went solid (the
+user, 2026-12-07: "in the jp modes the postcard banner is broken"). A first fix drew pads by their
+shape; shrunk, a field of them came out as speckle ("needs a lil more refining"). Now pads draw
+one dim dot a card cell, always the same dot, wherever the patch holds a pad and nothing else
+lit: an even grid that reads as the panel. Only dots at least half lit start a line. `thumbnail`
 cuts them into patches, one per card dot (about 7 x 4 screen dots at sixel 2x), and lights a
 card dot two ways:
 
@@ -36,9 +37,14 @@ cell takes the brightest colour index under its dots, over the same patches as t
 cut used other edges; a line on a patch edge got no colour) and a brightness, LEVELS steps, mixed
 from the card's paper in `to_text`. `thumbnail` returns them packed: `index * LEVELS + level`.
 
-The picture is not as wide for its height as the card: `window` flattens it up to SQUASH (1.5)
-and crops the rest; `crop_top` glides the crop toward the rows holding the most light (Bars'
-bottom, a scene's horizon). `light` gives that light a cell.
+**The frame.** `frame` picks the part of the picture the card shows: (top, left, rows, cols). It
+closes in, up to ZOOM (2), on where the light is, leaving out MASS (1 %) of it at each edge so a
+corner label does not hold it open: JP Chords' letters fill the card, not a third of it. A card
+cell has the screen cell's shape, so the part is `h / w` rows a column; it may flatten up to
+SQUASH (1.5) and crops past that. `light` gives the light a cell (pads count: they mark where the
+face is). `remember` holds it by row and column, a peak at once, fading by KEEP (0.97) a card
+frame, so the frame follows where the picture lives, not this instant's beat; the frame glides by
+GLIDE. A full-width face (JP Panel's strip of boxes) cannot zoom: its width is all of it.
 
 The source is the widget's last picture (`_last_frame`) at whatever detail it was drawn: plain,
 double or fine; dots, text or blocks. So it is the same whether the screen is text or sixel. The

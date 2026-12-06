@@ -36,7 +36,8 @@ wash. Painted backgrounds stay solid blocks. The card takes the screen's shape t
 190 x 50, where it had 7, never over a quarter of the window. A card costs about 15 ms at sixel 2x,
 so a new one is built at most 20 times a second. The JP modes' postcards came out a solid
 block: their unlit `·` pads and `▆` LEDs each counted as a lit cell. Now a glyph lights the dots
-of its own shape, as bright as its colour, so the LED ladders show and the dim pads stay faint.
+of its own shape, and a panel's unlit pads are a faint even grid of dots, not noise. A card
+closes in, up to twice, on where its mode draws: JP Chords' letters fill it.
 
 **Postcard words ride the edge (2026-12-07).** A postcard used to stack the picture, a line of
 text and a time bar. Now the picture fills the box and the words go on its top edge, where a title

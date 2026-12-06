@@ -40,6 +40,9 @@ SOLID = 0.5       # a card cell at least this much painted background is a solid
 LEVELS = 8        # brightness steps a card cell's colour takes, from its share of light
 GLIDE = 0.15      # how far the crop window moves toward the light each frame
 TEXT_LIGHT = 0.6  # a cell holding a glyph that is not braille: about this much of it is ink
+ZOOM = 2.0        # the most the card closes in on where the picture is
+KEEP = 0.97       # how slowly the card forgets where the picture was, a card frame
+MASS = 0.01       # light this share of the whole, at each edge, is left out of the frame
 
 _POP = np.array([bin(i).count("1") for i in range(256)], dtype=np.float32) / 8.0
 # A braille cell's dots: bit -> (row, column) in its 4 x 2.
@@ -51,11 +54,12 @@ for _v in range(256):
 
 def light(codes: np.ndarray, bidx: np.ndarray | None = None) -> np.ndarray:
     """How lit each cell is, 0..1: braille by its lit dots, a blank by nothing, any other glyph
-    mostly, a painted background (``bidx`` > 0) whole. Steers the crop."""
+    mostly, a painted background (``bidx`` > 0) whole. Steers the frame: a pad counts here, as
+    it marks where the mode's face is, though it draws no dot."""
     codes = np.asarray(codes)
     braille = (codes >= BRAILLE) & (codes <= BRAILLE + 0xFF)
     v = np.where(braille, _POP[np.clip(codes - BRAILLE, 0, 255)], 0.0).astype(np.float32)
-    text = ~braille & (codes != SPACE) & (codes != 0)
+    text = ~braille & (codes != SPACE) & (codes != 0)          # pads too: they mark the face
     v = np.where(text, TEXT_LIGHT, v)
     if bidx is not None:
         v = np.where(np.asarray(bidx) > 0, 1.0, v)
@@ -74,14 +78,16 @@ def _shape(rows_lit=(), cols_lit=(0, 1), cells=()) -> np.ndarray:
 # A glyph's ink as braille dots, for the glyphs modes draw pictures with (blocks, dots, rules).
 # 2026-12-07: the JP modes fill the screen with `·` unlit pads and `▆` LEDs; counted as TEXT_LIGHT
 # a cell each, the card went solid. Any glyph not here lights its cell evenly at TEXT_LIGHT.
+# PADS are a panel's unlit cells (JP Bars' `·`, LED Wall's `░`): shrunk, a grid of them is noise.
+PADS = "·.∙░"
+_PAD_CODES = np.array([ord(c) for c in PADS])
 GLYPHS = {
     "█": _shape((0, 1, 2, 3)), "▇": _shape((0, 1, 2, 3)), "▆": _shape((1, 2, 3)), "▅": _shape((1, 2, 3)),
     "▄": _shape((2, 3)), "▃": _shape((2, 3)), "▂": _shape((3,)), "▁": _shape((3,)),
     "▀": _shape((0, 1)), "▔": _shape((0,)), "▌": _shape((0, 1, 2, 3), (0,)), "▐": _shape((0, 1, 2, 3), (1,)),
     "▖": _shape((2, 3), (0,)), "▗": _shape((2, 3), (1,)), "▘": _shape((0, 1), (0,)), "▝": _shape((0, 1), (1,)),
-    "░": _shape(cells=((0, 0), (2, 1))), "▒": _shape(cells=((0, 0), (1, 1), (2, 0), (3, 1))),
+"▒": _shape(cells=((0, 0), (1, 1), (2, 0), (3, 1))),
     "▓": _shape(cells=((0, 0), (0, 1), (1, 1), (2, 0), (2, 1), (3, 1))),
-    "·": _shape(cells=((2, 0),)), ".": _shape(cells=((3, 0),)), "∙": _shape(cells=((2, 0),)),
     "•": _shape((1, 2)), "●": _shape((1, 2)), "○": _shape(cells=((1, 0), (1, 1), (2, 0), (2, 1))),
     "■": _shape((1, 2)), "▪": _shape((1, 2)), "◆": _shape((1, 2)),
     "─": _shape((2,)), "━": _shape((1, 2)), "-": _shape((2,)), "_": _shape((3,)), "=": _shape((1, 3)),
@@ -90,67 +96,68 @@ GLYPHS = {
 _GLYPH_CODES = {ord(k): v for k, v in GLYPHS.items()}
 
 
-def dots(codes: np.ndarray, bidx: np.ndarray | None = None, cidx: np.ndarray | None = None,
-         weight: np.ndarray | None = None) -> np.ndarray:
+def dots(codes: np.ndarray, bidx: np.ndarray | None = None) -> np.ndarray:
     """The screen's dots, (4 rows, 2 columns) a cell, 0..1: a braille cell's own, a known glyph
-    (GLYPHS) by its shape, any other glyph lighting its cell evenly at TEXT_LIGHT, a painted
-    background lighting it whole. With ``weight`` (0..1 a colour index) a glyph's dots are as
-    bright as its colour, so a dim unlit pad stays faint; braille keeps its dots whole."""
+    (GLYPHS) by its shape, a pad (PADS) by none, any other glyph lighting its cell evenly at
+    TEXT_LIGHT, a painted background lighting it whole."""
     codes = np.asarray(codes)
     rows, cols = codes.shape
     braille = (codes >= BRAILLE) & (codes <= BRAILLE + 0xFF)
     cell = _BITS[np.where(braille, codes - BRAILLE, 0)]                        # (R, C, 4, 2)
-    text = ~braille & (codes != SPACE) & (codes != 0)
+    text = ~braille & (codes != SPACE) & (codes != 0) & ~np.isin(codes, _PAD_CODES)
     if text.any():
         uniq, inv = np.unique(np.where(text, codes, 0), return_inverse=True)
         table = np.stack([_GLYPH_CODES.get(int(u), np.full((4, 2), TEXT_LIGHT, np.float32)) for u in uniq])
         glyph = table[inv.reshape(rows, cols)]
-        if weight is not None and cidx is not None:
-            wt = np.asarray(weight, dtype=np.float32)
-            glyph = glyph * wt[np.clip(np.asarray(cidx), 0, len(wt) - 1)][:, :, None, None]
         cell = np.where(text[:, :, None, None], glyph, cell)
     if bidx is not None:
         cell = np.where((np.asarray(bidx) > 0)[:, :, None, None], np.float32(1.0), cell)
     return cell.transpose(0, 2, 1, 3).reshape(rows * 4, cols * 2)
 
 
-def weights(hexes) -> np.ndarray:
-    """How bright each colour of the palette is, 0..1, against its brightest (a square root, so a
-    mid colour is not lost): a glyph in a dim colour lights its dots that much."""
-    return _weights(tuple(hexes))
+def frame(rows: int, cols: int, w: int, h: int, seen=None, was=None) -> tuple:
+    """The part of the picture a ``w`` x ``h`` card shows: (top, left, rows, cols), floats.
 
-
-@lru_cache(maxsize=64)
-def _weights(hexes: tuple) -> np.ndarray:
-    lum = []
-    for h in hexes:
-        h = str(h).lstrip("#")
-        try:
-            r, g, b = (int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
-        except ValueError:
-            r = g = b = 1.0
-        lum.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
-    lum = np.asarray(lum, dtype=np.float32)
-    return np.sqrt(lum / max(float(lum.max()), 1e-6)) if lum.size else lum
-
-
-def window(rows: int, cols: int, w: int, h: int) -> int:
-    """How many of the picture's rows a ``w`` x ``h`` card shows: square pixels need ``h * cols / w``
-    (a cell is twice as tall as wide); up to SQUASH times that by flattening."""
-    return int(min(rows, max(1, round(h * cols / max(1, w) * SQUASH))))
-
-
-def crop_top(v: np.ndarray, take: int, was: float | None) -> float:
-    """Where the crop window starts: glides from ``was`` toward the run of rows holding the most light."""
-    rows = v.shape[0]
-    if take >= rows:
-        return 0.0
-    per_row = v.sum(axis=1)
-    run = np.convolve(per_row, np.ones(take, dtype=np.float32), mode="valid")
-    best = float(np.argmax(run)) if run.max() > 0 else (rows - take) / 2.0
+    ``seen`` is (light by row, light by column), the picture's light remembered over time
+    (`remember`). The frame closes in, up to ZOOM, on where that light is, leaving out MASS of it
+    at each edge (a corner label must not hold the frame open). Square pixels need ``h / w`` rows
+    a column (a cell is twice as tall as wide); up to SQUASH times that by flattening. ``was``, the
+    last frame, glides toward the new one by GLIDE."""
+    lo_y, hi_y, lo_x, hi_x = 0.0, float(rows), 0.0, float(cols)
+    if seen is not None and float(seen[0].sum()) > 0:
+        lo_y, hi_y = _span(seen[0])
+        lo_x, hi_x = _span(seen[1])
+        pad_y, pad_x = (hi_y - lo_y) * 0.08 + 1, (hi_x - lo_x) * 0.04 + 2
+        lo_y, hi_y, lo_x, hi_x = lo_y - pad_y, hi_y + pad_y, lo_x - pad_x, hi_x + pad_x
+    aspect = h / max(1, w)
+    rx = min(float(cols), max(hi_x - lo_x, cols / ZOOM, (hi_y - lo_y) / (aspect * SQUASH)))
+    ry = min(float(rows), max(hi_y - lo_y, rx * aspect), rx * aspect * SQUASH)
+    if seen is None:
+        cy = ry / 2.0                     # nothing seen: from the top
+    else:
+        cy = (lo_y + hi_y) / 2.0
+    top = min(max(0.0, cy - ry / 2.0), rows - ry)
+    left = min(max(0.0, (lo_x + hi_x) / 2.0 - rx / 2.0), cols - rx)
+    new = (top, left, ry, rx)
     if was is None:
-        return best
-    return was + (best - was) * GLIDE
+        return new
+    return tuple(a + (b - a) * GLIDE for a, b in zip(was, new))
+
+
+def _span(mass: np.ndarray) -> tuple[float, float]:
+    """Where a run of light starts and ends, leaving out MASS of it at each end."""
+    c = np.cumsum(mass, dtype=np.float64)
+    total = c[-1]
+    return float(np.searchsorted(c, total * MASS)), float(np.searchsorted(c, total * (1 - MASS)) + 1)
+
+
+def remember(v: np.ndarray, seen=None) -> tuple:
+    """The picture's light by row and by column, held: a new peak at once, an old one fading by
+    KEEP a call. So the frame follows where the picture lives, not where it is this instant."""
+    now = (v.sum(axis=1), v.sum(axis=0))
+    if seen is None or seen[0].shape != now[0].shape or seen[1].shape != now[1].shape:
+        return now
+    return tuple(np.maximum(a * KEEP, b) for a, b in zip(seen, now))
 
 
 def _edges(n_from: int, n_to: int) -> np.ndarray:
@@ -184,14 +191,16 @@ def chained(on: np.ndarray) -> np.ndarray:
     return run(on) | run(on[:, ::-1])[:, ::-1] | run(on.T).T | run(on.T[:, ::-1])[:, ::-1].T
 
 
-def thumbnail(codes, cidx, bidx, w: int, h: int, top: float = 0.0, weight=None):
-    """The picture as a ``w`` x ``h`` card of braille: (codes, colour index), each (h, w)."""
+def thumbnail(codes, cidx, bidx, w: int, h: int, box=None):
+    """The picture as a ``w`` x ``h`` card of braille: (codes, colour index), each (h, w). ``box``
+    is the part shown, (top, left, rows, cols) from `frame`; None: `frame` with nothing seen."""
     codes = np.asarray(codes)
     rows, cols = codes.shape
-    take = window(rows, cols, w, h)
-    y0 = int(round(min(max(0.0, top), rows - take)))
-    sl = slice(y0, y0 + take)
-    d = dots(codes[sl], None if bidx is None else np.asarray(bidx)[sl], np.asarray(cidx)[sl], weight)
+    top, left, ry, rx = frame(rows, cols, w, h) if box is None else box
+    y0 = int(round(min(max(0.0, top), rows - 1)))
+    x0 = int(round(min(max(0.0, left), cols - 1)))
+    sl = (slice(y0, min(rows, y0 + max(1, int(round(ry))))), slice(x0, min(cols, x0 + max(1, int(round(rx))))))
+    d = dots(codes[sl], None if bidx is None else np.asarray(bidx)[sl])
     col = np.asarray(cidx)[sl] if bidx is None else np.where(np.asarray(bidx)[sl] > 0, np.asarray(bidx)[sl],
                                                              np.asarray(cidx)[sl])
     ty, tx = 4 * h, 2 * w
@@ -203,6 +212,13 @@ def thumbnail(codes, cidx, bidx, w: int, h: int, top: float = 0.0, weight=None):
     noise = _blue(64)
     rank = noise[np.arange(ty)[:, None] % 64, np.arange(tx)[None, :] % 64]
     lit = line | (np.clip(share * GAIN, 0.0, 1.0) > rank)
+    # Pads: one faint dot a card cell, in a fixed spot, where the patch holds a pad. A regular
+    # grid reads as the panel; dithered, the same pads read as noise.
+    pads = np.repeat(np.repeat(np.isin(codes[sl], _PAD_CODES), 4, axis=0), 2, axis=1).astype(np.float32)
+    pad = np.add.reduceat(np.add.reduceat(pads, sy, axis=0), sx, axis=1) > 0
+    grid = (np.arange(ty)[:, None] % 4 == 2) & (np.arange(tx)[None, :] % 2 == 0)
+    only_pad = (pad & grid & ~lit).reshape(h, 4, w, 2).any(axis=(1, 3)) & ~lit.reshape(h, 4, w, 2).any(axis=(1, 3))
+    lit = lit | (pad & grid & np.repeat(np.repeat(only_pad, 4, axis=0), 2, axis=1))
     card = pack_braille(lit)
     if bidx is not None:
         painted = np.repeat(np.repeat(np.asarray(bidx)[sl] > 0, 4, axis=0), 2, axis=1).astype(np.float32)
@@ -215,6 +231,11 @@ def thumbnail(codes, cidx, bidx, w: int, h: int, top: float = 0.0, weight=None):
     # Taken over the same patches as the dots, so a dot never lands in a cell without its colour.
     lit_col = np.where(d > 0, np.repeat(np.repeat(np.asarray(col, dtype=np.int32), 4, axis=0), 2, axis=1), -1)
     colour = np.maximum.reduceat(np.maximum.reduceat(lit_col, sy, axis=0), sx, axis=1).reshape(h, 4, w, 2).max(axis=(1, 3))
+    if only_pad.any():
+        pad_col = np.where(pads > 0, np.repeat(np.repeat(np.asarray(cidx, dtype=np.int32)[sl], 4, axis=0), 2, axis=1), -1)
+        pad_col = np.maximum.reduceat(np.maximum.reduceat(pad_col, sy, axis=0), sx, axis=1).reshape(h, 4, w, 2).max(axis=(1, 3))
+        colour = np.where(only_pad, pad_col, colour)
+        level = np.where(only_pad, 1, level)
     return card, colour * LEVELS + level
 
 
