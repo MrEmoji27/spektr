@@ -538,9 +538,10 @@ class Banner(Widget):
         style = self._style()
         bare = not self._pictured()
         live = feed and not bare and style == "postcard" and hasattr(viz, "mini_frame")
-        card = (viz.postcard(width, self._postcard_rows(width) if crawling else self._picture_rows(), c["paper"])
-                if live and hasattr(viz, "postcard") else None)
-        mini = None if card or not live else viz.mini_frame(width, self._picture_rows())
+        # The same rows _full_rows sized the banner for: the screen card's shape, or the small one.
+        rows = self._postcard_rows(width) if crawling and self._screen_card() else self._picture_rows()
+        card = viz.postcard(width, rows, c["paper"]) if live and hasattr(viz, "postcard") else None
+        mini = None if card or not live else viz.mini_frame(width, rows)
         if card:
             if self.flash_until > now:
                 card = [row.copy() for row in card]
