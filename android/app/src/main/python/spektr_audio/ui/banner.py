@@ -278,7 +278,27 @@ class Banner(Widget):
     def _full_rows(self) -> int:
         """About how tall the banner is when open: its edge, the picture, the text, the bar."""
         picture = self._picture_rows() if self._pictured() and self._feed() else 0
+        if self.crawls() and picture:
+            words_inside = not self._crawl_label(self.size.width or BODY + 4, picture + 2)[1]
+            return picture + 2 + (self.text.count("\n") + 1 if words_inside else 0)
         return FOLDED + picture + self.text.count("\n") + 2
+
+    def _crawl_label(self, width: int, height: int) -> tuple[str, bool]:
+        """The words that run round a postcard's edge, and whether they are the whole note: the
+        heading and the text, then the mode and theme when the text does not name the mode
+        already. A long or many-line note keeps its text inside, under the picture, and only the
+        heading and the mode go round."""
+        body = _body(self.text, self.markup, "#ffffff").plain.strip()
+        viz = getattr(self.app, "viz", None)
+        mode = getattr(viz, "mode_name", "") or ""
+        theme = getattr(getattr(viz, "palette", None), "name", "") or ""
+        tag = " · ".join(t for t in (mode, theme) if t)
+        note = f"{self.heading} · {body}" if self.heading and body else (self.heading or body)
+        whole = note if mode and mode in note else "  ·  ".join(t for t in (note, tag) if t)
+        if "\n" not in body and crawl_fits(whole, width):
+            return whole, True
+        short = "  ·  ".join(t for t in (self.heading, tag) if t)
+        return (short if crawl_fits(short, width) else ""), False
 
     def _move(self) -> None:
         """One step of unfolding or folding; the timer stops once the banner holds still."""
@@ -339,8 +359,32 @@ class Banner(Widget):
         feed = self._feed()
         return (getattr(getattr(feed[5], "theme", None), "bg", None) if feed else None) or "#000000"
 
+    def crawls(self) -> bool:
+        """A postcard draws its own box: the picture fills it and the words run round its edge
+        (the user's idea, 2026-12-07), so the picture is not pushed down by a line of text."""
+        return self._pictured() and self._style() == "postcard"
+
     def _dress(self, pulse: float = 0.0) -> None:
         c = self._colours()
+        look = "glass" if self.glass() else "crawl" if self.crawls() else "box"
+        if look != getattr(self, "_frame_look", None):
+            self._frame_look, self._beat = look, -1
+            if look != "glass":
+                self.styles.width = None             # back to the stylesheet's
+                self.styles.background = None
+            self.styles.padding = (0, 0) if look == "crawl" else (0, 1)
+            if look == "box":                         # glass and crawl took the title off the edge
+                icon = ICON.get(self.severity, ICON["information"])
+                self.border_title = f"{icon} {self.heading}" if self.heading else icon
+        if look == "crawl":
+            self._edge, self._ink = c["edge"], c["ink"]
+            level = int(round(max(0.0, min(1.0, pulse)) * BEAT_STEPS))
+            self._edge_now = mix(self._edge, self._ink, 0.45 * level / BEAT_STEPS)
+            if self._beat != "crawl":
+                self._beat = "crawl"
+                self.styles.border = ("none", "black")
+                self.border_title = self.border_subtitle = ""
+            return
         if self.glass():
             if self._beat != "glass":
                 self._beat = "glass"
@@ -460,8 +504,10 @@ class Banner(Widget):
                 at += len(row) + 1
             return line
         feed = self._feed()
-        width = max(1, self.content_size.width or BODY)
         c = self._colours()
+        crawling = self.crawls()
+        outer = max(3, self.content_size.width or BODY + 4)
+        width = max(1, outer - 2 if crawling else (self.content_size.width or BODY))
         lines = []
         viz = getattr(self.app, "viz", None)
         style = self._style()
@@ -491,8 +537,18 @@ class Banner(Widget):
             boost = 0.4 * max(0.0, self.flash_until - now) / FLASH_S
             lines.extend(namecard.frame(viz.mode_name, group, width, self._picture_rows(), now - self.born,
                                         bands, wave, energy, pulse, palette, c["paper"], boost))
+        left = max(0.0, self.remaining) / max(1e-6, self.life)
+        if crawling:
+            label, whole = self._crawl_label(outer, len(lines) + 2) if lines else ("", False)
+            if not whole:
+                lines.extend(reveal(_body(self.text, self.markup, c["ink"]), now - self.born)
+                             .split("\n", allow_blank=True))
+            edge = getattr(self, "_edge_now", c["edge"])
+            if self.flash_until > now:
+                edge = c["ink"]
+            return Group(*crawl(lines, outer, label, now - self.born, edge, c["dim"], c["ink"], left))
         lines.append(reveal(_body(self.text, self.markup, c["ink"]), now - self.born))
-        full = int(round(width * max(0.0, self.remaining) / max(1e-6, self.life)))
+        full = int(round(width * left))
         bar = Text("━" * full, style=Style(color=c["edge"]))
         bar.append("─" * (width - full), style=Style(color=c["dim"]))
         lines.append(bar)
@@ -544,6 +600,65 @@ def alert_rows(text: Text, edge: str, dim: str, left: float) -> Text:
         out.append(STRIPE[0], Style(color=edge if y >= lit_from else dim, bold=True))
         out.append(STRIPE[1:])
         out.append_text(row)
+    return out
+
+
+CRAWL_CPS = 8.0    # cells a second the postcard's words slide along its top edge
+CRAWL_LEAD = 2     # where the words start: where a title would sit
+CRAWL_HOLD = 0.8   # seconds the words hold there first, so they read before they move
+CRAWL_GAP = 10     # bare edge between the words' tail and their head coming round again
+CORNERS = "╭╮╯╰"
+
+
+def crawl_fits(label: str, width: int) -> bool:
+    """Words go on the edge only if they fit it once with room each side, every letter one cell."""
+    from rich.cells import cell_len
+
+    return 0 < len(label) and len(label) + 2 * CRAWL_LEAD <= width - 2 and cell_len(label) == len(label)
+
+
+def ticker(label: str, inside: int, age: float) -> list[str | None]:
+    """The top edge's ``inside`` cells: a letter of `` label `` or None (bare line). The words start
+    at CRAWL_LEAD, hold CRAWL_HOLD, slide left at CRAWL_CPS, and come back in from the right, lap after lap."""
+    token = f" {label} "
+    period = max(len(token) + CRAWL_GAP, inside)
+    shift = int(max(0.0, age - CRAWL_HOLD) * CRAWL_CPS)
+    out: list[str | None] = []
+    for x in range(inside):
+        i = (x - CRAWL_LEAD + shift) % period
+        out.append(token[i] if i < len(token) else None)
+    return out
+
+
+def crawl(inner: list[Text], width: int, label: str, age: float, edge: str, dim: str, ink: str,
+          left: float) -> list[Text]:
+    """A postcard's box, drawn by hand so its words can move: ``inner`` rows framed in rounded
+    lines, ``label`` sliding along the top edge (``ticker``), the bottom edge the time left (lit
+    ``━`` shrinking to dim ``─``). A loop round the whole edge was tried first: the words read
+    backwards along the bottom, so they keep to the top."""
+    inside = max(1, width - 2)
+    line, tail, word = Style(color=edge), Style(color=dim), Style(color=ink, bold=True)
+    top = Text(CORNERS[0], line, no_wrap=True, overflow="crop")
+    for ch in ticker(label, inside, age) if label else [None] * inside:
+        if ch is None:
+            top.append("─", line)
+        else:
+            top.append(ch, word if ch != " " else None)
+    top.append(CORNERS[1], line)
+    out = [top]
+    for row in inner:
+        body = row.copy()
+        body.truncate(inside, pad=True)
+        mid = Text("│", line, no_wrap=True, overflow="crop")
+        mid.append_text(body)
+        mid.append("│", line)
+        out.append(mid)
+    full = int(round(inside * max(0.0, min(1.0, left))))
+    bottom = Text(CORNERS[3], line, no_wrap=True, overflow="crop")
+    bottom.append("━" * full, line)
+    bottom.append("─" * (inside - full), tail)
+    bottom.append(CORNERS[2], line)
+    out.append(bottom)
     return out
 
 

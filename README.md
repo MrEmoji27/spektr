@@ -277,8 +277,9 @@ round it. The moon stands still; mountains crawl, the moonlit hills and their vi
 little faster, a black wood of firs faster again, and a telegraph pole flashes through the middle
 of the window on every beat, wires dipping and rising between them. Every beat the rail joint
 jolts the view. Each melody note lights a window in the village, the house nearest its pitch.
-The chord warms the horizon. A drop sends a train past the other way, its windows drawn out into
-streaks. In silence the train slows to a stop. Desktop only for now.
+The chord warms the horizon; the moon lights the slopes facing it, and snow on the high peaks. A
+drop sends a train past the other way: an engine, then carriages of lit windows with people in
+them. In silence the train slows to a stop.
 
 Spider Lily is the eighth: red spider lilies, higanbana, on a riverbank at night. A big moon over a
 slow river, its light broken into slices on the water; now and then the current carries a fallen

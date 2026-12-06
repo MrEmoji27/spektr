@@ -2,6 +2,35 @@
 
 Notes for Night Train (see [the index](../../README.md)).
 
+## Moonlit stipple and a train with parts (2026-12-07)
+
+The user: "needs details on the train (that passes by) and the terrain, which has weird streaks of
+lines". The lines were the shading: mountains hatched every ninth row, hills every fifth, and the
+ground four rows of dashes. Across a 190 x 50 window that is twenty long stripes.
+
+- **Land.** `_lit_world` makes each layer's moonlight once a size, round its whole loop: a
+  blue-noise stipple (`bluenoise.mask(64)`, in speck blocks), densest at the ridge and thinning
+  over `FAR_FALL` / `HILL_FALL` down the slope, more on slopes facing the moon (up and to the
+  right, from the ridge 3 dots either side). Snow: a thick stipple under the ridge where the far
+  range stands over its 70th percentile (`snow_at`). A frame takes the columns it shows
+  (`_wear`): the light is part of the land, so it moves with it and does not boil. Built per frame
+  it cost 4 ms at 380 x 100 cells; the gather costs 0.7.
+- **Ground.** Gravel, the same stipple, drawn out by the speed into dashes, more the nearer the
+  row, at most `GRAVEL_SMEAR` specks: a field going by, not a ruled page.
+- **The passing train** (`_carriage`, rules in order, later on top): an engine with a sloped nose,
+  cab glass and pillar, headlamp, cab door, three louvred grilles and a lit plate, a pantograph;
+  then carriages a screen wide with a rounded roof and two boxes on it, nine lit windows between
+  pillars with a head in some (`heads`, 64 passengers), a door near each end with its window,
+  a belt of two lines, a skirt, two bogies of two wheels, bellows between carriages, a tail lamp.
+  The body stops at the ground line; the gravel runs in front. `PASS_S` went from 1.8 s to 3.0:
+  at 2.3 screens a second nobody sees a carriage.
+- **GPU.** The shader (`blue`, `moonlit`, `carriage` in NIGHT_TRAIN_FS) does the same per pixel.
+  The table now carries the 64 x 64 blue noise and the 64 passengers instead of the streak
+  lengths; head slot 23 is the snow line. World columns go round the loop (`mod nf`, `mod nh`)
+  on both sides so the stipple lines up. `tests/test_night_train_gpu.py`: 1.6 to 2.2 % of dots
+  differ, all on edges. Cost on the desktop: 4.2 ms a frame at 380 x 100 cells, 3 ms more while a
+  train goes by.
+
 ## On the GPU (2026-11-27)
 
 The Android app draws Night Train in a shader (`NIGHT_TRAIN_FS` in GridRenderer.kt, id 39) at

@@ -59,6 +59,15 @@ bulb channel meters, sampled on the beat. JP LED Wall gets a two row display wit
 section, a clock and channel meters, and its unlit pads take the family's measured recede
 colour. The strips cost the terminal's ladders four rows; the tablet's GPU ladders keep the whole height. Goldens moved for the six modes.
 
+**Night Train: moonlit land, a train with parts (2026-12-07).** The mountains and hills were
+shaded with ruled lines every few rows and the ground with four rows of dashes: stripes across
+the whole view. Now the land is moonlit in a fine stipple that rides with it, densest at the ridge,
+brighter on the slopes facing the moon, with snow on the high peaks; the ground is gravel drawn out
+by the speed. The train a drop sends past has an engine (sloped nose, lit cab, headlamp, grilles,
+pantograph) and carriages with lit windows and people in some, doors, a belt, bogies and wheels,
+bellows between them and a tail lamp. It takes 3 seconds to go by instead of 1.8, so you see it.
+The tablet draws the same.
+
 **The fine scenes hold 30 pictures a second (2026-12-03).** With pixels on, Vinyl, Accelerando,
 Spider Lily, Higanbana and Breakers came out at 15 a second, Lanterns and Lighthouse at 18 to 26,
 with the computer two thirds idle. Two rules cut the rate twice: a slow mode painted only every

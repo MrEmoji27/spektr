@@ -587,7 +587,10 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 - **Accelerando** runs a day a minute to ordinary music and races only on fast songs; a pause no
   longer sends the sky back to dawn. **Skyline:** no dark dot in the moon, a plane that reads as
   one. **Lanterns:** the moon keeps its size. **Arc Storm:** lightning flashes and dies away
-  instead of hanging. **Night Train** holds 40 to 60 pictures a second.
+  instead of hanging. **Night Train** holds 40 to 60 pictures a second. Its land is moonlit in a
+  fine stipple that rides with it (it was ruled with lines), with snow on the high peaks and gravel
+  streaming by. The train a drop sends past has an engine, carriages of lit windows with people in
+  them, doors, wheels and a tail lamp, and takes 3 seconds to pass so you can see it.
 - **The fine scenes with pixels** (Lanterns, Skyline, Lighthouse, Breakers, Vinyl, Accelerando,
   Spider Lily, Higanbana) hold 30 pictures a second. Some gave 15 with the computer mostly idle.
 - **Heavy load no longer leaves a scene coarse.** A spell of load stepped Lanterns down to coarse

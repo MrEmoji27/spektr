@@ -2779,7 +2779,94 @@ bool inside(float X, float Y) {
     return sqrt(ix * ix + iy * iy) <= rc - 1e-3 && X >= mx && X < dc - mx && Y >= my && Y < dr - my;
 }
 bool line(float Ys, float y) { return abs(Ys - y) < hw; }
-bool rowsOf(float Ys, float n) { return abs(Ys - n * floor(Ys / n + 0.5)) < hw; }
+// The blue-noise stipple (64 x 64 in the table at boff) at a dot row and world column, in specks.
+float blue(int boff, float s, float row, float wcol) {
+    int r = int(mod(floor(row / s), 64.0));
+    int c = int(mod(floor(wcol / s), 64.0));
+    return tab(boff + r * 64 + c);
+}
+// A layer's moonlit face: stipple under its ridge, thinning down the slope, more where it faces the moon.
+float moonlit(float heat, float rr, float depth, float face, float rank, float light, float fall, float sh,
+              float yg, float level) {
+    float density = light * face * exp(-depth / max(1.0, fall * sh));
+    if (depth > 1.0 && rr < yg && rank < density) heat = max(heat, level);
+    return heat;
+}
+// The passing train at (X, rr): (heat, covered), rule after rule as train._carriage.
+vec2 carriage(float X, float rr, float front, float topY, float H, float dc, int hoff) {
+    float ua = (X - front) / dc;
+    float car = floor(ua);
+    float u = ua - car;
+    float v = (rr - topY) / H;
+    float px = 1.0 / dc, py = 1.0 / H;
+    bool engine = car == 0.0, coach = car > 0.0;
+    float end = min(u, 1.0 - u);
+    bool gap = end < 0.006;
+    float rf = clamp(1.0 - end / 0.025, 0.0, 1.0);
+    float roof = 0.05 * rf * rf;
+    if (engine) roof = max(roof, clamp(1.0 - u / 0.11, 0.0, 1.0) * 0.4);
+    bool body = v >= roof && v <= 1.0 && !gap;
+    bool cover = body;
+    float val = 0.0;
+    if (body && v < roof + py * 1.2) val = 0.6;
+    for (int i = 0; i < 2; i++) {
+        float c0 = i == 0 ? 0.22 : 0.68, c1 = i == 0 ? 0.32 : 0.78;
+        if (coach && u > c0 && u < c1 && v < 0.0 && v > -0.07) {
+            cover = true;
+            if (v < -0.07 + py * 1.2 || abs(u - c0) < px * 1.5 || abs(u - c1) < px * 1.5) val = 0.6;
+        }
+    }
+    bool zig = abs(abs((u - 0.4) * 6.0) - (v + 0.075) / 0.075 * 0.6) < px * 8.0;
+    if (engine && u > 0.3 && u < 0.5 && v < 0.0 && v > -0.075 && zig) { cover = true; val = 0.6; }
+    float slot = u * 9.0;
+    float wAt = floor(slot), wIn = slot - wAt;
+    bool glass = coach && v > 0.2 && v < 0.36 && wIn > 0.12 && wIn < 0.88 && u > 0.12 && u < 0.88;
+    if (glass) val = 0.78;
+    float hv = tab(hoff + int(mod(car * 9.0 + wAt, 64.0)));
+    float hx = (wIn - (0.35 + 0.3 * hv)) * (dc / 9.0) / max(1.0, H * 0.06);
+    float hy = (v - 0.315) / 0.06;
+    if (glass && hv > 0.45 && (hx * hx + hy * hy * 0.8 < 1.0 || (v > 0.33 && abs(hx) < 1.8))) val = 0.0;
+    bool cab = engine && v > roof + 0.05 && v < 0.36 && u > 0.04 && u < 0.2 && v > 0.4 - u * 2.6;
+    if (cab) val = 0.82;
+    if (cab && abs(u - 0.15) < px * 1.5) val = 0.0;
+    if (engine && v > 0.16 && v < 0.8 && (abs(u - 0.21) < px * 1.2 || abs(u - 0.25) < px * 1.2)) val = 0.5;
+    for (int i = 0; i < 3; i++) {
+        float g0 = i == 0 ? 0.3 : (i == 1 ? 0.52 : 0.74);
+        if (engine && u > g0 && u < g0 + 0.16 && v > 0.18 && v < 0.38) {
+            bool rim = abs(u - g0) < px * 1.2 || abs(u - g0 - 0.16) < px * 1.2 || abs(v - 0.18) < py * 0.7
+                || abs(v - 0.38) < py * 0.7;
+            if (rim || mod(floor((u - g0) / (px * 4.0)), 2.0) == 0.0) val = 0.5;
+        }
+    }
+    if (engine && u > 0.47 && u < 0.51 && v > 0.25 && v < 0.31) val = 0.85;
+    for (int i = 0; i < 2; i++) {
+        float d0 = i == 0 ? 0.06 : 0.88, d1 = d0 + 0.05;
+        if (coach && u > d0 && u < d1 && v > 0.18 && v < 0.8) {
+            if (abs(u - d0) < px * 1.2 || abs(u - d1) < px * 1.2 || v < 0.18 + py * 1.2) val = 0.45;
+            if (v > 0.24 && v < 0.36 && u > d0 + 0.012 && u < d1 - 0.012) val = 0.7;
+        }
+    }
+    if (body && abs(v - 0.44) < py * 0.6) val = 0.6;
+    if (body && abs(v - 0.47) < py * 0.6) val = 0.45;
+    if (body && abs(v - 0.8) < py * 0.6) val = 0.6;
+    for (int i = 0; i < 2; i++) {
+        float bc = i == 0 ? 0.12 : 0.88;
+        for (int j = 0; j < 2; j++) {
+            float wo = j == 0 ? -0.03 : 0.03;
+            float dx = (u - bc - wo) / H * dc / 0.06, dy = (v - 0.9) / 0.06;
+            float r = sqrt(dx * dx + dy * dy);
+            if (body && (abs(r - 1.0) < 0.3 || r < 0.25)) val = 0.5;
+        }
+        if (body && abs(u - bc) < 0.055 && abs(v - 0.83) < py * 0.7) val = 0.5;
+    }
+    if (engine && u < 0.03 && v > 0.58 && v < 0.68) val = 1.0;
+    if (car == 2.0 && u > 0.975 && v > 0.58 && v < 0.66 && body) val = 0.95;
+    if (gap && coach && v > 0.15 && v < 0.85) {
+        cover = true;
+        val = mod(floor(rr / 2.0), 2.0) == 0.0 ? 0.3 : 0.0;
+    }
+    return vec2(val, cover ? 1.0 : 0.0);
+}
 float topOf(int off, int n, float base, float k, float x) {
     // The terminal steps the scroll and the ridge to whole dots (int()); half a dot back, on average.
     return base - loopAt(off, n, x + P(4) * k - 0.5) - 0.5;
@@ -2812,13 +2899,22 @@ float scene(float X, float Ys) {
     float s2 = length(vec2(X - mxm - 0.25 * mr, (Ys - mym) * asp - 0.3 * mr));
     if ((s1 < 0.35 * mr || s2 < 0.28 * mr) && d < mr) moon = 0.6;
     heat = max(heat, moon);
-    // Mountains, crawling; their ridge moonlit; hatched every ninth row.
+    // Mountains, crawling; their ridge and faces moonlit in stipple; snow on the high ground.
+    int boff = nf + nh + nt, hoff = boff + 4096;
+    float Xi = floor(X + 0.5);
     float top;
     heat = layer(heat, Ys, X, 0, nf, yf, 0.025, yg, 0.6, top);
-    if (Ys > top + 1.5 && Ys < yg && rowsOf(Ys, 9.0)) heat = 0.4;
-    // Hills, hatched every fifth row, and the village on them.
+    float fcol = mod(Xi + floor(pos * 0.025), float(nf));   // world columns, round the loop
+    float face = clamp(0.45 + 0.35 * (topOf(0, nf, yf, 0.025, X + 3.0) - topOf(0, nf, yf, 0.025, X - 3.0)), 0.1, 1.0);
+    heat = moonlit(heat, rr, rr - top, face, blue(boff, s, rr, fcol), 0.11, 0.06, sh, yg, 0.6);
+    float deep = max(2.0, floor(sh * 0.022));
+    float under = rr - top;
+    if (tab(int(fcol)) > P(23) && under > 0.0 && rr < yg
+        && under < deep * (0.6 + 0.4 * blue(boff, s, 7.0, fcol)) && blue(boff, s, rr, fcol) < 0.5) heat = 0.65;
+    // Hills, moonlit the same way, and the village on them.
     heat = layer(heat, Ys, X, nf, nh, yh, 0.1, yg, 0.55, top);
-    if (Ys > top + 1.5 && Ys < yg && rowsOf(Ys, 5.0)) heat = max(heat, 0.5);
+    float hface = clamp(0.45 + 0.35 * (topOf(nf, nh, yh, 0.1, X + 3.0) - topOf(nf, nh, yh, 0.1, X - 3.0)), 0.1, 1.0);
+    heat = moonlit(heat, rr, rr - top, hface, blue(boff, s, rr, mod(Xi + floor(pos * 0.1), float(nh))), 0.2, 0.07, sh, yg, 0.62);
     for (int k = 0; k < 24; k++) {
         if (k >= nhouse) break;
         int i = 32 + 6 * k;
@@ -2843,20 +2939,14 @@ float scene(float X, float Ys) {
     }
     // The wood, faster.
     heat = layer(heat, Ys, X, nf + nh, nt, yg, 0.4, yg, 0.5, top);
-    // The ground, and the ballast streaming past.
+    // The ground, and the gravel streaming past, drawn out more the nearer it is.
     if (line(Ys, yg)) heat = 0.5;
-    int off = nf + nh + nt;
-    float blur = max(1.0, speed * 1.8 * 0.03 * 4.0);
-    for (int r = 0; r < 4; r++) {
-        float fr = float(r);
-        float y = yg + 2.0 + floor((dr - yg) * (0.12 + 0.18 * fr));
-        if (y >= dr || !line(Ys, y)) continue;
-        float period = dc * (0.08 + 0.04 * fr);
-        float u = X + pos * 1.8 * (1.0 + 0.3 * fr);
-        float ph = mod(u, period) / period;
-        int idx = int(mod(floor(u / period), 64.0));
-        float len = (0.15 + 0.5 * tab(off + r * 64 + idx)) * min(1.0, blur / period * 3.0 + 0.15);
-        if (ph < len) heat = 0.3 + 0.1 * fr;
+    if (rr >= yg + 2.0 && rr < dr) {
+        float near = (rr - yg) / max(1.0, dr - yg);
+        float rate = 1.8 * (0.7 + 0.8 * near);
+        float smear = clamp(speed * rate * 0.03 * 4.0, 1.0, 3.0 * s);
+        float wx = floor((Xi + pos * rate) / smear);
+        if (blue(boff, s, rr, wx * s) < 0.07 * (1.2 - 0.6 * near)) heat = 0.5;
     }
     // The poles: dark, lit on the moon's side; the arm, the insulators; the wires between.
     float gap = 0.6 * dc;
@@ -2880,19 +2970,15 @@ float scene(float X, float Ys) {
     float sag = sh * 0.06;
     if (line(Ys, arm - 2.0 + sag * 4.0 * v * (1.0 - v) - 0.5)) heat = 0.6;
     if (line(Ys, arm + sh * 0.03 + sag * 1.25 * 4.0 * v * (1.0 - v) - 0.5)) heat = 0.6;
-    // The train the other way: a dark body, its windows drawn out into streaks.
+    // The train the other way, a carriage a screen wide.
     if (pp >= 0.0) {
         float front = dc * (1.0 - pp * 4.2);
-        float topY = floor(yg - sh * 0.4);
-        if (X >= max(0.0, front) - 0.5 && X < min(dc, front + 3.0 * dc) - 0.5 && rr >= topY) {
-            float car = fract((X - front) / dc * 3.0);
-            bool lit = car > 0.04 && car < 0.96;
-            float body = line(Ys, topY) ? 0.5 : 0.0;
-            if (rr >= floor(topY + sh * 0.088) && rr < floor(topY + sh * 0.128)) body = lit ? 0.75 : 0.0;
-            if (line(Ys, floor(topY + sh * 0.048)) || line(Ys, floor(topY + sh * 0.168)) || line(Ys, floor(topY + sh * 0.32)))
-                body = lit ? 0.4 : 0.0;
-            if (!lit && rr > topY) body = 0.0;
-            heat = body;
+        float H = sh * 0.4;
+        float topY = floor(yg - H);
+        float ua = (X - front) / dc;
+        if (ua >= 0.0 && ua < 3.0 && X >= -0.5 && X < dc - 0.5 && rr >= max(0.0, floor(topY - sh * 0.035))) {
+            vec2 c = carriage(X, rr, front, topY, H, dc, hoff);
+            if (c.y > 0.5) heat = c.x;
         }
     }
     return Ys < 0.0 ? 0.0 : heat;
