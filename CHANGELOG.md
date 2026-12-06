@@ -60,8 +60,9 @@ single dots again, as fine as the sky's; as 2 x 2 blocks they read twice as thic
 **The JP meters wear a deck's face (2026-12-03).** JP Bars, JP Drift and JP Stack print what a
 head unit prints: a frequency scale (63 to 16k) with a tick ruler under the bars, and a display
 strip above them with a mode word, an elapsed clock and two segmented left and right channel
-meters. JP Stack also gets peak lamps that hold and drop. JP Pulse shows `PEAK` and a two digit
-reading in its hub, with two small channel meters. JP Panel gets a bar counter and two eight
+meters. JP Stack also gets peak lamps that hold and drop. JP Pulse shows a two digit reading in its
+hub, with two small channel meters (no words since 2026-12-07: the `PEAK`, `L` and `R` were
+clutter on the dial). JP Panel gets a bar counter and two eight
 bulb channel meters, sampled on the beat. JP LED Wall gets a two row display with the song's
 section, a clock and channel meters, and its unlit pads take the family's measured recede
 colour. The strips cost the terminal's ladders four rows; the tablet's GPU ladders keep the whole height. Goldens moved for the six modes.

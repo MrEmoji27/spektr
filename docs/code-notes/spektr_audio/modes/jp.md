@@ -625,9 +625,10 @@ faceplate's, not a scale drawing of the FFT.
 new high, holds `_PEAK_HOLD_S`, then falls under `_PEAK_GRAVITY` until it meets the stack. It is
 drawn as ▂ two bulbs above the stack, on an unlit bulb only, in the ladder's colour there.
 
-**Pulse's hub.** The empty hub holds a small display: `PEAK` over the loudest spoke's peak as a
-two digit figure, and two two bulb channel meters when the dial has the room (`max_r` at least
-45). In silence the value reads `--` in the recede colour, so a silent dial still paints nothing
+**Pulse's hub.** The empty hub holds a small display: the loudest spoke's peak as a two digit
+figure, and two two bulb channel meters under it when the dial has the room (`max_r` at least
+45). It had the words `PEAK` over the figure and `L`, `R` by the meters; the user had them
+removed on 2026-12-07. In silence the value reads `--` in the recede colour, so a silent dial still paints nothing
 but unlit bulbs.
 
 **What the GPU gets.** The strips are the terminal's. `_jp_bars_advance` and `_jp_drift_advance`

@@ -802,7 +802,9 @@ def _jp_pulse_masks(ctx: Ctx, m: dict):
 
 
 def _pulse_readout(ctx: Ctx, codes, cidx, m: dict) -> None:
-    """The dial's little display in the hub: ``PEAK`` over the loudest spoke's reading."""
+    """The dial's little display in the hub: the loudest spoke's reading, and under it the two
+    channel meters. No words: the ``PEAK`` over it and the ``L`` and ``R`` by the meters went on
+    2026-12-07 (the user: remove the text)."""
     _, _, max_r = _polar(ctx)
     if max_r < 30:
         return
@@ -816,14 +818,11 @@ def _pulse_readout(ctx: Ctx, codes, cidx, m: dict) -> None:
         value = f"{int(round(min(1.0, top) * 99)):02d}"
         colour = int(np.asarray(ctx.ramp(np.float32(1.0))))
     cx, cy = ctx.w // 2, ctx.h // 2
-    stamp(codes, cidx, cy - 1, cx - 2, "PEAK", rec)
     stamp(codes, cidx, cy, cx - 1, value, colour)
     if max_r >= 45:
         lv, rv = channel_levels(ctx)
-        stamp(codes, cidx, cy + 1, cx - 3, "L", rec)
         stamp_meter(ctx, codes, cidx, cy + 1, cx - 2, lv, 2)
-        stamp(codes, cidx, cy + 1, cx + 1, "R", rec)
-        stamp_meter(ctx, codes, cidx, cy + 1, cx + 2, rv, 2)
+        stamp_meter(ctx, codes, cidx, cy + 1, cx + 1, rv, 2)
 
 
 @mode("JP Pulse", group="jp",
