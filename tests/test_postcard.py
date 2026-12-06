@@ -122,3 +122,19 @@ def test_the_postcard_takes_the_rows_the_screen_shape_asks():
         assert b._postcard_rows(52) == lo
     finally:
         del type(b).app
+
+
+def test_a_screen_of_unlit_pads_is_not_a_solid_card():
+    """2026-12-07, the user: the JP postcards were broken. JP Bars fills the screen with `·` unlit
+    pads in a dim colour and `▆` LEDs; each glyph counted as a cell 60 % lit, so the card went
+    solid. Glyphs now light the dots of their own shape, as bright as their colour."""
+    codes = np.full((50, 190), ord("·"), dtype=np.int32)
+    cidx = np.full((50, 190), 0, dtype=np.int32)              # the dim end of the ramp
+    codes[10:50, 90:100] = ord("▆")                           # one lit LED ladder
+    cidx[10:50, 90:100] = 7
+    weight = P.weights(["#202020"] + ["#808080"] * 6 + ["#ffffff"])
+    card, _ = P.thumbnail(codes, cidx, None, 52, 13, top=0, weight=weight)
+    dots = _lit(card)
+    assert dots.mean() < 0.35, "the unlit pads stay faint"
+    col = slice(round(90 / 190 * 104), round(100 / 190 * 104))
+    assert dots[4 * 4:, col].mean() > 0.8, "the ladder is there, solid"

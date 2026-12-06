@@ -1737,8 +1737,10 @@ class AudioVisualizer(Widget):
             self._post_mode, self._post_top = name, None
         v = postcard_view.light(codes, bidx)
         self._post_top = postcard_view.crop_top(v, postcard_view.window(*v.shape, w, h), self._post_top)
-        bright, colour = postcard_view.thumbnail(codes, cidx, bidx, w, h, self._post_top)
-        rows = postcard_view.to_text(bright, colour, self._paint_palette().hexes, paper)
+        hexes = self._paint_palette().hexes
+        bright, colour = postcard_view.thumbnail(codes, cidx, bidx, w, h, self._post_top,
+                                                 weight=postcard_view.weights(hexes))
+        rows = postcard_view.to_text(bright, colour, hexes, paper)
         self._post_cache = (key, rows, now)
         return rows
 

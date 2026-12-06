@@ -62,18 +62,76 @@ def light(codes: np.ndarray, bidx: np.ndarray | None = None) -> np.ndarray:
     return v
 
 
-def dots(codes: np.ndarray, bidx: np.ndarray | None = None) -> np.ndarray:
-    """The screen's dots, (4 rows, 2 columns) a cell, 0..1: a braille cell's own, any other glyph
-    lighting its cell evenly at TEXT_LIGHT, a painted background lighting it whole."""
+def _shape(rows_lit=(), cols_lit=(0, 1), cells=()) -> np.ndarray:
+    m = np.zeros((4, 2), dtype=np.float32)
+    for r in rows_lit:
+        m[r, list(cols_lit)] = 1.0
+    for r, c in cells:
+        m[r, c] = 1.0
+    return m
+
+
+# A glyph's ink as braille dots, for the glyphs modes draw pictures with (blocks, dots, rules).
+# 2026-12-07: the JP modes fill the screen with `·` unlit pads and `▆` LEDs; counted as TEXT_LIGHT
+# a cell each, the card went solid. Any glyph not here lights its cell evenly at TEXT_LIGHT.
+GLYPHS = {
+    "█": _shape((0, 1, 2, 3)), "▇": _shape((0, 1, 2, 3)), "▆": _shape((1, 2, 3)), "▅": _shape((1, 2, 3)),
+    "▄": _shape((2, 3)), "▃": _shape((2, 3)), "▂": _shape((3,)), "▁": _shape((3,)),
+    "▀": _shape((0, 1)), "▔": _shape((0,)), "▌": _shape((0, 1, 2, 3), (0,)), "▐": _shape((0, 1, 2, 3), (1,)),
+    "▖": _shape((2, 3), (0,)), "▗": _shape((2, 3), (1,)), "▘": _shape((0, 1), (0,)), "▝": _shape((0, 1), (1,)),
+    "░": _shape(cells=((0, 0), (2, 1))), "▒": _shape(cells=((0, 0), (1, 1), (2, 0), (3, 1))),
+    "▓": _shape(cells=((0, 0), (0, 1), (1, 1), (2, 0), (2, 1), (3, 1))),
+    "·": _shape(cells=((2, 0),)), ".": _shape(cells=((3, 0),)), "∙": _shape(cells=((2, 0),)),
+    "•": _shape((1, 2)), "●": _shape((1, 2)), "○": _shape(cells=((1, 0), (1, 1), (2, 0), (2, 1))),
+    "■": _shape((1, 2)), "▪": _shape((1, 2)), "◆": _shape((1, 2)),
+    "─": _shape((2,)), "━": _shape((1, 2)), "-": _shape((2,)), "_": _shape((3,)), "=": _shape((1, 3)),
+    "│": _shape((0, 1, 2, 3), (0,)), "┃": _shape((0, 1, 2, 3)), "|": _shape((0, 1, 2, 3), (0,)),
+}
+_GLYPH_CODES = {ord(k): v for k, v in GLYPHS.items()}
+
+
+def dots(codes: np.ndarray, bidx: np.ndarray | None = None, cidx: np.ndarray | None = None,
+         weight: np.ndarray | None = None) -> np.ndarray:
+    """The screen's dots, (4 rows, 2 columns) a cell, 0..1: a braille cell's own, a known glyph
+    (GLYPHS) by its shape, any other glyph lighting its cell evenly at TEXT_LIGHT, a painted
+    background lighting it whole. With ``weight`` (0..1 a colour index) a glyph's dots are as
+    bright as its colour, so a dim unlit pad stays faint; braille keeps its dots whole."""
     codes = np.asarray(codes)
     rows, cols = codes.shape
     braille = (codes >= BRAILLE) & (codes <= BRAILLE + 0xFF)
     cell = _BITS[np.where(braille, codes - BRAILLE, 0)]                        # (R, C, 4, 2)
     text = ~braille & (codes != SPACE) & (codes != 0)
-    cell = np.where(text[:, :, None, None], np.float32(TEXT_LIGHT), cell)
+    if text.any():
+        uniq, inv = np.unique(np.where(text, codes, 0), return_inverse=True)
+        table = np.stack([_GLYPH_CODES.get(int(u), np.full((4, 2), TEXT_LIGHT, np.float32)) for u in uniq])
+        glyph = table[inv.reshape(rows, cols)]
+        if weight is not None and cidx is not None:
+            wt = np.asarray(weight, dtype=np.float32)
+            glyph = glyph * wt[np.clip(np.asarray(cidx), 0, len(wt) - 1)][:, :, None, None]
+        cell = np.where(text[:, :, None, None], glyph, cell)
     if bidx is not None:
         cell = np.where((np.asarray(bidx) > 0)[:, :, None, None], np.float32(1.0), cell)
     return cell.transpose(0, 2, 1, 3).reshape(rows * 4, cols * 2)
+
+
+def weights(hexes) -> np.ndarray:
+    """How bright each colour of the palette is, 0..1, against its brightest (a square root, so a
+    mid colour is not lost): a glyph in a dim colour lights its dots that much."""
+    return _weights(tuple(hexes))
+
+
+@lru_cache(maxsize=64)
+def _weights(hexes: tuple) -> np.ndarray:
+    lum = []
+    for h in hexes:
+        h = str(h).lstrip("#")
+        try:
+            r, g, b = (int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+        except ValueError:
+            r = g = b = 1.0
+        lum.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
+    lum = np.asarray(lum, dtype=np.float32)
+    return np.sqrt(lum / max(float(lum.max()), 1e-6)) if lum.size else lum
 
 
 def window(rows: int, cols: int, w: int, h: int) -> int:
@@ -126,14 +184,14 @@ def chained(on: np.ndarray) -> np.ndarray:
     return run(on) | run(on[:, ::-1])[:, ::-1] | run(on.T).T | run(on.T[:, ::-1])[:, ::-1].T
 
 
-def thumbnail(codes, cidx, bidx, w: int, h: int, top: float = 0.0):
+def thumbnail(codes, cidx, bidx, w: int, h: int, top: float = 0.0, weight=None):
     """The picture as a ``w`` x ``h`` card of braille: (codes, colour index), each (h, w)."""
     codes = np.asarray(codes)
     rows, cols = codes.shape
     take = window(rows, cols, w, h)
     y0 = int(round(min(max(0.0, top), rows - take)))
     sl = slice(y0, y0 + take)
-    d = dots(codes[sl], None if bidx is None else np.asarray(bidx)[sl])
+    d = dots(codes[sl], None if bidx is None else np.asarray(bidx)[sl], np.asarray(cidx)[sl], weight)
     col = np.asarray(cidx)[sl] if bidx is None else np.where(np.asarray(bidx)[sl] > 0, np.asarray(bidx)[sl],
                                                              np.asarray(cidx)[sl])
     ty, tx = 4 * h, 2 * w
@@ -141,7 +199,7 @@ def thumbnail(codes, cidx, bidx, w: int, h: int, top: float = 0.0):
     sy, sx = np.minimum(ey[:-1], d.shape[0] - 1), np.minimum(ex[:-1], d.shape[1] - 1)
     area = np.maximum(1, np.diff(ey))[:, None] * np.maximum(1, np.diff(ex))[None, :]
     share = np.add.reduceat(np.add.reduceat(d, sy, axis=0), sx, axis=1) / area
-    line = np.logical_or.reduceat(np.logical_or.reduceat(chained(d > 0), sy, axis=0), sx, axis=1)
+    line = np.logical_or.reduceat(np.logical_or.reduceat(chained(d >= 0.5), sy, axis=0), sx, axis=1)
     noise = _blue(64)
     rank = noise[np.arange(ty)[:, None] % 64, np.arange(tx)[None, :] % 64]
     lit = line | (np.clip(share * GAIN, 0.0, 1.0) > rank)

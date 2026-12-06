@@ -13,7 +13,13 @@ pixels. A one dot line became a smear a pixel tall, and a dim stipple a wash. Th
 modes are drawn in dots anyway.
 
 **How.** `dots` unpacks the picture into its screen dots, 4 x 2 a cell: braille by its own bits,
-any other glyph lighting its cell evenly at TEXT_LIGHT, a painted background whole. `thumbnail`
+a glyph in GLYPHS (blocks `▁`..`█`, half and quarter blocks, shades, `·` `•` `─` `│` and the like)
+by the dots of its shape, any other glyph lighting its cell evenly at TEXT_LIGHT, a painted
+background whole. A glyph's dots are as bright as its colour (`weights`: each palette colour's
+luminance against the brightest, square-rooted); braille keeps its dots whole. Why: the JP modes
+fill the screen with `·` unlit pads in a dim colour and `▆` LEDs. Counted as TEXT_LIGHT a cell,
+every card went solid (the user, 2026-12-07: "in the jp modes the postcard banner is broken").
+Only dots at least half lit can start a line (`chained`), so a grid of dim pads never does. `thumbnail`
 cuts them into patches, one per card dot (about 7 x 4 screen dots at sixel 2x), and lights a
 card dot two ways:
 
