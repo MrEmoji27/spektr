@@ -68,17 +68,14 @@ _STACK_FALL_S = 0.6
 _STACK_SPAWN_S = 0.08
 _STACK_SHED_S = 0.9
 
-#: The printed strips a panel wears: a display row above the ladder (and a clear row under it),
-#: and the scale's tick ruler and labels under it.
-_PANEL_HEAD = 2
+#: The printed strip a panel wears: the scale's tick ruler and labels under the ladder. The
+#: display strip above it (a word, a clock, L and R meters) went on 2026-12-07: the user, asked
+#: why the JP modes print text, said remove it.
 _PANEL_FOOT = 2
 _PANEL_MIN_H = 8
 
 #: The scale printed under a graphic equalizer's bars.
 _FREQ_LABELS = ("63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
-
-#: Bulbs in each of the two channel meters on the display strip.
-_CHANNEL_BULBS = 5
 
 
 def _drift_rest(levels: np.ndarray) -> np.ndarray:
@@ -140,11 +137,11 @@ def ladder_colours(ctx: Ctx, rows: int) -> np.ndarray:
 
 
 def panel_rows(h: int) -> tuple[int, int, int]:
-    """``(head, rows, foot)``: the display strip above a ladder, the ladder's own rows, and the
-    scale under it. A screen too short for printed text is all ladder."""
+    """``(head, rows, foot)``: rows above a ladder (none since the display strip went), the
+    ladder's own rows, and the scale under it. A screen too short for printed text is all ladder."""
     if h < _PANEL_MIN_H:
         return 0, h, 0
-    return _PANEL_HEAD, h - _PANEL_HEAD - _PANEL_FOOT, _PANEL_FOOT
+    return 0, h - _PANEL_FOOT, _PANEL_FOOT
 
 
 def stamp(codes, cidx, row: int, col: int, s: str, colour: int) -> None:
@@ -157,57 +154,6 @@ def stamp(codes, cidx, row: int, col: int, s: str, colour: int) -> None:
         if 0 <= c < w and ch != " ":
             codes[row, c] = ord(ch)
             cidx[row, c] = colour
-
-
-def channel_levels(ctx: Ctx) -> tuple[float, float]:
-    """How loud each side is, 0..1: the mean of its own spectrum."""
-    if ctx.silent:
-        return 0.0, 0.0
-    left = float(np.mean(np.asarray(ctx.bands_l, dtype=np.float32)))
-    right = float(np.mean(np.asarray(ctx.bands_r, dtype=np.float32)))
-    return min(1.0, max(0.0, left * 2.0)), min(1.0, max(0.0, right * 2.0))
-
-
-def stamp_meter(ctx: Ctx, codes, cidx, row: int, col: int, level: float, n: int) -> None:
-    """A horizontal meter of ``n`` bulbs, in the ladder's zones, low at its left end."""
-    if not 0 <= row < codes.shape[0]:
-        return
-    ladder = np.asarray(ladder_colours(ctx, n), dtype=np.int32)[::-1]
-    lit = int(round(min(1.0, max(0.0, level)) * n))
-    rec = recede_index(ctx.palette)
-    for i in range(n):
-        c = col + i
-        if 0 <= c < codes.shape[1]:
-            codes[row, c] = _LED if i < lit else _OFF
-            cidx[row, c] = int(ladder[i]) if i < lit else rec
-
-
-def panel_display(ctx: Ctx, codes, cidx, row: int, word: str) -> None:
-    """The deck's display above the ladder: the mode word, a clock, and the channel meters."""
-    w = codes.shape[1]
-    rec = recede_index(ctx.palette)
-    value = int(np.asarray(ctx.ramp(np.float32(0.8))))
-    stamp(codes, cidx, row, 0, word, rec)
-
-    left, right = channel_levels(ctx)
-    meter = _CHANNEL_BULBS
-    block = meter + 1
-    span = block * 2 + 1
-    if w >= len(word) + span + 3:
-        x = w - span
-        stamp(codes, cidx, row, x, "L", rec)
-        stamp_meter(ctx, codes, cidx, row, x + 1, left, meter)
-        stamp(codes, cidx, row, x + block + 1, "R", rec)
-        stamp_meter(ctx, codes, cidx, row, x + block + 2, right, meter)
-        clock = f"{int(ctx.t) // 60:02d}:{int(ctx.t) % 60:02d}"
-        cx = (w - len(clock)) // 2
-        if cx > len(word) + 1 and cx + len(clock) < x - 2:
-            stamp(codes, cidx, row, cx, clock, value)
-    elif w >= len(word) + 4:
-        hot_l = int(np.asarray(ctx.ramp(np.float32(0.45 + 0.55 * left))))
-        hot_r = int(np.asarray(ctx.ramp(np.float32(0.45 + 0.55 * right))))
-        stamp(codes, cidx, row, w - 3, "L", hot_l)
-        stamp(codes, cidx, row, w - 1, "R", hot_r)
 
 
 def panel_scale(ctx: Ctx, codes, cidx, row: int, active: np.ndarray) -> None:
@@ -453,8 +399,6 @@ def jp_bars(ctx: Ctx):
     codes[rws], cidx[rws] = sub_c, sub_x
 
     codes, cidx = _panel_frame(ctx, head, rows, codes, cidx)
-    if head:
-        panel_display(ctx, codes, cidx, 0, "SPECTRUM")
     if head + rows < ctx.h:
         panel_scale(ctx, codes, cidx, ctx.h - 1, active)
     return codes, cidx
@@ -561,8 +505,6 @@ def jp_drift(ctx: Ctx):
 
     codes[rws], cidx[rws] = sub_c, sub_x
     codes, cidx = _panel_frame(ctx, head, rows, codes, cidx)
-    if head:
-        panel_display(ctx, codes, cidx, 0, "LEVEL")
     if head + rows < ctx.h:
         panel_scale(ctx, codes, cidx, ctx.h - 1, active)
     return codes, cidx
@@ -673,8 +615,6 @@ def jp_stack(ctx: Ctx):
 
     head, _, _ = panel_rows(ctx.h)
     codes, cidx = _panel_frame(ctx, head, rows, codes, cidx)
-    if head:
-        panel_display(ctx, codes, cidx, 0, "STACK")
     if head + rows < ctx.h:
         panel_scale(ctx, codes, cidx, ctx.h - 1, active)
     return codes, cidx
@@ -801,30 +741,6 @@ def _jp_pulse_masks(ctx: Ctx, m: dict):
     return lit, peak, unlit, geo["warm"]
 
 
-def _pulse_readout(ctx: Ctx, codes, cidx, m: dict) -> None:
-    """The dial's little display in the hub: the loudest spoke's reading, and under it the two
-    channel meters. No words: the ``PEAK`` over it and the ``L`` and ``R`` by the meters went on
-    2026-12-07 (the user: remove the text)."""
-    _, _, max_r = _polar(ctx)
-    if max_r < 30:
-        return
-    n = m["n"]
-    peaks = np.asarray(ctx.display_peaks(n), dtype=np.float32)
-    top = float(peaks.max()) if peaks.size else 0.0
-    rec = recede_index(ctx.palette)
-    if ctx.silent or top <= _QUIET:
-        value, colour = "--", rec
-    else:
-        value = f"{int(round(min(1.0, top) * 99)):02d}"
-        colour = int(np.asarray(ctx.ramp(np.float32(1.0))))
-    cx, cy = ctx.w // 2, ctx.h // 2
-    stamp(codes, cidx, cy, cx - 1, value, colour)
-    if max_r >= 45:
-        lv, rv = channel_levels(ctx)
-        stamp_meter(ctx, codes, cidx, cy + 1, cx - 2, lv, 2)
-        stamp_meter(ctx, codes, cidx, cy + 1, cx + 1, rv, 2)
-
-
 @mode("JP Pulse", group="jp",
       blurb="the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat")
 def jp_pulse(ctx: Ctx):
@@ -840,5 +756,4 @@ def jp_pulse(ctx: Ctx):
     np.copyto(heat, warm, where=lit | peak)
     hot = cell_max(heat)
     cidx = np.where(hot < 0.0, recede_index(ctx.palette), ctx.ramp(hot)).astype(np.int32)
-    _pulse_readout(ctx, codes, cidx, m)
     return codes, cidx

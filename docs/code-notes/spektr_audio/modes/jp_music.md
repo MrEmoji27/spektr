@@ -272,10 +272,6 @@ its ends, all of it hot for a moment on a hit
 
 the chord's notes by name, under their keys
 
-*Line 548, above `key = f"key of {ctx.key}" if _tonic(ctx) is not None and ctx.key else ""`:*
-
-── the foot: the last few chords on the left, the key on the right ──────
-
 ## `(module)`
 
 *Line 560, end of block:*
@@ -306,10 +302,6 @@ way a panel prints them.
 *Line 588, above `pad_h = min(12, rows - 8) if rows >= 11 else rows - 6`:*
 
 tall enough to read as a button, not so tall it reads as a bar
-
-*Line 626, above `tempo = f"TEMPO {ctx.tempo_bpm:3.0f}" if ctx.tempo_bpm > 0.0 else "TEMPO ---"`:*
-
-── the display: tempo, key, and a lamp per beat ─────────────────────────
 
 *Line 646, above `codes[lamp, mid] = (_LED if beating else _TRAIL) if here else _OFF`:*
 
@@ -444,7 +436,13 @@ rules with round corners. Then `TEXT_FS` blends the words over it from the app's
 the whole layout, about 2 ms; the gain is the picture. `tests/test_jp_styled_gpu.py` turns the
 bytes back into the terminal's glyphs and colours, every frame.
 
-## JP Panel's meters and counter (2026-12-03)
+## JP Panel's meters and counter (2026-12-03, gone 2026-12-07)
+
+Gone with the rest of the JP text (the user: "yea remove them"): the display row (TEMPO, key,
+four beat lamps), this row (meters, counter) and the drum letters under the pads. The panel is the
+lamp row, the pads and the step numbers now, centred as one block of `pad_h + 2` rows. JP Chords
+lost its foot line (past chords, the key; the history it kept went too), JP Tracker its lane
+names. What follows is how it was.
 
 The row under JP Panel's display was empty. It now carries what the front of a drum machine
 carries: two eight bulb channel meters at the left, and a `BAR nnn` counter at the right, or

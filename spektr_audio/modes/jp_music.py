@@ -6,7 +6,7 @@ import numpy as np
 from ..audio.drums import named
 from ..render import SPACE
 from . import Ctx, empty, mode
-from .jp import _LED, _OFF, _PEAK, _TRAIL, channel_levels, recede_index, stamp_meter, zone
+from .jp import _LED, _OFF, _PEAK, _TRAIL, recede_index, zone
 
 _STEPS = 16
 
@@ -406,8 +406,6 @@ _CHORD_MARGIN = 0.03
 
 _CHORD_NEW_S = 0.25
 
-_HISTORY = 4
-
 _FONT = {
     "A": (".#.", "#.#", "###", "#.#", "#.#"),
     "B": ("##.", "#.#", "##.", "#.#", "##."),
@@ -465,7 +463,7 @@ def _chord_name(root: int, suffix: str) -> str:
 
 
 @mode("JP Chords", group="jp", after="JP Sequencer",
-      blurb="a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it")
+      blurb="a synth's chord display: the chord it hears in big letters, lit on a keyboard")
 def jp_chords(ctx: Ctx):
     """The chord the music is playing, the way a synth's display shows it."""
     rows, w = ctx.h, ctx.w
@@ -480,7 +478,7 @@ def jp_chords(ctx: Ctx):
 
     st = ctx.scratch("jp_chords", lambda: {
         "chroma": np.zeros(12, np.float32), "chord": None, "since": 0.0,
-        "cand": None, "hist": [], "hit": -99.0, "changed": -99.0,
+        "cand": None, "hit": -99.0, "changed": -99.0,
     })
     dt = max(ctx.dt, 0.0)
     heard = np.zeros(12, np.float32) if ctx.silent else np.asarray(ctx.chroma, np.float32)
@@ -502,8 +500,6 @@ def jp_chords(ctx: Ctx):
         if best != st["cand"]:
             st["cand"], st["since"] = best, ctx.t
         if ctx.t - st["since"] >= _CHORD_HOLD_S or st["chord"] is None:
-            if st["chord"] is not None and st["hist"][-1:] != [st["chord"]]:
-                st["hist"] = (st["hist"] + [st["chord"]])[-_HISTORY:]
             st["chord"] = best
             if best is not None:
                 st["changed"] = ctx.t
@@ -518,11 +514,11 @@ def jp_chords(ctx: Ctx):
     hot = int(np.asarray(ctx.ramp(np.float32(1.0))))
     colours = [int(np.asarray(ctx.ramp(np.float32(_pitch_heat(p))))) for p in range(12)]
     kb_w = 7 * (kw + 1) - 1
-    y = (rows - (big + kb_rows + 6)) // 2
+    y = (rows - (big + kb_rows + 4)) // 2
     name_top = y
     line_row = name_top + big
     kb_top = line_row + 2
-    labels, foot = kb_top + kb_rows, kb_top + kb_rows + 2
+    labels = kb_top + kb_rows
     kx = (w - kb_w) // 2
 
     chord = st["chord"]
@@ -578,20 +574,13 @@ def jp_chords(ctx: Ctx):
         _text(codes, cidx, labels, centres[p] - (len(_PITCHES[p]) - 1) // 2,
               _PITCHES[p], colours[p])
 
-    key = f"key of {ctx.key}" if _tonic(ctx) is not None and ctx.key else ""
-    names = [_chord_name(*h) for h in st["hist"]]
-    line = "  ".join(names)
-    while names and len(line) + len(key) + 3 > kb_w:
-        names = names[1:]
-        line = "  ".join(names)
-    _text(codes, cidx, foot, kx, line, recede)
-    _text(codes, cidx, foot, kx + kb_w - len(key), key, recede)
+    # The line under the keys (the last chords' names, "key of ...") went 2026-12-07: the user,
+    # asked why the JP modes print text, said remove it. The note names under the keys stay.
     return codes, cidx
 
 
 _GROUP_HEAT = (0.3, 0.5, 0.7, 0.95)
 
-_DRUM_LETTER = ("H", "S", "K")
 
 
 @mode("JP Panel", group="jp", after="JP Chords",
@@ -610,23 +599,14 @@ def jp_panel(ctx: Ctx):
         "cur": np.zeros((len(_ROWS), _STEPS), np.float32),
         "prev": np.zeros((len(_ROWS), _STEPS), np.float32),
         "flash": np.full(_STEPS, -99.0),
-        "last": 0.0, "count": 0, "last_beat": 0.0, "idle": 0.0, "bars": 0,
-        "metered": False, "lv": 0.0, "rv": 0.0,
+        "last": 0.0, "count": 0, "last_beat": 0.0, "idle": 0.0,
     })
     phase, known, beating = _playhead(ctx, st)
     if phase < st["last"] - 0.5:
         st["prev"] = st["cur"].copy()
         st["cur"][:] = 0.0
-        if known:
-            st["bars"] += 1
     st["last"] = phase
     step = int(phase * _STEPS) % _STEPS
-
-    ph = float(ctx.beat_phase) % 1.0
-    near_beat = min(ph, 1.0 - ph) < 0.16
-    if not st["metered"] or (ctx.onsets and (ctx.tempo_bpm <= 0.0 or near_beat)):
-        st["lv"], st["rv"] = channel_levels(ctx)
-        st["metered"] = True
 
     if ctx.onsets:
         strength = 0.55 + 0.45 * min(1.0, float(ctx.onset_strength))
@@ -643,31 +623,13 @@ def jp_panel(ctx: Ctx):
     drum_c = [int(np.asarray(ctx.ramp(np.float32(heat)))) for _, heat in _ROWS]
     group_c = [int(np.asarray(ctx.ramp(np.float32(g)))) for g in _GROUP_HEAT]
     x0 = (w - (pad_w * _STEPS + gap * (_STEPS - 1))) // 2
-    x1 = x0 + pad_w * _STEPS + gap * (_STEPS - 1)
     level = min(1.0, float(ctx.range(0.0, 1.0)))
-    y = (rows - (6 + pad_h)) // 2
-    disp, lamp, pad_top = y, y + 2, y + 3
-    label, numbers = pad_top + pad_h, pad_top + pad_h + 1
-
-    tempo = f"TEMPO {ctx.tempo_bpm:3.0f}" if ctx.tempo_bpm > 0.0 else "TEMPO ---"
-    _text(codes, cidx, disp, x0, tempo, hot if beating else recede)
-    if _tonic(ctx) is not None and ctx.key:
-        key = ctx.key.upper()
-        _text(codes, cidx, disp, (x0 + x1 - len(key)) // 2, key, group_c[2])
-    beat = int(phase * 4) % 4
-    for b in range(4):
-        c = x1 - 1 - (3 - b) * 2
-        on = beating and b == beat
-        codes[disp, c] = _LED if on else _OFF
-        cidx[disp, c] = (hot if b == 0 and known else group_c[b]) if on else recede
-
-    bar_row = disp + 1
-    _text(codes, cidx, bar_row, x0, "L", recede)
-    stamp_meter(ctx, codes, cidx, bar_row, x0 + 1, st["lv"], 8)
-    _text(codes, cidx, bar_row, x0 + 10, "R", recede)
-    stamp_meter(ctx, codes, cidx, bar_row, x0 + 11, st["rv"], 8)
-    count = f"BAR {st['bars'] + 1:03d}" if known else "BAR ---"
-    _text(codes, cidx, bar_row, x1 - len(count), count, group_c[2] if known else recede)
+    # No display, no words (2026-12-07, the user: remove the text): the lamp row, the pads, and
+    # the step numbers under them. The TEMPO, key, beat lamps, L and R meters, BAR counter and
+    # the drum letters under each pad went.
+    y = (rows - (2 + pad_h)) // 2
+    lamp, pad_top = y, y + 1
+    numbers = pad_top + pad_h
 
     for s in range(_STEPS):
         left = x0 + s * (pad_w + gap)
@@ -714,10 +676,6 @@ def jp_panel(ctx: Ctx):
                 cidx[r1 - up:r1, c0:c1] = np.asarray(ctx.ramp(
                     np.linspace(min(1.0, 0.2 + 0.8 * level), 0.2, up, dtype=np.float32)))[:, None]
 
-        letters = "".join(_DRUM_LETTER[r] for r in written)[:pad_w]
-        for i, ch in enumerate(letters):
-            _text(codes, cidx, label, mid - len(letters) // 2 + i, ch,
-                  drum_c[_DRUM_LETTER.index(ch)])
         num = str(s + 1)
         _text(codes, cidx, numbers, mid - (len(num) - 1) // 2, num,
               tab if s % 4 == 0 else recede)
@@ -727,7 +685,6 @@ def jp_panel(ctx: Ctx):
 _COLS_PER_BEAT = 8
 _FREE_BPM = 120.0
 
-_LANE_NAMES = ("HAT", "SNR", "KCK")
 
 
 @mode("JP Tracker", group="jp", after="JP Panel",
@@ -801,8 +758,7 @@ def jp_tracker(ctx: Ctx):
         body_c[top + lane_h - 1, beat_cols] = _OFF
         body_c[top:top + lane_h, shown] = _LED
         body_i[top:top + lane_h, shown] = colour
-        if gutter:
-            _text(codes, cidx, top + lane_h - 1, 0, _LANE_NAMES[r], recede)
+        # No HAT, SNR, KCK in the gutter (2026-12-07): the lane's colour says which drum.
 
     body_c[(body_c == SPACE) & bar_cols[None, :]] = ord("│")
     return codes, cidx

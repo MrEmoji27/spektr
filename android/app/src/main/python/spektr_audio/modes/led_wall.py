@@ -5,13 +5,13 @@ from __future__ import annotations
 import numpy as np
 
 from . import Ctx, empty, mode
-from .jp import channel_levels, recede_index, stamp, stamp_meter
+from .jp import recede_index
 
 _UPPER, _LOWER, _FULL, _GHOST = ord("▀"), ord("▄"), ord("█"), ord("░")
 
 ROWS, MAX_COLS, MIN_COLS = 8, 16, 4
 MIN_W, MIN_H = 16, 6
-TOP = 2
+TOP = 0           # rows over the pads: none since the display went (2026-12-07)
 GAP = 0.18
 LIT = 0.15
 
@@ -40,7 +40,7 @@ METER_ATTACK_S, METER_DECAY_S = 0.03, 0.18
 
 def _layout(w: int, h: int) -> dict | None:
     """The pad grid on the screen: which pad each cell shows, and each pad's place in the grid.
-    The top ``TOP`` cell rows are the deck's display and hold no pads."""
+    The top ``TOP`` cell rows hold no pads (none now: the deck's display there went 2026-12-07)."""
     ph, pw = 2 * (h - TOP), w
     rows = ROWS if ph >= ROWS * 3 + 1 else max(2, (ph - 1) // 3)
     pitch = (ph - 1) // rows
@@ -255,22 +255,6 @@ def light(ctx: Ctx, st: dict, lay: dict) -> tuple[np.ndarray, np.ndarray, str]:
     return glow, heat, section
 
 
-def _display(ctx: Ctx, codes, cidx, section: str) -> None:
-    """The deck's display above the pads: the song's section, a clock, and the channel meters."""
-    w = codes.shape[1]
-    rec = recede_index(ctx.palette)
-    hot = int(np.asarray(ctx.ramp(np.float32(0.85))))
-    stamp(codes, cidx, 0, 0, section.upper(), hot)
-    clock = f"{int(ctx.t) // 60:02d}:{int(ctx.t) % 60:02d}"
-    stamp(codes, cidx, 0, w - len(clock), clock, rec)
-    if w >= 24:
-        lv, rv = channel_levels(ctx)
-        stamp(codes, cidx, 1, 0, "L", rec)
-        stamp_meter(ctx, codes, cidx, 1, 1, lv, 8)
-        stamp(codes, cidx, 1, 10, "R", rec)
-        stamp_meter(ctx, codes, cidx, 1, 11, rv, 8)
-
-
 @mode("JP LED Wall", group="jp", after="JP Sequencer",
       blurb="a DJ pad grid: every pad lit in step with the beat, in whole-grid shapes that change with the song")
 def jp_led_wall(ctx: Ctx):
@@ -297,5 +281,4 @@ def jp_led_wall(ctx: Ctx):
         cidx[lit] = np.asarray(ctx.ramp(np.clip(hh[lit] * (0.55 + 0.45 * g[lit]), 0.0, 1.0)), dtype=np.int32)
     codes[ghost] = _GHOST
     cidx[ghost] = recede_index(ctx.palette)
-    _display(ctx, codes, cidx, section)
     return codes, cidx

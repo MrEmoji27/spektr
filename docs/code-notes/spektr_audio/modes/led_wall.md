@@ -113,7 +113,10 @@ measured lit pads per section (calm 33, groove 48, build 58, peak 38 of 128 on a
 the whole grid only on the five strobe frames). Not yet seen in a real terminal with real
 music.
 
-## The display strip (2026-12-03)
+## The display strip (2026-12-03, gone 2026-12-07)
+
+Gone with the rest of the JP text (the user: "yea remove them"). `TOP` is 0: the pads fill the
+screen again. What follows is how it was.
 
 The top two rows are a display now: the song's section (`CALM`, `BUILD`, `GROOVE`, `PEAK`,
 `BREAK`) at the left in a hot step of the ramp, an elapsed clock at the right, and two eight

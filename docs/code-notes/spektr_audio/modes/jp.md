@@ -599,6 +599,11 @@ the lit bulbs and peaks dot for dot with a dot of slack at the edges.
 
 ## The deck's face (2026-12-03)
 
+**2026-12-07: the words went.** The user, of the JP modes: "why do we have the text and such?",
+then "yea remove them". `panel_display`, `_pulse_readout`, `stamp_meter` and `channel_levels`
+are gone; `panel_rows` gives no rows above the ladder (head 0), so the ladder gets its two rows
+back. Only the scale under the bars stays: it says which bar is which. Below is how it was built.
+
 The flat meters drew only their ladder, so they read as bar charts with gaps in them. A car
 stereo's faceplate also prints the scale and a small display. Three things were added, and only
 where they fit.

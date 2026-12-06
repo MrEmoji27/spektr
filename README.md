@@ -166,7 +166,7 @@ column and then the right.
 | **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
 | **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
 | **Warp** | starfield, accelerating with the music | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
-| **Matrix** | digital rain, falling faster when it's loud | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard, and the ones before it |
+| **Matrix** | digital rain, falling faster when it's loud | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard |
 | **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
 

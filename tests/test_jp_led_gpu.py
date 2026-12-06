@@ -50,9 +50,9 @@ def test_the_bytes_are_the_terminals_bulbs(name):
     for k in range(360):
         ca = _ctx(a, k)
         P = gpu(ca)
-        # The tablet draws the ladder the whole height; the terminal prints its strips above and
-        # below it, so the terminal's screen is that much taller for the same ladder.
-        tall = ca.h + JP._PANEL_HEAD + JP._PANEL_FOOT
+        # The tablet draws the ladder the whole height; the terminal prints its scale below it,
+        # so the terminal's screen is that much taller for the same ladder.
+        tall = ca.h + JP._PANEL_FOOT
         codes, cidx = term(_ctx(b, k, h=tall))
         head = JP.panel_rows(tall)[0]
         rows = int(P[1])
@@ -67,13 +67,14 @@ def test_the_bytes_are_the_terminals_bulbs(name):
     assert lamps > 50 and lits > 1000
 
 
-def test_the_tablet_keeps_its_full_ladder_and_the_terminal_prints_its_strips():
-    """The display strip and the scale are the terminal's: the tablet's shader has none, so its
-    ladder stays the whole height, as it was."""
+def test_the_tablet_keeps_its_full_ladder_and_the_terminal_prints_only_its_scale():
+    """The scale is the terminal's: the tablet's shader has none, so its ladder stays the whole
+    height. The display strip above (word, clock, L and R meters) went 2026-12-07: no text."""
     st: dict = {}
     ca = _ctx(st, 0, w=113, h=34)
     P = JP.jp_bars_gpu(ca)
     head, rows, foot = JP.panel_rows(ca.h)
-    assert head == 2 and foot == 2 and int(P[1]) == ca.h
+    assert head == 0 and foot == 2 and int(P[1]) == ca.h
     codes, _ = JP.jp_bars(_ctx({}, 0, w=113, h=34))
-    assert all(chr(int(c)) != " " for c in codes[0][:8]), "the display strip is empty"
+    letters = [chr(int(c)) for c in codes[:-2].ravel() if chr(int(c)).isalpha()]
+    assert not letters, "no words over the ladder"

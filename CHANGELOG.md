@@ -27,6 +27,16 @@ previews as you move, as the tablet's font sheet does: the styles that mode take
 faces by script; Lyric Line's grid letters too. Enter keeps it, Esc puts the old one back. Before,
 a font was three rows deep in the settings panel and showed only after you closed it.
 
+**The JP modes print no words (2026-12-07).** The user, of the JP modes: "why do we have the text
+and such?", then "yea remove them". Gone: the display strip over JP Bars, JP Drift and JP Stack
+(the mode word, the clock, the L and R meters), JP Pulse's reading and meters in the hub, JP
+Panel's TEMPO, key, beat lamps, L and R meters, BAR counter and the drum letters under its pads,
+JP LED Wall's section name, clock and meters, JP Chords' line of past chords and its key, JP
+Tracker's HAT, SNR and KCK. What stays is a scale: the frequencies under the bars, the step
+numbers under Panel's pads, the note names by Tracker's roll and under Chords' keys, and the big
+chord name that is Chords' picture. The ladders get their two rows back; LED Wall's pads fill
+the screen. Goldens moved for the eight modes.
+
 **Postcards sharp and bigger (2026-12-07).** The postcard's picture came
 out blurry: half blocks, two pixels a cell, smeared a thin line and washed out a stipple. Now it is
 braille, eight dots a cell, four times the pixels. A line on screen stays an unbroken line one dot
@@ -69,7 +79,8 @@ and a 20 ms picture took 40 ms on the CPU itself. Measured live: down at 11.6 s,
 21.6 s, 30 pictures a second after. **Glow** drops its faintest light (`FLOOR`): the fine scenes'
 thousands of tiny dots summed to a grainy fog between them. **Lanterns:** the far hills' specks are
 single dots again, as fine as the sky's; as 2 x 2 blocks they read twice as thick.
-**The JP meters wear a deck's face (2026-12-03).** JP Bars, JP Drift and JP Stack print what a
+**The JP meters wear a deck's face (2026-12-03; the words, clocks and meters went 2026-12-07,
+see above).** JP Bars, JP Drift and JP Stack print what a
 head unit prints: a frequency scale (63 to 16k) with a tick ruler under the bars, and a display
 strip above them with a mode word, an elapsed clock and two segmented left and right channel
 meters. JP Stack also gets peak lamps that hold and drop. JP Pulse shows a two digit reading in its
