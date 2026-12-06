@@ -575,7 +575,9 @@ in settings (`c`) picks its look: **postcard**, **name** or **minimal**.
 **postcard** shows the screen shrunk into the card, live, whatever the mode draws with: text,
 blocks or sixel pixels all come out as half-block cells, so it always fits the card. The card
 follows where the picture is busiest and glides there, so a scene with its action at the bottom
-shows the bottom. Lyric modes are the exception: they write their words small instead, because
+shows the bottom. The words ride the top edge of the box: they sit where a title would for
+under a second, then slide left and come back round from the right. The bottom edge is the time
+left. Words too long for the edge stay inside, under the picture. Lyric modes are the exception: they write their words small instead, because
 a shrunk line of text is unreadable. The card shows the animated name instead when there is no
 picture yet (the first frame of a mode) or **barebones** is on.
 

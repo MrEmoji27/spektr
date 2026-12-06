@@ -510,7 +510,7 @@ def test_a_banner_shows_the_real_mode_small_in_the_theme(tmp_path):
             await pilot.pause(0.6)
             card = next(b for b in _banners(app) if b.heading == "listening")
             lines = [r.plain for r in card.render().renderables]
-            seen["head"] = f"{card.border_title} {card.border_subtitle}"
+            seen["head"] = lines[0]                 # the words ride the top edge (``banner.crawl``)
             seen["picture"] = len(lines) - 2
 
     asyncio.run(run())
@@ -901,3 +901,34 @@ def test_every_name_card_effect_keeps_the_name_readable(effect):
             continue
         whole.append((letter & (L >= namecard.READ_FLOOR))[M0].mean())
     assert np.mean(np.array(whole) >= 0.98) >= 0.95, (effect, min(whole))
+
+
+def test_a_postcards_words_hold_at_the_title_then_slide_along_the_top_edge_and_come_back():
+    first = "".join(c or "─" for c in banner.ticker("mode — Plasma", 50, 0.0))
+    assert first.startswith("── mode — Plasma ")               # where a title sits
+    held = banner.ticker("mode — Plasma", 50, banner.CRAWL_HOLD * 0.9)
+    assert "".join(c or "─" for c in held) == first
+    later = "".join(c or "─" for c in banner.ticker("mode — Plasma", 50, banner.CRAWL_HOLD + 1.0))
+    assert later != first and "Plasma" in later
+    seen = set()
+    for i in range(200):                                       # a full lap: every letter shows up again
+        seen.add("".join(c or "─" for c in banner.ticker("mode — Plasma", 50, banner.CRAWL_HOLD + i / 10)))
+    assert first in seen
+
+
+def test_a_crawled_postcard_is_a_closed_box_with_the_time_on_its_bottom_edge():
+    from rich.text import Text
+
+    rows = banner.crawl([Text("ab"), Text("x" * 80)], 20, "mode — Bars", 0.0, "#ffffff", "#444444",
+                        "#eeeeee", 0.5)
+    plain = [r.plain for r in rows]
+    assert all(len(p) == 20 for p in plain)                    # long rows cropped, short padded
+    assert plain[0][0] == "╭" and plain[0][-1] == "╮" and "mode — Bars" in plain[0]
+    assert plain[1].startswith("│ab") and plain[1].endswith("│")
+    assert plain[-1] == "╰" + "━" * 9 + "─" * 9 + "╯"
+
+
+def test_words_too_long_or_too_wide_stay_inside_the_postcard():
+    assert banner.crawl_fits("mode — Bars", 54)
+    assert not banner.crawl_fits("x" * 60, 54)
+    assert not banner.crawl_fits("モード", 54)

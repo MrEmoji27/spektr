@@ -20,6 +20,14 @@ previews as you move, as the tablet's font sheet does: the styles that mode take
 faces by script; Lyric Line's grid letters too. Enter keeps it, Esc puts the old one back. Before,
 a font was three rows deep in the settings panel and showed only after you closed it.
 
+**Postcard words ride the edge (2026-12-07).** A postcard used to stack the picture, a line of
+text and a time bar. Now the picture fills the box and the words go on its top edge, where a title
+sits: they hold a moment so you can read them, then slide left along the edge and come back in
+from the right, lap after lap. The bottom edge is the time left. A note that does not name the
+mode carries the mode and theme after its words. Words too long for the edge, or many lines, stay
+inside under the picture. A loop round the whole edge was tried first: the words read backwards
+along the bottom. Minimal banners are locked as they are.
+
 **Banners: names you can read, postcards that fit (2026-12-03).** Name cards: eleven of the
 twenty-one effects broke the name (letters turned to pads, scrolled off, dissolved, flashed into
 blocks, typed out slowly); now every effect shows the whole name, lit, once its quick entrance is

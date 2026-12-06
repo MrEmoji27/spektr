@@ -271,6 +271,20 @@ picture on screen shrunk into the card (ui/postcard.md). Only when that gives no
 mode, no picture yet) does it fall to `mini_frame`, then the name card. The flash on a renewed
 note bolds the card's rows, as it did the mini view's.
 
+**Postcards draw their own box (2026-12-07).** The user: show the screen in the postcard and
+put the name on the border, moving. `crawls()` is true for a pictured note in the postcard style.
+Then `_dress` takes Textual's border and padding off, and `render` returns `crawl(...)`: the
+picture rows framed by hand in rounded lines. `ticker` puts `_crawl_label` on the top edge: it
+holds at `CRAWL_LEAD` for `CRAWL_HOLD`, then slides left at `CRAWL_CPS`, with `CRAWL_GAP` of
+bare line before it comes round again. The bottom edge is the time bar (`━` lit, `─` spent). The
+edge colour still pulses on the beat (`_edge_now`) and goes to ink on a renewed note's flash.
+`_crawl_label` is heading, text, then mode and theme when the text does not name the mode; if that
+fails `crawl_fits` (too long, a wide letter) or has many lines, the text goes inside under the
+picture and only heading and mode ride the edge. First try was a loop round the whole edge,
+clockwise: the bottom read backwards ("cissalc · sraB"). Any loop flips one side, so the words
+keep to the top. `_full_rows` counts the box as picture + 2. Minimal banners: locked (user,
+2026-12-07, "glad with how they are").
+
 **Minimal alerts are glass (2026-12-03).** `glass()` is true for every severity in the minimal style
 (barebones excepted). A warning or error gets `alert_rows`: a `▌` stripe leading each row in the
 card's edge colour (the warning or error colour), dim for the rows from the top as the note's time
