@@ -333,7 +333,8 @@ spektr draws it itself when pixels are on sixel: Lyric Line and Lyrics in the te
 Bootleg in a box inside its frame, the Gonios in a box at the foot, TTY's typed line in a box.
 Which face a script gets: `fontstyles.native` (`NATIVE` shipped, `SYSTEM` Windows' own).
 Pixels off, the line goes to the terminal: its colour splits only at spaces (`direct.text_over`), so
-the sweep moves word by word there. With pixels off it still goes to the terminal: turn pixels on.
+the sweep moves word by word there.
+Lyric Rain romanised a song while a notice showed: fixed (`lyric_rain._rain_native`). With pixels off it still goes to the terminal: turn pixels on.
 
 **Big lyric line cut at the top or bottom, or the reading under it bigger than the line.** Fixed
 2026-12-08 (`render/stage.py` `_fit`, `_ink`, `_line`). If it comes back, draw the sheet with

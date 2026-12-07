@@ -86,3 +86,10 @@ both kinds. First frame of a 60-line song: ~60 ms once; frames after ~1 ms.
 
 Tuned the same day side by side: the user picked drift 1.0 (the whole line height while sung)
 and a glide of at least 0.7 s, over 0.5 and 0.45 s.
+
+## Native needs only the setting (2026-12-08)
+
+`_rain_native`: lyrics script native is enough. Rain used the lyric modes' `_native`, which also
+wants `Ctx.overlay`, the list of lines handed to the terminal. The widget hands none while a
+notice shows or the theme is see-through (Textual paints then), so Rain romanised the song for as
+long as a notice stayed up. Rain draws its own dots; it never used the overlay.

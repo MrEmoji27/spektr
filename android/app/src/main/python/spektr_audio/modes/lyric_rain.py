@@ -56,7 +56,6 @@ from .lyrics import (
     _finite,
     _gain,
     _latin,
-    _native,
     _put,
     _say,
     _undrawable,
@@ -278,6 +277,14 @@ def _dot_layout(st: dict, lines, ctx: Ctx, latin: bool, view) -> dict | None:
     return st["dots"]
 
 
+def _rain_native(ctx: Ctx) -> bool:
+    """Lyrics script native: Rain draws the song's own letters as its own dots. It needs no text
+    handed to the terminal (``Ctx.overlay``), so it does not wait for one: the overlay goes away
+    while a notice shows or the theme is see-through, and Rain fell back to Latin letters then
+    (user's screenshot, 2026-12-08: the Shift+F notice up, a song romanised)."""
+    return getattr(ctx, "lyric_script", "original") == "native"
+
+
 def _native_song(st: dict, lines) -> bool:
     """Whether a line of the song is in a script of its own (Indian, Arabic: ``LT.has_native``),
     worked out once per song."""
@@ -472,14 +479,14 @@ def lyric_rain(ctx: Ctx):
         message = _MESSAGES["none"]
     else:
         message = _undrawable(ctx.scratch("lyric_rain_script", dict), lines)
-        if _native(ctx) and _native_song(st, lines):
+        if _rain_native(ctx) and _native_song(st, lines):
             message = None if _native_layout(st, lines, ctx, view) is not None else (message and _RAIN_LATIN)
     if message:
         st["clock"] = None
         return _say(ctx, message, getattr(view, "track", None))
 
     latin = _latin(ctx)
-    dots = st.get("native") if _native(ctx) and _native_song(st, lines) else None
+    dots = st.get("native") if _rain_native(ctx) and _native_song(st, lines) else None
     dots = dots or _dot_layout(st, lines, ctx, latin, view)
     lay = dots if dots is not None else _layout(st, lines, w, h, latin, view)
     target = _song_time(view, lay["times"], lay["real"], index, progress)

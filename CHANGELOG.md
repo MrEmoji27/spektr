@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyric Rain keeps native letters while a notice shows (2026-12-08).** It romanised the song
+whenever a notice was up or the theme was see-through: it waited for a terminal overlay it never
+uses.
+
 **The font list says what a mode leaves out (2026-12-08).** Shift+F on TTY (or Lyrics) shows a warning
 over the list: not every font fits, which ones are left out and why, your own fonts by name (TTY
 takes only monospaced ones). The TTY style setting says the same.
