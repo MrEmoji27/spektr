@@ -312,7 +312,12 @@ def test_lyric_gonio_prints_a_native_line_at_its_foot_and_spells_no_question_mar
     assert "?" not in "".join(chr(int(c)) for c in codes.ravel())
 
 
-def test_lyric_rain_names_the_modes_that_show_another_script():
+def test_lyric_rain_names_the_modes_that_show_another_script(monkeypatch):
+    """Where spektr cannot draw text (Android) Rain says which modes show the script. On Windows
+    it rains in the script's own letters (2026-12-08)."""
+    from spektr_audio.render import textraster
+
+    monkeypatch.setattr(textraster, "available", lambda: False)
     codes, _over = _lyric_frame("Lyric Rain", ["حبيبي يا نور العين"], "native")
     text = "".join(chr(int(c)) for c in codes.ravel())
     assert "Latin dots" in text
