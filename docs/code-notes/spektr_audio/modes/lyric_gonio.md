@@ -181,3 +181,11 @@ Cost: 0.7 ms at 190x50, 2.4 ms at 380x100. Lyric Gonio itself is not changed.
 With lyrics script native, a line in a script the grid cannot hold is not spelt by the beam (it
 spelt the `???` its Latin form came out as): the renderer prints it at the foot (`Ctx.overlay`),
 the sung clusters lit, the reading under it.
+
+## Native line at the foot, on the desktop (2026-12-08)
+
+With `ctx.stage` and `ctx.stage_apart` (Windows, pixels on sixel) the native line is not handed to
+the terminal. Three rows at the foot are cleared and the sheet gets `box` (those rows, full width
+less 2 each side); spektr draws the line and its reading there. The Gonios draw at double detail
+under pixels; a frame with a box is drawn at the plain size instead (`ui/widget.py`), as a frame
+with a line handed to the terminal always was.

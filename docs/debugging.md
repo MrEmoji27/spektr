@@ -330,7 +330,7 @@ script's own face (no style); Latin lines stay in the grid's letters.
 or Bootleg.** Fixed 2026-12-08. Such a line was handed to Windows Terminal as text, and once the
 sweep colours it part by part, Windows Terminal crams the letters (a paused line looked fine). Now
 spektr draws it itself when pixels are on sixel: Lyric Line and Lyrics in the terminal style,
-Bootleg in a box inside its frame. With pixels off it still goes to the terminal: turn pixels on.
+Bootleg in a box inside its frame, the Gonios in a box at the foot. With pixels off it still goes to the terminal: turn pixels on.
 
 **Big lyric line cut at the top or bottom, or the reading under it bigger than the line.** Fixed
 2026-12-08 (`render/stage.py` `_fit`, `_ink`, `_line`). If it comes back, draw the sheet with

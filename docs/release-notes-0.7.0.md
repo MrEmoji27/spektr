@@ -587,7 +587,7 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 - **Tamil and the other Indian scripts read right in Lyric Line, Lyrics and Bootleg.** A native
   line was printed by Windows Terminal, and once it played the letters piled onto each other.
   spektr draws those lines itself now, each script in its own free face (the tablet's); in
-  Bootleg the line sits in a box in the middle of its frame.
+  Bootleg the line sits in a box in the middle of its frame, in the Gonios at the foot.
 - **Big lyrics are not cut off.** At the large sizes the line's top and bottom marks and the reading
   under it no longer run off the edge, and the reading is never bigger than the line.
 - **Word-timed Japanese reads as Japanese.** Lyrics timed letter by letter showed with a space

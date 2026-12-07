@@ -36,6 +36,7 @@ from .lyrics import (
     reading_for,
     reading_row,
     safe_text,
+    stage_sheet,
     wrap,
 )
 
@@ -382,7 +383,15 @@ def _draw(ctx: Ctx, hollow: bool):
         # Another script (lyrics script native): the renderer prints it at the foot, the trace
         # cleared behind it, the sung clusters lit.
         top = min(h - 2, int(h * 0.78))
-        if h >= 6:
+        if h >= 8 and getattr(ctx, "stage", None) is not None and getattr(ctx, "stage_apart", False):
+            # The desktop with pixels: spektr draws the line and its reading in a box at the foot.
+            # Windows Terminal crams Indian scripts once the sweep rewrites them (2026-12-08).
+            top, rows = min(top, h - 4), 3
+            codes[top:top + rows, :] = SPACE
+            stage_sheet(ctx, "line")
+            ctx.stage.update(box=(top, 2, rows, max(4, w - 4)), track="", backdrop="off", playing=None,
+                             gain=0.9)
+        elif h >= 6:
             codes[top, :] = SPACE
             said = reading_for(ctx, lines, index)
             if said and top + 1 < h - 1:

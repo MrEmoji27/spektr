@@ -57,7 +57,7 @@ from .warm import ModeWarmer
 #: The lyric modes whose words can be drawn as real text, as on Android (spektr_android.STAGE_MODES).
 STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "TTY"})
 #: Modes that hand only their native-script lines to real text, in a box of their own (desktop).
-APART_MODES = frozenset({"Bootleg"})
+APART_MODES = frozenset({"Bootleg", "Lyric Gonio", "Lyric Gonio Hollow"})
 
 
 def _cells_where(a, mask: np.ndarray) -> np.ndarray:
@@ -1184,7 +1184,7 @@ class AudioVisualizer(Widget):
         staged = self._stage_wanted(name)
         # Native script goes to real text in its own face, not to the terminal (Windows Terminal
         # crams Tamil once the sweep rewrites it): Lyric Line and Lyrics in the terminal style
-        # (the grid's letters for what they hold), Bootleg always (a box in its frame).
+        # (the grid's letters for what they hold), Bootleg and the Gonios always (a box).
         apart = (not staged and self._stage_possible(name)
                  and (name in APART_MODES
                       or name in ("Lyric Line", "Lyrics") and self._style_of(name) == "terminal"))
@@ -1928,6 +1928,11 @@ class AudioVisualizer(Widget):
             if undo:
                 self.app._driver.write(undo)
                 self._screen.forget()
+        if pixels and scale > 1 and (self._stage_sheet or {}).get("box"):
+            # A dot mode (the Gonios) asked for a box of real text: its cells are the plain
+            # size's, so the frame is drawn plain, as a native line handed to the terminal was.
+            scale = 1
+            codes, cidx, bidx, clear = self._rows(region, 1, self._picture(1))
         if pixels and self._stage_takes(scale):
             grid = (codes, cidx, bidx, clear) if self._stage_grid() else None
             self._paint_stage(region, skip, grid=grid)

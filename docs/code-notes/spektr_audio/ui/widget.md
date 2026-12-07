@@ -1343,3 +1343,7 @@ the line is drawn at the box's pixel size and placed into a region-sized picture
 outside are never sent; `_cells_where` picks the grid cells round the picture for the change test;
 `under` (cells the grid must not write) is the mask's inverse. `_stage_grid` says when the grid
 goes with the picture (TTY, a box). `_stage_takes` takes a box only at scale 1.
+
+The Gonios joined `APART_MODES` the same day. They are dot modes, drawn at double detail under
+pixels, and a box is in plain cells: when the sheet has a box at double detail the frame is drawn
+again at the plain size before painting.

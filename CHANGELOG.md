@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyric Gonio and Gonio Hollow draw native lines themselves (2026-12-08).** As Bootleg: a box of
+real text at the foot (three rows, line and reading) instead of the swept line handed to Windows
+Terminal. A frame with a box is drawn at the plain size, not double detail.
+
 **Big lyric lines stay whole; stamped words stay whole (2026-12-08).** At large to huge size in a
 short space the big line's marks and the reading under it ran off the top and bottom, and the
 reading came out bigger than the line. The line now fits by its ink and the reading is at most

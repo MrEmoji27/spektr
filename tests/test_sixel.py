@@ -757,7 +757,7 @@ def test_real_text_goes_out_as_pixels(tmp_path, mode):
 def test_a_line_handed_to_the_terminal_as_text_is_not_lost_under_pixels(tmp_path, mode):
     """Native script hands a line over as text (Ctx.overlay). An image has no text on it, so such
     a picture goes as cells: under sixel these modes showed no words at all (2026-11-29).
-    Lyric Line and Bootleg no longer hand it to the terminal on Windows (2026-12-08: Windows
+    Lyric Line, Bootleg and the Gonios no longer hand it to the terminal on Windows (2026-12-08: Windows
     Terminal crammed Tamil): spektr draws the line as real text, so it goes out as a picture."""
     import asyncio
 
@@ -784,10 +784,11 @@ def test_a_line_handed_to_the_terminal_as_text_is_not_lost_under_pixels(tmp_path
             sent = []
             _paint(viz, sent)
             seen["sent"], seen["cells"], seen["sheet"] = "".join(sent), viz._shown, viz._stage_sheet
+            seen["staged"] = viz._stage_sent is not None      # the real-text painter ran
 
     asyncio.run(run())
-    if mode in ("Lyric Line", "Bootleg") and textraster.available():
-        assert seen["sheet"] and seen["sheet"]["lines"] == (line,) and "P" in seen["sent"]
+    if mode != "TTY" and textraster.available():
+        assert seen["sheet"] and seen["sheet"]["lines"] == (line,) and "P" in seen["sent"] and seen["staged"]
         return
     shown = re.sub("\x1b\[[0-9;?]*[A-Za-z]", "", seen["sent"])
     assert "नीला" in shown
