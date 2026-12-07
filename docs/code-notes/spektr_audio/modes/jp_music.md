@@ -294,10 +294,9 @@ One row of sixteen big pads, a light chasing across them once a bar.
 Each pad lights in the colour of the drum that landed on its step -- a
 kick deep, a snare in the middle, a hat hot -- and a step two drums share
 is split between them. The bar before stays as a line at the foot of its
-pads until the new bar writes over it. Above the pads, a display shows
-the tempo, the key when it is known, and four beat lamps; under them, the
-drums on each step by letter and the step numbers, the fours marked the
-way a panel prints them.
+pads until the new bar writes over it. (It had a display above the pads,
+tempo, key and four beat lamps, and the drum letters and step numbers
+under them; all went 2026-12-07: no text.)
 
 *Line 588, above `pad_h = min(12, rows - 8) if rows >= 11 else rows - 6`:*
 
@@ -439,10 +438,12 @@ bytes back into the terminal's glyphs and colours, every frame.
 ## JP Panel's meters and counter (2026-12-03, gone 2026-12-07)
 
 Gone with the rest of the JP text (the user: "yea remove them"): the display row (TEMPO, key,
-four beat lamps), this row (meters, counter) and the drum letters under the pads. The panel is the
-lamp row, the pads and the step numbers now, centred as one block of `pad_h + 2` rows. JP Chords
-lost its foot line (past chords, the key; the history it kept went too), JP Tracker its lane
-names. What follows is how it was.
+four beat lamps), this row (meters, counter), the drum letters and the step numbers under the
+pads. The panel is the lamp row and the pads now, centred as one block of `pad_h + 1` rows. JP
+Chords lost its foot line (past chords, the key; the history it kept went too) and the note names
+under its keys; its big chord name stays, the picture. JP Tracker lost its gutter (note names,
+lane names): the roll is the whole width. `_text` and `_tonic` went with them. What follows is how
+it was.
 
 The row under JP Panel's display was empty. It now carries what the front of a drum machine
 carries: two eight bulb channel meters at the left, and a `BAR nnn` counter at the right, or

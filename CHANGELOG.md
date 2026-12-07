@@ -32,10 +32,11 @@ and such?", then "yea remove them". Gone: the display strip over JP Bars, JP Dri
 (the mode word, the clock, the L and R meters), JP Pulse's reading and meters in the hub, JP
 Panel's TEMPO, key, beat lamps, L and R meters, BAR counter and the drum letters under its pads,
 JP LED Wall's section name, clock and meters, JP Chords' line of past chords and its key, JP
-Tracker's HAT, SNR and KCK. What stays is a scale: the frequencies under the bars, the step
-numbers under Panel's pads, the note names by Tracker's roll and under Chords' keys, and the big
-chord name that is Chords' picture. The ladders get their two rows back; LED Wall's pads fill
-the screen. Goldens moved for the eight modes.
+Tracker's HAT, SNR and KCK. Then, of the scale kept at the bottom, the user: still text. So the
+frequency scale under the bars, Panel's step numbers and the note names in Tracker and Chords
+went too. No JP mode prints a letter or a digit; Chords' chord name, drawn in big block letters,
+is its picture and stays. The ladders run the whole height, as on the tablet; LED Wall's pads
+fill the screen. Goldens moved for the eight modes.
 
 **Postcards sharp and bigger (2026-12-07).** The postcard's picture came
 out blurry: half blocks, two pixels a cell, smeared a thin line and washed out a stipple. Now it is

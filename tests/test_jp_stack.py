@@ -5,7 +5,7 @@ import numpy as np
 from test_jp_music import DT, H, ctx
 
 import spektr_audio.modes as M
-from spektr_audio.modes.jp import _LED, bulb_row_index, panel_rows
+from spektr_audio.modes.jp import _LED, bulb_row_index
 
 
 def _run(state, level, frames, t0=0.0):
@@ -16,8 +16,7 @@ def _run(state, level, frames, t0=0.0):
 
 
 def _lit(codes):
-    head, rows, _ = panel_rows(H)
-    return (codes[head:head + rows] == _LED)[bulb_row_index(rows)]
+    return (codes == _LED)[bulb_row_index(H)]
 
 
 def test_it_is_in_the_family_and_desktop_only():

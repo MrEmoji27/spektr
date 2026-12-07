@@ -316,7 +316,7 @@ def test_peaks_and_trails_never_cover_a_lit_bulb():
         pk = np.maximum(pk - 0.6 * DT, sm)
         ctx = _ctx(120, 40, state, t, sm.copy(), pk.copy())
         codes = fn(ctx)[0]
-        head, rows, _ = K.panel_rows(40)
+        head, rows = 0, 40                                   # no strips: the ladder is the screen
         col_band, active = M.band_columns(120, ctx.n_display)
         levels = np.where(active, ctx.display_bands(ctx.n_display)[col_band], 0.0)
         lit_rows = K.crest_bulb(levels, rows) + 1            # bulbs lit per column

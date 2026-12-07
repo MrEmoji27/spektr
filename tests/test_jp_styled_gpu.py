@@ -52,4 +52,4 @@ def test_the_styled_cells_are_the_terminals_glyphs(name):
         shown = codes != SPACE
         assert (colour[shown] == np.clip(cidx, 0, 255)[shown]).all(), f"frame {k}"
         shapes |= set(np.unique(shape).tolist())
-    assert JM.CELL_TEXT in shapes and len(shapes) >= 3
+    assert JM.CELL_TEXT not in shapes and len(shapes) >= 3, "no text (2026-12-07), but shapes"

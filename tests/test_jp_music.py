@@ -226,25 +226,17 @@ def test_the_beat_shows(name, monkeypatch):
     assert got["beat_ratio"] >= RESPONSE[name] * 0.8, got
 
 
-# What text a JP face may print: the frequency scale, step numbers, note and chord names.
-_SCALE_TEXT = set("0123456789k") | set("ABCDEFGmajdisu#b7.N")
-
-
-@pytest.mark.parametrize("name", ["JP Bars", "JP Drift", "JP Stack", "JP Pulse", "JP Panel",
-                                  "JP LED Wall", "JP Tracker"])
-def test_no_jp_face_prints_words(name):
+@pytest.mark.parametrize("name", ["JP Bars", "JP Drift", "JP Stack", "JP Pulse", "JP Sequencer",
+                                  "JP LED Wall", "JP Chords", "JP Panel", "JP Tracker"])
+def test_no_jp_face_prints_text(name):
     """2026-12-07, the user, of the JP modes: "why do we have the text and such?", then "yea
-    remove them". The words, clocks, L and R meters, TEMPO, BAR, section names and drum names
-    went; a scale (frequencies, steps, notes) stays."""
+    remove them"; then, of the scale and step numbers left at the bottom: still text. No JP mode
+    prints a letter or a digit. (JP Chords' chord name is drawn in big block letters: the picture.)"""
     st: dict = {}
     for i in range(40):
         codes, _ = draw(name, st, t=i * DT, level=0.4, w=113, h=34, onsets=i % 8 == 0,
                         onset_strength=0.9, tempo_bpm=120.0, beat_phase=(i * DT * 2) % 1.0,
                         drums={"kick": 0.9, "snare": 0.5, "hat": 0.5}, key="C major",
                         chroma=np.eye(12, dtype=np.float32)[0])
-    words = "".join(chr(int(c)) for c in codes.ravel() if chr(int(c)).isascii() and chr(int(c)).isalpha())
-    assert not set(words) - _SCALE_TEXT, f"{name} prints {sorted(set(words) - _SCALE_TEXT)}"
-    if name == "JP Pulse":
-        assert not any(chr(int(c)).isdigit() for c in codes.ravel()), "no reading in the hub"
-    for word in ("TEMPO", "BAR", "HAT", "SNR", "KCK", "SPECTRUM", "LEVEL", "STACK", "CALM", "key of"):
-        assert word not in "".join(chr(int(c)) for c in codes.ravel())
+        text = sorted({chr(int(c)) for c in codes.ravel() if chr(int(c)).isascii() and chr(int(c)).isalnum()})
+        assert not text, f"{name} prints {text} at frame {i}"

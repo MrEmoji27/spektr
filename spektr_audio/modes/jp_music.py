@@ -59,26 +59,6 @@ def _pitch_heat(p: int) -> float:
     return 0.25 + 0.7 * p / 11.0
 
 
-def _tonic(ctx: Ctx) -> int | None:
-    """The key's tonic as a pitch class, when the key is known well enough."""
-    if not ctx.key or ctx.key_uncertain or ctx.key_confidence < _KEY_SURE:
-        return None
-    name = ctx.key.split()[0]
-    return _PITCHES.index(name) if name in _PITCHES else None
-
-
-def _text(codes, cidx, row: int, col: int, s: str, colour: int) -> None:
-    """Write ``s`` into the frame at ``row``, ``col``, clipped to the frame."""
-    h, w = codes.shape
-    if not 0 <= row < h:
-        return
-    for i, ch in enumerate(s):
-        c = col + i
-        if 0 <= c < w and ch != " ":
-            codes[row, c] = ord(ch)
-            cidx[row, c] = colour
-
-
 _PADS = 8
 
 _PAD_TAU = 0.12
@@ -514,11 +494,10 @@ def jp_chords(ctx: Ctx):
     hot = int(np.asarray(ctx.ramp(np.float32(1.0))))
     colours = [int(np.asarray(ctx.ramp(np.float32(_pitch_heat(p))))) for p in range(12)]
     kb_w = 7 * (kw + 1) - 1
-    y = (rows - (big + kb_rows + 4)) // 2
+    y = (rows - (big + kb_rows + 3)) // 2
     name_top = y
     line_row = name_top + big
     kb_top = line_row + 2
-    labels = kb_top + kb_rows
     kx = (w - kb_w) // 2
 
     chord = st["chord"]
@@ -570,12 +549,8 @@ def jp_chords(ctx: Ctx):
         cidx[kb_top:kb_top + upper, left:left + bw] = col
         centres[p] = mid
 
-    for p in sorted(tones, key=lambda p: centres[p]):
-        _text(codes, cidx, labels, centres[p] - (len(_PITCHES[p]) - 1) // 2,
-              _PITCHES[p], colours[p])
-
-    # The line under the keys (the last chords' names, "key of ...") went 2026-12-07: the user,
-    # asked why the JP modes print text, said remove it. The note names under the keys stay.
+    # The line under the keys (the last chords' names, "key of ...") and the note names under the
+    # keys went 2026-12-07: the user, asked why the JP modes print text, said remove it.
     return codes, cidx
 
 
@@ -624,12 +599,11 @@ def jp_panel(ctx: Ctx):
     group_c = [int(np.asarray(ctx.ramp(np.float32(g)))) for g in _GROUP_HEAT]
     x0 = (w - (pad_w * _STEPS + gap * (_STEPS - 1))) // 2
     level = min(1.0, float(ctx.range(0.0, 1.0)))
-    # No display, no words (2026-12-07, the user: remove the text): the lamp row, the pads, and
-    # the step numbers under them. The TEMPO, key, beat lamps, L and R meters, BAR counter and
-    # the drum letters under each pad went.
-    y = (rows - (2 + pad_h)) // 2
+    # No display, no words (2026-12-07, the user: remove the text): the lamp row and the pads.
+    # The TEMPO, key, beat lamps, L and R meters, BAR counter, the drum letters and the step
+    # numbers under each pad went.
+    y = (rows - (1 + pad_h)) // 2
     lamp, pad_top = y, y + 1
-    numbers = pad_top + pad_h
 
     for s in range(_STEPS):
         left = x0 + s * (pad_w + gap)
@@ -676,9 +650,6 @@ def jp_panel(ctx: Ctx):
                 cidx[r1 - up:r1, c0:c1] = np.asarray(ctx.ramp(
                     np.linspace(min(1.0, 0.2 + 0.8 * level), 0.2, up, dtype=np.float32)))[:, None]
 
-        num = str(s + 1)
-        _text(codes, cidx, numbers, mid - (len(num) - 1) // 2, num,
-              tab if s % 4 == 0 else recede)
     return codes, cidx
 
 
@@ -692,8 +663,7 @@ _FREE_BPM = 120.0
 def jp_tracker(ctx: Ctx):
     """A timeline running right to left, the present at the right edge."""
     rows, w = ctx.h, ctx.w
-    gutter = 4 if w >= 40 else 0
-    n = w - gutter
+    n = w           # no gutter: it held note names and HAT, SNR, KCK (no text since 2026-12-07)
     lane_h = 2 if rows >= 24 else 1
     roll = rows - (3 * lane_h + 2) - 1
     if n < 8 or roll < 6:
@@ -733,12 +703,10 @@ def jp_tracker(ctx: Ctx):
     codes = np.full((rows, w), SPACE, dtype=np.int32)
     recede = recede_index(ctx.palette)
     cidx = np.full((rows, w), recede, dtype=np.int32)
-    body_c = codes[:, gutter:]
-    body_i = cidx[:, gutter:]
+    body_c, body_i = codes, cidx
     beat_cols = st["grid"] == 1
     bar_cols = st["grid"] == 2
 
-    tonic = _tonic(ctx)
     for p in range(12):
         line = round((11 - p) * (roll - 1) / 11)
         colour = int(np.asarray(ctx.ramp(np.float32(_pitch_heat(p)))))
@@ -747,8 +715,6 @@ def jp_tracker(ctx: Ctx):
         body_c[line, v > 0.2] = _PEAK
         body_c[line, v > 0.5] = _LED
         body_i[line, v > 0.2] = colour
-        if gutter:
-            _text(codes, cidx, line, 0, _PITCHES[p], colour if p == tonic else recede)
 
     for r, (_, heat) in enumerate(_ROWS):
         top = roll + 1 + r * (lane_h + 1)
@@ -758,7 +724,6 @@ def jp_tracker(ctx: Ctx):
         body_c[top + lane_h - 1, beat_cols] = _OFF
         body_c[top:top + lane_h, shown] = _LED
         body_i[top:top + lane_h, shown] = colour
-        # No HAT, SNR, KCK in the gutter (2026-12-07): the lane's colour says which drum.
 
     body_c[(body_c == SPACE) & bar_cols[None, :]] = ord("│")
     return codes, cidx
