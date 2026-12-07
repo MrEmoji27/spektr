@@ -35,6 +35,14 @@ def _desktop_analyser_rate():
 
 
 @pytest.fixture(autouse=True)
+def _plugged_in(monkeypatch):
+    """Tests see a machine on the charger. The real reading made the pacing tests fail on battery
+    (eco went to 30 fps). A test about power sets its own."""
+    from spektr_audio.platform import power as power_probe
+    monkeypatch.setattr(power_probe, "power", lambda: power_probe.Power(False, 100, False))
+
+
+@pytest.fixture(autouse=True)
 def _isolated_config_dir(tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("spektr-config")
     monkeypatch.setattr(config, "config_dir", lambda: folder)
