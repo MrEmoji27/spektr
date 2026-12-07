@@ -530,3 +530,75 @@ def test_bootleg_puts_a_native_line_in_a_box_of_real_text(monkeypatch):
     viz.app.lyrics_view = lambda **_k: _view(lines=("hello there", "the night train hums", "goodbye now"))
     viz._render_mode("Bootleg", Frame(silent=False), 120, 34, 0)
     assert viz._stage_sheet is None
+
+
+#: One line in each script, one script per face spektr picks (shipped or Windows' own).
+EVERY_SCRIPT = {
+    "Hindi": "मेरा दिल गाता है", "Bengali": "আমার সোনার বাংলা", "Punjabi": "ਮੇਰਾ ਦਿਲ ਗਾਉਂਦਾ ਹੈ",
+    "Gujarati": "મારું દિલ ગાય છે", "Odia": "ମୋ ମନ ଗାଏ ଗୀତ", "Tamil": "ஜீவன் நதி, காதல் கடல்",
+    "Telugu": "నా మనసు పాడుతోంది", "Kannada": "ನನ್ನ ಮನಸು ಹಾಡುತ್ತಿದೆ", "Malayalam": "എന്റെ ഹൃദയം പാടുന്നു",
+    "Sinhala": "මගේ හදවත ගයනවා", "Urdu": "میرا دل گاتا ہے", "Arabic": "حبيبي يا نور العين",
+    "Thai": "ฉันรักเธอตลอดไป", "Lao": "ຂ້ອຍຮັກເຈົ້າ", "Khmer": "ខ្ញុំស្រលាញ់អ្នក", "Burmese": "ငါမင်းကိုချစ်တယ်",
+    "Tibetan": "ང་ཁྱེད་རང་ལ་དགའ།", "Georgian": "მიყვარხარ ძალიან", "Armenian": "Ես քեզ սիրում եմ",
+    "Amharic": "እወድሻለሁ ለዘላለም", "Santali": "ᱤᱧ ᱫᱚ ᱥᱮᱨᱮᱧ", "Dhivehi": "އަހަރެން ލޯބިވޭ",
+}
+
+
+@pytest.mark.skipif(not __import__("spektr_audio.render.textraster", fromlist=["x"]).available(),
+                    reason="real text needs Windows GDI")
+@pytest.mark.parametrize("mode", ["Lyric Line", "Lyrics", "Bootleg", "TTY", "Lyric Gonio"])
+@pytest.mark.parametrize("script", sorted(EVERY_SCRIPT))
+def test_every_native_script_is_drawn_by_spektr_in_every_lyric_mode(monkeypatch, script, mode):
+    """User, 2026-12-08: not just Tamil, every native script. On Windows with pixels, a line the
+    grid cannot hold goes to spektr's own drawing (never handed to the terminal), in a face that
+    has its letters, and comes out with ink."""
+    import reactivity
+
+    from spektr_audio.analysis import Frame
+    from spektr_audio.render import stage
+    from spektr_audio.render import textraster as TR
+    from spektr_audio.ui import widget as W
+
+    line = EVERY_SCRIPT[script]
+    lines = (line, line + " " + line.split()[0], line)
+    viz = reactivity._widget([0.0])
+    viz.settings.lyrics_script, viz.settings.barebones = "native", True
+    viz.settings.lyric_style = viz.settings.tty_style = "terminal"
+    viz.set_mode(mode)
+    monkeypatch.setattr(viz, "_painting_directly", lambda: True)
+    monkeypatch.setattr(viz, "_sixel_wanted", lambda: True)
+    monkeypatch.setattr(W.textraster, "available", lambda: True)
+    viz._dissolve_from = None
+    viz.app.lyrics_view = lambda **_k: _view(0.5, 1, lines)
+    for _ in range(40):
+        viz._render_mode(mode, Frame(silent=False), 120, 34, 0)
+    sheet = viz._stage_sheet
+    assert sheet, f"{script} in {mode}: not handed to spektr's drawing"
+    assert not viz._native_now(), "nothing handed to the terminal"
+    shown = [it["text"] for it in sheet.get("items", ())] or [t for t in sheet["lines"] if t.strip()]
+    for text in shown:
+        family, _w = stage.styled("terminal", text, mode, 700)
+        assert stage._has(family, text), f"{script}: {family} lacks letters of {text!r}"
+    box = sheet.get("box")
+    w, h = ((box[3] * 10, box[2] * 20) if box else (1200, 680))
+    can = stage.Stage().draw(sheet, w, h, (10, 20), [(i, i, i) for i in range(0, 256, 8)], (0, 0, 0),
+                             10.0, 0.016, style="terminal")
+    assert (can.img > 0).any(), f"{script} in {mode}: drawn blank"
+    assert TR.available()
+
+
+@pytest.mark.skipif(not __import__("spektr_audio.render.textraster", fromlist=["x"]).available(),
+                    reason="real text needs Windows GDI")
+@pytest.mark.parametrize("script", sorted(EVERY_SCRIPT))
+def test_every_native_script_rains_in_its_own_letters(script):
+    from spektr_audio.modes import lyric_rain
+
+    line = EVERY_SCRIPT[script]
+    lines = (line, line + " " + line.split()[0], line)
+    state: dict = {}
+    for _ in range(3):
+        codes, _c = lyric_rain.lyric_rain(ctx_for(_view(0.5, 1, lines), w=120, h=34, state=state,
+                                                  lyric_script="native", overlay=[]))[:2]
+    rain = next(v for k, v in state.items() if k[0] == "lyric_rain")
+    assert rain.get("native") is not None, script
+    assert ((codes > 0x2800) & (codes <= 0x28FF)).any(), f"{script}: no dots"

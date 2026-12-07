@@ -212,7 +212,7 @@ def _centre(w: int, width: int) -> int:
 def _draw_native(ctx: Ctx, y: int, item: tuple, burn: float) -> tuple[int, int]:
     """The line being sung in another script, as text for the renderer (``Ctx.overlay``): the
     clusters sung so far, hot, centred; where the cursor goes after them."""
-    _kind, text, progress, synced = item
+    _kind, text, progress, synced = item[:4]
     groups = LT.clusters(text)
     typed = LT.native_progress(text, progress) if synced else len(groups)
     shown = "".join(groups[:typed])
@@ -226,7 +226,14 @@ def _draw_native(ctx: Ctx, y: int, item: tuple, burn: float) -> tuple[int, int]:
     return y, x0 + cells
 
 
+#: Rows the line being sung takes when spektr draws a native line itself (``Ctx.stage_apart``):
+#: big, as the figlet line is for the grid's scripts.
+_NATIVE_ROWS = 3
+
+
 def _height(item) -> int:
+    if item[0] == "native" and len(item) > 4:
+        return item[4]
     return item[1].height + 1 if item[0] == "art" else 1
 
 
@@ -303,7 +310,12 @@ def tty(ctx: Ctx):
     note, text, progress, synced, fill, playing = BL._note(ctx, st)
     # Android, real text: the app draws the words (the lines so far and the one being typed) in the
     # band between the prompt and the foot; the grid keeps the terminal round them.
-    staged = getattr(ctx, "stage", None) is not None
+    # Windows, terminal style, pixels on: ``stage_apart``. The grid keeps the terminal; only the
+    # lines in a script it cannot hold go to real text, each in its box (2026-12-08: Windows
+    # Terminal crammed them).
+    apart = getattr(ctx, "stage", None) is not None and getattr(ctx, "stage_apart", False)
+    boxes: list = []
+    staged = getattr(ctx, "stage", None) is not None and not apart
     if staged:
         stage_sheet(ctx, "tty")
         ctx.stage["band"] = ((top + 1) / h, (h - 1) / h)
@@ -336,7 +348,7 @@ def tty(ctx: Ctx):
         elif text and st.get("native_line") and _native(ctx):
             # A script the grid cannot hold (lyrics script native): one row of real text, handed to
             # the renderer, typed out a letter cluster at a time as it is sung.
-            block = [("native", text, progress, synced)]
+            block = [("native", text, progress, synced, _NATIVE_ROWS if apart else 1)]
         elif text:
             block = _block(ctx, text, progress, synced, age, burn, calm, room)
             said = reading_for(ctx, tuple(getattr(view, "lines", ()) or ()), index)
@@ -397,6 +409,18 @@ def tty(ctx: Ctx):
             level[: LT.width(_USER)] = _PROMPT
             late.append((y, _X, LT.clip(row, w - _X), level))
             end = (y, _X + LT.width(row))
+        elif apart and (kind == "native" or (kind == "lyric" and _native(ctx) and LT.has_native(item[1]))):
+            if kind == "native":
+                _k, line, prog, sync = item[:4]
+                typed = LT.native_progress(line, prog) if sync else len(LT.clusters(line))
+                boxes.append({"row": y, "col": _X, "rows": _height(item), "cols": w - 2 * _X, "text": line,
+                              "lo": None, "hi": min(1.0, B.HOT * max(0.6, burn)), "sung": typed,
+                              "cursor": (blink or (sync and 0.0 < prog < 1.0)) and playing is not False})
+                cursor = False                   # drawn with the words
+            else:
+                level = float(item[2][0]) if len(item[2]) else 0.5
+                boxes.append({"row": y, "col": _X, "rows": 1, "cols": w - 2 * _X, "text": item[1],
+                              "lo": level, "hi": level})
         elif kind == "native" or (kind == "lyric" and _native(ctx) and LT.has_native(item[1])):
             end = _draw_native(ctx, y, item, burn) if kind == "native" else end
             if kind == "lyric":
@@ -421,6 +445,9 @@ def tty(ctx: Ctx):
                 lv[y + r, xs[ink]] = level[ink]
             last = int(np.flatnonzero(shown)[-1]) + 1 if shown.any() else 0
             end = (min(avail - 1, y + art.height - 1), x0 + last)
+    if boxes:
+        stage_sheet(ctx, "items")
+        ctx.stage.update(items=tuple(boxes), mode="TTY", track="", playing=None)
     typing = synced and 0.0 < progress < 1.0
     if cursor and (blink or typing) and end[1] < w and playing is not False:
         late.append((end[0], end[1] + (1 if end[1] > _X else 0), "█", np.array([B.HOT])))

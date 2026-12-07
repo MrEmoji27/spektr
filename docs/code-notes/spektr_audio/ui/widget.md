@@ -1347,3 +1347,6 @@ goes with the picture (TTY, a box). `_stage_takes` takes a box only at scale 1.
 The Gonios joined `APART_MODES` the same day. They are dot modes, drawn at double detail under
 pixels, and a box is in plain cells: when the sheet has a box at double detail the frame is drawn
 again at the plain size before painting.
+
+TTY joined the terminal-style split the same day, with sheet kind "items": several boxes at once.
+`_paint_stage` turns each item's cells off in `outside`; the canvas is the whole region.

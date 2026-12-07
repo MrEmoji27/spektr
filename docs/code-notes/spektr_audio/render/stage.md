@@ -75,3 +75,13 @@ leave room for it, and when nothing fits the reading goes.
 `sung_clusters` (2026-12-08): progress is in cells for all but Indian scripts and Arabic; the
 clusters are counted by their widths, cached on the block as `_widths`. Android's LyricStage.kt
 still counts clusters (left as it is for now, by the user's word).
+
+## Kind "items" (2026-12-08)
+
+A mode lays out lines in the grid's cells; `_items` draws each in its box: one row of text, as big
+as the box holds (shrunk to its width, then to its ink), centred by ink, `lo`/`hi` levels, `lo`
+None hides what is not sung yet, `cursor` a block after the shown part. TTY uses it. The widget
+paints only the boxes' cells (`_paint_stage`, the `outside` mask) and writes the grid round them.
+
+`_fit` also grows now: a face whose letters sit small in a tall line (Microsoft Himalaya for
+Tibetan) grows up to 2x while it fits the width and its row count.

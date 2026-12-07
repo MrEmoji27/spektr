@@ -30,3 +30,14 @@ pick in EngineManager.kt `SCRIPT_FONTS`). `script` tells the Indian blocks apart
 U+0DFF, 0x80 each). `stage.styled` tries the style's face, then `native`, then the system's. The
 terminal style has no faces, so its real-text lines are exactly the `NATIVE` ones. CJK stay on the
 system faces: 5 MB and more each. Licences appended to fonts/OFL-faces.txt.
+
+## Windows' own faces for the other scripts (2026-12-08)
+
+`SYSTEM` gives a face to each script with none shipped: Odia and Ol Chiki Nirmala UI, Thai, Lao
+and Khmer Leelawadee UI, Burmese Myanmar Text, Tibetan Microsoft Himalaya, Ethiopic Ebrima,
+Thaana MV Boli, Georgian and Armenian Segoe UI. All ship with Windows 10 and 11; `stage.styled`
+still checks each has the letters. `script` tells them apart (`_OTHER`); Arabic presentation forms
+count as Arabic (the byte-order mark does not). `native` returns `NATIVE`, else `SYSTEM`.
+Checked by hand on 26 scripts and by `test_every_native_script_*` (tests/test_native_lyrics.py).
+A false alarm on the way: Arabic looked unjoined, dots gone; the check picture cut rows at 60 px.
+Cairo draws right in GDI.

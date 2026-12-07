@@ -1184,10 +1184,11 @@ class AudioVisualizer(Widget):
         staged = self._stage_wanted(name)
         # Native script goes to real text in its own face, not to the terminal (Windows Terminal
         # crams Tamil once the sweep rewrites it): Lyric Line and Lyrics in the terminal style
-        # (the grid's letters for what they hold), Bootleg and the Gonios always (a box).
+        # (the grid's letters for what they hold), TTY in the terminal style (its native lines in
+        # boxes), Bootleg and the Gonios always (a box).
         apart = (not staged and self._stage_possible(name)
                  and (name in APART_MODES
-                      or name in ("Lyric Line", "Lyrics") and self._style_of(name) == "terminal"))
+                      or name in ("Lyric Line", "Lyrics", "TTY") and self._style_of(name) == "terminal"))
         ctx = Ctx(
             w=w,
             h=h,
@@ -1475,8 +1476,8 @@ class AudioVisualizer(Widget):
         sheet = self._stage_sheet
         if sheet is None or not self._stage_possible(self.mode_name):
             return False
-        if sheet.get("box"):
-            return scale == 1                  # the box is in the grid's cells
+        if sheet.get("box") or sheet.get("items"):
+            return scale == 1                  # the boxes are in the grid's cells
         if sheet["kind"] != "tty":
             return True
         return scale == 1 and not sheet["message"] and sheet["index"] >= 0
@@ -1484,7 +1485,7 @@ class AudioVisualizer(Widget):
     def _stage_grid(self) -> bool:
         """Whether the grid is written as text round the words: TTY's band, Bootleg's box."""
         sheet = self._stage_sheet
-        return sheet["kind"] == "tty" or bool(sheet.get("box"))
+        return sheet["kind"] in ("tty", "items") or bool(sheet.get("box"))
 
     def _stage_words(self) -> dict:
         """The sheet as it is drawn: the reading under a line only with "second line" on."""
@@ -1538,6 +1539,9 @@ class AudioVisualizer(Widget):
         self._stage_at = now
         box = words.get("box")
         top = region.y - self.content_region.y
+        items = [dict(it, row=int(it["row"]) - top) for it in (words.get("items") or ())]
+        if items:
+            words = {**words, "items": items}
         if box:
             b_row, b_col, b_rows, b_cols = (int(v) for v in box)
             b_row -= top
@@ -1565,6 +1569,10 @@ class AudioVisualizer(Widget):
             outside[:] = True
             if box:
                 outside[max(0, b_row):b_row + b_rows, max(0, b_col):b_col + b_cols] = False
+            elif items:
+                for it in items:
+                    r0, c0 = max(0, it["row"]), max(0, int(it["col"]))
+                    outside[r0:max(r0, it["row"] + int(it["rows"])), c0:c0 + int(it["cols"])] = False
             else:
                 first, past = (int(round(share * self.size.height)) - top for share in self._stage_sheet["band"])
                 outside[max(0, first):max(0, past)] = False
@@ -1928,7 +1936,7 @@ class AudioVisualizer(Widget):
             if undo:
                 self.app._driver.write(undo)
                 self._screen.forget()
-        if pixels and scale > 1 and (self._stage_sheet or {}).get("box"):
+        if pixels and scale > 1 and ((self._stage_sheet or {}).get("box") or (self._stage_sheet or {}).get("items")):
             # A dot mode (the Gonios) asked for a box of real text: its cells are the plain
             # size's, so the frame is drawn plain, as a native line handed to the terminal was.
             scale = 1

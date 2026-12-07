@@ -588,6 +588,9 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   line was printed by Windows Terminal, and once it played the letters piled onto each other.
   spektr draws those lines itself now, each script in its own free face (the tablet's); in
   Bootleg the line sits in a box in the middle of its frame, in the Gonios at the foot.
+- **Every script, every lyric mode.** TTY now types Tamil, Hindi, Urdu and the rest itself,
+  big, instead of handing them to the terminal. Thai, Lao, Khmer, Burmese, Tibetan, Amharic, Odia
+  and more each get a proper face. Tested: 22 scripts in all six lyric modes.
 - **Lyric Rain waits for you.** The line being sung holds in the middle until it is sung, then the
   rain moves on. And it rains in Tamil, Hindi, Urdu and the other scripts now (Windows), in
   their own letters.

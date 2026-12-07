@@ -106,3 +106,13 @@ native text): broken on the terminal. Now the line being sung is a "native" bloc
 by the renderer and typed a cluster at a time (`_draw_native`); the cursor leads it, on the left
 for right-to-left. History lines in another script go over as text too, at their rank's level.
 One row, not double: the cursor cannot follow a double-width row.
+
+## Native lines in the terminal style, on Windows (2026-12-08)
+
+With `ctx.stage_apart` (terminal style, pixels on sixel) TTY keeps the grid for the terminal and
+hands each native line to spektr's drawing as a box (`stage_sheet(ctx, "items")`, `items`: row,
+col, rows, cols, text, lo, hi, sung, cursor). The line being typed takes `_NATIVE_ROWS` (3) rows,
+big like the figlet line; the full line is laid out and only the typed clusters shown (`lo`
+None), so letters never shift while typing; the cursor is drawn with the words, after them, or
+before them for a right-to-left script. Dim history lines: one row each. Windows Terminal crammed
+these lines once they were rewritten (the user, about Tamil). Pixels off: the old path.

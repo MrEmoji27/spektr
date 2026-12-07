@@ -119,7 +119,7 @@ def test_tty_types_in_its_pixel_face_and_falls_back_for_other_scripts():
     assert stage.tty_face("The night train hums") == (stage.TTY_FACE, 400)
     assert stage.tty_face(LINES[1], 700) == fontstyles.NATIVE["devanagari"]
     assert stage.tty_face(LINES[2], 700) == fontstyles.NATIVE["arabic"]
-    assert stage.tty_face("สวัสดี", 700) == (stage.MONO, 700)   # Thai: none of ours
+    assert stage.tty_face("สวัสดี", 700) == fontstyles.SYSTEM["thai"]   # Thai: Windows' own face
 
 
 @drawn

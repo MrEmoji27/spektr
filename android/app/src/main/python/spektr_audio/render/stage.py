@@ -347,6 +347,44 @@ class Stage:
         can.blit(m, x - pad, y - pad, self._rgb(level))
         return m.shape[1] - 2 * pad
 
+    def _items(self, can: Canvas, cell: tuple) -> None:
+        """Lines a mode laid out in the grid's cells (``sheet["items"]``, TTY's native lines in the
+        terminal style): each in its box, one row of text as big as the box holds, centred by its
+        ink. ``lo``/``hi`` are levels (``lo`` None: what is not sung yet is not shown, typed out);
+        ``cursor``: a block after what is shown."""
+        cw, ch = cell
+        mode = self.sheet.get("mode", "Lyric Line")
+        for it in self.sheet.get("items") or ():
+            text = str(it["text"])
+            if not text.strip():
+                continue
+            x, y = int(it["col"]) * cw, int(it["row"]) * ch
+            w, h = max(1, int(it["cols"]) * cw), max(1, int(it["rows"]) * ch)
+            family, weight = styled(self.style, text, mode, 700, self.japanese)
+            px = max(8, int(h * 0.62))
+            b = Block(text, px, 1 << 20, weight, family)
+            if b.width > w:
+                b = Block(text, max(8, int(px * w / b.width * 0.97)), 1 << 20, weight, family)
+            ink_top, ink_bottom = _ink(b)
+            if ink_bottom - ink_top > h:
+                b = Block(text, max(8, int(b.px * h / (ink_bottom - ink_top) * 0.97)), 1 << 20, weight, family)
+                ink_top, ink_bottom = _ink(b)
+            top = int(y + (h - (ink_bottom - ink_top)) / 2 - ink_top)
+            hi = self._rgb(float(it["hi"]))
+            lo = can.bg if it.get("lo") is None else self._rgb(float(it["lo"]))
+            sung = min(len(b.clusters), max(0, int(it.get("sung", len(b.clusters)))))
+            self._block(can, b, x, top, w, "c", lo, hi, sung)
+            if it.get("cursor"):
+                row_w = b.widths[0] if b.widths else 0
+                left = x + (w - row_w) // 2
+                done = TR.size("".join(b.clusters[:sung]), b.px, b.weight, b.family, b.rtl)[0] if sung else 0
+                bw = max(2, b.px // 2)
+                gap = max(1, b.px // 8)
+                cx = left + row_w - done - gap - bw if b.rtl else left + done + gap
+                cy = top + max(0, ink_top)
+                block = np.full((max(1, min(b.line_h, ink_bottom - max(0, ink_top))), bw), 255, dtype=np.uint8)
+                can.blit(block, cx, cy, hi)
+
     def _chorus(self, i: int) -> float:
         reps = self.sheet.get("repeats") or ()
         return min(1.0, (reps[i] if 0 <= i < len(reps) else 0) * 0.45)
@@ -399,6 +437,9 @@ class Stage:
         else:
             self.paused, self.drift = None, 0.0
         resting = self.paused is not None and now - self.paused >= SAVER_AFTER_S and bool(sheet["lines"])
+        if sheet["kind"] == "items":
+            self._items(can, cell)
+            return can
         if sheet["message"]:
             self._message(can, ch)
         elif sheet["kind"] == "tty":
@@ -561,6 +602,17 @@ class Stage:
                     break
                 got = Block(text, max(8, int(got.px * room / need * 0.98)), int(w * 0.92), weight, family)
             got.ink = _ink(got)
+            # And the other way: a face whose letters sit small in a tall line (Microsoft Himalaya,
+            # Tibetan) grows until its ink fills the room, while it still fits as wide.
+            need = got.ink[1] - got.ink[0]
+            if 0 < need < room * 0.6:
+                grow = min(room * 0.85 / need, w * 0.92 / max(1, got.width), 2.0)
+                if grow > 1.1:
+                    big = Block(text, int(got.px * grow), int(w * 0.92), weight, family)
+                    if len(big.rows) <= len(got.rows):
+                        big.ink = _ink(big)
+                        if big.ink[1] - big.ink[0] <= room:
+                            got = big
             if len(self._big) > 64:
                 self._big.clear()
             self._big[key] = got

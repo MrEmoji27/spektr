@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**TTY draws native lines itself; every script gets a face (2026-12-08).** TTY in the terminal
+style types a native line in a big box of real text, the cursor after it (before it for Urdu and
+Arabic), the dim history in one-row boxes; the rest stays the terminal. Scripts with no face
+shipped now take Windows' own (Thai, Lao, Khmer, Burmese, Tibetan, Amharic, Odia, Santali,
+Dhivehi, Georgian, Armenian), and the big line grows a face whose letters sit small (Tibetan).
+Checked: 22 scripts through Lyric Line, Lyrics, Bootleg, TTY, Lyric Gonio and Lyric Rain.
+
 **Lyric Rain waits for the line, and rains in native script (2026-12-08).** The line being sung
 stays on the middle row until it has been sung, then the stream glides on; it used to fall at one
 speed, half off the screen before the sweep was done. The song time comes from the player's

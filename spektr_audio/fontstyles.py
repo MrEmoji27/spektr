@@ -35,6 +35,22 @@ NATIVE: dict = {
     "sinhala": ("Noto Sans Sinhala", 400),
 }
 
+#: Scripts with no face shipped: Windows' own face for each (always there on Windows 10 and 11;
+#: ``stage.styled`` checks it has the letters). Without one the line went to Segoe UI and the
+#: system's fallback, sized by Segoe UI's line: Tibetan came out a third of the size (2026-12-08).
+SYSTEM: dict = {
+    "oriya": ("Nirmala UI", 700), "olchiki": ("Nirmala UI", 700), "thai": ("Leelawadee UI", 700),
+    "lao": ("Leelawadee UI", 700), "khmer": ("Leelawadee UI", 700), "myanmar": ("Myanmar Text", 700),
+    "tibetan": ("Microsoft Himalaya", 400), "ethiopic": ("Ebrima", 700), "thaana": ("MV Boli", 400),
+    "georgian": ("Segoe UI", 700), "armenian": ("Segoe UI", 700),
+}
+
+#: Scripts told apart past the Indian blocks: (first, last, name).
+_OTHER = ((0x0530, 0x058F, "armenian"), (0x0780, 0x07BF, "thaana"), (0x0E00, 0x0E7F, "thai"),
+          (0x0E80, 0x0EFF, "lao"), (0x0F00, 0x0FFF, "tibetan"), (0x1000, 0x109F, "myanmar"),
+          (0x10A0, 0x10FF, "georgian"), (0x1200, 0x139F, "ethiopic"), (0x1780, 0x17FF, "khmer"),
+          (0x1C50, 0x1C7F, "olchiki"), (0x2D80, 0x2DDF, "ethiopic"), (0x1C90, 0x1CBF, "georgian"))
+
 #: The files behind those faces, in spektr_audio/fonts (SIL OFL, OFL-faces.txt).
 FILES = ("AbrilFatface-Regular.ttf", "Anton-Regular.ttf", "Cairo-Regular.ttf", "Comfortaa-Regular.ttf",
          "DelaGothicOne-Regular.ttf", "Kalam-Bold.ttf", "KaiseiDecol-Regular.ttf", "Mukta-Bold.ttf",
@@ -99,8 +115,10 @@ def script(text: str, japanese: bool = False) -> str:
             return "devanagari"
         elif 0x0980 <= n <= 0x0DFF:
             return _BLOCKS[(n - 0x0980) // 0x80][1]
-        elif 0x0600 <= n <= 0x06FF or 0x0750 <= n <= 0x077F:
+        elif 0x0600 <= n <= 0x06FF or 0x0750 <= n <= 0x077F or 0xFB50 <= n <= 0xFDFF or 0xFE70 <= n <= 0xFEFC:
             return "arabic"
+        elif n >= 0x0530 and (name := next((k for a, b, k in _OTHER if a <= n <= b), None)):
+            return name
         elif n >= 0x0250 and ch.isalpha():
             latin = False
     if kanji and japanese:
@@ -122,8 +140,10 @@ def face(style: str, text: str, mode: str, japanese: bool = False) -> tuple | No
 
 
 def native(text: str, japanese: bool = False) -> tuple | None:
-    """``(family, weight)`` of the script's own face (``NATIVE``), or None: the system's."""
-    return NATIVE.get(script(text, japanese))
+    """``(family, weight)`` of the script's own face: shipped (``NATIVE``), else Windows' own
+    (``SYSTEM``); None: the system's fallback."""
+    kind = script(text, japanese)
+    return NATIVE.get(kind) or SYSTEM.get(kind)
 
 
 def label(style: str, mode: str = "") -> str:
