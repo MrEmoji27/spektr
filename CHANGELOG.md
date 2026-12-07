@@ -11,7 +11,7 @@ port version that is.
 
 ## spektr 0.7.0
 
-**The font list says what a mode leaves out (2026-12-08).** F on TTY (or Lyrics) shows a warning
+**The font list says what a mode leaves out (2026-12-08).** Shift+F on TTY (or Lyrics) shows a warning
 over the list: not every font fits, which ones are left out and why, your own fonts by name (TTY
 takes only monospaced ones). The TTY style setting says the same.
 
@@ -68,7 +68,7 @@ Manjari, Noto Sans Sinhala, Cairo. 3.4 MB. A style's own face for a script still
 unchanged.
 
 **Your own fonts (2026-12-08).** Put a .ttf or .otf in the `fonts` folder of spektr's config
-folder and press F on Lyrics, Lyric Line or TTY: it is listed under the styles by its family name,
+folder and press Shift+F on Lyrics, Lyric Line or TTY: it is listed under the styles by its family name,
 read from the file (`ownfonts.py`, no font library). Lyrics and Lyric Line take any; TTY only one
 with every letter the same width. A line in a script the font lacks is written in clean. The
 file loads for spektr only; nothing is installed. A setting naming a file that is gone draws clean

@@ -358,9 +358,9 @@ own **tty style**: pixel, clean or terminal. **Lyric size** goes from normal to 
 the terminal's own letters, and what other terminals and systems always use.
 
 **Your own fonts.** Put a .ttf or .otf file in the `fonts` folder inside spektr's config folder
-(on Windows `%APPDATA%\spektr\fonts`), then press **F** on a lyric mode: it is listed under the
+(on Windows `%APPDATA%\spektr\fonts`), then press **Shift+F** on a lyric mode: it is listed under the
 styles by its name. Lyrics and Lyric Line take any font; TTY takes only one with every letter the
-same width. The F list warns over itself what the mode leaves out, your own fonts by name.
+same width. The font list warns over itself what the mode leaves out, your own fonts by name.
 A line in a script the font has no letters for is written in clean.
 
 **Indian scripts and Arabic** get a free face each, shipped with spektr (Mukta, Hind, Baloo,
@@ -510,7 +510,7 @@ tip drifts through the empty end of the footer; settings (`c`), **tips**, turns 
 | `c` | Settings, frame rate, bands, sensitivity, gate, source page | | `g` `G` | Noise gate down / up |
 | `m` / `space` | Next mode (`M` for previous) | | `r` | Reload themes and plugins from disk |
 | `T` | Next theme | | `p` | Frame time and FPS |
-| `F` | Font of a lyric mode (Lyrics, Lyric Line, TTY), live preview | | | |
+| `F` (Shift+F) | Font of a lyric mode (Lyrics, Lyric Line, TTY), live preview | | | |
 | `f` | Hide header and footer, full-screen visual | | `h` / `?` | Help, every key, and what each thing means |
 | `q` | Quit | `Ctrl`+`S` | Shuffle now: the next mode (and theme) right away, whether or not shuffle is on |
 

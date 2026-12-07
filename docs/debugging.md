@@ -348,10 +348,10 @@ Vadodara, Tamil Mukta Malar, Telugu Baloo Tammudu 2, Kannada Baloo Tamma 2, Mala
 Sinhala Noto Sans Sinhala, Arabic script Cairo. A style with its own face for the script (bold,
 serif...) wins; else that one. Japanese, Chinese, Korean and the rest take Windows' own.
 
-**Changing the font.** On Lyrics, Lyric Line or TTY press `F`. A list opens, and the words change
+**Changing the font.** On Lyrics, Lyric Line or TTY press `Shift+F` (plain `f` is full screen). A list opens, and the words change
 font as you move through it. Enter keeps the one on screen; Esc puts the old one back. Lyric Line
 also lists its grid letter fonts (`letters: ...`): picking one sets the style to terminal. Lyrics
-does not offer pixel; TTY offers its own three. On any other mode `F` only says which modes take a
+does not offer pixel; TTY offers its own three. On any other mode `Shift+F` only says which modes take a
 font: the rest draw their own letters. The same settings sit in `c` as before.
 
 **Panel text comes out double size, at the left edge.** Fixed 2026-12-01. A big lyric line in
@@ -361,7 +361,7 @@ on them was doubled and shoved left. Rows now go back to single size first.
 
 **My own font is not in the list.** The file goes in the `fonts` folder inside spektr's config
 folder (`%APPDATA%\spektr\fonts` on Windows), and must be .ttf or .otf (.ttc and .woff are not
-read). Press `F` again after you drop it in: the folder is looked at when the list opens. A file
+read). Press `Shift+F` again after you drop it in: the folder is looked at when the list opens. A file
 that does not read as a font is skipped without a word. Two files of one family (Regular, Bold)
 show once, as the one nearest regular. TTY lists only fonts with every letter the same width: a
 font that is refused says "not monospaced" in the settings row. Real text only: Windows, pixels
