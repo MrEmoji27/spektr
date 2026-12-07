@@ -368,3 +368,8 @@ of the sections — as every other test here does — cannot see it.
 
 An entry's explanation as the box shows it: the key named, the text
 begun with a capital and ended with a full stop.
+
+## `note` (2026-12-08)
+
+`Picker(note=...)`: a warning over the whole list, under the title (`#note`, the theme's warning
+colour). Empty: no row at all. The font list uses it.

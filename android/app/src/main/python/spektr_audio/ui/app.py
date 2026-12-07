@@ -402,6 +402,14 @@ class Spektr(App):
            the margin, before the list began. */
         height: 1;
     }
+    /* A warning over the whole list, under the title: not every font fits
+       TTY or Lyrics. */
+    Picker #note {
+        height: auto;
+        padding: 0 1;
+        margin: 0 0 1 0;
+        color: $warning;
+    }
     /* The box under the list that says what the highlighted item is: the
        same box in every panel, as the settings panel has it. */
     Picker #about, NamePrompt #about, HelpPanel #about {
@@ -999,6 +1007,7 @@ class Spektr(App):
                 by_script = ", ".join(f"{k}: {v[0]}" for k, v in faces.items()) or "the system's face"
                 about[style] = (f"Real text, any size, drawn by spektr. Faces by the song's script: "
                                 f"{by_script}; the rest in Clean. {drop}")
+        note = self._font_note(mode)
         was = (s.lyric_style, s.tty_style, s.lyric_line_font)
         if tty:
             current = s.tty_style
@@ -1028,9 +1037,28 @@ class Spektr(App):
 
         self._open_overlay(
             Picker(f"font  {mode}", items, current=current, on_preview=put, labels=labels,
-                   about=about, display=display),
+                   about=about, display=display, note=note),
             done,
         )
+
+    @staticmethod
+    def _font_note(mode: str) -> str:
+        """The warning over the font list: which fonts ``mode`` will not take, and why. The list
+        leaves them out, and a user's own font dropped in the folder just went missing with no word
+        (user, 2026-12-08: "add a font warning to modes like tty")."""
+        left = [s for s in fontstyles.STYLES if fontstyles.refusal(s, mode)]
+        mine = [f for f in ownfonts.scan() if fontstyles.refusal(f.style, mode)]
+        if not left and not mine:
+            return ""
+        if mode == "TTY":
+            head = "⚠ Not every font fits TTY: it is a terminal, every letter one width."
+        else:
+            head = f"⚠ Not every font fits {mode}."
+        parts = [f"{s} ({fontstyles.refusal(s, mode)})" if mode != "TTY" else s for s in left]
+        if mine:
+            names = ", ".join(f.family for f in mine[:3]) + (" and more" if len(mine) > 3 else "")
+            parts.append(f"your {names} ({'not monospaced' if mode == 'TTY' else 'not taken here'})")
+        return f"{head} Left out: {', '.join(parts)}."
 
     def action_cycle_theme(self) -> None:
         self.notify(f"theme — {self.viz.cycle_theme()}", timeout=2)
@@ -2233,8 +2261,9 @@ class Spektr(App):
                 fontstyles.offered("TTY"),
                 lambda v: fontstyles.label(v),
                 self._set_tty_style,
-                "TTY's own font: pixel, clean, or the terminal's letters. It takes no other style: "
-                "it is a terminal.",
+                "TTY's own font: pixel, clean, or the terminal's letters. Not every font fits: "
+                "it is a terminal, so bold, rounded, serif and handwritten are left out, and of "
+                "your own fonts only the monospaced ones (every letter one width) are listed.",
             ),
             Setting(
                 "lyric_size",

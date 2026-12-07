@@ -914,3 +914,11 @@ Moving previews at once (`put` sets the setting and redraws); Esc restores all t
 they were; Enter saves. A mode that draws its own letters gets a note naming the three that take a
 font. The terminal cannot draw each row in its own typeface, so the preview is the mode itself,
 live behind the list. Tests: tests/test_font_picker.py.
+
+## The font list's warning (2026-12-08)
+
+`_font_note(mode)`: the styles `fontstyles.refusal` turns down for the mode, and the user's own
+fonts it turns down by family, as one warning line over the F list. TTY: "Not every font fits TTY:
+it is a terminal, every letter one width", bold, rounded, serif, handwritten and proportional own
+fonts. Lyrics: handwritten and pixel, with the reason. Lyric Line takes all: no note. Before this a
+dropped-in proportional font just was not in TTY's list, with no word why (user asked).

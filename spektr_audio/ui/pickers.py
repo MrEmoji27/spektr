@@ -62,9 +62,11 @@ class Picker(Widget):
         on_done: Callable[[str | None], None] | None = None,
         display: dict[str, str] | None = None,
         about: dict[str, str] | None = None,
+        note: str = "",
     ):
         super().__init__()
         self._title = title
+        self._note = note
         self._about = about or {}
         self._items = list(items)
         self._current = current
@@ -77,6 +79,9 @@ class Picker(Widget):
     def compose(self) -> ComposeResult:
         with Vertical(id="panel"):
             yield Label(self._title, id="title")
+            if self._note:
+                # A warning that holds for the whole list (TTY takes only some fonts).
+                yield Static(markup_safe(self._note), id="note")
             yield Input(placeholder="filter…", id="filter")
             yield OptionList(id="list")
             yield Static("", id="about")

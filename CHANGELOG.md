@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The font list says what a mode leaves out (2026-12-08).** F on TTY (or Lyrics) shows a warning
+over the list: not every font fits, which ones are left out and why, your own fonts by name (TTY
+takes only monospaced ones). The TTY style setting says the same.
+
 **Pixels off: native lines change colour only between words (2026-12-08).** A line the terminal
 prints splits its sung colour at the last space, not inside a word: Windows Terminal shaped each
 colour run apart and crammed Tamil mid-sweep. Checked as well: 22 scripts x every font style in
