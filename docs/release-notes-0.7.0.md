@@ -207,8 +207,8 @@ Timed words are taken over untimed ones even when they are in another script, so
 run ahead because its only timed copy is in Hindi letters.
 
 **Real text.** With pixels on sixel (Windows), Lyrics, Lyric Line and TTY write real text, as on
-Android: every script shaped, a smooth sweep, the word being sung hopping up and glowing
-(word pop **jump**, the default on both; **glow** keeps it in place). Six styles under
+Android: every script shaped, a smooth sweep, the word being sung glowing in place (word pop
+**glow**; the tablet also has **jump**, which hops the word up). Six styles under
 **lyric style** (clean, bold, rounded, serif, handwritten, pixel) and **terminal** for the
 terminal's own letters. TTY types in a pixel face. **Lyric size** to taste. Press **F** on a
 lyric mode to pick its font from a list that shows each one on screen as you move, as the
@@ -584,6 +584,14 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Tamil and the other Indian scripts read right in Lyric Line, Lyrics and Bootleg.** A native
+  line was printed by Windows Terminal, and once it played the letters piled onto each other.
+  spektr draws those lines itself now, each script in its own free face (the tablet's); in
+  Bootleg the line sits in a box in the middle of its frame.
+- **Big lyrics are not cut off.** At the large sizes the line's top and bottom marks and the reading
+  under it no longer run off the edge, and the reading is never bigger than the line.
+- **Word-timed Japanese reads as Japanese.** Lyrics timed letter by letter showed with a space
+  between every letter. Fixed.
 - **No freeze at start.** spektr stopped for about a second just after it opened, while it
   made a pattern Night Train, the postcards and the morphs share. The pattern ships ready-made now.
 - **The JP modes print no text.** No words, clocks, meter readouts, scales or numbers: the bars

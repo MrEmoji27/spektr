@@ -357,23 +357,29 @@ def lyric_line(ctx: Ctx):
     return draw_line(ctx)
 
 
+def _staged(ctx: Ctx, boost: float):
+    """The line goes out as real text (``ctx.stage``): the grid keeps only the backdrop. The
+    desktop's real text is one picture over the whole mode: the bars go in it too
+    (render/stage.py _backdrop). On Android the grid below keeps them."""
+    stage_sheet(ctx, "line", boost)
+    ctx.stage["backdrop"] = ctx.backdrop
+    ctx.stage["bands"] = tuple(float(v) for v in np.asarray(ctx.bands, dtype=np.float64)) if ctx.bands is not None else ()
+    ctx.stage["pulse"] = float(ctx.pulse)
+    codes, cidx = empty(ctx.w, ctx.h)
+    if ctx.backdrop == "spectrum":
+        _backdrop(ctx, codes, cidx)
+    return codes, cidx
+
+
 def draw_line(ctx: Ctx, boost: float = 0.0):
     """Lyric Line's picture; ``boost`` lifts the words for a moment (Lyric Gonio's kick)."""
     w, h = ctx.w, ctx.h
     if w < _MIN_W or h < _MIN_H:
         return empty(w, h)
 
-    if getattr(ctx, "stage", None) is not None:
-        stage_sheet(ctx, "line", boost)
-        # The desktop's real text is one picture over the whole mode: the bars go in it too
-        # (render/stage.py _backdrop). On Android the grid below keeps them.
-        ctx.stage["backdrop"] = ctx.backdrop
-        ctx.stage["bands"] = tuple(float(v) for v in np.asarray(ctx.bands, dtype=np.float64)) if ctx.bands is not None else ()
-        ctx.stage["pulse"] = float(ctx.pulse)
-        codes, cidx = empty(w, h)
-        if ctx.backdrop == "spectrum":
-            _backdrop(ctx, codes, cidx)
-        return codes, cidx
+    apart = getattr(ctx, "stage", None) is not None and getattr(ctx, "stage_apart", False)
+    if getattr(ctx, "stage", None) is not None and not apart:
+        return _staged(ctx, boost)
 
     view = ctx.lyric
     state = str(getattr(view, "state", "off"))
@@ -403,6 +409,8 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
     codes, cidx = empty(w, h)
     raw = str(lines[index]) if 0 <= index < len(lines) else ""
     if raw and _native(ctx) and LT.has_native(raw):
+        if apart:
+            return _staged(ctx, boost)
         return _native_line(ctx, codes, cidx, lines, index, raw, progress, synced, age, gain, playing)
     text = safe_text(lines[index], _latin(ctx)) if 0 <= index < len(lines) else ""
 
@@ -429,6 +437,8 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
             elif big is None and font != "plain" and getattr(ctx, "overlay", None) is not None:
                 # No font here has these letters (kana, hanzi, hangul...): the renderer prints the
                 # line as text at double size, not small plain type in the middle of the screen.
+                if apart:
+                    return _staged(ctx, boost)
                 return _native_line(ctx, codes, cidx, lines, index, text, progress, synced, age, gain, playing)
             else:
                 _plain(ctx, codes, cidx, text, progress, synced, age, gain)

@@ -6,7 +6,7 @@ import re
 import numpy as np
 import pytest
 
-from spektr_audio import config
+from spektr_audio import config, fontstyles
 from spektr_audio.render import sixel, stage, textraster
 from spektr_audio.ui.widget import STAGE_MODES
 
@@ -115,9 +115,11 @@ def test_urdu_sweeps_from_the_right():
 
 @drawn
 def test_tty_types_in_its_pixel_face_and_falls_back_for_other_scripts():
+    """Pixel is Latin only: other scripts take their own face (fontstyles.NATIVE)."""
     assert stage.tty_face("The night train hums") == (stage.TTY_FACE, 400)
-    assert stage.tty_face(LINES[1], 700) == (stage.MONO, 700)
-    assert stage.tty_face(LINES[2], 700) == (stage.MONO, 700)
+    assert stage.tty_face(LINES[1], 700) == fontstyles.NATIVE["devanagari"]
+    assert stage.tty_face(LINES[2], 700) == fontstyles.NATIVE["arabic"]
+    assert stage.tty_face("สวัสดี", 700) == (stage.MONO, 700)   # Thai: none of ours
 
 
 @drawn
@@ -174,32 +176,33 @@ def _ink_rows(can, x0, x1):
 
 
 @drawn
-def test_jump_hops_the_word_the_sweep_reached_and_glow_keeps_it_in_line():
-    """Word pop "jump", as the Android app: the word just reached is cut out and drawn raised."""
-    sheet = _sheet("line", 0, progress=0.3)
-
-    def tops(pop):
+def test_the_word_pop_never_moves_the_line():
+    """No hop on the desktop (user, 2026-12-08: the jump lifted the whole line, not the word, and
+    looked worse than the tablet's). The word the sweep reached burns brighter in place; a kick
+    does not swell the line. A saved "jump" is read as glow."""
+    def ink(sheet, pop):
         can = stage.Stage().draw(sheet, 800, 480, (10, 20), RAMP, (0, 0, 0), 10.0, 0.016, pop=pop)
-        body = can.img[60:]                                  # below the track name
-        cols = np.flatnonzero(body.any(axis=0))
-        return {int(c): int(np.flatnonzero(body[:, c])[0]) for c in cols}
+        return can.img > 0
 
-    glow, jump = tops("glow"), tops("jump")
-    both = sorted(set(glow) & set(jump))
-    raised = [c for c in both if jump[c] < glow[c]]
-    assert raised                                            # the popped word sits higher
-    assert len(raised) < len(both) * 0.8                     # the rest of the line stays put
+    calm = _sheet("line", 0, progress=0.3, kick=0.0)
+    kick = _sheet("line", 0, progress=0.3, kick=1.0)
+    assert np.array_equal(ink(calm, "glow"), ink(calm, "off"))      # same shape: only brighter
+    assert np.array_equal(ink(kick, "glow"), ink(calm, "glow"))
+    s = config.Settings(word_pop="jump")
+    s.clamp()
+    assert s.word_pop == "glow" and "jump" not in config.WORD_POPS
 
 
 @drawn
-def test_a_kick_swells_the_sung_line_only_under_jump():
-    calm = _sheet("line", 0, progress=0.3, kick=0.0)
-    kick = _sheet("line", 0, progress=0.3, kick=1.0)
-
-    def width(sheet, pop):
-        can = stage.Stage().draw(sheet, 800, 480, (10, 20), RAMP, (0, 0, 0), 10.0, 0.016, pop=pop)
-        cols = np.flatnonzero(can.img.any(axis=0))
-        return cols[-1] - cols[0]
-
-    assert width(kick, "jump") > width(calm, "jump")
-    assert width(kick, "glow") == width(calm, "glow")
+@pytest.mark.parametrize("size", ["normal", "large", "larger", "huge"])
+@pytest.mark.parametrize("box", [(800, 140), (490, 140), (300, 80), (1530, 320)])
+def test_the_big_line_and_its_reading_stay_on_the_canvas(size, box):
+    """Bootleg's box is short. At big sizes Tamil marks and the reading under the line ran off the
+    top and the bottom; the reading was set larger than the line (2026-12-08)."""
+    tamil = "ஜீவன் நதி, காதல் கடல், நெஞ்சே பிறவி பிழை காதல் திருத்தம் யாக்கை திரி"
+    w, h = box
+    st = stage.Stage()
+    sheet = _sheet("line", 1, lines=("", tamil, ""), roman=("", "Jeevan nati, kaatal katal, nenyche piravi pizhai", ""))
+    can = st.draw(sheet, w, h, (10, 20), RAMP, (0, 0, 0), 10.0, 0.016, size=size, style="terminal")
+    rows = np.flatnonzero((can.img > 0).any(axis=1))
+    assert rows.size and rows[0] > 0 and rows[-1] < h - 1, "ink touches the edge: cut off"

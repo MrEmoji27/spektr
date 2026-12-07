@@ -479,6 +479,16 @@ def reading_row(ctx: Ctx, codes, cidx, row: int, text: str, level: float, x0: in
          ctx.ramp(np.full(n, min(1.0, max(0.0, level)), dtype=np.float32)))
 
 
+def _native_song(ctx: Ctx) -> bool:
+    """Terminal style (``ctx.stage_apart``): the whole list goes to real text when the song has a
+    line the grid cannot hold. Windows Terminal crams Tamil and the other Indian scripts once the
+    sweep starts colouring and rewriting a line piece by piece (user, 2026-12-08)."""
+    view = ctx.lyric
+    if not _native(ctx) or str(getattr(view, "state", "off")) != "ready":
+        return False
+    return any(LT.has_native(str(t)) for t in (getattr(view, "lines", ()) or ()))
+
+
 @mode("Lyrics", group="lyric", after="Boot",
       blurb="the words of the song scrolling as they are sung, looked up by title and artist")
 def lyrics(ctx: Ctx):
@@ -488,8 +498,9 @@ def lyrics(ctx: Ctx):
         return empty(w, h)
 
     if getattr(ctx, "stage", None) is not None:
-        stage_sheet(ctx, "list")
-        return empty(w, h)
+        if not getattr(ctx, "stage_apart", False) or _native_song(ctx):
+            stage_sheet(ctx, "list")
+            return empty(w, h)
     view = ctx.lyric
     state = str(getattr(view, "state", "off"))
     track = getattr(view, "track", None)

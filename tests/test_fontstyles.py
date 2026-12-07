@@ -20,8 +20,9 @@ def test_every_face_file_ships_with_its_licence():
 
 
 def test_the_desktop_faces_stay_inside_the_size_budget():
-    """The user: desktop under 50 MB. The faces are 17 MB of it, unpacked."""
-    assert sum((FONTS / name).stat().st_size for name in FS.FILES) < 18_500_000
+    """The user: desktop under 50 MB. The faces are 20.8 MB of it, unpacked (one face a native
+    script added 2026-12-08, 3.4 MB; the installer was 36.5 MB before)."""
+    assert sum((FONTS / name).stat().st_size for name in FS.FILES) < 21_500_000
 
 
 def test_limits_say_why():
@@ -46,3 +47,21 @@ def test_the_script_picks_the_face():
 def test_every_chosen_face_loads_and_has_its_scripts_letters(style):
     for kind, (family, weight) in FS.FACES[style].items():
         assert stage.styled(style, SAMPLES[kind], "Lyric Line", 800) == (family, weight), (style, kind)
+
+
+def test_every_native_script_has_its_own_face_shipped():
+    """One face a script the lyrics are turned into (romantonative.LANGS), its file shipped and
+    named as the table says."""
+    from spektr_audio import ownfonts
+    from spektr_audio.romantonative import LANGS
+
+    samples = {"bn": "আ", "gu": "આ", "hi": "क", "kn": "ಕ", "ml": "ക",
+               "mr": "क", "pa": "ਕ", "sd": "س", "si": "ක", "ta": "க",
+               "te": "క", "ur": "س"}
+    assert set(samples) == set(LANGS)
+    families = {ownfonts.read(FONTS / name).family for name in FS.FILES}
+    for lang, ch in samples.items():
+        got = FS.native(ch)
+        assert got is not None, lang
+        assert got[0] in families, lang
+    assert FS.native("hello") is None and FS.native("あ") is None      # system faces

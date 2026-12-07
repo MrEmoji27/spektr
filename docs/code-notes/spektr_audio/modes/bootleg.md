@@ -161,3 +161,12 @@ pass, the same cells and levels (fuzzed against `_meter` over 5,000 random shape
 falls back to `_meter` for a tail of another length. The signal trace's per-column loop in `_zones`
 became one comparison against a row index. After: 0.78 ms at 190x50, 1.18 ms at 400x100.
 Goldens did not move. Boot's own meter grid uses `meter_column` too.
+
+## `_native_band` on the desktop (2026-12-08)
+
+With `ctx.stage` and `ctx.stage_apart` (Windows, pixels on sixel), a native-script line is not
+handed to the terminal: `stage_sheet(ctx, "line")` plus `box` (row, col, rows, cols in the grid's
+cells), no track, no backdrop, no paused tag. The box is the big band (62 % of the payload)
+whatever `overlay_big` says: real text takes any size. The widget draws the line at the box's size
+and paints only those cells; the frame, log and side panel go out as text round it. Reason: Windows
+Terminal crams Tamil and the other Indian scripts once the sweep starts rewriting the line.

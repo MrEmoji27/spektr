@@ -88,4 +88,4 @@ def test_the_file_is_really_drawn():
     anton = TR.mask("Hello", 40, 400, "Anton")[0]
     segoe = TR.mask("Hello", 40, 400, "Segoe UI")[0]
     assert anton.shape != segoe.shape or not np.array_equal(anton, segoe)
-    assert stage.styled("file:Anton", "नमस्ते", "Lyrics", 400)[0] == stage.SANS
+    assert stage.styled("file:Anton", "नमस्ते", "Lyrics", 400) == fontstyles.NATIVE["devanagari"]

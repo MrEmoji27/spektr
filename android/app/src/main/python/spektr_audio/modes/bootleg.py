@@ -26,6 +26,7 @@ from .lyrics import (
     pop_sweep,
     reading_for,
     safe_text,
+    stage_sheet,
     wrap,
 )
 
@@ -627,11 +628,21 @@ def _native_band(ctx: Ctx, lay: dict, codes, lv, text: str, progress: float, syn
     the line handed to the app as one big overlay item over it (``rows`` > 1), to be set in a native
     font and lit as it is sung. The grid cannot shape these scripts; the app can."""
     ax, ay, aw, ah = lay["ax"], lay["ay"], lay["aw"], lay["ah"]
-    rows = max(3, min(ah - 2, int(round(ah * _NATIVE_BAND)))) if getattr(ctx, "overlay_big", True) else 1
+    boxed = getattr(ctx, "stage", None) is not None and getattr(ctx, "stage_apart", False)
+    big = boxed or getattr(ctx, "overlay_big", True)       # real text takes any size
+    rows = max(3, min(ah - 2, int(round(ah * _NATIVE_BAND)))) if big else 1
     top = ay + max(0, (ah - rows) // 2)
     ya, yb = max(ay, top - 1), min(ay + ah, top + rows + 1)
     codes[ya:yb, ax : ax + aw] = SPACE
     lv[ya:yb, ax : ax + aw] = 0.0
+    if boxed:
+        # The desktop with pixels: spektr draws the line in the box itself, in the script's own
+        # face. Windows Terminal crams Indian scripts once the sweep starts rewriting the line
+        # (user, 2026-12-08). The box is in the grid's cells; the widget paints only there.
+        stage_sheet(ctx, "line")
+        ctx.stage.update(box=(top, ax + 2, rows, max(4, aw - 4)), track="", backdrop="off",
+                         playing=None, gain=min(1.0, burn))
+        return
     sung = LT.native_progress(text, progress) if synced else len(LT.clusters(text))
     ctx.overlay.append((top, ax + 2, max(4, aw - 4), text, _one(ctx, 0.32 * burn), _one(ctx, min(1.0, burn)),
                         sung, "centre", rows))

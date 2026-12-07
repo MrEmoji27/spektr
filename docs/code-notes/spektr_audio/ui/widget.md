@@ -1326,3 +1326,20 @@ cores slow down when every one is busy. And Windows counts thread CPU time in 15
 Live (load_detail probe, 32 busy processes for 6 s): stepped down at 11.6 s, back to fine at 21.6 s,
 then 30 pictures a second at 21 ms. Tests: test_sixel.py, `*_busy_machine_*`, `*_too_heavy_*`,
 `*_doubles_the_wait`, `*_one_at_a_time`.
+
+## `_stage_possible` and `apart` in `_render_mode` (2026-12-08)
+
+`_stage_wanted` is now style-not-terminal plus `_stage_possible` (mode on screen, not morphing,
+Windows, painting directly, sixel). Lyric Line in the terminal style gets `stage={}` with
+`stage_apart=True` when the stage is possible: the mode fills it only for native-script lines.
+An empty dict leaves `_stage_sheet` None, so that frame paints as grid.
+
+## The real-text box (2026-12-08)
+
+`APART_MODES` (Bootleg) use the stage only for native lines, in `sheet["box"]`, whatever the
+style; `STAGE_MODES` stays the Android bridge's set (a test pins it). `_paint_stage` keeps a cell
+mask, `outside` (rows x cols): TTY's band marks whole rows, a box marks its rectangle. With a box
+the line is drawn at the box's pixel size and placed into a region-sized picture; rows wholly
+outside are never sent; `_cells_where` picks the grid cells round the picture for the change test;
+`under` (cells the grid must not write) is the mask's inverse. `_stage_grid` says when the grid
+goes with the picture (TTY, a box). `_stage_takes` takes a box only at scale 1.

@@ -137,3 +137,11 @@ the renderer as one text line, 2 rows tall on the terminal (printed double size)
 height on Android. The rows under it stay empty, backdrop too. Native no longer refuses Arabic
 or Thai here. The reading goes under it. Without an overlay (Textual's path) the line is drawn in
 cells as before.
+
+## `_staged` and `stage_apart` (2026-12-08)
+
+`_staged` is the real-text branch: fill `ctx.stage`, keep only the backdrop in the grid. With
+`ctx.stage_apart` (desktop, terminal style, sixel) it is taken only where the line would have gone
+to `_native_line` (a native-script line, or one no grid font has the letters for); otherwise the
+grid draws and `ctx.stage` stays empty, which the widget reads as "no stage this frame". Reason:
+Windows Terminal crams Tamil and other Indian scripts printed at double size.

@@ -52,14 +52,22 @@ lost the prompt, title and foot the tablet keeps. Now only the band's rows are p
 round it go out as text (`_paint_stage(grid=...)`). With a note up, or before the first line, the
 sheet is not used at all and the grid draws everything (`_stage_takes`).
 
-**Word pop "jump" (2026-12-01), as LyricStage.kt.** The default now, as on the tablet. `_block`
-takes `jump` and `swell`: the word the sweep just reached is cleared out of its line
-(`Canvas.clear`) and drawn again raised by `pop` x 12 % of the line height (pop eases (1-t)^2 over
-`POP_S` = 0.32 s, the tablet's number); its sung part takes the glow. A kick (`sheet["kick"]`)
-swells the sung line by `KICK_SWELL` = 3.5 % (the big line by 0.7 of that), about the column's
-middle: the text is drawn at the rounded bigger pixel size (masks are cached per size). Glow and
-off keep the line still. The grid (terminal style) cannot move cells: jump glows there.
+**Word pop "jump": built 2026-12-01, taken out 2026-12-08.** It cut the reached word out of its
+line and drew it raised, and a kick swelled the line by 3.5 %. On the desktop it read as the whole
+line jumping, worse than the tablet's (user), so it went: `_block` lost `jump` and `swell`,
+`Canvas.clear` and `KICK_SWELL` went with them, `config.WORD_POPS` is glow and off, and a saved
+"jump" clamps to glow. The tablet keeps its own (LyricStage.kt). Glow: the word's sung part burns
+brighter in place, eased (1-t)^2 over `POP_S` = 0.32 s.
 
 Not matched on purpose: the tablet still draws a halo round the sung words (taken off here,
 user 2026-12-01); the tablet's per-mode Google fonts (the agreed plan, docs font system: the
 tablet gets the named styles on top and keeps its fonts below).
+
+## The big line stays on the canvas (2026-12-08)
+
+`_fit` measured rows by the font's line box. Indian vowel signs and kana reach past it, so at big
+sizes in a short canvas (Bootleg's box) the ink ran off the top and the bottom. Now `_ink` finds
+where the ink really goes, `_fit` shrinks until it fits, and `_line` centres the ink, not the box.
+The reading under the line was sized at least `0.7 * ch`, with `ch` already scaled by the lyric
+size: 28 px under a 12 px line at huge. Now it is at most 60 % of the line; the line refits to
+leave room for it, and when nothing fits the reading goes.

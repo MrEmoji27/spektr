@@ -71,10 +71,11 @@ LYRICS_ALIGN_DEFAULT = "left"
 #: or the whole line at once. The Android app's "lyric sweep".
 LYRIC_SWEEPS = ("smooth", "word", "line")
 LYRIC_SWEEP_DEFAULT = "smooth"
-#: What the word the sweep reaches does. The app can hop it ("jump"); cells cannot move, so here
-#: it burns brighter and cools, or is left alone.
-WORD_POPS = ("jump", "glow", "off")      # as the Android app: jump hops the word up (real text)
-WORD_POP_DEFAULT = "jump"
+#: What the word the sweep reaches does: it burns brighter and cools, or is left alone. The
+#: Android app also hops it ("jump"); the desktop dropped that (user, 2026-12-08: a gimmick), so a
+#: saved "jump" reads as glow.
+WORD_POPS = ("glow", "off")
+WORD_POP_DEFAULT = "glow"
 #: How big real text is in Lyrics and Lyric Line.
 LYRIC_SIZES = ("normal", "large", "larger", "huge")
 LYRIC_SIZE_DEFAULT = "normal"
@@ -192,7 +193,7 @@ class Settings:
         if self.lyric_sweep not in LYRIC_SWEEPS:
             self.lyric_sweep = LYRIC_SWEEP_DEFAULT
         if self.word_pop not in WORD_POPS:
-            self.word_pop = WORD_POP_DEFAULT
+            self.word_pop = WORD_POP_DEFAULT       # "jump" too: the desktop has no hop
         # A ``file:`` style is kept when its file is gone: it draws Clean until the file is back.
         own = fontstyles.ownfonts.PREFIX
         if self.lyric_style not in fontstyles.STYLES and not self.lyric_style.startswith(own):

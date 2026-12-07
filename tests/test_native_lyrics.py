@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from test_lyric_line import ctx_for, text_of
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -440,3 +441,92 @@ def test_tty_on_the_stage_draws_no_cursor_of_its_own():
         ctx.t = k * 0.25
         codes, _ = tty_mode.tty(ctx)
         assert (codes[2:-1] == ord("█")).sum() == 0
+
+
+def test_the_terminal_style_sends_only_native_lines_to_the_stage():
+    """Lyric Line, terminal style, on the desktop (stage_apart): a line in its own script goes to
+    real text in the script's face; a Latin line stays in the grid's letters (2026-12-08: Windows
+    Terminal squeezed Tamil it was handed as text)."""
+    from spektr_audio.modes import lyric_line as LL
+
+    ctx = ctx_for(_view(), w=100, h=30, lyric_script="native", stage={}, stage_apart=True, overlay=[])
+    LL.lyric_line(ctx)
+    assert ctx.stage["kind"] == "line" and ctx.stage["index"] == 1
+    assert not ctx.overlay
+
+    latin = ("hello there", "the night train hums", "goodbye now")
+    ctx = ctx_for(_view(lines=latin), w=100, h=30, lyric_script="native", stage={}, stage_apart=True, overlay=[])
+    out = LL.lyric_line(ctx)
+    assert ctx.stage == {} and text_of(out).strip()
+
+
+@pytest.mark.parametrize("mode, kind", [("Lyric Line", "line"), ("Lyrics", "list")])
+def test_the_widget_paints_a_native_line_in_the_terminal_style(monkeypatch, mode, kind):
+    """The whole way: Lyric Line, terminal style, native script, pixels on. The frame fills the
+    sheet AND the painter takes it (2026-12-08: the painter still refused the terminal style, so
+    Lyric Line showed no words at all). A Latin line goes back to the grid."""
+    import reactivity
+
+    from spektr_audio.analysis import Frame
+    from spektr_audio.ui import widget as W
+
+    viz = reactivity._widget([0.0])
+    viz.settings.lyric_style, viz.settings.lyrics_script = "terminal", "native"
+    viz.set_mode(mode)
+    monkeypatch.setattr(viz, "_painting_directly", lambda: True)
+    monkeypatch.setattr(viz, "_sixel_wanted", lambda: True)
+    monkeypatch.setattr(W.textraster, "available", lambda: True)
+    viz._dissolve_from = None
+
+    viz.app.lyrics_view = lambda **_k: _view()
+    viz._render_mode(mode, Frame(silent=False), 100, 30, 0)
+    assert viz._stage_sheet and viz._stage_sheet["kind"] == kind
+    assert viz._stage_takes(1)
+
+    viz.app.lyrics_view = lambda **_k: _view(lines=("hello there", "the night train hums", "goodbye now"))
+    viz._render_mode(mode, Frame(silent=False), 100, 30, 0)
+    assert viz._stage_sheet is None and not viz._stage_takes(1)
+
+
+def test_bootleg_puts_a_native_line_in_a_box_of_real_text(monkeypatch):
+    """Bootleg, desktop, pixels on: a native-script line is drawn by spektr in a box inside the
+    frame; the frame, log and side panel stay text round it (2026-12-08: Windows Terminal crammed
+    the Tamil it was handed). A Latin song never asks for the box."""
+    from types import SimpleNamespace
+
+    import reactivity
+
+    from spektr_audio.analysis import Frame
+    from spektr_audio.ui import widget as W
+
+    viz = reactivity._widget([0.0])
+    viz.settings.lyrics_script, viz.settings.barebones = "native", True
+    viz.set_mode("Bootleg")
+    monkeypatch.setattr(viz, "_painting_directly", lambda: True)
+    monkeypatch.setattr(viz, "_sixel_wanted", lambda: True)
+    monkeypatch.setattr(W.textraster, "available", lambda: True)
+    viz._dissolve_from = None
+    viz.app.lyrics_view = lambda **_k: _view()
+    for _ in range(3):
+        codes, cidx = viz._render_mode("Bootleg", Frame(silent=False), 120, 34, 0)[:2]
+    sheet = viz._stage_sheet
+    assert sheet and sheet["box"] and sheet["kind"] == "line" and viz._stage_takes(1)
+    row, col, rows, cols = sheet["box"]
+    assert rows >= 3 and 0 < col and col + cols < 120
+
+    # The paint: a picture inside the box, the frame written round it.
+    out = []
+    viz.app._driver = SimpleNamespace(write=out.append, flush=lambda: None, is_inline=False)
+    viz.app.termcaps = SimpleNamespace(cell_px=(10, 20))
+    viz.app.size = SimpleNamespace(width=120, height=34)
+    region = SimpleNamespace(x=0, y=0, width=120, height=34)
+    monkeypatch.setattr(type(viz), "content_region", property(lambda self: region))
+    viz._paint_stage(region, grid=(codes, cidx, None, None))
+    sent = "".join(out)
+    assert "\x1bP" in sent                                   # a sixel picture went out
+    frame_chars = {chr(int(c)) for c in np.asarray(codes)[row - 2] if chr(int(c)).strip()}
+    assert frame_chars and any(ch in sent for ch in frame_chars)    # the log above the box, as text
+
+    viz.app.lyrics_view = lambda **_k: _view(lines=("hello there", "the night train hums", "goodbye now"))
+    viz._render_mode("Bootleg", Frame(silent=False), 120, 34, 0)
+    assert viz._stage_sheet is None

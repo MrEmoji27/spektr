@@ -11,6 +11,32 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Big lyric lines stay whole; stamped words stay whole (2026-12-08).** At large to huge size in a
+short space the big line's marks and the reading under it ran off the top and bottom, and the
+reading came out bigger than the line. The line now fits by its ink and the reading is at most
+60 % of it. Word-timed LRC with a stamp inside a word put spaces in it ("夜 の 電車"); not now.
+
+**Bootleg and Lyrics draw native lines themselves too (2026-12-08).** After Lyric Line: Lyrics in
+the terminal style sends the whole list to real text when the song has native-script lines, and
+Bootleg puts a native line in a box of real text in its payload (`sheet["box"]`, painted in those
+cells only; the frame, log and side panel stay text). Windows Terminal crammed the Tamil once the
+sweep rewrote it. Also fixed on the way: the painter refused a staged sheet in the terminal style
+(Lyric Line showed no words), and the Lyrics mode was briefly registered as a helper.
+
+**No word jump on the desktop (2026-12-08).** The user: the jump lifted the whole lyric line, not
+the word, and looked worse than on the tablet. Word pop is glow or off now; glow is the default
+and a saved "jump" reads as glow. The kick swell under jump went with it. Android keeps its jump.
+
+**A face for every native script; Lyric Line stops handing them to the terminal (2026-12-08).**
+The user's Tamil line in Lyric Line (terminal style, ansi-compact letters) came out squeezed,
+letters on letters: it went to Windows Terminal as text at double size, and WT crams Indian
+scripts. With pixels on sixel, Lyric Line in the terminal style now sends only those lines to the
+real-text stage (`Ctx.stage_apart`); Latin lines stay in the grid's letters. And each script the
+lyrics are turned into has one free face, shipped (`fontstyles.NATIVE`, the tablet's first pick):
+Mukta, Hind Siliguri, Mukta Mahee, Hind Vadodara, Mukta Malar, Baloo Tammudu 2, Baloo Tamma 2,
+Manjari, Noto Sans Sinhala, Cairo. 3.4 MB. A style's own face for a script still wins. Android
+unchanged.
+
 **Your own fonts (2026-12-08).** Put a .ttf or .otf in the `fonts` folder of spektr's config
 folder and press F on Lyrics, Lyric Line or TTY: it is listed under the styles by its family name,
 read from the file (`ownfonts.py`, no font library). Lyrics and Lyric Line take any; TTY only one

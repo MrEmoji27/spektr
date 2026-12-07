@@ -56,6 +56,17 @@ from .warm import ModeWarmer
 
 #: The lyric modes whose words can be drawn as real text, as on Android (spektr_android.STAGE_MODES).
 STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "TTY"})
+#: Modes that hand only their native-script lines to real text, in a box of their own (desktop).
+APART_MODES = frozenset({"Bootleg"})
+
+
+def _cells_where(a, mask: np.ndarray) -> np.ndarray:
+    """The cells of grid array ``a`` (rows, cols, ...) that ``mask`` (rows, cols) marks."""
+    a = np.asarray(a)
+    n, m = min(a.shape[0], mask.shape[0]), min(a.shape[1] if a.ndim > 1 else 0, mask.shape[1])
+    if a.ndim < 2:
+        return a[:n][mask[:n].any(axis=1)]
+    return a[:n, :m][mask[:n, :m]]
 
 SLOW_MODE_MS = 11.0
 PACE_CLIMB = 0.8        # the pacer steps the rate up when a frame fits this share of the next step's budget
@@ -1171,6 +1182,12 @@ class AudioVisualizer(Widget):
             state = states.get(name) or self._blank_state()
         dt = getattr(self, "_dt", 1.0 / self._fps)
         staged = self._stage_wanted(name)
+        # Native script goes to real text in its own face, not to the terminal (Windows Terminal
+        # crams Tamil once the sweep rewrites it): Lyric Line and Lyrics in the terminal style
+        # (the grid's letters for what they hold), Bootleg always (a box in its frame).
+        apart = (not staged and self._stage_possible(name)
+                 and (name in APART_MODES
+                      or name in ("Lyric Line", "Lyrics") and self._style_of(name) == "terminal"))
         ctx = Ctx(
             w=w,
             h=h,
@@ -1214,7 +1231,8 @@ class AudioVisualizer(Widget):
             bare=self.settings.barebones,
             overlay=[] if not staged and self._native_wanted(name) else None,
             overlay_big=False,
-            stage={} if staged else None,
+            stage={} if staged or apart else None,
+            stage_apart=apart,
         )
 
         self._warmer.claim(name)
@@ -1434,7 +1452,11 @@ class AudioVisualizer(Widget):
     def _stage_wanted(self, name: str) -> bool:
         """Lyrics, Lyric Line and TTY as real text in pixels (render/stage.py): a style other than
         terminal, sixel on, a system that can draw text, the mode on screen and not mid-morph."""
-        if (name not in STAGE_MODES or self._style_of(name) == "terminal" or name != self.mode_name
+        return name in STAGE_MODES and self._style_of(name) != "terminal" and self._stage_possible(name)
+
+    def _stage_possible(self, name: str) -> bool:
+        """Whether real text can be drawn for ``name`` now, whatever the style."""
+        if (name not in STAGE_MODES | APART_MODES or name != self.mode_name
                 or self._dissolve_from is not None or not textraster.available()):
             return False
         try:
@@ -1451,11 +1473,18 @@ class AudioVisualizer(Widget):
         """Whether this frame's sheet goes out as real text. TTY keeps its terminal in the grid and
         only hands over the sung lines: with a note up, or before the first line, the grid has it all."""
         sheet = self._stage_sheet
-        if sheet is None or not self._stage_wanted(self.mode_name):
+        if sheet is None or not self._stage_possible(self.mode_name):
             return False
+        if sheet.get("box"):
+            return scale == 1                  # the box is in the grid's cells
         if sheet["kind"] != "tty":
             return True
         return scale == 1 and not sheet["message"] and sheet["index"] >= 0
+
+    def _stage_grid(self) -> bool:
+        """Whether the grid is written as text round the words: TTY's band, Bootleg's box."""
+        sheet = self._stage_sheet
+        return sheet["kind"] == "tty" or bool(sheet.get("box"))
 
     def _stage_words(self) -> dict:
         """The sheet as it is drawn: the reading under a line only with "second line" on."""
@@ -1493,8 +1522,9 @@ class AudioVisualizer(Widget):
                      grid: tuple | None = None) -> None:
         """The words as a sixel picture: only the rows of cells that changed, and ``force``
         (first, past the last), which Textual has just painted over. ``riding``: inside Textual's
-        own write. ``grid`` (codes, colours, backgrounds, clear): TTY's terminal, written as text
-        round the words' band."""
+        own write. ``grid`` (codes, colours, backgrounds, clear): the grid written as text round the
+        words: TTY's terminal round its band (``sheet["band"]``, whole rows), Bootleg's frame round
+        its box (``sheet["box"]``: row, col, rows, cols in the grid's cells)."""
         cw, ch = self.app.termcaps.cell_px
         at_bottom = region.y + region.height >= self.app.size.height
         fit = at_bottom and termenv.detect().local_wt
@@ -1506,23 +1536,39 @@ class AudioVisualizer(Widget):
         now = time.monotonic()
         dt = min(0.1, max(0.0, now - getattr(self, "_stage_at", now)))
         self._stage_at = now
-        can = self._stage.draw(words, self._stage_width(region) * cw, rows * ch, (cw, ch),
+        box = words.get("box")
+        top = region.y - self.content_region.y
+        if box:
+            b_row, b_col, b_rows, b_cols = (int(v) for v in box)
+            b_row -= top
+            b_rows, b_cols = max(1, min(b_rows, rows - b_row)), max(1, min(b_cols, region.width - b_col))
+            w_px, h_px = b_cols * cw, b_rows * ch
+        else:
+            w_px, h_px = self._stage_width(region) * cw, rows * ch
+        can = self._stage.draw(words, w_px, h_px, (cw, ch),
                                [sixel._rgb(hx) for hx in pal.hexes], bg, now, dt,
                                self.settings.lyric_sweep, self.settings.word_pop,
                                self.settings.lyric_size, self._style_of(self.mode_name))
-        if can.w < region.width * cw:
+        if box:
+            whole = np.zeros((rows * ch, region.width * cw), dtype=can.img.dtype)
+            whole[b_row * ch:b_row * ch + can.h, b_col * cw:b_col * cw + can.w] = can.img
+            can.img = whole
+        elif can.w < region.width * cw:
             can.img = np.pad(can.img, ((0, 0), (0, region.width * cw - can.w)))
         table = can.table()
         lut = np.array([(r << 16) | (g << 8) | b for r, g, b in table], dtype=np.int32)
         packed = lut[can.img]
-        outside = np.zeros(rows, dtype=bool)       # rows that are the grid's, not the picture's
+        # Cells that are the grid's, not the picture's.
+        outside = np.zeros((rows, region.width), dtype=bool)
         around = b""
         if grid is not None:
-            top = region.y - self.content_region.y
-            first, past = (int(round(share * self.size.height)) - top for share in self._stage_sheet["band"])
             outside[:] = True
-            outside[max(0, first):max(0, past)] = False
-            around = b"".join(a[outside[:len(a)]].tobytes() for a in grid if a is not None)
+            if box:
+                outside[max(0, b_row):b_row + b_rows, max(0, b_col):b_col + b_cols] = False
+            else:
+                first, past = (int(round(share * self.size.height)) - top for share in self._stage_sheet["band"])
+                outside[max(0, first):max(0, past)] = False
+            around = b"".join(_cells_where(a, outside).tobytes() for a in grid if a is not None)
         where = (region.x, region.y, region.width, region.height, None if skip is None else skip.tobytes(),
                  outside.tobytes())
         sent = self._stage_sent
@@ -1533,7 +1579,7 @@ class AudioVisualizer(Widget):
             changed = (packed != sent[1]).reshape(rows, ch, -1).any(axis=(1, 2))
             if force is not None:
                 changed[max(0, force[0]):force[1]] = True
-        changed &= ~outside
+        changed &= ~outside.all(axis=1)
         again = grid is not None and (fresh or force is not None or sent[2] != around)
         self._stage_sent = (where, packed, around)
         if not changed.any() and not again:
@@ -1541,7 +1587,7 @@ class AudioVisualizer(Widget):
         wipe = self._sixel_wipe(region)
         parts = [f"\x1b[0;48;2;{bg[0]};{bg[1]};{bg[2]}m"]
         busy = np.zeros((rows, region.width), dtype=bool) if skip is None else skip[:rows]
-        busy = busy | outside[:, None]
+        busy = busy | outside
         r = 0
         while r < rows:
             if not changed[r]:
@@ -1571,7 +1617,9 @@ class AudioVisualizer(Widget):
         self._screen.forget()
         if again:
             codes, cidx, bidx, clear = grid
-            under = np.repeat(~outside[:, None], region.width, axis=1)
+            under = np.zeros(np.shape(codes)[:2], dtype=bool)
+            n, m = min(under.shape[0], rows), min(under.shape[1], region.width)
+            under[:n, :m] = ~outside[:n, :m]
             if skip is not None:
                 under |= skip
             parts.append(self._screen.take_undo()
@@ -1881,7 +1929,7 @@ class AudioVisualizer(Widget):
                 self.app._driver.write(undo)
                 self._screen.forget()
         if pixels and self._stage_takes(scale):
-            grid = (codes, cidx, bidx, clear) if self._stage_sheet["kind"] == "tty" else None
+            grid = (codes, cidx, bidx, clear) if self._stage_grid() else None
             self._paint_stage(region, skip, grid=grid)
             self._shown = (region, codes, cidx, bidx, clear, 1, True)
             self._note_build(started)
@@ -2180,7 +2228,7 @@ class AudioVisualizer(Widget):
             if self._terminal_busy(SIXEL_BACKLOG):
                 self._stage_sent = None          # the next tick sends it all, when there is room
             elif self._stage_takes(scale):
-                grid = (codes, cidx, bidx, clear) if self._stage_sheet["kind"] == "tty" else None
+                grid = (codes, cidx, bidx, clear) if self._stage_grid() else None
                 self._paint_stage(region, skip, rows, riding=True, grid=grid)
                 self._sixel_t = sent
             return

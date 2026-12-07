@@ -88,6 +88,9 @@ class Ctx:
     #: Android bridge hands a dict in when the app draws the lyric modes' words as real text
     #: (modes/lyrics.py ``stage_sheet``); the mode fills it and leaves the words out of the grid.
     stage: dict | None = None
+    #: With ``stage``: only the lines the grid cannot hold go to it (Lyric Line in the terminal
+    #: style on the desktop: native scripts in the plain face, the rest in the grid's letters).
+    stage_apart: bool = False
     lyric_line_font: str = "pixel"
     bare: bool = False
     #: Every hit and change the hit detector hears (audio/hits.py HitReading): ``env`` per band

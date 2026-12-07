@@ -17,7 +17,6 @@ SCROLL_TAU_S = 0.16
 ANCHOR = 0.40
 RISE_S = 0.28
 POP_S = 0.32
-KICK_SWELL = 0.035                 # as LyricStage.kt: a kick grows the sung line this much, under jump
 SAVER_AFTER_S = 4.0
 SAVER_LINES_PER_S = 0.22
 SAVER_LINE_S = 4.0
@@ -43,11 +42,15 @@ def _has(family: str, text: str) -> bool:
 
 def styled(style: str, text: str, mode: str, weight: int, japanese: bool = False) -> tuple[str, int]:
     """The family and weight for ``text``: the style's face for its script when that face has
-    every letter, else the system's (``MONO`` for TTY, ``SANS`` elsewhere) at ``weight``."""
+    every letter, else the script's own face (``fontstyles.NATIVE``), else the system's (``MONO``
+    for TTY, ``SANS`` elsewhere) at ``weight``."""
     own = fontstyles.ownfonts.find(style)
     if own is not None:
         TR.load(own.path)
     got = fontstyles.face(style, text, mode, japanese)
+    if got and _has(got[0], text):
+        return got
+    got = fontstyles.native(text, japanese)
     if got and _has(got[0], text):
         return got
     return (MONO if mode == "TTY" else SANS), weight
@@ -142,6 +145,19 @@ class Block:
         return min(self.widths[row], wide)
 
 
+def _ink(b: Block) -> tuple[int, int]:
+    """Where ``b``'s ink really reaches, top and bottom, from the top of its first line box: the
+    line boxes plus any marks above or below them (each row's mask is drawn ``pad`` pixels in)."""
+    top, bottom = 0, b.height
+    for r, (_a, _b, text) in enumerate(b.rows):
+        m, pad = TR.mask(text, b.px, b.weight, b.family, b.rtl)
+        lit = np.flatnonzero(m.any(axis=1))
+        if lit.size:
+            top = min(top, r * b.line_h - pad + int(lit[0]))
+            bottom = max(bottom, r * b.line_h - pad + int(lit[-1]) + 1)
+    return top, bottom
+
+
 def sung_clusters(block: Block, progress: float) -> int:
     """How many of the line's clusters are lit at ``progress`` (the engine already snapped it)."""
     return int(math.floor(min(1.0, max(0.0, progress)) * len(block.clusters) + 1e-6))
@@ -189,13 +205,6 @@ class Canvas:
         base = self.colour(rgb)
         view = self.img[y + r0:y + r1, x + c0:x + c1]
         np.copyto(view, (base - 1 + step).astype(np.uint8), where=step > 0)
-
-    def clear(self, x0: int, y0: int, x1: int, y1: int) -> None:
-        """Back to the background: the hole a jumping word leaves in its line."""
-        x0, y0 = max(0, x0), max(0, y0)
-        x1, y1 = min(self.w, x1), min(self.h, y1)
-        if x1 > x0 and y1 > y0:
-            self.img[y0:y1, x0:x1] = 0
 
     def fill(self, x0: int, y0: int, x1: int, y1: int, rgb: tuple) -> None:
         x0, y0 = max(0, x0), max(0, y0)
@@ -246,31 +255,25 @@ class Stage:
         return ramp[min(max(0, i), len(ramp) - 1)]
 
     def _block(self, can: Canvas, b: Block, x: int, y: int, colw: int, align: str, lo: tuple, hi: tuple,
-               sung: int, glow: float = 0.0, pop: float = 0.0, pop_span: tuple = (0, 0),
-               jump: bool = False, swell: float = 1.0) -> None:
+               sung: int, glow: float = 0.0, pop: float = 0.0, pop_span: tuple = (0, 0)) -> None:
         """One wrapped line: ``lo``, and ``hi`` over the first ``sung`` clusters, lifted for a
         chorus (``glow``), the word just reached (``pop_span``) brighter while ``pop`` is above 0.
-        ``jump`` (word pop "jump", as LyricStage.kt): that word is cut out of the line and drawn
-        raised by ``pop`` x 12 % of the line's height. ``swell`` grows the whole block about the
-        column's middle (a kick, under jump): the text is drawn at the rounded bigger size.
-        No halo: on big letters it read as a smeared outline with a hard edge (user, 2026-12-01)."""
-        px = max(6, int(round(b.px * swell))) if swell != 1.0 else b.px
-        f = px / b.px
-        lh = b.line_h * f
-        y = int(round(y - (lh - b.line_h) * len(b.rows) / 2))
-        cx = x + colw / 2
+        The word stays in place: the hop the tablet does ("jump") was dropped here (user,
+        2026-12-08). No halo: on big letters it read as a smeared outline with a hard edge (user,
+        2026-12-01)."""
+        lh = b.line_h
         for r, (a, _end, text) in enumerate(b.rows):
             top = int(round(y + r * lh))
             if top > can.h or top + lh < -lh:
                 continue
-            m, pad = TR.mask(text, px, b.weight, b.family, b.rtl)
-            rx = int(round(cx + (b.x_of(r, x, colw, align) - cx) * f)) - pad
+            m, pad = TR.mask(text, b.px, b.weight, b.family, b.rtl)
+            rx = b.x_of(r, x, colw, align) - pad
             ry = top - pad
-            cut = int(round(b.cut(r, sung) * f))
+            cut = b.cut(r, sung)
             if cut <= 0:
                 can.blit(m, rx, ry, lo)
                 continue
-            width = int(round(b.widths[r] * f))
+            width = b.widths[r]
             if cut >= width:
                 lit, rest = (0, m.shape[1]), None
             elif b.rtl:
@@ -281,18 +284,11 @@ class Stage:
                 can.blit(m, rx, ry, lo, rest)
             can.blit(m, rx, ry, self._lift(can, hi, 0.25 * glow), lit)
             if pop > 0.0:
-                p0 = int(round(b.cut(r, pop_span[0]) * f))
-                p1 = int(round(b.cut(r, min(sung, pop_span[1])) * f))
+                p0 = b.cut(r, pop_span[0])
+                p1 = b.cut(r, min(sung, pop_span[1]))
                 if p1 > p0:
                     word = (pad + width - p1, pad + width - p0) if b.rtl else (pad + p0, pad + p1)
-                    lift = int(round(pop * lh * 0.12)) if jump else 0
-                    if lift:
-                        whole_end = int(round(b.cut(r, pop_span[1]) * f))
-                        whole = ((pad + width - whole_end, pad + width - p0) if b.rtl
-                                 else (pad + p0, pad + whole_end))
-                        can.clear(rx + whole[0], ry, rx + whole[1], ry + m.shape[0])
-                        can.blit(m, rx, ry - lift, lo, whole)
-                    can.blit(m, rx, ry - lift, self._lift(can, hi, 0.75 * pop), word)
+                    can.blit(m, rx, ry, self._lift(can, hi, 0.75 * pop), word)
 
     def _lift(self, can: Canvas, rgb: tuple, amount: float) -> tuple:
         """``rgb`` moved ``amount`` of the way to white (to black on a light theme), in quarters so
@@ -494,10 +490,7 @@ class Stage:
             if live and s["synced"]:
                 sung = sung_clusters(b, s["progress"])
                 k_pop, span = self._pop(b, sung, (s["id"], i), now, pop, sweep)
-                jump = pop == "jump"
-                swell = 1.0 + KICK_SWELL * float(s.get("kick", 0.0)) if jump else 1.0
-                self._block(can, b, left, int(y), colw, align, lo, hi, sung, self._chorus(i), k_pop, span,
-                            jump, swell)
+                self._block(can, b, left, int(y), colw, align, lo, hi, sung, self._chorus(i), k_pop, span)
             elif live:
                 self._block(can, b, left, int(y), colw, align, hi, hi, len(b.clusters), self._chorus(i))
             else:
@@ -542,9 +535,20 @@ class Stage:
                 else:
                     hi = mid
             lo = int(lo * 0.98)               # letters do not scale to the pixel
+            got = Block(text, lo, int(w * 0.92), weight, family)
+            # The rows are measured by the font's line box ("Ag"); Indian vowel signs and kana reach
+            # past it. At huge on a short canvas (Bootleg's box) that ink ran off the top and the
+            # bottom (2026-12-08): shrink until the ink itself fits.
+            for _ in range(4):
+                got.ink = _ink(got)
+                need = got.ink[1] - got.ink[0]
+                if need <= room or got.px <= 8:
+                    break
+                got = Block(text, max(8, int(got.px * room / need * 0.98)), int(w * 0.92), weight, family)
+            got.ink = _ink(got)
             if len(self._big) > 64:
                 self._big.clear()
-            got = self._big[key] = Block(text, lo, int(w * 0.92), weight, family)
+            self._big[key] = got
         return got
 
     def _line(self, can: Canvas, ch: int, now: float, resting: bool, sweep: str, pop: str,
@@ -587,15 +591,33 @@ class Stage:
         lo = _mix(can.bg, self._rgb(min(1.0, 0.40 * gain)), seen)
         roman = s.get("roman") or ()
         said = roman[index] if 0 <= index < len(roman) else ""
-        under = Block(said, int(max(ch * 0.7, b.px * 0.26)), colw, 400) if said.strip() else None
-        top = int((can.h - b.height - (under.height if under else 0)) / 2 + rise * (1.0 - e))
+        fit_h = can.h
+        for _ in range(3):
+            # The reading: readable, but never louder than the line (it was 28 px under a 12 px
+            # line at huge on a short box).
+            u_px = max(8, int(min(b.px * 0.6, max(ch * 0.7, b.px * 0.26))))
+            under = Block(said, u_px, colw, 400) if said.strip() else None
+            # Centred by the ink, not the line box: vowel signs and kana reach past the box.
+            ink_top, ink_bottom = getattr(b, "ink", (0, b.height))
+            below = (b.height + b.px * 0.1 + under.height - ink_bottom) if under else 0
+            body = ink_bottom - ink_top + max(0, below)
+            if body <= can.h or b.px <= 8:
+                break
+            # The reading under the line pushed it off the canvas (big sizes, short boxes): the
+            # line gives up the room (2026-12-08).
+            fit_h = int(fit_h * can.h / body * 0.97)
+            b = self.shown = self._fit(text, can.w, fit_h, scale)
+        if under is not None and body > can.h:          # still no room: the line alone
+            under, below = None, 0
+            ink_top, ink_bottom = getattr(b, "ink", (0, b.height))
+            body = ink_bottom - ink_top
+        top = int((can.h - body) / 2 - ink_top + rise * (1.0 - e))
+        if body <= can.h:
+            top = max(-ink_top, min(top, can.h - ink_bottom - max(0, int(below))))
         if synced:
             sung = sung_clusters(b, progress)
             k_pop, span = self._pop(b, sung, (s["id"], index), now, pop, sweep)
-            jump = pop == "jump"
-            swell = 1.0 + 0.7 * KICK_SWELL * float(s.get("kick", 0.0)) if jump else 1.0
-            self._block(can, b, left, top, colw, "c", lo, hi, sung, self._chorus(index), k_pop, span,
-                        jump, swell)
+            self._block(can, b, left, top, colw, "c", lo, hi, sung, self._chorus(index), k_pop, span)
         else:
             self._block(can, b, left, top, colw, "c", hi, hi, len(b.clusters), self._chorus(index))
         if under:

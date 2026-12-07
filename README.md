@@ -362,6 +362,10 @@ the terminal's own letters, and what other terminals and systems always use.
 styles by its name. Lyrics and Lyric Line take any font; TTY takes only one with every letter the
 same width. A line in a script the font has no letters for is written in clean.
 
+**Indian scripts and Arabic** get a free face each, shipped with spektr (Mukta, Hind, Baloo,
+Manjari, Noto Sans Sinhala, Cairo), the same ones the Android app uses. In Lyric Line with the
+terminal style, such a line is drawn by spektr in its face, not handed to the terminal.
+
 ## Themes
 
 <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/themes.gif"

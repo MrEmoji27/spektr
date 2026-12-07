@@ -322,7 +322,28 @@ cut of the song starts its words elsewhere. `[` and `]` move the words half a se
 **Real text or grid?** Lyrics, Lyric Line and TTY write real text only when all hold: Windows,
 **pixels** on sixel, the style is not **terminal**, no pop-up notice up, not mid-morph. Otherwise
 the grid draws the words. Words wrong or slow: set the style to terminal and compare. The grid's
-**lyric line font** is used by terminal only.
+**lyric line font** is used by terminal only. One exception: Lyric Line in terminal with lyrics
+script native. A line in an Indian script, Arabic or Japanese is drawn as real text in that
+script's own face (no style); Latin lines stay in the grid's letters.
+
+**Tamil (or another Indian script) squeezed, letters on top of each other, in Lyric Line, Lyrics
+or Bootleg.** Fixed 2026-12-08. Such a line was handed to Windows Terminal as text, and once the
+sweep colours it part by part, Windows Terminal crams the letters (a paused line looked fine). Now
+spektr draws it itself when pixels are on sixel: Lyric Line and Lyrics in the terminal style,
+Bootleg in a box inside its frame. With pixels off it still goes to the terminal: turn pixels on.
+
+**Big lyric line cut at the top or bottom, or the reading under it bigger than the line.** Fixed
+2026-12-08 (`render/stage.py` `_fit`, `_ink`, `_line`). If it comes back, draw the sheet with
+`Stage().draw` at that size and look at the first and last inked rows.
+
+**Spaces between every letter of a Japanese line.** The file timed each letter (`<mm:ss.xx>`
+inside a word). Fixed 2026-12-08 in `lyrics.parse_lrc_marked`.
+
+**Which face a script gets.** Each script the lyrics are turned into has one free face shipped
+with spektr: Devanagari Mukta, Bengali Hind Siliguri, Gurmukhi Mukta Mahee, Gujarati Hind
+Vadodara, Tamil Mukta Malar, Telugu Baloo Tammudu 2, Kannada Baloo Tamma 2, Malayalam Manjari,
+Sinhala Noto Sans Sinhala, Arabic script Cairo. A style with its own face for the script (bold,
+serif...) wins; else that one. Japanese, Chinese, Korean and the rest take Windows' own.
 
 **Changing the font.** On Lyrics, Lyric Line or TTY press `F`. A list opens, and the words change
 font as you move through it. Enter keeps the one on screen; Esc puts the old one back. Lyric Line
@@ -1115,9 +1136,9 @@ open; close the panel and it comes back.
 goes to black, "morph" dissolves the picture and brings it back, "glide" lets the music fade out
 and settles straight into the home screen.
 
-**A word hops when the sweep reaches it.** That is word pop "jump", the default on the desktop
-and the tablet (smooth text only; the terminal style cannot move letters). Settings, lyrics,
-word pop: "glow" keeps it still, "off" drops it.
+**A word hops when the sweep reaches it.** On the tablet that is word pop "jump". The desktop
+has no jump since 2026-12-08: it lifted the whole line, not the word. A config that still says
+"jump" is read as "glow" (the word burns brighter in place). "off" drops it.
 
 **The start screen wears the wrong colours.** It wears the theme that was on screen when you
 left, a shuffled one too. Pick the theme, leave and come back.

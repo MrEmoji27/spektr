@@ -72,7 +72,7 @@ def test_the_saved_offset_holds_the_words_back_and_is_kept(app_for, tmp_path):  
 
 def test_junk_in_the_file_goes_back_to_the_defaults():
     s = config.Settings(lyric_sweep="sideways", word_pop="bounce", lyric_reading="yes", lyrics_delay_ms=123456).clamp()
-    assert (s.lyric_sweep, s.word_pop, s.lyric_reading) == ("smooth", "jump", False)
+    assert (s.lyric_sweep, s.word_pop, s.lyric_reading) == ("smooth", "glow", False)
     assert s.lyrics_delay_ms == config.LYRICS_DELAY_MAX_MS
     assert config.Settings(lyrics_delay_ms=130).clamp().lyrics_delay_ms == 150, "kept on the 50 ms step"
 

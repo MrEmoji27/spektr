@@ -22,11 +22,32 @@ FACES: dict = {
     "pixel": {"latin": ("Press Start 2P", 400)},
 }
 
+#: One free face for each script the lyrics are turned into (romantonative.LANGS), the tablet's
+#: first pick for it (EngineManager.kt SCRIPT_FONTS). Used where a style has no face of its own
+#: for the script, and in the terminal style, which applies no font: Windows' own fallback
+#: (Nirmala UI) squeezed Tamil in the terminal. Japanese, Chinese, Korean keep the system's
+#: (5 MB and up a face).
+NATIVE: dict = {
+    "devanagari": ("Mukta", 700), "arabic": ("Cairo", 400), "bengali": ("Hind Siliguri", 700),
+    "gurmukhi": ("Mukta Mahee", 700), "gujarati": ("Hind Vadodara", 700),
+    "tamil": ("Mukta Malar", 700), "telugu": ("Baloo Tammudu 2", 400),
+    "kannada": ("Baloo Tamma 2", 400), "malayalam": ("Manjari", 700),
+    "sinhala": ("Noto Sans Sinhala", 400),
+}
+
 #: The files behind those faces, in spektr_audio/fonts (SIL OFL, OFL-faces.txt).
 FILES = ("AbrilFatface-Regular.ttf", "Anton-Regular.ttf", "Cairo-Regular.ttf", "Comfortaa-Regular.ttf",
          "DelaGothicOne-Regular.ttf", "Kalam-Bold.ttf", "KaiseiDecol-Regular.ttf", "Mukta-Bold.ttf",
          "NotoNastaliqUrdu-Regular.ttf", "PatrickHand-Regular.ttf", "PressStart2P-Regular.ttf",
-         "TiroDevanagariHindi-Regular.ttf", "YuseiMagic-Regular.ttf", "ZenMaruGothic-Bold.ttf")
+         "TiroDevanagariHindi-Regular.ttf", "YuseiMagic-Regular.ttf", "ZenMaruGothic-Bold.ttf",
+         "BalooTamma2-Regular.ttf", "BalooTammudu2-Regular.ttf", "HindSiliguri-Bold.ttf",
+         "HindVadodara-Bold.ttf", "Manjari-Bold.ttf", "MuktaMahee-Bold.ttf", "MuktaMalar-Bold.ttf",
+         "NotoSansSinhala-Regular.ttf")
+
+#: Unicode blocks of the Indian scripts after Devanagari (and Sinhala), by first code point.
+_BLOCKS = ((0x0980, "bengali"), (0x0A00, "gurmukhi"), (0x0A80, "gujarati"), (0x0B00, "oriya"),
+           (0x0B80, "tamil"), (0x0C00, "telugu"), (0x0C80, "kannada"), (0x0D00, "malayalam"),
+           (0x0D80, "sinhala"))
 
 #: The modes whose words can be real text, and the styles each refuses, with the reason shown.
 REFUSED: dict = {
@@ -76,6 +97,8 @@ def script(text: str, japanese: bool = False) -> str:
             kanji, latin = True, False
         elif 0x0900 <= n <= 0x097F:
             return "devanagari"
+        elif 0x0980 <= n <= 0x0DFF:
+            return _BLOCKS[(n - 0x0980) // 0x80][1]
         elif 0x0600 <= n <= 0x06FF or 0x0750 <= n <= 0x077F:
             return "arabic"
         elif n >= 0x0250 and ch.isalpha():
@@ -96,6 +119,11 @@ def face(style: str, text: str, mode: str, japanese: bool = False) -> tuple | No
     if mode == "Lyrics" and style == "bold" and kind == "japanese":
         return None                       # Dela Gothic runs into blobs at list size
     return FACES.get(effective(style, mode), {}).get(kind)
+
+
+def native(text: str, japanese: bool = False) -> tuple | None:
+    """``(family, weight)`` of the script's own face (``NATIVE``), or None: the system's."""
+    return NATIVE.get(script(text, japanese))
 
 
 def label(style: str, mode: str = "") -> str:

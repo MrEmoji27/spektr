@@ -22,3 +22,11 @@ setting waits for it. `face` gives the file's family and weight for every script
 to the system face where the file has no letters. `offered` lists the styles, then the files.
 
 Still to come: the same styles on Android with all its Google fonts below them.
+
+## `NATIVE` (2026-12-08)
+
+One free face for each script `romantonative` writes, copied from the tablet's assets (its first
+pick in EngineManager.kt `SCRIPT_FONTS`). `script` tells the Indian blocks apart (U+0980 to
+U+0DFF, 0x80 each). `stage.styled` tries the style's face, then `native`, then the system's. The
+terminal style has no faces, so its real-text lines are exactly the `NATIVE` ones. CJK stay on the
+system faces: 5 MB and more each. Licences appended to fonts/OFL-faces.txt.
