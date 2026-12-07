@@ -530,3 +530,10 @@ Enhanced LRC stamps can sit inside a word: Japanese timed letter by letter, Engl
 syllables (`<1>Hel<2>lo`). `parse_lrc_marked` used to split each piece into words and join them
 with spaces: "夜 の 電車". Now the stamps are cut out and nothing goes in their place; the words
 are the whitespace words of what is left, each with the time of its first letter.
+
+## One measure for the sweep (2026-12-08)
+
+`paced` counts an Indian script (and Arabic) in clusters and the rest in cells. `snap_sweep`
+counted everything in cells, so the word sweep lit half words in Tamil. It now uses the same
+measure as `paced`. The stage's `sung_clusters` turns cells back into clusters by each cluster's
+width: a kanji is two cells and one cluster.

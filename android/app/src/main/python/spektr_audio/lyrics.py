@@ -1104,13 +1104,20 @@ def snap_sweep(text: str, progress: float, how: str) -> float:
     text = str(text or "")
     if not re.search(r"\s", text.strip()):
         return progress
-    total = lyrictext.width(text)
+    # The same measure the sweep was paced in (``paced``) and is drawn in: an Indian script by
+    # clusters, the rest by cells. By cells, Tamil lit half words (2026-12-08).
+    if lyrictext.has_native(text):
+        def size(part: str) -> int:
+            return len(lyrictext.clusters(part))
+    else:
+        size = lyrictext.width
+    total = size(text)
     if total <= 0:
         return progress
     pos = progress * total
     done = 0
     for m in _WORD.finditer(text):
-        start, end = lyrictext.width(text[:m.start()]), lyrictext.width(text[:m.end()])
+        start, end = size(text[:m.start()]), size(text[:m.end()])
         if pos < start:
             return done / total
         if pos <= end:

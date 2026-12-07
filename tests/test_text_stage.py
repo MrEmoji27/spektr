@@ -206,3 +206,16 @@ def test_the_big_line_and_its_reading_stay_on_the_canvas(size, box):
     can = st.draw(sheet, w, h, (10, 20), RAMP, (0, 0, 0), 10.0, 0.016, size=size, style="terminal")
     rows = np.flatnonzero((can.img > 0).any(axis=1))
     assert rows.size and rows[0] > 0 and rows[-1] < h - 1, "ink touches the edge: cut off"
+
+
+def test_a_word_sweep_lights_whole_words_in_a_line_of_kanji_and_latin():
+    """The engine paces Latin and kanji in cells (a kanji is two); counted by clusters, "I love
+    東京" lit wrong letters (2026-12-08)."""
+    from spektr_audio import lyrics
+
+    text = "I love 東京"
+    b = stage.Block(text, 30, 2000, 400)
+    for p, want in ((0.05, 1), (0.3, 6), (0.6, 6), (0.95, 9)):
+        assert stage.sung_clusters(b, lyrics.snap_sweep(text, p, "word")) == want, p
+    hindi = stage.Block("यह रात बहुत लंबी है", 30, 2000, 400)
+    assert stage.sung_clusters(hindi, 0.5) == len(hindi.clusters) // 2   # Indian scripts: clusters already

@@ -71,3 +71,7 @@ where the ink really goes, `_fit` shrinks until it fits, and `_line` centres the
 The reading under the line was sized at least `0.7 * ch`, with `ch` already scaled by the lyric
 size: 28 px under a 12 px line at huge. Now it is at most 60 % of the line; the line refits to
 leave room for it, and when nothing fits the reading goes.
+
+`sung_clusters` (2026-12-08): progress is in cells for all but Indian scripts and Arabic; the
+clusters are counted by their widths, cached on the block as `_widths`. Android's LyricStage.kt
+still counts clusters (left as it is for now, by the user's word).

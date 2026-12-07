@@ -159,8 +159,23 @@ def _ink(b: Block) -> tuple[int, int]:
 
 
 def sung_clusters(block: Block, progress: float) -> int:
-    """How many of the line's clusters are lit at ``progress`` (the engine already snapped it)."""
-    return int(math.floor(min(1.0, max(0.0, progress)) * len(block.clusters) + 1e-6))
+    """How many of the line's clusters are lit at ``progress`` (the engine already snapped it).
+    The engine measures an Indian script in clusters and the rest in cells (``lyrics.paced``):
+    a kanji is two cells and one cluster, so "I love 東京" lit wrong words counted by clusters."""
+    p = min(1.0, max(0.0, progress))
+    cs = block.clusters
+    widths = getattr(block, "_widths", None)
+    if widths is None:
+        widths = block._widths = () if LT.has_native(block.text) else tuple(LT.width(c) for c in cs)
+    if not widths or sum(widths) == len(cs):
+        return int(math.floor(p * len(cs) + 1e-6))
+    room, n = p * sum(widths) + 1e-6, 0
+    for w in widths:
+        if w > room:
+            break
+        room -= w
+        n += 1
+    return n
 
 
 def _mix(a: tuple, b: tuple, share: float) -> tuple:

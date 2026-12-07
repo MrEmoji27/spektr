@@ -1681,3 +1681,18 @@ def test_a_stamp_inside_a_word_is_not_a_space():
     assert got == [(1.0, "夜の電車", (1.0,))]
     got = lyrics.parse_lrc_marked("[00:01.00]<00:01.00>Hel<00:01.40>lo <00:02.00>world")
     assert got == [(1.0, "Hello world", (1.0, 2.0))]
+
+
+def test_the_word_sweep_lights_whole_tamil_words():
+    """``paced`` and the drawing count an Indian script in clusters; the word sweep counted cells
+    and lit half words in Tamil (2026-12-08)."""
+    from spektr_audio import lyrictext as LT
+
+    text = "ஜீவன் நதி, காதல் கடல், நெஞ்சே"
+    ends, at = {0}, 0
+    for word in text.split():
+        at += len(LT.clusters(word))
+        ends.add(at)
+        at += 1
+    for p in (0.05, 0.2, 0.3, 0.45, 0.5, 0.65, 0.7, 0.85, 0.95):
+        assert LT.native_progress(text, lyrics.snap_sweep(text, p, "word")) in ends, p

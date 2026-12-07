@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The word sweep lights whole words in Tamil and in kanji-with-Latin lines (2026-12-08).** The
+engine paced Indian scripts in clusters but snapped words in cells; the real-text drawing counted
+clusters where the engine gave cells ("I love 東京"). One measure now, each script its own.
+
 **Lyric Gonio and Gonio Hollow draw native lines themselves (2026-12-08).** As Bootleg: a box of
 real text at the foot (three rows, line and reading) instead of the swept line handed to Windows
 Terminal. A frame with a box is drawn at the plain size, not double detail.
