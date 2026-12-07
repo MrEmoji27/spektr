@@ -46,7 +46,11 @@ def _plugged_in(monkeypatch):
 def _isolated_config_dir(tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("spektr-config")
     monkeypatch.setattr(config, "config_dir", lambda: folder)
-    return folder
+    yield folder
+    # The user's own fonts are looked up once and kept: a test that dropped some in must not leave
+    # them listed for the next test's (empty) folder.
+    from spektr_audio import ownfonts
+    ownfonts._seen = ((), ())
 
 
 @pytest.hookimpl(trylast=True)

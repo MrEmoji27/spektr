@@ -1887,7 +1887,6 @@ class AudioVisualizer(Widget):
             self._screen is not None
             and driver is not None
             and not getattr(driver, "is_inline", False)
-            and not getattr(app, "_notifications", None)
             and not getattr(app, "splash_up", False)
             and not self.palette.transparent
         )
