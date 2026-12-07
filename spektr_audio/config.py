@@ -193,9 +193,13 @@ class Settings:
             self.lyric_sweep = LYRIC_SWEEP_DEFAULT
         if self.word_pop not in WORD_POPS:
             self.word_pop = WORD_POP_DEFAULT
-        if self.lyric_style not in fontstyles.STYLES:
+        # A ``file:`` style is kept when its file is gone: it draws Clean until the file is back.
+        own = fontstyles.ownfonts.PREFIX
+        if self.lyric_style not in fontstyles.STYLES and not self.lyric_style.startswith(own):
             self.lyric_style = fontstyles.LYRIC_DEFAULT
-        if self.tty_style not in fontstyles.offered("TTY"):
+        if self.tty_style.startswith(own):
+            pass
+        elif self.tty_style not in fontstyles.STYLES or fontstyles.refusal(self.tty_style, "TTY"):
             self.tty_style = fontstyles.TTY_DEFAULT
         if self.lyric_size not in LYRIC_SIZES:
             self.lyric_size = LYRIC_SIZE_DEFAULT

@@ -357,6 +357,11 @@ language. Handwritten and pixel are for Lyric Line only; Lyrics shows clean for 
 own **tty style**: pixel, clean or terminal. **Lyric size** goes from normal to huge. Terminal is
 the terminal's own letters, and what other terminals and systems always use.
 
+**Your own fonts.** Put a .ttf or .otf file in the `fonts` folder inside spektr's config folder
+(on Windows `%APPDATA%\spektr\fonts`), then press **F** on a lyric mode: it is listed under the
+styles by its name. Lyrics and Lyric Line take any font; TTY takes only one with every letter the
+same width. A line in a script the font has no letters for is written in clean.
+
 ## Themes
 
 <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/themes.gif"

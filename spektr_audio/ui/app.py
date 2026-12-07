@@ -12,7 +12,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import Footer, Header
 
-from .. import __version__, config, fonts, fontstyles, lyrics, nowplaying
+from .. import __version__, config, fonts, fontstyles, lyrics, nowplaying, ownfonts
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
@@ -968,6 +968,7 @@ class Spektr(App):
                         "and TTY: switch to one and press F.", timeout=5)
             return
         tty = mode == "TTY"
+        ownfonts.scan(fresh=True)                 # a file dropped in since the last look
         styles = list(fontstyles.offered(mode))
         items = list(styles)
         labels, about, display = {}, {}, {}
@@ -979,7 +980,16 @@ class Spektr(App):
                 labels["grid:" + key] = "grid"
                 about["grid:" + key] = ("Drawn in the grid's own cells, in this letter font: Latin "
                                         "only. A line in another script is written in real text.")
+        drop = f"Your own .ttf or .otf: put it in {ownfonts.folder()} and press F again."
         for style in styles:
+            own = ownfonts.find(style)
+            if own is not None:
+                display[style] = own.family
+                labels[style] = "your file"
+                about[style] = (f"Your font, {own.path.name}: real text, drawn by spektr. A line in "
+                                "a script it has no letters for is written in Clean." + (
+                                    " One width a letter, so TTY takes it." if tty else ""))
+                continue
             faces = fontstyles.FACES.get(style, {})
             labels[style] = faces.get("latin", ("system",))[0] if style != "terminal" else "grid"
             if style == "terminal":
@@ -988,7 +998,7 @@ class Spektr(App):
             else:
                 by_script = ", ".join(f"{k}: {v[0]}" for k, v in faces.items()) or "the system's face"
                 about[style] = (f"Real text, any size, drawn by spektr. Faces by the song's script: "
-                                f"{by_script}; the rest in Clean.")
+                                f"{by_script}; the rest in Clean. {drop}")
         was = (s.lyric_style, s.tty_style, s.lyric_line_font)
         if tty:
             current = s.tty_style
@@ -1838,8 +1848,8 @@ class Spektr(App):
         return fontstyles.label(style, mode if mode != "TTY" else "")
 
     def _set_lyric_style(self, choice: str) -> None:
-        """The font style of Lyrics and Lyric Line."""
-        if choice in fontstyles.STYLES:
+        """The font style of Lyrics and Lyric Line: a style, or one of the user's own fonts."""
+        if choice in fontstyles.STYLES or ownfonts.find(choice) is not None:
             self.settings.lyric_style = choice
             self._save_settings()
 
@@ -2209,18 +2219,19 @@ class Spektr(App):
             Setting(
                 "lyric_style",
                 "lyric style",
-                fontstyles.STYLES,
+                fontstyles.STYLES + tuple(f.style for f in ownfonts.scan(fresh=True)),
                 self._style_label,
                 self._set_lyric_style,
                 "The font of Lyrics and Lyric Line. spektr picks the face for the song's language. "
                 "Handwritten and pixel are for Lyric Line only; Lyrics shows clean for them. "
-                "Terminal is the terminal's own letters. The others need pixels on sixel, on Windows.",
+                "Terminal is the terminal's own letters. The others need pixels on sixel, on Windows. "
+                "Your own .ttf or .otf files in the config folder's fonts folder are listed after them.",
             ),
             Setting(
                 "tty_style",
                 "tty style",
                 fontstyles.offered("TTY"),
-                lambda v: v,
+                lambda v: fontstyles.label(v),
                 self._set_tty_style,
                 "TTY's own font: pixel, clean, or the terminal's letters. It takes no other style: "
                 "it is a terminal.",

@@ -44,6 +44,9 @@ def _has(family: str, text: str) -> bool:
 def styled(style: str, text: str, mode: str, weight: int, japanese: bool = False) -> tuple[str, int]:
     """The family and weight for ``text``: the style's face for its script when that face has
     every letter, else the system's (``MONO`` for TTY, ``SANS`` elsewhere) at ``weight``."""
+    own = fontstyles.ownfonts.find(style)
+    if own is not None:
+        TR.load(own.path)
     got = fontstyles.face(style, text, mode, japanese)
     if got and _has(got[0], text):
         return got

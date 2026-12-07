@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Your own fonts (2026-12-08).** Put a .ttf or .otf in the `fonts` folder of spektr's config
+folder and press F on Lyrics, Lyric Line or TTY: it is listed under the styles by its family name,
+read from the file (`ownfonts.py`, no font library). Lyrics and Lyric Line take any; TTY only one
+with every letter the same width. A line in a script the font lacks is written in clean. The
+file loads for spektr only; nothing is installed. A setting naming a file that is gone draws clean
+and waits for it. Desktop on Windows (real text needs it); Android to follow.
+
 **No freeze at start (2026-12-08).** The user saw a short freeze right after spektr started.
 Measured in a maximised terminal on their settings: a 979 ms stall on the first frame. The
 blue-noise mask (Night Train's moonlight, the postcards, the morphs) was made at start by about

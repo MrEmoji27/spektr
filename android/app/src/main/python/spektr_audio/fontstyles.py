@@ -4,6 +4,8 @@ Pick a style, not a font: spektr takes the face that has the song's letters. ``t
 grid's own letters. A mode that a style does not suit refuses it and says why."""
 from __future__ import annotations
 
+from . import ownfonts
+
 STYLES = ("clean", "bold", "rounded", "serif", "handwritten", "pixel", "terminal")
 LYRIC_DEFAULT, TTY_DEFAULT = "clean", "pixel"
 
@@ -35,17 +37,24 @@ REFUSED: dict = {
 
 
 def refusal(style: str, mode: str) -> str:
-    """Why ``mode`` will not take ``style``; "" when it will."""
+    """Why ``mode`` will not take ``style``; "" when it will. A ``file:`` style is one of the
+    user's own fonts (ownfonts.py): Lyrics and Lyric Line take any, TTY only one width a letter."""
     if style == "terminal":
         return ""
     if mode not in REFUSED:
         return "this mode draws its own letters"
+    if style.startswith(ownfonts.PREFIX):
+        own = ownfonts.find(style)
+        if own is None:
+            return "the file is not in the fonts folder"
+        return "not monospaced" if mode == "TTY" and not own.mono else ""
     return REFUSED[mode].get(style, "")
 
 
 def offered(mode: str) -> tuple:
-    """The styles ``mode`` takes, in the usual order."""
-    return tuple(s for s in STYLES if not refusal(s, mode))
+    """The styles ``mode`` takes, in the usual order, then the user's own fonts it takes."""
+    own = tuple(f.style for f in ownfonts.scan())
+    return tuple(s for s in STYLES + own if not refusal(s, mode))
 
 
 def effective(style: str, mode: str) -> str:
@@ -78,6 +87,11 @@ def script(text: str, japanese: bool = False) -> str:
 
 def face(style: str, text: str, mode: str, japanese: bool = False) -> tuple | None:
     """``(family, weight)`` for ``text``, or None: write it in Clean."""
+    if style.startswith(ownfonts.PREFIX):
+        own = ownfonts.find(style) if not refusal(style, mode) else None
+        if own is not None:
+            return own.family, own.weight     # every script; stage falls back where it has none
+        style = effective(style, mode)
     kind = script(text, japanese)
     if mode == "Lyrics" and style == "bold" and kind == "japanese":
         return None                       # Dela Gothic runs into blobs at list size
@@ -87,4 +101,5 @@ def face(style: str, text: str, mode: str, japanese: bool = False) -> tuple | No
 def label(style: str, mode: str = "") -> str:
     """A style as the settings name it, with why the mode on screen will not take it."""
     why = refusal(style, mode) if mode in REFUSED else ""
-    return f"{style} (not in {mode}: {why})" if why else style
+    name = style[len(ownfonts.PREFIX):] + " (your file)" if style.startswith(ownfonts.PREFIX) else style
+    return f"{name} (not in {mode}: {why})" if why else name

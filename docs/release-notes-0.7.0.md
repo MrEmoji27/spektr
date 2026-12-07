@@ -212,7 +212,8 @@ Android: every script shaped, a smooth sweep, the word being sung hopping up and
 **lyric style** (clean, bold, rounded, serif, handwritten, pixel) and **terminal** for the
 terminal's own letters. TTY types in a pixel face. **Lyric size** to taste. Press **F** on a
 lyric mode to pick its font from a list that shows each one on screen as you move, as the
-tablet's font sheet does.
+tablet's font sheet does. **Your own fonts** too: drop a .ttf or .otf in the `fonts` folder of
+spektr's config folder and it shows in that list (TTY takes only monospaced ones).
 
 The **Lyrics** mode reads your player's real position once a second, so the words
 follow a seek, a pause or a new song by themselves. The line being sung is bright

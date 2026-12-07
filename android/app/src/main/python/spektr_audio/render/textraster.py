@@ -56,9 +56,10 @@ class _GDI:
         self.flush = sig(gdi.GdiFlush, W.BOOL)
         self.draw = sig(user.DrawTextW, ctypes.c_int, W.HDC, W.LPCWSTR, ctypes.c_int,
                         ctypes.POINTER(W.RECT), W.UINT)
-        add = sig(gdi.AddFontResourceExW, ctypes.c_int, W.LPCWSTR, W.DWORD, ctypes.c_void_p)
+        add = self.add = sig(gdi.AddFontResourceExW, ctypes.c_int, W.LPCWSTR, W.DWORD, ctypes.c_void_p)
         for path in sorted(_OWN.glob("*.ttf")):
             add(str(path), 0x10, None)                # FR_PRIVATE
+        self.stock = sig(gdi.GetStockObject, W.HGDIOBJ, ctypes.c_int)
         self.glyphs = sig(gdi.GetGlyphIndicesW, W.DWORD, W.HDC, W.LPCWSTR, ctypes.c_int,
                           ctypes.POINTER(W.WORD), W.DWORD)
         self.dc = self.make_dc(None)
@@ -81,6 +82,14 @@ class _GDI:
             got = self.make_font(-px, 0, 0, 0, weight, 0, 0, 0, 1, 0, 0, _BOLD_QUALITY, 0, family)
             self.fonts[key] = got
         return got
+
+    def forget(self) -> None:
+        """Drop every font made: a family asked for before its file was loaded was matched to
+        another face, and GDI keeps that match for the font's life."""
+        self.select(self.dc, self.stock(13))          # DEFAULT_GUI_FONT, so none is in use
+        for old in self.fonts.values():
+            self.delete(old)
+        self.fonts = {}
 
     def covers(self, text: str, family: str) -> bool:
         self.select(self.dc, self.font(family, 24, 400))
@@ -139,6 +148,24 @@ def _cached(store: OrderedDict, key, make, keep: int):
     else:
         store.move_to_end(key)
     return got
+
+
+_loaded: set = set()
+
+
+def load(path) -> None:
+    """Load one of the user's font files (ownfonts.py) for this process, once. What was measured
+    or drawn before is forgotten: a missing family had been drawn in another face."""
+    key = str(path)
+    if key in _loaded:
+        return
+    _loaded.add(key)
+    engine = _engine()
+    engine.add(key, 0x10, None)                       # FR_PRIVATE
+    engine.forget()
+    _covered.clear()
+    _sizes.clear()
+    _masks.clear()
 
 
 def covers(text: str, family: str) -> bool:

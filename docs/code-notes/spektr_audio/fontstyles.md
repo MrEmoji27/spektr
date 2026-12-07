@@ -15,5 +15,10 @@ Not in non-Windows builds, not in the APK's Python.
 
 Gaps: rounded has no Hindi, pixel only Latin, other scripts show clean in every style.
 
-Still to come: the user's own .ttf files, a picker with a live preview, the same styles on Android
-with all its Google fonts below them.
+Own fonts (2026-12-08): a style can be `file:<family>`, one of the user's files in
+`<config>/fonts` (ownfonts.py). `refusal` takes any in Lyrics and Lyric Line, only monospaced
+ones in TTY, none elsewhere; a file that is gone is refused, so `effective` gives clean and the
+setting waits for it. `face` gives the file's family and weight for every script; stage falls back
+to the system face where the file has no letters. `offered` lists the styles, then the files.
+
+Still to come: the same styles on Android with all its Google fonts below them.

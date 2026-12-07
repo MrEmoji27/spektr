@@ -335,6 +335,18 @@ the terminal style makes its two rows double size, and the size belongs to the w
 panel opened over it, or a switch to smooth real text, left the rows double, so the panel's text
 on them was doubled and shoved left. Rows now go back to single size first.
 
+**My own font is not in the list.** The file goes in the `fonts` folder inside spektr's config
+folder (`%APPDATA%\spektr\fonts` on Windows), and must be .ttf or .otf (.ttc and .woff are not
+read). Press `F` again after you drop it in: the folder is looked at when the list opens. A file
+that does not read as a font is skipped without a word. Two files of one family (Regular, Bold)
+show once, as the one nearest regular. TTY lists only fonts with every letter the same width: a
+font that is refused says "not monospaced" in the settings row. Real text only: Windows, pixels
+on sixel.
+
+**My own font shows a plain face for some lines.** The font has no letters for that script
+(most Latin fonts have no Hindi or Japanese): those lines are written in clean. Delete or move the
+file and the setting stays; the words are in clean until the file is back.
+
 **A line shows in a plain face though a style is picked.** The style has no face for that script
 (rounded has no Hindi, pixel only Latin), or the face lacks one of its letters, or the mode
 refuses the style (the row says why).
