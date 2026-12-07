@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The help covers your own fonts (2026-12-08).** A "your own fonts" section on its last page: where
+the folder is, Shift+F on a lyric mode, TTY monospaced only, what it found. Capital keys now read
+"shift F", "shift T" in the help, not "F" beside "f".
+
 **Lyric Gonio's messages keep their end in a small window (2026-12-08).** Three rows at the
 foot, not two.
 

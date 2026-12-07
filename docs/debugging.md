@@ -362,7 +362,8 @@ on them was doubled and shoved left. Rows now go back to single size first.
 
 **My own font is not in the list.** The file goes in the `fonts` folder inside spektr's config
 folder (`%APPDATA%\spektr\fonts` on Windows), and must be .ttf or .otf (.ttc and .woff are not
-read). Press `Shift+F` again after you drop it in: the folder is looked at when the list opens. A file
+read). The help says where the folder is (`h`, last page, "your own fonts") and lists what it
+found there. Press `Shift+F` again after you drop it in: the folder is looked at when the list opens. A file
 that does not read as a font is skipped without a word. Two files of one family (Regular, Bold)
 show once, as the one nearest regular. TTY lists only fonts with every letter the same width: a
 font that is refused says "not monospaced" in the settings row. Real text only: Windows, pixels

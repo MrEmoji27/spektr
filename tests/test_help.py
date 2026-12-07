@@ -312,3 +312,16 @@ def test_the_start_page_reads_without_cut_off_rows(monkeypatch):
     panel._page = 0
     cut = [line for line, _ in panel._entries() if "…" in line]
     assert not cut, cut
+
+
+def test_the_help_says_how_to_bring_your_own_font(monkeypatch):
+    """User, 2026-12-08: the help mentions the own-fonts section. A capital key reads "shift F",
+    not "F" next to "f" (full screen)."""
+    _, panel = _panel(monkeypatch)
+    rows = _rows(panel)
+    text = " ".join(f"{a} {b}" for a, b in rows)
+    assert "folder" in {a for a, _ in rows} and ".ttf or .otf" in text and "shift F on Lyrics" in text
+    first = {a: b for a, b in rows if a}
+    assert all(len(b) <= 41 for k, b in first.items() if k in ("how", "TTY", "scripts")), "read whole"
+    assert "monospaced" in text and "found" in {a for a, _ in rows}
+    assert key_label("F") == "shift F" and key_label("f") == "f" and key_label("m,space") == "m / space"

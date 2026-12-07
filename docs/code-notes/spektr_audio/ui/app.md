@@ -922,3 +922,11 @@ fonts it turns down by family, as one warning line over the F list. TTY: "Not ev
 it is a terminal, every letter one width", bold, rounded, serif, handwritten and proportional own
 fonts. Lyrics: handwritten and pixel, with the reason. Lyric Line takes all: no note. Before this a
 dropped-in proportional font just was not in TTY's list, with no word why (user asked).
+
+## Help: "your own fonts" (2026-12-08)
+
+`_help_fonts`: a section on the help's files page. How (drop a .ttf or .otf, then shift F on
+Lyrics, Lyric Line or TTY), the folder (`ownfonts.folder`), TTY's monospaced rule, what happens to
+a script the font lacks, and the families found so far. The list shows each entry's first line cut
+at the panel's width, the rest in the box under it: first lines stay within 41 characters.
+"worth trying" gains a fonts line; the picker heading says "shift F".

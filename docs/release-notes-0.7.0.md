@@ -588,6 +588,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   line was printed by Windows Terminal, and once it played the letters piled onto each other.
   spektr draws those lines itself now, each script in its own free face (the tablet's); in
   Bootleg the line sits in a box in the middle of its frame, in the Gonios at the foot.
+- **The help shows how to bring your own font.** Press `h`, go to the last page: the folder, the
+  key (Shift+F), what TTY takes, and the fonts spektr found. Capital keys read "shift F" there now.
 - **The font list tells you what doesn't fit.** TTY is a terminal: it takes only fonts with every
   letter one width. Press F there and a warning says which fonts are left out, your own by name.
 - **Every script, every lyric mode.** TTY now types Tamil, Hindi, Urdu and the rest itself,

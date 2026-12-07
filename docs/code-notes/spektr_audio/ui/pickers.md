@@ -373,3 +373,8 @@ begun with a capital and ended with a full stop.
 
 `Picker(note=...)`: a warning over the whole list, under the title (`#note`, the theme's warning
 colour). Empty: no row at all. The font list uses it.
+
+## `key_label`: capitals read "shift F" (2026-12-08)
+
+A one-letter capital key is spelled `shift F` in the help's keys page. "F" beside "f" (full
+screen) read as one key; the user asked which was meant.

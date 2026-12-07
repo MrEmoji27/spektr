@@ -83,10 +83,10 @@ _KEY_HELP = {
 #: The help panel's pages: (name, the section headings on it). Left and right turn them.
 HELP_PAGES = (
     ("start here", ("start here", "worth trying", "when it goes wrong")),
-    ("keys", ("keys", "in a picker: v, t, F", "in the loadout: l", "in the settings panel: c")),
+    ("keys", ("keys", "in a picker: v, t, shift F", "in the loadout: l", "in the settings panel: c")),
     ("what things are", ("what these mean",)),
     ("now", ("now",)),
-    ("files", ("files", "more")),
+    ("files", ("files", "your own fonts", "more")),
 )
 
 
@@ -1680,6 +1680,7 @@ class Spektr(App):
                 ("glow", "c, glow: Windows Terminal or Ghostty"),
                 ("trails", "Star Trails with glow: a long exposure"),
                 ("lyrics", "c, lyrics lookup on, then Lyric Line"),
+                ("fonts", "shift F on a lyric mode; or bring your own"),
                 ("motion", "c, motion glide: bars swell and settle"),
                 ("hits", "Gonio Beat: every hit, band by band"),
                 ("eco", "leave it on auto: kind to a battery"),
@@ -1696,7 +1697,7 @@ class Spektr(App):
                 for b in self.BINDINGS
                 if b.description
             ]),
-            ("in a picker: v, t, F", [
+            ("in a picker: v, t, shift F", [
                 ("↑ ↓", "move, and it previews as you go"),
                 ("type", "filter the list"),
                 ("enter", "keep it"),
@@ -1772,6 +1773,7 @@ class Spektr(App):
                 ("", "config.json and loadouts.json are in there,"),
                 ("", "and so are themes/, plugins/ and ascii/."),
             ]),
+            ("your own fonts", self._help_fonts()),
             ("more", [
                 ("", f"spektr {__version__}. spektr --help for the command line;"),
                 ("", "every setting here has a flag there too."),
@@ -1779,6 +1781,26 @@ class Spektr(App):
             ]),
         ]
         return sections
+
+    def _help_fonts(self) -> list[tuple[str, str]]:
+        """The help's "your own fonts" section: where to drop a font, what takes it, what the
+        user has dropped in so far."""
+        mine = ownfonts.scan()
+        found = (", ".join(f.family for f in mine[:3]) + (f" and {len(mine) - 3} more" if len(mine) > 3 else "")
+                 if mine else "none yet")
+        # The list shows each entry's first line, cut at the panel's width; the rest shows in the
+        # box under it. First lines kept short enough to read whole.
+        return [
+            ("how", "drop a .ttf or .otf in the folder below,"),
+            ("", "then press shift F on Lyrics, Lyric Line or"),
+            ("", "TTY: it is listed under the styles by its name."),
+            ("folder", str(ownfonts.folder())),
+            ("TTY", "monospaced only: every letter one width."),
+            ("", "its list says what it leaves out, and why."),
+            ("scripts", "letters it lacks are written in clean."),
+            ("", "a Tamil or Arabic line keeps its own face."),
+            ("found", found),
+        ]
 
     def action_settings(self, start: str | None = None) -> None:
         """The live settings panel. ``start``: the row to open on (coming back from a page)."""

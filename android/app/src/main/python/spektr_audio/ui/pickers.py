@@ -483,8 +483,15 @@ _KEY_LABEL = {
 
 
 def key_label(key: str) -> str:
-    """``"m,space"`` -> ``"m / space"``, with the punctuation keys spelled out."""
-    return " / ".join(_KEY_LABEL.get(k.strip(), k.strip()) for k in key.split(","))
+    """``"m,space"`` -> ``"m / space"``, with the punctuation keys spelled out, and a capital
+    spelled ``shift F``: "F" next to "f" read as the same key (user, 2026-12-08: "f is tied to
+    full screen, so what exactly do you mean by F?")."""
+    def one(k: str) -> str:
+        k = k.strip()
+        if len(k) == 1 and k.isalpha() and k.isupper():
+            return f"shift {k}"
+        return _KEY_LABEL.get(k, k)
+    return " / ".join(one(k) for k in key.split(","))
 
 
 class HelpPanel(Widget):
