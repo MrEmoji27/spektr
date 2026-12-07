@@ -646,9 +646,9 @@ def test_every_style_draws_native_script(monkeypatch, script, mode):
 
 @pytest.mark.skipif(not __import__("spektr_audio.render.textraster", fromlist=["x"]).available(),
                     reason="real text needs Windows GDI")
-def test_rain_keeps_the_native_letters_while_a_notice_shows():
-    """User's screenshot, 2026-12-08: with a notice up the widget hands no overlay (Textual paints
-    then), and Rain romanised the song. Rain draws its own dots: the setting alone decides."""
+def test_rain_keeps_the_native_letters_without_an_overlay():
+    """User's screenshot, 2026-12-08: while a morph runs the widget hands no overlay, and Rain
+    romanised the song. Rain draws its own dots: the setting alone decides."""
     from spektr_audio.modes import lyric_rain
 
     line = EVERY_SCRIPT["Tamil"]

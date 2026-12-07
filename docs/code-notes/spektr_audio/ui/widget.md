@@ -724,11 +724,6 @@ anything Textual has put there is Textual's to keep. Banners are spektr's own
 widgets now, not Textual notifications, so the check is `app.banners_up` as well as
 Textual's `_notifications` (see [`banner`](banner.md)).
 
-2026-12-08: Textual's notices no longer stop it. Their boxes join `app.banner_regions` and the
-picture is written round them, as for a banner. A notice used to hand the whole screen back for
-its seconds: pixels gone and native lyric lines in Latin letters each time one showed (the user's
-screenshot: the Shift+F notice on Lyric Rain).
-
 ## `AudioVisualizer.mini_frame` (2026-10-03)
 
 The current mode drawn small (a banner's width by `banner.MINI_ROWS`) in the current

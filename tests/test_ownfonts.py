@@ -124,29 +124,3 @@ def test_the_font_list_warns_what_a_mode_leaves_out(tmp_path):
     asyncio.run(run())
     assert "Not every font fits TTY" in seen["tty"]
     assert seen["line"] == 0, "no note where every font fits"
-
-
-def test_a_notice_is_drawn_round_not_handed_the_whole_screen(tmp_path):
-    """A notice used to hand the whole screen to Textual for its seconds: pixels gone, native
-    lyric lines in Latin letters (user's screenshot, 2026-12-08). Now its box is left to Textual
-    like a banner's, and the picture keeps going round it."""
-    import asyncio
-    import inspect
-
-    from spektr_audio.app import Spektr
-    from spektr_audio.ui.widget import AudioVisualizer
-
-    assert "_notifications" not in inspect.getsource(AudioVisualizer._painting_directly)
-    seen = {}
-
-    async def run() -> None:
-        app = Spektr(settings=config.Settings(fps=15, mode="Lyric Rain"), config_dir=tmp_path)
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause(0.2)
-            seen["before"] = app.banner_regions()
-            app.notify("font — a notice", timeout=5)
-            await pilot.pause(0.4)
-            seen["during"] = app.banner_regions()
-
-    asyncio.run(run())
-    assert seen["before"] == [] and len(seen["during"]) == 1 and seen["during"][0].width > 10

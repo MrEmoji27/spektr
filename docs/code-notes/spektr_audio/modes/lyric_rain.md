@@ -93,3 +93,7 @@ and a glide of at least 0.7 s, over 0.5 and 0.45 s.
 wants `Ctx.overlay`, the list of lines handed to the terminal. The widget hands none while a
 notice shows or the theme is see-through (Textual paints then), so Rain romanised the song for as
 long as a notice stayed up. Rain draws its own dots; it never used the overlay.
+Correction, same day: notices are spektr's banners (`app.notify`) and do not stop the direct
+paint; the gap the screenshot caught was the morph (`_native_wanted` gives no overlay while
+`_dissolve_from` is set). The fix is the same: Rain no longer asks for the overlay. Checked in
+the real app in a pseudo console: the notice shows whole, survives a mode switch, leaves clean.

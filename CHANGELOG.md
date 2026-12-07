@@ -11,14 +11,8 @@ port version that is.
 
 ## spektr 0.7.0
 
-**A notice no longer drops the picture to text (2026-12-08).** While a notice showed ("font — ...",
-any `notify`), spektr handed the whole screen to Textual: pixels gone, native lyric lines in Latin
-letters, for the notice's seconds. Its box is now left to Textual like a banner's and the picture
-keeps going round it.
-
-**Lyric Rain keeps native letters while a notice shows (2026-12-08).** It romanised the song
-whenever a notice was up or the theme was see-through: it waited for a terminal overlay it never
-uses.
+**Lyric Rain keeps native letters through a mode switch (2026-12-08).** It romanised the song
+while a morph ran or the theme was see-through: it waited for a terminal overlay it never uses.
 
 **The font list says what a mode leaves out (2026-12-08).** Shift+F on TTY (or Lyrics) shows a warning
 over the list: not every font fits, which ones are left out and why, your own fonts by name (TTY

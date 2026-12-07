@@ -625,15 +625,6 @@ class Spektr(App):
             box = inner.first().region if inner else panel.region
             if box.width and box.height:
                 boxes.append(box)
-        # Textual's own notices (``notify``): their boxes too. They used to hand the whole screen
-        # back to Textual while one showed, a few seconds: pixels gone, and native lyric lines in
-        # Latin letters, for every "font — ..." notice (user's screenshot, 2026-12-08).
-        try:
-            from textual.widgets._toast import Toast
-            toasts = list(self.screen.query(Toast)) if self._notifications else []
-        except Exception:  # noqa: BLE001 — no screen yet, or Textual moved it
-            toasts = []
-        boxes.extend(t.region for t in toasts if t.region.width and t.region.height)
         return boxes
 
     def on_mount(self) -> None:

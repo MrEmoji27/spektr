@@ -922,9 +922,3 @@ fonts it turns down by family, as one warning line over the F list. TTY: "Not ev
 it is a terminal, every letter one width", bold, rounded, serif, handwritten and proportional own
 fonts. Lyrics: handwritten and pixel, with the reason. Lyric Line takes all: no note. Before this a
 dropped-in proportional font just was not in TTY's list, with no word why (user asked).
-
-## Notices are drawn round (2026-12-08)
-
-`banner_regions` also returns the boxes of Textual's notices (`notify`, the `Toast` widgets) while
-any show. The widget writes the picture round them and keeps painting directly: before, a notice
-switched the whole screen to Textual's text path for its seconds.
