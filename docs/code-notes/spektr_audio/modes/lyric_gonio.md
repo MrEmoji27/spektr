@@ -189,3 +189,9 @@ the terminal. Three rows at the foot are cleared and the sheet gets `box` (those
 less 2 each side); spektr draws the line and its reading there. The Gonios draw at double detail
 under pixels; a frame with a box is drawn at the plain size instead (`ui/widget.py`), as a frame
 with a line handed to the terminal always was.
+
+## Three rows at the foot (2026-12-08)
+
+`_foot` takes up to three rows, not two. "Lyrics lookup is off..." needs three at 60 columns and
+lost its end ("when lrclib has no timed words") in two. Found driving the real app in a pseudo
+console.

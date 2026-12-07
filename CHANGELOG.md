@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyric Gonio's messages keep their end in a small window (2026-12-08).** Three rows at the
+foot, not two.
+
 **Lyric Rain keeps native letters through a mode switch (2026-12-08).** It romanised the song
 while a morph ran or the theme was see-through: it waited for a terminal overlay it never uses.
 

@@ -221,12 +221,12 @@ def _beam(ctx: Ctx, n: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _foot(ctx: Ctx, codes, cidx, text: str, said: str = "") -> None:
-    """Up to two rows of plain type low on the screen, the trace cleared behind them; ``said``,
+    """Up to three rows of plain type low on the screen, the trace cleared behind them; ``said``,
     the line's reading, on a row of its own under them."""
     w, h = ctx.w, ctx.h
     if not text or h < 6:
         return
-    rows = wrap(text, max(10, w - 4), 2)
+    rows = wrap(text, max(10, w - 4), 3)   # three: "lookup is off" lost its end at 60 wide in two
     if said:
         reading_row(ctx, codes, cidx, min(h - 1, int(h * 0.78)) + len(rows), said, 0.4)
         if int(h * 0.78) + len(rows) >= h - 1:
