@@ -83,3 +83,6 @@ Native: `_native_song` (any line `LT.has_native`) plus lyrics script native plus
 makes a line's dots the first time it shows: the mask at `_NATIVE_INK` coverage, each dot owned by
 its cluster (prefix widths) for the sweep, rows squeezed by the dot aspect. `_rain_dots` draws
 both kinds. First frame of a 60-line song: ~60 ms once; frames after ~1 ms.
+
+Tuned the same day side by side: the user picked drift 1.0 (the whole line height while sung)
+and a glide of at least 0.7 s, over 0.5 and 0.45 s.

@@ -257,7 +257,7 @@ def test_the_line_waits_on_the_now_row_until_it_is_sung():
         seen[round(pos, 3)] = top + lay["tall"][1] / 2.0 - now
     tall = _rain(st)["dots"]["tall"][1]
     during = [d for t, d in seen.items() if AT[1] + lyric_rain._MOVE_S + 0.05 <= t <= sung_end]
-    assert during and max(abs(d) for d in during) <= tall / 2.0, "centred on the now row while sung"
+    assert during and max(abs(d) for d in during) <= tall / 2.0 + 1.0, "on the now row while sung"
     assert seen[max(seen)] > tall, "then it glides on below"
 
 

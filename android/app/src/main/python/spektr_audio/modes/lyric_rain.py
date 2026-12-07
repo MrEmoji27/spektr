@@ -113,9 +113,10 @@ _DOT_WIDE = 0.9
 
 #: The wait (2026-12-08, user: "goes too fast and doesn't wait until the whole lyric is covered"):
 #: the line being sung sits on the now row while it is sung, drifting this share of its height,
-#: then the stream glides on to the next line, taking at least _MOVE_S.
-_DRIFT = 0.5
-_MOVE_S = 0.45
+#: then the stream glides on to the next line, taking at least _MOVE_S. Values picked side by side
+#: by the user, 2026-12-08: drift 1.0 and 0.7 s over 0.5 and 0.45 s ("the soft").
+_DRIFT = 1.0
+_MOVE_S = 0.7
 
 #: Native script (desktop): a line's box is this many dot-font letters tall, drawn from the
 #: script's own face (``fontstyles.NATIVE``) as dots; a dot is lit at this coverage.
