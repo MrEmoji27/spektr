@@ -973,7 +973,7 @@ class Spektr(App):
         s = self.settings
         if mode not in fontstyles.REFUSED:
             self.notify(f"font — {mode} draws its own letters. Fonts are for Lyrics, Lyric Line "
-                        "and TTY: switch to one and press F.", timeout=5)
+                        "and TTY: switch to one and press Shift+F.", timeout=5)
             return
         tty = mode == "TTY"
         ownfonts.scan(fresh=True)                 # a file dropped in since the last look
@@ -988,7 +988,7 @@ class Spektr(App):
                 labels["grid:" + key] = "grid"
                 about["grid:" + key] = ("Drawn in the grid's own cells, in this letter font: Latin "
                                         "only. A line in another script is written in real text.")
-        drop = f"Your own .ttf or .otf: put it in {ownfonts.folder()} and press F again."
+        drop = f"Your own .ttf or .otf: put it in {ownfonts.folder()} and press Shift+F again."
         for style in styles:
             own = ownfonts.find(style)
             if own is not None:
