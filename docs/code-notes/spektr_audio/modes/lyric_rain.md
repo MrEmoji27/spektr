@@ -64,3 +64,22 @@ widget sends it as pixels.
 
 The rain spells in Latin dot letters only. With lyrics script native, a song it cannot spell
 gets `_RAIN_LATIN`, which names the modes that do show the script, not "cannot draw yet".
+
+## The wait, and native script (2026-12-08)
+
+User: "doesn't support native scripts and also the lyric rain goes too fast and doesn't wait
+until the whole lyric is covered". Two causes. The stream ran at one constant speed, so a line
+fell about seven rows while it was sung. And the song time came from the sweep's progress times
+the gap to the next line; the sweep ends when the singing does, so the clock was pushed ahead.
+
+Now: `_song_time` reads the view's position for timed songs. `_place` stacks lines by height
+(the upper line's height, which the old spacing got wrong). `_knots` gives each line a wait,
+centred on the now row from its time until `sweep_span` says it is sung, then an eased glide of at
+least `_MOVE_S` to the next. Untimed songs: linear, centre to centre.
+
+Native: `_native_song` (any line `LT.has_native`) plus lyrics script native plus
+`textraster.available()` gives `_native_layout`: a `stage.Block` per line in the script's face
+(`stage.styled`), at `_NATIVE_TALL` dot-font letters tall, two rows at most. `_native_raster`
+makes a line's dots the first time it shows: the mask at `_NATIVE_INK` coverage, each dot owned by
+its cluster (prefix widths) for the sweep, rows squeezed by the dot aspect. `_rain_dots` draws
+both kinds. First frame of a 60-line song: ~60 ms once; frames after ~1 ms.

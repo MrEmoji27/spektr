@@ -128,7 +128,7 @@ column and then the right.
 | **Columns** | gapless, interpolated across the full width | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |
 | **Ladder** | segmented LED stack | **Lyric Gonio** | the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, a kick echoes the words |
 | **Mirror** | grows out from the centre line | **Lyric Gonio Hollow** | Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays all around |
-| **Readout** | scrolling numeric ticker, band levels as plain digits | **Lyric Rain** | the song's lines fall down the screen in one steady stream, each crossing the middle bright and swept as it is sung; frozen while paused |
+| **Readout** | scrolling numeric ticker, band levels as plain digits | **Lyric Rain** | the song's lines fall down the screen, each waiting in the middle, bright and swept, until it is sung; any script; frozen while paused |
 | **Stereo** | per-band L/R meters, mirrored from centre | **Spectro** | scrolling waterfall, frequency up, time across |
 | **Wave** | smoothed waveform | **Plasma** | solid colour field, warped by the spectrum |
 | **Scope** | trigger-synced oscilloscope, the trace holds still | **Chladni** | vibrating-plate figure that snaps between real resonances |

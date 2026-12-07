@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyric Rain waits for the line, and rains in native script (2026-12-08).** The line being sung
+stays on the middle row until it has been sung, then the stream glides on; it used to fall at one
+speed, half off the screen before the sweep was done. The song time comes from the player's
+position, not the sweep. With lyrics script native on Windows, Tamil, Hindi, Urdu and the rest
+fall in their own letters, as dots drawn from the script's face.
+
 **The word sweep lights whole words in Tamil and in kanji-with-Latin lines (2026-12-08).** The
 engine paced Indian scripts in clusters but snapped words in cells; the real-text drawing counted
 clusters where the engine gave cells ("I love 東京"). One measure now, each script its own.

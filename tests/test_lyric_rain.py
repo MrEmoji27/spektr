@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -212,17 +213,75 @@ def test_a_song_in_the_dot_fonts_letters_is_all_dots_so_it_can_go_as_pixels():
     assert (dots | (codes == SPACE) | (codes == 0x2800)).all(), "nothing but dots: pixels can draw it"
 
 
+def _timed_view(pos, lines, times, **kw):
+    pairs = list(zip(times, lines))
+    index, progress = lyrics.line_at(pairs, pos)
+    progress = lyrics.line_progress(lyrics.Lyrics(pairs, True, 200.0), pairs, index, progress)
+    return lyrics.LyricsView("ready", "Song - Artist", "", lines[index] if index >= 0 else "", "", progress,
+                             True, tuple(lines), pos, index, tuple(times), 200.0, True, True, **kw)
+
+
+TIMED = ("walking on the road", "under the city lights", "we were young", "and the night went on")
+AT = (0.0, 5.0, 10.0, 15.0)
+
+
 def test_dot_words_fall_a_dot_at_a_time_not_a_row_at_a_time():
-    """Type moved a whole row or not at all. Dots take steps smaller than a row."""
+    """Type moved a whole row or not at all. Dots take steps smaller than a row, through a whole
+    line change: the wait and the glide."""
     st: dict = {}
-    frame(view(), st, w=120, h=40, dt=0.0)
-    tops = set()
-    for _ in range(40):
-        frame(view(), st, w=120, h=40, dt=1 / 120)
-        lay = _rain(st)["dots"]
-        tops.add(int(round(lyric_rain._offset(lay, _rain(st)["clock"]))))
-    steps = np.diff(sorted(tops))
-    assert len(tops) > 3 and steps.max() <= 2, "a third of a second moves it by single dots"
+    offsets = []
+    pos = 4.0
+    while pos < 11.0:
+        pos += 1 / 120
+        frame(_timed_view(pos, TIMED, AT), st, w=120, h=40, dt=1 / 120)
+        offsets.append(lyric_rain._offset(_rain(st)["dots"], _rain(st)["clock"]))
+    steps = np.diff(offsets)
+    assert steps.min() >= -1e-9, "the stream never goes back up"
+    assert steps.max() <= 2.0, "a frame moves it by a dot or two, never a row"
+    assert offsets[-1] - offsets[0] > 10, "and it does move on"
+
+
+def test_the_line_waits_on_the_now_row_until_it_is_sung():
+    """User, 2026-12-08: the rain "goes too fast and doesn't wait until the whole lyric is
+    covered". The line being sung stays on the now row, its middle within its own height, from
+    its first word to its last; the stream moves on after."""
+    st: dict = {}
+    pos, seen = 4.0, {}
+    sung_end = AT[1] + lyrics.sweep_span(list(zip(AT, TIMED)), 1)
+    while pos < AT[2] + lyric_rain._MOVE_S + 0.1:
+        pos += 1 / 60
+        frame(_timed_view(pos, TIMED, AT), st, w=120, h=40, dt=1 / 60)
+        lay, clock = _rain(st)["dots"], _rain(st)["clock"]
+        now = round(40 * 4 * lyric_rain._NOW)
+        top = now + lyric_rain._offset(lay, clock) - lay["place"][1]
+        seen[round(pos, 3)] = top + lay["tall"][1] / 2.0 - now
+    tall = _rain(st)["dots"]["tall"][1]
+    during = [d for t, d in seen.items() if AT[1] + lyric_rain._MOVE_S + 0.05 <= t <= sung_end]
+    assert during and max(abs(d) for d in during) <= tall / 2.0, "centred on the now row while sung"
+    assert seen[max(seen)] > tall, "then it glides on below"
+
+
+@pytest.mark.skipif(not __import__("spektr_audio.render.textraster", fromlist=["x"]).available(),
+                    reason="real text needs Windows GDI")
+def test_a_native_song_rains_in_its_own_letters():
+    """Lyrics script native, a Tamil song: dots from the script's face (Windows), not a message,
+    not romanised dot capitals; the sweep lights the sung part of the line."""
+    lines = ("யாக்கை திரி, காதல் சுடர்", "ஜீவன் நதி, காதல் கடல், நெஞ்சே", "பிறவி பிழை")
+    st: dict = {}
+    pos = 4.0
+    while pos < 7.5:
+        pos += 1 / 60
+        codes, cidx = frame(_timed_view(pos, lines, (0.0, 5.0, 10.0)), st, w=190, h=48, dt=1 / 60,
+                            lyric_script="native", overlay=[], lyric_pop="off")
+    assert "native" in _rain(st) and _rain(st)["native"] is not None
+    now = round(48 * lyric_rain._NOW)
+    band = slice(now - 3, now + 3)
+    lit = (codes[band] > 0x2800) & (codes[band] <= 0x28FF)
+    cols = np.flatnonzero(lit.any(axis=0))
+    third = (cols[-1] - cols[0]) // 3
+    left = cidx[band][:, cols[0]:cols[0] + third][lit[:, cols[0]:cols[0] + third]].mean()
+    right = cidx[band][:, cols[-1] - third:][lit[:, cols[-1] - third:]].mean()
+    assert left > right, "sung on the left, not yet on the right"
 
 
 def test_the_dot_line_being_sung_starts_at_the_middle_with_later_lines_above():

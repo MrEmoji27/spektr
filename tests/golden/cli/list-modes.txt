@@ -51,7 +51,7 @@
   TTY                     the song played in a bare terminal: each line printed as it is sung, the one being sung big in classic figlet letters, swept karaoke style
   Lyric Gonio             the goniometer's beam writes the line being sung, shaking with the music; a kick echoes the words
   Lyric Gonio Hollow      Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays around
-  Lyric Rain              the song's lines falling down the screen in one steady stream, each crossing the middle as it is sung
+  Lyric Rain              the song's lines falling down the screen, each waiting in the middle until it is sung, then the rain moves on
   Spectro                 scrolling waterfall — frequency up, time across
   Plasma                  solid colour field, warped by the spectrum
   Plasma (o)              the same field at eight samples a cell instead of two — needs Unicode 16 octants  (opt-in: settings, or --mode)
