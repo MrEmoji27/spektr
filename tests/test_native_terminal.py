@@ -6,6 +6,7 @@ import unicodedata
 import numpy as np
 
 from spektr_audio import config, lyrics, rtl
+from spektr_audio import lyrictext as LT
 from spektr_audio.config import Settings
 from spektr_audio.palette import BUILTIN, Palette
 from spektr_audio.render import SPACE
@@ -76,10 +77,25 @@ def test_the_sung_part_takes_the_bright_colour():
     s, pal = Screen(), _palette()
     codes, cidx = _blank()
     s.frame(codes, cidx, None, pal)
-    s.over_begin([(0, 0, 20, "abcd", 1, 15, 2, "l")])
+    s.over_begin([(0, 0, 20, "ab cd", 1, 15, 3, "l")])
     out = s.text_over(pal)
     hi = "38;2;{};{};{}".format(*[int(pal.hexes[15][i:i + 2], 16) for i in (1, 3, 5)])
-    assert out.index(hi) < out.index("ab") < out.index("cd")
+    assert out.index(hi) < out.index("ab ") < out.index("cd")
+
+
+def test_the_colour_changes_only_between_words():
+    """The terminal shapes each colour run on its own: a run cut inside a Tamil word came out
+    crammed while the line played (2026-12-08). The split goes back to the last space."""
+    s, pal = Screen(), _palette()
+    codes, cidx = _blank()
+    s.frame(codes, cidx, None, pal)
+    line = "ஜீவன் நதி, காதல் கடல்"
+    mid = len(LT.clusters("ஜீவன் நதி, கா"))          # the sweep inside "காதல்"
+    s.over_begin([(0, 0, 60, line, 1, 15, mid, "l")])
+    out = s.text_over(pal)
+    lo = "38;2;{};{};{}".format(*[int(pal.hexes[1][i:i + 2], 16) for i in (1, 3, 5)])
+    tail = out[out.index(lo):]
+    assert "காதல் கடல்" in tail and "நதி," not in tail
 
 
 def test_a_line_over_a_cell_textual_owns_is_left_out():

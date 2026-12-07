@@ -161,3 +161,11 @@ line on it: a panel opened over the line (`text_over` skipped it, the items had 
 (only the text path sent `take_undo`). The settings panel's own rows came out double and shoved
 left. Now `over_begin(items, skip)` drops rows whose line crosses a Textual cell even when the
 items are the same (`_unwant`), and the widget sends `single_all` before any picture frame.
+
+## Colour splits between words only (2026-12-08)
+
+`text_over` prints a native line in two colour runs, sung and not yet. The terminal shapes each run
+on its own; a split inside a word broke the word's shaping and Windows Terminal crammed Tamil
+(fine paused, one run; crammed playing, two). The split now moves back to the last space, so with
+pixels off the sweep goes word by word. With pixels on these lines never come here: spektr draws
+them itself.

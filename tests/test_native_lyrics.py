@@ -602,3 +602,43 @@ def test_every_native_script_rains_in_its_own_letters(script):
     rain = next(v for k, v in state.items() if k[0] == "lyric_rain")
     assert rain.get("native") is not None, script
     assert ((codes > 0x2800) & (codes <= 0x28FF)).any(), f"{script}: no dots"
+
+
+@pytest.mark.skipif(not __import__("spektr_audio.render.textraster", fromlist=["x"]).available(),
+                    reason="real text needs Windows GDI")
+@pytest.mark.parametrize("mode", ["Lyric Line", "Lyrics", "TTY"])
+@pytest.mark.parametrize("script", ["Tamil", "Urdu", "Tibetan"])
+def test_every_style_draws_native_script(monkeypatch, script, mode):
+    """Each style picks its own faces; a native line falls back to its script's face in every one
+    (checked by hand on 22 scripts x every style, 2026-12-08)."""
+    import reactivity
+
+    from spektr_audio import fontstyles
+    from spektr_audio.analysis import Frame
+    from spektr_audio.render import stage
+    from spektr_audio.ui import widget as W
+
+    line = EVERY_SCRIPT[script]
+    lines = (line, line + " " + line.split()[0], line)
+    monkeypatch.setattr(W.textraster, "available", lambda: True)
+    for style in fontstyles.offered(mode):
+        viz = reactivity._widget([0.0])
+        viz.settings.lyrics_script, viz.settings.barebones = "native", True
+        viz.settings.lyric_style = viz.settings.tty_style = style
+        viz.set_mode(mode)
+        monkeypatch.setattr(viz, "_painting_directly", lambda: True)
+        monkeypatch.setattr(viz, "_sixel_wanted", lambda: True)
+        viz._dissolve_from = None
+        viz.app.lyrics_view = lambda **_k: _view(0.5, 1, lines)
+        for _ in range(20):
+            viz._render_mode(mode, Frame(silent=False), 120, 34, 0)
+        sheet = viz._stage_sheet
+        assert sheet, (style, "went to the terminal")
+        eff = viz._style_of(mode)
+        texts = [it["text"] for it in sheet.get("items", ())] or [t for t in sheet["lines"] if t.strip()]
+        for text in texts:
+            family, _w = stage.styled(eff, text, mode, 700)
+            assert stage._has(family, text), (style, family)
+        can = stage.Stage().draw(sheet, 1200, 680, (10, 20), [(i, i, i) for i in range(0, 256, 8)], (0, 0, 0),
+                                 10.0, 0.016, style=eff)
+        assert (can.img > 0).any(), (style, "blank")

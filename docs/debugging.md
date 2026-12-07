@@ -331,7 +331,9 @@ or Bootleg.** Fixed 2026-12-08. Such a line was handed to Windows Terminal as te
 sweep colours it part by part, Windows Terminal crams the letters (a paused line looked fine). Now
 spektr draws it itself when pixels are on sixel: Lyric Line and Lyrics in the terminal style,
 Bootleg in a box inside its frame, the Gonios in a box at the foot, TTY's typed line in a box.
-Which face a script gets: `fontstyles.native` (`NATIVE` shipped, `SYSTEM` Windows' own). With pixels off it still goes to the terminal: turn pixels on.
+Which face a script gets: `fontstyles.native` (`NATIVE` shipped, `SYSTEM` Windows' own).
+Pixels off, the line goes to the terminal: its colour splits only at spaces (`direct.text_over`), so
+the sweep moves word by word there. With pixels off it still goes to the terminal: turn pixels on.
 
 **Big lyric line cut at the top or bottom, or the reading under it bigger than the line.** Fixed
 2026-12-08 (`render/stage.py` `_fit`, `_ink`, `_line`). If it comes back, draw the sheet with

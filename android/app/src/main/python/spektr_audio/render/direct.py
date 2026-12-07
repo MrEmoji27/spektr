@@ -231,6 +231,11 @@ class Screen:
                 used, keep = used + w, keep + 1
             groups = groups[:keep]
             sung = max(0, min(sung, keep))
+            # The colour changes only between words. The terminal shapes each run of one colour on
+            # its own: split inside a word, Tamil came out crammed while it played and fine paused,
+            # one run (2026-12-08). Here the sweep goes word by word.
+            while 0 < sung < keep and not groups[sung - 1].isspace():
+                sung -= 1
             start = col + (cells - used) // 2 if align == "c" else col + cells - used if align == "r" else col
             parts = [("".join(groups[:sung]), hi), ("".join(groups[sung:]), lo)]
             if rtl.has_rtl(text):

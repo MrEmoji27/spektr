@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Pixels off: native lines change colour only between words (2026-12-08).** A line the terminal
+prints splits its sung colour at the last space, not inside a word: Windows Terminal shaped each
+colour run apart and crammed Tamil mid-sweep. Checked as well: 22 scripts x every font style in
+Lyric Line, Lyrics and TTY, plus Bootleg and Lyric Rain, all drawn by spektr with pixels on.
+
 **TTY draws native lines itself; every script gets a face (2026-12-08).** TTY in the terminal
 style types a native line in a big box of real text, the cursor after it (before it for Urdu and
 Arabic), the dim history in one-row boxes; the rest stays the terminal. Scripts with no face
