@@ -583,6 +583,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **No freeze at start.** spektr stopped for about a second just after it opened, while it
+  made a pattern Night Train, the postcards and the morphs share. The pattern ships ready-made now.
 - **The JP modes print no text.** No words, clocks, meter readouts, scales or numbers: the bars
   run the whole height, the pads fill the screen. JP Chords' chord name, in big block letters, is
   its picture and stays. JP Stack gets peak lamps. JP LED Wall's unlit pads are quiet on every

@@ -85,3 +85,15 @@ def test_it_tiles_without_a_seam(m):
 def test_the_cached_mask_cannot_be_edited_by_a_caller(m):
     with pytest.raises(ValueError):
         m[0, 0] = 0.5
+
+
+@pytest.mark.parametrize("n", [32, 64])
+def test_the_shipped_table_is_what_the_algorithm_makes(n):
+    """tools/build_bluenoise.py wrote the table; it must still match the algorithm."""
+    assert (n, bluenoise.SEED) in bluenoise.TABLE
+    assert np.array_equal(bluenoise.mask(n), bluenoise._make(n, bluenoise.SEED))
+
+
+def test_a_size_not_in_the_table_is_still_made():
+    m = bluenoise.mask(8)
+    assert sorted(np.unique(m)) == pytest.approx(sorted(np.arange(64) / 64))

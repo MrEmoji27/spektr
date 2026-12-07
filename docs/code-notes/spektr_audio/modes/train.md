@@ -50,3 +50,10 @@ Where the shader differs from the terminal on purpose:
   design dot is about 11 px and every ridge, hatch row and wire read as a band. The wires and
   roofs are continuous curves, not rows.
 - Stars and the grain come from a hash, not numpy's random numbers.
+
+## `_firs`
+
+Each fir only touches the columns under it, `at - half` to `at + half` (wrapping round the
+loop). Past `half` its side is below zero, so the undergrowth wins there anyway. The old
+version did the whole loop (four screens wide) for every fir; same picture, bit for bit,
+but it was part of the one-off scene build that lands on the first frame.

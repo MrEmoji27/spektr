@@ -77,12 +77,15 @@ def _firs(rng: np.random.Generator, loop: int, sh: float, aspect: float) -> np.n
     while at < loop:
         tall = sh * (0.07 + 0.08 * rng.random())
         half = tall * (0.28 + 0.1 * rng.random()) / max(aspect, 1e-6)
-        d = np.abs(wx - at)
+        # Only the columns under this fir: past ``half`` its side is below zero and the
+        # undergrowth wins. (Over the whole loop, per fir, this took ~100 ms at start.)
+        at_cols = np.arange(int(math.floor(at - half)) - 1, int(math.ceil(at + half)) + 2) % loop
+        d = np.abs(wx[at_cols] - at)
         d = np.minimum(d, loop - d)
         # A fir's side is stepped, branch over branch.
         side = 1.0 - d / max(half, 1.0)
         steps = np.floor(side * 5.0) / 5.0 + 0.06 * np.sin(d * 0.9)
-        h = np.maximum(h, tall * np.clip(np.maximum(side, steps * 0.92), 0.0, 1.0))
+        h[at_cols] = np.maximum(h[at_cols], tall * np.clip(np.maximum(side, steps * 0.92), 0.0, 1.0))
         at += half * (0.5 + 0.7 * rng.random())
     return h
 

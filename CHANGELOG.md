@@ -11,6 +11,15 @@ port version that is.
 
 ## spektr 0.7.0
 
+**No freeze at start (2026-12-08).** The user saw a short freeze right after spektr started.
+Measured in a maximised terminal on their settings: a 979 ms stall on the first frame. The
+blue-noise mask (Night Train's moonlight, the postcards, the morphs) was made at start by about
+4,400 small FFTs, under a lock the first frame waited on. The two sizes spektr uses now ship
+ready-made in `_bluenoise_table.py` (`tools/build_bluenoise.py` makes it; a test checks it
+against the algorithm) and load in 0.1 ms. Night Train's firs are built only where each one
+stands, same picture. After: no stall over 60 ms in the first 10 s; at most one ~75 ms frame
+while Night Train builds its land for the window's size.
+
 **A new logo (2026-12-07).** Roshan (RRDOJ) drew a new one: a white S cut into five pieces, on
 blue, or on black. It replaces the prompt mark everywhere: the README (black in dark mode), the
 site and its tab icon (they follow the page's light or dark switch), the Windows program and

@@ -1,10 +1,13 @@
 """A blue-noise rank mask, for dissolving one picture into another."""
 from __future__ import annotations
 
+import base64
 import threading
 from functools import lru_cache
 
 import numpy as np
+
+from ._bluenoise_table import TABLE
 
 SIGMA = 1.5
 
@@ -50,10 +53,13 @@ def _initial_pattern(n: int, seed: int) -> np.ndarray:
 
 
 _BUILDING = threading.Lock()
+SEED = 0x5EED
 
 
-def mask(n: int = 64, seed: int = 0x5EED) -> np.ndarray:
-    """An ``n`` x ``n`` rank mask of floats in ``[0, 1)``, each value once."""
+def mask(n: int = 64, seed: int = SEED) -> np.ndarray:
+    """An ``n`` x ``n`` rank mask of floats in ``[0, 1)``, each value once. The sizes the app
+    uses come from ``_bluenoise_table`` (made by tools/build_bluenoise.py): making one here
+    takes about a second, and at start-up that froze the first frame."""
     with _BUILDING:
         return _mask(n, seed)
 
@@ -62,7 +68,17 @@ def mask(n: int = 64, seed: int = 0x5EED) -> np.ndarray:
 def _mask(n: int, seed: int) -> np.ndarray:
     if n < 2 or n & (n - 1):
         raise ValueError("mask size must be a power of two, 2 or larger")
+    text = TABLE.get((n, seed))
+    if text is None:
+        return _make(n, seed)
+    rank = np.frombuffer(base64.b64decode("".join(text)), dtype="<u2").reshape(n, n)
+    out = rank.astype(np.float64) / float(n * n)
+    out.setflags(write=False)
+    return out
 
+
+def _make(n: int, seed: int) -> np.ndarray:
+    """Make the mask by void-and-cluster: slow (thousands of small FFTs)."""
     binary = _initial_pattern(n, seed)
     rank = np.zeros((n, n), dtype=np.int32)
     total = n * n

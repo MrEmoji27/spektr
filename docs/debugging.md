@@ -520,6 +520,13 @@ swarm never draws the old mode during the switch (its last picture flies), so it
 mode's frame and about 1 ms more. Swarm looks like a clean morph on a switch to or from a text or
 block mode: only dot pictures fly.
 
+**A freeze of about a second right after start?** Fixed on 2026-12-08. The blue-noise mask that
+Night Train's moonlight, the postcards and the morphs use was made at start by thousands of small
+FFTs, about a second of solid work, while the first frame waited for it. It now ships ready-made
+(`spektr_audio/_bluenoise_table.py`). If a start still hitches, the first frame of a scene mode
+builds its land for the window's size once: about 75 ms for Night Train at 190x50 with pixels at
+double. That is one dropped frame, and again after a resize, not a freeze.
+
 ## The frame rate changes by itself
 
 **What it is.** The **eco** setting is on **auto** by default. spektr looks at the

@@ -14,8 +14,15 @@ the same reason ordered dithering uses it rather than random thresholds.
 
 The mask is built once by the void-and-cluster algorithm (Ulichney, 1993) and
 tiled over the dot grid. At progress ``p`` a dot shows the incoming picture
-when ``mask < p``. Generation is not cheap and is not meant to run per frame:
-:func:`mask` caches per size, and 64x64 takes well under a second.
+when ``mask < p``. Generation is not cheap: 64x64 is about 4,400 small FFTs, a
+whole second of solid work. Done at start-up it froze the first frame (Night
+Train and the postcards both want the 64 mask; the warmer built the 32 one and
+held the lock). So the sizes the app uses, 32 and 64 with the default seed, are
+made once by `tools/build_bluenoise.py` and shipped in `_bluenoise_table.py` as
+base64 of uint16 ranks. Loading one takes 0.1 ms. Any other size or seed is
+still made here (`_make`), and :func:`mask` caches per size.
+`tests/test_bluenoise.py` checks the table against `_make`, so the table can
+never drift from the algorithm.
 
     m = mask(64)              # values in [0, 1), each appearing once
     show_new = m[rows, cols] < progress
@@ -56,7 +63,7 @@ Deterministic for a given size and seed, so a dissolve looks the same on
 every machine and every run — the same rule the rest of spektr follows for
 anything that should look settled.
 
-## `_mask`
+## `_make`
 
 *Line 103, above `working = binary.copy()`:*
 
