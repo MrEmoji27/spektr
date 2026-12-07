@@ -143,21 +143,35 @@ def parse_lrc_marked(text: str) -> list[tuple[float, str, tuple[float, ...] | No
                 break
             lead.append(tag)
         body = raw[lead[-1].end() :]
-        words: list[str] = []
-        times: list[float | None] = []
+        # The stamps come out and nothing goes in their place: a stamp inside a word ("<1>hel<2>lo",
+        # Japanese timed letter by letter) is not a space. Each word keeps the time of its first
+        # letter (2026-12-08: "夜<..>の<..>電車" showed as "夜 の 電車").
+        chars: list[str] = []
+        at_time: list[float | None] = []
         now: float | None = None
         at = 0
         stamped = False
         for stamp in sorted(list(_STAMP.finditer(body)) + list(_TAG.finditer(body)), key=lambda m: m.start()):
-            for word in body[at : stamp.start()].split():
-                words.append(word)
-                times.append(now)
+            piece = body[at : stamp.start()]
+            chars.extend(piece)
+            at_time.extend([now] * len(piece))
             now = _stamp_seconds(stamp.group(0))
             stamped = True
             at = stamp.end()
-        for word in body[at:].split():
-            words.append(word)
-            times.append(now)
+        piece = body[at:]
+        chars.extend(piece)
+        at_time.extend([now] * len(piece))
+        words: list[str] = []
+        times: list[float | None] = []
+        start = None
+        for i, ch in enumerate(chars + [" "]):
+            if ch.isspace():
+                if start is not None:
+                    words.append("".join(chars[start:i]))
+                    times.append(at_time[start])
+                    start = None
+            elif start is None:
+                start = i
         line = " ".join(words)
         for tag in lead:
             when = max(0.0, _seconds(tag) - shift)

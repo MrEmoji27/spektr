@@ -524,3 +524,9 @@ Which line is being sung at ``position``, and how far through it.
 The sweep runs to the next line's start, but never longer than the line takes to sing. A short line
 before a long solo is done in seconds and then waits whole, instead of crawling across the solo.
 
+## Stamps inside words (2026-12-08)
+
+Enhanced LRC stamps can sit inside a word: Japanese timed letter by letter, English split into
+syllables (`<1>Hel<2>lo`). `parse_lrc_marked` used to split each piece into words and join them
+with spaces: "夜 の 電車". Now the stamps are cut out and nothing goes in their place; the words
+are the whitespace words of what is left, each with the time of its first letter.

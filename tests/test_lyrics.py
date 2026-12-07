@@ -1672,3 +1672,12 @@ def test_lines_close_together_and_untimed_words_get_no_break():
 def test_a_files_own_late_blank_is_not_doubled():
     found = lyrics.Lyrics([(0.0, "sung"), (30.0, ""), (50.0, "again")], True, 56.0, {})
     assert [t for _w, t in lyrics.with_breaks(found, 56.0)] == ["sung", "", "again"]
+
+
+def test_a_stamp_inside_a_word_is_not_a_space():
+    """Enhanced LRC times Japanese letter by letter and splits English syllables; the stamps put
+    spaces in the words ("夜 の 電車", 2026-12-08). A word takes the time of its first letter."""
+    got = lyrics.parse_lrc_marked("[00:01.00]<00:01.00>夜<00:01.50>の<00:02.00>電車")
+    assert got == [(1.0, "夜の電車", (1.0,))]
+    got = lyrics.parse_lrc_marked("[00:01.00]<00:01.00>Hel<00:01.40>lo <00:02.00>world")
+    assert got == [(1.0, "Hello world", (1.0, 2.0))]
