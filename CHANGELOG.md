@@ -15,10 +15,11 @@ port version that is.
 at each bar's full height before a single brick had landed. Now a lamp marks where the built bar
 topped out, and shows only once it falls.
 
-**JP meters show lit bulbs only (2026-12-09).** JP Bars, JP Drift, JP Stack and JP Pulse no
-longer draw unlit bulbs, on the desktop (the faint dots) or Android. On Android they were filled in
-a colour picked by ramp position, and on red themes that was the lit bars' own colour: the whole
-panel read red. Now the bars stand on black, and silence is black.
+**JP meters: unlit bulbs gone on Android, fainter in the terminal (2026-12-09).** On Android,
+JP Bars, JP Drift and JP Pulse filled every unlit bulb in a colour picked by ramp position, and on
+red themes that was the lit bars' own colour: the whole panel read red. They are not drawn there
+now. In the terminal the unlit dots stay (without them the meters were just bars) but fainter:
+the theme's colour nearest 1.5:1 against the background, not 2.2.
 
 **JP Bars and JP Drift do what they say again (2026-12-09).** Drift never dropped a bulb: each one
 landed the frame it broke off, so every column wore a full cap and nothing fell. Now a falling

@@ -129,12 +129,19 @@ def bar_panel(ctx: Ctx, rows: int, levels: np.ndarray, active: np.ndarray,
     return codes, cidx
 
 
-def _dark(codes, cidx):
-    """No unlit bulbs on screen: the user asked for them gone (2026-12-09). The ladder still marks
-    them ``_OFF`` while a frame is built (peaks, trails and tops go only on free bulbs); they turn
-    to blank here, last."""
-    off = codes == _OFF
-    codes[off] = SPACE
+#: How far an unlit bulb stands off the background (WCAG contrast): faint, just there.
+_UNLIT_CONTRAST = 1.5
+
+
+def unlit_index(palette) -> int:
+    """The ramp index an unlit JP bulb is drawn in: the entry nearest ``_UNLIT_CONTRAST``. On a
+    theme whose ramp has nothing that dark (gruvbox, nord) that is its dimmest entry."""
+    return int(np.argmin(np.abs(bg_contrast(palette) - _UNLIT_CONTRAST)))
+
+
+def _dim_unlit(ctx: Ctx, codes, cidx):
+    """Unlit bulbs, last, in the faint colour. The terminal only: the tablet draws none."""
+    cidx[codes == _OFF] = unlit_index(ctx.palette)
     return codes, cidx
 
 
@@ -317,7 +324,7 @@ def jp_bars(ctx: Ctx):
     sub_x[show] = np.broadcast_to(ladder_colours(ctx, rows)[rws][:, None], show.shape)[show]
     codes[rws], cidx[rws] = sub_c, sub_x
 
-    return _dark(codes, cidx)
+    return _dim_unlit(ctx, codes, cidx)
 
 
 def _jp_drift_advance(ctx: Ctx, rows: int | None = None) -> dict:
@@ -383,7 +390,7 @@ def jp_drift(ctx: Ctx):
             r = rws[k]
             codes[r, cols_b] = _LED
             cidx[r, cols_b] = ladder[r]
-    return _dark(codes, cidx)
+    return _dim_unlit(ctx, codes, cidx)
 
 
 @mode("JP Stack", group="jp", after="JP Drift",
@@ -492,7 +499,7 @@ def jp_stack(ctx: Ctx):
     codes[r_col[cols], cols] = _PEAK
     cidx[r_col[cols], cols] = ladder[r_col[cols]]
 
-    return _dark(codes, cidx)
+    return _dim_unlit(ctx, codes, cidx)
 
 
 def _jp_pulse_advance(ctx: Ctx) -> dict:
@@ -624,11 +631,11 @@ def jp_pulse(ctx: Ctx):
     if dr < 16 or dc < 16:
         return empty(ctx.w, ctx.h)
     m = _jp_pulse_advance(ctx)
-    lit, peak, _unlit, warm = _jp_pulse_masks(ctx, m)
-    codes = pack_braille(lit | peak)    # no unlit bulbs (user, 2026-12-09)
+    lit, peak, unlit, warm = _jp_pulse_masks(ctx, m)
+    codes = pack_braille(lit | peak | unlit)
 
     heat = np.full(lit.shape, np.float32(-1.0), dtype=np.float32)
     np.copyto(heat, warm, where=lit | peak)
     hot = cell_max(heat)
-    cidx = np.where(hot < 0.0, recede_index(ctx.palette), ctx.ramp(hot)).astype(np.int32)
+    cidx = np.where(hot < 0.0, unlit_index(ctx.palette), ctx.ramp(hot)).astype(np.int32)
     return codes, cidx

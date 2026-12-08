@@ -99,8 +99,11 @@ def test_silence_draws_only_unlit_bulbs(name, size):
     codes, cidx = _play(name, *size, state, 0.0, 3.0, _silence)[:2]
     assert _quiet_picture(name, codes, cidx) == 0
     if name in FLAT:
-        # No unlit bulbs since 2026-12-09 (the user): in silence the ladders are black.
-        assert not np.count_nonzero(codes != SPACE), "something is drawn in silence"
+        # In silence the panel is its unlit bulbs, faint (the user, 2026-12-09: gone, then back
+        # subtle, terminal only).
+        drawn = codes != SPACE
+        assert drawn.any(), "the panel itself vanished in silence"
+        assert (codes[drawn] == K._OFF).all() and (cidx[drawn] == K.unlit_index(PAL)).all()
 
 
 @pytest.mark.parametrize("size", [(120, 40), (60, 20)])
@@ -338,3 +341,14 @@ def test_bars_sheds_one_short_block_with_air_under_it(fps):
         if above.size and above.min() > 0:
             clear += 1
     assert clear > 20, "the shed block never came clear of its bar"
+
+
+@pytest.mark.parametrize("theme", ["ruby", "gruvbox", "ember", "nord"])
+def test_unlit_bulbs_are_fainter_than_before(theme):
+    """The unlit dots came back subtle (2026-12-09): never more contrast than the old recede
+    colour, and on a theme whose ramp goes dark enough, close to 1.5."""
+    pal = Palette(BUILTIN[theme])
+    c = M.bg_contrast(pal)
+    assert c[K.unlit_index(pal)] <= c[K.recede_index(pal)] + 1e-9
+    if c.min() < 1.4:
+        assert abs(c[K.unlit_index(pal)] - K._UNLIT_CONTRAST) < 0.3

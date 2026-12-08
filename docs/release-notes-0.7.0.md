@@ -586,8 +586,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 - **JP Stack no longer shows a bar before it is built.** Its peak lamps marked the music's level,
   ahead of the falling bricks; now they mark where the built bar topped out.
-- **The JP meters show only what is lit.** No more unlit bulbs behind the bars, on the desktop
-  or Android (where on red themes they were a wall of colour). Silence is black.
+- **The JP meters are easier to read.** On Android the unlit bulbs are gone (on red themes they
+  were a wall of colour). In the terminal they stay, as fainter dots.
 - **JP Drift's tops fall, and JP Bars stays readable.** In Drift a bar's top bulb holds where
   the bar peaked, then falls after it. In Bars a falling bar's top peels off as one short block,
   instead of trails piling up the whole ladder.

@@ -284,4 +284,5 @@ colour itself (`recede_index`, contrast 2.2). Little ink, so the lit bars carry 
 like the terminal's small `·`.
 
 Same day, after a mock of lens / outline / none, the user chose none: unlit bulbs and segments
-are not drawn at all, here and on the desktop. Only lit bulbs, lamps and peaks show.
+are not drawn at all here. Only lit bulbs, lamps and peaks show. (The terminal keeps faint dots:
+see the jp.py note.)

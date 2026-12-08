@@ -34,8 +34,9 @@ def _glyphs(P, cells, w, rows):
     for k in range(nb):
         r = rows - 1 - 2 * k
         g = grid[k]
-        lit, lamp = g == JP.LED_LIT, g == JP.LED_LAMP
-        codes[r, lit], codes[r, lamp] = JP._LED, JP._PEAK    # off: not drawn (2026-12-09)
+        lit, lamp, off = g == JP.LED_LIT, g == JP.LED_LAMP, g == JP.LED_OFF
+        # off: the tablet draws nothing there, the terminal a faint dot (2026-12-09)
+        codes[r, lit], codes[r, lamp], codes[r, off] = JP._LED, JP._PEAK, JP._OFF
         cidx[r, lit | lamp] = int(P[8 + k])
     return codes, cidx
 
@@ -55,7 +56,7 @@ def test_the_bytes_are_the_terminals_bulbs(name):
         assert rows == ca.h
         gc, gx = _glyphs(P, nbytes(ca, False), ca.w, rows)
         assert (gc == ladder_c).all(), f"frame {k}"
-        shown = ladder_c != SPACE
+        shown = (ladder_c != SPACE) & (ladder_c != JP._OFF)   # colours of what the tablet draws
         assert (gx[shown] == ladder_x[shown]).all(), f"frame {k}"
         lamps += int((ladder_c == JP._PEAK).sum())
         lits += int((ladder_c == JP._LED).sum())

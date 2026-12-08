@@ -219,9 +219,14 @@ bulbs never light, so what they are compared against does not matter.
 
 The bulbs above the level are marked ``_OFF`` (``·``) here, so peaks, trails and tops can find
 the free bulbs. They used to stay on screen, a panel with the power on. Since 2026-12-09 they do
-not (the user, after "its all red" on the tablet and a mock of three looks): JP Bars, Drift,
-Stack and Pulse blank them last, in ``_dark``, and the tablet's shaders draw nothing for an unlit
-bulb. Only what is lit shows; silence is black.
+not (the user, after "its all red" on the tablet and a mock of three looks). Same day, on the
+terminal they came back: without them the JP meters read as one more bar mode (the user: "a
+variant of ladder mode"). Back *subtle*: ``_dim_unlit`` draws them last in ``unlit_index``, the
+ramp entry nearest contrast 1.5 against the background (``_UNLIT_CONTRAST``; it was the recede
+colour, 2.2). A theme whose ramp has nothing that dark (gruvbox's dimmest is 7.7) gets its
+dimmest entry: the ramp is the limit, a colour outside it would touch every render path. Picked
+from a mock of four (dots 2.2, dots 1.5, foot lines, braille dot) on ruby, the user's theme. The
+tablet still draws no unlit bulbs: its shaders skip them.
 
 ## `peak_bulbs`
 
