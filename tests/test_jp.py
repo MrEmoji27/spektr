@@ -170,23 +170,24 @@ def test_drift_bulbs_fall_downward():
     assert centres[0] < centres[-1], f"ink rose instead of falling: {centres}"
 
 
-def test_drift_caps_ride_on_the_bar_and_melt():
-    """What a column loses lands on top of it as a cap, a weight lighter than
-    the bar -- not in a pile at the foot, underneath the bar, where it was
-    hidden behind the reading -- and the cap melts away."""
+def test_drift_top_bulb_holds_then_falls_back_into_the_bar():
+    """The user's words (2026-12-09): hold the top bulb, and fall when the bar goes down. A bar
+    dropped from loud to quiet leaves its top bulb where it was for a moment, then it falls, and
+    within a second it is the bar's top again."""
     state: dict = {}
     _play("JP Drift", 120, 40, state, 0.0, 1.0, _steady(0.95))
-    codes = _play("JP Drift", 120, 40, state, 1.0, 0.4, _steady(0.35))[0]
-    rows = codes.shape[0]
-    caps = np.argwhere(codes == K._PEAK)
-    assert caps.size, "nothing landed on the bars"
-    # every cap bulb sits on something: the bulb below it (two rows down, the
-    # rows between bulbs are dark) is its bar or more of its cap
-    below = [codes[r + 2, c] for r, c in caps if r + 2 < rows]
-    assert below and all(b in (K._LED, K._PEAK) for b in below), "a cap is floating"
-    assert caps[:, 0].max() < rows - 1, "a cap is lying at the foot"
-    codes = _play("JP Drift", 120, 40, state, 1.4, 3.0, _steady(0.35))[0]
-    assert not (codes == K._PEAK).any(), "the caps never melted"
+    first = _play("JP Drift", 120, 40, state, 1.0, 0.05, _steady(0.35))[0]
+    lit = np.argwhere(first == K._LED)
+    assert lit[:, 0].min() <= 2, "the top bulb did not hold up where the bar was"
+    rows_seen = []
+    for k in range(6):
+        codes = _play("JP Drift", 120, 40, state, 1.05 + k * 0.05, 0.05, _steady(0.35))[0]
+        rows_seen.append(int(np.argwhere(codes == K._LED)[:, 0].min()))
+    assert rows_seen[-1] > rows_seen[0], f"the top bulb never fell: {rows_seen}"
+    codes = _play("JP Drift", 120, 40, state, 1.4, 1.0, _steady(0.35))[0]
+    col = codes[K.bulb_row_index(40), 5]
+    lit_k = np.flatnonzero(col == K._LED)
+    assert lit_k.size and (np.diff(lit_k) == 1).all(), "the top bulb never rejoined its bar"
 
 
 def test_jp_bars_peak_led_holds_then_falls_faster_and_faster():
@@ -303,23 +304,20 @@ def _kick_loop(name, secs, fps=60):
 
 
 @pytest.mark.parametrize("fps", [60, 144])
-def test_drift_bulbs_are_seen_in_the_air_and_land_in_a_cap_that_comes_and_goes(fps):
-    """The bug of 2026-12-09: every shed bulb was born inside the cap riding the bar and landed
-    the frame it broke off. No bulb was ever in the air, and the cap sat at its full depth on
-    every column all the time: JP Bars with a hat. Now a falling bar drops bulbs with air between
-    them and the bar, they land, and the cap is not always there."""
+def test_drift_top_bulb_is_seen_clear_of_its_bar_and_only_one(fps):
+    """Under kicks the top bulb hangs clear of the falling bar (air between them) on a good share
+    of frames, and a column never shows more than that one bulb above its bar. The bug before
+    (2026-12-09): shed bulbs landed the frame they broke off and nothing was ever in the air."""
     c = 5  # a bass column
-    airborne = capped = frames = 0
+    airborne = frames = 0
     for codes, crest in _kick_loop("JP Drift", 3.0, fps):
         col = codes[:, c]
         top = crest[c]
-        lit_above = np.flatnonzero(col[top + 1:] == K._LED) + top + 1
-        gap_under = [b for b in lit_above if col[b - 1] == K._OFF]
-        airborne += bool(gap_under)
-        capped += bool((col == K._PEAK).any())
+        above = np.flatnonzero(col[top + 1:] == K._LED)
+        assert above.size <= 1, f"{above.size} bulbs over one bar"
+        airborne += bool(above.size and above[0] > 0)
         frames += 1
-    assert airborne > frames * 0.15, f"bulbs in the air on {airborne} of {frames} frames"
-    assert 0 < capped < frames * 0.9, f"a cap on {capped} of {frames} frames"
+    assert airborne > frames * 0.15, f"the top bulb was clear of its bar on {airborne} of {frames}"
 
 
 @pytest.mark.parametrize("fps", [60, 144])

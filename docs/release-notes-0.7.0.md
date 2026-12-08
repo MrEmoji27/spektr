@@ -584,8 +584,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
-- **JP Drift rains again, and JP Bars stays readable.** In Drift the bulbs a bar drops fall
-  through the air and land on it. In Bars a falling bar's top peels off as one short block,
+- **JP Drift's tops fall, and JP Bars stays readable.** In Drift a bar's top bulb holds where
+  the bar peaked, then falls after it. In Bars a falling bar's top peels off as one short block,
   instead of trails piling up the whole ladder.
 - **Tamil and the other Indian scripts read right in Lyric Line, Lyrics and Bootleg.** A native
   line was printed by Windows Terminal, and once it played the letters piled onto each other.

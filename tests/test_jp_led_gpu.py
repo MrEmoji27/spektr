@@ -60,7 +60,8 @@ def test_the_bytes_are_the_terminals_bulbs(name):
         assert (gx[shown] == ladder_x[shown]).all(), f"frame {k}"
         lamps += int((ladder_c == JP._PEAK).sum())
         lits += int((ladder_c == JP._LED).sum())
-    assert lamps > 50 and lits > 1000
+    # Drift has no lamps since 2026-12-09: its top bulb is a lit bulb, held then falling.
+    assert (lamps > 50 or name == "drift") and lits > 1000
 
 
 def test_the_terminal_and_the_tablet_both_draw_the_whole_height_and_no_text():

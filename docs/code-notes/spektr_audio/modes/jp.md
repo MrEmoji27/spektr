@@ -317,86 +317,26 @@ bar rises again, and holds one block at a time. tests/test_jp.py
 
 ## `jp_drift`
 
-The meter, blended with the rain out of ``Rain``.
+The meter, its tops let down slowly: a falling bar leaves its top bulb behind, and it drops.
 
-``JP Bars`` sheds a bar upward when the level drops. This sheds downward:
-when a column falls, the bulbs it loses break off and drop down the ladder
-under gravity, and a kick knocks one off the peak marker as well, so on a
-beat the panel rains from where the level just was.
+**What the user asked for (2026-12-09):** "hold the top bar, and fall down when the bar goes
+down". Each band keeps one float, ``top``, a bulb index. While the bar reaches it, it is the bar's
+own top bulb (nothing extra drawn). When the bar falls, the top bulb hangs where it was for
+``_DRIFT_HOLD_S`` (0.12 s), then falls under gravity scaled to the ladder (``_DRIFT_FALL_S``: the
+whole ladder in half a second from rest) until it meets the bar and is its top again. It is a
+full lit bulb in the ladder's colour at its height, not a thin lamp: that is what tells it from
+JP Bars' peak lamps, which hold longer, fall slower and sit as ``▂``.
 
-**Where they land.** On the bar. A falling bulb comes to rest on top of its
-column and stays there as a short cap that melts away, riding up and down
-with the bar while it lasts. It used to land in a pile at the foot of the
-ladder -- underneath the bar, which is where the ink already was, so the
-one thing this mode does that no other does was hidden behind the reading.
-On the bar it is the first thing you see: a column that has just dropped
-wears what it lost.
+**What it was, and why it went.** Until 2026-12-09 the bulbs a falling bar lost broke off as
+particles and landed on the bar in a cap that melted. The landing test ("at or under the cap's
+top") passed the frame each bulb broke off, because the cap rides the bar and the bulbs are born
+in it: nothing was ever seen falling, and every column wore a full cap. A first fix (every other
+bulb dropping, landing only from above, 4bc96c9) made the drops visible; the user then asked for
+the top to hold and fall instead. Particles, caps, the onset knock: gone. Before that it was a
+sand pile (``_drift_rest``, drains, avalanches); see git history.
 
-**How it falls.** One acceleration for every bulb, scaled to the ladder (``_DRIFT_FALL_S``),
-integrated through ``ctx.dt`` like everything else here, so the fall looks the same at 15 fps and
-at 240. Nothing bounces. Only every other bulb a bar loses breaks off (``_DRIFT_EVERY``, rows
-alternate between neighbouring bands), so a falling column sheds drops with air between them. Each
-lets go after a short stagger (``_DRIFT_HANG_SPREAD_S``, golden-ratio steps: the same music sheds
-the same way on the terminal and the tablet).
-
-**The cap.** Each column keeps a depth in bulbs. A landing adds one; the
-whole cap melts continuously and a little faster when it is deep, and it
-is held to ``_CAP_MAX`` of the ladder (8 %, two bulbs on 25) so it reads as a cap and not as a
-second bar.
-
-**Landing is falling onto the cap from above** (2026-12-09). The cap rides the bar, so it sits
-exactly where the bar's lost bulbs are born. The old test was "at or under the top", and every
-bulb passed it the frame it broke off: no bulb was ever seen in the air, and every column wore a
-full three-bulb cap at all times. The mode was JP Bars with a hat. Now a bulb lands only on the
-frame it crosses the top going down; one born under the cap comes out from behind it as the bar
-falls away. One the bar grows back over is part of the bar again and adds nothing.
-
-*Line 517, above `"y": np.full(_FALL_MAX, -1.0, dtype=np.float32),`:*
-
-One row of state per possible falling bulb: which column it is in,
-where it is, and how fast. A fixed pool rather than a list, so the
-whole step is array work and a loud passage cannot grow it without
-bound. y < 0 marks a free slot, the sentinel every particle system
-in this app uses.
-
-*Line 537, above `was = st["was"].copy()`:*
-
-── what breaks off this frame ───────────────────────────────────────────
-A falling column loses the bulbs between where it was and where it is;
-every other one breaks off, each starting from where it was lit.
-
-*Line 546, above `peak = np.clip(crest_bulb(ctx.display_peaks(n), rows), -1, nb - 1)`:*
-
-A beat knocks a bulb off the peak marker, wherever it is holding
-clear of its bar, so the hit rains from where the level just was.
-
-*Line 563, above `live = y >= 0.0`:*
-
-── fall, and land on the bar ────────────────────────────────────────────
-
-*Line 575, above `cap *= np.float32(np.exp(-dt / _CAP_LIFE_S))`:*
-
-── the cap melts ────────────────────────────────────────────────────────
-Exponential decay alone never reaches zero, so a small absolute melt on
-top of it takes the last bulb away and lets the panel go dark in silence.
-
-*Line 582, above `cap[crest < 0] = 0.0`:*
-
-A column with nothing lit has no bar to wear a cap.
-
-*Line 585, above `codes, cidx = bar_panel(ctx, rows, levels, active)`:*
-
-── draw ─────────────────────────────────────────────────────────────────
-
-*Line 591, above `depth = np.rint(cap).astype(np.int32)[col_band]`:*
-
-the caps, riding on top of each bar, only on unlit bulbs, and a weight
-lighter than the bar: drawn as lit bulbs they read as the bar being
-taller, which is the one thing a cap is not
-
-*Line 602, above `flying = np.flatnonzero(y >= 0.0)`:*
-
-the bulbs still in the air
+**Silence.** A bar that goes to nothing takes its top bulb down with it to -1: no bulb is left
+lit at the foot.
 
 ## `jp_pulse`
 

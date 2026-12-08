@@ -34,12 +34,10 @@ _RING_SEGS = 12
 _FALL_MAX = 512
 
 _DRIFT_FALL_S = 0.5
+_DRIFT_HOLD_S = 0.12
 
-_CAP_MELT = 1.5
 
-_CAP_MAX = 0.08
 
-_CAP_LIFE_S = 0.7
 
 _PEAK_HOLD_S = 0.45
 _PEAK_GRAVITY = 3.0
@@ -51,10 +49,6 @@ _SHED_RISE_S = 2.2
 _SHED_LIFE_S = 0.4
 _SHED_CUT = 0.25
 
-_DRIFT_HANG_S = 0.0
-_DRIFT_HANG_SPREAD_S = 0.08
-_DRIFT_LAND = 1.0
-_DRIFT_EVERY = 2
 
 _STACK_FALL_S = 0.6
 _STACK_SPAWN_S = 0.08
@@ -281,22 +275,12 @@ def jp_bars_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
 
 def jp_drift_gpu(ctx: Ctx):
     """JP Drift for a GPU: the meter advanced exactly as for the glyphs, then each bulb's state for
-    the shader. The bars lit, the caps (lamps) melting on them, the bulbs falling."""
+    the shader. The bars lit, each held top bulb lit where it hangs or falls."""
     m = _jp_drift_advance(ctx)
-    rows, nb, lv, crest, cap = m["rows"], m["nb"], m["lv"], m["crest"], m["cap"]
+    rows, lv = m["rows"], m["lv"]
     grid = np.where(lv[None, :] > bulb_thresholds(rows)[:, None], LED_LIT, LED_OFF).astype(np.int32)
-    kk = np.arange(nb, dtype=np.int32)[:, None]
-    base = crest + 1
-    depth = np.rint(cap).astype(np.int32)
-    capped = (kk >= base[None, :]) & (kk < (base + depth)[None, :]) & (grid == LED_OFF)
-    grid[capped] = LED_LAMP
-    y, band = m["y"], m["band"]
-    flying = np.flatnonzero(y >= 0.0)
-    if flying.size:
-        rb = np.clip(np.rint(y[flying]).astype(np.int32), 0, nb - 1)
-        fb = band[flying]
-        hit = grid[rb, fb] == LED_OFF
-        grid[rb[hit], fb[hit]] = LED_LIT
+    bands, bulb = _drift_tops(m)
+    grid[bulb, bands] = LED_LIT
     return _led_frame(ctx, m, grid, "jp_drift_gpu")
 
 
@@ -328,8 +312,8 @@ def jp_bars(ctx: Ctx):
 
 
 def _jp_drift_advance(ctx: Ctx, rows: int | None = None) -> dict:
-    """One frame of JP Drift's meter: the levels, the bulbs breaking off and falling, the caps
-    they land in, melting. The glyphs and the tablet's GPU both draw from this."""
+    """One frame of JP Drift's meter: the levels, and each bar's top bulb, held where the bar
+    peaked and then falling after it. The glyphs and the tablet's GPU both draw from this."""
     rows, w = (ctx.h if rows is None else rows), ctx.w
     n = ctx.n_display
     col_band, active = band_columns(w, n)
@@ -338,118 +322,58 @@ def _jp_drift_advance(ctx: Ctx, rows: int | None = None) -> dict:
     nb = bulb_count(rows)
 
     def fresh() -> dict:
-        return {
-            "y": np.full(_FALL_MAX, -1.0, dtype=np.float32),
-            "v": np.zeros(_FALL_MAX, dtype=np.float32),
-            "hang": np.zeros(_FALL_MAX, dtype=np.float32),
-            "band": np.zeros(_FALL_MAX, dtype=np.int32),
-            "cap": np.zeros(n, dtype=np.float32),
-            "was": np.full(n, -1, dtype=np.int32),
-            "seq": 0,
-            "nb": nb,
-        }
+        return {"top": np.full(n, -1.0, dtype=np.float32), "v": np.zeros(n, dtype=np.float32),
+                "hold": np.zeros(n, dtype=np.float32), "nb": nb}
 
     st = ctx.scratch("jp_fall", fresh)
-    if st.get("nb") != nb or st["cap"].shape != (n,):
+    if st.get("nb") != nb or st["top"].shape != (n,):
         st.clear()
         st.update(fresh())
 
-    dt = max(ctx.dt, 0.0)
-    y, v, hang, band, cap = st["y"], st["v"], st["hang"], st["band"], st["cap"]
+    dt = np.float32(max(ctx.dt, 0.0))
+    top, v, hold = st["top"], st["v"], st["hold"]
     crest = np.clip(crest_bulb(lv, rows), -1, nb - 1)
+    bar = crest.astype(np.float32)
 
-    was = st["was"].copy()
-    lost = np.maximum(was - crest, 0)
-    st["was"] = crest
-    # Every other bulb a bar loses breaks off (alternate rows in neighbouring bands): a falling
-    # column sheds drops with air between them, not a second, slower bar.
-    starts, cols = [], []
-    for b_, k in enumerate(lost):
-        if k:
-            gone = was[b_] - np.arange(k, dtype=np.int32)
-            gone = gone[(gone + b_) % _DRIFT_EVERY == 0]
-            starts.append(gone.astype(np.float32))
-            cols.append(np.full(gone.size, b_, dtype=np.int32))
-    if ctx.onsets:
-        peak = np.clip(crest_bulb(ctx.display_peaks(n), rows), -1, nb - 1)
-        knocked = np.flatnonzero(peak > crest + 1)
-        if knocked.size:
-            starts.append(peak[knocked].astype(np.float32))
-            cols.append(knocked.astype(np.int32))
-    free = np.flatnonzero(y < 0.0)
-    if free.size and starts:
-        start = np.concatenate(starts)
-        col = np.concatenate(cols)
-        take = min(free.size, start.size)
-        slot = free[:take]
-        y[slot] = start[:take]
-        v[slot] = 0.0
-        band[slot] = col[:take]
-        # Each hangs where it broke off a little while, no two alike (golden-ratio steps, so the
-        # same music sheds the same way on the terminal and the tablet), then lets go.
-        seq = st["seq"] + np.arange(take)
-        hang[slot] = _DRIFT_HANG_S + _DRIFT_HANG_SPREAD_S * ((seq * 0.6180339887) % 1.0)
-        st["seq"] = int(st["seq"] + take) % 100_000
-
-    live = y >= 0.0
-    if live.any():
-        top = (crest + 1).astype(np.float32) + cap
-        # Inside the bar (it grew back over the bulb): part of the bar again, no cap.
-        y[live & (y < (crest + 1)[band])] = -1.0
-        hang[live] -= np.float32(dt)
-        falling = (y >= 0.0) & (hang <= 0.0)
-        was_y = y.copy()
-        v[falling] -= np.float32(2.0 * nb / _DRIFT_FALL_S ** 2 * dt)
-        y[falling] += v[falling] * dt
-        # Lands only by falling onto the cap from above: a bulb born under the cap (the cap rides
-        # the bar down past where it broke off) comes out from behind it before it can land.
-        landed = falling & (y <= top[band]) & (was_y > top[band])
-        if landed.any():
-            np.add.at(cap, band[landed], np.float32(_DRIFT_LAND))
-            y[landed] = -1.0
-            v[landed] = 0.0
-
-    cap *= np.float32(np.exp(-dt / _CAP_LIFE_S))
-    cap -= np.float32(dt * _CAP_MELT)
-    np.maximum(cap, 0.0, out=cap)
-    np.minimum(cap, max(1.0, nb * _CAP_MAX), out=cap)
-    cap[crest < 0] = 0.0
+    # The bar reaches the top bulb (or passes it): the bulb is the bar's top again, held.
+    up = bar >= top
+    top[up], v[up], hold[up] = bar[up], 0.0, np.float32(_DRIFT_HOLD_S)
+    # The bar went down: the top bulb holds a moment where it was, then falls after it.
+    down = ~up
+    hold[down] -= dt
+    fall = down & (hold <= 0.0)
+    v[fall] += np.float32(2.0 * nb / _DRIFT_FALL_S ** 2) * dt
+    top[fall] -= v[fall] * dt
+    landed = down & (top <= bar)
+    top[landed], v[landed] = bar[landed], 0.0
 
     return {"rows": rows, "n": n, "nb": nb, "col_band": col_band, "active": active, "lv": lv,
-            "levels": levels, "crest": crest, "cap": cap, "y": y, "band": band}
+            "levels": levels, "crest": crest, "top": top}
+
+
+def _drift_tops(m: dict):
+    """The bands whose top bulb hangs clear of its bar, and the bulb it is lit at."""
+    bulb = np.clip(np.rint(m["top"]).astype(np.int32), -1, m["nb"] - 1)
+    bands = np.flatnonzero(bulb > m["crest"])
+    return bands, bulb[bands]
 
 
 @mode("JP Drift", group="jp",
-      blurb="the meter shedding bulbs: they break off and fall, landing on the bars in a cap that melts")
+      blurb="the meter's top bulb holds where the bar peaked, then falls after it")
 def jp_drift(ctx: Ctx):
-    """The meter, blended with the rain out of ``Rain``."""
+    """The meter, its tops let down slowly: a falling bar leaves its top bulb behind, and it drops."""
     m = _jp_drift_advance(ctx)
-    rows, nb, col_band, active = m["rows"], m["nb"], m["col_band"], m["active"]
-    levels, crest, cap, y, band = m["levels"], m["crest"], m["cap"], m["y"], m["band"]
+    rows, col_band, active, levels = m["rows"], m["col_band"], m["active"], m["levels"]
     codes, cidx = bar_panel(ctx, rows, levels, active)
-    rws = bulb_row_index(rows)
-    sub_c, sub_x = codes[rws], cidx[rws]
-    ladder = ladder_colours(ctx, rows)[rws]
-
-    depth = np.rint(cap).astype(np.int32)[col_band]
-    base = (crest + 1)[col_band]
-    kk = np.arange(nb, dtype=np.int32)[:, None]
-    capped = (kk >= base[None, :]) & (kk < (base + depth)[None, :]) \
-        & active[None, :] & (sub_c == _OFF)
-    sub_c[capped] = _PEAK
-    sub_x[capped] = np.broadcast_to(ladder[:, None], capped.shape)[capped]
-
-    flying = np.flatnonzero(y >= 0.0)
-    if flying.size:
-        rb = np.clip(np.rint(y[flying]).astype(np.int32), 0, nb - 1)
-        for b, bulb in zip(band[flying], rb):
-            cols_b = np.flatnonzero(col_band == b)
-            if cols_b.size:
-                hit = sub_c[bulb, cols_b] == _OFF
-                sub_c[bulb, cols_b[hit]] = _LED
-                sub_x[bulb, cols_b[hit]] = ladder[bulb]
-
-    codes[rws], cidx[rws] = sub_c, sub_x
+    bands, bulb = _drift_tops(m)
+    if bands.size:
+        rws = bulb_row_index(rows)
+        ladder = ladder_colours(ctx, rows)
+        for b, k in zip(bands, bulb):
+            cols_b = np.flatnonzero((col_band == b) & active)
+            r = rws[k]
+            codes[r, cols_b] = _LED
+            cidx[r, cols_b] = ladder[r]
     return codes, cidx
 
 
