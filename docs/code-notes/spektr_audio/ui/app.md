@@ -949,3 +949,10 @@ from three headless mocks (2026-12-09). Not full screen and not dimmed: a full-s
 the header and the text-mode lyrics it previews. The rules sit at the END of the CSS: the generic
 `Picker` rules below them had won before. `widget._stage_width` counts a card up to 6 columns off
 the right edge as beside the words. Descriptions short: faces by script, no folder path.
+
+## `mode_shown`, `_fit_glow` (2026-12-09)
+
+The visualiser reports each mode change. 0.6 s after a mode settles, `_fit_glow` rewrites the
+installed Windows Terminal shader tight (a lyric mode) or full (any other) through `glow.tighten`;
+the wait keeps a run through the mode list from reloading the shader each step. Glow off: nothing.
+`on_unmount` puts the full shader back before the glow cleanup.

@@ -1361,3 +1361,9 @@ a new region. The banner's bar ``━──`` and glass letters stayed on top of 
 row's bottom 2 px (the picture there is whole sixel bands only, 18 of 20 px) showed its cells'
 colours. Now a change in ``skip`` (``where[4]``) blanks too. tests/test_sixel.py
 ``test_a_banner_closing_over_the_lyrics_gets_its_cells_blanked``.
+
+## `AudioVisualizer.set_mode` tells the app (2026-12-09)
+
+On a real change of mode it calls `app.mode_shown(name)` when the app has one. The app uses it to
+switch the Windows Terminal glow tight in the lyric modes (`glow.tighten`). A bare test app
+without the method is fine.

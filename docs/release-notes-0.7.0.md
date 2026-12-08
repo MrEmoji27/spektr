@@ -320,7 +320,8 @@ asked again), and the whole lookup gives up after 12 seconds.
 
 **Fonts on Android.** The font sheet opens on the desktop's styles, the same faces; TTY draws
 in pixel letters by default. The sheet is a card at the right: one search over the styles, the
-faces, the script fonts and all 2,041 Google Fonts families, each font shown in its own face. One
+faces, the script fonts and all 2,041 Google Fonts families, each font named in its own face;
+tabs jump through it, and the search sits behind a button. One
 tap to download and use, one tap to remove. They stay in the app and work
 offline. Every one is free (OFL, Apache 2.0, Ubuntu licence). The desktop has them too: Shift+F,
 **get more fonts…**, and the font under the cursor shows on the lyrics before you keep it.

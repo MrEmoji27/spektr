@@ -442,7 +442,9 @@ The Android app lays a glow over the picture. A terminal can too, if it runs a s
 ships one for **Windows Terminal** and one for **Ghostty**. Turn it on in settings (`c`), **glow**:
 spektr puts the line into the terminal's own settings (backed up first) while it runs and takes
 it out when it quits, so your shell never glows. Windows Terminal shows it at once; Ghostty on its
-next config reload. If spektr crashes, the next start takes it out, or `spektr --glow-off` does. To do it by hand,
+next config reload. In the lyric modes Windows Terminal's glow pulls in tight (7 px, not 16), so
+a line never glows into the one under it; the screen may blink once as it switches. If spektr
+crashes, the next start takes it out, or `spektr --glow-off` does. To do it by hand,
 `spektr --glow` prints where the shaders are and the one settings line that loads each:
 
 ```
@@ -550,7 +552,8 @@ spektr. Lyrics, Lyric Line (double size), TTY and Bootleg. How good it looks dep
 draws Tamil and Malayalam tight. **native letters: convert** writes romanised Indian songs in
 their own script.
 
-**Free fonts on Android.** On a lyric mode, open **font**: one list, one search. Each font shows a
+**Free fonts on Android.** On a lyric mode, open **font**: one list, tabs along the top to jump
+through it, and a search button that filters as you type. Each font shows a
 line in its own face; under the styles, the system's faces and the script fonts come every Google
 Fonts family (2,041). Tap one with **get** to download it and use it; it stays in the app and
 works offline. Downloaded fonts sit under **yours** with a **remove** button. All of
