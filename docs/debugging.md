@@ -309,8 +309,9 @@ that supports MPRIS (most do).
 Windows does not answer" if the media service takes more than three seconds. The same
 thing shows once, as a banner, when spektr is running. It is Windows, not spektr: the
 call spektr uses to ask what is playing never returns, whatever program makes it,
-PowerShell included. Restart the PC, or sign out and back in. If it keeps happening, run
-Windows Update. Until it answers, spektr keeps asking quietly, one ask at a time, so it
+PowerShell included. The volume overlay's song card and the media keys die with it: they ask
+the same service. Restart the PC, or sign out and back in. Restarting Windows Explorer does not
+clear it (tried 2026-12-09). If it keeps happening, run Windows Update. Until it answers, spektr keeps asking quietly, one ask at a time, so it
 costs nothing.
 
 ## Lyrics
