@@ -85,3 +85,11 @@ paints only the boxes' cells (`_paint_stage`, the `outside` mask) and writes the
 
 `_fit` also grows now: a face whose letters sit small in a tall line (Microsoft Himalaya for
 Tibetan) grows up to 2x while it fits the width and its row count.
+
+
+## The list stays under the song's name (2026-12-09)
+
+`_list` draws a line when any of it is inside ``first..last``, so a line scrolling out the top was
+drawn whole and its upper part ran into the song's name (the user's screenshot, Lyrics with their
+own font). After the list, every row above ``first`` is blanked; `_head` draws the name after.
+tests/test_text_stage.py ``test_the_list_never_reaches_into_the_song_name``.

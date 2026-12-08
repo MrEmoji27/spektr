@@ -568,6 +568,9 @@ class Stage:
             if y + tall(i) - ch >= first:
                 one(i, y)
             i -= 1
+        # A line scrolling out the top is drawn whole, and its upper part ran into the song's
+        # name (2026-12-09, the user's screenshot): nothing of the list above ``first``.
+        can.img[:max(0, int(first))] = 0
         if s["index"] < 0 and s["lead"] > 0:
             x = colw / 2 if align == "c" else colw - ch * 1.4 if align == "r" else ch * 1.4
             self._dots(can, left + x, anchor - 2 * ch, ch, min(1.0, max(0.0, s["position"] / s["lead"])))

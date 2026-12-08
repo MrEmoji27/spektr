@@ -822,3 +822,55 @@ def test_a_lyric_mode_shown_as_text_for_a_message_gets_pixels_again_with_the_wor
     asyncio.run(run())
     assert "Lyric Gonio" in seen["message"]
     assert seen["words"] == (2, True)
+
+
+@pytest.mark.skipif(not textraster.available(), reason="real text needs Windows GDI")
+def test_a_banner_closing_over_the_lyrics_gets_its_cells_blanked(tmp_path, monkeypatch):
+    """2026-12-09 (the user's screenshot): a notice over Lyrics with real text closed, and its
+    bar and letters stayed on screen. Windows Terminal draws text over a picture, and the stage
+    blanked cells only for its first picture, so the banner's text was never erased. Now the
+    rows a banner leaves get blanked (ECH) before the picture goes back over them."""
+    import asyncio
+    from types import SimpleNamespace
+
+    from spektr_audio import termenv
+
+    real = termenv.detect()
+
+    class _WT:                                  # this machine, but in Windows Terminal
+        local_wt = True
+
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+    monkeypatch.setattr(termenv, "detect", lambda *a, **k: _WT())
+    seen = {}
+
+    async def run() -> None:
+        app = _sixel_app(tmp_path, "Lyrics")
+        app.settings.lyric_style = "clean"
+        app.lyrics_view = lambda **kw: _lyric_view("ready", "the night train hums along")
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.3)
+            viz = app.viz
+            viz._timer.stop()
+            viz._dissolve_from = None
+            region = viz._direct_region()
+            box = SimpleNamespace(x=region.x + 10, y=region.y + region.height - 3, width=40, height=2)
+            app.banner_regions = lambda: [box]
+            for _ in range(4):
+                viz._dt = 1 / 30
+                viz._frame += 1
+                _paint(viz, [])
+            app.banner_regions = lambda: []          # the banner is gone
+            after = []
+            _paint(viz, after)
+            seen["after"], seen["box"], seen["region"] = "".join(after), box, region
+
+    asyncio.run(run())
+    box = seen["box"]
+    for k in range(box.y, box.y + box.height):
+        assert f"\x1b[{k + 1};" in seen["after"], f"row {k} not repainted"
+    erased = re.findall(r"\x1b\[(\d+);(\d+)H\x1b\[(\d+)X", seen["after"])
+    rows = {int(r) - 1 for r, c, n in erased if int(c) - 1 <= box.x and int(c) - 1 + int(n) >= box.x + box.width}
+    assert set(range(box.y, box.y + box.height)) <= rows, f"the banner's rows were not blanked: {sorted(rows)}"

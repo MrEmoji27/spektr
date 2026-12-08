@@ -1593,6 +1593,10 @@ class AudioVisualizer(Widget):
         if not changed.any() and not again:
             return
         wipe = self._sixel_wipe(region)
+        # A banner (or any overlay) went away: its letters are still text in those cells, and
+        # Windows Terminal draws text over a picture, so blank them first (2026-12-09: a
+        # notice's bar and letters stayed on the lyrics after it closed).
+        wipe = wipe or (sent is not None and sent[0][4] != where[4])
         parts = [f"\x1b[0;48;2;{bg[0]};{bg[1]};{bg[2]}m"]
         busy = np.zeros((rows, region.width), dtype=bool) if skip is None else skip[:rows]
         busy = busy | outside

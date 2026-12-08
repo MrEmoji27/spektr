@@ -1350,3 +1350,14 @@ again at the plain size before painting.
 
 TTY joined the terminal-style split the same day, with sheet kind "items": several boxes at once.
 `_paint_stage` turns each item's cells off in `outside`; the canvas is the whole region.
+
+
+## `_paint_stage` blanks what a banner leaves (2026-12-09)
+
+Windows Terminal draws text cells over a sixel picture. A banner over real-text lyrics writes
+text into its cells (the stage leaves them as ``skip``). When it closed, the stage sent its picture
+back over those rows, but blanked cells (ECH) only on `_sixel_wipe`'s terms: the first picture, or
+a new region. The banner's bar ``━──`` and glass letters stayed on top of the lyrics, and the last
+row's bottom 2 px (the picture there is whole sixel bands only, 18 of 20 px) showed its cells'
+colours. Now a change in ``skip`` (``where[4]``) blanks too. tests/test_sixel.py
+``test_a_banner_closing_over_the_lyrics_gets_its_cells_blanked``.

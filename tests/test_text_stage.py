@@ -219,3 +219,17 @@ def test_a_word_sweep_lights_whole_words_in_a_line_of_kanji_and_latin():
         assert stage.sung_clusters(b, lyrics.snap_sweep(text, p, "word")) == want, p
     hindi = stage.Block("यह रात बहुत लंबी है", 30, 2000, 400)
     assert stage.sung_clusters(hindi, 0.5) == len(hindi.clusters) // 2   # Indian scripts: clusters already
+
+
+@drawn
+def test_the_list_never_reaches_into_the_song_name():
+    """2026-12-09 (the user's screenshot): a line scrolling out the top was drawn whole and its
+    upper part ran into the song's name. Nothing of the list above its first row, mid-scroll too."""
+    st = stage.Stage()
+    lines = tuple(f"line number {k} of the song" for k in range(30))
+    first = int(20 * 1.6)                 # the list's top: 1.6 cell rows (cells 20 px here)
+    for k in range(12):
+        sheet = _sheet("list", index=10 + k // 3, track="", lines=lines, repeats=(0,) * 30,
+                       roman=("",) * 30)
+        can = st.draw(sheet, 800, 480, (10, 20), RAMP, (0, 0, 0), 10.0 + k * 0.05, 0.05)
+        assert not can.img[:first].any(), f"list ink above its top at step {k}"

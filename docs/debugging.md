@@ -644,6 +644,13 @@ heading flashes as it arrives.
 as long as it is up; the rest stays pixels. While it unfolds or folds, the whole picture is text
 for that moment. Minimal hands over only the cells under its letters.
 
+**A banner's letters or bar stay on the lyrics after it closed** (fixed 2026-12-09). Lyrics, Lyric
+Line and TTY with a real-text style draw their words as one picture. Windows Terminal draws text
+over a picture, so the cells a banner wrote stayed visible through it until something blanked
+them, and the picture blanked cells only the first time it went out. Now the rows a banner leaves
+are blanked first. Still there? Say which mode, which banner style, and whether it goes when the
+next line comes.
+
 ## Installing
 
 `spektr --doctor` cannot help if spektr never starts. These are the ways it does
