@@ -12,7 +12,7 @@ port version that is.
 ## spektr 0.7.0
 
 **Android: the font sheet is a card with one list (2026-12-09).** A card at the right, accent
-border, one search over styles, faces, script fonts and the free Google Fonts; each font is a
+border, one search over styles, faces, script fonts and the free Google Fonts; each font is
 named in its own face, the one in use ticked; TTY offers monospaced faces only. Your downloads sit under "yours" with remove.
 Replaces the tile grid and the separate "get more fonts" page.
 
