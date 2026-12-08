@@ -13,7 +13,7 @@ port version that is.
 
 **Android: the font sheet is a card with one list (2026-12-09).** A card at the right, accent
 border, one search over styles, faces, script fonts and the free Google Fonts; each font is a
-sample line in its own face, the one in use ticked. Your downloads sit under "yours" with remove.
+named in its own face, the one in use ticked; TTY offers monospaced faces only. Your downloads sit under "yours" with remove.
 Replaces the tile grid and the separate "get more fonts" page.
 
 **A tighter glow in the lyric modes (2026-12-09).** In Windows Terminal the glow reaches 7 px, not

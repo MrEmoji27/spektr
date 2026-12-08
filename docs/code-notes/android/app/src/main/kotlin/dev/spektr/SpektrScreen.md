@@ -126,12 +126,14 @@ Light by its background's luminance; a theme not measured yet counts as dark.
 ## StageFontList (2026-12-09, replaced StageFontGrid and GoogleFontBrowser)
 
 The real-text font sheet. The user picked it from mocks: the desktop's card (one search over
-everything) with each font shown as a sample line ("hold the light") in its own face, a mix of
-mocks A and C. One LazyColumn, in sections: styles (sub line: the style and its Latin face),
+everything) with each font named in its own face, a mix of mocks A and C (the mocks' filler line
+"hold the light" went out the same day: a name says more). One LazyColumn, in sections: styles
+(sub line: the Latin face),
 yours (downloaded, "remove ✕" on the row), faces (system), each script's fonts (their own
 sample), then free Google Fonts. A free font not fetched yet has no face, so its name shows in
 the app's font with "get ↓"; a tap fetches it and uses it. The search matches names, kinds,
-scripts and the style's face. TTY lists the monospaced free fonts only. Faces load while the
+scripts and the style's face. TTY lists the monospaced faces and free fonts only (a terminal:
+one width a letter). Faces load while the
 list is open; `pruneFaces` lets them go when it closes (DisposableEffect). `FontRow`,
 `RowAction` (44 dp tall tap target), `ListHead` are its parts.
 

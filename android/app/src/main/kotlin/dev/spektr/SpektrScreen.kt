@@ -941,14 +941,11 @@ private fun FontGrid(palette: Palette) {
     }
 }
 
-/** The line each real-text font is shown in. */
-private const val FONT_SAMPLE = "hold the light"
-
 /** "AbrilFatface-Regular.ttf" -> "Abril Fatface". */
 private fun faceName(file: String): String =
     file.substringBefore('-').substringBefore('.').replace(Regex("(?<=[a-z])(?=[A-Z0-9])"), " ")
 
-/** One row of the font list: [sample] in the font itself, what it is under it, then a tick on
+/** One row of the font list: its name ([sample]) in the font itself, what it is under it, then a tick on
  *  the one in use and whatever [right] adds (remove, get). */
 @Composable
 private fun FontRow(sample: String, face: FontFamily?, sub: String, on: Boolean, palette: Palette,
@@ -966,7 +963,7 @@ private fun FontRow(sample: String, face: FontFamily?, sub: String, on: Boolean,
             Text(sample, color = fg, fontSize = size.sp, fontFamily = face, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
             Text(sub, color = fg.copy(alpha = 0.45f), fontSize = 12.sp, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
         if (on) Text("\u2713", color = acc, fontSize = 20.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(start = 8.dp))
@@ -998,7 +995,7 @@ private fun ListHead(title: String, palette: Palette, note: String? = null) {
 }
 
 /** Every real-text font in one list under one search (user's pick, 2026-12-09: the desktop's
- *  card with a sample line a font): the styles, the fonts you downloaded, the system's faces, the
+ *  card, each font named in its own face): the styles, the fonts you downloaded, the system's faces, the
  *  script fonts, then Google Fonts' free ones. A free font not yet here shows its name in the
  *  app's font (it has no face until it is fetched); one tap gets it and uses it, one tap on
  *  "remove" takes it off again. TTY lists the monospaced free fonts only. The faces load while the
@@ -1013,7 +1010,10 @@ private fun StageFontList(palette: Palette) {
     val current = EngineManager.stageFonts[mode].orEmpty()
     val tick = GoogleFonts.tick
     val styles = remember(mode) { EngineManager.styleChoices(mode) }
-    val faces = remember(styles) { EngineManager.STAGE_FONT_CHOICES.filter { k -> styles.none { it.second == k } } }
+    // TTY is a terminal: one width a letter, so only the system's monospaced faces (user, 2026-12-09).
+    val faces = remember(styles) {
+        EngineManager.STAGE_FONT_CHOICES.filter { k -> styles.none { it.second == k } && (!tty || "monospace" in k) }
+    }
     val free = remember(mode) { GoogleFonts.list(context).filter { !tty || it.mono } }
     val freeNames = remember(free) { free.map { it.name }.toSet() }
     val fetched = remember(mode, tick) { GoogleFonts.fetched(context).filter { it in freeNames } }
@@ -1064,21 +1064,21 @@ private fun StageFontList(palette: Palette) {
                     faceKey == "monospace" -> "the system's monospace"
                     else -> "the system's own"
                 }
-                FontRow(FONT_SAMPLE, family(faceKey), "$name \u00b7 $what", key == current, palette,
+                FontRow(name, family(faceKey), what, key == current, palette,
                     size = if (file?.startsWith("PressStart") == true) 17 else 24) { EngineManager.useStageFont(key) }
             }
             if (shownMine.isNotEmpty()) item(key = "h-mine") { ListHead("yours", palette) }
             items(shownMine, key = { "gf:$it" }) { name ->
                 val key = GoogleFonts.PREFIX + name
                 // Removing is one tap, as getting is (user, 2026-12-09).
-                FontRow(FONT_SAMPLE, family(key), name + (byName[name]?.let { " \u00b7 " + it.category } ?: ""),
+                FontRow(name, family(key), byName[name]?.category ?: "downloaded",
                     key == current, palette,
                     right = { RowAction("remove \u2715", fg.copy(alpha = 0.55f), "remove $name") { GoogleFonts.remove(context, name) } },
                 ) { EngineManager.useStageFont(key) }
             }
             if (shownFaces.isNotEmpty()) item(key = "h-faces") { ListHead("faces", palette) }
             items(shownFaces, key = { "stage:$it" }) { key ->
-                FontRow(FONT_SAMPLE, family(key), key.removePrefix("sans-serif-").replace("-", " "), key == current,
+                FontRow(key.removePrefix("sans-serif-").replace("-", " "), family(key), "system face", key == current,
                     palette) { EngineManager.useStageFont(key) }
             }
             for ((script, fonts) in shownScripts) {
