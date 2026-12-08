@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: lyric glow stays on its own line (2026-12-09).** The chorus glow is half as wide and
+clipped to each line's box; the word pop grows 3 %, not 6 %. It leaked into the lines below.
+
 **The font list is a card (2026-12-09).** Shift+F opens a rounded card floating at the right, as
 tall as what it holds, with a boxed filter and short descriptions; the lyrics it previews stay in
 sight beside it.

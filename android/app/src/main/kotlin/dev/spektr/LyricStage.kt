@@ -413,17 +413,25 @@ class LyricStage(context: Context) : View(context) {
         }
     }
 
-    /** The layout with the paint stroked slightly bigger at low alpha: the chorus glow without a shadow mask. */
+    /** The layout with the paint stroked slightly bigger at low alpha: the chorus glow without a
+     *  shadow mask. Each line's glow stays inside that line's own box, so it never reaches the
+     *  words above or below (user, 2026-12-09: it leaked into the lines under it). The stroke was
+     *  12 % of the letter size; 6 % now. */
     private fun drawHalo(canvas: Canvas, l: StaticLayout, hi: Int, glow: Float) {
         val paint = l.paint
         val style = paint.style
         val stroke = paint.strokeWidth
         val alpha = paint.alpha
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = paint.textSize * 0.12f * glow
+        paint.strokeWidth = paint.textSize * 0.06f * glow
         paint.color = hi
-        paint.alpha = (100f * glow).toInt().coerceIn(0, 255)
-        l.draw(canvas)
+        paint.alpha = (90f * glow).toInt().coerceIn(0, 255)
+        for (line in 0 until l.lineCount) {
+            canvas.save()
+            canvas.clipRect(0f, l.getLineTop(line).toFloat(), l.width.toFloat(), l.getLineBottom(line).toFloat())
+            drawLineAlone(canvas, l, line)
+            canvas.restore()
+        }
         paint.style = style
         paint.strokeWidth = stroke
         paint.alpha = alpha
@@ -589,7 +597,7 @@ class LyricStage(context: Context) : View(context) {
                 // The glow: the sung part again, a little bigger and see-through, fading as the pop settles.
                 canvas.save()
                 clipSung()
-                canvas.scale(1.06f, 1.06f, (p.left + p.right) / 2f, baseline)
+                canvas.scale(1.03f, 1.03f, (p.left + p.right) / 2f, baseline)   // 1.06 spilled (user, 2026-12-09)
                 paint.color = hi
                 paint.alpha = (140f * ease).toInt().coerceIn(0, 255)
                 canvas.drawTextRun(l.text, p.start, p.stop, ls, le, p.left, baseline, rtl, paint)
