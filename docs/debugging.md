@@ -1139,6 +1139,12 @@ The one device it has been tested on: a Lenovo Tab P11 Pro Gen 2 (TB132FU), 11.2
 OLED at 120 Hz, Kompanio 1300T, Mali-G77 MC9, Android 14, in landscape. Every number below comes
 from it. On anything else, say so in a report: the doctor's device rows give the model and GPU.
 
+**"get more fonts" says Google Play services could not be reached.** The download goes
+through Play services' font provider. A device without them (some Chinese-market tablets, de-
+Googled phones) cannot fetch; the styles, faces and script fonts still work. "no connection":
+the device is offline or Google is blocked on the network. A font that was fetched stays in the
+app and needs neither.
+
 **"what's new" is gone from the home screen.** It moved: settings, about, what's new.
 
 **The controls at the bottom look different.** That is the deck. Settings, picture, deck:

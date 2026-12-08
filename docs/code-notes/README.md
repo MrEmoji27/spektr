@@ -81,6 +81,7 @@ where the note sat when it was moved.
 | [`spektr_audio/visualizer.py`](spektr_audio/visualizer.md) | 9 |
 | `tools/analyser_equivalence.py` | `tools/analyser_equivalence.md` | new |
 | [`tools/build_catalog.py`](tools/build_catalog.md) | 19 |
+| [`tools/build_google_fonts.py`](tools/build_google_fonts.md) | new |
 | [`tools/readme_table.py`](tools/readme_table.md) | new |
 | [`tools/realmusic/__init__.py`](tools/realmusic/__init__.md) | 5 |
 | [`tools/realmusic/clock.py`](tools/realmusic/clock.md) | 7 |
@@ -129,6 +130,7 @@ where the note sat when it was moved.
 | [`android/app/src/main/kotlin/dev/spektr/CrashReports.kt`](android/app/src/main/kotlin/dev/spektr/CrashReports.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/EngineManager.kt`](android/app/src/main/kotlin/dev/spektr/EngineManager.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/FrameBuf.kt`](android/app/src/main/kotlin/dev/spektr/FrameBuf.md) | new |
+| [`android/app/src/main/kotlin/dev/spektr/GoogleFonts.kt`](android/app/src/main/kotlin/dev/spektr/GoogleFonts.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/GridRenderer.kt`](android/app/src/main/kotlin/dev/spektr/GridRenderer.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/HeroPulse.kt`](android/app/src/main/kotlin/dev/spektr/HeroPulse.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/LyricOverlay.kt`](android/app/src/main/kotlin/dev/spektr/LyricOverlay.md) | new |

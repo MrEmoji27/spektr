@@ -11,6 +11,14 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: free fonts, downloaded in the app (2026-12-09).** The font sheet's "get more fonts"
+lists all 2,041 Google Fonts families: search, filter by kind, tap to get one and use it. It
+comes through Google Play services and is kept in the app, so it works offline after. Every one
+is free (OFL, Apache 2.0, Ubuntu licence). Downloaded fonts sit under the styles, each with a
+remove button: one tap, as getting is. TTY lists the monospaced ones. Google is asked for the
+font by name and sees the device's address, as when a web page loads a font; nothing else goes.
+The styles and faces are named in the app's own font now, every tile one height.
+
 **Android: the desktop's font styles (2026-12-09).** The tablet's font sheet opens on the same
 named styles as the desktop: clean, bold, rounded, serif, handwritten, pixel, terminal, the same
 faces. A style picks its face by the line's script; Android's own fonts draw what it has none

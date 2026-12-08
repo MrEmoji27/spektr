@@ -317,6 +317,11 @@ which the other two missed. Still only the title and the artist (and the length,
 the right recording), all over HTTPS, never more than 17 requests a song (a busy server is
 asked again), and the whole lookup gives up after 12 seconds.
 
+**Fonts on Android.** The font sheet opens on the desktop's styles, the same faces; TTY draws
+in pixel letters by default. **get more fonts** lists all 2,041 Google Fonts families: search,
+pick a kind, one tap to download and use, one tap to remove. They stay in the app and work
+offline. Every one is free (OFL, Apache 2.0, Ubuntu licence).
+
 ### One look, start to finish
 
 **The whole app wears your theme.** The header, the footer, the settings panel and every
@@ -584,8 +589,6 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
-- **Android has the desktop's font styles.** Same names, same faces, on top of the font sheet; TTY
-  draws in pixel letters by default. All the old fonts are still there below.
 - **Lyrics takes every font.** Handwritten and pixel were left out; now you choose. TTY still needs
   fonts with every letter one width.
 - **Lyrics stay clean.** A notice that closed over the lyrics no longer leaves its bar and letters

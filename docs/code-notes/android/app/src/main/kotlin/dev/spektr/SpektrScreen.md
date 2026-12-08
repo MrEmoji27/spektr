@@ -123,7 +123,18 @@ Opens at the family of the mode in use; nothing above the grid, nothing that rea
 
 Light by its background's luminance; a theme not measured yet counts as dark.
 
+## GoogleFontBrowser
+
+The "get more fonts" page of the font sheet: a back chip, one line on what is sent to Google
+and the licences, a search box, the kinds (all, sans serif, serif, display, handwriting,
+monospace), then a row a family: name, kind, scripts, and get / use / in use, with remove next
+to a fetched one. Names in the app's own font. TTY lists the monospaced ones only.
+
 ## StageFontGrid
+
+Under the styles: the downloaded fonts, each tile with a remove chip beside it, then the
+"get more fonts" tile that opens GoogleFontBrowser.
+
 
 Where each section starts in the grid: the styles at 0 (the desktop's, named in the app's own font
 like the faces, all one height; user 2026-12-09; EngineManager.styleChoices), then the system's faces

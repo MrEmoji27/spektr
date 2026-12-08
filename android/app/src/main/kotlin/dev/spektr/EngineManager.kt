@@ -341,6 +341,8 @@ object EngineManager {
         private set
 
     private var prefs: SharedPreferences? = null
+    /** The application's context, for the fonts fetched into its folder ([GoogleFonts]). */
+    private var app: Context? = null
     private var renderJob: kotlinx.coroutines.Job? = null
 
     /** Read from the manifest flag rather than BuildConfig, which this module does not generate. */
@@ -366,6 +368,7 @@ object EngineManager {
         if (engine != null || error != null) return
         val store = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         prefs = store
+        app = context.applicationContext
         introRamp = store.getString(KEY_INTRO_RAMP, null)?.split(",")
             ?.mapNotNull { it.toIntOrNull() }?.toIntArray() ?: IntArray(0)
         introBg = store.getInt(KEY_INTRO_BG, 0xFF000000.toInt())
@@ -1316,6 +1319,8 @@ object EngineManager {
     fun typefaceFor(context: android.content.Context, key: String, style: Int): android.graphics.Typeface =
         if (key.startsWith(STYLE_PREFIX)) {
             synchronized(faces) { faces.getOrPut(key) { styleFace(context, key) } }
+        } else if (key.startsWith(GoogleFonts.PREFIX)) {
+            synchronized(faces) { faces.getOrPut(key) { GoogleFonts.typeface(context, key.removePrefix(GoogleFonts.PREFIX)) } }
         } else if (key.startsWith("asset:")) {
             synchronized(faces) {
                 faces.getOrPut(key) {
@@ -1469,9 +1474,21 @@ object EngineManager {
     var stageFonts: Map<String, String> by mutableStateOf(emptyMap())
         private set
 
+    /** Every mode drawing in [key] goes back to its default ("" ), and the face is let go: the
+     *  font's file is about to be deleted ([GoogleFonts.remove]). */
+    fun dropStageFont(key: String) {
+        val using = stageFonts.filterValues { it == key }.keys
+        if (using.isEmpty()) return
+        stageFonts = stageFonts - using
+        prefs?.edit()?.apply { using.forEach { remove(KEY_STAGE_FONT_PREFIX + it) } }?.apply()
+        synchronized(faces) { faces.remove(key) }
+        stageInvalidate?.invoke()
+    }
+
     /** A font key the stage can draw: a system family, a shipped script font, or a named style. */
     fun knownStageFont(key: String): Boolean = key in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == key } ||
-        (key.startsWith(STYLE_PREFIX) && key.removePrefix(STYLE_PREFIX) in STYLE_FACES)
+        (key.startsWith(STYLE_PREFIX) && key.removePrefix(STYLE_PREFIX) in STYLE_FACES) ||
+        (key.startsWith(GoogleFonts.PREFIX) && app?.let { GoogleFonts.has(it, key.removePrefix(GoogleFonts.PREFIX)) } == true)
 
     /** The real-text font for the mode on screen; "" is the stage's default. */
     fun useStageFont(key: String) {

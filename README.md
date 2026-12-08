@@ -542,6 +542,13 @@ spektr. Lyrics, Lyric Line (double size), TTY and Bootleg. How good it looks dep
 draws Tamil and Malayalam tight. **native letters: convert** writes romanised Indian songs in
 their own script.
 
+**Free fonts on Android.** On a lyric mode, open **font**, then **get more fonts**: every Google
+Fonts family (2,041), searchable, by kind. Tap one to download it and use it; it stays in the
+app and works offline. Downloaded fonts sit under the styles with a **remove** button. All of
+them are free to use (OFL, Apache 2.0, Ubuntu licence). The download asks Google for that font
+by name, which sees your device's address, as any web page loading a font does; nothing else
+is sent. Needs Google Play services.
+
 **Lyrics on Android, in the song's own script.** Settings, **lyrics script: native**: the
 words come in the song's own letters, Japanese, Korean, Russian, Arabic, Thai, Malayalam or
 whatever it is, and the app draws the scripts a terminal cannot with the phone's own text

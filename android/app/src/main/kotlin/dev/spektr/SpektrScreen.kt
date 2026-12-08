@@ -912,16 +912,22 @@ private fun luminance(argb: Int): Float {
  *  styles first (the same faces; [EngineManager.STYLE_FACES]), then the system's families, then
  *  the script fonts. */
 @Composable
-private fun StageFontGrid(palette: Palette) {
+private fun StageFontGrid(palette: Palette, onBrowse: () -> Unit) {
     val mode = EngineManager.mode
     val current = EngineManager.stageFonts[mode].orEmpty()
     val styles = remember(mode) { EngineManager.styleChoices(mode) }
     val choices = remember(styles) { EngineManager.STAGE_FONT_CHOICES.filter { k -> styles.none { it.second == k } } }
     val context = LocalContext.current
+    val tick = GoogleFonts.tick
+    val fetched = remember(mode, tick) {
+        val mono = GoogleFonts.list(context).filter { it.mono }.map { it.name }.toSet()
+        GoogleFonts.fetched(context).filter { mode != "TTY" || it in mono }
+    }
     val scripts = remember { EngineManager.SCRIPT_FONTS.groupBy { it.script }.toList() }
-    val starts = remember(scripts, styles, choices) {
-        var at = styles.size + 1 + choices.size
-        listOf(0, styles.size) + scripts.map { (_, fonts) -> at.also { at += 1 + fonts.size } }
+    val mine = (if (fetched.isEmpty()) 0 else 1 + fetched.size) + 1
+    val starts = remember(scripts, styles, choices, mine) {
+        var at = styles.size + mine + 1 + choices.size
+        listOf(0, styles.size + mine) + scripts.map { (_, fonts) -> at.also { at += 1 + fonts.size } }
     }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -941,6 +947,25 @@ private fun StageFontGrid(palette: Palette) {
             val (name, key) = styles[k]
             // Named in the app's own font, all alike (user, 2026-12-09): the stage shows the face.
             Tile(name, key == current, palette) { EngineManager.useStageFont(key) }
+        }
+        if (fetched.isNotEmpty()) {
+            item(key = "fetched-title", span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle("downloaded", fetched.size, palette)
+            }
+            items(fetched.size, key = { "gf:" + fetched[it] }) { k ->
+                val name = fetched[k]
+                val key = GoogleFonts.PREFIX + name
+                // Removing is one tap, as getting is (user, 2026-12-09); getting it back is one tap too.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.weight(1f)) { Tile(name, key == current, palette) { EngineManager.useStageFont(key) } }
+                    Chip("remove", palette, description = "remove $name") {
+                        GoogleFonts.remove(context, name)
+                    }
+                }
+            }
+        }
+        item(key = "get-more", span = { GridItemSpan(maxLineSpan) }) {
+            Tile("get more fonts: free, from Google Fonts", false, palette, onClick = onBrowse)
         }
         item(key = "faces-title", span = { GridItemSpan(maxLineSpan) }) {
             SectionTitle("faces", choices.size, palette)
@@ -979,10 +1004,91 @@ private val MODE_GRID_FONT = mapOf("Bootleg" to "alphabet", "TTY" to "standard")
 @Composable
 private fun FontGrid(palette: Palette) {
     val kind = EngineManager.fontKind ?: return
+    var browsing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        FontKindNote(kind, palette)
+        if (!browsing) FontKindNote(kind, palette)
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (kind == EngineManager.FontKind.REAL) StageFontGrid(palette) else GridFontGrid(palette)
+            when {
+                kind != EngineManager.FontKind.REAL -> GridFontGrid(palette)
+                browsing -> GoogleFontBrowser(palette) { browsing = false }
+                else -> StageFontGrid(palette) { browsing = true }
+            }
+        }
+    }
+}
+
+/** Free fonts from Google Fonts ([GoogleFonts]): search, a kind, tap to fetch and use. TTY lists
+ *  the monospaced ones only (one width a letter, as the desktop's TTY). Names in the app's font. */
+@Composable
+private fun GoogleFontBrowser(palette: Palette, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val fg = Color(palette.fg)
+    val mode = EngineManager.mode
+    val tty = mode == "TTY"
+    val all = remember { GoogleFonts.list(context).filter { !tty || it.mono } }
+    val kinds = if (tty) listOf("monospace") else listOf("all", "sans serif", "serif", "display", "handwriting", "monospace")
+    var query by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(0) }
+    val shown = remember(query, kind) {
+        val q = query.trim()
+        all.filter { (kinds[kind] == "all" || tty || it.category == kinds[kind]) && (q.isEmpty() || it.name.contains(q, ignoreCase = true)) }
+    }
+    val state = remember { mutableStateMapOf<String, String>() }   // name -> "" fetching, else why it failed
+    val scope = rememberCoroutineScope()
+    val current = EngineManager.stageFonts[mode].orEmpty()
+    val tick = GoogleFonts.tick
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Chip("back", palette, onClick = onBack)
+            Text("   free fonts from Google Fonts", color = fg.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Text("Tap one to get it and use it. Google is asked for that font by name and sees this device's " +
+            "address, as when a web page loads a font; nothing else is sent. Each is free (OFL, Apache or Ubuntu licence)." +
+            if (tty) " TTY takes fonts with every letter one width." else "",
+            color = fg.copy(alpha = 0.55f), fontSize = 12.5.sp, lineHeight = 17.sp,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp))
+        SearchField(query, palette, "search ${all.size} fonts") { query = it }
+        if (!tty) PanelTabs(kinds, kind, palette) { kind = it }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
+            items(shown, key = { it.name }) { f ->
+                val has = remember(f.name, tick) { GoogleFonts.has(context, f.name) }
+                val why = state[f.name]
+                val action = when {
+                    why == "" -> "getting\u2026"
+                    why != null -> why
+                    has && f.key == current -> "in use \u2713"
+                    has -> "use"
+                    else -> "get"
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp))
+                        .background(fg.copy(alpha = if (f.key == current) 0.12f else 0.04f))
+                        .clickable(enabled = why != "") {
+                            if (has) EngineManager.useStageFont(f.key)
+                            else scope.launch {
+                                state[f.name] = ""
+                                val err = GoogleFonts.fetch(context, f.name)
+                                if (err == null) {
+                                    state.remove(f.name)
+                                    GoogleFonts.tick++
+                                    EngineManager.useStageFont(f.key)
+                                } else state[f.name] = err
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(f.name, color = fg, fontSize = 16.sp)
+                        Text(f.category + " \u00b7 " + f.scripts.take(5).joinToString(", "),
+                            color = fg.copy(alpha = 0.45f), fontSize = 12.sp)
+                    }
+                    if (has) Chip("remove", palette, description = "remove ${f.name}") { GoogleFonts.remove(context, f.name) }
+                    Text(action, color = fg.copy(alpha = if (why != null && why != "") 0.6f else 0.9f), fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }

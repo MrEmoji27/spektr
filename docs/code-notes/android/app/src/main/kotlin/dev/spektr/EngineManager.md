@@ -311,6 +311,12 @@ a Chinese song's hanzi. Clean is "" and terminal is "monospace": no entry. TTY's
 the desktop's TTY. `styleChoices` is what each mode offers (TTY: pixel, clean, terminal, as
 fontstyles.offered). Guard: tests/test_android_font_styles.py.
 
+## dropStageFont
+
+A downloaded font is about to be deleted (GoogleFonts.remove): every mode drawing in it goes
+back to its default, the pick is cleared from the store, the face leaves the cache. A key
+`gf:<family>` counts as known (knownStageFont) only while its file is there.
+
 ## ScriptFont
 
 Fonts for the songs' own scripts, shipped in the app's assets, under fonts/script (SIL Open Font License,
