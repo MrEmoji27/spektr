@@ -6,7 +6,9 @@ stuck to a mode.
 
 Now: a few styles by name. `FACES` gives each a face per script; `face()` picks by the line's
 script. `REFUSED` is the limits, each with its reason, shown in the settings row. A refused style
-draws as clean. Handwritten is too thin at list size, pixel too wide for a list, TTY is a terminal.
+draws as clean. TTY is a terminal: one width a letter. Lyrics refused handwritten ("too thin at list
+size") and pixel ("too wide for a list") until 2026-12-09: my guesses, never the user's ask. The
+user expects it to take most fonts; it takes all now. Your eye on the list is the judge.
 Bold Japanese in Lyrics is clean: Dela Gothic runs into blobs there.
 
 Faces are Android's own files, copied to `spektr_audio/fonts` (`OFL-faces.txt`). About 17 MB,

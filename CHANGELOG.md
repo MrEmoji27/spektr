@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Lyrics takes every font (2026-12-09).** It left out handwritten and pixel as too thin or too
+wide for its list. Your call now, not a rule. TTY still takes only fonts with every letter one
+width: it is a terminal.
+
 **Lyrics: no leftovers from banners, no lines over the song's name (2026-12-09).** With real-text
 lyrics a notice that closed left its bar and letters on screen (Windows Terminal draws text over
 the picture, and nothing blanked those cells). And Lyrics drew a line scrolling out the top over

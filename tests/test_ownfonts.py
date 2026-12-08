@@ -102,7 +102,7 @@ def test_the_font_list_warns_what_a_mode_leaves_out(tmp_path):
     note = Spektr._font_note("TTY")
     assert note.startswith("⚠ Not every font fits TTY") and "handwritten" in note
     assert "your Anton (not monospaced)" in note and "Press Start 2P" not in note
-    assert "pixel (too wide for a list)" in Spektr._font_note("Lyrics")
+    assert Spektr._font_note("Lyrics") == ""          # takes every font since 2026-12-09
     assert Spektr._font_note("Lyric Line") == ""
 
     seen = {}

@@ -47,7 +47,7 @@ def _run(tmp_path, mode, steps, **settings):
 def test_moving_previews_and_escape_puts_the_old_font_back(tmp_path):
     seen = _run(tmp_path, "Lyrics", ["down", "down", "escape"], lyric_style="clean")
     assert seen["opened"] and seen["items"][0] == "clean"
-    assert "pixel" not in seen["items"], "Lyrics refuses pixel: not offered"
+    assert "pixel" in seen["items"] and "handwritten" in seen["items"], "Lyrics takes every font (2026-12-09)"
     styles = [a[0] for a in seen["after"][:2]]
     assert styles[0] != "clean" and styles[1] != styles[0], "each move shows the next font at once"
     assert seen["end"][0] == "clean"

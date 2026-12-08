@@ -26,11 +26,13 @@ def test_the_desktop_faces_stay_inside_the_size_budget():
 
 
 def test_limits_say_why():
-    assert FS.refusal("pixel", "Lyrics") and not FS.refusal("pixel", "Lyric Line")
+    assert not FS.refusal("pixel", "Lyrics") and not FS.refusal("handwritten", "Lyrics")  # 2026-12-09
+    assert FS.refusal("bold", "TTY") and not FS.refusal("pixel", "Lyric Line")
     assert FS.offered("TTY") == ("clean", "pixel", "terminal")
-    assert FS.effective("handwritten", "Lyrics") == "clean"
+    assert FS.effective("handwritten", "Lyrics") == "handwritten"
+    assert FS.effective("bold", "TTY") == "clean"
     assert FS.effective("serif", "Lyric Rain") == "terminal"
-    assert "not in Lyrics" in FS.label("pixel", "Lyrics") and FS.label("pixel", "TTY") == "pixel"
+    assert "not in TTY" in FS.label("bold", "TTY") and FS.label("pixel", "TTY") == "pixel"
 
 
 def test_the_script_picks_the_face():

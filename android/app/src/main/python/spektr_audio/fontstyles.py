@@ -67,7 +67,9 @@ _BLOCKS = ((0x0980, "bengali"), (0x0A00, "gurmukhi"), (0x0A80, "gujarati"), (0x0
 
 #: The modes whose words can be real text, and the styles each refuses, with the reason shown.
 REFUSED: dict = {
-    "Lyrics": {"handwritten": "too thin at list size", "pixel": "too wide for a list"},
+    # Lyrics refused handwritten ("too thin at list size") and pixel ("too wide for a list") until
+    # 2026-12-09: guesses, never asked for. The user: it should take most fonts. It takes all.
+    "Lyrics": {},
     "Lyric Line": {},
     "TTY": {s: "TTY is a terminal" for s in ("bold", "rounded", "serif", "handwritten")},
 }
