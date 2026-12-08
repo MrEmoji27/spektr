@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: unlit JP bulbs are a faint outline (2026-12-09).** JP Bars, JP Drift and JP Pulse
+filled every unlit bulb in a colour picked by ramp position, and on red themes it was the lit
+bars' colour: the whole panel read red. Now only the unlit bulb's outline shows, so the bars stand
+out on every theme.
+
 **JP Bars and JP Drift do what they say again (2026-12-09).** Drift never dropped a bulb: each one
 landed the frame it broke off, so every column wore a full cap and nothing fell. Now a falling
 bar's top bulb holds up where the bar was, then falls after it and joins it again. Bars shed a bulb every

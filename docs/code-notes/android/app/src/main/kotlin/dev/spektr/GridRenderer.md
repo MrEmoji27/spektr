@@ -271,3 +271,14 @@ In `FIELD_FS`, `DOTS_FS` and `TEXT_FS`: an animated theme's turn from the frame 
 Write it `x / width * 64.0`, never `x * 64.0 / width`: on the TB132FU the product is worked in 16
 bits and overflows at x = 1024, and everything right of that column came out black. The glsl check
 cannot see it; only the tablet can.
+
+## Unlit JP bulbs: an outline, not a lens (2026-12-09)
+
+`JP_LED_FS` (JP Bars, JP Drift) and `JP_PULSE_FS` drew every unlit bulb as a filled lens at ramp
+index `recede * 0.6`, on the idea that a lower index is darker. It is not. Ramp index is a place
+on the theme, not a brightness. On ruby the lens came out at contrast 1.78 against black and the
+lowest lit bulbs at 1.82: the same red, every bulb filled, a wall (the user: "its all red"). On
+gruvbox the lens was brighter than the lit bars. Now an unlit bulb is its outline only (JP LED: a
+rim 0.05 of a row thick; Pulse: a thin line at each end of the segment), in the measured recede
+colour itself (`recede_index`, contrast 2.2). Little ink, so the lit bars carry on every theme,
+like the terminal's small `·`.
