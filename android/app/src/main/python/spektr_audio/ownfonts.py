@@ -126,9 +126,25 @@ def scan(fresh: bool = False) -> tuple:
     return fonts
 
 
+_preview: OwnFont | None = None
+
+
+def set_preview(font: OwnFont | None) -> None:
+    """A font shown for a look before it is kept (googlefonts.py): found by its style like the
+    folder's, never listed with them."""
+    global _preview
+    _preview = font
+
+
+def preview() -> OwnFont | None:
+    return _preview
+
+
 def find(style: str) -> OwnFont | None:
-    """The font a ``file:`` style names, if it is still in the folder."""
+    """The font a ``file:`` style names: the one previewed, else the folder's, if still there."""
     if not style.startswith(PREFIX):
         return None
     name = style[len(PREFIX):].lower()
+    if _preview is not None and _preview.family.lower() == name:
+        return _preview
     return next((f for f in scan() if f.family.lower() == name), None)

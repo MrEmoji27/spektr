@@ -144,3 +144,4 @@ where the note sat when it was moved.
 | [`android/app/src/main/kotlin/dev/spektr/SpektrScreen.kt`](android/app/src/main/kotlin/dev/spektr/SpektrScreen.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/StartScreen.kt`](android/app/src/main/kotlin/dev/spektr/StartScreen.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/ThemeEditor.kt`](android/app/src/main/kotlin/dev/spektr/ThemeEditor.md) | new |
+| [`spektr_audio/googlefonts.py`](spektr_audio/googlefonts.md) | new |

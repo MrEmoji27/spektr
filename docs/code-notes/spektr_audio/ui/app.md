@@ -930,3 +930,13 @@ Lyrics, Lyric Line or TTY), the folder (`ownfonts.folder`), TTY's monospaced rul
 a script the font lacks, and the families found so far. The list shows each entry's first line cut
 at the panel's width, the rest in the box under it: first lines stay within 41 characters.
 "worth trying" gains a fonts line; the picker heading says "shift F".
+
+## `_pick_google_font`
+
+Shift+F's last entry, "get more fonts…": the free fonts (googlefonts.py) in a FontPicker. The font
+under the cursor is fetched 0.45 s after the cursor rests (no download per key while scrolling),
+in a worker thread, and shown only if the cursor is still on it. Enter keeps it (the previewed
+file is moved, else fetched), Esc drops every preview and puts the old style back, Delete removes a
+kept one and leaves it listed to get again. TTY lists the monospaced families. In the main list a
+kept one is tagged "downloaded" and Delete removes it; a removed font in use falls back to clean
+(TTY: pixel).

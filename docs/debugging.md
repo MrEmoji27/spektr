@@ -370,6 +370,18 @@ show once, as the one nearest regular. TTY lists only fonts with every letter th
 font that is refused says "not monospaced" in the settings row. Real text only: Windows, pixels
 on sixel.
 
+**"get more fonts" says no connection.** The free fonts come from Google Fonts over HTTPS
+(fonts.googleapis.com, then the file from fonts.gstatic.com). Offline, behind a proxy or with
+Google blocked, nothing comes; the styles and your own files still work. A font already kept is in
+the fonts folder and needs no network. "no font by that name": Google renamed or dropped it; the
+list is rebuilt with `tools/build_google_fonts.py`. Delete in the font list removes only fonts that
+came from Google Fonts (they are listed in `fonts/downloaded.txt`); a file you put there yourself
+stays until you delete it.
+
+**A font I was looking at in "get more fonts" is gone.** That is the preview: the font under the
+cursor is fetched into `fonts-preview` beside the fonts folder and shown, and dropped when the list
+closes without Enter. Only Enter keeps it.
+
 **My own font shows a plain face for some lines.** The font has no letters for that script
 (most Latin fonts have no Hindi or Japanese): those lines are written in clean. Delete or move the
 file and the setting stays; the words are in clean until the file is back.

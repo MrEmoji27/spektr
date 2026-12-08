@@ -378,3 +378,11 @@ colour). Empty: no row at all. The font list uses it.
 
 A one-letter capital key is spelled `shift F` in the help's keys page. "F" beside "f" (full
 screen) read as one key; the user asked which was meant.
+
+## `FontPicker`
+
+The font list. Delete removes the font under the cursor when `on_remove` says it may go (a font
+from Google Fonts), as easily as Enter got it (user, 2026-12-09); a priority binding, so the
+filter box gives it up (Backspace still edits). The filter matches the shown name too, and ranks
+the name itself first, then names starting with the words, then holding them, then loose matches:
+2,041 names, and "Anton" sat under "Alumni Sans Collegiate One". `relabel` retags one row.

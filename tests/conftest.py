@@ -51,6 +51,18 @@ def _isolated_config_dir(tmp_path_factory, monkeypatch):
     # them listed for the next test's (empty) folder.
     from spektr_audio import ownfonts
     ownfonts._seen = ((), ())
+    ownfonts._preview = None
+
+
+@pytest.fixture(autouse=True)
+def _no_google_fonts(monkeypatch):
+    """No test reaches Google Fonts: a test that wants a download fakes ``googlefonts._get``."""
+    from spektr_audio import googlefonts
+
+    def offline(url, limit):
+        raise googlefonts.FetchError("offline in tests")
+
+    monkeypatch.setattr(googlefonts, "_get", offline)
 
 
 @pytest.hookimpl(trylast=True)

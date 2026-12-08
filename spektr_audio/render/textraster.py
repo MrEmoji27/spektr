@@ -57,6 +57,7 @@ class _GDI:
         self.draw = sig(user.DrawTextW, ctypes.c_int, W.HDC, W.LPCWSTR, ctypes.c_int,
                         ctypes.POINTER(W.RECT), W.UINT)
         add = self.add = sig(gdi.AddFontResourceExW, ctypes.c_int, W.LPCWSTR, W.DWORD, ctypes.c_void_p)
+        self.remove = sig(gdi.RemoveFontResourceExW, W.BOOL, W.LPCWSTR, W.DWORD, ctypes.c_void_p)
         for path in sorted(_OWN.glob("*.ttf")):
             add(str(path), 0x10, None)                # FR_PRIVATE
         self.stock = sig(gdi.GetStockObject, W.HGDIOBJ, ctypes.c_int)
@@ -163,6 +164,20 @@ def load(path) -> None:
     engine = _engine()
     engine.add(key, 0x10, None)                       # FR_PRIVATE
     engine.forget()
+    _covered.clear()
+    _sizes.clear()
+    _masks.clear()
+
+
+def unload(path) -> None:
+    """Let a loaded font file go, so it can be moved or deleted (Windows holds it while loaded)."""
+    key = str(path)
+    if key not in _loaded:
+        return
+    _loaded.discard(key)
+    engine = _engine()
+    engine.forget()                                   # no font of it stays selected
+    engine.remove(key, 0x10, None)                    # FR_PRIVATE
     _covered.clear()
     _sizes.clear()
     _masks.clear()

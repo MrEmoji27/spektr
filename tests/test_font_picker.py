@@ -63,7 +63,7 @@ def test_lyric_line_offers_its_grid_letters_and_tty_its_own_styles(tmp_path):
     line = _run(tmp_path, "Lyric Line", ["escape"])
     assert any(i.startswith("grid:") for i in line["items"])
     tty = _run(tmp_path, "TTY", ["escape"])
-    assert set(tty["items"]) == {"clean", "pixel", "terminal"}
+    assert set(tty["items"]) == {"clean", "pixel", "terminal", "more:google"}   # + the free fonts (2026-12-09)
 
 
 def test_a_mode_with_its_own_letters_says_so(tmp_path):

@@ -34,3 +34,8 @@ before its file was loaded was matched to another face, and GDI keeps that match
 
 config imports fontstyles, fontstyles imports this. A top-level `from . import config` here
 breaks `import spektr_audio.fontstyles` run first.
+
+## `set_preview`
+
+A font shown for a look before it is kept (googlefonts.py). `find` gives it for its style first;
+`scan` never lists it, so the list and the limits stay the folder's.

@@ -9,3 +9,10 @@ big and averaged down (`_draw`): three times took 40 ms a line.
 
 Windows only: `available()` says so, and the modes fall back to the grid. Masks and sizes are
 cached, oldest out first. Fonts are made once and kept.
+
+## `unload`
+
+Let a loaded font file go (RemoveFontResourceEx, FR_PRIVATE) after dropping every font made, so
+the file can be moved or deleted: a preview kept or dropped, a downloaded font removed. On this
+Windows the file was not locked while loaded; unloading keeps GDI from drawing a family whose
+file is gone.

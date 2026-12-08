@@ -362,6 +362,14 @@ the terminal's own letters, and what other terminals and systems always use.
 styles by its name. Lyrics and Lyric Line take any font; TTY takes only one with every letter the
 same width. The font list warns over itself what the mode leaves out, your own fonts by name.
 The help (`h`, last page, "your own fonts") says the same and lists the fonts it found.
+
+**Free fonts, from inside spektr.** The last entry of the Shift+F list is **get more fonts…**: all
+2,041 Google Fonts families, searchable. Stop on one and it is fetched and shown on the lyrics at
+once; **Enter** keeps it in your fonts folder, **Esc** drops it and puts your font back. **Delete**
+on a downloaded font, in either list, removes it again. Every one is free (OFL, Apache 2.0, Ubuntu
+licence). Google is asked for the font by name and sees your address, as with any web page that
+loads a font; nothing else is sent, and nothing at all until you open that list. TTY lists the
+monospaced ones.
 A line in a script the font has no letters for is written in clean.
 
 **Indian scripts and Arabic** get a free face each, shipped with spektr (Mukta, Hind, Baloo,

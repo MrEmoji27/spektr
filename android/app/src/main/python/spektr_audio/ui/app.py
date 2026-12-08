@@ -12,7 +12,7 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import Footer, Header
 
-from .. import __version__, config, fonts, fontstyles, lyrics, nowplaying, ownfonts
+from .. import __version__, config, fonts, fontstyles, googlefonts, lyrics, nowplaying, ownfonts
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
@@ -21,6 +21,7 @@ from . import tips as tips_mod
 from .barcue import BarCue
 from .pickers import (
     ColourPicker,
+    FontPicker,
     HelpPanel,
     HexPrompt,
     LoadoutPicker,
@@ -308,6 +309,9 @@ try:
 except Exception:  # noqa: BLE001 — a Textual laid out differently: its own repaint stays
     pass
 
+
+#: The font list's last entry: opens the free fonts (Spektr._pick_google_font).
+_MORE = "more:google"
 
 class Spektr(App):
     CSS = """
@@ -993,7 +997,11 @@ class Spektr(App):
             own = ownfonts.find(style)
             if own is not None:
                 display[style] = own.family
-                labels[style] = "your file"
+                labels[style] = "downloaded" if googlefonts.is_downloaded(own) else "your file"
+                if labels[style] == "downloaded":
+                    about[style] = (f"{own.family}, from Google Fonts: real text, drawn by spektr. "
+                                    "Delete removes it, as Enter got it.")
+                    continue
                 about[style] = (f"Your font, {own.path.name}: real text, drawn by spektr. A line in "
                                 "a script it has no letters for is written in Clean." + (
                                     " One width a letter, so TTY takes it." if tty else ""))
@@ -1007,6 +1015,13 @@ class Spektr(App):
                 by_script = ", ".join(f"{k}: {v[0]}" for k, v in faces.items()) or "the system's face"
                 about[style] = (f"Real text, any size, drawn by spektr. Faces by the song's script: "
                                 f"{by_script}; the rest in Clean. {drop}")
+        items.append(_MORE)
+        display[_MORE] = "get more fonts…"
+        labels[_MORE] = "Google Fonts"
+        about[_MORE] = (f"{len(googlefonts.families())} free fonts (OFL, Apache, Ubuntu licence). The one under the "
+                        "cursor is fetched and shown at once; Enter keeps it, Esc drops it. Google "
+                        "is asked for that font by name and sees this machine's address, as when a "
+                        "web page loads a font; nothing else is sent.")
         note = self._font_note(mode)
         was = (s.lyric_style, s.tty_style, s.lyric_line_font)
         if tty:
@@ -1017,6 +1032,8 @@ class Spektr(App):
             current = s.lyric_style
 
         def put(choice: str) -> None:
+            if choice == _MORE:
+                return
             if choice.startswith("grid:"):
                 s.lyric_line_font, s.lyric_style = choice[5:], "terminal"
             elif tty:
@@ -1025,10 +1042,34 @@ class Spektr(App):
                 s.lyric_style = choice
             viz.redraw()
 
+        def remove(choice: str) -> bool:
+            nonlocal was
+            own = ownfonts.find(choice)
+            if own is None or not googlefonts.is_downloaded(own):
+                self.notify("font — only fonts got from Google Fonts are removed here; your own "
+                            f"files stay in {ownfonts.folder()}", timeout=4)
+                return False
+            googlefonts.remove(own)
+            plain = "pixel" if tty else "clean"
+            was = tuple(plain if v == choice else v for v in was)
+            if s.lyric_style == choice:
+                s.lyric_style = plain
+            if s.tty_style == choice:
+                s.tty_style = "pixel"
+            self._save_settings()
+            viz.redraw()
+            self.notify(f"font — {own.family} removed", timeout=2)
+            return True
+
         def done(choice: str | None) -> None:
             if choice is None:
                 s.lyric_style, s.tty_style, s.lyric_line_font = was
                 viz.redraw()
+                return
+            if choice == _MORE:
+                s.lyric_style, s.tty_style, s.lyric_line_font = was
+                viz.redraw()
+                self.call_later(self._pick_google_font, mode)
                 return
             put(choice)
             self._save_settings()
@@ -1036,10 +1077,115 @@ class Spektr(App):
             self.notify(f"font — {shown}", timeout=2)
 
         self._open_overlay(
-            Picker(f"font  {mode}", items, current=current, on_preview=put, labels=labels,
-                   about=about, display=display, note=note),
+            FontPicker(f"font  {mode}", items, current=current, on_preview=put, labels=labels,
+                       about=about, display=display, note=note, on_remove=remove,
+                       hint="↑↓ preview · ⏎ keep · del remove a downloaded one · esc cancel"),
             done,
         )
+
+    def _pick_google_font(self, mode: str) -> None:
+        """The free fonts of Google Fonts (googlefonts.py), for the lyric mode on screen. The one
+        under the cursor is fetched after a short rest (no download a key press while scrolling)
+        and shown at once; Enter keeps it in the fonts folder, Esc drops it and puts the old font
+        back, Delete removes one kept before. TTY lists the monospaced ones."""
+        viz, s = self.viz, self.settings
+        tty = mode == "TTY"
+        fams = [f for f in googlefonts.families() if f.mono or not tty]
+        kept = {f.family.lower() for f in ownfonts.scan() if googlefonts.is_downloaded(f)}
+        names = [f.name for f in fams]
+        labels = {f.name: ("downloaded" if f.name.lower() in kept else f.category) for f in fams}
+        about = {f.name: (f"{f.category} · {', '.join(f.scripts[:6])} · {f.licence}. Stop on it to see "
+                          "it on the lyrics; Enter keeps it.") for f in fams}
+        was = (s.lyric_style, s.tty_style)
+        state = {"want": None, "timer": None, "shown": None}
+
+        def show(name: str, font) -> None:
+            if state["want"] != name:
+                return
+            state["shown"] = font
+            if tty:
+                s.tty_style = font.style
+            else:
+                s.lyric_style = font.style
+            viz.redraw()
+
+        def failed(name: str, why: str) -> None:
+            if state["want"] == name:
+                self.notify(f"font — {name}: {why}", severity="warning", timeout=4)
+
+        def fetch(name: str) -> None:
+            try:
+                font = googlefonts.preview(name)
+            except googlefonts.FetchError as exc:
+                self.call_from_thread(failed, name, str(exc))
+                return
+            self.call_from_thread(show, name, font)
+
+        def preview(name: str) -> None:
+            state["want"] = name
+            if state["timer"] is not None:
+                state["timer"].stop()
+            state["timer"] = self.set_timer(
+                0.45, lambda: self.run_worker(lambda: fetch(name), thread=True, group="gfont"))
+
+        def remove(name: str) -> bool:
+            own = ownfonts.find(ownfonts.PREFIX + name)
+            if own is None or not googlefonts.is_downloaded(own):
+                return False
+            googlefonts.remove(own)
+            labels[name] = next(f.category for f in fams if f.name == name)
+            for k, v in (("lyric_style", s.lyric_style), ("tty_style", s.tty_style)):
+                if v == own.style:
+                    setattr(s, k, "pixel" if k == "tty_style" else "clean")
+            self._save_settings()
+            self.notify(f"font — {name} removed", timeout=2)
+            picker.relabel(name, labels[name])
+            return False                  # it stays in the list, to be got again
+
+        def keep(name: str) -> None:
+            try:
+                previewed = state["shown"].path if state["shown"] and state["shown"].family.lower() == name.lower() else None
+                font = googlefonts.keep(name, previewed)
+            except googlefonts.FetchError as exc:
+                self.call_from_thread(failed_done, name, str(exc))
+                return
+            self.call_from_thread(kept_done, font)
+
+        def kept_done(font) -> None:
+            googlefonts.clear_previews()
+            if tty:
+                s.tty_style = font.style
+            else:
+                s.lyric_style = font.style
+            self._save_settings()
+            viz.redraw()
+            self.notify(f"font — {font.family} kept (Shift+F lists it; Delete there removes it)", timeout=3)
+
+        def failed_done(name: str, why: str) -> None:
+            googlefonts.clear_previews()
+            s.lyric_style, s.tty_style = was
+            viz.redraw()
+            self.notify(f"font — {name}: {why}", severity="warning", timeout=4)
+
+        def done(name: str | None) -> None:
+            state["want"] = None
+            if state["timer"] is not None:
+                state["timer"].stop()
+            if name is None:
+                googlefonts.clear_previews()
+                s.lyric_style, s.tty_style = was
+                viz.redraw()
+                return
+            self.run_worker(lambda: keep(name), thread=True, group="gfont-keep")
+
+        current = next((n for n in names if n.lower() in kept and ownfonts.PREFIX + n in (was[1] if tty else was[0], )), None)
+        picker = FontPicker(f"free fonts  {mode}", names, current=current, on_preview=preview,
+                            labels=labels, about=about, on_remove=remove,
+                            note=("Google Fonts. Google is asked for a font by name and sees this "
+                                  "machine's address, as when a web page loads a font."
+                                  + (" TTY: monospaced only." if tty else "")),
+                            hint="↑↓ look · type to search · ⏎ keep · del remove · esc cancel")
+        self._open_overlay(picker, done)
 
     @staticmethod
     def _font_note(mode: str) -> str:
@@ -1800,6 +1946,10 @@ class Spektr(App):
             ("scripts", "letters it lacks are written in clean."),
             ("", "a Tamil or Arabic line keeps its own face."),
             ("found", found),
+            ("free", "shift F, last entry: get more fonts. 2,041"),
+            ("", "from Google Fonts, free; the one under the"),
+            ("", "cursor shows on the lyrics, enter keeps it,"),
+            ("", "delete in the list removes it again."),
         ]
 
     def action_settings(self, start: str | None = None) -> None:

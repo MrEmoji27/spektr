@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Desktop: free fonts, previewed before you keep them (2026-12-09).** Shift+F's last entry, "get
+more fonts…", lists all 2,041 Google Fonts families. The one under the cursor is fetched after a
+short rest and shown on the lyrics; Enter keeps it in the fonts folder, Esc drops it and puts your
+font back. Delete removes a downloaded one, in either list; a file you put there yourself is never
+touched. The list's filter finds names whole first ("Anton" before "Alumni Sans..."). Windows lets
+go of a font before it is moved or deleted (textraster.unload).
+
 **Android: free fonts, downloaded in the app (2026-12-09).** The font sheet's "get more fonts"
 lists all 2,041 Google Fonts families: search, filter by kind, tap to get one and use it. It
 comes through Google Play services and is kept in the app, so it works offline after. Every one

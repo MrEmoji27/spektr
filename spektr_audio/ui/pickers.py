@@ -63,10 +63,12 @@ class Picker(Widget):
         display: dict[str, str] | None = None,
         about: dict[str, str] | None = None,
         note: str = "",
+        hint: str = "",
     ):
         super().__init__()
         self._title = title
         self._note = note
+        self._hint = hint or "↑↓ preview · ⏎ keep · esc cancel"
         self._about = about or {}
         self._items = list(items)
         self._current = current
@@ -85,7 +87,7 @@ class Picker(Widget):
             yield Input(placeholder="filter…", id="filter")
             yield OptionList(id="list")
             yield Static("", id="about")
-            yield Label(keys.hint("↑↓ preview · ⏎ keep · esc cancel"), id="hint")
+            yield Label(keys.hint(self._hint), id="hint")
 
     def on_mount(self) -> None:
         self.query_one("#about", Static).display = bool(self._about)
@@ -168,6 +170,63 @@ class Picker(Widget):
         if cb is not None:
             self._on_done = None
             cb(value)
+
+
+class FontPicker(Picker):
+    """The font list: a Picker where Delete removes the font under the cursor when ``on_remove``
+    says it may go (a font fetched from Google Fonts), as easily as Enter got it (user,
+    2026-12-09). Delete is taken from the filter box: Backspace still edits it."""
+
+    BINDINGS = [*Picker.BINDINGS, Binding("delete", "remove", "Remove", show=False, priority=True)]
+
+    def __init__(self, title: str, items, on_remove: Callable[[str], bool] | None = None, **kw):
+        super().__init__(title, items, **kw)
+        self._on_remove = on_remove
+
+    def _match(self, query: str, item: str) -> bool:
+        """By key or by the name shown: "get more" finds the free fonts' entry."""
+        return _fuzzy(query, item) or _fuzzy(query, self._display.get(item, ""))
+
+    def _rank(self, query: str, item: str) -> int:
+        """Best first: the name itself, then names starting with the words, then holding them,
+        then the loose matches (2,041 names: "Anton" must not sit under "Alumni Sans...")."""
+        q = query.strip().lower()
+        name = self._display.get(item, item).lower()
+        if not q or name == q:
+            return 0
+        return 1 if name.startswith(q) else 2 if q in name else 3
+
+    def _repopulate(self, query: str = "") -> None:
+        found = [i for i in self._items if self._match(query, i)]
+        self._shown = sorted(found, key=lambda i: self._rank(query, i)) if query.strip() else found
+        ol = self.query_one("#list", OptionList)
+        ol.clear_options()
+        if self._shown:
+            ol.add_options([self._label_for(i) for i in self._shown])
+            ol.highlighted = 0
+
+    def action_remove(self) -> None:
+        name = self._selected()
+        if not name or self._on_remove is None or not self._on_remove(name):
+            return
+        ol = self.query_one("#list", OptionList)
+        at = ol.highlighted or 0
+        self._items.remove(name)
+        if self._current == name:
+            self._current = None
+        self._repopulate(self.query_one("#filter", Input).value)
+        if self._shown:
+            ol.highlighted = min(at, len(self._shown) - 1)
+        self._show_about()
+
+    def relabel(self, name: str, label: str) -> None:
+        """Change one item's tag (a font now downloaded), keeping the cursor."""
+        self._labels[name] = label
+        ol = self.query_one("#list", OptionList)
+        at = ol.highlighted
+        self._repopulate(self.query_one("#filter", Input).value)
+        if at is not None and self._shown:
+            ol.highlighted = min(at, len(self._shown) - 1)
 
 
 class LoadoutPicker(Picker):
