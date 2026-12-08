@@ -87,6 +87,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -568,7 +571,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
         Column(
             Modifier
                 .padding(if (card) 16.dp else 8.dp)
-                .width(if (card) panelWidth.coerceAtMost(500.dp) else panelWidth)
+                .width(if (card && wide) (maxWidth * 0.46f).coerceIn(440.dp, 620.dp) else panelWidth)
                 .then(if (card) Modifier.height(maxHeight * 0.9f) else Modifier.fillMaxHeight())
                 .shadow(24.dp, shape, clip = false)
                 .clip(shape)
@@ -1050,11 +1053,64 @@ private fun StageFontList(palette: Palette) {
     val shownScripts = scripts.map { (script, fonts) -> script to fonts.filter { hit(script, it.name) } }
         .filter { it.second.isNotEmpty() }
     val shownFree = free.filter { it.name !in fetched && hit(it.name, it.category) }
+    // The tabs (user, 2026-12-09: bring them back): one a section, each jumps to its title; the
+    // one lit follows the scroll. Start = the index of the section's title in the list.
+    val sections = buildList {
+        if (shownStyles.isNotEmpty()) add("styles" to 1 + shownStyles.size)
+        if (shownMine.isNotEmpty()) add("yours" to 1 + shownMine.size)
+        if (shownFaces.isNotEmpty()) add("faces" to 1 + shownFaces.size)
+        for ((script, fonts) in shownScripts) add(script.lowercase() to 1 + fonts.size)
+        if (shownFree.isNotEmpty()) add("free" to 1 + shownFree.size)
+    }
+    val starts = sections.runningFold(0) { at, (_, n) -> at + n }
+    val list = rememberLazyListState()
+    val here = starts.dropLast(1).indexOfLast { it <= list.firstVisibleItemIndex }.coerceAtLeast(0)
+    // The search is a button until tapped (user, 2026-12-09); open, it filters as you type and
+    // takes the tabs' place. Back or its close button shuts it and clears it.
+    var searching by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    fun closeSearch() { query = ""; searching = false }
+    BackHandler(enabled = searching) { closeSearch() }
+    LaunchedEffect(searching) {
+        if (searching) {
+            kotlinx.coroutines.delay(60)
+            runCatching { focus.requestFocus() }
+        }
+    }
+    LaunchedEffect(q) { if (list.firstVisibleItemIndex > 0) list.scrollToItem(0) }
     Column(Modifier.fillMaxSize()) {
-        SearchField(query, palette,
-            if (tty) "search styles and ${"%,d".format(free.size)} free monospaced fonts" else "search styles, faces and ${"%,d".format(free.size)} free fonts",
-            edge = acc) { query = it }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.animation.AnimatedContent(
+                searching, label = "font search",
+                transitionSpec = {
+                    (fadeIn(tween(160)) + androidx.compose.animation.expandHorizontally(tween(220), expandFrom = Alignment.Start))
+                        .togetherWith(androidx.compose.animation.fadeOut(tween(120)))
+                },
+            ) { open ->
+                if (open) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        SearchField(query, palette,
+                            if (tty) "${"%,d".format(free.size)} free monospaced fonts, styles, faces"
+                            else "styles, faces, ${"%,d".format(free.size)} free fonts",
+                            edge = acc, focus = focus, clearable = false) { query = it }
+                    }
+                    Box(Modifier.padding(end = 16.dp)) {
+                        Chip("", palette, icon = ShellIcons.Close, description = "close search") { closeSearch() }
+                    }
+                } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.padding(start = 16.dp)) {
+                        Chip("", palette, icon = ShellIcons.Search, description = "search fonts") { searching = true }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        PanelTabs(sections.map { it.first }, here, palette, rule = false) { i ->
+                            scope.launch { list.animateScrollToItem(starts[i]) }
+                        }
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(fg.copy(alpha = 0.08f)))
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list) {
             if (shownStyles.isNotEmpty()) item(key = "h-styles") { ListHead("styles", palette) }
             items(shownStyles, key = { "style:" + it.first }) { (name, key) ->
                 val faceKey = if (key.isEmpty() && tty) EngineManager.STYLE_PREFIX + "pixel" else key

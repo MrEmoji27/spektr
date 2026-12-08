@@ -56,6 +56,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -592,6 +593,7 @@ private fun Modifier.overflowCentred(): Modifier = layout { measurable, _ ->
 /** A panel's section tabs: one joined row that scrolls sideways when it does not fit, the tab in view filled. */
 @Composable
 fun PanelTabs(labels: List<String>, selected: Int, palette: Palette, extra: (@Composable () -> Unit)? = null,
+              rule: Boolean = true,
               onPick: (Int) -> Unit) {
     val scroll = rememberScrollState()
     val at = remember(labels) { IntArray(labels.size) }
@@ -614,13 +616,15 @@ fun PanelTabs(labels: List<String>, selected: Int, palette: Palette, extra: (@Co
             }
             extra?.invoke()
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(palette.fg).copy(alpha = 0.08f)))
+        if (rule) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(palette.fg).copy(alpha = 0.08f)))
     }
 }
 
 /** A search box for a panel's list: a magnifier, the words, a clear button once there are words. */
 @Composable
-fun SearchField(query: String, palette: Palette, hint: String, edge: Color? = null, onChange: (String) -> Unit) {
+fun SearchField(query: String, palette: Palette, hint: String, edge: Color? = null,
+                focus: androidx.compose.ui.focus.FocusRequester? = null, clearable: Boolean = true,
+                onChange: (String) -> Unit) {
     val fg = Color(palette.fg)
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -638,10 +642,11 @@ fun SearchField(query: String, palette: Palette, hint: String, edge: Color? = nu
                 query, onChange, singleLine = true,
                 textStyle = TextStyle(color = fg, fontSize = 15.sp),
                 cursorBrush = SolidColor(fg),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .then(if (focus != null) Modifier.focusRequester(focus) else Modifier),
             )
         }
-        if (query.isNotEmpty()) {
+        if (clearable && query.isNotEmpty()) {
             Box(Modifier.size(28.dp).clip(RoundedCornerShape(14.dp)).clickable { onChange("") }
                 .semantics { contentDescription = "clear" }, contentAlignment = Alignment.Center) {
                 Icon(ShellIcons.Close, null, tint = fg.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))

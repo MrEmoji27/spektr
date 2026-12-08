@@ -134,10 +134,17 @@ sample), then free Google Fonts. A free font not fetched yet has no face, so its
 the app's font with "get ↓"; a tap fetches it and uses it. The search matches names, kinds,
 scripts and the style's face. TTY lists the monospaced faces and free fonts only (a terminal:
 one width a letter). Faces load while the
-list is open; `pruneFaces` lets them go when it closes (DisposableEffect). `FontRow`,
+list is open; `pruneFaces` lets them go when it closes (DisposableEffect).
+
+Top row (user, 2026-12-09): a search button, then the tabs (PanelTabs, no rule: styles, yours,
+faces, each script, free). A tab jumps to its section's title (`starts`, the title indexes); the
+lit tab follows the scroll. The search button opens the field in the tabs' place, focused, the
+keyboard up; the list filters as you type and goes back to the top. Its close button or Back
+shuts it and clears it (the field's own clear button is off: two crosses side by side). The card
+is 46 % of a wide screen, 440 to 620 dp (590 on the tablet). `FontRow`,
 `RowAction` (44 dp tall tap target), `ListHead` are its parts.
 
-The sheet around it is a card when it shows fonts (`Pickers`, `card`): at most 500 dp wide, 90 %
+The sheet around it is a card when it shows fonts (`Pickers`, `card`): 46 % wide (440-620 dp), 90 %
 tall, centred on the right edge, accent border 1.5 dp, title "font  <mode>" centred in the accent.
 
 
