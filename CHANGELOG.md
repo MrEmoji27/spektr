@@ -11,6 +11,9 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The fonts folder is there when you look for it (2026-12-09).** spektr makes `fonts` beside
+config.json at start. The help sent you to it, but you had to make it yourself.
+
 **JP Stack's peak lamps wait for the bar (2026-12-09).** They followed the music, so they stood
 at each bar's full height before a single brick had landed. Now a lamp marks where the built bar
 topped out, and shows only once it falls.

@@ -584,6 +584,7 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **The fonts folder exists.** spektr makes it at start, so the help's path is real.
 - **JP Stack no longer shows a bar before it is built.** Its peak lamps marked the music's level,
   ahead of the falling bricks; now they mark where the built bar topped out.
 - **The JP meters are easier to read.** On Android the unlit bulbs are gone (on red themes they

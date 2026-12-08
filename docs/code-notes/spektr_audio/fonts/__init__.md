@@ -221,3 +221,9 @@ The user: "check the newly added font feature". Run against a folder of awkward 
   still in memory and keeps working). Subfolders and other files are ignored.
 - A font that lacks a character the line needs (Elite has no digits) draws that line in pixel
   letters, exactly as a built-in font does.
+
+## The folder is made at start (2026-12-09)
+
+`load_user_fonts` runs at every start (a worker in `Spektr.on_mount`) and now makes
+`<config>/fonts` if it is missing. The help sends people there for FIGlet files and their own
+.ttf/.otf, and nothing made it: the user found no folder and had to make it by hand.

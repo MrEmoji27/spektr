@@ -179,3 +179,10 @@ def test_pick_it_with_the_keys_see_it_drawn_and_it_is_still_there_after_a_restar
     assert seen["first"] == seen["second"] == "user:boxy"
     assert "Boxy (yours)" in seen["label"]
     assert len(seen["drawn"]) > 0 and any(c not in "\n " for c in seen["drawn"])
+
+
+def test_the_fonts_folder_is_made_at_start(tmp_path):
+    """The help points people at <config>/fonts; it did not exist until they made it by hand."""
+    assert not (tmp_path / "fonts").exists()
+    fonts.load_user_fonts(tmp_path)
+    assert (tmp_path / "fonts").is_dir()

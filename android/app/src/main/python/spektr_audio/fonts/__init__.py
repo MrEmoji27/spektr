@@ -743,6 +743,9 @@ def load_user_fonts(config_dir: Path | None = None) -> int:
     skipped: list[tuple[str, str]] = []
     folder = user_dir(config_dir)
     try:
+        # Made here, at every start: the help sends people to this folder, and it did not exist
+        # until they made it by hand (user, 2026-12-09: "we dont have a fonts folder").
+        folder.mkdir(parents=True, exist_ok=True)
         files = sorted((p for p in folder.iterdir() if p.is_file()), key=lambda p: p.name.lower())
     except OSError:
         files = []
