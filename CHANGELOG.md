@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**JP Stack's peak lamps wait for the bar (2026-12-09).** They followed the music, so they stood
+at each bar's full height before a single brick had landed. Now a lamp marks where the built bar
+topped out, and shows only once it falls.
+
 **JP meters show lit bulbs only (2026-12-09).** JP Bars, JP Drift, JP Stack and JP Pulse no
 longer draw unlit bulbs, on the desktop (the faint dots) or Android. On Android they were filled in
 a colour picked by ramp position, and on red themes that was the lit bars' own colour: the whole

@@ -61,3 +61,17 @@ def test_a_taller_bar_needs_more_falls_than_a_short_one():
     short, _ = _run({}, 0.2, 180)
     tall, _ = _run({}, 0.8, 180)
     assert _lit(tall).sum() > _lit(short).sum()
+
+
+def test_no_peak_lamp_marks_a_bar_that_is_not_built_yet():
+    """The bug of 2026-12-09 (the user: "showing the bars even before they fell"): the peak lamps
+    followed the live level, so the moment the music came in they stood at each bar's full height
+    over an empty floor, an outline of bars no brick had built. The lamp follows the stack."""
+    from spektr_audio.modes.jp import _PEAK
+    state: dict = {}
+    for i in range(18):                 # 0.3 s: the first bricks are still in the air
+        codes = M.get("JP Stack").fn(ctx(state, t=i * DT, level=0.8))[0]
+        assert not (codes == _PEAK).any(), f"a lamp over an unbuilt bar at frame {i}"
+    _, t = _run(state, 0.8, 240, 0.3)   # built
+    codes, _ = _run(state, 0.1, 20, t)  # the music drops: the bar sheds, the lamp holds above it
+    assert (codes == _PEAK).any(), "no lamp held over a bar that fell"

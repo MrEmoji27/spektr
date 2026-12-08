@@ -454,6 +454,13 @@ copy is synced but the picker hides it.
 Slowed 2026-09-29 at the user's request ("slow down the pace of the falling
 bricks"): fall 0.35 s to 0.6 s, spawn gap 0.04 s to 0.08 s, shed 0.6 s to 0.9 s.
 
+**The peak lamp follows the stack (2026-12-09).** It followed the live level, the same as JP Bars.
+But here the bar lags the level by the fall time on purpose, so when the music came in the lamps
+stood at each bar's full height over an empty floor: an outline of bars not built yet (the user:
+"showing the bars even before they fell"). The unlit dots had hidden it; once they went, the lamps
+floated alone. Now the lamp is fed the level the built stack lights (``(2·stack - 1) / rows``), so
+it shows only after a built bar sheds below where it topped out.
+
 ## JP Bars and JP Drift on the GPU (2026-11-25)
 
 Each split in two: `_jp_bars_advance` / `_jp_drift_advance` move the meter (levels, peak lamps,

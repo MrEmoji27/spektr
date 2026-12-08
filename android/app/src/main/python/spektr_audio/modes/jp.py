@@ -421,7 +421,10 @@ def jp_stack(ctx: Ctx):
 
     step = np.float32(dt)
     pk, pv, hold = st["pk"], st["pv"], st["hold"]
-    lvf = lv.astype(np.float32)
+    # The lamp marks where the *built* bar topped out, not the live level: on the level it stood
+    # at a bar's height before a brick had landed, an outline of bars not built yet (2026-12-09).
+    # A stack of s bulbs is the level that lights s bulbs: just over bulb s-1's threshold.
+    lvf = np.where(stack > 0, (2.0 * stack - 1.0) / rows, 0.0).astype(np.float32)
     up = lvf >= pk
     pk[up], pv[up], hold[up] = lvf[up], 0.0, np.float32(_PEAK_HOLD_S)
     hold[~up] -= step
