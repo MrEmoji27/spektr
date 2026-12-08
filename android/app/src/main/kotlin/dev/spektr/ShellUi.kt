@@ -620,12 +620,13 @@ fun PanelTabs(labels: List<String>, selected: Int, palette: Palette, extra: (@Co
 
 /** A search box for a panel's list: a magnifier, the words, a clear button once there are words. */
 @Composable
-fun SearchField(query: String, palette: Palette, hint: String, onChange: (String) -> Unit) {
+fun SearchField(query: String, palette: Palette, hint: String, edge: Color? = null, onChange: (String) -> Unit) {
     val fg = Color(palette.fg)
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth().height(44.dp)
-            .clip(shape).background(fg.copy(alpha = 0.05f), shape).border(1.dp, fg.copy(alpha = 0.16f), shape)
+            .clip(shape).background(fg.copy(alpha = 0.05f), shape)
+            .border(if (edge != null) 1.5.dp else 1.dp, edge ?: fg.copy(alpha = 0.16f), shape)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),

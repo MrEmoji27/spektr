@@ -123,25 +123,21 @@ Opens at the family of the mode in use; nothing above the grid, nothing that rea
 
 Light by its background's luminance; a theme not measured yet counts as dark.
 
-## GoogleFontBrowser
+## StageFontList (2026-12-09, replaced StageFontGrid and GoogleFontBrowser)
 
-The "get more fonts" page of the font sheet: a back chip, one line on what is sent to Google
-and the licences, a search box, the kinds (all, sans serif, serif, display, handwriting,
-monospace), then a row a family: name, kind, scripts, and get / use / in use, with remove next
-to a fetched one. Names in the app's own font. TTY lists the monospaced ones only.
+The real-text font sheet. The user picked it from mocks: the desktop's card (one search over
+everything) with each font shown as a sample line ("hold the light") in its own face, a mix of
+mocks A and C. One LazyColumn, in sections: styles (sub line: the style and its Latin face),
+yours (downloaded, "remove ✕" on the row), faces (system), each script's fonts (their own
+sample), then free Google Fonts. A free font not fetched yet has no face, so its name shows in
+the app's font with "get ↓"; a tap fetches it and uses it. The search matches names, kinds,
+scripts and the style's face. TTY lists the monospaced free fonts only. Faces load while the
+list is open; `pruneFaces` lets them go when it closes (DisposableEffect). `FontRow`,
+`RowAction` (44 dp tall tap target), `ListHead` are its parts.
 
-## StageFontGrid
+The sheet around it is a card when it shows fonts (`Pickers`, `card`): at most 500 dp wide, 90 %
+tall, centred on the right edge, accent border 1.5 dp, title "font  <mode>" centred in the accent.
 
-Under the styles: the downloaded fonts, each tile with a remove chip beside it, then the
-"get more fonts" tile that opens GoogleFontBrowser.
-
-
-Where each section starts in the grid: the styles at 0 (the desktop's, named in the app's own font
-like the faces, all one height; user 2026-12-09; EngineManager.styleChoices), then the system's faces
-under a title, then a title and its
-tiles per script. Tabs: styles, faces, then the scripts.
-
-The songs' own scripts: each tile says its name and a few words in its script, set in it.
 
 ## FontGrid
 
@@ -438,7 +434,7 @@ source is added or dropped there, change the text here and in android/README.md.
 ## The font sheet (2026-11-24)
 
 `FontGrid` asks `EngineManager.fontKind`, says the kind in a line at the top (`FontKindNote`) and
-shows `StageFontGrid` (real text) or `GridFontGrid` (grid letters, plus Bootleg's real type).
+shows `StageFontList` (real text) or `GridFontGrid` (grid letters, plus Bootleg's real type).
 
 ## The screensaver (2026-11-25)
 
