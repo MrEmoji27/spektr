@@ -452,7 +452,7 @@ object EngineManager {
                 lyricSweep = store.getString(KEY_SWEEP, null)?.takeIf { it in SWEEPS } ?: "smooth"
                 runCatching { e.setLyricSweep(lyricSweep) }
                 stageFonts = (STAGE_MODES + "Bootleg").associateWith { store.getString(KEY_STAGE_FONT_PREFIX + it, "").orEmpty() }
-                    .filterValues { v -> v in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == v } }
+                    .filterValues { v -> knownStageFont(v) }
                 ui.launch { restartShuffle() }
                 e
             } catch (t: Throwable) {
@@ -1263,11 +1263,60 @@ object EngineManager {
         ScriptFont("PatrickHand-Regular.ttf", "Patrick Hand", "Latin", "Sing it loud"),
     )
 
+    /** The desktop's named font styles (spektr_audio/fontstyles.py FACES), the same faces from
+     *  the assets: the Latin face first, then the style's faces for other scripts; Android's own
+     *  fallback draws any script the style has no face for. Clean is the stage's default ("") and
+     *  Terminal the system's monospace, so neither is listed. A Japanese face joins only for a
+     *  Japanese song: its kanji would draw a Chinese song's hanzi in a Japanese hand. */
+    val STYLE_FACES: Map<String, List<String>> = linkedMapOf(
+        "bold" to listOf("Anton-Regular.ttf", "Mukta-Bold.ttf", "Cairo-Regular.ttf", "DelaGothicOne-Regular.ttf"),
+        "rounded" to listOf("Comfortaa-Regular.ttf", "Cairo-Regular.ttf", "ZenMaruGothic-Bold.ttf"),
+        "serif" to listOf("AbrilFatface-Regular.ttf", "TiroDevanagariHindi-Regular.ttf",
+            "NotoNastaliqUrdu-Regular.ttf", "KaiseiDecol-Regular.ttf"),
+        "handwritten" to listOf("PatrickHand-Regular.ttf", "Kalam-Bold.ttf", "NotoNastaliqUrdu-Regular.ttf",
+            "YuseiMagic-Regular.ttf"),
+        "pixel" to listOf("PressStart2P-Regular.ttf"),
+    )
+    private val JAPANESE_FACES = setOf("DelaGothicOne-Regular.ttf", "ZenMaruGothic-Bold.ttf",
+        "KaiseiDecol-Regular.ttf", "YuseiMagic-Regular.ttf")
+    const val STYLE_PREFIX = "style:"
+
+    /** The styles each stage mode offers, as the desktop's (fontstyles.offered): TTY is a
+     *  terminal, one width a letter. Keys as [useStageFont] takes them. */
+    fun styleChoices(mode: String): List<Pair<String, String>> =
+        if (mode == "TTY") listOf("pixel" to "", "clean" to "sans-serif", "terminal" to "monospace")
+        else listOf("clean" to "") + STYLE_FACES.keys.map { it to STYLE_PREFIX + it } + ("terminal" to "monospace")
+
+    /** The font key the stage draws [mode] in: the pick, else the mode's own (TTY: pixel, as the
+     *  desktop's TTY), a style keyed with the song's language when a Japanese face can join. */
+    fun stageFaceKey(mode: String): String {
+        val picked = stageFonts[mode].orEmpty().ifEmpty { if (mode == "TTY") STYLE_PREFIX + "pixel" else "" }
+        return if (picked.startsWith(STYLE_PREFIX) && songLanguage == "ja") "$picked|ja" else picked
+    }
+
+    private fun styleFace(context: android.content.Context, key: String): android.graphics.Typeface {
+        val name = key.removePrefix(STYLE_PREFIX).substringBefore("|")
+        val japanese = key.endsWith("|ja")
+        val families = STYLE_FACES[name].orEmpty().filter { japanese || it !in JAPANESE_FACES }.mapNotNull { f ->
+            runCatching {
+                android.graphics.fonts.FontFamily.Builder(
+                    android.graphics.fonts.Font.Builder(context.assets, "fonts/script/$f").build()).build()
+            }.getOrNull()
+        }
+        if (families.isEmpty()) return android.graphics.Typeface.DEFAULT
+        val b = android.graphics.Typeface.CustomFallbackBuilder(families[0])
+        families.drop(1).forEach { b.addCustomFallback(it) }
+        return b.setSystemFallback("sans-serif").build()
+    }
+
     private val faces = HashMap<String, android.graphics.Typeface>()
 
-    /** The typeface for a stage font key: a system family, or a script font from the assets. */
+    /** The typeface for a stage font key: a system family, a script font from the assets, or a
+     *  named style ([STYLE_FACES]). */
     fun typefaceFor(context: android.content.Context, key: String, style: Int): android.graphics.Typeface =
-        if (key.startsWith("asset:")) {
+        if (key.startsWith(STYLE_PREFIX)) {
+            synchronized(faces) { faces.getOrPut(key) { styleFace(context, key) } }
+        } else if (key.startsWith("asset:")) {
             synchronized(faces) {
                 faces.getOrPut(key) {
                     runCatching {
@@ -1282,7 +1331,7 @@ object EngineManager {
     /** Drop every loaded script typeface except the chosen ones. */
     fun pruneFaces() {
         val keep = stageFonts.values.filter { it.isNotEmpty() }.toSet()
-        synchronized(faces) { faces.keys.retainAll(keep) }
+        synchronized(faces) { faces.keys.retainAll { k -> k.substringBefore("|") in keep || k == STYLE_PREFIX + "pixel" } }
     }
 
     private const val KEY_STAGE_FONT_PREFIX = "stage_font:"
@@ -1420,11 +1469,14 @@ object EngineManager {
     var stageFonts: Map<String, String> by mutableStateOf(emptyMap())
         private set
 
+    /** A font key the stage can draw: a system family, a shipped script font, or a named style. */
+    fun knownStageFont(key: String): Boolean = key in STAGE_FONT_CHOICES || SCRIPT_FONTS.any { it.key == key } ||
+        (key.startsWith(STYLE_PREFIX) && key.removePrefix(STYLE_PREFIX) in STYLE_FACES)
+
     /** The real-text font for the mode on screen; "" is the stage's default. */
     fun useStageFont(key: String) {
         val m = mode
-        if ((m !in STAGE_MODES && m != "Bootleg") || (key.isNotEmpty() && key !in STAGE_FONT_CHOICES &&
-                SCRIPT_FONTS.none { it.key == key })) return
+        if ((m !in STAGE_MODES && m != "Bootleg") || (key.isNotEmpty() && !knownStageFont(key))) return
         stageFonts = if (key.isEmpty()) stageFonts - m else stageFonts + (m to key)
         prefs?.edit()?.putString(KEY_STAGE_FONT_PREFIX + m, key)?.apply()
         stageInvalidate?.invoke()

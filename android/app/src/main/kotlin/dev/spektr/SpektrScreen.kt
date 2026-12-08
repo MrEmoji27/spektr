@@ -908,22 +908,26 @@ private fun luminance(argb: Int): Float {
     return 0.2126f * ch((argb shr 16) and 0xFF) + 0.7152f * ch((argb shr 8) and 0xFF) + 0.0722f * ch(argb and 0xFF)
 }
 
-/** Real-text faces for the stage modes, each tile named in its own face; then the script fonts. */
+/** Real-text fonts for the stage modes, each tile named in its own face: the desktop's named
+ *  styles first (the same faces; [EngineManager.STYLE_FACES]), then the system's families, then
+ *  the script fonts. */
 @Composable
 private fun StageFontGrid(palette: Palette) {
-    val current = EngineManager.stageFonts[EngineManager.mode].orEmpty()
-    val choices = listOf("") + EngineManager.STAGE_FONT_CHOICES
+    val mode = EngineManager.mode
+    val current = EngineManager.stageFonts[mode].orEmpty()
+    val styles = remember(mode) { EngineManager.styleChoices(mode) }
+    val choices = remember(styles) { EngineManager.STAGE_FONT_CHOICES.filter { k -> styles.none { it.second == k } } }
     val context = LocalContext.current
     val scripts = remember { EngineManager.SCRIPT_FONTS.groupBy { it.script }.toList() }
-    val starts = remember(scripts) {
-        var at = choices.size
-        listOf(0) + scripts.map { (_, fonts) -> at.also { at += 1 + fonts.size } }
+    val starts = remember(scripts, styles, choices) {
+        var at = styles.size + 1 + choices.size
+        listOf(0, styles.size) + scripts.map { (_, fonts) -> at.also { at += 1 + fonts.size } }
     }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val here = starts.indexOfLast { it <= grid.firstVisibleItemIndex }.coerceAtLeast(0)
     Column(Modifier.fillMaxSize()) {
-    PanelTabs(listOf("faces") + scripts.map { it.first.lowercase() }, here, palette) { i ->
+    PanelTabs(listOf("styles", "faces") + scripts.map { it.first.lowercase() }, here, palette) { i ->
         scope.launch { grid.animateScrollToItem(starts[i]) }
     }
     LazyVerticalGrid(
@@ -933,14 +937,25 @@ private fun StageFontGrid(palette: Palette) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        items(styles.size, key = { "style:" + styles[it].first }) { k ->
+            val (name, key) = styles[k]
+            val face = remember(mode, key) {
+                val shown = if (key.isEmpty() && mode == "TTY") EngineManager.STYLE_PREFIX + "pixel" else key
+                if (shown.isEmpty()) null
+                else FontFamily(androidx.compose.ui.text.font.Typeface(
+                    EngineManager.typefaceFor(context, shown, android.graphics.Typeface.NORMAL)))
+            }
+            Tile(name, key == current, palette, fontFamily = face) { EngineManager.useStageFont(key) }
+        }
+        item(key = "faces-title", span = { GridItemSpan(maxLineSpan) }) {
+            SectionTitle("faces", choices.size, palette)
+        }
         items(choices.size, key = { "stage:" + choices[it] }) { k ->
             val key = choices[k]
             val face = remember(key) {
-                if (key.isEmpty()) null
-                else FontFamily(androidx.compose.ui.text.font.Typeface(android.graphics.Typeface.create(key, android.graphics.Typeface.NORMAL)))
+                FontFamily(androidx.compose.ui.text.font.Typeface(android.graphics.Typeface.create(key, android.graphics.Typeface.NORMAL)))
             }
-            Tile(if (key.isEmpty()) "default" else key.removePrefix("sans-serif-").replace("-", " "),
-                key == current, palette, fontFamily = face) {
+            Tile(key.removePrefix("sans-serif-").replace("-", " "), key == current, palette, fontFamily = face) {
                 EngineManager.useStageFont(key)
             }
         }

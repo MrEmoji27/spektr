@@ -45,7 +45,8 @@ The faces in use, rebuilt when the picked font changes (EngineManager.stageFonts
 
 ## useFaces
 
-lay the lines out again in the new face
+lay the lines out again in the new face. The key is EngineManager.stageFaceKey: the pick, TTY's
+pixel when none, a style keyed with the song's language.
 
 ## disp
 

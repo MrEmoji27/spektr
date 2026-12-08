@@ -132,7 +132,7 @@ class LyricStage(context: Context) : View(context) {
     private var faceKey = "\u0000"
 
     private fun useFaces(kind: String) {
-        val family = EngineManager.stageFonts[EngineManager.mode].orEmpty()
+        val family = EngineManager.stageFaceKey(EngineManager.mode)
         if (family == faceKey) return
         faceKey = family
         if (family.isEmpty()) {

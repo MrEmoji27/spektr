@@ -584,6 +584,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Android has the desktop's font styles.** Same names, same faces, on top of the font sheet; TTY
+  draws in pixel letters by default. All the old fonts are still there below.
 - **Lyrics takes every font.** Handwritten and pixel were left out; now you choose. TTY still needs
   fonts with every letter one width.
 - **Lyrics stay clean.** A notice that closed over the lyrics no longer leaves its bar and letters

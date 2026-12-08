@@ -301,6 +301,16 @@ Real-text fonts for Lyrics and Lyric Line ([LyricStage]): the system's own famil
 carry Noto fallbacks for every script. "" is the stage's default (sans, medium for the list,
 black for the big line). Per mode, remembered.
 
+## STYLE_FACES
+
+The desktop's named styles (fontstyles.FACES), the same faces from the assets. A style is a
+chain: its Latin face first, then its faces for other scripts, then Android's own fallback for
+every script it has no face for. One typeface, built once (CustomFallbackBuilder, API 29). Keyed
+"style:<name>"; "|ja" joins the Japanese face for a Japanese song only, else its kanji would draw
+a Chinese song's hanzi. Clean is "" and terminal is "monospace": no entry. TTY's "" is pixel, as
+the desktop's TTY. `styleChoices` is what each mode offers (TTY: pixel, clean, terminal, as
+fontstyles.offered). Guard: tests/test_android_font_styles.py.
+
 ## ScriptFont
 
 Fonts for the songs' own scripts, shipped in the app's assets, under fonts/script (SIL Open Font License,

@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: the desktop's font styles (2026-12-09).** The tablet's font sheet opens on the same
+named styles as the desktop: clean, bold, rounded, serif, handwritten, pixel, terminal, the same
+faces. A style picks its face by the line's script; Android's own fonts draw what it has none
+for. TTY offers pixel, clean, terminal and draws in pixel by default, as on the desktop. Every
+Google font stays below them.
+
 **Lyrics takes every font (2026-12-09).** It left out handwritten and pixel as too thin or too
 wide for its list. Your call now, not a rule. TTY still takes only fonts with every letter one
 width: it is a terminal.

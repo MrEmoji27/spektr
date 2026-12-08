@@ -125,7 +125,9 @@ Light by its background's luminance; a theme not measured yet counts as dark.
 
 ## StageFontGrid
 
-Where each section starts in the grid: the faces at 0, then a title and its tiles per script.
+Where each section starts in the grid: the styles at 0 (the desktop's, each named in its own
+face; EngineManager.styleChoices), then the system's faces under a title, then a title and its
+tiles per script. Tabs: styles, faces, then the scripts.
 
 The songs' own scripts: each tile says its name and a few words in its script, set in it.
 
