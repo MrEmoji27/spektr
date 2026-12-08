@@ -939,23 +939,15 @@ private fun StageFontGrid(palette: Palette) {
     ) {
         items(styles.size, key = { "style:" + styles[it].first }) { k ->
             val (name, key) = styles[k]
-            val face = remember(mode, key) {
-                val shown = if (key.isEmpty() && mode == "TTY") EngineManager.STYLE_PREFIX + "pixel" else key
-                if (shown.isEmpty()) null
-                else FontFamily(androidx.compose.ui.text.font.Typeface(
-                    EngineManager.typefaceFor(context, shown, android.graphics.Typeface.NORMAL)))
-            }
-            Tile(name, key == current, palette, fontFamily = face) { EngineManager.useStageFont(key) }
+            // Named in the app's own font, all alike (user, 2026-12-09): the stage shows the face.
+            Tile(name, key == current, palette) { EngineManager.useStageFont(key) }
         }
         item(key = "faces-title", span = { GridItemSpan(maxLineSpan) }) {
             SectionTitle("faces", choices.size, palette)
         }
         items(choices.size, key = { "stage:" + choices[it] }) { k ->
             val key = choices[k]
-            val face = remember(key) {
-                FontFamily(androidx.compose.ui.text.font.Typeface(android.graphics.Typeface.create(key, android.graphics.Typeface.NORMAL)))
-            }
-            Tile(key.removePrefix("sans-serif-").replace("-", " "), key == current, palette, fontFamily = face) {
+            Tile(key.removePrefix("sans-serif-").replace("-", " "), key == current, palette) {
                 EngineManager.useStageFont(key)
             }
         }
