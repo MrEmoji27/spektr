@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**A tighter glow in the lyric modes (2026-12-09).** In Windows Terminal the glow reaches 7 px, not
+16, while a lyric mode is on, so the big line no longer glows into the lines under it. The picture
+modes keep the full glow. The terminal may blink once going into or out of a lyric mode.
+
 **Android: lyric glow stays on its own line (2026-12-09).** The chorus glow is half as wide and
 clipped to each line's box; the word pop grows 3 %, not 6 %. It leaked into the lines below.
 

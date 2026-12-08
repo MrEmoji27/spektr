@@ -518,6 +518,9 @@ class AudioVisualizer(Widget):
         else:
             self._dissolve_from = None
         self.mode_name = name
+        shown = getattr(self.app, "mode_shown", None)
+        if shown is not None and name != previous:
+            shown(name)
         # Into or out of a mode's frame band; or under pixels, where the pacer drops a slow mode's
         # ticks to the floor at once, and a fast mode after it must not climb back six at a time.
         if ((MODE_FPS.get(name) != MODE_FPS.get(previous) or (self._sixel_up and name != previous))

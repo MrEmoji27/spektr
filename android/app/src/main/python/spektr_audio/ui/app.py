@@ -885,9 +885,28 @@ class Spektr(App):
         banner.show(self, "mode stopped", [(name, message)], hint="spektr plugins doctor",
                     severity="error")
 
+    def mode_shown(self, name: str) -> None:
+        """The visualiser switched mode. A lyric mode gets the tighter glow (glow.tighten), once the
+        mode has held for a moment: running the mode list over lyric modes would reload the
+        terminal's shader at every step."""
+        timer = getattr(self, "_glow_fit_timer", None)
+        if timer is not None:
+            timer.stop()
+        self._glow_fit_timer = self.set_timer(0.6, lambda: self._fit_glow(name))
+
+    def _fit_glow(self, name: str) -> None:
+        if not self.settings.glow or self.viz.mode_name != name:
+            return
+        from .. import glow
+        try:
+            glow.tighten(name in mode_registry.LYRIC_MODES, self._config_dir)
+        except Exception:  # noqa: BLE001 - the glow is a nicety
+            pass
+
     def on_unmount(self) -> None:
         from .. import glow
         try:
+            glow.tighten(False, self._config_dir)
             glow.cleanup(self._config_dir)
         except Exception:  # noqa: BLE001
             pass

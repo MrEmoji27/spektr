@@ -57,3 +57,13 @@ and STRENGTH went 0.8 to 0.9 to keep the bright halos. Measured on a numpy copy 
 (probes pixel_look.py) at 190 x 50: Lanterns' sky fog between dots 5.6 -> ~4 levels of 255;
 Scatter's brightest halo 18 -> ~15. Any cut that clears fine-dot fog also trims sparse halos:
 the two sit at the same levels, and a smaller radius did not help.
+
+## `tighten`
+
+The lyric modes' tighter glow (user, 2026-12-09: the full 16 px glow ran from the big line into
+the lines under it). The installed Windows Terminal shader is rewritten with RADIUS 7 and
+STRENGTH 0.7 while a lyric mode is on, and with the full values otherwise; the terminal reloads a
+shader whose file changes, so that is the whole switch. Written only when it differs. The app calls
+it 0.6 s after a mode settles (`mode_shown`, `_fit_glow`), so running the mode list does not
+reload the shader each step, and puts the full one back on quit. Ghostty reads its shader at start
+only: it keeps the full glow.

@@ -1114,6 +1114,11 @@ Ghostty on Linux and macOS. Anywhere else it says "no glow here", and that is no
 Kitty, Alacritty, WezTerm, GNOME Terminal, Konsole, iTerm2, Terminal.app and the old Windows
 console cannot load one. If a crash left a shell glowing, `spektr --glow-off` takes it out.
 
+The glow shrinks in a lyric mode? That is on purpose: in Windows Terminal the lyric modes get a
+7 px glow, not 16, so the big line does not glow into the lines under it (`glow.tighten`). The
+terminal reloads the shader when the mode changes, so the screen may blink once. Ghostty keeps the
+full glow: it reads its shader only at start.
+
 The fine scenes look soft or foggy with glow on? Each of thousands of tiny dots spills a little
 light, and summed it fills the dark between them. `FLOOR` in `shaders/glow.hlsl` (glow.glsl for
 Ghostty) drops glow fainter than it; raise it for crisper fine scenes, at the cost of the faint

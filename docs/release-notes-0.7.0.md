@@ -28,7 +28,8 @@ The biggest spektr yet. In short:
   Lyric Gonio Hollow), in many languages and scripts, timed to your player. The lyric settings have a page of their own, and
   your own FIGlet and TheDraw fonts work.
 - **Real pixels and a glow.** On a terminal that draws sixel the dots are real pixels, four times
-  as many. Windows Terminal and Ghostty can glow.
+  as many. Windows Terminal and Ghostty can glow. In the lyric modes Windows Terminal's glow pulls
+  in tight, so a line never glows into the one under it.
 - **New things to watch.** Twelve new visuals, a rebuilt Boot, Boombox, and five scenes for music
   with no words: Lanterns, Skyline, Lighthouse, Breakers and Static Shooting Star.
 - **Every hit, on every mode.** Kick, snare and hats each land their own way, and the wild and

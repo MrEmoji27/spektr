@@ -64,6 +64,42 @@ def installed_shader(kind: str, config_dir: Path | None = None) -> Path:
     return dst
 
 
+# ── the lyric modes' tighter glow ────────────────────────────────────────────
+
+#: In a lyric mode the glow reaches this far, this strong: words sit in lines close together, and the
+#: full glow (16 px) ran from the big line into the lines under it (user, 2026-12-09). The picture
+#: modes keep the full glow.
+LYRIC_RADIUS = 7.0
+LYRIC_STRENGTH = 0.7
+
+
+def tight_source(text: str) -> str:
+    """The shader with the lyric reach and strength in place of its own."""
+    text = re.sub(r"(#define\s+RADIUS\s+)[0-9.]+", rf"\g<1>{LYRIC_RADIUS}", text, count=1)
+    return re.sub(r"(#define\s+STRENGTH\s+)[0-9.]+", rf"\g<1>{LYRIC_STRENGTH}", text, count=1)
+
+
+def tighten(on: bool, config_dir: Path | None = None) -> bool:
+    """Rewrite the installed Windows Terminal shader tight (a lyric mode) or full (any other).
+    The terminal reloads a shader whose file changes, so this is the whole switch; Ghostty only
+    reads its shader at start, so it keeps the full one. Written only when it differs. True when
+    the file changed."""
+    from . import config
+
+    dst = (config_dir or config.config_dir()) / "shaders" / "glow.hlsl"
+    if not dst.exists():
+        return False
+    src = _shader_source("windows-terminal").read_text(encoding="utf-8")
+    want = tight_source(src) if on else src
+    try:
+        if dst.read_text(encoding="utf-8") == want:
+            return False
+        dst.write_text(want, encoding="utf-8")
+    except OSError:
+        return False
+    return True
+
+
 # ── Windows Terminal ─────────────────────────────────────────────────────────
 
 
