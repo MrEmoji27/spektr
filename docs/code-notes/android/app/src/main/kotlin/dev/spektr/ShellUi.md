@@ -80,3 +80,10 @@ Where each tab sits along the row, so the lit one can be scrolled into view.
 A panel's section tabs: one joined row that scrolls sideways when it does not fit, the tab in view
 filled. [extra] goes after the row (a "+ new" chip, say).
 
+
+## SearchField, PanelTabs options (2026-12-09)
+
+`SearchField` takes `edge` (a border colour; the font card uses the accent), `focus` (a
+FocusRequester, so a search opened by a button gets the keyboard at once) and `clearable` (off
+where a close button sits beside it). `PanelTabs` takes `rule = false` when its row carries other
+things and the caller draws the line under the whole row.
