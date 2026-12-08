@@ -5,7 +5,7 @@ sentence of the explanation above it; the keys are what the eye looks for, so th
 """
 from __future__ import annotations
 
-NAMED = {"esc", "enter", "space", "tab", "shift", "ctrl"}
+NAMED = {"esc", "enter", "space", "tab", "shift", "ctrl", "del"}
 SIGNS = set("↑↓←→⏎/")
 CAP = "[b $text-accent on $accent-muted] {} [/]"
 GAP = "  "
@@ -14,7 +14,9 @@ GAP = "  "
 def _is_key(word: str, first: bool) -> bool:
     if word == "/":
         return first                     # "/ filter" is a key; "y / enter" is "or"
-    return word.lower() in NAMED or len(word) == 1 or all(ch in SIGNS for ch in word)
+    # A one-letter word is a key only where a key stands, first in its part: "a downloaded one" is
+    # words ("del remove a downloaded one" capped the "a", 2026-12-09).
+    return word.lower() in NAMED or (len(word) == 1 and first) or all(ch in SIGNS for ch in word)
 
 
 def hint(text: str) -> str:

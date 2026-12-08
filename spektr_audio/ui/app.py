@@ -1079,7 +1079,7 @@ class Spektr(App):
         self._open_overlay(
             FontPicker(f"font  {mode}", items, current=current, on_preview=put, labels=labels,
                        about=about, display=display, note=note, on_remove=remove,
-                       hint="↑↓ preview · ⏎ keep · del remove a downloaded one · esc cancel"),
+                       hint="↑↓ preview · ⏎ keep · del remove · esc cancel"),
             done,
         )
 
@@ -1184,7 +1184,7 @@ class Spektr(App):
                             note=("Google Fonts. Google is asked for a font by name and sees this "
                                   "machine's address, as when a web page loads a font."
                                   + (" TTY: monospaced only." if tty else "")),
-                            hint="↑↓ look · type to search · ⏎ keep · del remove · esc cancel")
+                            hint="↑↓ look · ⏎ keep · del remove · esc cancel")
         self._open_overlay(picker, done)
 
     @staticmethod
