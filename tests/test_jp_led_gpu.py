@@ -34,10 +34,9 @@ def _glyphs(P, cells, w, rows):
     for k in range(nb):
         r = rows - 1 - 2 * k
         g = grid[k]
-        lit, lamp, off = g == JP.LED_LIT, g == JP.LED_LAMP, g == JP.LED_OFF
-        codes[r, lit], codes[r, lamp], codes[r, off] = JP._LED, JP._PEAK, JP._OFF
+        lit, lamp = g == JP.LED_LIT, g == JP.LED_LAMP
+        codes[r, lit], codes[r, lamp] = JP._LED, JP._PEAK    # off: not drawn (2026-12-09)
         cidx[r, lit | lamp] = int(P[8 + k])
-        cidx[r, off] = int(P[3])
     return codes, cidx
 
 

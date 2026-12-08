@@ -98,10 +98,9 @@ def test_silence_draws_only_unlit_bulbs(name, size):
     state: dict = {}
     codes, cidx = _play(name, *size, state, 0.0, 3.0, _silence)[:2]
     assert _quiet_picture(name, codes, cidx) == 0
-    if name != "JP Drift":
-        # Drift draws no unlit lattice: its columns are a sandpile rather than
-        # a reading, so in silence there is genuinely nothing to show.
-        assert np.count_nonzero(codes != SPACE), "the panel itself vanished in silence"
+    if name in FLAT:
+        # No unlit bulbs since 2026-12-09 (the user): in silence the ladders are black.
+        assert not np.count_nonzero(codes != SPACE), "something is drawn in silence"
 
 
 @pytest.mark.parametrize("size", [(120, 40), (60, 20)])
@@ -242,7 +241,10 @@ def test_drift_answers_quiet_input_without_accumulating():
     state: dict = {}
     codes = _play("JP Drift", 120, 40, state, 0.0, 8.0, _steady(0.18))[0]
     lit = int(np.count_nonzero(codes == K._LED))
-    panel = int(np.count_nonzero(codes != SPACE))
+    col_band, active = M.band_columns(120, M.Ctx(w=120, h=40, bands=np.zeros(N_BANDS), peaks=np.zeros(N_BANDS),
+        bands_l=np.zeros(N_BANDS), bands_r=np.zeros(N_BANDS), wave=np.zeros(8), stereo=np.zeros((8, 2)),
+        frame=0, t=0.0, dt=DT, energy=0.0, silent=True, palette=PAL, state={}).n_display)
+    panel = K.bulb_count(40) * int(active.sum())               # every bulb, lit or not
     assert lit < panel * 0.4, f"quiet input filled {lit} of {panel} bulbs"
 def test_peaks_and_trails_never_cover_a_lit_bulb():
     """Lit bulbs are the heaviest ink and nothing is drawn over them."""

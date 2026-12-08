@@ -282,3 +282,6 @@ gruvbox the lens was brighter than the lit bars. Now an unlit bulb is its outlin
 rim 0.05 of a row thick; Pulse: a thin line at each end of the segment), in the measured recede
 colour itself (`recede_index`, contrast 2.2). Little ink, so the lit bars carry on every theme,
 like the terminal's small `·`.
+
+Same day, after a mock of lens / outline / none, the user chose none: unlit bulbs and segments
+are not drawn at all, here and on the desktop. Only lit bulbs, lamps and peaks show.

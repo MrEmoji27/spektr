@@ -2174,7 +2174,7 @@ void main() {
         const val JP_DRIFT_ID = 33
 
         /** The JP LED panel at the screen's own detail: every bulb a lamp, rounded at the panel's
-         *  edges, lit in its zone's colour with a brighter core, unlit ones a faint outline, the peak
+         *  edges, lit in its zone's colour with a brighter core, unlit ones not drawn, the peak
          *  lamps and caps slim bars. One byte a bulb (uTown, columns across, bulbs up). The bytes
          *  are the glyphs exactly: tests/test_jp_led_gpu.py. */
         private const val JP_LED_FS = """#version 300 es
@@ -2213,12 +2213,8 @@ void main() {
                 float ex = min(dxl, dxr), ey = min(dyt, dyb);
                 bool corner = ex < rad && ey < rad && length(vec2(rad - ex, rad - ey)) > rad;
                 if (!corner) {
-                    if (s < 0.5) {
-                        // Unlit: the lamp's outline only, in the measured recede colour. A filled
-                        // lens at a lower ramp index was a wall of red on ruby: ramp index is not
-                        // brightness, so the lens matched the lit bars (2026-12-09).
-                        if (ex < 0.05 || ey < 0.05) idx = uP[3];
-                    } else {
+                    // Unlit bulbs are not drawn: only what is lit shows (user, 2026-12-09).
+                    if (s > 0.5) {
                         idx = uP[8 + k];
                         if (!lamp && ey > 0.17 && ex > 0.11) idx = min(63.0, idx + 4.0);
                     }
@@ -2235,7 +2231,7 @@ void main() {
 
         /** JP Pulse at the screen's own detail: the ring of spokes, each band's bulbs lamps on its
          *  spoke, lit in their zone with a brighter core, the beat's flash on the outer ring, the
-         *  peaks thin arcs, unlit bulbs two faint lines. tests/test_jp_pulse_gpu.py runs a numpy copy. */
+         *  peaks thin arcs, unlit bulbs not drawn. tests/test_jp_pulse_gpu.py runs a numpy copy. */
         private const val JP_PULSE_FS = """#version 300 es
 precision highp float;
 precision highp int;
@@ -2250,7 +2246,7 @@ float zone(float up) {
 void main() {
     float dc = uP[0], dr = uP[1];
     int n = int(uP[2] + 0.5);
-    float spin = uP[3], flash = uP[4], maxr = uP[5], rec = uP[6];
+    float spin = uP[3], flash = uP[4], maxr = uP[5];
     vec2 p = floor(gl_FragCoord.xy);
     float X = (p.x + 0.5) / uOut.x * dc - 0.5;
     float Y = (p.y + 0.5) / uOut.y * dr - 0.5;
@@ -2277,11 +2273,8 @@ void main() {
                 float qn = warm;
                 if (f > 0.1 && f < 0.5 && gut > 0.3 && gut < 0.7) qn = min(16.0, qn + 2.0);
                 idx = uP[64 + int(qn)];
-            } else if (f < 0.07 || f > 0.53) {
-                // Unlit: a thin line at each end of the segment, in the measured recede colour
-                // (a filled segment at a lower ramp index read as lit on red themes).
-                idx = rec;
             }
+            // Unlit segments are not drawn (user, 2026-12-09).
         }
         if (pk > top && b == pk && f < min(0.6, max(0.22, 1.05 / pitch))) idx = uP[64 + int(warm)];
     }

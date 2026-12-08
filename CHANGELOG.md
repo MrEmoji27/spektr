@@ -11,10 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
-**Android: unlit JP bulbs are a faint outline (2026-12-09).** JP Bars, JP Drift and JP Pulse
-filled every unlit bulb in a colour picked by ramp position, and on red themes it was the lit
-bars' colour: the whole panel read red. Now only the unlit bulb's outline shows, so the bars stand
-out on every theme.
+**JP meters show lit bulbs only (2026-12-09).** JP Bars, JP Drift, JP Stack and JP Pulse no
+longer draw unlit bulbs, on the desktop (the faint dots) or Android. On Android they were filled in
+a colour picked by ramp position, and on red themes that was the lit bars' own colour: the whole
+panel read red. Now the bars stand on black, and silence is black.
 
 **JP Bars and JP Drift do what they say again (2026-12-09).** Drift never dropped a bulb: each one
 landed the frame it broke off, so every column wore a full cap and nothing fell. Now a falling

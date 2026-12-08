@@ -217,10 +217,11 @@ bulbs never light, so what they are compared against does not matter.
 
 *Line 330, above `off = _OFF if unlit else SPACE`:*
 
-The bulbs above the level are drawn as dots rather than left blank,
-which is what makes this a panel with the power on rather than a bar
-chart. ``unlit=False`` blanks them, for a caller that wants the ladder
-without the lattice behind it.
+The bulbs above the level are marked ``_OFF`` (``·``) here, so peaks, trails and tops can find
+the free bulbs. They used to stay on screen, a panel with the power on. Since 2026-12-09 they do
+not (the user, after "its all red" on the tablet and a mock of three looks): JP Bars, Drift,
+Stack and Pulse blank them last, in ``_dark``, and the tablet's shaders draw nothing for an unlit
+bulb. Only what is lit shows; silence is black.
 
 ## `peak_bulbs`
 

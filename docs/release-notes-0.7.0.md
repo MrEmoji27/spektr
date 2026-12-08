@@ -584,8 +584,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
-- **On Android, the JP meters are no longer a wall of colour.** Unlit bulbs are a faint outline,
-  so the bars read on every theme, ruby included.
+- **The JP meters show only what is lit.** No more unlit bulbs behind the bars, on the desktop
+  or Android (where on red themes they were a wall of colour). Silence is black.
 - **JP Drift's tops fall, and JP Bars stays readable.** In Drift a bar's top bulb holds where
   the bar peaked, then falls after it. In Bars a falling bar's top peels off as one short block,
   instead of trails piling up the whole ladder.

@@ -172,7 +172,7 @@ column and then the right.
 
 The eight **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,
-with the unlit bulbs showing as faint dots, and each adds one idea from another
+lit bulbs only on black, and each adds one idea from another
 mode: **Keys**' note roll, **Rain**'s falling drops, **Radial**'s circle, and for **JP Stack** the falling blocks of Tetris, which drop
 in from the top to build each bar. They
 light in three colour zones, low, middle and top, the way car stereo meters are
