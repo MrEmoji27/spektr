@@ -1052,7 +1052,7 @@ private fun StageFontList(palette: Palette) {
     val shownFree = free.filter { it.name !in fetched && hit(it.name, it.category) }
     Column(Modifier.fillMaxSize()) {
         SearchField(query, palette,
-            if (tty) "search styles and ${free.size} free monospaced fonts" else "search styles, faces and ${free.size} free fonts",
+            if (tty) "search styles and ${"%,d".format(free.size)} free monospaced fonts" else "search styles, faces and ${"%,d".format(free.size)} free fonts",
             edge = acc) { query = it }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
             if (shownStyles.isNotEmpty()) item(key = "h-styles") { ListHead("styles", palette) }
