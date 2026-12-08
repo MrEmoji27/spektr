@@ -33,11 +33,11 @@ _RING_SEGS = 12
 
 _FALL_MAX = 512
 
-_FALL_GRAVITY = 26.0
+_DRIFT_FALL_S = 0.5
 
 _CAP_MELT = 1.5
 
-_CAP_MAX = 0.12
+_CAP_MAX = 0.08
 
 _CAP_LIFE_S = 0.7
 
@@ -46,23 +46,15 @@ _PEAK_GRAVITY = 3.0
 
 _RING_FLASH_S = 0.12
 
-_DRIFT_FEED = 2.6
+_SHED_BULBS = 3
+_SHED_RISE_S = 2.2
+_SHED_LIFE_S = 0.4
+_SHED_CUT = 0.25
 
-_DRIFT_DRAIN_LIN = 0.9
-_DRIFT_DRAIN_SQ = 0.3
-
-_DRIFT_SPILL_REST = 0.2
-
-_DRIFT_HOLD = 0.6
-
-_DRIFT_TRIGGER = 0.5
-_DRIFT_ARMED_S = 0.3
-
-_DRIFT_POUR_S = 0.18
-
-_DRIFT_SETTLE_S = 0.08
-
-_DRIFT_FLASH_TAU = 0.12
+_DRIFT_HANG_S = 0.0
+_DRIFT_HANG_SPREAD_S = 0.08
+_DRIFT_LAND = 1.0
+_DRIFT_EVERY = 2
 
 _STACK_FALL_S = 0.6
 _STACK_SPAWN_S = 0.08
@@ -71,17 +63,6 @@ _STACK_SHED_S = 0.9
 #: No printed strips: the JP meters had a display strip over the ladder (a word, a clock, L and R
 #: meters) and a frequency scale under it. Both went on 2026-12-07 (the user: "why do we have the
 #: text and such?", then of the scale left at the bottom: still text). The ladder is the screen.
-
-
-def _drift_rest(levels: np.ndarray) -> np.ndarray:
-    """The height a Drift pile settles at under a steady level."""
-    a, b, f = _DRIFT_DRAIN_LIN, _DRIFT_DRAIN_SQ, _DRIFT_FEED
-    lv = np.asarray(levels, dtype=np.float64)
-    if b <= 0.0:
-        rest = f * lv * lv / a
-    else:
-        rest = (np.sqrt(a * a + 4.0 * b * f * lv * lv) - a) / (2.0 * b)
-    return np.minimum(rest, 0.98)
 
 
 def recede_index(palette) -> int:
@@ -183,23 +164,24 @@ def _jp_bars_advance(ctx: Ctx, rows: int | None = None) -> dict:
     levels = np.where(active, lv[col_band], 0.0)
 
     nb = bulb_count(rows)
-    st = ctx.scratch("jp_roll", lambda: {
-        "roll": np.zeros((nb, n), dtype=np.float32),
-        "was": np.full(n, -1, dtype=np.int32),
-        "lv": np.zeros(n, dtype=np.float32),
-        "acc": 0.0,
-        "pk": np.zeros(n, dtype=np.float32),
-        "pv": np.zeros(n, dtype=np.float32),
-        "hold": np.zeros(n, dtype=np.float32),
-    })
-    if st["roll"].shape != (nb, n) or st["pk"].shape != (n,):
-        st["roll"] = np.zeros((nb, n), dtype=np.float32)
-        st["was"] = np.full(n, -1, dtype=np.int32)
-        st["lv"] = np.zeros(n, dtype=np.float32)
-        st["pk"] = np.zeros(n, dtype=np.float32)
-        st["pv"] = np.zeros(n, dtype=np.float32)
-        st["hold"] = np.zeros(n, dtype=np.float32)
-    roll = st["roll"]
+
+    def fresh() -> dict:
+        return {
+            "was": np.full(n, -1, dtype=np.int32),
+            "armed": np.zeros(n, dtype=bool),
+            "pos": np.zeros(n, dtype=np.float32),
+            "size": np.zeros(n, dtype=np.int32),
+            "life": np.zeros(n, dtype=np.float32),
+            "pk": np.zeros(n, dtype=np.float32),
+            "pv": np.zeros(n, dtype=np.float32),
+            "hold": np.zeros(n, dtype=np.float32),
+            "nb": nb,
+        }
+
+    st = ctx.scratch("jp_roll", fresh)
+    if st.get("nb") != nb or st["pk"].shape != (n,):
+        st.clear()
+        st.update(fresh())
 
     step = np.float32(max(ctx.dt, 0.0))
     pk, pv, hold = st["pk"], st["pv"], st["hold"]
@@ -213,23 +195,33 @@ def _jp_bars_advance(ctx: Ctx, rows: int | None = None) -> dict:
     np.maximum(pk, lvf, out=pk)
     peaks = np.where(active, pk[col_band], 0.0)
 
-    st["acc"] += (nb / 2.2) * ctx.dt
-    shift = min(int(st["acc"]), nb)
-    if shift:
-        st["acc"] -= shift
-        roll[shift:] = roll[:nb - shift]
-        roll[:shift] = 0.0
-    roll *= np.float32(np.exp(-max(ctx.dt, 0.0) / 0.9))
+    # The shed block: one a fall, the bar's top few bulbs, rising as one piece and dying young.
+    pos, size, life, armed = st["pos"], st["size"], st["life"], st["armed"]
+    live = life >= np.float32(_SHED_CUT)
+    pos[live] += np.float32(nb / _SHED_RISE_S) * step
+    life *= np.float32(np.exp(-float(step) / _SHED_LIFE_S))
+    live &= (life >= np.float32(_SHED_CUT)) & (pos < nb)
+    life[~live] = 0.0
 
     crest = np.clip(crest_bulb(lv, rows), -1, nb - 1)
-    kk = np.arange(nb, dtype=np.int32)[:, None]
-    released = (kk <= st["was"][None, :]) & (kk > crest[None, :])
-    np.maximum(roll, released * st["lv"][None, :], out=roll)
+    was = st["was"]
+    armed |= crest > was
+    go = armed & (crest < was) & ~live
+    if go.any():
+        k = np.minimum(_SHED_BULBS, was[go] + 1)
+        pos[go] = (was[go] - k + 1).astype(np.float32)
+        size[go] = k
+        life[go] = 1.0
+        armed[go] = False
+        live |= go
     st["was"] = crest
-    st["lv"] = lv.astype(np.float32)
+
+    kk = np.arange(nb, dtype=np.int32)[:, None]
+    low = np.floor(pos).astype(np.int32)[None, :]
+    ghost = live[None, :] & (kk >= low) & (kk < low + size[None, :])
 
     return {"rows": rows, "n": n, "nb": nb, "col_band": col_band, "active": active, "lv": lv,
-            "levels": levels, "peaks": peaks, "roll": roll}
+            "levels": levels, "peaks": peaks, "ghost": ghost}
 
 
 #: The LED panel on a GPU (``jp_bars_gpu``, ``jp_drift_gpu``): what each bulb of each column shows.
@@ -276,7 +268,7 @@ def jp_bars_gpu(ctx: Ctx):
     show = (pk > _QUIET) & (k > crest + 1)
     bands = np.flatnonzero(show)
     grid[k[bands], bands] = LED_LAMP
-    ghost = (m["roll"] > 0.25) & (grid == LED_OFF)
+    ghost = m["ghost"] & (grid == LED_OFF)
     grid[ghost] = LED_LIT
     return _led_frame(ctx, m, grid, "jp_bars_gpu")
 
@@ -320,14 +312,14 @@ def jp_bars(ctx: Ctx):
     """The meter, blended with the note roll out of ``Keys``."""
     m = _jp_bars_advance(ctx)
     rows, col_band, active = m["rows"], m["col_band"], m["active"]
-    levels, peaks, roll = m["levels"], m["peaks"], m["roll"]
+    levels, peaks = m["levels"], m["peaks"]
     codes, cidx = bar_panel(ctx, rows, levels, active)
     peak_bulbs(ctx, codes, cidx, peaks, levels, rows)
 
     rws = bulb_row_index(rows)
-    ghost = np.where(active[None, :], roll[:, col_band], np.float32(0.0))
+    ghost = m["ghost"][:, col_band] & active[None, :]
     sub_c, sub_x = codes[rws], cidx[rws]
-    show = (ghost > 0.25) & (sub_c == _OFF)
+    show = ghost & (sub_c == _OFF)
     sub_c[show] = _LED
     sub_x[show] = np.broadcast_to(ladder_colours(ctx, rows)[rws][:, None], show.shape)[show]
     codes[rws], cidx[rws] = sub_c, sub_x
@@ -345,27 +337,39 @@ def _jp_drift_advance(ctx: Ctx, rows: int | None = None) -> dict:
     levels = np.where(active, lv[col_band], 0.0)
     nb = bulb_count(rows)
 
-    st = ctx.scratch("jp_fall", lambda: {
-        "y": np.full(_FALL_MAX, -1.0, dtype=np.float32),
-        "v": np.zeros(_FALL_MAX, dtype=np.float32),
-        "band": np.zeros(_FALL_MAX, dtype=np.int32),
-        "cap": np.zeros(n, dtype=np.float32),
-        "was": np.full(n, -1, dtype=np.int32),
-    })
-    if st["cap"].shape != (n,):
-        st["cap"] = np.zeros(n, dtype=np.float32)
-        st["was"] = np.full(n, -1, dtype=np.int32)
-        st["y"][:] = -1.0
+    def fresh() -> dict:
+        return {
+            "y": np.full(_FALL_MAX, -1.0, dtype=np.float32),
+            "v": np.zeros(_FALL_MAX, dtype=np.float32),
+            "hang": np.zeros(_FALL_MAX, dtype=np.float32),
+            "band": np.zeros(_FALL_MAX, dtype=np.int32),
+            "cap": np.zeros(n, dtype=np.float32),
+            "was": np.full(n, -1, dtype=np.int32),
+            "seq": 0,
+            "nb": nb,
+        }
+
+    st = ctx.scratch("jp_fall", fresh)
+    if st.get("nb") != nb or st["cap"].shape != (n,):
+        st.clear()
+        st.update(fresh())
 
     dt = max(ctx.dt, 0.0)
-    y, v, band, cap = st["y"], st["v"], st["band"], st["cap"]
+    y, v, hang, band, cap = st["y"], st["v"], st["hang"], st["band"], st["cap"]
     crest = np.clip(crest_bulb(lv, rows), -1, nb - 1)
 
     was = st["was"].copy()
     lost = np.maximum(was - crest, 0)
     st["was"] = crest
-    starts = [was[b] - np.arange(k, dtype=np.float32) for b, k in enumerate(lost) if k]
-    cols = [np.full(k, b, dtype=np.int32) for b, k in enumerate(lost) if k]
+    # Every other bulb a bar loses breaks off (alternate rows in neighbouring bands): a falling
+    # column sheds drops with air between them, not a second, slower bar.
+    starts, cols = [], []
+    for b_, k in enumerate(lost):
+        if k:
+            gone = was[b_] - np.arange(k, dtype=np.int32)
+            gone = gone[(gone + b_) % _DRIFT_EVERY == 0]
+            starts.append(gone.astype(np.float32))
+            cols.append(np.full(gone.size, b_, dtype=np.int32))
     if ctx.onsets:
         peak = np.clip(crest_bulb(ctx.display_peaks(n), rows), -1, nb - 1)
         knocked = np.flatnonzero(peak > crest + 1)
@@ -381,15 +385,27 @@ def _jp_drift_advance(ctx: Ctx, rows: int | None = None) -> dict:
         y[slot] = start[:take]
         v[slot] = 0.0
         band[slot] = col[:take]
+        # Each hangs where it broke off a little while, no two alike (golden-ratio steps, so the
+        # same music sheds the same way on the terminal and the tablet), then lets go.
+        seq = st["seq"] + np.arange(take)
+        hang[slot] = _DRIFT_HANG_S + _DRIFT_HANG_SPREAD_S * ((seq * 0.6180339887) % 1.0)
+        st["seq"] = int(st["seq"] + take) % 100_000
 
     live = y >= 0.0
     if live.any():
-        v[live] -= _FALL_GRAVITY * dt
-        y[live] += v[live] * dt
         top = (crest + 1).astype(np.float32) + cap
-        landed = live & (y <= top[band])
+        # Inside the bar (it grew back over the bulb): part of the bar again, no cap.
+        y[live & (y < (crest + 1)[band])] = -1.0
+        hang[live] -= np.float32(dt)
+        falling = (y >= 0.0) & (hang <= 0.0)
+        was_y = y.copy()
+        v[falling] -= np.float32(2.0 * nb / _DRIFT_FALL_S ** 2 * dt)
+        y[falling] += v[falling] * dt
+        # Lands only by falling onto the cap from above: a bulb born under the cap (the cap rides
+        # the bar down past where it broke off) comes out from behind it before it can land.
+        landed = falling & (y <= top[band]) & (was_y > top[band])
         if landed.any():
-            np.add.at(cap, band[landed], 1.0)
+            np.add.at(cap, band[landed], np.float32(_DRIFT_LAND))
             y[landed] = -1.0
             v[landed] = 0.0
 

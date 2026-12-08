@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**JP Bars and JP Drift do what they say again (2026-12-09).** Drift never dropped a bulb: each one
+landed the frame it broke off, so every column wore a full cap and nothing fell. Now every other
+bulb a falling bar loses drops through the air, lands on the bar and melts. Bars shed a bulb every
+frame and stacked striped trails up the ladder until the bar was lost; now each fall sends the
+bar's top three bulbs up as one block that dies in half a second.
+
 **The help covers your own fonts (2026-12-08).** A "your own fonts" section on its last page: where
 the folder is, Shift+F on a lyric mode, TTY monospaced only, what it found. Capital keys now read
 "shift F", "shift T" in the help, not "F" beside "f".

@@ -95,18 +95,16 @@ Bulbs along one spoke of the ring.
 
 *Line 88, above `_FALL_MAX = 512`:*
 
-Sand per second into a band at full level, for Drift. Inflow goes with the
-square of the level, as in ``Dune``, so a loud band gains far more than
-twice what a band half as loud does. See :func:`jp_drift`.
 How many bulbs can be falling at once, across the whole panel. A fixed
 pool: loud material cannot grow it, and 512 is more than a 60-row ladder
 can show at one time.
 
-*Line 96, above `_FALL_GRAVITY = 26.0`:*
+*Above `_DRIFT_FALL_S = 0.5`:*
 
-Downward acceleration, in bulbs per second per second. Fast enough that a
-shed bulb reaches the foot inside a bar of music, slow enough to be read as
-falling rather than as a line being drawn.
+How long a Drift bulb takes to fall the whole ladder from rest, in seconds; the gravity is
+``2 · bulbs / _DRIFT_FALL_S²``, so a short ladder and a tall one look alike. It was a fixed 26
+bulbs/s² until 2026-12-09: on a 25-bulb ladder a dropped bulb fell one bulb in the first third of
+a second, and the next kick came back over it before it landed.
 
 *Line 101, above `_CAP_MELT = 1.5`:*
 
@@ -131,84 +129,6 @@ lamp holds and drops; the shared peak trace slides down at a steady rate.
 *Line 118, above `_RING_FLASH_S = 0.12`:*
 
 How long JP Pulse's beat ring stays lit, in seconds.
-
-*Line 123, above `_DRIFT_DRAIN_LIN = 0.9`:*
-
-Drift's drainage, per second: ``_DRIFT_DRAIN_LIN · h + _DRIFT_DRAIN_SQ · h²``
-for a pile of height ``h``.
-
-Height-dependent rather than a fixed rate. A fixed rate is a cutoff: it
-took 0.35 of a unit a second out of every band, so anything steadily under
-a level of about 0.47 sank to nothing and the quiet half of every mix was
-an empty panel. A drain that grows with the pile has no cutoff — every band
-settles *somewhere* (steady 0.2 shows about 0.11, 0.35 about 0.32, 0.5
-about 0.60) — and still cannot accumulate, because the taller a pile gets
-the faster it loses sand.
-
-The linear term sets how fast silence clears: the tail of an emptying pile
-decays at ``_DRIFT_DRAIN_LIN``, which empties a full panel in about three
-and a half seconds. The square term sets where avalanches begin: inflow and
-drainage balance at the angle of repose for a steady level of
-``sqrt((0.9 + 0.3) / 2.6)`` ≈ 0.68, so from about there up a band keeps
-toppling, and below it a band holds a height.
-
-*Line 143, above `_DRIFT_SPILL_REST = 0.2`:*
-
-Seconds a band that has just *received* spill must wait before it can
-collapse itself. Under loud input every band sits at the angle of repose,
-so without this a collapse tipped its neighbours over on the very next
-frame, they tipped it back, and two thirds of all collapses were that
-ping-pong: measured on sustained loud input, 68–77% of collapses followed a
-neighbour's collapse one frame earlier, and the tops of the columns jumped
-every one or two frames.
-
-*Line 152, above `_DRIFT_HOLD = 0.6`:*
-
-How long a column may stand past the angle of repose waiting for a beat.
-A pile over the edge topples on a beat — so on bass-heavy music the
-avalanches land on the kicks, and a cascade steps outward a column per beat
-— and if no beat comes it topples anyway after this long, so a sustained
-loud pad cannot leave a column standing full. Longer than a beat at 100 bpm,
-or the clock beats the music to it.
-
-*Line 160, above `_DRIFT_TRIGGER = 0.5`:*
-
-Onset strength that can topple a column, and how long after it lands a
-column may still topple on it. Below the strength (a hat, a ghost note) the
-pile keeps waiting. The window exists because the onset arrives before the
-sand does: a kick is detected on its first frame, and the pile it feeds
-crosses the edge a moment later — tested on the onset frame alone, bass
-music produced no avalanches at all.
-
-*Line 169, above `_DRIFT_POUR_S = 0.18`:*
-
-Seconds an avalanche takes to pour out. The sand leaves the collapsing
-column and lands on its neighbours over this long, so the top of the column
-visibly slides down and the columns beside it visibly rise. It used to be
-moved in a single frame: the column teleported down, and what made it an
-avalanche was left to a colour flash.
-
-*Line 176, above `_DRIFT_SETTLE_S = 0.08`:*
-
-How long a column rests after an avalanche lands before it takes sand
-again — long enough to read as the landing, short enough not to read as a
-pause. See the feed in :func:`jp_drift`.
-
-*Line 181, above `_DRIFT_FLASH_TAU = 0.12`:*
-
-How fast the tint on moving sand fades once the sand stops moving. The tint
-marks sand that is *actually* moving — a column pouring out and the columns
-it pours into — rather than a flash fired at the moment of collapse, which
-under loud input was retriggered faster than it faded and kept the panel red.
-
-## `_drift_rest`
-
-The height a Drift pile settles at under a steady level.
-
-Inflow ``F·level²`` balances drainage ``a·h + b·h²`` where
-``h = (sqrt(a² + 4bF·level²) - a) / 2b``. Capped just under the angle of
-repose, so switching to the mode mid-song does not open on every loud
-column collapsing at once.
 
 ## `recede_index`
 
@@ -350,21 +270,22 @@ falls under gravity until it meets its bar again, the way the peak lamp
 on a real meter does -- rather than the steady slide the shared peak
 trace makes, which reads as a second, slower bar.
 
-*Line 437, above `st["acc"] += (nb / 2.2) * ctx.dt`:*
+*Above `pos[live] += np.float32(nb / _SHED_RISE_S) * step`:*
 
 Paced in seconds, not frames, like every other scroll in the app: the
-trail must cross the ladder in the same time at 30 fps and at 144.
+block must climb the same way at 30 fps and at 144. Its position is a float, drawn at its
+floor, so it moves as one piece.
 
-*Line 447, above `crest = np.clip(crest_bulb(lv, rows), -1, nb - 1)`:*
+*Above `armed |= crest > was`:*
 
 Emit only the bulbs a *rise* actually added. Emitting at the crest every
 frame filled the whole panel with trail: the crest wanders, so a
 continuous emitter smears across every bulb it visits. A held note sheds
 nothing, and that is correct; it is not doing anything.
 
-*Line 453, above `released = (kk <= st["was"][None, :]) & (kk > crest[None, :])`:*
+*Above `go = armed & (crest < was) & ~live`:*
 
-The bulbs a *falling* bar has just vacated are the ones that peel off:
+A *falling* bar's top is what peels off, once, at the start of the fall:
 the top of the bar keeps its shape, detaches, and climbs the ladder
 while the bar drops away underneath it. Seeding on the rise instead put
 the trail above a bar that was still growing into it, so the two were
@@ -376,12 +297,23 @@ Trails go in only on unlit bulbs, so the live bar and its peak always
 win their own cells. Colour is the ladder's at that height — the fade
 is carried by the cutoff, since a hue ramp has no "dimmer" to fade to.
 
-*Line 472, above `show = (ghost > 0.25) & (sub_c == _OFF)`:*
+*Above `show = ghost & (sub_c == _OFF)`:*
 
 A shed bar stays a bar. It used to thin to the lightest glyph on the
 panel the moment it detached, which read as smoke coming off the meter
 rather than as the top of the bar leaving in one piece; it keeps the lit
-bulb's own weight now and fades by colour alone as it climbs.
+bulb's own weight.
+
+**One block a fall (2026-12-09).** The trail was a grid seeded with every bulb a falling bar
+vacated, every frame, and climbing in whole-bulb steps. The bar drops a bulb every frame or two;
+the grid moved one bulb every five. So each fall laid ``##.##.##`` stripes up the ladder, as heavy
+as the bar, cut at a fixed level 0.25 (a loud bar's trail climbed half the panel). On busy music
+every column was lit to the top and the bar was lost, the very thing this note warns of above.
+Now the start of a fall launches the bar's top ``_SHED_BULBS`` (3) as one block. It rises at
+``bulbs / _SHED_RISE_S`` a second and dies when its life (time constant ``_SHED_LIFE_S``) falls
+under ``_SHED_CUT``: about half a second, a quarter of the ladder. A column re-arms only once its
+bar rises again, and holds one block at a time. tests/test_jp.py
+``test_bars_sheds_one_short_block_with_air_under_it``.
 
 ## `jp_drift`
 
@@ -400,13 +332,24 @@ one thing this mode does that no other does was hidden behind the reading.
 On the bar it is the first thing you see: a column that has just dropped
 wears what it lost.
 
-**How it falls.** One acceleration for every bulb, in bulbs per second per
-second, integrated through ``ctx.dt`` like everything else here, so the
-fall looks the same at 15 fps and at 240. Nothing bounces.
+**How it falls.** One acceleration for every bulb, scaled to the ladder (``_DRIFT_FALL_S``),
+integrated through ``ctx.dt`` like everything else here, so the fall looks the same at 15 fps and
+at 240. Nothing bounces. Only every other bulb a bar loses breaks off (``_DRIFT_EVERY``, rows
+alternate between neighbouring bands), so a falling column sheds drops with air between them. Each
+lets go after a short stagger (``_DRIFT_HANG_SPREAD_S``, golden-ratio steps: the same music sheds
+the same way on the terminal and the tablet).
 
 **The cap.** Each column keeps a depth in bulbs. A landing adds one; the
 whole cap melts continuously and a little faster when it is deep, and it
-is held to a few bulbs so it reads as a cap and not as a second bar.
+is held to ``_CAP_MAX`` of the ladder (8 %, two bulbs on 25) so it reads as a cap and not as a
+second bar.
+
+**Landing is falling onto the cap from above** (2026-12-09). The cap rides the bar, so it sits
+exactly where the bar's lost bulbs are born. The old test was "at or under the top", and every
+bulb passed it the frame it broke off: no bulb was ever seen in the air, and every column wore a
+full three-bulb cap at all times. The mode was JP Bars with a hat. Now a bulb lands only on the
+frame it crosses the top going down; one born under the cap comes out from behind it as the bar
+falls away. One the bar grows back over is part of the bar again and adds nothing.
 
 *Line 517, above `"y": np.full(_FALL_MAX, -1.0, dtype=np.float32),`:*
 
@@ -419,8 +362,8 @@ in this app uses.
 *Line 537, above `was = st["was"].copy()`:*
 
 ── what breaks off this frame ───────────────────────────────────────────
-A falling column loses the bulbs between where it was and where it is,
-each starting from where it was lit.
+A falling column loses the bulbs between where it was and where it is;
+every other one breaks off, each starting from where it was lit.
 
 *Line 546, above `peak = np.clip(crest_bulb(ctx.display_peaks(n), rows), -1, nb - 1)`:*
 

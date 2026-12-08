@@ -7,14 +7,11 @@ responds — not whether it *stops*.
 * JP Pulse lit a full hot ring at its hub in silence: a peak of 0 floors
   to bulb 0, and bulb 0 was drawn as a peak. It also launched chasers off a
   timer, so the ring was flared by beats that were not there.
-* JP Drift only ever gained sand. After half a minute of bass-heavy music
-  the emptiest column was 55% lit, and when the music stopped the panel froze
-  full — nothing ever took sand out. The first fix, a fixed drain, was a
-  cutoff instead: every band steadily under ≈ 0.47 sank to nothing.
+* JP Drift (when it was a sand pile) only ever gained sand: the panel froze
+  full when the music stopped.
 * The flat panel lit its bottom bulb at any positive level, and bands decay
   toward zero without reaching it, so every column kept one lit bulb for as
   long as the app stayed open after a track ended.
-* Drift's first and last bands spilled into themselves on a collapse.
 
 And one that is about legibility rather than timing: unlit bulbs were drawn in
 ramp index 0, which on half the themes is the loudest colour on the ramp and on
@@ -143,65 +140,8 @@ def test_pulse_draws_no_peak_at_the_hub_in_silence():
     assert np.all(cidx[codes != SPACE] == K.recede_index(PAL))
 
 
-def _drift_state(state):
-    return next(v for k, v in state.items() if k[0] == "jp_drift")
-
-
-def _drift_run(level_fn, secs=12.0, beat_every=None, settle=2.0):
-    """Play Drift a passage; return avalanche statistics after ``settle`` s.
-
-    An avalanche is counted where it starts — a band whose pour goes from
-    empty to non-empty — because it now takes a fifth of a second to pour
-    out, and a per-frame drop test no longer sees one.
-    """
-    state: dict = {}
-    fn = M.get("JP Drift").fn
-    sm = np.zeros(N_BANDS)
-    prev_pour = None
-    last_beat = -9.0
-    starts = on_beat = tinted = band_frames = reversals = 0
-    heights, crests = [], []
-    for f in range(int(secs / DT)):
-        t = f * DT
-        onset = int(beat_every is not None and (t % beat_every) < DT)
-        if onset:
-            last_beat = t
-        raw = level_fn(t)
-        sm = sm + (raw - sm) * np.where(raw > sm, 0.6, 0.12)
-        fn(_ctx(120, 40, state, t, sm.copy(), onsets=onset))
-        st = _drift_state(state)
-        pile, pour = st["h"], st["pour"]
-        crest = K.crest_bulb(np.clip(pile, 0.0, 1.0), 40)
-        if prev_pour is not None and t > settle:
-            new = (prev_pour <= 0.0) & (pour > 0.0)
-            starts += int(new.sum())
-            if t - last_beat <= K._DRIFT_ARMED_S + DT:
-                on_beat += int(new.sum())
-            tinted += int((st["flash"] > 0.3).sum())
-            band_frames += len(pile)
-            heights.append(float(np.clip(pile, 0.0, 1.0).mean()))
-            if len(crests) == 2:
-                reversals += int(((crests[0] == crest) & (crests[1] != crest)).sum())
-        crests = (crests + [crest])[-2:]
-        prev_pour = pour.copy()
-    n = len(prev_pour)
-    span = secs - settle
-    return {
-        "starts": starts,
-        "per_band_s": starts / n / span,
-        "on_beat": on_beat / max(starts, 1),
-        "tinted": tinted / max(band_frames, 1),
-        "reversals_per_band_s": reversals / n / span,
-        "height": float(np.mean(heights)),
-    }
-
-
 def _steady(level):
     return lambda t: np.full(N_BANDS, level)
-
-
-def _loud_spectrum(t):
-    return np.clip(0.95 * np.exp(-((_X - 0.35) / 0.6) ** 2), 0, 1)
 
 
 def test_drift_sheds_bulbs_when_a_column_falls():
@@ -337,3 +277,64 @@ def test_unlit_bulbs_stay_visible_on_every_theme(theme):
     got = ratios[K.recede_index(pal)]
     assert got >= min(1.8, max(ratios)), f"unlit bulbs at contrast {got:.2f} on {theme}"
     assert got <= max(ratios)
+
+
+def _kick_loop(name, secs, fps=60):
+    """Bars and Drift under the kick loop, frame by frame: yields (codes, crest bulb per column)."""
+    fn = M.get(name).fn
+    dt = 1.0 / fps
+    state: dict = {}
+    sm = np.zeros(N_BANDS)
+    pk = np.zeros(N_BANDS)
+    rows = 50
+    for f in range(int(secs * fps)):
+        t = f * dt
+        raw = _bass(t)
+        sm = sm + (raw - sm) * np.where(raw > sm, 1 - 0.4 ** (dt * 60), 1 - 0.88 ** (dt * 60))
+        pk = np.maximum(pk - 0.6 * dt, sm)
+        ctx = Ctx(w=190, h=rows, bands=sm.copy(), peaks=pk.copy(), bands_l=sm, bands_r=sm,
+                  wave=np.zeros(512), stereo=np.zeros((512, 2)), frame=f, t=t, dt=dt,
+                  energy=float(sm.mean()), silent=False, palette=PAL, state=state,
+                  onsets=int((t % 0.5) < dt), onset_strength=0.8)
+        codes = fn(ctx)[0]
+        col_band, active = M.band_columns(190, ctx.n_display)
+        levels = np.where(active, ctx.display_bands(ctx.n_display)[col_band], 0.0)
+        yield codes[K.bulb_row_index(rows)], K.crest_bulb(levels, rows)
+
+
+@pytest.mark.parametrize("fps", [60, 144])
+def test_drift_bulbs_are_seen_in_the_air_and_land_in_a_cap_that_comes_and_goes(fps):
+    """The bug of 2026-12-09: every shed bulb was born inside the cap riding the bar and landed
+    the frame it broke off. No bulb was ever in the air, and the cap sat at its full depth on
+    every column all the time: JP Bars with a hat. Now a falling bar drops bulbs with air between
+    them and the bar, they land, and the cap is not always there."""
+    c = 5  # a bass column
+    airborne = capped = frames = 0
+    for codes, crest in _kick_loop("JP Drift", 3.0, fps):
+        col = codes[:, c]
+        top = crest[c]
+        lit_above = np.flatnonzero(col[top + 1:] == K._LED) + top + 1
+        gap_under = [b for b in lit_above if col[b - 1] == K._OFF]
+        airborne += bool(gap_under)
+        capped += bool((col == K._PEAK).any())
+        frames += 1
+    assert airborne > frames * 0.15, f"bulbs in the air on {airborne} of {frames} frames"
+    assert 0 < capped < frames * 0.9, f"a cap on {capped} of {frames} frames"
+
+
+@pytest.mark.parametrize("fps", [60, 144])
+def test_bars_sheds_one_short_block_with_air_under_it(fps):
+    """The bug of 2026-12-09: a falling bar shed a bulb every frame and the trail climbed in whole
+    steps, so the ladder above each bar filled with striped lit bulbs as heavy as the bar, and the
+    reading was lost. Now each fall sheds the bar's top as one block of at most three bulbs; it
+    rises clear of the bar and dies young."""
+    c = 5
+    clear = 0
+    for codes, crest in _kick_loop("JP Bars", 3.0, fps):
+        col = codes[:, c]
+        top = crest[c]
+        above = np.flatnonzero(col[top + 1:] == K._LED)
+        assert above.size <= K._SHED_BULBS, f"{above.size} trail bulbs over one bar"
+        if above.size and above.min() > 0:
+            clear += 1
+    assert clear > 20, "the shed block never came clear of its bar"
