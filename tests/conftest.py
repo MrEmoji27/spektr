@@ -64,3 +64,22 @@ def pytest_configure(config):
 
     if os.name == "nt":
         faulthandler.disable()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_media_session(monkeypatch, request):
+    """No test asks the real system what is playing. Every app a test starts polls now-playing,
+    and on Windows that is the shell's media session manager: the one behind the volume overlay
+    and the media keys. On 2026-12-09, after three full runs and some probes, it stopped answering
+    and the user's overlay and keys went dead. Not proven to be us; never us again. A test that
+    wants a reader sets ``nowplaying._windows`` / ``_linux`` itself, over this."""
+    from spektr_audio.platform import nowplaying
+
+    if request.module.__name__.endswith("test_nowplaying"):
+        return                  # it tests the readers themselves, on fake system objects
+
+    async def nothing():
+        return None
+
+    monkeypatch.setattr(nowplaying, "_windows", nothing, raising=False)
+    monkeypatch.setattr(nowplaying, "_linux", nothing, raising=False)
