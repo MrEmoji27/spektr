@@ -940,3 +940,12 @@ file is moved, else fetched), Esc drops every preview and puts the old style bac
 kept one and leaves it listed to get again. TTY lists the monospaced families. In the main list a
 kept one is tagged "downloaded" and Delete removes it; a removed font in use falls back to clean
 (TTY: pixel).
+
+## Font list look (`FontPicker` CSS)
+
+A card floating at the right edge, centred top to bottom, the height of what it holds: rounded
+accent border, title centred, a boxed filter, the about box under the list. The user picked it
+from three headless mocks (2026-12-09). Not full screen and not dimmed: a full-screen overlay hid
+the header and the text-mode lyrics it previews. The rules sit at the END of the CSS: the generic
+`Picker` rules below them had won before. `widget._stage_width` counts a card up to 6 columns off
+the right edge as beside the words. Descriptions short: faces by script, no folder path.

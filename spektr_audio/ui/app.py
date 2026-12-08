@@ -442,6 +442,38 @@ class Spektr(App):
         height: auto;
         padding: 1 0;
     }
+    /* The font list: a card floating at the right, the height of what it holds, so the lyrics
+       it previews stay in sight (user picked this look from three mocks, 2026-12-09). No dimming
+       behind it: the picture is drawn round the card's box (banner_regions), and a dim layer
+       would only flicker under it. */
+    FontPicker {
+        width: auto;
+        align: right middle;
+    }
+    FontPicker > #panel {
+        width: 66;
+        height: auto;
+        max-height: 92%;
+        margin: 0 2 0 0;
+        padding: 1 3;
+        border: round $accent;
+    }
+    FontPicker #title { text-align: center; width: 100%; padding: 0 0 1 0; }
+    FontPicker Input {
+        border: round $accent 40%;
+        height: 3;
+        padding: 0 1;
+        margin: 0 0 1 0;
+    }
+    FontPicker OptionList { height: auto; max-height: 22; border: none; }
+    FontPicker #about {
+        border-top: solid $accent 30%;
+        padding: 1 1 0 1;
+        margin: 1 0 0 0;
+        height: auto;
+        max-height: 7;
+    }
+    FontPicker #hint { margin: 1 0 0 0; width: 100%; content-align: center middle; }
     """
 
     TITLE = "spektr"
@@ -992,7 +1024,6 @@ class Spektr(App):
                 labels["grid:" + key] = "grid"
                 about["grid:" + key] = ("Drawn in the grid's own cells, in this letter font: Latin "
                                         "only. A line in another script is written in real text.")
-        drop = f"Your own .ttf or .otf: put it in {ownfonts.folder()} and press Shift+F again."
         for style in styles:
             own = ownfonts.find(style)
             if own is not None:
@@ -1012,16 +1043,13 @@ class Spektr(App):
                 about[style] = ("The grid's own letters, drawn by your terminal's font: any script "
                                 "your font has." + (" Pick a letter font under it." if grid else ""))
             else:
-                by_script = ", ".join(f"{k}: {v[0]}" for k, v in faces.items()) or "the system's face"
-                about[style] = (f"Real text, any size, drawn by spektr. Faces by the song's script: "
-                                f"{by_script}; the rest in Clean. {drop}")
+                by_script = " · ".join(f"{v[0]} ({k})" for k, v in faces.items()) or "the system's face"
+                about[style] = f"{by_script}. Other scripts in clean."
         items.append(_MORE)
         display[_MORE] = "get more fonts…"
         labels[_MORE] = "Google Fonts"
-        about[_MORE] = (f"{len(googlefonts.families())} free fonts (OFL, Apache, Ubuntu licence). The one under the "
-                        "cursor is fetched and shown at once; Enter keeps it, Esc drops it. Google "
-                        "is asked for that font by name and sees this machine's address, as when a "
-                        "web page loads a font; nothing else is sent.")
+        about[_MORE] = (f"{len(googlefonts.families())} free fonts. Stop on one to see it on the lyrics; "
+                        "Enter keeps it. Google sees the font's name and your address, nothing else.")
         note = self._font_note(mode)
         was = (s.lyric_style, s.tty_style, s.lyric_line_font)
         if tty:

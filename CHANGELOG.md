@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The font list is a card (2026-12-09).** Shift+F opens a rounded card floating at the right, as
+tall as what it holds, with a boxed filter and short descriptions; the lyrics it previews stay in
+sight beside it.
+
 **Desktop: free fonts, previewed before you keep them (2026-12-09).** Shift+F's last entry, "get
 more fonts…", lists all 2,041 Google Fonts families. The one under the cursor is fetched after a
 short rest and shown on the lyrics; Enter keeps it in the fonts folder, Esc drops it and puts your

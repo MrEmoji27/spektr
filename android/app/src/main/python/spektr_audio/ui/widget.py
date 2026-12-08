@@ -1516,7 +1516,8 @@ class AudioVisualizer(Widget):
         except Exception:  # noqa: BLE001 — a panel half gone
             return region.width
         free = box.x - region.x
-        beside = box.width and box.x + box.width >= region.x + region.width
+        # Flush with the right edge, or a card floating a few columns off it (the font list).
+        beside = box.width and box.x + box.width >= region.x + region.width - 6
         return free if beside and free >= region.width // 3 else region.width
 
     def _paint_stage(self, region, skip=None, force: tuple | None = None, riding: bool = False,
