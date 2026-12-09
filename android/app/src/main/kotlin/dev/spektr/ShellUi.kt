@@ -347,12 +347,16 @@ fun heroName(): Pair<String, FontFamily> {
             val file = named.second
             val face = if (file != null) EngineManager.typefaceFor(context, "asset:$file", android.graphics.Typeface.BOLD)
             else android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            heroLocalFaces[named.first] = face
             named.first to FontFamily(androidx.compose.ui.text.font.Typeface(face))
         }
     }
 }
 
 private var heroLatinFamily: FontFamily? = null
+
+/** The faces of the names in other scripts, by name: the streak traces their outlines. */
+private val heroLocalFaces = HashMap<String, android.graphics.Typeface>()
 
 /** The Orbitron face itself, for the streak intro's glyph outlines (null when it failed to load). */
 private var heroLatinFace: android.graphics.Typeface? = null
@@ -442,8 +446,11 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
     val bands = remember(now) { heroBands(shown.first, now) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val fontPx = with(density) { size.sp.toPx() }
-    // The streak intro traces the strokes of a name it has a table for ("spektr" in Orbitron).
-    val traced = remember(now) { heroStrokeLetters(shown.first, now, fontPx) }
+    // The streak intro traces the strokes of a name it has a table for ("spektr" in Orbitron), and
+    // the outlines of any other (heroOutlineLetters), so every script gets the same pen.
+    val traced = remember(now) {
+        heroStrokeLetters(shown.first, now, fontPx) ?: heroOutlineLetters(shown.first, now, fontPx, bands, heroRtl(shown.first))
+    }
     val lanes = remember(palette) { heroLaneColours(palette) }
     val padPx = with(density) { HERO_PAD.toPx() }
     val wPx = maxOf(now.size.width, was?.size?.width ?: 0) + 2 * padPx
@@ -759,6 +766,60 @@ private fun heroStrokeLetters(text: String, layout: androidx.compose.ui.text.Tex
             HeroStroke(xs, ys, run, width, d.from, d.to)
         })
     }
+}
+
+/** Any name with no stroke table (the other scripts): the pen runs round each letter's outline.
+ *  The whole name's outline is taken in one go, so joined scripts keep their shapes (Arabic, the
+ *  Indian conjuncts); its contours go to the letter band ([bands]) they sit over, letters in
+ *  reading order. Each contour is a stroke: the ribbons run round it inside the glyph, the ink
+ *  closes in behind, the glyph seals at the end as for "spektr". Null when the face is unknown. */
+private fun heroOutlineLetters(
+    text: String, layout: androidx.compose.ui.text.TextLayoutResult, fontPx: Float, bands: FloatArray, rtl: Boolean,
+): List<HeroLetter>? {
+    val face = heroLocalFaces[text] ?: return null
+    val paint = android.graphics.Paint().apply { typeface = face; textSize = fontPx }
+    val whole = android.graphics.Path()
+    paint.getTextPath(text, 0, text.length, layout.getLineLeft(0), layout.getLineBaseline(0), whole)
+    // The bands are layout x already; the outer edges reach past the text either side.
+    val edges = floatArrayOf(-Float.MAX_VALUE, *bands, Float.MAX_VALUE)
+    val groups = List(edges.size - 1) { mutableListOf<android.graphics.Path>() }
+    val pm = android.graphics.PathMeasure(whole, true)
+    val r = android.graphics.RectF()
+    do {
+        val len = pm.length
+        if (len <= 0f) continue
+        val c = android.graphics.Path()
+        pm.getSegment(0f, len, c, true)
+        c.close()
+        c.computeBounds(r, true)
+        val k = (1 until edges.size).firstOrNull { r.centerX() < edges[it] } ?: (edges.size - 2)
+        groups[k - 1].add(c)
+    } while (pm.nextContour())
+    val order = if (rtl) groups.reversed() else groups
+    val width = fontPx * 0.2f
+    val step = fontPx * 0.03f
+    val letters = order.filter { it.isNotEmpty() }.map { contours ->
+        val glyph = android.graphics.Path().apply { contours.forEach { addPath(it) } }
+        val lens = contours.map { android.graphics.PathMeasure(it, true).length }
+        val most = lens.max().coerceAtLeast(1f)
+        val strokes = contours.mapIndexed { j, c ->
+            val m = android.graphics.PathMeasure(c, true)
+            val n = maxOf(8, (m.length / step).toInt())
+            val xs = FloatArray(n + 1)
+            val ys = FloatArray(n + 1)
+            val pos = FloatArray(2)
+            for (i in 0..n) {
+                m.getPosTan(m.length * i / n, pos, null)
+                xs[i] = pos[0]; ys[i] = pos[1]
+            }
+            val run = FloatArray(n + 1)
+            for (i in 1..n) run[i] = run[i - 1] + kotlin.math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+            val from = 0.3f * j / contours.size
+            HeroStroke(xs, ys, run, width, from, from + 0.26f + 0.14f * lens[j] / most)
+        }
+        HeroLetter(glyph.asComposePath(), strokes)
+    }
+    return letters.takeIf { it.isNotEmpty() }
 }
 
 /** Point and direction (x, y, ux, uy) at distance [d] along [s]; past either end it carries straight on. */

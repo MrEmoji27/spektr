@@ -824,7 +824,8 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   and then a wave of black LED cells drops through it.
   During a song in another script it sweeps into that language as soon as the song is found.
   The three arrivals work in every script it speaks, in reading order: Arabic is lit from the
-  right.
+  right. In another script the light streak runs round each letter's outline, the ribbons and the
+  spark as for "spektr", and the letter fills as it lands.
 
   ![The name on the home screen arriving three ways: neon, a light streak along each letter's strokes, an equaliser](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero-intros.avif)
 

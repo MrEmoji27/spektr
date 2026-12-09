@@ -128,3 +128,15 @@ like `Play`). Picked by the user from two mocks: in the deck (A) over a pill und
 name, so the streak lit from its last letter. The bars lock in reading order too: `barLock(c, cols,
 rtl)` counts columns from the right. Checked by recording all three arrivals on the tablet in
 Japanese, Hindi and Arabic (debug `--es herolang`, `--es herointro`).
+
+## The streak for every script (2026-12-10)
+
+`heroOutlineLetters(text, layout, fontPx, bands, rtl)`: for a name with no stroke table. It takes
+the whole name's outline (`Paint.getTextPath` with the face `heroName` kept in `heroLocalFaces`,
+at the layout's line left and baseline), walks its contours (`PathMeasure`), gives each to the
+letter band (`heroBands`) its centre sits in, and orders letters by reading order. Each contour is
+sampled into a `HeroStroke` (a point every 0.03 font sizes, width 0.2 font sizes, contours of a
+letter starting 0.3 s apart in share, longer ones longer). The existing `traceInk`, `traceLight`
+and `traceIdle` draw them unchanged: ribbons round the outline inside the glyph, the ink behind,
+the glyph sealing at the end. The plain beam (`streakMask`, `streakLight`, `streakIdle`) is left
+for a name whose face is unknown.

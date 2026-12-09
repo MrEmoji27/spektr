@@ -26,6 +26,14 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
+**Changed: the light streak traces every script (2026-12-10).** The user asked how the Japanese
+streak compared with the English one: it did not. "spektr" has a hand-drawn stroke table, so its
+pen runs each stroke with ribbons, ink and a spark; every other name only got a plain beam wiping
+across. Now any name without a table is traced round its outline (`heroOutlineLetters`): the whole
+name's outline from its own face in one go (joined scripts keep their shapes), its contours given
+to the letter they sit over, letters in reading order, each contour a stroke for the same pen.
+Recorded on the tablet in Japanese, Hindi and Arabic.
+
 **Fixed: the Android name's arrival in Arabic ran backwards (2026-12-10).** The user asked if
 the three arrivals work in other languages. Recorded on the tablet in Japanese, Hindi and Arabic:
 all draw, character by character in the script's own clusters, but in Arabic the streak started
