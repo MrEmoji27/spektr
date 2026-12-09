@@ -10,7 +10,9 @@ from spektr_audio.render import stage, textraster
 
 FONTS = Path(__file__).parents[1] / "spektr_audio" / "fonts"
 SAMPLES = {"latin": "The night train hums, slowly!", "devanagari": "यह रात बहुत लंबी है",
-           "arabic": "یہ رات بہت لمبی ہے", "japanese": "夜の電車は川を走る"}
+           "arabic": "یہ رات بہت لمبی ہے", "japanese": "夜の電車は川を走る",
+           "bengali": "আলো ধরে রাখো", "gujarati": "પ્રકાશ પકડી રાખો", "gurmukhi": "ਰੋਸ਼ਨੀ ਫੜੀ ਰੱਖੋ",
+           "malayalam": "വെളിച്ചം പിടിക്കൂ", "oriya": "ଆଲୋକ ଧରି ରଖ"}
 
 
 def test_every_face_file_ships_with_its_licence():
@@ -20,9 +22,10 @@ def test_every_face_file_ships_with_its_licence():
 
 
 def test_the_desktop_faces_stay_inside_the_size_budget():
-    """The user: desktop under 50 MB. The faces are 20.8 MB of it, unpacked (one face a native
-    script added 2026-12-08, 3.4 MB; the installer was 36.5 MB before)."""
-    assert sum((FONTS / name).stat().st_size for name in FS.FILES) < 21_500_000
+    """The user: desktop under 50 MB. The faces are 25.7 MB of it, unpacked (one face a native
+    script added 2026-12-08, 3.4 MB; rounded Baloo for six Indian scripts and pixel DotGothic16
+    added 2026-12-09, 4.9 MB; the installer was 36.5 MB before both)."""
+    assert sum((FONTS / name).stat().st_size for name in FS.FILES) < 26_500_000
 
 
 def test_limits_say_why():
@@ -41,7 +44,9 @@ def test_the_script_picks_the_face():
     assert FS.script("夜明", japanese=True) == "japanese" and FS.script("夜明") == "other"
     assert FS.face("handwritten", SAMPLES["devanagari"], "Lyric Line")[0] == "Kalam"
     assert FS.face("bold", SAMPLES["japanese"], "Lyrics") is None
-    assert FS.face("rounded", SAMPLES["devanagari"], "Lyric Line") is None
+    assert FS.face("rounded", SAMPLES["devanagari"], "Lyric Line") == ("Baloo 2", 600)   # 2026-12-09
+    assert FS.face("rounded", SAMPLES["bengali"], "Lyric Line") == ("Baloo Da 2", 600)
+    assert FS.face("pixel", SAMPLES["japanese"], "Lyric Line") == ("DotGothic16", 400)
 
 
 @pytest.mark.skipif(not textraster.available(), reason="real text needs Windows GDI")

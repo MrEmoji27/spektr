@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Rounded Indian scripts, pixel Japanese (2026-12-09).** The rounded style had no face of its
+own for Indian scripts; it now draws Hindi, Bengali, Gujarati, Punjabi, Malayalam and Odia in the
+Baloo family (weight 600), picked by eye from a preview sheet. Tamil and Urdu keep their faces.
+Pixel draws Japanese in DotGothic16. Desktop and Android. Faces: 20.8 -> 25.7 MB unpacked.
+
 **Release notes: fonts have their own section (2026-12-09).** Picking, sections, free fonts,
 your own files, removing them, FIGlet fonts and Android, in one place, with a picture of the
 desktop card and the tablet sheet side by side (`assets/fonts.webp`).

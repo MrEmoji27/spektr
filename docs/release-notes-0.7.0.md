@@ -320,7 +320,8 @@ terminal, the words in **bold** (Anton) beside the card. Right: the tablet's fon
 
 Lyrics, Lyric Line and TTY write real text. Real text needs a font. spektr ships seven styles
 (clean, bold, rounded, serif, handwritten, pixel, terminal), a face for each script it draws,
-and a door to 2,041 more.
+and a door to 2,041 more. Rounded is Baloo in Hindi, Bengali, Gujarati, Punjabi, Malayalam and
+Odia; pixel writes Japanese in DotGothic16, kana and kanji on a dot grid. Same faces on Android.
 
 **Picking one.** Press **Shift+F** on a lyric mode. A card opens at the right; the lyrics keep
 playing beside it, in the same place, at the same width. Arrows move, and the font under the

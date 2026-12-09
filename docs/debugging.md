@@ -390,6 +390,11 @@ are never removed there; Ctrl+O opens the folder to take them out by hand.
 `xdg-open` on Linux, `open` on macOS). With no file manager, the folder is `fonts` in spektr's
 config folder (`%APPDATA%\spektr\fonts` on Windows).
 
+**Rounded Tamil or Urdu looks like clean, not round.** By choice: Tamil keeps Mukta Malar and
+Urdu keeps Cairo in the rounded style. Hindi, Bengali, Gujarati, Punjabi, Malayalam and Odia are
+Baloo. If those look square too, the face files are missing: a build for Linux or macOS ships
+none (no text rasteriser there), and a source copy needs `spektr_audio/fonts` whole.
+
 **My own font shows a plain face for some lines.** The font has no letters for that script
 (most Latin fonts have no Hindi or Japanese): those lines are written in clean. Delete or move the
 file and the setting stays; the words are in clean until the file is back.

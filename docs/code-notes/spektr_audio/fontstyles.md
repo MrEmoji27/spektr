@@ -15,7 +15,14 @@ Faces are Android's own files, copied to `spektr_audio/fonts` (`OFL-faces.txt`).
 13.9 of it Japanese: the user kept them whole, with desktop under 50 MB and Android under 100.
 Not in non-Windows builds, not in the APK's Python.
 
-Gaps: rounded has no Hindi, pixel only Latin, other scripts show clean in every style.
+Rounded Indian scripts (2026-12-09, user's pick from a preview sheet): Baloo 2 (Hindi), Baloo
+Da 2 (Bengali), Baloo Bhai 2 (Gujarati), Baloo Paaji 2 (Punjabi), Baloo Chettan 2 (Malayalam),
+Baloo Bhaina 2 (Odia). Variable files at 600: the weight the user saw (a static 400 file asked for
+700 in GDI inks like the variable one at 600). Tamil keeps Mukta Malar and Urdu Cairo: the user
+left Tamil out, and Baloo Bhaijaan 2 drew Urdu's ھ and ے wrong. Pixel Japanese: DotGothic16
+(kana and kanji on a dot grid). Faces are 25.7 MB unpacked now.
+
+Gaps: pixel has no Indian or Arabic face; other scripts show clean in every style.
 
 Own fonts (2026-12-08): a style can be `file:<family>`, one of the user's files in
 `<config>/fonts` (ownfonts.py). `refusal` takes any in Lyrics and Lyric Line, only monospaced

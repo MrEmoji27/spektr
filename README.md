@@ -353,7 +353,8 @@ Still frames of a few of them, straight from the render path: **[docs/gallery.md
 On Windows, with pixels on sixel, **Lyrics**, **Lyric Line** and **TTY** write real text, like the
 Android app. Every script is shaped. Pick a **lyric style** on the lyrics page: clean, bold,
 rounded, serif, handwritten, pixel or terminal. spektr takes the face that fits the song's
-language. Lyrics and Lyric Line take every style. TTY has its own **tty style**: pixel, clean or
+language: rounded is Baloo for Hindi, Bengali, Gujarati, Punjabi, Malayalam and Odia, and
+pixel draws Japanese in DotGothic16, dots for kana and kanji. Lyrics and Lyric Line take every style. TTY has its own **tty style**: pixel, clean or
 terminal. The Android app has the same styles on top of its font sheet, the same faces. **Lyric size** goes from normal to huge. Terminal is
 the terminal's own letters, and what other terminals and systems always use.
 

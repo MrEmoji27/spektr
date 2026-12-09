@@ -14,12 +14,17 @@ FACES: dict = {
     "clean": {},
     "bold": {"latin": ("Anton", 400), "devanagari": ("Mukta", 700), "arabic": ("Cairo", 800),
              "japanese": ("Dela Gothic One", 400)},
-    "rounded": {"latin": ("Comfortaa", 700), "arabic": ("Cairo", 400), "japanese": ("Zen Maru Gothic", 700)},
+    # Baloo for the Indian scripts the user picked by eye (2026-12-09): variable files at 600, the
+    # weight of the previews; Tamil kept Mukta Malar, Urdu Cairo (Baloo Bhaijaan broke its letters).
+    "rounded": {"latin": ("Comfortaa", 700), "arabic": ("Cairo", 400), "japanese": ("Zen Maru Gothic", 700),
+                "devanagari": ("Baloo 2", 600), "bengali": ("Baloo Da 2", 600),
+                "gujarati": ("Baloo Bhai 2", 600), "gurmukhi": ("Baloo Paaji 2", 600),
+                "malayalam": ("Baloo Chettan 2", 600), "oriya": ("Baloo Bhaina 2", 600)},
     "serif": {"latin": ("Abril Fatface", 400), "devanagari": ("Tiro Devanagari Hindi", 400),
               "arabic": ("Noto Nastaliq Urdu", 400), "japanese": ("Kaisei Decol", 400)},
     "handwritten": {"latin": ("Patrick Hand", 400), "devanagari": ("Kalam", 700),
                     "arabic": ("Noto Nastaliq Urdu", 400), "japanese": ("Yusei Magic", 400)},
-    "pixel": {"latin": ("Press Start 2P", 400)},
+    "pixel": {"latin": ("Press Start 2P", 400), "japanese": ("DotGothic16", 400)},
 }
 
 #: One free face for each script the lyrics are turned into (romantonative.LANGS), the tablet's
@@ -58,7 +63,9 @@ FILES = ("AbrilFatface-Regular.ttf", "Anton-Regular.ttf", "Cairo-Regular.ttf", "
          "TiroDevanagariHindi-Regular.ttf", "YuseiMagic-Regular.ttf", "ZenMaruGothic-Bold.ttf",
          "BalooTamma2-Regular.ttf", "BalooTammudu2-Regular.ttf", "HindSiliguri-Bold.ttf",
          "HindVadodara-Bold.ttf", "Manjari-Bold.ttf", "MuktaMahee-Bold.ttf", "MuktaMalar-Bold.ttf",
-         "NotoSansSinhala-Regular.ttf")
+         "NotoSansSinhala-Regular.ttf", "Baloo2-Regular.ttf", "BalooDa2-Regular.ttf", "BalooBhai2-Regular.ttf",
+         "BalooPaaji2-Regular.ttf", "BalooChettan2-Regular.ttf", "BalooBhaina2-Regular.ttf",
+         "DotGothic16-Regular.ttf")
 
 #: Unicode blocks of the Indian scripts after Devanagari (and Sinhala), by first code point.
 _BLOCKS = ((0x0980, "bengali"), (0x0A00, "gurmukhi"), (0x0A80, "gujarati"), (0x0B00, "oriya"),

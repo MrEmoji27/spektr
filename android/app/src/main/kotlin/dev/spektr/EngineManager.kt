@@ -1214,6 +1214,7 @@ object EngineManager {
     val SCRIPT_FONTS = listOf(
         ScriptFont("ZenMaruGothic-Bold.ttf", "Zen Maru Gothic", "Japanese", "歌のことば"),
         ScriptFont("DelaGothicOne-Regular.ttf", "Dela Gothic One", "Japanese", "歌のことば"),
+        ScriptFont("DotGothic16-Regular.ttf", "DotGothic16", "Japanese", "歌のことば"),
         ScriptFont("KaiseiDecol-Regular.ttf", "Kaisei Decol", "Japanese", "歌のことば"),
         ScriptFont("YuseiMagic-Regular.ttf", "Yusei Magic", "Japanese", "歌のことば"),
         ScriptFont("BlackHanSans-Regular.ttf", "Black Han Sans", "Korean", "노랫말"),
@@ -1221,6 +1222,7 @@ object EngineManager {
         ScriptFont("MaShanZheng-Regular.ttf", "Ma Shan Zheng", "Chinese", "歌声与光"),
         ScriptFont("ZCOOLKuaiLe-Regular.ttf", "ZCOOL KuaiLe", "Chinese", "歌声与光"),
         ScriptFont("Mukta-Bold.ttf", "Mukta", "Hindi", "गीत के बोल"),
+        ScriptFont("Baloo2-Regular.ttf", "Baloo 2", "Hindi", "गीत के बोल"),
         ScriptFont("Kalam-Bold.ttf", "Kalam", "Hindi", "गीत के बोल"),
         ScriptFont("RozhaOne-Regular.ttf", "Rozha One", "Hindi", "गीत के बोल"),
         ScriptFont("YatraOne-Regular.ttf", "Yatra One", "Hindi", "गीत के बोल"),
@@ -1244,6 +1246,7 @@ object EngineManager {
         ScriptFont("Mallanna-Regular.ttf", "Mallanna", "Telugu", "పాట మాటలు"),
         ScriptFont("BalooTammudu2-Regular.ttf", "Baloo Tammudu 2", "Telugu", "పాట మాటలు"),
         ScriptFont("Manjari-Bold.ttf", "Manjari", "Malayalam", "പാട്ടിന്റെ വരികൾ"),
+        ScriptFont("BalooChettan2-Regular.ttf", "Baloo Chettan 2", "Malayalam", "പാട്ടിന്റെ വരികൾ"),
         ScriptFont("Gayathri-Bold.ttf", "Gayathri", "Malayalam", "പാട്ടിന്റെ വരികൾ"),
         ScriptFont("NotoSerifMalayalam-Regular.ttf", "Noto Serif Malayalam", "Malayalam", "പാട്ടിന്റെ വരികൾ"),
         ScriptFont("Cairo-Regular.ttf", "Cairo", "Arabic", "كلمات الأغنية"),
@@ -1273,15 +1276,21 @@ object EngineManager {
      *  Japanese song: its kanji would draw a Chinese song's hanzi in a Japanese hand. */
     val STYLE_FACES: Map<String, List<String>> = linkedMapOf(
         "bold" to listOf("Anton-Regular.ttf", "Mukta-Bold.ttf", "Cairo-Regular.ttf", "DelaGothicOne-Regular.ttf"),
-        "rounded" to listOf("Comfortaa-Regular.ttf", "Cairo-Regular.ttf", "ZenMaruGothic-Bold.ttf"),
+        "rounded" to listOf("Comfortaa-Regular.ttf", "Cairo-Regular.ttf", "ZenMaruGothic-Bold.ttf",
+            "Baloo2-Regular.ttf", "BalooDa2-Regular.ttf", "BalooBhai2-Regular.ttf", "BalooPaaji2-Regular.ttf",
+            "BalooChettan2-Regular.ttf", "BalooBhaina2-Regular.ttf"),
         "serif" to listOf("AbrilFatface-Regular.ttf", "TiroDevanagariHindi-Regular.ttf",
             "NotoNastaliqUrdu-Regular.ttf", "KaiseiDecol-Regular.ttf"),
         "handwritten" to listOf("PatrickHand-Regular.ttf", "Kalam-Bold.ttf", "NotoNastaliqUrdu-Regular.ttf",
             "YuseiMagic-Regular.ttf"),
-        "pixel" to listOf("PressStart2P-Regular.ttf"),
+        "pixel" to listOf("PressStart2P-Regular.ttf", "DotGothic16-Regular.ttf"),
     )
     private val JAPANESE_FACES = setOf("DelaGothicOne-Regular.ttf", "ZenMaruGothic-Bold.ttf",
-        "KaiseiDecol-Regular.ttf", "YuseiMagic-Regular.ttf")
+        "KaiseiDecol-Regular.ttf", "YuseiMagic-Regular.ttf", "DotGothic16-Regular.ttf")
+    /** Variable faces drawn at a set weight, as the desktop's FACES: Baloo at 600 for rounded. */
+    private val FACE_WEIGHT = mapOf("Baloo2-Regular.ttf" to 600, "BalooDa2-Regular.ttf" to 600,
+        "BalooBhai2-Regular.ttf" to 600, "BalooPaaji2-Regular.ttf" to 600,
+        "BalooChettan2-Regular.ttf" to 600, "BalooBhaina2-Regular.ttf" to 600)
     const val STYLE_PREFIX = "style:"
 
     /** The styles each stage mode offers, as the desktop's (fontstyles.offered): TTY is a
@@ -1302,8 +1311,9 @@ object EngineManager {
         val japanese = key.endsWith("|ja")
         val families = STYLE_FACES[name].orEmpty().filter { japanese || it !in JAPANESE_FACES }.mapNotNull { f ->
             runCatching {
-                android.graphics.fonts.FontFamily.Builder(
-                    android.graphics.fonts.Font.Builder(context.assets, "fonts/script/$f").build()).build()
+                val font = android.graphics.fonts.Font.Builder(context.assets, "fonts/script/$f")
+                FACE_WEIGHT[f]?.let { font.setFontVariationSettings("'wght' $it").setWeight(it) }
+                android.graphics.fonts.FontFamily.Builder(font.build()).build()
             }.getOrNull()
         }
         if (families.isEmpty()) return android.graphics.Typeface.DEFAULT
