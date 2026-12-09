@@ -794,6 +794,11 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   then runs one letter again; or it bounces as a spectrum and locks into the letters, and now
   and then a wave of black LED cells drops through it.
   During a song in another script it sweeps into that language as soon as the song is found.
+
+  ![The name on the home screen arriving three ways: neon, a light streak along each letter's strokes, an equaliser](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero-intros.avif)
+
+  <sub>The three intros on the tablet, <code>ruby</code>: neon, light streak, equaliser.</sub>
+
 - **The quiet modes breathe on the home screen.** Before capture there is no sound, and the
   meters, the scopes, Warp and Twin Storms lay flat. They drift a little now: low bars
   swaying, a slow figure turning, stars moving, the storms turning slowly. Nothing to dance to, only a sign of life.
