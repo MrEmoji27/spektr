@@ -420,9 +420,15 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         }
         if (!armed) return@LaunchedEffect
         heroFlickered = true
-        val start = androidx.compose.runtime.withFrameNanos { it }
-        while (flickMs < HERO_FLICKER_MAX_MS) {
-            flickMs = (androidx.compose.runtime.withFrameNanos { it } - start) / 1e6f
+        // Timed by frames, each step at most HERO_STEP_MAX_MS: a stall just after the hand-over
+        // (the engine's first frames) pauses the reveal instead of playing it unseen.
+        var last = androidx.compose.runtime.withFrameNanos { it }
+        var ms = 0f
+        while (ms < HERO_FLICKER_MAX_MS) {
+            val now = androidx.compose.runtime.withFrameNanos { it }
+            ms += ((now - last) / 1e6f).coerceAtMost(HERO_STEP_MAX_MS)
+            last = now
+            flickMs = ms
         }
         flickMs = 1e9f
     }
@@ -545,10 +551,20 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
 /** Set when the intro hands over to home: the name's launch flicker waits for it, so it is seen. */
 internal var heroIntroDone by mutableStateOf(false)
 
-/** The launch flicker has played: once a process, never on the way back from a capture. */
+/** The launch flicker has played: once a launch, never on the way back from a capture. */
 private var heroFlickered = false
 
-/** Which launch intro plays, picked at random once a process: "flicker" (a neon sign striking),
+/** A new launch (the activity made again, the process still alive): the start screen plays, so
+ *  the name waits for it and strikes again, with a fresh pick of intro. Both flags lived for the
+ *  process, so a second launch armed the name under the start screen and found it already played:
+ *  it went straight to its idle (user, 2026-12-09). */
+internal fun heroIntroArm() {
+    heroIntroDone = false
+    heroFlickered = false
+    heroIntroKind = HERO_INTROS.random()
+}
+
+/** Which launch intro plays, picked at random each launch ([heroIntroArm]): "flicker" (a neon sign striking),
  *  "streak" (a beam of light runs the word letter by letter and lights each one top to bottom) or
  *  "bars" (the word is a spectrum that bounces, then locks into the letters, left to right).
  *  Debug builds can pin one (`--es herointro streak`). */
@@ -973,6 +989,7 @@ private fun heroBands(text: String, layout: androidx.compose.ui.text.TextLayoutR
 
 /** The launch flicker is over by now, however many characters. */
 private const val HERO_FLICKER_MAX_MS = 3800f
+private const val HERO_STEP_MAX_MS = 50f
 
 /** One character's brightness, 0 to 1, [ms] into the flicker. Each strikes like a tube on its
  *  own turn (an order that jumps about the word): a blip, dark, a dim try, dark, on, each step

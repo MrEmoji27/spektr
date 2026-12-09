@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
         EngineManager.start(applicationContext)
         NowPlaying.refresh(applicationContext)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        heroIntroArm()                                  // this launch's start screen, then the name
         setContent {
             LaunchedEffect(Unit) {
                 snapshotFlow { EngineManager.fullScreen }.collect { applyFullScreen(it) }
