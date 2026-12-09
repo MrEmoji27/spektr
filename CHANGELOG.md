@@ -32,7 +32,9 @@ pen runs each stroke with ribbons, ink and a spark; every other name only got a 
 across. Now any name without a table is traced round its outline (`heroOutlineLetters`): the whole
 name's outline from its own face in one go (joined scripts keep their shapes), its contours given
 to the letter they sit over, letters in reading order, each contour a stroke for the same pen.
-Recorded on the tablet in Japanese, Hindi and Arabic.
+Recorded on the tablet in Japanese, Hindi and Arabic. First cut drew the ink as a thin band on
+the edge, so letters showed hollow until they sealed (the user asked why); the ink is now as wide
+as each letter's own stroke, measured as 2 x area / perimeter of its outline.
 
 **Fixed: the Android name's arrival in Arabic ran backwards (2026-12-10).** The user asked if
 the three arrivals work in other languages. Recorded on the tablet in Japanese, Hindi and Arabic:

@@ -796,13 +796,10 @@ private fun heroOutlineLetters(
         groups[k - 1].add(c)
     } while (pm.nextContour())
     val order = if (rtl) groups.reversed() else groups
-    val width = fontPx * 0.2f
     val step = fontPx * 0.03f
     val letters = order.filter { it.isNotEmpty() }.map { contours ->
         val glyph = android.graphics.Path().apply { contours.forEach { addPath(it) } }
-        val lens = contours.map { android.graphics.PathMeasure(it, true).length }
-        val most = lens.max().coerceAtLeast(1f)
-        val strokes = contours.mapIndexed { j, c ->
+        val samples = contours.map { c ->
             val m = android.graphics.PathMeasure(c, true)
             val n = maxOf(8, (m.length / step).toInt())
             val xs = FloatArray(n + 1)
@@ -812,8 +809,25 @@ private fun heroOutlineLetters(
                 m.getPosTan(m.length * i / n, pos, null)
                 xs[i] = pos[0]; ys[i] = pos[1]
             }
-            val run = FloatArray(n + 1)
-            for (i in 1..n) run[i] = run[i - 1] + kotlin.math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+            xs to ys
+        }
+        // The ink runs along the outline, so it must reach right across the stroke from one side
+        // or the letter shows hollow until it seals. A stroke's thickness is 2 x area / perimeter
+        // (area by the shoelace, holes wound the other way); the ink is centred on the edge, so
+        // its width is twice that, with a margin.
+        var area = 0f
+        var perimeter = 0f
+        for ((xs, ys) in samples) for (i in 1 until xs.size) {
+            area += xs[i - 1] * ys[i] - xs[i] * ys[i - 1]
+            perimeter += kotlin.math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+        }
+        val thick = if (perimeter > 0f) kotlin.math.abs(area) / perimeter else fontPx * 0.1f
+        val width = (2.4f * thick).coerceIn(fontPx * 0.12f, fontPx * 0.6f)
+        val lens = samples.map { (xs, ys) -> (1 until xs.size).sumOf { kotlin.math.hypot(xs[it] - xs[it - 1], ys[it] - ys[it - 1]).toDouble() }.toFloat() }
+        val most = lens.max().coerceAtLeast(1f)
+        val strokes = samples.mapIndexed { j, (xs, ys) ->
+            val run = FloatArray(xs.size)
+            for (i in 1 until xs.size) run[i] = run[i - 1] + kotlin.math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
             val from = 0.3f * j / contours.size
             HeroStroke(xs, ys, run, width, from, from + 0.26f + 0.14f * lens[j] / most)
         }

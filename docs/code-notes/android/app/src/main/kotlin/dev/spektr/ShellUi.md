@@ -135,7 +135,9 @@ Japanese, Hindi and Arabic (debug `--es herolang`, `--es herointro`).
 the whole name's outline (`Paint.getTextPath` with the face `heroName` kept in `heroLocalFaces`,
 at the layout's line left and baseline), walks its contours (`PathMeasure`), gives each to the
 letter band (`heroBands`) its centre sits in, and orders letters by reading order. Each contour is
-sampled into a `HeroStroke` (a point every 0.03 font sizes, width 0.2 font sizes, contours of a
+sampled into a `HeroStroke` (a point every 0.03 font sizes; width 2.4 x the letter's stroke
+thickness, 2 x area / perimeter by the shoelace, held to 0.12..0.6 font sizes, so the ink
+centred on the edge reaches right across the stroke and the letter never shows hollow; contours of a
 letter starting 0.3 s apart in share, longer ones longer). The existing `traceInk`, `traceLight`
 and `traceIdle` draw them unchanged: ribbons round the outline inside the glyph, the ink behind,
 the glyph sealing at the end. The plain beam (`streakMask`, `streakLight`, `streakIdle`) is left
