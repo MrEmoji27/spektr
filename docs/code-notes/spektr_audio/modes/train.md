@@ -57,3 +57,13 @@ Each fir only touches the columns under it, `at - half` to `at + half` (wrapping
 loop). Past `half` its side is below zero, so the undergrowth wins there anyway. The old
 version did the whole loop (four screens wide) for every fir; same picture, bit for bit,
 but it was part of the one-off scene build that lands on the first frame.
+
+## Houses seated, walls drawn (2026-12-09)
+
+The user: "the houses on the terrain are not proper". Two faults, the same in the grid and the
+tablet shader. A house stood on the hill's height under its centre only, so on a slope one side
+floated and the other sank: each house now keeps `low`, the lowest hill top under its whole
+width, taken once when the scene is made, and stands on it (the uphill side is cut into the
+slope). The walls were only filled black, which is nothing against the night sky: a house was a
+roof and two windows in the air. Both walls are drawn now at the eave's level (0.35), in
+`_render` and in the shader (`X < a + 0.5 || X >= b - 1.5`). Checked on the tablet by screencap.

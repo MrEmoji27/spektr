@@ -2921,6 +2921,7 @@ float scene(float X, float Ys) {
         float topW = base - wall;
         if (rr >= topW && rr < base) heat = 0.0;
         if (line(Ys, topW)) heat = 0.35;
+        if ((X < a + 0.5 || X >= b - 1.5) && rr >= topW && rr < base) heat = 0.35;   // the walls
         float u = abs((X - (a + b) * 0.5) / max(1.0, (b - a) * 0.5));
         float ry = topW - roof * (1.0 - u) - 0.5;      // int() of it, on average
         if (Ys >= ry && rr < topW) heat = 0.0;

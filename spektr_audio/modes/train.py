@@ -137,8 +137,11 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
         if rng.random() < 0.55:
             w = dc * (0.018 + 0.016 * rng.random())
             h = sh * (0.03 + 0.025 * rng.random())
+            # Seated on the lowest ground under its whole width: by the centre alone a house on a
+            # slope floated on one side and sank on the other (user, 2026-12-09).
+            span = np.arange(int(at - w / 2), int(at + w / 2) + 2) % loop_hill
             houses.append({"x": float(at), "w": float(w), "h": float(h), "dim": float(rng.random() < 0.3),
-                           "roof": float(0.5 + 0.4 * rng.random())})
+                           "roof": float(0.5 + 0.4 * rng.random()), "low": float(hill[span].min())})
             at += w * (1.4 + 1.5 * rng.random())
         else:
             at += dc * (0.05 + 0.2 * rng.random())
@@ -317,12 +320,17 @@ def _heat(ctx: Ctx, st: dict, dr: int, dc: int) -> np.ndarray:
         a, b = int(sx - h["w"] / 2), int(sx + h["w"] / 2) + 1
         if b <= 0 or a >= dc:
             continue
-        base = int(yh - hill[int(h["x"]) % loop]) + 1
+        base = int(yh - h["low"]) + 1
         wall = int(h["h"] * 0.55)
         roof = int(h["h"] * 0.45 * h["roof"]) + 1
         aa, bb = max(0, a), min(dc, b)
         heat[max(0, base - wall):base, aa:bb] = 0.0
         heat[max(0, base - wall), aa:bb] = 0.35
+        # The walls drawn as well as filled: black on the night sky, a house was a roof and two
+        # windows hanging in the air.
+        for c in (a, b - 1):
+            if 0 <= c < dc:
+                heat[max(0, base - wall):base, c] = 0.35
         # The roof: a ridge rising from both eaves.
         for c in range(aa, bb):
             u = abs((c - (a + b) / 2) / max(1.0, (b - a) / 2))
@@ -523,7 +531,7 @@ def _houses_on_screen(st: dict, dr: int, dc: int) -> list:
             continue
         if int(sx + h["w"] / 2) + 1 <= 0 or int(sx - h["w"] / 2) >= dc:
             continue
-        base = int(yh - hill[int(h["x"]) % loop]) + 1
+        base = int(yh - h["low"]) + 1
         light = max(st["lit"].get(i, 0.0), 0.35 * h["dim"])
         out.append((sx, h["w"], base, int(h["h"] * 0.55), int(h["h"] * 0.45 * h["roof"]) + 1, light))
     return out[:MAX_HOUSES]
