@@ -96,6 +96,16 @@ class PyEngine private constructor(
         engine.callAttr("user_theme_names").asList().map { it.toString() }
 
     /** Toggles true black and returns the colours that follow from it. */
+    /** Christmas Tree in its own colours (the "christmas" theme, that mode's only) or the theme's. */
+    fun setTreeColours(on: Boolean): Boolean = engine.callAttr("set_tree_colours", on).toBoolean()
+
+    /** The tree's own colours, in the order its tinted frames index them (bridge `tree_hexes`). */
+    fun treePalette(): Palette = Palette(
+        ramp = engine.callAttr("tree_hexes").asList().map { hexToArgb(it.toString()) }.toIntArray(),
+        bg = hexToArgb("#000000"),
+        fg = hexToArgb("#ffe9a8"),
+    )
+
     fun setOled(on: Boolean): Palette? =
         toPalette(engine.callAttr("set_oled", on).asList(), "oled")
 

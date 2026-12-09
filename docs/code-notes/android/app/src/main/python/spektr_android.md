@@ -908,3 +908,9 @@ the dot path took no turn at all. The header's ``h`` is 16 bits: the low byte th
 a dot frame), the high byte 0 for a still theme or ``1 + _rainbow_shift()``. Kotlin's colouring
 passes (field, dots, the JP words) add it, spread one full turn across the width: the same picture
 ``_rainbow`` makes of a grid.
+
+## Tree colours (2026-12-10)
+
+`set_tree_colours(on)` and `tree_hexes()`: Christmas Tree in its own colours, as the desktop's
+`christmas_colours`. On, its Ctx gets `paint="christmas"`, its GPU frame carries tints (float 7),
+and the header's rainbow turn is 0 for it.

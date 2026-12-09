@@ -84,6 +84,42 @@ STEP = 0.7
 
 # Kinds, back to front: a dot of a lower kind under a cover of a higher one is not drawn.
 SKY, GROUND_K, TRUNK, TREE_K, BEAD, WIRE, BAUBLE, BULB, STAR, GIFT = range(10)
+
+# ── the tree's own colours (the "christmas" theme, this mode only) ───────────────────────────
+#: Colour groups, each a run of PAINT_LEVELS steps in the paint table (``paint_table``): a dot's
+#: group is its tint, its step its light.
+(T_GREEN, T_BARK, T_RED, T_GOLD, T_SNOW, T_SKY, T_BLUE, T_PURPLE, T_SILVER, T_CRIMSON) = range(10)
+PAINT_COLOURS = ("#1f9e4a", "#8a5a33", "#ff2a2a", "#ffc83d", "#e8f1ff",
+                 "#9fb8ff", "#3f7bff", "#b04dff", "#c9d3df", "#d0103a")
+PAINT_LEVELS = 17
+#: The GPU's light-with-tint step (``_gpu_tint``): lights run 0 to under this.
+GPU_TINT_STRIDE = 4.0
+#: How pale each group's brightest steps go: the reds hardly at all, or a lit bulb reads pink.
+PAINT_PALE = (0.26, 0.2, 0.06, 0.2, 0.26, 0.26, 0.24, 0.24, 0.26, 0.08)
+#: Each kind's tint unless its builder gave one: the needles and the light string green, the
+#: trunk bark, the bulbs red, the star and the bead garland gold, the snow white.
+KIND_TINT = (T_SKY, T_SNOW, T_BARK, T_GREEN, T_GOLD, T_GREEN, T_GOLD, T_RED, T_GOLD, T_CRIMSON)
+#: The presents left to right, and the baubles in turn.
+GIFT_TINTS = (T_CRIMSON, T_BLUE, T_GOLD, T_PURPLE, T_SILVER)
+BAUBLE_TINTS = (T_GOLD, T_SILVER, T_BLUE, T_CRIMSON, T_PURPLE)
+
+
+def paint_table() -> list[str]:
+    """The tree's own colours: each group in PAINT_LEVELS steps, dark to its full colour to a
+    little paler, as a theme's ramp runs. Entry ``tint * PAINT_LEVELS + level``."""
+    t = np.linspace(0.0, 1.0, PAINT_LEVELS)
+    light = 0.16 + 0.84 * np.minimum(1.0, t / 0.72) ** 1.25
+    rise = np.clip((t - 0.72) / 0.28, 0.0, 1.0)
+    out = []
+    for h, pale in zip(PAINT_COLOURS, PAINT_PALE):
+        white = pale * rise
+        c = np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float64) / 255.0
+        c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+        lin = c[None, :] * light[:, None]
+        lin = lin + (1.0 - lin) * white[:, None]
+        rgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(lin, 1 / 2.4) - 0.055)
+        out += ["#%02x%02x%02x" % tuple(int(v) for v in np.clip(np.rint(q * 255.0), 0, 255)) for q in rgb]
+    return out
 #: A cell's light comes from the tree's light (these kinds), a bulb, the star or the sky.
 _BODY = (GROUND_K, TRUNK, TREE_K, BEAD, WIRE, BAUBLE, GIFT)
 
@@ -119,6 +155,7 @@ class _Geo:
         self.covers: list = []                          # (kind, kind of shape, params)
         self.bulbs: dict = {}
         self.star: dict = {}
+        self.tint = -1.0                                # the parts' colour group; -1 their kind's
 
     # Model space: x right, y up from the snow, z toward us, in column dots.
     def proj(self, p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -141,7 +178,7 @@ class _Geo:
         if n == 0:
             return
         cols = [np.broadcast_to(np.asarray(q, np.float64).reshape(-1) if np.ndim(q) else q, (n,))
-                for q in (kind, v0, v1, h, birth, owner)]
+                for q in (kind, v0, v1, h, birth, owner, self.tint)]
         self.segs.append(np.column_stack([a, b] + cols))
 
     def line(self, pts, kind, v, h, birth, owner=-1, closed=False) -> None:
@@ -169,7 +206,7 @@ class _Geo:
         if n == 0:
             return
         cols = [np.broadcast_to(np.asarray(q, np.float64).reshape(-1) if np.ndim(q) else q, (n,))
-                for q in (r, kind, v, h, birth, owner)]
+                for q in (r, kind, v, h, birth, owner, self.tint)]
         self.discs.append(np.column_stack([at] + cols))
 
     def speck(self, at, kind, v, h, birth, phase) -> None:
@@ -178,14 +215,19 @@ class _Geo:
         if n == 0:
             return
         cols = [np.broadcast_to(np.asarray(q, np.float64).reshape(-1) if np.ndim(q) else q, (n,))
-                for q in (kind, v, h, birth, phase)]
+                for q in (kind, v, h, birth, phase, self.tint)]
         self.specks.append(np.column_stack([at] + cols))
 
     def done(self) -> dict:
-        def cat(parts, width):
-            return np.concatenate(parts).astype(np.float32) if parts else np.zeros((0, width), np.float32)
-        return {"segs": cat(self.segs, 10), "discs": cat(self.discs, 8), "balls": cat(self.balls, 7),
-                "specks": cat(self.specks, 7), "covers": self.covers, "bulbs": self.bulbs,
+        kt = np.array(KIND_TINT, np.float32)
+
+        def cat(parts, width, kind):
+            a = np.concatenate(parts).astype(np.float32) if parts else np.zeros((0, width), np.float32)
+            if kind is not None:                        # the last column, the tint: by kind if unset
+                a[:, -1] = np.where(a[:, -1] < 0, kt[a[:, kind].astype(np.int64)], a[:, -1])
+            return a
+        return {"segs": cat(self.segs, 11, 4), "discs": cat(self.discs, 9, 3), "balls": cat(self.balls, 8, None),
+                "specks": cat(self.specks, 8, 2), "covers": self.covers, "bulbs": self.bulbs,
                 "star": self.star, "H": self.H, "A": self.A, "sh": self.sh, "cx": self.cx,
                 "trunk": self.trunk}
 
@@ -407,18 +449,21 @@ def _baubles(g: _Geo, rng) -> None:
                 continue
             placed.append((at[0], at[1], r, y, rng.integers(3)))
             break
-    for x, y_row, r, y, style in placed:
+    for k, (x, y_row, r, y, style) in enumerate(placed):
+        g.tint = float(BAUBLE_TINTS[k % len(BAUBLE_TINTS)])
         h = float(_path(y, H))
         birth = 0.4 + 0.45 * (1.0 - (y / H - YB) / (YA - YB))
         a = np.linspace(0.0, TAU, 40, endpoint=False)
         g.line(np.stack([x + r * np.cos(a), y_row + r * np.sin(a) / A], 1), BAUBLE, 0.82, h, birth, closed=True)
-        g.balls.append(np.array([[x, y_row, r, 0.52, h, birth, style]]))
+        g.balls.append(np.array([[x, y_row, r, 0.52, h, birth, style, g.tint]]))
         g.disc([x - 0.36 * r, y_row - 0.36 * r / A], max(0.6, 0.2 * r), BAUBLE, 1.0, h, birth)
         cw, ch = 0.26 * r, 0.2 * r / A
         ctop = y_row - r / A - ch
+        tint, g.tint = g.tint, float(T_SILVER)          # the cap and its hook: metal
         g.line([[x - cw, y_row - r / A + 0.05 * ch], [x - cw, ctop], [x + cw, ctop], [x + cw, y_row - r / A + 0.05 * ch]],
                BAUBLE, 0.66, h, birth)
         g.seg([[x, ctop]], [[x, ctop - 0.45 * r / A]], BAUBLE, 0.5, 0.45, h, birth)
+        g.tint = tint
         if style == 1:
             for c0 in (-0.12, 0.12):
                 t = np.linspace(math.pi * 0.08, math.pi * 0.92, 18)
@@ -431,6 +476,7 @@ def _baubles(g: _Geo, rng) -> None:
         g.covers.append((BAUBLE, "disc", (np.array([[x, y_row]]), np.array([r * 1.04]))))
         g.covers.append((BAUBLE, "quad", np.array([[x - cw, y_row - r / A], [x - cw, ctop],
                                                   [x + cw, ctop], [x + cw, y_row - r / A]])))
+    g.tint = -1.0
 
 
 def _star(g: _Geo) -> None:
@@ -473,6 +519,7 @@ def _gifts(g: _Geo) -> None:
     specs = ((-0.345, 0.13, 0.085, 0.09, 0), (-0.2, 0.085, 0.125, 0.07, 1), (-0.11, 0.075, 0.055, 0.06, 2),
              (0.13, 0.11, 0.075, 0.08, 1), (0.265, 0.09, 0.105, 0.07, 0))
     for i, (xc, w, hgt, dep, wrap) in enumerate(specs):
+        g.tint = float(GIFT_TINTS[i % len(GIFT_TINTS)])
         birth = 0.82 + 0.03 * i
         hh = 0.02
         x0, x1 = (xc - w / 2) * H, (xc + w / 2) * H
@@ -535,6 +582,10 @@ def _gifts(g: _Geo) -> None:
         bow = np.stack([P(bc[0] - lw, bc[1] - lw * 0.1), P(bc[0] + lw, bc[1] - lw * 0.1),
                         P(bc[0] + lw, bc[1] + lw * 0.65), P(bc[0] - lw, bc[1] + lw * 0.65)])
         g.covers.append((GIFT, "quad", bow))
+
+
+def _gifts_done(g: _Geo) -> None:
+    g.tint = -1.0
 
 
 def _trunk_hw(y, H):
@@ -631,6 +682,7 @@ def build(dr: int, dc: int, aspect: float) -> dict:
     _baubles(g, rng)
     _star(g)
     _gifts(g)
+    _gifts_done(g)
     return g.done()
 
 
@@ -689,7 +741,7 @@ def _dots(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
     kind, weight, path, birth, owner (a bulb) and phase (a star's twinkle), ordered so the
     front-most is last."""
     A = geo["A"]
-    xs, ys, ks, vs, hs, bs, os_, ps = [], [], [], [], [], [], [], []
+    xs, ys, ks, vs, hs, bs, os_, ps, ts = [], [], [], [], [], [], [], [], []
     S = geo["segs"]
     if len(S):
         n = np.maximum(1, np.ceil(np.maximum(np.abs(S[:, 2] - S[:, 0]), np.abs(S[:, 3] - S[:, 1])) / STEP)).astype(np.int64) + 1
@@ -704,6 +756,7 @@ def _dots(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
         bs.append(S[own, 8])
         os_.append(S[own, 9])
         ps.append(np.zeros(len(own), np.float32))
+        ts.append(S[own, 10])
     D = geo["discs"].astype(np.float64)
     if len(D):
         rmax = float(D[:, 2].max())
@@ -716,10 +769,10 @@ def _dots(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
         own = np.nonzero(inside)[0]
         xs.append(px[inside])
         ys.append(py[inside])
-        for out, col in ((ks, 3), (vs, 4), (hs, 5), (bs, 6), (os_, 7)):
+        for out, col in ((ks, 3), (vs, 4), (hs, 5), (bs, 6), (os_, 7), (ts, 8)):
             out.append(D[own, col])
         ps.append(np.zeros(len(own)))
-    for x, y, r, v, h, birth, style in geo["balls"].astype(np.float64):
+    for x, y, r, v, h, birth, style, tint in geo["balls"].astype(np.float64):
         x0, x1 = int(x - r) - 1, int(x + r) + 2
         y0, y1 = int(y - r / A) - 1, int(y + r / A) + 2
         gx, gy = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
@@ -739,6 +792,7 @@ def _dots(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
         bs.append(np.full(m, birth))
         os_.append(np.full(m, -1.0))
         ps.append(np.zeros(m))
+        ts.append(np.full(m, tint))
     P = geo["specks"].astype(np.float64)
     if len(P):
         s = speck_block(geo["sh"])
@@ -754,6 +808,7 @@ def _dots(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
         bs.append(np.repeat(P[:, 5], rep))
         os_.append(np.full(len(P) * rep, -1.0))
         ps.append(np.repeat(P[:, 6], rep))
+        ts.append(np.repeat(P[:, 7], rep))
     x = np.floor(np.concatenate(xs)).astype(np.int32)
     y = np.floor(np.concatenate(ys)).astype(np.int32)
     kind = np.concatenate(ks).astype(np.int8)
@@ -788,7 +843,8 @@ def _dots(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
     pick = pick[order]
     return {"flat": flat[w][order], "kind": kind[order], "val": val[order],
             "h": np.concatenate(hs)[pick].astype(np.float32), "birth": np.concatenate(bs)[pick].astype(np.float32),
-            "owner": np.concatenate(os_)[pick].astype(np.int32), "phase": np.concatenate(ps)[pick].astype(np.float32)}
+            "owner": np.concatenate(os_)[pick].astype(np.int32), "phase": np.concatenate(ps)[pick].astype(np.float32),
+            "tint": np.concatenate(ts)[pick].astype(np.int8)}
 
 
 def _glows(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
@@ -979,7 +1035,9 @@ def _draw(sc: dict, p: float, dr: int, dc: int) -> dict:
     k = kind == SKY
     groups["sky"] = (has[k], d["phase"][o[k]])
     sky = d["flat"][sel][d["kind"][sel] == SKY]
-    return {"mask": mask.reshape(dr, dc), "groups": groups, "sky": sky}
+    tint = np.zeros((dr // 4) * cw, np.int8)
+    tint[has] = d["tint"][o]
+    return {"mask": mask.reshape(dr, dc), "groups": groups, "sky": sky, "tint": tint}
 
 
 def _snow(ctx: Ctx, st: dict, dr: int, dc: int, sh: float) -> np.ndarray:
@@ -999,8 +1057,9 @@ def _snow(ctx: Ctx, st: dict, dr: int, dc: int, sh: float) -> np.ndarray:
     return np.stack([x, sn["y"], sn["big"]], 1)
 
 
-def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int):
-    """This frame's light: each cell's from what it is, the glows, the rays and the snow."""
+def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int, tints: bool = False):
+    """This frame's light: each cell's from what it is, the glows, the rays and the snow. ``tints``
+    (the tree's own colours): also each cell's tint, from what lights it most."""
     t = float(ctx.t)
     geo, gl = sc["geo"], sc["glows"]
     ch, cw = dr // 4, dc // 2
@@ -1024,6 +1083,7 @@ def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int):
     if st["night"] < 0.05:
         flat[drawn["sky"]] = False                      # the night is out: no stars
     field = np.zeros(dr * dc, np.float32)
+    ftint = np.zeros(dr * dc, np.int8) if tints else None
     # Glows: a bulb's dot is lit when the bulb is bright enough for it.
     lv = np.concatenate([np.maximum(levels - GLOW_FROM, 0.0) / (1.0 - GLOW_FROM), [max(0.0, star - 0.45) * 1.6]]).astype(np.float32)
     if gl["idx"].size:
@@ -1032,13 +1092,18 @@ def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int):
         i = gl["idx"][on]
         flat[i] = True
         field[i] = np.minimum(1.0, have[on]) * gl["fall"][on] * 0.9 + 0.12
+        if tints:
+            ftint[i] = np.where(gl["own"][on] >= len(levels), T_GOLD, T_RED)
     # The star's rays, as long as its flare.
     reach = min(1.0, st["flare"] * 0.9)
     if gl["ray_idx"].size and reach > 0.05 and st["p"] > 0.0:
         on = gl["ray_t"] <= reach
         i = gl["ray_idx"][on]
         flat[i] = True
-        field[i] = np.maximum(field[i], star * (1.0 - gl["ray_t"][on] / reach) ** 1.2 * 0.9 + 0.1)
+        ray = star * (1.0 - gl["ray_t"][on] / reach) ** 1.2 * 0.9 + 0.1
+        if tints:
+            ftint[i] = np.where(ray >= field[i], T_GOLD, ftint[i])
+        field[i] = np.maximum(field[i], ray)
     # The snow.
     sn = _snow(ctx, st, dr, dc, geo["sh"])
     s = speck_block(geo["sh"])
@@ -1055,9 +1120,22 @@ def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int):
                 ok = (qx >= 0) & (qx < dc) & (qy >= 0) & (qy < dr)
                 i = qy[ok] * dc + qx[ok]
                 flat[i] = True
+                if tints:
+                    ftint[i] = np.where(field[i] <= 0.5, T_SNOW, ftint[i])
                 field[i] = np.maximum(field[i], 0.5)
-    light = np.maximum(light, cell_max(field.reshape(dr, dc)).reshape(-1))
-    return mask, light.reshape(ch, cw)
+    fc = cell_max(field.reshape(dr, dc)).reshape(-1)
+    if not tints:
+        return mask, np.maximum(light, fc).reshape(ch, cw), None
+    tint = drawn["tint"].copy()
+    lit = np.flatnonzero(field)
+    if lit.size:
+        order = lit[np.argsort(field[lit], kind="stable")]      # the brightest dot of a cell last
+        cell = (order // dc) // 4 * cw + (order % dc) // 2
+        ct = np.full(ch * cw, -1, np.int16)
+        ct[cell] = ftint[order]
+        over = (fc > light) & (ct >= 0)
+        tint[over] = ct[over]
+    return mask, np.maximum(light, fc).reshape(ch, cw), tint.reshape(ch, cw)
 
 
 # ── the GPU (the Android app) ────────────────────────────────────────────────────────────────
@@ -1104,6 +1182,13 @@ def _light(st: dict, kind, w, h, owner, phase, t: float, levels, star: float) ->
     return out.astype(np.float32)
 
 
+def _gpu_tint(light, tint):
+    """A light with its tint for the GPU (the tree's own colours): ``tint * 4 + light``, the light
+    held under 4. PointsGpu takes them apart again and keeps, a pixel, the brightest step and its
+    tint (``level * 10 + tint`` in its R8 picture: 17 x 10 fits)."""
+    return np.asarray(tint, np.float32) * np.float32(GPU_TINT_STRIDE) + np.clip(light, 0.0, GPU_TINT_STRIDE - 0.01)
+
+
 def christmas_tree_gpu(ctx: Ctx) -> np.ndarray | None:
     """Christmas Tree for a GPU (the Android app), on the points path (``_points``, no
     background): the music advanced exactly as for the dots, the scene built once a size and only
@@ -1136,32 +1221,35 @@ def christmas_tree_gpu(ctx: Ctx) -> np.ndarray | None:
     zeros = np.zeros(len(S), np.float32)
     l0 = _light(st, kind, S[:, 5], S[:, 7], S[:, 9], zeros, t, levels, star)
     l1 = _light(st, kind, S[:, 6], S[:, 7], S[:, 9], zeros, t, levels, star)
-    lines = [np.column_stack([S[:, 0], S[:, 1], l0, S[:, 2], S[:, 3], l1])]
+    own = ctx.paint == "christmas"
+    tint = _gpu_tint if own else (lambda light, t: light)
+    lines = [np.column_stack([S[:, 0], S[:, 1], tint(l0, S[:, 10]), S[:, 2], S[:, 3], tint(l1, S[:, 10])])]
     D = g["discs"][g["discs"][:, 6] <= p]
     ld = _light(st, D[:, 3], D[:, 4], D[:, 5], D[:, 7], np.zeros(len(D), np.float32), t, levels, star)
-    points = [np.column_stack([D[:, 0], D[:, 1], ld, DISC_KIND + np.maximum(D[:, 2], 0.6)])]
+    points = [np.column_stack([D[:, 0], D[:, 1], tint(ld, D[:, 8]), DISC_KIND + np.maximum(D[:, 2], 0.6)])]
     P = g["specks"][g["specks"][:, 5] <= p]
     if st["night"] < 0.05:
         P = P[P[:, 2] != SKY]
     lp = _light(st, P[:, 2], P[:, 3], P[:, 4], np.full(len(P), -1.0, np.float32), P[:, 6], t, levels, star)
     sp = g["s"] * 0.5
-    points.append(np.column_stack([P[:, 0] + sp, P[:, 1] + sp, lp, np.full(len(P), DISC_KIND + max(0.6, sp))]))
+    points.append(np.column_stack([P[:, 0] + sp, P[:, 1] + sp, tint(lp, P[:, 7]), np.full(len(P), DISC_KIND + max(0.6, sp))]))
     Bl = g["balls"][g["balls"][:, 5] <= p]
     if len(Bl):
         lb = Bl[:, 3] * (np.float32(_base(st)) + _wave(st, Bl[:, 4], t)) * 1.25
-        points.append(np.column_stack([Bl[:, 0], Bl[:, 1], lb, BALL_KIND + Bl[:, 2] * 0.97]))
+        points.append(np.column_stack([Bl[:, 0], Bl[:, 1], tint(lb, Bl[:, 7]), BALL_KIND + Bl[:, 2] * 0.97]))
     # Glows: a bulb above GLOW_FROM, the star.
     if bl:
         lv = np.maximum(levels - GLOW_FROM, 0.0) / (1.0 - GLOW_FROM)
         on = lv > 0.02
         if on.any():
-            points.append(np.column_stack([bl["at"][on, 0], bl["at"][on, 1], np.minimum(1.0, lv[on]) * 0.85,
+            points.append(np.column_stack([bl["at"][on, 0], bl["at"][on, 1], tint(np.minimum(1.0, lv[on]) * 0.85, T_RED),
                                            np.full(int(on.sum()), GLOW_KIND + 0.034 * H)]))
     sa = geo["star"]
     if sa and p > 0.0:
         sv = max(0.0, star - 0.45) * 1.6
         if sv > 0.02:
-            points.append(np.array([[sa["at"][0], sa["at"][1], min(1.0, sv) * 0.8, GLOW_KIND + sa["R"] * 1.9]]))
+            points.append(np.array([[sa["at"][0], sa["at"][1], float(tint(min(1.0, sv) * 0.8, T_GOLD)),
+                                     GLOW_KIND + sa["R"] * 1.9]]))
         reach = min(1.0, st["flare"] * 0.9)
         if reach > 0.05:
             R, A = sa["R"], geo["A"]
@@ -1170,17 +1258,19 @@ def christmas_tree_gpu(ctx: Ctx) -> np.ndarray | None:
                 a = -math.pi / 2 + math.pi / 5 / 2 + k * TAU / 8
                 long_ = 1.0 if k % 2 == 0 else 0.6
                 d0, d1 = R * 0.9, R * (0.9 + 3.6 * long_ * reach)
-                rays.append([sa["at"][0] + d0 * math.cos(a), sa["at"][1] + d0 * math.sin(a) / A, star * 0.9 + 0.1,
-                             sa["at"][0] + d1 * math.cos(a), sa["at"][1] + d1 * math.sin(a) / A, 0.1])
+                rays.append([sa["at"][0] + d0 * math.cos(a), sa["at"][1] + d0 * math.sin(a) / A,
+                             float(tint(star * 0.9 + 0.1, T_GOLD)),
+                             sa["at"][0] + d1 * math.cos(a), sa["at"][1] + d1 * math.sin(a) / A, float(tint(0.1, T_GOLD))])
             lines.append(np.array(rays))
     # The snow: small discs, the big flakes soft.
     sn = _snow(ctx, st, dr, dc, geo["sh"])
     big = sn[:, 2] > 0
-    points.append(np.column_stack([sn[:, 0], sn[:, 1], np.full(len(sn), 0.5),
+    points.append(np.column_stack([sn[:, 0], sn[:, 1], tint(np.full(len(sn), 0.5), T_SNOW),
                                    DISC_KIND + np.where(big, max(0.8, 0.0045 * H), max(0.6, 0.0025 * H))]))
     lut = ctx.ramp(LO + (1.0 - LO) * np.arange(17, dtype=np.float32) / 16.0)
     vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.01, 0, (), points=np.concatenate(points),
                                          lines=np.concatenate(lines))
+    vals[7] = 1.0 if own else 0.0                       # the lights carry their tint (PointsGpu uTints)
     return vals
 
 
@@ -1202,8 +1292,13 @@ def christmas_tree(ctx: Ctx):
     if _stale(st):
         st["drawn"] = _draw(sc, st["p"], dr, dc)
         st["drawn_p"] = st["p"]
-    mask, light = _paint(ctx, st, sc, st["drawn"], dr, dc)
+    own = ctx.paint == "christmas"
+    mask, light, tint = _paint(ctx, st, sc, st["drawn"], dr, dc, own)
     codes = pack_braille(mask)
+    if own:
+        # The tree's own colours: the widget paints with ``paint_table``, a group a tint.
+        level = np.rint(np.clip(light, 0.0, 1.0) * (PAINT_LEVELS - 1)).astype(np.int32)
+        return codes, tint.astype(np.int32) * PAINT_LEVELS + level
     q = np.round(np.clip(light, 0.0, 1.0) * 16.0) * (1.0 / 16.0)
     cidx = ctx.ramp(LO + (1.0 - LO) * q)
     return codes, cidx

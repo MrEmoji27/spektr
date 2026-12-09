@@ -44,6 +44,7 @@ from ..render import SPACE, direct, make_strips, sixel, textraster
 from ..render import stage as text_stage
 from ..render.palette import (
     RAINBOW_SECONDS_PER_CYCLE,
+    Theme,
     hex_to_rgb,
     rainbow_hues,
     rainbow_index,
@@ -53,6 +54,22 @@ from . import governor as eco_governor
 from . import postcard as postcard_view
 from .banner import CHROME_THEME, chrome_theme
 from .warm import ModeWarmer
+
+#: A theme one mode has to itself: Christmas Tree's own colours (green boughs, red bulbs, a gold
+#: star, presents each in its own colour). Listed with the themes only while that mode is on
+#: screen; the rest of spektr (the deck, banners, other modes) keeps the theme picked.
+XMAS_THEME = "christmas"
+XMAS_MODE = "Christmas Tree"
+XMAS_NOTE = "christmas — the tree's own colours, this mode only"
+
+
+def xmas_palette(transparent: bool) -> Palette:
+    """The tree's own colours as a palette: its paint table (modes/christmas.py ``paint_table``)."""
+    from ..modes.christmas import paint_table
+
+    theme = Theme(XMAS_THEME, "#1f9e4a", "#ff2a2a", "#ffc83d", "#000000", "#ffe9a8", "#ffc83d")
+    return Palette.from_hexes(theme, paint_table(), transparent)
+
 
 #: The lyric modes whose words can be drawn as real text, as on Android (spektr_android.STAGE_MODES).
 STAGE_MODES = frozenset({"Lyrics", "Lyric Line", "TTY"})
@@ -260,6 +277,10 @@ class AudioVisualizer(Widget):
         self._last_seq = -1
 
         self._preview: str | None = None
+        #: The tree's own colours while a theme is only being looked at in the picker: True or
+        #: False then, None to follow ``settings.christmas_colours``.
+        self._xmas_view: bool | None = None
+        self._xmas_pal: Palette | None = None
         self._preview_mode: str | None = None
         self._dissolve_from: str | None = None
         self._dissolve_started = 0.0
@@ -638,14 +659,47 @@ class AudioVisualizer(Widget):
 
     @property
     def theme_names(self) -> list[str]:
-        return [AUTO, *self._themes.keys()]
+        own = [XMAS_THEME] if self.mode_name == XMAS_MODE else []
+        return [*own, AUTO, *self._themes.keys()]
 
     @property
     def theme_name(self) -> str:
-        return self._theme_name
+        return XMAS_THEME if self.xmas_showing() else self._theme_name
 
-    def apply_theme(self, name: str, *, remember: bool = True) -> str:
+    def xmas_showing(self) -> bool:
+        """Whether the tree on screen is in its own colours (``XMAS_THEME``)."""
+        if self.mode_name != XMAS_MODE:
+            return False
+        view = self._xmas_view
+        return bool(self.settings.christmas_colours) if view is None else view
+
+    def _own_paint(self, name: str) -> str:
+        """What a mode paints with besides the theme's ramp (``Ctx.paint``): the tree its own
+        colours, but not through a morph, where both pictures share the theme."""
+        if name == XMAS_MODE and self._dissolve_from is None and self.xmas_showing():
+            return XMAS_THEME
+        return ""
+
+    def apply_theme(self, name: str, *, remember: bool = True, own: bool = True) -> str:
+        """``own``: picked for the mode on screen (the picker, the cycle key), so on Christmas Tree
+        it also says whether the tree keeps its own colours. Shuffle passes False: the theme
+        changes for the others and the tree keeps what it had."""
         crash.scene(theme=name)
+        if name == XMAS_THEME:
+            if self.mode_name != XMAS_MODE:
+                return self.palette.note
+            if remember and self._preview is not None and self._preview != self._theme_name:
+                self.apply_theme(self._preview, remember=False, own=False)   # the others' theme as it was
+            self._xmas_view = None if remember else True
+            if remember:
+                self.settings.christmas_colours = True
+            self._invalidate()
+            self._refresh_unless_direct()
+            return XMAS_NOTE
+        if own and self.mode_name == XMAS_MODE:
+            self._xmas_view = None if remember else False
+            if remember:
+                self.settings.christmas_colours = False
         if name == AUTO:
             derived = theme_from_textual(self.app)
             if derived is not None:
@@ -721,17 +775,24 @@ class AudioVisualizer(Widget):
     def commit_theme(self) -> None:
         self._preview = None
         self.settings.theme = self._theme_name
+        if self.mode_name == XMAS_MODE and self._xmas_view is not None:
+            self.settings.christmas_colours = self._xmas_view
+        self._xmas_view = None
         self._dress_chrome()
 
     def cancel_theme_preview(self) -> None:
         if self._preview is not None:
-            self.apply_theme(self._preview, remember=False)
+            self.apply_theme(self._preview, remember=False, own=False)
             self._preview = None
+        if self._xmas_view is not None:
+            self._xmas_view = None
+            self._invalidate()
+            self._refresh_unless_direct()
 
     def cycle_theme(self, step: int = 1) -> str:
         names = self.theme_names
         try:
-            i = names.index(self._theme_name)
+            i = names.index(self.theme_name)
         except ValueError:
             i = 0
         return self.apply_theme(names[(i + step) % len(names)])
@@ -1140,16 +1201,24 @@ class AudioVisualizer(Widget):
         phase = (time.monotonic() - self._t0) / RAINBOW_SECONDS_PER_CYCLE
         return rainbow_paint(codes, cidx, bidx, phase, self._rainbow_style())
 
-    def _paint_palette(self) -> Palette:
+    def _paint_palette(self, name: str | None = None) -> Palette:
         """The palette the picture is painted with: the theme's own, or for an animated theme
-        laying its light (``_rainbow_style``) the paint table ``_animate_ramp`` points into."""
+        laying its light (``_rainbow_style``) the paint table ``_animate_ramp`` points into, or
+        the tree's own colours (``XMAS_THEME``). ``name``: a mode drawn off the screen's own
+        picture (a banner's), painted as that mode would be."""
         p = self.palette
-        if getattr(p.theme, "animated", False) and self._rainbow_style() == "light":
+        if self._own_paint(self.mode_name if name is None else name) == XMAS_THEME:
+            if self._xmas_pal is None or self._xmas_pal.transparent != p.transparent:
+                self._xmas_pal = xmas_palette(p.transparent)
+            p = self._xmas_pal
+        elif getattr(p.theme, "animated", False) and self._rainbow_style() == "light":
             key = (p.theme, p.transparent)
             if getattr(self, "_table_key", None) != key:
                 self._table_pal = Palette(p.theme, p.transparent, table=True)
                 self._table_key = key
             p = self._table_pal
+        if name is not None:
+            return p
         if p is not getattr(self, "_painted_with", p):
             # The same indices mean other colours now: everything is drawn again.
             self._screen.forget()
@@ -1210,7 +1279,7 @@ class AudioVisualizer(Widget):
             dt=dt,
             energy=self._energy(),
             silent=frame.silent,
-            palette=self.palette,
+            palette=self.palette, paint=self._own_paint(name),
             state=state,
             bars=self.settings.bands,
             onset_seq=self._reaction.onset_seq(frame, m), drops=self._reaction.drops,
@@ -1736,7 +1805,7 @@ class AudioVisualizer(Widget):
             bidx = None
 
         clear = bidx == 0 if bidx is not None and self.palette.transparent else None
-        if getattr(self.palette.theme, "animated", False):
+        if getattr(self.palette.theme, "animated", False) and not self._own_paint(self.mode_name):
             cidx, bidx = self._animate_ramp(codes, cidx, bidx, w)
         return codes, cidx, bidx, clear
 
@@ -1850,7 +1919,7 @@ class AudioVisualizer(Widget):
             wave=self._trace.value if self._trace.value is not None else frame.wave,
             stereo=frame.stereo, frame=self._frame, t=time.monotonic() - self._t0,
             dt=getattr(self, "_dt", 1.0 / self._fps), energy=self._energy(),
-            silent=frame.silent, palette=self.palette, state=self._mini_states["state"],
+            silent=frame.silent, palette=self.palette, paint=self._own_paint(name), state=self._mini_states["state"],
             bars=self.settings.bands, onset_seq=self._reaction.onset_seq(frame, m), onsets=onsets,
             drops=self._reaction.drops,
             onset_strength=self._reaction.onset_strength(frame, m), flux=self._reaction.flux(frame), tempo_bpm=frame.tempo_bpm,
@@ -1875,9 +1944,9 @@ class AudioVisualizer(Widget):
                 out = validate(out, w, h)
             codes, cidx = out[0], out[1]
             bidx = out[2] if len(out) == 3 else None
-            if getattr(self.palette.theme, "animated", False):
+            if getattr(self.palette.theme, "animated", False) and not self._own_paint(name):
                 cidx, bidx = self._animate_ramp(codes, cidx, bidx, w)
-            strips = None if np.isin(codes, _BLANKS).all() else make_strips(codes, cidx, self._paint_palette(), bidx, None)
+            strips = None if np.isin(codes, _BLANKS).all() else make_strips(codes, cidx, self._paint_palette(name), bidx, None)
         except (Exception, BadModeOutput):  # noqa: BLE001 — a mode too small to draw gets the strip
             self._mini_skip.add(name)
             return None

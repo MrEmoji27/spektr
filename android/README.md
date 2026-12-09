@@ -49,7 +49,8 @@ off holds everything still. The mode picker offers 87 of the engine's 106 modes,
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when
-yours looks like a theme that exists). The twelve `(o)` mode variants are not offered:
+yours looks like a theme that exists). On Christmas Tree the picker also offers `christmas (this
+mode)`, the tree's own colours, on unless another theme is picked on it. The twelve `(o)` mode variants are not offered:
 they use Unicode 16 octants, which no Android font currently provides. Tetris,
 Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop.
 

@@ -102,3 +102,25 @@ half width. The spines stay, so the boughs grow out of it. Same for the GPU, whi
 segments. The presents moved apart (-0.345, -0.2, -0.11 | 0.13, 0.265 of the tree's height) so the
 foot stands in the snow between them. `_bare` has its own generator: the baubles and the rest keep
 the places they had.
+
+## Its own colours (2026-12-10)
+
+The user: green for the branches, red for the bulbs, gold for the star, presents in different
+colours, a theme only this mode has. A theme is one ramp, and a mode only says how bright a cell
+is, so the tree brings its own paint table: `PAINT_COLOURS`, ten groups of `PAINT_LEVELS` (17)
+steps, dark to full to a little pale (`PAINT_PALE`: the reds barely, or a lit bulb reads pink).
+
+Every part carries a tint, the last column of the segment, disc, ball and speck arrays: `_Geo.tint`
+when the builder sets one (each bauble `BAUBLE_TINTS`, its cap silver; each present `GIFT_TINTS`),
+else its kind's (`KIND_TINT`). `_dots` and `_draw` carry it to each cell (the front-most dot's).
+`_paint(..., tints=True)` also gives each cell's tint for the frame: where a glow, ray or flake
+lights a cell more than its own dot, the tint is that light's (a bulb's glow red, the star's gold,
+snow white). With `ctx.paint == "christmas"` the mode returns `tint * PAINT_LEVELS + level`; the
+widget paints those with `xmas_palette` (ui/widget.py). Without it, the old ramp as before.
+
+On the GPU (`christmas_tree_gpu` with `ctx.paint`): every light goes as `_gpu_tint`, `tint *
+GPU_TINT_STRIDE + light`, and float 7 of the frame is 1. PointsGpu's point and line shaders split
+it again and write `level * 10 + tint` into their R8 picture; GL_MAX keeps the brightest step, the
+higher tint on a tie. OUT_FS turns that into `tint * 17 + level`, and GridRenderer paints the frame
+with the tree's table (`EngineManager.treePalette`, from the bridge's `tree_hexes`). No rainbow
+turn on those frames. The bridge's `set_tree_colours` is the desktop's `christmas_colours`.

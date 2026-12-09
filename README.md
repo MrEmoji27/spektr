@@ -411,6 +411,12 @@ you want to try the settings its maker runs every day. Eighty themes are built i
 `tangerine`, `indigo`, the light ones `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`, plus `auto`, which builds a ramp from whatever Textual theme your
 terminal is wearing.
 
+`christmas` belongs to one mode. It shows at the top of the `t` picker only while Christmas Tree
+is on screen, and it is on there unless you pick another theme for the tree: green boughs, red
+bulbs, a gold star and garland, baubles and presents each in their own colour, white snow. The
+deck, the banners and every other mode keep the theme you picked. Pick another theme while the tree
+is up and the tree takes that one; pick `christmas` again to give it back its colours.
+
 `rainbow` is animated. Its colours drift sideways in time, and the loop closes on itself so
 there is no seam to jump at. It keeps each mode's light: a dim star stays dim and the moon stays
 bright, each in its column's colour. The flowing modes (Plasma, Chladni, Dither, the hearts, the

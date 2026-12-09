@@ -106,6 +106,8 @@ FPS_CHOICES = (24, 30, 36, 48, 56, 60, 72, 90, 120, 144, FPS_UNLIMITED)
 class Settings:
     mode: str = "Bars"
     theme: str = "classic"
+    #: Christmas Tree in its own colours (the "christmas" theme, that mode only) or the theme's.
+    christmas_colours: bool = True
     sensitivity: float = 1.0
     gate: float = 8e-5
     fps: int = 60
@@ -174,6 +176,7 @@ class Settings:
         self.source_device = self.source_device if isinstance(self.source_device, str) else ""
         self.pixels = self.pixels if self.pixels in PIXELS_CHOICES else PIXELS_DEFAULT
         self.fine_modes = bool(self.fine_modes)
+        self.christmas_colours = self.christmas_colours is not False
         self.chrome = bool(self.chrome)
         self.transparent_background = bool(self.transparent_background)
         # The only setting that leaves the machine, so junk must not turn it

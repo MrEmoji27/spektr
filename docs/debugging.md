@@ -1104,6 +1104,10 @@ colour cells hold only the bulb; report the size and detail.
 No trunk up the middle, only a solid mass of needles? Before 2026-12-09 the trunk stopped under the
 lowest boughs. Update spektr.
 
+The tree is in your theme, not green and red? Its own colours (`christmas`, top of the `t` picker
+while the tree is up) were turned off when another theme was picked on it: pick `christmas`. Other
+modes are never in it. During the second a morph takes, the tree is in the theme like the others.
+
 ## Rainbow on the tablet
 
 Coarse blocks, or no rainbow at all on Crosscurrent, under an animated theme: update the app

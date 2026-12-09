@@ -45,6 +45,9 @@ class Ctx:
     silent: bool
     palette: Palette
     state: dict = field(default_factory=dict)
+    #: A mode painting in its own colours, not the theme's ramp: "christmas" (Christmas Tree's
+    #: own, ui/widget.py XMAS_THEME), else "". Its colour indices are then its paint table's.
+    paint: str = ""
     bars: int = 0
 
     onset_seq: int = 0

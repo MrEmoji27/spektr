@@ -34,7 +34,7 @@ from .settings import Setting, SettingsPanel
 from .splash import Splash
 from .tips import TipBoard
 from .welcome import WelcomePanel
-from .widget import AudioVisualizer
+from .widget import XMAS_THEME, AudioVisualizer
 
 SHUFFLE_MODE_SECONDS = 15.0
 
@@ -1025,14 +1025,20 @@ class Spektr(App):
             if choice is None:
                 viz.cancel_theme_preview()
             else:
-                viz.apply_theme(choice)
+                note = viz.apply_theme(choice)
                 viz.commit_theme()
                 self._save_settings()
-                self.notify(f"theme — {viz.palette.note}", timeout=2)
+                self.notify(f"theme — {note}", timeout=2)
 
         labels, about = {}, {}
         for name in viz.theme_names:
             theme = viz._themes.get(name)
+            if name == XMAS_THEME:
+                labels[name] = "this mode"
+                about[name] = ("Christmas Tree's own colours: green boughs, red bulbs, a gold star, "
+                               "each present its own colour. Only for this mode; the others keep "
+                               "the theme you pick.")
+                continue
             if theme is None:
                 labels[name] = "follows"
                 about[name] = ("Follows your terminal's own colours, and changes "
@@ -1614,9 +1620,9 @@ class Spektr(App):
             scope == "both" and self._shuffle_count % SHUFFLE_THEME_EVERY == 0
         )
         if theme_due:
-            theme_others = [n for n in viz.theme_names if n != viz.theme_name]
+            theme_others = [n for n in viz.theme_names if n not in (viz._theme_name, XMAS_THEME)]
             if theme_others:
-                viz.apply_theme(random.choice(theme_others))
+                viz.apply_theme(random.choice(theme_others), own=False)
                 viz.commit_theme()
 
         self.notify(f"shuffle — {viz.mode_name} · {viz.palette.name}", timeout=2)
@@ -2028,7 +2034,7 @@ class Spektr(App):
             ]),
             ("now", [
                 ("mode", mode_registry.label(viz.mode_name)),
-                ("theme", viz.palette.name),
+                ("theme", viz.theme_name),
                 ("source", viz.status),
                 ("modes", f"{listed} offered, {opt_in} more with subcell modes on"),
                 ("loadout", (f"{len(viz.mode_names)} of them"

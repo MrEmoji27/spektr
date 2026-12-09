@@ -131,7 +131,9 @@ moon's path.
 note sends a meteor across, high notes high, low notes just over the hills. The chord glows behind
 the ridge and the beat swells it. Big hits still throw a cluster.
 
-**Christmas Tree** is a giant fir, dressed: boughs in tiers growing out of a trunk you can see up
+**Christmas Tree** is a giant fir, dressed, in its own colours: green boughs, red bulbs, a gold
+star, every present its own colour (the `christmas` theme, offered only on this mode; pick another
+theme and the tree takes that instead). Boughs in tiers growing out of a trunk you can see up
 the middle, every one set with needles, a string
 of lights and a bead garland swagging round it, baubles, a faceted star, presents in the snow and
 snow falling. It is lit from the star down when it comes up; then every melody note lights the

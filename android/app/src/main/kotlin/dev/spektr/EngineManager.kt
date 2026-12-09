@@ -26,6 +26,12 @@ object EngineManager {
     /** What a fresh install starts on. Kaleidoscope is a half-block mode, so it exercises the background plane on day one. */
     const val DEFAULT_MODE = "Kaleidoscope"
     const val DEFAULT_THEME = "gruvbox"
+
+    /** A theme one mode has to itself: Christmas Tree's own colours (desktop ui/widget.py
+     *  XMAS_THEME). Offered in the theme sheet only while the tree is up; the rest keeps [theme]. */
+    const val TREE_THEME = "christmas"
+    const val TREE_MODE = "Christmas Tree"
+    private const val KEY_TREE_COLOURS = "tree_colours"
     private const val DEFAULT_BANDS = 16
     private const val DEFAULT_MOTION = "snappy"
 
@@ -218,6 +224,24 @@ object EngineManager {
     var oled by mutableStateOf(false)
         private set
 
+    /** Christmas Tree in its own colours ([TREE_THEME]); on unless another theme is picked on it. */
+    var treeColours by mutableStateOf(true)
+        private set
+
+    /** The tree's own colours, for [GridRenderer] to paint its tinted frames with. */
+    @Volatile var treePalette: Palette? = null
+        private set
+
+    /** The theme sheet's list: [TREE_THEME] first while the tree is up. */
+    val pickerThemes: List<String> get() = if (mode == TREE_MODE) listOf(TREE_THEME) + themeNames else themeNames
+
+    /** The theme the sheet marks: the tree's own while they show. */
+    val shownTheme: String get() = if (mode == TREE_MODE && treeColours) TREE_THEME else theme
+
+    /** The tree's own colours as a tile in the theme sheet. */
+    val treeSwatch = ThemeSwatch(TREE_THEME, 0xFF000000.toInt(), 0xFFFFE9A8.toInt(),
+        intArrayOf(0xFF1F9E4A.toInt(), 0xFFFF2A2A.toInt(), 0xFFFFC83D.toInt(), 0xFF3F7BFF.toInt(), 0xFFB04DFF.toInt()))
+
     /** The home screen as a screensaver: it keeps the screen awake, and after a while untouched
      *  the deck and the name fade away and the mode fills the screen. On unless turned off. */
     var screensaver by mutableStateOf(true)
@@ -393,6 +417,8 @@ object EngineManager {
                 oled = store.getBoolean(KEY_OLED, false)
                 screensaver = store.getBoolean(KEY_SCREENSAVER, true)
                 oledShift = store.getBoolean(KEY_OLED_SHIFT, true)
+                treeColours = e.setTreeColours(store.getBoolean(KEY_TREE_COLOURS, true))
+                treePalette = runCatching { e.treePalette() }.getOrNull()
                 sensitivity = e.setSensitivity(store.getFloat(KEY_SENSITIVITY, 1.0f))
                 bands = e.setBands(store.getInt(KEY_BANDS, DEFAULT_BANDS))
                 motion =
@@ -572,6 +598,12 @@ object EngineManager {
     }
 
     fun selectTheme(name: String) {
+        if (mode == TREE_MODE) {
+            // On the tree a pick says whether it keeps its own colours; the others' theme moves
+            // only for a real theme.
+            useTreeColours(name == TREE_THEME)
+            if (name == TREE_THEME) return
+        }
         switchTheme(name, save = true)
         if (shuffle) restartShuffle()
     }
@@ -595,6 +627,13 @@ object EngineManager {
                 rememberIntro(p)
             }
         }
+    }
+
+    private fun useTreeColours(on: Boolean) {
+        val e = engine ?: return
+        treeColours = on
+        prefs?.edit()?.putBoolean(KEY_TREE_COLOURS, on)?.apply()
+        scope.launch { e.setTreeColours(on) }
     }
 
     fun useOledShift(on: Boolean) {

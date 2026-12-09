@@ -500,6 +500,7 @@ class Engine:
         self._palette = Palette(self._theme)
         self._swatches: list[list[str]] | None = None
         self._oled = False
+        self._tree_colours = True
         self._field_mode = False
 
         self._pulse = 0.0
@@ -792,6 +793,19 @@ class Engine:
             return None
         self._oled = bool(oled)
         return self.colours()
+
+    def set_tree_colours(self, on: bool) -> bool:
+        """Christmas Tree in its own colours (the "christmas" theme, only that mode's; desktop
+        ``christmas_colours``) or in the theme's."""
+        self._tree_colours = bool(on)
+        return self._tree_colours
+
+    def tree_hexes(self) -> list[str]:
+        """The tree's own colours, in the order its frames index them (modes/christmas.py
+        ``paint_table``): the palette Kotlin paints a frame with when it says it carries tints."""
+        from spektr_audio.modes.christmas import paint_table
+
+        return paint_table()
 
     def set_oled(self, on: bool) -> list[str]:
         """Toggle true black and return the colours that follow from it."""
@@ -1257,6 +1271,9 @@ class Engine:
             dt=dt,
             energy=energy, silent=f.silent,
             palette=self._palette, state=self._state,
+            # The tree's own colours on its GPU path only: cells index the theme's ramp.
+            paint="christmas" if (name == "Christmas Tree" and self._tree_colours and self._gpu_dots
+                                  and name not in self._gpu_off) else "",
             bars=self._bars_wanted,
             onset_seq=self._reaction.onset_seq(f, mode), onsets=accents, drops=self._reaction.drops,
             onset_strength=self._reaction.onset_strength(f, mode),
@@ -1303,7 +1320,8 @@ class Engine:
             self._stats_mode += time.thread_time() - m0
             if vals is not None:
                 out_bytes = b"".join((
-                    _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals), shader_id | self._gpu_turn()),
+                    _HEADER.pack(_MAGIC, WIRE_VERSION, 7, len(vals),
+                                 shader_id | (0 if ctx.paint else self._gpu_turn())),
                     np.ascontiguousarray(vals, dtype="<f4").tobytes(),
                     extra,
                 ))

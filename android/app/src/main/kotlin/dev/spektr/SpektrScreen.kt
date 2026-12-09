@@ -612,7 +612,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (sheet) {
                     Sheet.Mode -> ModeGrid(engine, palette) { EngineManager.selectMode(it) }
-                    Sheet.Theme -> ThemeGrid(EngineManager.themeNames, EngineManager.swatches, palette,
+                    Sheet.Theme -> ThemeGrid(EngineManager.pickerThemes, EngineManager.swatches, palette,
                         onNew = { onSheet(Sheet.ThemeEditor) }) {
                         EngineManager.selectTheme(it)
                     }
@@ -877,8 +877,8 @@ private fun ThemeGrid(
     onNew: () -> Unit = {},
     onPick: (String) -> Unit,
 ) {
-    val current = EngineManager.theme
-    val byName = remember(swatches) { swatches.associateBy { it.name } }
+    val current = EngineManager.shownTheme
+    val byName = remember(swatches) { (swatches + EngineManager.treeSwatch).associateBy { it.name } }
     var filter by remember { mutableStateOf(0) }
     val mine = EngineManager.userThemes
     val filters = if (mine.isEmpty()) listOf("all", "dark", "light") else listOf("all", "dark", "light", "yours")
@@ -906,7 +906,11 @@ private fun ThemeGrid(
         ) {
             items(shown.size, key = { shown[it] }) { k ->
                 val name = shown[k]
-                val label = if (name in mine) "$name (yours)" else name
+                val label = when {
+                    name in mine -> "$name (yours)"
+                    name == EngineManager.TREE_THEME -> "$name (this mode)"
+                    else -> name
+                }
                 Tile(label, name == current, palette, swatch = byName[name]) { onPick(name) }
             }
             if (shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {

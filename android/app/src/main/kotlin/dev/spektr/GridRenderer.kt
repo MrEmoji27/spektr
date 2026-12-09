@@ -246,9 +246,11 @@ class GridRenderer(
     private var badFrames = 0
 
     private fun draw(i: Input) {
-        val p = i.palette
-        uploadPalette(p)
         val f = i.frame
+        // Christmas Tree in its own colours: its frame says so (float 7), its indices are the tree's.
+        val own = f.isGpuField && f.h in POINTS_IDS && (f.fvals?.getOrNull(7) ?: 0f) > 0.5f
+        val p = if (own) EngineManager.treePalette ?: i.palette else i.palette
+        uploadPalette(p)
         val field = f.isField || f.isGpuField
         when {
             f.isDots -> runDots(f)

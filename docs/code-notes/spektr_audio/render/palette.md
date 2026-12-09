@@ -604,3 +604,9 @@ caller since the picture turns its own indices). `lit(idx, hue)` gives the entry
 a hue in either case; `hue_now(w)` gives the columns' hues on the same clock as the picture
 (`RAINBOW_SECONDS_PER_CYCLE`, moved here from the widget). Test:
 `tests/test_theme_background.py::test_the_name_card_turns_in_the_rainbow`.
+
+## A palette from a table (2026-12-10)
+
+`Palette.from_hexes(theme, hexes)`: a palette painting with those colours as they are (the theme
+gives the background). `_build` works out the ramp and hands it to `_finish`, which keeps
+everything derived. Christmas Tree's own colours use it (ui/widget.py `xmas_palette`).

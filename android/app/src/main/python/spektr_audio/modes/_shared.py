@@ -460,6 +460,8 @@ def hit_post(m, ctx, out):
     as some modes hand back arrays they keep."""
     if ctx.hits is None or getattr(m, "group", None) not in POST_GROUPS or getattr(m, "is_plugin", False):
         return out
+    if getattr(ctx, "paint", ""):
+        return out                                      # its own colours: not a ramp to lift along
     from ..palette import RAMP_STEPS
     from ..render import noise
 

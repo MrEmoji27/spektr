@@ -854,3 +854,29 @@ def test_modes_outside_the_list_keep_their_own_quiet(engine):
     _frames(engine, "Lanterns", 0.5)
     assert engine._idle_since is None
     assert "Lanterns" not in spektr_android.IDLE_MODES and "Maelstrom" not in spektr_android.IDLE_MODES
+
+
+def test_the_tree_in_its_own_colours_says_so_in_its_gpu_frame(engine):
+    """Christmas Tree's own colours (the "christmas" theme): float 7 of its GPU frame is 1 and no
+    rainbow turn rides with it; turned off, or off the GPU, it is the theme's as before."""
+    pcm = _pcm()
+    engine.set_gpu_dots(True)
+
+    def frame():
+        for _ in range(3):
+            engine.push(pcm)
+            buf = engine.render("Christmas Tree", 120, 40)
+        head = spektr_android._HEADER.unpack_from(buf, 0)
+        vals = np.frombuffer(buf, "<f4", head[3], spektr_android._HEADER.size)
+        return head, vals
+
+    engine.use_theme("rainbow", False)
+    head, vals = frame()
+    assert head[4] & 0xFF == 44 and head[4] >> 8 == 0 and vals[7] == 1.0
+    assert len(engine.tree_hexes()) == 170
+    engine.set_tree_colours(False)
+    head, vals = frame()
+    assert vals[7] == 0.0
+    engine.set_tree_colours(True)
+    engine.set_gpu_dots(False)
+    engine.render("Christmas Tree", 60, 20)              # cells: the theme's ramp (indices test above)

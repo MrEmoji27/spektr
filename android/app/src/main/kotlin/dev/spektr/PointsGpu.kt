@@ -73,6 +73,7 @@ class PointsGpu {
         val need = (nPoints * 4 + nLines * 6 + nBg) * 4
         val all = if (b.size >= need) ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer() else null
         val dotPx = w / max(1f, dc)
+        val tints = if (v[7] > 0.5f) 1f else 0f
 
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbo[0])
         GLES30.glViewport(0, 0, w, h)
@@ -107,6 +108,7 @@ class PointsGpu {
             if (nLines > 0) {
                 GLES30.glUseProgram(lineProg)
                 GLES30.glUniform2f(loc(lineProg, "uDesign"), dc, dr)
+                GLES30.glUniform1f(loc(lineProg, "uTints"), tints)
                 GLES30.glLineWidth(dotPx.coerceIn(lineRange[0], lineRange[1]))
                 draw(slice(all, nPoints * 4, nLines * 6), vbo[1], GLES30.GL_LINES, nLines * 2, 3)
                 GLES30.glLineWidth(1f)
@@ -115,6 +117,7 @@ class PointsGpu {
                 GLES30.glUseProgram(pointProg)
                 GLES30.glUniform2f(loc(pointProg, "uDesign"), dc, dr)
                 GLES30.glUniform2f(loc(pointProg, "uDotPx"), dotPx, maxPoint)
+                GLES30.glUniform1f(loc(pointProg, "uTints"), tints)
                 draw(slice(all, 0, nPoints * 4), vbo[0], GLES30.GL_POINTS, nPoints, 4)
             }
             GLES30.glBlendEquation(GLES30.GL_FUNC_ADD)
@@ -131,6 +134,7 @@ class PointsGpu {
         GLES30.glUniform1i(loc(outProg, "uV"), 0)
         GLES30.glUniform1f(loc(outProg, "uLit"), v[5])
         GLES30.glUniform1fv(loc(outProg, "uLut"), 17, v, 48)
+        GLES30.glUniform1f(loc(outProg, "uTints"), tints)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
     }
 
@@ -211,9 +215,11 @@ precision highp float;
 layout(location = 0) in vec4 aV;
 uniform vec2 uDesign;
 uniform vec2 uDotPx;
+uniform float uTints;
 flat out float vLight;
 flat out int vKind;
 flat out float vReach;
+flat out float vTint;
 void main() {
     gl_Position = vec4((aV.x + 0.5) / uDesign.x * 2.0 - 1.0, (aV.y + 0.5) / uDesign.y * 2.0 - 1.0, 0.0, 1.0);
     int kind = int(aV.w + 0.5);
@@ -224,7 +230,8 @@ void main() {
         kind = base > 150.0 ? 7 : base > 50.0 ? 6 : 5;
     }
     gl_PointSize = min(uDotPx.y, max(1.0, ceil(2.0 * reach * uDotPx.x) + 1.0));
-    vLight = aV.z;
+    vTint = uTints > 0.5 ? floor(aV.z / 4.0) : -1.0;
+    vLight = uTints > 0.5 ? aV.z - vTint * 4.0 : aV.z;
     vKind = kind;
     vReach = reach;
 }"""
@@ -239,6 +246,7 @@ precision highp int;
 flat in float vLight;
 flat in int vKind;
 flat in float vReach;
+flat in float vTint;
 out vec4 o;
 float arm(vec2 q, float ang, float len, float width) {
     vec2 d = vec2(cos(ang), sin(ang));
@@ -284,33 +292,47 @@ void main() {
         s = r <= 0.4 ? 1.0 : r <= 1.2 ? 0.5 * (1.0 - (r - 0.4) / 0.8) : 0.0;
     }
     if (s <= 0.0) discard;
-    o = vec4(vLight * s, 0.0, 0.0, 1.0);
+    float l = vLight * s;
+    if (vTint >= 0.0) l = (floor(clamp(l, 0.0, 1.0) * 16.0 + 0.5) * 10.0 + vTint) / 255.0;
+    o = vec4(l, 0.0, 0.0, 1.0);
 }"""
 
         const val LINE_VS = """#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aV;
 uniform vec2 uDesign;
+uniform float uTints;
 out float vLight;
+flat out float vTint;
 void main() {
     gl_Position = vec4((aV.x + 0.5) / uDesign.x * 2.0 - 1.0, (aV.y + 0.5) / uDesign.y * 2.0 - 1.0, 0.0, 1.0);
-    vLight = aV.z;
+    vTint = uTints > 0.5 ? floor(aV.z / 4.0) : -1.0;
+    vLight = uTints > 0.5 ? aV.z - vTint * 4.0 : aV.z;
 }"""
 
         const val LINE_FS = """#version 300 es
 precision highp float;
 in float vLight;
+flat in float vTint;
 out vec4 o;
-void main() { o = vec4(vLight, 0.0, 0.0, 1.0); }"""
+void main() {
+    float l = vLight;
+    if (vTint >= 0.0) l = (floor(clamp(l, 0.0, 1.0) * 16.0 + 0.5) * 10.0 + vTint) / 255.0;
+    o = vec4(l, 0.0, 0.0, 1.0);
+}"""
 
         /** Brightness into palette indices. A soft glow over 17 colours shows rings, so each pixel
-         *  rounds up or down by a fine noise: the steps blend into a gradient. */
+         *  rounds up or down by a fine noise: the steps blend into a gradient. With uTints (Christmas
+         *  Tree's own colours, the frame's float 7) the picture holds level * 10 + tint, written by
+         *  the point and line shaders (their light came as tint * 4 + light), so the brightest step
+         *  of a pixel wins with its tint; the index is tint * 17 + level, into the tree's table. */
         const val OUT_FS = """#version 300 es
 precision highp float;
 precision highp int;
 uniform sampler2D uV;
 uniform float uLit;
 uniform float uLut[17];
+uniform float uTints;
 out vec4 o;
 uint pcg(uint v) {
     uint state = v * 747796405u + 2891336453u;
@@ -320,6 +342,11 @@ uint pcg(uint v) {
 void main() {
     uvec2 p = uvec2(gl_FragCoord.xy);
     float a = texelFetch(uV, ivec2(p), 0).r;
+    if (uTints > 0.5) {
+        int k = int(a * 255.0 + 0.5);
+        o = vec4(k > 0 ? float((k % 10) * 17 + k / 10) / 255.0 : 1.0, 0.0, 0.0, 1.0);
+        return;
+    }
     float n = float(pcg(p.x + pcg(p.y + 77u)) & 0xFFFFu) / 65536.0;
     int q = clamp(int(floor(clamp(a, 0.0, 1.0) * 16.0 + n)), 0, 16);
     o = vec4(a > uLit ? uLut[q] / 255.0 : 1.0, 0.0, 0.0, 1.0);

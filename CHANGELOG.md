@@ -26,6 +26,17 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
+**New: Christmas Tree's own colours, the `christmas` theme (2026-12-10).** Asked for by the user:
+green boughs, red bulbs, a gold star, presents in different colours, for this mode only. The tree
+paints from a table of its own (10 colours x 17 steps: modes/christmas.py `paint_table`), each part
+in its colour group (`KIND_TINT`, `GIFT_TINTS`, `BAUBLE_TINTS`), each cell at its own light; glows
+take their bulb's red or the star's gold. The theme is listed in the picker only on Christmas Tree
+and is on by default (`christmas_colours` in the settings); the deck, banners and other modes keep
+the picked theme, and shuffling themes leaves the tree's colours alone. Through a morph the tree
+uses the theme like everyone else. Android too: the theme sheet offers `christmas (this mode)` on
+the tree; its GPU frame carries each light with its tint (`tint * 4 + light`, float 7 says so) and
+PointsGpu keeps the brightest step and its tint a pixel (`level * 10 + tint` in R8, 170 codes).
+
 **Faster: the fine scenes with pixels (2026-12-10).** Measured live in Windows Terminal at
 190x50 with sixel: a Lanterns picture went from a median 28.5 ms (stepped down to coarse in one
 run of four; the line is 30 ms) to 13-22 ms, fine detail held in every run. The scenic swell

@@ -639,6 +639,19 @@ class Palette:
             seg = seg * seg * (3.0 - 2.0 * seg)
             out = lin[i] + (lin[i + 1] - lin[i]) * seg[:, None]
 
+        self._finish(out)
+
+    @classmethod
+    def from_hexes(cls, theme: Theme, hexes: list[str], transparent: bool = False) -> "Palette":
+        """A palette painting with ``hexes`` as they are, not a ramp made from ``theme`` (which
+        still gives the background): a mode's own paint table (Christmas Tree's colours)."""
+        p = cls(theme, transparent)
+        p._finish(_to_linear(np.array([hex_to_rgb(h) for h in hexes], dtype=np.float64)))
+        return p
+
+    def _finish(self, out: np.ndarray) -> None:
+        """Everything the palette keeps, from its colours ``out`` (linear RGB, one a row)."""
+        th = self.theme
         self.rgb = _to_srgb(out)
         rgb_int = np.clip(np.rint(self.rgb), 0, 255).astype(np.int64)
         self.hexes = [f"#{r:02x}{g:02x}{b:02x}" for r, g, b in rgb_int]

@@ -448,3 +448,10 @@ summary row names the chip and a scene detail. Results in `gpuTestRows` (doctor 
 the doctor; `gpuTestAt` is the progress; calling it again cancels, and the mode comes back. Debug:
 `--ez gputest true`, rows logged as `gpu test:`.
 
+
+## The tree's own colours (2026-12-10)
+
+`TREE_THEME` ("christmas") heads `pickerThemes` only while `TREE_MODE` is up; `shownTheme` marks it
+while `treeColours` holds. `selectTheme` on the tree turns the tree's colours on (christmas) or off
+(any other, which also becomes the theme). Shuffle calls `switchTheme` and leaves them alone.
+Saved as `tree_colours`; `treePalette` comes from the bridge once at start.

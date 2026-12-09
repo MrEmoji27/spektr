@@ -1378,3 +1378,18 @@ send their band every frame; the row under it came back only when it changed its
 `_paint_stage` pads a band with the next rows' own pixels up to a whole strip (`pad`), unless
 there is no row of ours under it (the region's end, a banner over it), where it sends as before.
 `tests/test_native_lyrics.py::test_a_changed_band_goes_out_in_whole_sixel_strips`.
+
+## A theme for one mode: christmas (2026-12-10)
+
+`XMAS_THEME` is listed first in `theme_names` only while `XMAS_MODE` is on screen, and
+`theme_name` says it while it shows (`xmas_showing`: `settings.christmas_colours`, or
+`_xmas_view` while the picker previews). `_own_paint(name)` is what goes into `Ctx.paint`: the
+tree's colours, not through a morph. `_paint_palette(name)` then paints with `xmas_palette`
+(`Palette.from_hexes` over the tree's `paint_table`); a name given (a banner's own picture) leaves
+`_painted_with` alone. The rainbow's remap is skipped for it, and `hit_post` leaves `Ctx.paint`
+pictures alone (its lift walks a ramp; here it would walk into the next colour).
+
+`apply_theme(name, own=True)`: the picker and the cycle key pass for the mode on screen, so on the
+tree another theme turns its colours off and `christmas` back on, the others' theme untouched
+(choosing `christmas` after previewing others restores `_preview` first). Shuffle passes
+`own=False`. `self.palette` stays the picked theme throughout: the deck and banners use it.

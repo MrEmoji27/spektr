@@ -31,3 +31,12 @@ Ember (id 13): each spark a point of kind 4 (a spark with a halo), each column's
 background's numbers, the bed's top row and height its uniforms; `EMBER_BG_FS` draws the bed
 (brighter with depth) and the haze (a grain lit by how high its column's heat reaches). Tablet:
 60 fps at 1.1 px a dot, 3.7 ms of GPU, engine 0.8 ms.
+
+## Tints: Christmas Tree's own colours (2026-12-10)
+
+Float 7 of a frame set: each light came as `tint * 4 + light`. The point and line shaders split it
+(`uTints`) and write `level * 10 + tint` (level 0..16 of the light times the shape) into the R8
+picture, so GL_MAX keeps a pixel's brightest step and its tint. OUT_FS reads the code back and
+writes `tint * 17 + level`, an index into the tree's table; no dither (the step is already taken).
+17 x 10 = 170 codes: a byte holds them. GridRenderer swaps in `EngineManager.treePalette` for such
+frames.
