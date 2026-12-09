@@ -388,7 +388,7 @@ are never removed there; Ctrl+O opens the folder to take them out by hand.
 
 **Ctrl+O opened nothing.** It hands the fonts folder to the system's file manager (Explorer;
 `xdg-open` on Linux, `open` on macOS). With no file manager, the folder is `fonts` in spektr's
-config folder (`%APPDATA%\spektronts` on Windows).
+config folder (`%APPDATA%\spektr\fonts` on Windows).
 
 **My own font shows a plain face for some lines.** The font has no letters for that script
 (most Latin fonts have no Hindi or Japanese): those lines are written in clean. Delete or move the
