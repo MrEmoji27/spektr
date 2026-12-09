@@ -852,7 +852,9 @@ opens. The one you installed from is older than the change. On Linux, the
 installer puts spektr in `~/.local/bin`, and some systems leave that folder off
 PATH; the installer tells you when.
 
-**Fix.** Open a new terminal. If it is still not found, run it by its full path:
+**Fix.** Open a new terminal. With the setup (spektr-...-setup.exe), a terminal opened from the
+Start menu or Explorer sees the new PATH at once since 2026-12-09; an older setup needed a
+sign-out. Uninstalling takes spektr's folder back off PATH. If it is still not found, run it by its full path:
 `%LOCALAPPDATA%\spektr\spektr.exe` on Windows, `~/.local/bin/spektr` on Linux.
 On Linux, to fix it for good, add this line to `~/.bashrc` (or your shell's own
 file), then open a new terminal:

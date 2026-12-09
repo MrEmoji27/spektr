@@ -41,6 +41,9 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; Tell Explorer the PATH changed, on install and on uninstall: without it a terminal opened from
+; the Start menu did not find spektr until the next sign-in.
+ChangesEnvironment=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -83,4 +86,41 @@ begin
   end;
   { pad with semicolons so a partial match (...\spektr-old) cannot fool it }
   Result := Pos(';' + Uppercase(Dir) + ';', ';' + Uppercase(Existing) + ';') = 0;
+end;
+
+{ Uninstall takes back what "Add spektr to PATH" added: our folder, only that, the rest as it was. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Path, Rest, Part, Kept, Dir: string;
+  P: Integer;
+  Found: Boolean;
+begin
+  if CurUninstallStep <> usPostUninstall then exit;
+  if not RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Path) then exit;
+  Dir := Uppercase(RemoveBackslashUnlessRoot(ExpandConstant('{app}')));
+  Rest := Path;
+  Kept := '';
+  Found := False;
+  while Rest <> '' do
+  begin
+    P := Pos(';', Rest);
+    if P = 0 then
+    begin
+      Part := Rest;
+      Rest := '';
+    end else
+    begin
+      Part := Copy(Rest, 1, P - 1);
+      Rest := Copy(Rest, P + 1, Length(Rest));
+    end;
+    if (Part <> '') and (Uppercase(RemoveBackslashUnlessRoot(Part)) = Dir) then
+      Found := True
+    else if Part <> '' then
+    begin
+      if Kept <> '' then Kept := Kept + ';';
+      Kept := Kept + Part;
+    end;
+  end;
+  if Found then
+    RegWriteExpandStringValue(HKEY_CURRENT_USER, 'Environment', 'Path', Kept);
 end;

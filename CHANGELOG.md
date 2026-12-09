@@ -26,6 +26,12 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
+**Fixed: the Windows setup and PATH (2026-12-09).** With "Add spektr to PATH" ticked, the setup
+never told Explorer, so a terminal opened from the Start menu missed spektr until the next
+sign-in (`ChangesEnvironment`); and uninstalling left the folder on PATH. Uninstall now takes it
+back off, that entry only. Checked by a silent install into a temp folder and uninstall: the
+user PATH came back exactly as it was.
+
 **Fixed: Android, the name's arrival skipped on a second launch (2026-12-09).** Launched again
 while the app was still in memory, the start screen played but the name was already "done": it was
 armed under the start screen and marked as played, so it went straight to its idle. The flags
