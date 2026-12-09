@@ -26,6 +26,15 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
+**Fixed: Higanbana dropped to coarse pixels while it opened (2026-12-09).** With sixel on, the
+flower's open redrew its drawing on every picture at fine detail (40-60 ms each), and fifteen slow
+in a row step a mode down for the visit; every visit opens it again. The redraw now works in the
+flower's box only and never runs two frames in a row. Same picture, and it keeps fine detail.
+
+**Christmas Tree: the trunk shows (2026-12-09).** It runs up the middle from the snow to the top
+shoot, the needles over it cleared so the boughs grow out of it; the presents stand apart so its
+foot shows.
+
 **Fixed: the Windows setup and PATH (2026-12-09).** With "Add spektr to PATH" ticked, the setup
 never told Explorer, so a terminal opened from the Start menu missed spektr until the next
 sign-in (`ChangesEnvironment`); and uninstalling left the folder on PATH. Uninstall now takes it

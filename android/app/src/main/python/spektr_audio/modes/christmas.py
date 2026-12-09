@@ -47,6 +47,7 @@ GROUND = 0.045
 #: radius; the boughs' tiers; needle spacing and length.
 YB, YA, RB = 0.10, 0.87, 0.35
 YS, RS = 0.915, 0.058
+TRUNK_TOP = YA - 0.07                               # the trunk runs up to the leader's foot
 WHORLS = 28
 GAP = 0.0095
 NEEDLE = 0.024
@@ -108,6 +109,8 @@ class _Geo:
         self.gap = max(GAP * self.H, MIN_GAP)
         self.twigs = self.H >= TWIGS_FROM
         self.cx = dc * 0.5
+        self.trunk = None
+        self.bare_rng = np.random.default_rng(1226)
         self.gy = dr - 1 - sh * GROUND                  # the snow line's row under the trunk
         self.segs: list = []
         self.discs: list = []
@@ -183,7 +186,8 @@ class _Geo:
             return np.concatenate(parts).astype(np.float32) if parts else np.zeros((0, width), np.float32)
         return {"segs": cat(self.segs, 10), "discs": cat(self.discs, 8), "balls": cat(self.balls, 7),
                 "specks": cat(self.specks, 7), "covers": self.covers, "bulbs": self.bulbs,
-                "star": self.star, "H": self.H, "A": self.A, "sh": self.sh}
+                "star": self.star, "H": self.H, "A": self.A, "sh": self.sh, "cx": self.cx,
+                "trunk": self.trunk}
 
 
 def _radius(y, H):
@@ -215,7 +219,8 @@ def _needles(g: _Geo, base, fwd, s, length, fade, birth, rng) -> None:
         b, _ = g.proj(tip[keep])
         h = _path(base[keep][:, 1], g.H)
         v = 0.5 * fade[keep]
-        g.seg(a, b, TREE_K, v, v * 0.85, h, birth[keep])
+        on = ~_bare(g, a, b)
+        g.seg(a[on], b[on], TREE_K, v[on], v[on] * 0.85, h[on], birth[keep][on])
 
 
 def _foliage(g: _Geo, rng) -> None:
@@ -290,7 +295,9 @@ def _foliage(g: _Geo, rng) -> None:
     t1 = t0 + d * tl[:, None]
     a, _ = g.proj(t0)
     b, _ = g.proj(t1)
-    g.seg(a, b, TREE_K, 0.55 * fade_b[tb], 0.5 * fade_b[tb], _path(t0[:, 1], H), born_b[tb] + 0.1 * ts)
+    on = ~_bare(g, a, b)
+    g.seg(a[on], b[on], TREE_K, 0.55 * fade_b[tb][on], 0.5 * fade_b[tb][on], _path(t0[on][:, 1], H),
+          (born_b[tb] + 0.1 * ts)[on])
     own, q = along(tl, 0.15)
     p = t0[own] + d[own] * (tl[own] * q)[:, None]
     _needles(g, p, d[own], q, NEEDLE * H * 0.78 * (1.0 - 0.3 * q), fade_b[tb][own],
@@ -463,8 +470,8 @@ def _gifts(g: _Geo) -> None:
     each wrapped (stripes, dots or plain), a ribbon both ways and a bow on top."""
     H = g.H
     #     centre x, width, height, depth, wrapping
-    specs = ((-0.29, 0.13, 0.085, 0.09, 0), (-0.155, 0.085, 0.125, 0.07, 1), (-0.035, 0.075, 0.055, 0.06, 2),
-             (0.085, 0.11, 0.075, 0.08, 1), (0.215, 0.09, 0.105, 0.07, 0))
+    specs = ((-0.345, 0.13, 0.085, 0.09, 0), (-0.2, 0.085, 0.125, 0.07, 1), (-0.11, 0.075, 0.055, 0.06, 2),
+             (0.13, 0.11, 0.075, 0.08, 1), (0.265, 0.09, 0.105, 0.07, 0))
     for i, (xc, w, hgt, dep, wrap) in enumerate(specs):
         birth = 0.82 + 0.03 * i
         hh = 0.02
@@ -530,19 +537,47 @@ def _gifts(g: _Geo) -> None:
         g.covers.append((GIFT, "quad", bow))
 
 
+def _trunk_hw(y, H):
+    """The trunk's half width at height ``y``: flared into the snow, tapering up to the leader."""
+    y = np.asarray(y, np.float64)
+    q = np.clip((y - YB * H) / ((TRUNK_TOP - YB) * H), 0.0, 1.0)
+    return 0.028 * H * (1.0 - 0.86 * q) + 0.02 * H * np.exp(-np.maximum(y, 0.0) / (0.025 * H))
+
+
 def _trunk(g: _Geo) -> None:
-    """The trunk under the lowest boughs: flaring into the snow, barked."""
+    """The trunk, from the snow up through the boughs to the leader, barked low down. The needles
+    over it are cleared (``_bare``), so it shows up the middle and the boughs come out of it."""
     H = g.H
-    y = np.linspace(float(_snow_y(0.0, H)) - 0.004 * H, (YB + 0.05) * H, 24)
-    hw = 0.028 * H + 0.02 * H * np.exp(-np.maximum(y, 0.0) / (0.025 * H))
+    y = np.linspace(float(_snow_y(0.0, H)) - 0.004 * H, TRUNK_TOP * H, 64)
+    hw = _trunk_hw(y, H)
     h = _path(y, H)
     for sd in (-1.0, 1.0):
         g.line(g.flat(sd * hw, y), TRUNK, 0.65, h, 0.68)
-    for k, f in enumerate(np.linspace(-0.7, 0.7, 6)):
+    low = y <= (YB + 0.32 * (TRUNK_TOP - YB)) * H
+    for k, f in enumerate(np.linspace(-0.6, 0.6, 4)):
         x = f * hw + 0.004 * H * np.sin(y / H * 70.0 + k * 1.7)
-        g.line(g.flat(x, y), TRUNK, 0.42, h, 0.7)
-    g.covers.append((TRUNK, "quad", np.stack([g.flat(-hw[0], y[0]), g.flat(hw[0], y[0]),
-                                              g.flat(hw[-1], y[-1]), g.flat(-hw[-1], y[-1])])))
+        g.line(g.flat(x[low], y[low]), TRUNK, 0.42, h[low], 0.7)
+    for k, f in enumerate((-0.3, 0.3)):
+        x = f * hw + 0.002 * H * np.sin(y / H * 55.0 + k * 2.3)
+        g.line(g.flat(x, y), TRUNK, 0.36, h, 0.7)
+    foot = y <= (YB + 0.05) * H
+    yf = y[foot]
+    g.covers.append((TRUNK, "quad", np.stack([g.flat(-hw[0], yf[0]), g.flat(hw[0], yf[0]),
+                                              g.flat(hw[foot][-1], yf[-1]), g.flat(-hw[foot][-1], yf[-1])])))
+    g.trunk = np.stack([g.flat(np.zeros_like(y), y)[:, 1], hw], 1)     # screen row, half width
+
+
+def _bare(g: _Geo, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Which needle or twig segments (screen ends ``a``, ``b``) are left off over the trunk, so
+    it shows up the middle: all of them on it, fewer toward its edges. The boughs' spines stay,
+    so the boughs still grow out of it. Its own random draws: the rest of the layout keeps its own."""
+    if g.trunk is None:
+        return np.zeros(len(a), bool)
+    tr = g.trunk[::-1] if g.trunk[0, 0] > g.trunk[-1, 0] else g.trunk
+    m = 0.5 * (a + b)
+    hw = np.interp(m[:, 1], tr[:, 0], tr[:, 1], left=0.0, right=0.0)
+    d = np.abs(m[:, 0] - g.cx) / np.maximum(hw, 1e-6)
+    return (hw > 0.0) & ((d < 1.0) | ((d < 1.5) & (g.bare_rng.random(len(a)) < (1.5 - d) / 0.5)))
 
 
 def _ground(g: _Geo, rng) -> None:

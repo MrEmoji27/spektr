@@ -1101,6 +1101,9 @@ softly on, and silence puts them out after a second and a half. They come in onl
 is lit from the star down, in the first six seconds. A bulb reads as a block: it should not, its
 colour cells hold only the bulb; report the size and detail.
 
+No trunk up the middle, only a solid mass of needles? Before 2026-12-09 the trunk stopped under the
+lowest boughs. Update spektr.
+
 ## Rainbow on the tablet
 
 Coarse blocks, or no rainbow at all on Crosscurrent, under an animated theme: update the app
@@ -1127,6 +1130,9 @@ Accelerando, Night Train, Spider Lily, Higanbana, Christmas Tree) step down from
 like the others at double has too few pixels a cell (under 8 x 16, a small font). A step down
 starts the scene over: the lanterns in the air go. A notice unfolding or folding draws the picture
 as text for that moment; once it is up, only its own cells are text.
+
+Higanbana turns coarse (it looks like text) a few seconds into its opening, every time it comes
+up: fixed 2026-12-09, update spektr. Its open redrew on every picture at fine detail, too slow.
 
 Fine scenes drop to the coarse picture and stay there, even after choosing pixels again: fixed
 2026-11-29, update spektr. The limit was 20 ms, which Breakers needs on an idle machine, and a step

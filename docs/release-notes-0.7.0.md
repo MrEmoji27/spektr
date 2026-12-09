@@ -131,7 +131,8 @@ moon's path.
 note sends a meteor across, high notes high, low notes just over the hills. The chord glows behind
 the ridge and the beat swells it. Big hits still throw a cluster.
 
-**Christmas Tree** is a giant fir, dressed: boughs in tiers, every one set with needles, a string
+**Christmas Tree** is a giant fir, dressed: boughs in tiers growing out of a trunk you can see up
+the middle, every one set with needles, a string
 of lights and a bead garland swagging round it, baubles, a faceted star, presents in the snow and
 snow falling. It is lit from the star down when it comes up; then every melody note lights the
 bulbs of its note, the chord warms the tree, and every beat runs a wave of light up to the star,
@@ -699,6 +700,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   Spider Lily, Higanbana) hold 30 pictures a second. Some gave 15 with the computer mostly idle.
 - **Heavy load no longer leaves a scene coarse.** A spell of load stepped Lanterns down to coarse
   dots for the rest of the visit. It comes back to full detail about ten seconds after the load goes.
+- **Higanbana keeps its fine detail while it opens.** It went coarse a few seconds in, every time,
+  on an idle machine too: its opening was too slow a picture at fine detail.
 - **Glow is cleaner on the fine scenes:** the faint fog between thousands of tiny dots is gone.
   **Lanterns:** the specks on the far hills are as fine as the sky's.
 - **Scenic modes on quiet music.** Lanterns, Skyline and the other lofi scenes stood still on

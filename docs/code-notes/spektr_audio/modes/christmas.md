@@ -37,7 +37,7 @@ is) and a birth (0..1: when it comes in as the tree is lit from the star down).
 - `_baubles`: 26, placed by height bands, never on a bulb or another bauble.
 - `_star`: two outlines, facets to the centre, the left half of each point hatched.
 - `_gifts`: five boxes, the side toward the middle shown, wrapping, ribbon, bow.
-- `_trunk`, `_ground` (edge + sparkle), `_sky` (stars, hidden behind the tree's outline).
+- `_trunk` (from the snow up through the boughs to the leader's foot, `TRUNK_TOP`; half width `_trunk_hw`), `_bare` (needles and twigs over the trunk left out, thinning at its edges; spines kept, own random draws), `_ground` (edge + sparkle), `_sky` (stars, hidden behind the tree's outline).
 
 Covers: what hides what. Discs, triangles, quads, and "under" (below the snow's edge only the
 snow and the presents show). A dot of a lower kind under a cover of a higher kind is not drawn.
@@ -91,3 +91,14 @@ grows (redrawn 15 times a second).
 `tests/test_christmas_tree.py`: grows star first; a note lights only its bulbs; a beat flares the
 star; silence puts bulbs and stars out; back after a while it grows again; the GPU's lines and
 discs cover 90% of the terminal's tree dots; Android knows it; a frame at fine is cheap.
+
+## The trunk up the middle (2026-12-09)
+
+The user: "I can't see the tree in the centre." The trunk only ran from the snow to under the
+lowest boughs, and the middle present stood on its foot. Now it runs up to the leader, flared at
+the snow and thin at the top, two bark lines all the way and four low down. The needles and twigs
+over it are left out where they are made (`_bare`): all of them on it, fewer out to 1.5 of its
+half width. The spines stay, so the boughs grow out of it. Same for the GPU, which takes the same
+segments. The presents moved apart (-0.345, -0.2, -0.11 | 0.13, 0.265 of the tree's height) so the
+foot stands in the snow between them. `_bare` has its own generator: the baubles and the rest keep
+the places they had.
