@@ -25,7 +25,7 @@ def _fonts():
     ownfonts.scan(fresh=True)
 
 
-def _run(tmp_path, steps, mode="Lyrics", hook=None, **settings):
+def _run(tmp_path, steps, mode="Lyrics", hook=None, after=None, **settings):
     from spektr_audio import app as app_module
     from spektr_audio.app import Spektr
 
@@ -54,6 +54,8 @@ def _run(tmp_path, steps, mode="Lyrics", hook=None, **settings):
                 if app.screen.query(FontPicker):
                     seen.setdefault("picked", []).append(picker._selected())
                     seen.setdefault("styles", []).append(app.settings.lyric_style)
+            if after:
+                await after(app, pilot)
             seen["end"] = app.settings.lyric_style
 
     asyncio.run(run())
@@ -121,3 +123,20 @@ def test_ctrl_o_opens_the_fonts_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(ui_app, "_open_folder", opened.append)
     _run(tmp_path, ["ctrl+o", "escape"])
     assert opened == [ownfonts.folder()]
+
+
+def test_a_click_on_get_more_fonts_opens_the_free_list(tmp_path):
+    """A click only moved the cursor, and "get more fonts…" previews nothing, so it looked dead to a
+    mouse (user, 2026-12-09). A click picks the row now, as Enter does."""
+    def hook(app, app_module, seen):
+        app._pick_google_font = lambda mode: seen.setdefault("free", mode)
+
+    async def click_more(app, pilot):
+        picker = app.screen.query_one(FontPicker)
+        ol = picker.query_one("#list")
+        ol.highlighted = picker._rows.index("more:google")
+        ol.action_select()                      # what a click on the row sends
+        await pilot.pause(0.3)
+
+    seen = _run(tmp_path, [], hook=hook, after=click_more)
+    assert seen.get("free") == "Lyrics"

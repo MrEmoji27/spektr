@@ -630,6 +630,9 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Clicking a font picks it.** The Shift+F card ignored the mouse: a click only moved the
+  cursor, so **get more fonts…** looked dead. A click is Enter now.
+- **Night Train's houses stand on the hills**, walls and all, instead of floating on a slope.
 - **Lyrics takes every font.** Handwritten and pixel were left out; now you choose. TTY still needs
   fonts with every letter one width.
 - **Lyrics stay clean.** A notice that closed over the lyrics no longer leaves its bar and letters

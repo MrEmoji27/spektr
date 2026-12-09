@@ -394,3 +394,10 @@ title; the cursor and `action_move` skip titles). Tab/Shift+Tab: `action_section
 `on_folder` (Ctrl+O), `on_remove_all` (Ctrl+X twice in 3 s). `on_mount` calls
 `event.prevent_default()`: Textual also runs Picker's handler, which put the cursor by the
 title-less count and previewed the wrong font. Filtering gives a flat ranked list, no titles.
+
+## A click picks (2026-12-09)
+
+`FontPicker.on_option_list_option_selected` calls `action_choose`. Before, the card had no
+handler: a click moved the cursor and previewed, Enter kept. "get more fonts…" previews nothing,
+so to a mouse it did nothing at all (the user). Now a click on any row is Enter on it; the
+section titles are disabled rows and take no click.

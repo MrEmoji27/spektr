@@ -11,6 +11,15 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Fixed: clicking "get more fonts…" did nothing (2026-12-09).** The font card ignored clicks;
+a click moved the cursor and showed the font, and that row has nothing to show. A click on a row
+now picks it, as Enter does.
+
+**Night Train: houses stand on the hills (2026-12-09).** Each house is seated on the lowest
+ground under it, not on the height at its centre, so none floats or sinks on a slope, and its
+walls are drawn, so it is a house against the night sky, not a roof and two windows. Terminal
+and tablet.
+
 **Settings: the lyric line font row is gone (2026-12-09).** Lyric Line's FIGlet and TheDraw
 fonts are picked on the Shift+F card, under letters; one place, previewed. The setting itself
 stays, so a saved pick carries over.

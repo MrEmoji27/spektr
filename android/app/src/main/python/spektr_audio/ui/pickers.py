@@ -320,6 +320,12 @@ class FontPicker(Picker):
         cells = [f"[reverse b] {n} [/]" if n == here else f" {n} " for n in self._section_names()]
         tabs.update("  ".join(cells) + "   [dim]tab ⇥[/dim]")
 
+    def on_option_list_option_selected(self, event) -> None:
+        """A click on a row picks it, as Enter does. Clicks only moved the cursor, so "get more
+        fonts…", which shows nothing under the cursor, looked dead to a mouse (user, 2026-12-09)."""
+        event.stop()
+        self.action_choose()
+
     def action_section(self, step: int) -> None:
         """Jump to the first font of the next (or the last) section."""
         names = self._section_names()
