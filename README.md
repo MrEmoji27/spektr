@@ -273,7 +273,7 @@ round the dial like a clock hand. Loud parts take bigger steps. A build hurries 
 whole days racing past, the sun drawn out into its arc and the stars into rings round the pole;
 when the rush is spent time runs on to a new dawn and settles. Each frame is a short exposure, so
 light is averaged and nothing flashes however fast the days go. The chord warms the horizon. In
-silence time stops. Desktop only for now.
+silence time stops. On Android the GPU draws it.
 
 Night Train is the seventh: the view from a train window at night, the frame's rounded corners
 round it. The moon stands still; mountains crawl, the moonlit hills and their village go by a
@@ -291,14 +291,14 @@ buds, one for each note: every melody note unfurls its bud, C on the left to B o
 petals curling back and a crown of stamens sweeping out, and the flower stays open a while before
 it folds. Big blooms stand in front. Every beat rolls a sway through the field from left to right
 and the stamens pulse; a drop throws a gust that bends them all and lifts petals into the sky. The
-chord warms the moon and the far bank. In silence the field stands still. Desktop only for now.
+chord warms the moon and the far bank. In silence the field stands still. On Android the GPU draws it.
 
 Higanbana is the ninth: one red spider lily, big, drawn in 3D. When it comes up a closed bud
 swells and opens over eight seconds: seven florets turn out from the top of the stem, their
 petals peel back and curl, their stamens unfold, long and sweeping up to the anthers. Then it
 holds still, and the music is its light. Loudness takes it from a dim ember to full red; every
 beat runs a wave of light up the stem, through the petals and out along the stamens, flashing at
-the anthers. In silence it glows faintly. Come back to it and it opens again. Desktop only for now.
+the anthers. In silence it glows faintly. Come back to it and it opens again. On Android the GPU draws it.
 
 A ninety-third entry, **None**, is registered as the off switch, it draws nothing.
 That is why the test output counts 93 against the ninety-two listed here, and 105
@@ -714,7 +714,7 @@ written for the terminal works on the phone the day it is written.
 
 | | desktop | Android |
 |---|---|---|
-| modes | 88 | 82: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
+| modes | 92 | 85: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
 | themes | 80 | 80, plus your own from the editor |
 | frame rate | 60, or your display's | 60 by default; 30, 90 or 120 in settings |
 | rendering | terminal cells | cells, **smooth** (the field drawn as a picture), or **drawn by the GPU** at the screen's own detail: 43 modes, see below |

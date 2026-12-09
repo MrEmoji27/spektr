@@ -902,7 +902,7 @@ class Spektr(App):
         if getattr(driver, "is_inline", False) or getattr(driver, "is_headless", False):
             return
         try:
-            driver.write("[16t")
+            driver.write("\x1b[16t")
             driver.flush()
         except Exception:  # noqa: BLE001
             pass

@@ -10,7 +10,7 @@ import numpy as np
 from . import romanise
 
 #: A wide character fills its own cell and this one, which a terminal draws as nothing.
-ZWSP = "​"
+ZWSP = "\u200b"
 
 UNDRAWABLE = "These lyrics are in a script spektr cannot draw yet."
 

@@ -828,9 +828,9 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   and lightness for each colour and the picture following as you drag. Saved themes sit in the
   picker marked (yours), in the same format as the desktop's.
 - **The theme picker shows true black**: with it on, each swatch is what the screen will show.
-- **38 modes drawn by the graphics chip at the screen's own detail**: the lo-fi scenes, the
+- **43 modes drawn by the graphics chip at the screen's own detail**: the lo-fi scenes, the
   cosmos skies, Plasma, the Chladni plates, Kaleidoscope, the hearts, the tunnels, Warp, Auroras,
-  Retro, Radial, Arcs, Riptide, Twin Storms, the Needle meter and six of the JP machines, every bulb
+  Retro, Radial, Arcs, Riptide, Twin Storms, Maelstrom, Crosscurrent, the Needle meter and six of the JP machines, every bulb
   and pad a real lamp, the words in the app's own font. Python runs only the music; the picture is the
   terminal's, with smooth curves and thin lines where the cells were coarse.
 - **A GPU test** in settings plays every GPU mode on your device and tells you which hold the

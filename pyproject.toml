@@ -1,7 +1,7 @@
 [project]
 name = "spektr-audio"
 version = "0.7.0"
-description = "A terminal music visualiser for system audio: over seventy render modes and fifty-five themes, live lyrics, and a beat tracker, drawn with braille."
+description = "A terminal music visualiser for system audio: 105 render modes and 80 themes, live lyrics, and a beat tracker, drawn in braille or real pixels."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
