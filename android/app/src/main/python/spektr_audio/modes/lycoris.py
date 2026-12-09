@@ -230,10 +230,11 @@ def _draw(dr: int, dc: int, aspect: float, p: float, make: dict) -> dict:
     y0, y1, x0, x1 = int(y.min()), int(y.max()) + 1, int(x.min()), int(x.max()) + 1
     value = np.zeros((y1 - y0, x1 - x0), np.float32)
     lpath = np.full(value.shape, -9.0, np.float32)
-    # Brightest last, so where lines cross the brighter one shows.
+    # Brightest last, so where lines cross the brighter one shows. One flat index, gathered once.
     order = np.argsort(np.round(v * 32.0).astype(np.uint8), kind="stable")
-    value[y[order] - y0, x[order] - x0] = v[order]
-    lpath[y[order] - y0, x[order] - x0] = d[order]
+    at = ((y - y0) * (x1 - x0) + (x - x0))[order]
+    value.reshape(-1)[at] = v[order]
+    lpath.reshape(-1)[at] = d[order]
     return {"box": (y0, y1, x0, x1), "value": value, "path": lpath}
 
 
@@ -365,9 +366,14 @@ def _tick(ctx: Ctx, st: dict) -> None:
 def _stale(st: dict) -> bool:
     """Whether the drawing is due again. Opening: once, when the mode comes up. Redrawn 15 times a
     second while it opens (it is slow, and a redraw is the costly part), then kept: the dots never
-    change again, only their light."""
-    return st["drawn"] is None or (st["drawn_p"] < 1.0 and (st["p"] - st["drawn_p"] >= 1.0 / (OPEN_S * 15.0)
-                                                            or st["p"] >= 1.0))
+    change again, only their light. Never two frames running: at fine detail a redraw costs a
+    picture 30-40 ms, and with pictures coming 10 a second every one was a redraw; 15 slow in a row
+    and pixels stepped the flower down to coarse for the visit (2026-12-09)."""
+    if st["drawn"] is None:
+        return True
+    if st.get("redrew"):
+        return False
+    return st["drawn_p"] < 1.0 and (st["p"] - st["drawn_p"] >= 1.0 / (OPEN_S * 15.0) or st["p"] >= 1.0)
 
 
 def _shade(st: dict, lpath: np.ndarray, t: float) -> np.ndarray:
@@ -392,18 +398,21 @@ def higanbana(ctx: Ctx):
         return empty(ctx.w, ctx.h)
     st = _state(ctx, dr, dc)
     _tick(ctx, st)
-    if _stale(st):
+    stale = _stale(st)
+    st["redrew"] = stale
+    if stale:
+        # Worked in the flower's box only: at fine detail the screen is a million dots, and
+        # full-screen arrays here made each redraw 9 ms dearer (the open stepped down, 2026-12-09).
         drawn = _draw(dr, dc, float(ctx.dot_aspect), st["p"], st["make"])
         y0, y1, x0, x1 = drawn["box"]
-        heat = np.zeros((dr, dc), np.float32)
-        heat[y0:y1, x0:x1] = drawn["value"]
-        at = np.flatnonzero(heat)
-        st["drawn"] = {"codes": pack_braille(st["grain"] < heat * np.float32(1.7)), "at": at,
-                       "weight": np.minimum(1.0, heat.reshape(-1)[at] / 0.95).astype(np.float32),
-                       "path": np.zeros((dr, dc), np.float32).reshape(-1)[at]}
-        lp = np.full((dr, dc), -9.0, np.float32)
-        lp[y0:y1, x0:x1] = drawn["path"]
-        st["drawn"]["path"] = lp.reshape(-1)[at]
+        value = drawn["value"]
+        lit = np.zeros((dr, dc), bool)
+        lit[y0:y1, x0:x1] = st["grain"][y0:y1, x0:x1] < value * np.float32(1.7)
+        nz = np.flatnonzero(value)
+        ry, rx = np.divmod(nz, x1 - x0)
+        st["drawn"] = {"codes": pack_braille(lit), "at": (ry + y0) * dc + (rx + x0),
+                       "weight": np.minimum(1.0, value.reshape(-1)[nz] / 0.95).astype(np.float32),
+                       "path": drawn["path"].reshape(-1)[nz]}
         st["drawn_p"] = st["p"]
 
     t = float(ctx.t)

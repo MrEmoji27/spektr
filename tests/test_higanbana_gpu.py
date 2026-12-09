@@ -2,6 +2,7 @@
 and a beat's wave lights them where it lights the dots."""
 from __future__ import annotations
 
+import dataclasses
 import math
 from pathlib import Path
 
@@ -92,3 +93,18 @@ def test_the_kotlin_side_agrees():
     assert '"Higanbana": (42, "lycoris", "higanbana_gpu")' in bridge
     grid = (ROOT / "android/app/src/main/kotlin/dev/spektr/GridRenderer.kt").read_text(encoding="utf-8")
     assert "HIGAN_ID = 42" in grid
+
+
+def test_the_opening_never_redraws_two_frames_running():
+    """At fine detail a redraw is the slow part of a picture. Pictures coming 10 a second made every
+    one a redraw, and fifteen slow in a row stepped the flower down to coarse pixels for the visit
+    (2026-12-09): a frame after a redraw only relights."""
+    st: dict = {}
+    redrew = []
+    for k in range(int(L.OPEN_S * 10) + 20):
+        c = dataclasses.replace(_ctx(st, k * 6, 300, 80), dt=0.1)   # 10 frames a second
+        L.higanbana(c)
+        redrew.append(st["lycoris"]["redrew"])
+    assert not any(a and b for a, b in zip(redrew, redrew[1:]))
+    assert sum(redrew) >= L.OPEN_S * 10 // 2 - 2      # still redrawn every other frame while it opens
+    assert st["lycoris"]["drawn_p"] == 1.0            # and it ends fully open
