@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Release notes: fonts have their own section (2026-12-09).** Picking, sections, free fonts,
+your own files, removing them, FIGlet fonts and Android, in one place, with a picture of the
+desktop card and the tablet sheet side by side (`assets/fonts.webp`).
+
 **Shift+F looks after your fonts (2026-12-09).** The card is 80 % tall, in sections (styles,
 yours, free) with titles; Tab jumps between them. Yours shows each font's size; the footer counts
 them; Ctrl+O opens the folder; Ctrl+X twice removes every downloaded font. A removed font leaves

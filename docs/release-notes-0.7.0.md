@@ -27,6 +27,8 @@ The biggest spektr yet. In short:
 - **Lyrics.** Seven lyric modes (Lyrics, Lyric Line, Bootleg, TTY, Lyric Rain, Lyric Gonio and
   Lyric Gonio Hollow), in many languages and scripts, timed to your player. The lyric settings have a page of their own, and
   your own FIGlet and TheDraw fonts work.
+- **Fonts.** Seven styles, your own .ttf and .otf files, and 2,041 free Google Fonts, picked
+  from a card that previews each on the lyrics. The card keeps them too: sizes, Del, Ctrl+X.
 - **Real pixels and a glow.** On a terminal that draws sixel the dots are real pixels, four times
   as many. Windows Terminal and Ghostty can glow. In the lyric modes Windows Terminal's glow pulls
   in tight, so a line never glows into the one under it.
@@ -211,10 +213,8 @@ run ahead because its only timed copy is in Hindi letters.
 Android: every script shaped, a smooth sweep, the word being sung glowing in place (word pop
 **glow**; the tablet also has **jump**, which hops the word up). Six styles under
 **lyric style** (clean, bold, rounded, serif, handwritten, pixel) and **terminal** for the
-terminal's own letters. TTY types in a pixel face. **Lyric size** to taste. Press **F** on a
-lyric mode to pick its font from a list that shows each one on screen as you move, as the
-tablet's font sheet does. **Your own fonts** too: drop a .ttf or .otf in the `fonts` folder of
-spektr's config folder and it shows in that list (TTY takes only monospaced ones).
+terminal's own letters. TTY types in a pixel face. **Lyric size** to taste. Which font, and
+where more come from: [Fonts](#fonts-yours-to-keep), below.
 
 The **Lyrics** mode reads your player's real position once a second, so the words
 follow a seek, a pause or a new song by themselves. The line being sung is bright
@@ -264,13 +264,6 @@ panel on the side, with the song's time left as a breach timer. A word too wide 
 font drops to pixel letters, then to plain type. The lyric line font and backdrop settings
 belong to Lyric Line and do not change Bootleg.
 
-**Your own fonts.** Drop any FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) font file into the
-`fonts` folder next to your settings (`%APPDATA%\spektr\fonts` on Windows,
-`~/.config/spektr/fonts` elsewhere) and press `r`. It shows up under **lyric line font**,
-named after the file. Zip-compressed FIGlet files and files saved with a byte-order mark work as
-they are. `spektr --list-fonts` lists every font, says where the folder is, and tells you why a
-file was skipped.
-
 **Other languages.** Lookup works for any language, and now so does drawing for most
 of the ones people sing in. A new setting, **lyrics script** (press `c`), chooses how:
 
@@ -318,15 +311,54 @@ which the other two missed. Still only the title and the artist (and the length,
 the right recording), all over HTTPS, never more than 17 requests a song (a busy server is
 asked again), and the whole lookup gives up after 12 seconds.
 
-**Fonts on Android.** The font sheet opens on the desktop's styles, the same faces; TTY draws
-in pixel letters by default. The sheet is a card at the right: one search over the styles, the
-faces, the script fonts and all 2,041 Google Fonts families, each font named in its own face;
-tabs jump through it, and the search sits behind a button. One
-tap to download and use, one tap to remove. They stay in the app and work
-offline. Every one is free (OFL, Apache 2.0, Ubuntu licence). The desktop has them too: Shift+F,
-**get more fonts…**, and the font under the cursor shows on the lyrics before you keep it. The
-Shift+F card looks after them too: Tab between styles, yours and free; each of yours with its
-size; **Ctrl+O** opens the fonts folder; **Ctrl+X** twice removes every downloaded font.
+### Fonts, yours to keep
+
+![the font card on the desktop (Shift+F) and on the tablet, both on the "yours" tab](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/fonts.webp)
+
+<sub>Left: Shift+F in Windows Terminal, on **yours**. Right: the tablet's font sheet, same tab.</sub>
+
+Lyrics, Lyric Line and TTY write real text. Real text needs a font. spektr ships seven styles
+(clean, bold, rounded, serif, handwritten, pixel, terminal), a face for each script it draws,
+and a door to 2,041 more.
+
+**Picking one.** Press **Shift+F** on a lyric mode. A card opens at the right; the lyrics keep
+playing beside it, in the same place, at the same width. Arrows move, and the font under the
+cursor shows on the lyrics at once. Enter keeps it. Esc puts the old one back. Opening the card
+changes nothing on screen: the cursor starts on the font you have.
+
+**Sections.** The card is in sections: **styles**, **yours**, **free**, and **letters** (the
+FIGlet fonts) on a mode that draws them. Tab jumps to the next section, Shift+Tab back. Type
+to filter: the sections fold into one list, best match first.
+
+**Free fonts.** The last row, **get more fonts…**, opens every Google Fonts family. Stop on one
+and it downloads and shows on the lyrics; Enter keeps it. Google sees the font's name and your
+address, nothing else. Every one is free (OFL, Apache 2.0, Ubuntu licence). Kept fonts work
+offline.
+
+**Your own.** Drop a .ttf or .otf in the `fonts` folder of spektr's config folder
+(`%APPDATA%\spektr\fonts` on Windows, `~/.config/spektr/fonts` elsewhere). It shows under
+**yours** by its family name. TTY takes only monospaced ones.
+
+**Looking after them.** Each font under **yours** says where it came from and how big it is:
+"Google · 2.4 MB" or "your file · 210 KB". The footer adds them up.
+
+- **Del** removes the Google font under the cursor. Your own files are yours: spektr does not
+  delete them. **Ctrl+O** opens the folder and you do it.
+- **Ctrl+X** removes every downloaded font. Press it twice: the first press only warns.
+- If the font being removed is the one on the lyrics, the lyrics move to a built-in style
+  first, then the file is let go. The song never shows a missing font.
+
+**FIGlet fonts.** Drop any FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) font file into the
+`fonts` folder next to your settings (`%APPDATA%\spektr\fonts` on Windows,
+`~/.config/spektr/fonts` elsewhere) and press `r`. It shows up under **lyric line font**,
+named after the file. Zip-compressed FIGlet files and files saved with a byte-order mark work as
+they are. `spektr --list-fonts` lists every font, says where the folder is, and tells you why a
+file was skipped.
+
+**On Android.** The font sheet is a card at the right with the same styles and faces; TTY draws
+in pixel letters by default. One search over the styles, the faces, the script fonts and all
+2,041 Google Fonts families, each named in its own face. Tabs jump through it; the search sits
+behind a button. One tap downloads and uses a font, one tap removes it.
 
 ### One look, start to finish
 
