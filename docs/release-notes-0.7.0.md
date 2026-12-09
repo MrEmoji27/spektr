@@ -324,7 +324,9 @@ faces, the script fonts and all 2,041 Google Fonts families, each font named in 
 tabs jump through it, and the search sits behind a button. One
 tap to download and use, one tap to remove. They stay in the app and work
 offline. Every one is free (OFL, Apache 2.0, Ubuntu licence). The desktop has them too: Shift+F,
-**get more fonts…**, and the font under the cursor shows on the lyrics before you keep it.
+**get more fonts…**, and the font under the cursor shows on the lyrics before you keep it. The
+Shift+F card looks after them too: Tab between styles, yours and free; each of yours with its
+size; **Ctrl+O** opens the fonts folder; **Ctrl+X** twice removes every downloaded font.
 
 ### One look, start to finish
 

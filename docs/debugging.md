@@ -382,6 +382,14 @@ stays until you delete it.
 cursor is fetched into `fonts-preview` beside the fonts folder and shown, and dropped when the list
 closes without Enter. Only Enter keeps it.
 
+**Ctrl+X did nothing in the font list.** It asks first: a notice says to press it again, and a
+second Ctrl+X within 3 seconds removes every downloaded font. Fonts you put in the folder yourself
+are never removed there; Ctrl+O opens the folder to take them out by hand.
+
+**Ctrl+O opened nothing.** It hands the fonts folder to the system's file manager (Explorer;
+`xdg-open` on Linux, `open` on macOS). With no file manager, the folder is `fonts` in spektr's
+config folder (`%APPDATA%\spektronts` on Windows).
+
 **My own font shows a plain face for some lines.** The font has no letters for that script
 (most Latin fonts have no Hindi or Japanese): those lines are written in clean. Delete or move the
 file and the setting stays; the words are in clean until the file is back.
