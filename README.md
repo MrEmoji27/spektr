@@ -668,6 +668,13 @@ Why loopback needs `soundcard` rather than `sounddevice`, and how to read `--dia
   The picture behind the buttons is the engine running, not a still.</sub>
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero-intros.avif" alt="the name on the home screen arriving three ways: a neon flicker, a light streak that draws each letter along its strokes, and an equaliser that locks into the letters" width="100%">
+  <br><sub>The name arrives one of three ways, picked at random each launch: neon, a light streak that
+  draws each letter along its own strokes, and an equaliser that locks into the letters. Each keeps
+  a quiet loop of its own after. <code>ruby</code>.</sub>
+</p>
+
 <details>
 <summary><b>An ambient display for a tablet you already own.</b> Same engine, same modes,
 same themes. Click to expand.</summary>
