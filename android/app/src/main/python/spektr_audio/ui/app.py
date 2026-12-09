@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import random
 import sys
 import time
@@ -98,6 +99,35 @@ def _about_mode(m) -> str:
         return ""
     text = text[0].upper() + text[1:]
     return text if text[-1] in ".!?" else text + "."
+
+
+def _file_size(path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def _size(n: int) -> str:
+    """Bytes as a person reads them: 92 KB, 1.4 MB."""
+    if n < 1024 * 1024:
+        return f"{max(1, round(n / 1024)) if n else 0} KB"
+    return f"{n / (1024 * 1024):.1f} MB"
+
+
+def _open_folder(path) -> None:
+    """Show a folder in the system's file manager, made first if it is not there yet. Starts it
+    and returns: nothing waits on it."""
+    import subprocess
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        if sys.platform == "win32":
+            os.startfile(path)  # noqa: S606 - our own folder
+        else:
+            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
 
 
 def _font_label(key: str) -> str:
@@ -442,7 +472,8 @@ class Spektr(App):
         height: auto;
         padding: 1 0;
     }
-    /* The font list: a card floating at the right, the height of what it holds, so the lyrics
+    /* The font list: a card floating at the right, 80 % tall (it holds the font list and the
+       fonts' care since 2026-12-09; a fixed height so it does not jump as the filter cuts), so the lyrics
        it previews stay in sight (user picked this look from three mocks, 2026-12-09). No dimming
        behind it: the picture is drawn round the card's box (banner_regions), and a dim layer
        would only flicker under it. */
@@ -452,8 +483,7 @@ class Spektr(App):
     }
     FontPicker > #panel {
         width: 66;
-        height: auto;
-        max-height: 92%;
+        height: 80%;
         margin: 0 2 0 0;
         padding: 1 3;
         border: round $accent;
@@ -465,13 +495,22 @@ class Spektr(App):
         padding: 0 1;
         margin: 0 0 1 0;
     }
-    FontPicker OptionList { height: auto; max-height: 22; border: none; }
+    FontPicker OptionList { height: 1fr; border: none; }
+    FontPicker #tabs { width: 100%; content-align: center middle; margin: 0 0 1 0; }
     FontPicker #about {
         border-top: solid $accent 30%;
         padding: 1 1 0 1;
         margin: 1 0 0 0;
         height: auto;
-        max-height: 7;
+        max-height: 6;
+    }
+    FontPicker #foot {
+        width: 100%;
+        content-align: center middle;
+        color: $text-muted;
+        border-top: solid $accent 30%;
+        padding: 1 0 0 0;
+        margin: 1 0 0 0;
     }
     FontPicker #hint { margin: 1 0 0 0; width: 100%; content-align: center middle; }
     """
@@ -1033,28 +1072,36 @@ class Spektr(App):
         tty = mode == "TTY"
         ownfonts.scan(fresh=True)                 # a file dropped in since the last look
         styles = list(fontstyles.offered(mode))
-        items = list(styles)
-        labels, about, display = {}, {}, {}
+        labels, about, display, sections = {}, {}, {}, {}
+        # In sections, in this order (user, 2026-12-09, look B): the styles, Lyric Line's
+        # letters, your fonts (downloaded or your own files, each with its size), the free ones.
+        built = [st for st in styles if ownfonts.find(st) is None]
+        yours = [st for st in styles if ownfonts.find(st) is not None]
         grid = mode == "Lyric Line"
-        if grid:
-            for key in lyric_fonts():
-                items.append("grid:" + key)
-                display["grid:" + key] = "letters: " + _font_label(key)
-                labels["grid:" + key] = "grid"
-                about["grid:" + key] = ("Drawn in the grid's own cells, in this letter font: Latin "
-                                        "only. A line in another script is written in real text.")
+        letters = ["grid:" + key for key in lyric_fonts()] if grid else []
+        items = [*built, *letters, *yours]
+        sections.update({st: "styles" for st in built})
+        sections.update({k: "letters" for k in letters})
+        sections.update({st: "yours" for st in yours})
+        for k in letters:
+            display[k] = "letters: " + _font_label(k[5:])
+            labels[k] = "grid"
+            about[k] = ("Drawn in the grid's own cells, in this letter font: Latin "
+                        "only. A line in another script is written in real text.")
         for style in styles:
             own = ownfonts.find(style)
             if own is not None:
                 display[style] = own.family
-                labels[style] = "downloaded" if googlefonts.is_downloaded(own) else "your file"
-                if labels[style] == "downloaded":
+                got = googlefonts.is_downloaded(own)
+                labels[style] = ("Google · " if got else "your file · ") + _size(_file_size(own.path))
+                if got:
                     about[style] = (f"{own.family}, from Google Fonts: real text, drawn by spektr. "
                                     "Delete removes it, as Enter got it.")
                     continue
                 about[style] = (f"Your font, {own.path.name}: real text, drawn by spektr. A line in "
                                 "a script it has no letters for is written in Clean." + (
-                                    " One width a letter, so TTY takes it." if tty else ""))
+                                    " One width a letter, so TTY takes it." if tty else "")
+                                + " Ctrl+O opens its folder.")
                 continue
             faces = fontstyles.FACES.get(style, {})
             labels[style] = faces.get("latin", ("system",))[0] if style != "terminal" else "grid"
@@ -1065,8 +1112,9 @@ class Spektr(App):
                 by_script = " · ".join(f"{v[0]} ({k})" for k, v in faces.items()) or "the system's face"
                 about[style] = f"{by_script}. Other scripts in clean."
         items.append(_MORE)
+        sections[_MORE] = "free"
         display[_MORE] = "get more fonts…"
-        labels[_MORE] = "Google Fonts"
+        labels[_MORE] = f"{len(googlefonts.families()):,} · Google Fonts"
         about[_MORE] = (f"{len(googlefonts.families())} free fonts. Stop on one to see it on the lyrics; "
                         "Enter keeps it. Google sees the font's name and your address, nothing else.")
         note = self._font_note(mode)
@@ -1089,24 +1137,49 @@ class Spektr(App):
                 s.lyric_style = choice
             viz.redraw()
 
-        def remove(choice: str) -> bool:
+        def let_go(fonts) -> None:
+            """Off the screen first, then out of Windows and off the disk: the lyrics move to the
+            plain style before the face they draw in is unloaded, never a frame without it."""
             nonlocal was
+            gone = {f.style for f in fonts}
+            # What Esc goes back to must not be a font that is gone either.
+            was = (was[0] if was[0] not in gone else "clean",
+                   was[1] if was[1] not in gone else "pixel", was[2])
+            if s.lyric_style in gone:
+                s.lyric_style = "clean"
+            if s.tty_style in gone:
+                s.tty_style = "pixel"
+            viz.redraw()
+            for f in fonts:
+                googlefonts.remove(f)
+            self._save_settings()
+
+        def remove(choice: str) -> bool:
             own = ownfonts.find(choice)
             if own is None or not googlefonts.is_downloaded(own):
                 self.notify("font — only fonts got from Google Fonts are removed here; your own "
-                            f"files stay in {ownfonts.folder()}", timeout=4)
+                            "files stay in the fonts folder (Ctrl+O opens it)", timeout=4)
                 return False
-            googlefonts.remove(own)
-            plain = "pixel" if tty else "clean"
-            was = tuple(plain if v == choice else v for v in was)
-            if s.lyric_style == choice:
-                s.lyric_style = plain
-            if s.tty_style == choice:
-                s.tty_style = "pixel"
-            self._save_settings()
-            viz.redraw()
+            let_go([own])
             self.notify(f"font — {own.family} removed", timeout=2)
             return True
+
+        def remove_all() -> list:
+            got = [f for f in ownfonts.scan() if googlefonts.is_downloaded(f)]
+            if not got:
+                self.notify("font — no downloaded fonts; your own files stay (Ctrl+O)", timeout=3)
+                return []
+            let_go(got)
+            self.notify(f"font — {len(got)} downloaded font{'s' * (len(got) != 1)} removed", timeout=3)
+            return [f.style for f in got]
+
+        def foot() -> str:
+            mine = ownfonts.scan()
+            room = sum(_file_size(f.path) for f in mine)
+            if not mine:
+                return "none of yours yet   [b]ctrl+o[/b] folder"
+            return (f"{len(mine)} font{'s' * (len(mine) != 1)} · {_size(room)}   [b]ctrl+o[/b] folder"
+                    "   [b]ctrl+x[/b] remove all")
 
         def done(choice: str | None) -> None:
             if choice is None:
@@ -1126,6 +1199,8 @@ class Spektr(App):
         self._open_overlay(
             FontPicker(f"font  {mode}", items, current=current, on_preview=put, labels=labels,
                        about=about, display=display, note=note, on_remove=remove,
+                       sections=sections, foot=foot, on_remove_all=remove_all,
+                       on_folder=lambda: _open_folder(ownfonts.folder()),
                        hint="↑↓ preview · ⏎ keep · del remove · esc cancel"),
             done,
         )

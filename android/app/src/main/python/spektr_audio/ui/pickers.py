@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Callable, Sequence
 
 from textual.app import ComposeResult
@@ -173,15 +174,70 @@ class Picker(Widget):
 
 
 class FontPicker(Picker):
-    """The font list: a Picker where Delete removes the font under the cursor when ``on_remove``
-    says it may go (a font fetched from Google Fonts), as easily as Enter got it (user,
-    2026-12-09). Delete is taken from the filter box: Backspace still edits it."""
+    """The font list, and where your fonts are looked after (user, 2026-12-09: Shift+F manages
+    them, look B, a card). Items come in ``sections`` (styles, letters, yours, free), each under
+    its title while the filter is empty; Tab and Shift+Tab jump from one to the next and the line
+    of tabs under the title says where the cursor is. Filtering gives one flat list, best match
+    first. Delete removes the font under the cursor when ``on_remove`` says it may go (a font
+    fetched from Google Fonts), as easily as Enter got it; Ctrl+X twice removes every downloaded
+    one (``on_remove_all`` gives back the items that went); Ctrl+O opens the fonts folder.
+    ``foot`` gives the line over the keys (how many fonts, how much room). All keys are taken from
+    the filter box: Backspace still edits it.
 
-    BINDINGS = [*Picker.BINDINGS, Binding("delete", "remove", "Remove", show=False, priority=True)]
+    The list only moves the cursor: what the lyrics show changes through ``on_preview``, as with
+    every picker, and only for the font under the cursor. Titles are rows the cursor never rests
+    on, so no title is ever previewed."""
 
-    def __init__(self, title: str, items, on_remove: Callable[[str], bool] | None = None, **kw):
+    BINDINGS = [
+        *Picker.BINDINGS,
+        Binding("delete", "remove", "Remove", show=False, priority=True),
+        Binding("tab", "section(1)", "Next", show=False, priority=True),
+        Binding("shift+tab", "section(-1)", "Back", show=False, priority=True),
+        Binding("ctrl+o", "folder", "Folder", show=False, priority=True),
+        Binding("ctrl+x", "remove_all", "Remove all", show=False, priority=True),
+    ]
+
+    #: Seconds within which a second Ctrl+X removes every downloaded font.
+    ARM_SECONDS = 3.0
+
+    def __init__(self, title: str, items, on_remove: Callable[[str], bool] | None = None,
+                 sections: dict[str, str] | None = None, foot: Callable[[], str] | None = None,
+                 on_folder: Callable[[], None] | None = None,
+                 on_remove_all: Callable[[], list] | None = None, **kw):
         super().__init__(title, items, **kw)
         self._on_remove = on_remove
+        self._sections = dict(sections or {})
+        self._foot = foot
+        self._on_folder = on_folder
+        self._on_remove_all = on_remove_all
+        self._rows: list[str | None] = []      # option index -> item; None: a section's title
+        self._armed = 0.0
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="panel"):
+            yield Label(self._title, id="title")
+            if self._sections:
+                yield Static("", id="tabs")
+            if self._note:
+                yield Static(markup_safe(self._note), id="note")
+            yield Input(placeholder="filter…", id="filter")
+            yield OptionList(id="list")
+            yield Static("", id="about")
+            if self._foot is not None:
+                yield Static("", id="foot")
+            yield Label(keys.hint(self._hint), id="hint")
+
+    def on_mount(self, event) -> None:
+        # Textual runs a handler on every class up the chain: Picker's would then put the cursor
+        # by its own count (no titles) and preview the wrong font. Stop it here.
+        event.prevent_default()
+        self.query_one("#about", Static).display = bool(self._about)
+        # Straight onto the font in use: one move, to what the lyrics already show.
+        self._repopulate(prefer=self._current)
+        self.query_one("#filter", Input).focus()
+        self._show_about()
+        self._show_tabs()
+        self._show_foot()
 
     def _match(self, query: str, item: str) -> bool:
         """By key or by the name shown: "get more" finds the free fonts' entry."""
@@ -196,28 +252,130 @@ class FontPicker(Picker):
             return 0
         return 1 if name.startswith(q) else 2 if q in name else 3
 
-    def _repopulate(self, query: str = "") -> None:
+    def _repopulate(self, query: str = "", prefer: str | None = None) -> None:
         found = [i for i in self._items if self._match(query, i)]
-        self._shown = sorted(found, key=lambda i: self._rank(query, i)) if query.strip() else found
+        ranked = bool(query.strip())
+        self._shown = sorted(found, key=lambda i: self._rank(query, i)) if ranked else found
         ol = self.query_one("#list", OptionList)
         ol.clear_options()
-        if self._shown:
-            ol.add_options([self._label_for(i) for i in self._shown])
-            ol.highlighted = 0
+        self._rows, options, last = [], [], None
+        for item in self._shown:
+            sec = self._sections.get(item)
+            if sec and not ranked and sec != last:
+                gap = "" if last is None else "\n"
+                options.append(Option(f"{gap}[b dim]{sec.upper()}[/]", disabled=True))
+                self._rows.append(None)
+                last = sec
+            options.append(Option(self._label_for(item)))
+            self._rows.append(item)
+        if options:
+            ol.add_options(options)
+            ol.highlighted = self._row_near(self._rows.index(prefer) if prefer in self._rows else 0)
+
+    def _row_near(self, at: int) -> int:
+        """The item row at ``at`` or the next one down (else up): never a title."""
+        for k in [*range(at, len(self._rows)), *range(at - 1, -1, -1)]:
+            if 0 <= k < len(self._rows) and self._rows[k] is not None:
+                return k
+        return 0
+
+    def _selected(self) -> str | None:
+        i = self.query_one("#list", OptionList).highlighted
+        if i is None or i >= len(self._rows):
+            return None
+        return self._rows[i]
+
+    def action_move(self, delta: int) -> None:
+        items = [k for k, r in enumerate(self._rows) if r is not None]
+        if not items:
+            return
+        ol = self.query_one("#list", OptionList)
+        cur = ol.highlighted or 0
+        at = min(range(len(items)), key=lambda n: abs(items[n] - cur))
+        ol.highlighted = items[max(0, min(len(items) - 1, at + delta))]
+        self._preview_current()
+
+    def _show_about(self) -> None:
+        super()._show_about()
+        self._show_tabs()
+
+    # ── sections ────────────────────────────────────────────────────────────
+
+    def _section_names(self) -> list[str]:
+        names: list[str] = []
+        for item in self._rows:
+            sec = self._sections.get(item) if item is not None else None
+            if sec and sec not in names:
+                names.append(sec)
+        return names
+
+    def _show_tabs(self) -> None:
+        if not self._sections:
+            return
+        tabs = self.query_one("#tabs", Static)
+        if self.query_one("#filter", Input).value.strip():
+            tabs.update("[dim]all fonts, best match first[/dim]")
+            return
+        here = self._sections.get(self._selected() or "")
+        cells = [f"[reverse b] {n} [/]" if n == here else f" {n} " for n in self._section_names()]
+        tabs.update("  ".join(cells) + "   [dim]tab ⇥[/dim]")
+
+    def action_section(self, step: int) -> None:
+        """Jump to the first font of the next (or the last) section."""
+        names = self._section_names()
+        if not names or self.query_one("#filter", Input).value.strip():
+            return
+        here = self._sections.get(self._selected() or "")
+        k = names.index(here) if here in names else -1
+        want = names[(k + step) % len(names)]
+        row = next(n for n, r in enumerate(self._rows) if r is not None and self._sections.get(r) == want)
+        self.query_one("#list", OptionList).highlighted = row
+        self._preview_current()
+
+    # ── looking after the fonts ─────────────────────────────────────────────
+
+    def _show_foot(self) -> None:
+        if self._foot is not None:
+            self.query_one("#foot", Static).update(self._foot())
+
+    def _drop(self, names) -> None:
+        """Take items out and rebuild, the cursor kept near where it was."""
+        ol = self.query_one("#list", OptionList)
+        at = ol.highlighted or 0
+        for name in names:
+            if name in self._items:
+                self._items.remove(name)
+            if self._current == name:
+                self._current = None
+        self._repopulate(self.query_one("#filter", Input).value)
+        if self._rows:
+            ol.highlighted = self._row_near(min(at, len(self._rows) - 1))
+        self._show_about()
+        self._show_tabs()
+        self._show_foot()
 
     def action_remove(self) -> None:
         name = self._selected()
         if not name or self._on_remove is None or not self._on_remove(name):
             return
-        ol = self.query_one("#list", OptionList)
-        at = ol.highlighted or 0
-        self._items.remove(name)
-        if self._current == name:
-            self._current = None
-        self._repopulate(self.query_one("#filter", Input).value)
-        if self._shown:
-            ol.highlighted = min(at, len(self._shown) - 1)
-        self._show_about()
+        self._drop([name])
+
+    def action_remove_all(self) -> None:
+        """Every downloaded font, on a second Ctrl+X within ARM_SECONDS (one stray key press
+        must not empty the folder)."""
+        if self._on_remove_all is None:
+            return
+        now = time.monotonic()
+        if now - self._armed > self.ARM_SECONDS:
+            self._armed = now
+            self.app.notify("font — press Ctrl+X again to remove every downloaded font", timeout=3)
+            return
+        self._armed = 0.0
+        self._drop(self._on_remove_all())
+
+    def action_folder(self) -> None:
+        if self._on_folder is not None:
+            self._on_folder()
 
     def relabel(self, name: str, label: str) -> None:
         """Change one item's tag (a font now downloaded), keeping the cursor."""
@@ -225,8 +383,8 @@ class FontPicker(Picker):
         ol = self.query_one("#list", OptionList)
         at = ol.highlighted
         self._repopulate(self.query_one("#filter", Input).value)
-        if at is not None and self._shown:
-            ol.highlighted = min(at, len(self._shown) - 1)
+        if at is not None and self._rows:
+            ol.highlighted = self._row_near(min(at, len(self._rows) - 1))
 
 
 class LoadoutPicker(Picker):

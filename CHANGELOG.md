@@ -11,6 +11,12 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Shift+F looks after your fonts (2026-12-09).** The card is 80 % tall, in sections (styles,
+yours, free) with titles; Tab jumps between them. Yours shows each font's size; the footer counts
+them; Ctrl+O opens the folder; Ctrl+X twice removes every downloaded font. A removed font leaves
+the lyrics before it is unloaded. Fixed: opening the list could preview a font other than the one
+in use (Textual ran Picker's mount too).
+
 **Android: the font sheet is a card with one list (2026-12-09).** A card at the right, accent
 border, one search over styles, faces, script fonts and the free Google Fonts; each font is
 named in its own face, the one in use ticked; TTY offers monospaced faces only. Tabs along the top jump to each section; the search is a button that opens

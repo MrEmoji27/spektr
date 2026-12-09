@@ -369,7 +369,9 @@ once; **Enter** keeps it in your fonts folder, **Esc** drops it and puts your fo
 on a downloaded font, in either list, removes it again. Every one is free (OFL, Apache 2.0, Ubuntu
 licence). Google is asked for the font by name and sees your address, as with any web page that
 loads a font; nothing else is sent, and nothing at all until you open that list. TTY lists the
-monospaced ones.
+monospaced ones. The Shift+F card also looks after them: **Tab** jumps between styles, yours and
+free; yours shows each font's size; **Ctrl+O** opens the fonts folder; **Ctrl+X** twice removes
+every downloaded font (your own files stay).
 A line in a script the font has no letters for is written in clean.
 
 **Indian scripts and Arabic** get a free face each, shipped with spektr (Mukta, Hind, Baloo,

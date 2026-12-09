@@ -386,3 +386,11 @@ from Google Fonts), as easily as Enter got it (user, 2026-12-09); a priority bin
 filter box gives it up (Backspace still edits). The filter matches the shown name too, and ranks
 the name itself first, then names starting with the words, then holding them, then loose matches:
 2,041 names, and "Anton" sat under "Alumni Sans Collegiate One". `relabel` retags one row.
+
+## FontPicker as the font care (2026-12-09)
+
+`sections` put titles in the list (disabled rows; `_rows` maps option index to item, None for a
+title; the cursor and `action_move` skip titles). Tab/Shift+Tab: `action_section`. `foot`,
+`on_folder` (Ctrl+O), `on_remove_all` (Ctrl+X twice in 3 s). `on_mount` calls
+`event.prevent_default()`: Textual also runs Picker's handler, which put the cursor by the
+title-less count and previewed the wrong font. Filtering gives a flat ranked list, no titles.
