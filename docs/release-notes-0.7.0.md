@@ -752,6 +752,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   asks Windows which window draws the screen.
 - **A lyrics lookup could be cut off partway**, and an enormous answer could have been
   read whole. It is held until it finishes and capped at 2 MB.
+- **The Windows setup's PATH.** Tick "Add spektr to PATH" and a terminal opened from the Start
+  menu finds spektr at once, not after the next sign-in. Uninstalling takes it back off PATH.
 - **The 0.6.0 Android app could not be updated over the 0.5.0 one**, because the new
   engine shipped under the old version number. The app has its own number again, 0.6.0,
   so this one installs over either.
