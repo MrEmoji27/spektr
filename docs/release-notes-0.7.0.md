@@ -313,9 +313,10 @@ asked again), and the whole lookup gives up after 12 seconds.
 
 ### Fonts, yours to keep
 
-![the font card on the desktop (Shift+F) and on the tablet, both on the "yours" tab](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/fonts.webp)
+![Lyrics playing "Amazing Grace" with the font card open: Shift+F in Windows Terminal on the left, the tablet's font sheet on the right](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/fonts.webp)
 
-<sub>Left: Shift+F in Windows Terminal, on **yours**. Right: the tablet's font sheet, same tab.</sub>
+<sub>Lyrics, `ruby`, "Amazing Grace" (Judy Collins; the hymn is public domain). Left: Shift+F in the
+terminal, the words in **bold** (Anton) beside the card. Right: the tablet's font sheet over the same song.</sub>
 
 Lyrics, Lyric Line and TTY write real text. Real text needs a font. spektr ships seven styles
 (clean, bold, rounded, serif, handwritten, pixel, terminal), a face for each script it draws,
