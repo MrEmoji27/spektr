@@ -1101,6 +1101,11 @@ softly on, and silence puts them out after a second and a half. They come in onl
 is lit from the star down, in the first six seconds. A bulb reads as a block: it should not, its
 colour cells hold only the bulb; report the size and detail.
 
+A dark tree on the terminal is the tree waiting for music: it lights from the star down when
+the music starts and goes dark again after a second and a half of silence. The app keeps an ember
+in silence on purpose (the preview before capture). A shooting star comes only on a strong
+downbeat or a drop, at most one every seven seconds; a quiet song may show none.
+
 No trunk up the middle, only a solid mass of needles? Before 2026-12-09 the trunk stopped under the
 lowest boughs. Update spektr.
 

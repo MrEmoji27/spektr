@@ -304,14 +304,17 @@ the anthers. In silence it glows faintly. Come back to it and it opens again. On
 Christmas Tree is the tenth: one giant fir, dressed for Christmas, built in 3D and drawn as lines.
 Twenty-eight tiers of drooping boughs, every bough and twig set with needles; a string of lights
 and a bead garland swagging round it; baubles, shaded, some banded; a faceted star on top; five
-wrapped presents in the snow at its foot, under a starry sky with snow falling. When it comes up
-it is lit from the star down over six seconds, then the music is its light. Every melody note
+wrapped presents in the snow at its foot. Behind it a far snowy hill with small firs; snow falls
+in three depths, and now and then on a strong downbeat or a drop a shooting star crosses the sky.
+With no music the tree stands dark. When the music starts it is lit from the star down over six
+seconds, then the music is its light. Every melody note
 lights the bulbs of its pitch class, and they flare and fade. The bulbs go round the circle of
 fifths along the string, so a chord lights neighbours and a tune hops about the tree. The chord
 and the loudness warm the whole tree and keep the bulbs softly on. Every beat runs a wave of light
 up from the presents to the star, and the star flares and throws out rays when it gets there, the
-downbeat hardest. A drop lights every bulb. In silence the bulbs and the sky go dark and the tree
-keeps an ember. On Android the GPU draws it.
+downbeat hardest. A drop lights every bulb. In silence it goes dark again: bulbs, star and boughs;
+the snow keeps falling. On Android the GPU draws it, and there the tree keeps an ember in silence,
+so the preview before capture shows it.
 
 A ninety-fourth entry, **None**, is registered as the off switch, it draws nothing.
 That is why the test output counts 94 against the ninety-three listed here, and 106

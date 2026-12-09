@@ -9,7 +9,8 @@ bough a curved spine with side twigs, every spine and twig set with needles (two
 a fringe hanging under); the back half is not drawn, the front fades a little toward the sides.
 Around it a string of lights and a bead garland swag down in spirals, only their front halves
 seen. Baubles hang off the boughs (shaded spheres, a highlight, a cap, some banded). A faceted star
-on top. Wrapped presents in the snow at its foot, a starry sky, snow falling.
+on top. Wrapped presents in the snow at its foot; behind, a far snowy hill with small firs; snow
+falling in three depths; now and then a shooting star on a strong downbeat or a drop.
 
 The music, the way Lanterns hears it (``lanterns._hear``):
 
@@ -20,8 +21,10 @@ The music, the way Lanterns hears it (``lanterns._hear``):
   softly on while music plays.
 - Every beat runs a wave of light up the tree from the presents to the star; when it gets there
   the star flares, the downbeat's wave hardest, and throws out rays. A drop lights every bulb.
-- Silence puts the night out over a second and a half: the bulbs go dark, the sky's stars fade,
-  the tree keeps an ember and the star a faint glow. The snow keeps falling.
+- Silence puts the night out over a second and a half. On the terminal the tree goes dark
+  (bulbs, star, boughs), and a tree that starts in silence stands dark until the music lights it
+  from the star down. The GPU (the app, whose preview runs before capture) keeps an ember and the
+  star a faint glow. The snow keeps falling.
 
 The terminal gets the lines as dots, kept once grown; each frame only the light is worked out (per
 cell), and the bulbs' glows, the star's rays and the snow are laid over. The tablet's GPU gets the
@@ -75,6 +78,19 @@ NOTE_GAP_S = 0.1
 RELIGHT_S = 0.3
 #: Silence this long puts the night out, over NIGHT_OUT_S; music brings it back over NIGHT_IN_S.
 HUSH_S = 1.5
+#: Snow in three depths, far to near: share, speed, sway, light.
+SNOW_SHARE = (0.5, 0.32, 0.18)
+SNOW_SPEED = (0.55, 1.0, 1.6)
+SNOW_SWAY = (0.6, 1.0, 1.6)
+SNOW_LIGHT = (0.3, 0.5, 0.75)
+#: A shooting star crosses the sky on a strong downbeat or a drop, at most one this often, over
+#: METEOR_S; its path is METEOR_LEN of the width, its tail METEOR_TAIL of the path.
+METEOR_GAP_S = 7.0
+#: The far hill and its firs: this light with no music, this much more with it.
+SKY_DARK, SKY_LIT = 0.12, 0.5
+METEOR_S = 1.1
+METEOR_LEN = 0.34
+METEOR_TAIL = 0.3
 NIGHT_OUT_S = 0.8
 NIGHT_IN_S = 0.4
 #: The colour of a light q: ramp(LO + (1 - LO) q). LO keeps the ember a colour on true black.
@@ -108,7 +124,7 @@ def paint_table() -> list[str]:
     """The tree's own colours: each group in PAINT_LEVELS steps, dark to its full colour to a
     little paler, as a theme's ramp runs. Entry ``tint * PAINT_LEVELS + level``."""
     t = np.linspace(0.0, 1.0, PAINT_LEVELS)
-    light = 0.16 + 0.84 * np.minimum(1.0, t / 0.72) ** 1.25
+    light = 0.07 + 0.93 * np.minimum(1.0, t / 0.72) ** 1.25
     rise = np.clip((t - 0.72) / 0.28, 0.0, 1.0)
     out = []
     for h, pale in zip(PAINT_COLOURS, PAINT_PALE):
@@ -631,34 +647,80 @@ def _bare(g: _Geo, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return (hw > 0.0) & ((d < 1.0) | ((d < 1.5) & (g.bare_rng.random(len(a)) < (1.5 - d) / 0.5)))
 
 
-def _ground(g: _Geo, rng) -> None:
-    """The snow: its edge across the whole width, a sparse sparkle under it."""
+def _ground(g: _Geo) -> None:
+    """The snow in front: its edge across the whole width, then a bank under it stippled by blue
+    noise (even, not static): thick at the crest, thinning down, a little thicker round the tree."""
+    from ..bluenoise import mask, tile
+
     H, dc, dr = g.H, g.dc, g.dr
     xs = np.arange(0.0, dc + 2.0, 2.0)
     xm = xs - g.cx
     edge = g.flat(xm, _snow_y(xm, H))
-    g.line(edge, GROUND_K, 0.55, 0.0, 0.0)
+    g.line(edge, GROUND_K, 0.6, 0.0, 0.0)
     s = speck_block(g.sh)
     cols = np.arange(0, dc, s)
     top = np.interp(cols, edge[:, 0], edge[:, 1])
     rows = np.arange(0, dr, s)
     yy, xx = np.meshgrid(rows, cols, indexing="ij")
-    under = yy > top[None, :] + 1.5
-    depth = np.clip((yy - top[None, :]) / max(1.0, dr - float(top.min())), 0.0, 1.0)
-    pick = under & (rng.random(yy.shape) < 0.07 * (1.0 - 0.6 * depth))
-    g.speck(np.stack([xx[pick], yy[pick]], 1), GROUND_K, 0.35, 0.0, 0.0, 0.0)
+    under = yy > top[None, :] + 1.0
+    d = np.clip((yy - top[None, :]) / max(1.0, dr - float(top.min())), 0.0, 1.0)
+    near = np.exp(-((xx - g.cx) / (0.32 * H)) ** 2)
+    dense = 0.05 + 0.36 * np.exp(-d * 7.0) + 0.1 * near * (1.0 - d)
+    rank = tile(mask(64), len(rows), len(cols))
+    pick = under & (rank < dense)
+    v = 0.22 + 0.33 * np.exp(-d[pick] * 5.0) + 0.1 * near[pick]
+    g.speck(np.stack([xx[pick], yy[pick]], 1), GROUND_K, v, 0.0, 0.0, 0.0)
     g.covers.append((GROUND_K, "under", np.stack([edge[:, 0], edge[:, 1]], 1)))
 
 
-def _sky(g: _Geo, rng) -> None:
-    """Faint stars above the snow, not behind the tree."""
+def _hill_y(xm, H):
+    """The far hill's height at model x."""
+    xm = np.asarray(xm, np.float64)
+    return H * (0.12 + 0.03 * np.sin(xm / H * 3.1 + 0.7) + 0.014 * np.sin(xm / H * 7.3 + 2.0))
+
+
+def _backdrop(g: _Geo) -> None:
+    """Far off behind the tree: a snowy hill, faint, and small firs along it, dark green in the
+    tree's own colours. Steady (SKY lights them, no twinkle). The tree hides them: its outline,
+    a little wide, covers them."""
+    from ..bluenoise import mask, tile
+
+    rng = np.random.default_rng(1231)
+    H, dc = g.H, g.dc
+    xm = np.arange(0.0, dc + 2.0, 2.0) - g.cx
+    g.line(g.flat(xm, _hill_y(xm, H)), SKY, 0.5, 0.0, 0.0)
+    # The far snow between the hill and the bank: a light stipple.
     s = speck_block(g.sh)
-    br, bc = max(1, g.dr // s), max(1, g.dc // s)
-    n = int(br * bc * 0.002)
-    x = rng.integers(0, bc, n) * s
-    y = rng.integers(0, br, n) * s
-    ok = y < g.gy - g.sh * 0.12
-    g.speck(np.stack([x[ok], y[ok]], 1), SKY, 0.4, 1.0, 0.0, rng.random(ok.sum()) * TAU)
+    cols = np.arange(0, dc, s)
+    hill = g.flat(cols - g.cx, _hill_y(cols - g.cx, H))[:, 1]
+    bank = g.flat(cols - g.cx, _snow_y(cols - g.cx, H))[:, 1]
+    rows = np.arange(0, g.dr, s)
+    yy, xx = np.meshgrid(rows, cols, indexing="ij")
+    between = (yy > hill[None, :] + 1.0) & (yy < bank[None, :])
+    rank = tile(mask(64), len(rows), len(cols))
+    pick = between & (rank < 0.016)
+    g.speck(np.stack([xx[pick], yy[pick]], 1), SKY, 0.3, 0.0, 0.0, 0.0)
+    # Firs along the hill, none near the tree.
+    g.tint = float(T_GREEN)
+    x = -dc / 2.0 - 0.05 * H
+    while x < dc / 2.0 + 0.05 * H:
+        x += H * (0.07 + 0.08 * rng.random())
+        if abs(x) < 0.4 * H or rng.random() < 0.2:
+            continue
+        hh = H * (0.06 + 0.06 * rng.random())
+        w = 0.62 * hh
+        base = float(_hill_y(x, H)) - 0.01 * H
+        side = [(0.0, 1.0), (-0.2, 0.72), (-0.1, 0.72), (-0.34, 0.42), (-0.2, 0.42), (-0.5, 0.1)]
+        pts = [(x + a * w, base + b * hh) for a, b in side]
+        pts += [(x - a * w, base + b * hh) for a, b in side[::-1]]
+        pts += [(x + 0.5 * w, base + 0.1 * hh), (x - 0.5 * w, base + 0.1 * hh)]
+        P = np.array(pts)
+        g.line(g.flat(P[:, 0], P[:, 1]), SKY, 0.6, 0.0, 0.0)
+        # Filled, darker than the edge: a line a dot row up the inside.
+        ys = np.arange(base + 0.1 * hh, base + 0.95 * hh, g.A / math.cos(TILT))
+        hw = 0.5 * w * (1.0 - (ys - base) / hh) * 0.8
+        g.seg(g.flat(x - hw, ys), g.flat(x + hw, ys), SKY, 0.32, 0.32, 0.0, 0.0)
+    g.tint = -1.0
     # The tree hides them: its outline, a little wide.
     yy = np.linspace(0.0, YS * g.H + RS * g.H, 64)
     r = _radius(yy, g.H) * 1.08 + 0.02 * g.H
@@ -669,12 +731,25 @@ def _sky(g: _Geo, rng) -> None:
         g.covers.append((GROUND_K, "quad", np.stack([left[k], right[k], right[k + 1], left[k + 1]])))
 
 
+def _spend(g: _Geo, rng) -> None:
+    """The draws the old starry sky and speckled snow took from the tree's rng (until 2026-12-10):
+    spent still, so the boughs and baubles stay where they were."""
+    s = speck_block(g.sh)
+    br, bc = max(1, g.dr // s), max(1, g.dc // s)
+    n = int(br * bc * 0.002)
+    rng.integers(0, bc, n)
+    y = rng.integers(0, br, n) * s
+    rng.random(int((y < g.gy - g.sh * 0.12).sum()))
+    rng.random((len(np.arange(0, g.dr, s)), len(np.arange(0, g.dc, s))))
+
+
 def build(dr: int, dc: int, aspect: float) -> dict:
     """The whole scene at this size (the same layout every time)."""
     g = _Geo(dr, dc, aspect)
     rng = np.random.default_rng(1225)
-    _sky(g, rng)
-    _ground(g, rng)
+    _spend(g, rng)
+    _backdrop(g)
+    _ground(g)
     _trunk(g)
     _foliage(g, rng)
     _lights(g)
@@ -908,13 +983,13 @@ def _state(ctx: Ctx) -> dict:
         st = ctx.state["christmas"] = {
             "chroma": np.zeros(12, np.float32), "bed": np.zeros(12, np.float32), "loud": 0.0,
             "p": 0.0, "waves": [], "glow": 0.0, "flash": np.zeros(12, np.float32), "flare": 0.0,
-            "last": -1, "since": 9.0, "night": 0.0 if ctx.silent else 1.0, "hush": 0.0,
+            "last": -1, "since": 9.0, "night": 0.0 if ctx.silent else 1.0, "hush": HUSH_S if ctx.silent else 0.0,
             "snow": None, "size": None, "drawn": None, "drawn_p": -1.0,
         }
     return st
 
 
-def _tick(ctx: Ctx, st: dict) -> None:
+def _tick(ctx: Ctx, st: dict, wait: bool = False) -> None:
     """One frame of the music into the tree: the growing, the bulbs' notes, the chord's warmth,
     the beat's waves and the star's flare, the night."""
     dt = min(max(ctx.dt, 0.0), 0.1)
@@ -927,8 +1002,8 @@ def _tick(ctx: Ctx, st: dict) -> None:
     note, strength, chord = _hear(ctx, st)
     m = conduct(ctx, st)
     was = st["p"]
-    if st["p"] < 1.0:
-        st["p"] = min(1.0, st["p"] + dt / GROW_S)
+    if st["p"] < 1.0 and (not wait or not ctx.silent and st["night"] > 0.5):
+        st["p"] = min(1.0, st["p"] + dt / GROW_S)       # ``wait`` (the terminal): only with music
     k = 1.0 - math.exp(-dt / 0.8) if dt > 0 else 1.0
     st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * k
     st["hush"] = st["hush"] + dt if ctx.silent else 0.0
@@ -959,6 +1034,7 @@ def _tick(ctx: Ctx, st: dict) -> None:
             st["flare"] = max(st["flare"], w[1] * (1.0 if w[2] else 0.6))
     st["waves"] = [w for w in st["waves"] if t - w[0] < WAVE_S * 3.0]
     st["flare"] *= math.exp(-dt / 0.55)
+    _meteor_tick(ctx, st, m)
 
 
 def _wave(st: dict, h: np.ndarray, t: float) -> np.ndarray:
@@ -1005,12 +1081,6 @@ def _scene(st: dict, dr: int, dc: int, aspect: float) -> dict:
     return sc
 
 
-def _stale(st: dict) -> bool:
-    """Drawn again 15 times a second while it grows, then kept: only its light changes."""
-    return st["drawn"] is None or (st["drawn_p"] < 1.0 and (st["p"] - st["drawn_p"] >= 1.0 / (GROW_S * 15.0)
-                                                            or st["p"] >= 1.0))
-
-
 def _draw(sc: dict, p: float, dr: int, dc: int) -> dict:
     """The dots grown so far and what each cell is: the front-most dot in it gives its kind,
     weight, path, bulb and twinkle."""
@@ -1027,13 +1097,14 @@ def _draw(sc: dict, p: float, dr: int, dc: int) -> dict:
     kind = d["kind"][o]
     groups = {}
     body = np.isin(kind, _BODY)
-    groups["body"] = (has[body], d["val"][o[body]], d["h"][o[body]])
+    born = d["birth"][o]
+    groups["body"] = (has[body], d["val"][o[body]], d["h"][o[body]], kind[body], born[body])
     b = kind == BULB
-    groups["bulb"] = (has[b], d["val"][o[b]], d["owner"][o[b]])
+    groups["bulb"] = (has[b], d["val"][o[b]], d["owner"][o[b]], born[b])
     s = kind == STAR
-    groups["star"] = (has[s], d["val"][o[s]])
+    groups["star"] = (has[s], d["val"][o[s]], born[s])
     k = kind == SKY
-    groups["sky"] = (has[k], d["phase"][o[k]])
+    groups["sky"] = (has[k], d["val"][o[k]])
     sky = d["flat"][sel][d["kind"][sel] == SKY]
     tint = np.zeros((dr // 4) * cw, np.int8)
     tint[has] = d["tint"][o]
@@ -1041,20 +1112,54 @@ def _draw(sc: dict, p: float, dr: int, dc: int) -> dict:
 
 
 def _snow(ctx: Ctx, st: dict, dr: int, dc: int, sh: float) -> np.ndarray:
-    """The falling snow: flakes in front of everything, drifting; (n, 3) column, row, big."""
+    """The falling snow, in front of everything: (n, 3) column, row, depth (0 far, 1, 2 near).
+    Far flakes small, dim and slow; near ones bigger, brighter, faster, swaying wider."""
     sn = st["snow"]
     if sn is None:
         rng = np.random.default_rng(5)
-        n = int(150 * dc / max(1.0, sh * 1.5 * float(ctx.dot_aspect)))
+        n = int(130 * dc / max(1.0, sh * 1.5 * float(ctx.dot_aspect)))
+        layer = rng.choice(3, n, p=SNOW_SHARE)
         sn = st["snow"] = {"x": rng.random(n) * dc, "y": rng.random(n) * dr,
-                           "v": sh * (0.03 + 0.035 * rng.random(n)), "ph": rng.random(n) * TAU,
-                           "big": rng.random(n) < 0.22}
+                           "v": sh * (0.03 + 0.035 * rng.random(n)) * np.take(SNOW_SPEED, layer),
+                           "ph": rng.random(n) * TAU, "sway": sh * 0.012 * np.take(SNOW_SWAY, layer),
+                           "layer": layer.astype(np.float64)}
     dt = min(max(ctx.dt, 0.0), 0.1)
     sn["y"] += sn["v"] * dt * (0.8 + 0.4 * st["loud"])
     gone = sn["y"] >= dr
     sn["y"][gone] -= dr
-    x = (sn["x"] + np.sin(float(ctx.t) * 0.6 + sn["ph"]) * sh * 0.012) % dc
-    return np.stack([x, sn["y"], sn["big"]], 1)
+    x = (sn["x"] + np.sin(float(ctx.t) * 0.6 + sn["ph"]) * sn["sway"]) % dc
+    return np.stack([x, sn["y"], sn["layer"]], 1)
+
+
+def _meteor_tick(ctx: Ctx, st: dict, m) -> None:
+    """A strong downbeat or a drop, the sky free and the last one long gone: a shooting star.
+    It starts near the top, beside the star, and runs down and away to one side."""
+    t = float(ctx.t)
+    if ctx.silent or st.get("meteor") is not None and t - st["meteor"][0] < METEOR_S:
+        return
+    if not (m.drop or m.down and m.intensity > 0.45) or t - st.get("meteor_last", -99.0) < METEOR_GAP_S:
+        return
+    rng = st.setdefault("meteor_rng", np.random.default_rng(1224))
+    side = 1.0 if rng.random() < 0.5 else -1.0
+    st["meteor"] = (t, 0.5 + side * (0.1 + 0.12 * rng.random()), 0.03 + 0.1 * rng.random(), side,
+                    math.radians(14.0 + 16.0 * rng.random()))
+    st["meteor_last"] = t
+
+
+def _meteor(st: dict, t: float, dr: int, dc: int, A: float):
+    """The shooting star now, in dots: (head, tail, brightness) or None."""
+    mt = st.get("meteor")
+    if mt is None:
+        return None
+    t0, x0, y0, side, ang = mt
+    u = (t - t0) / METEOR_S
+    if u < 0.0 or u >= 1.0:
+        return None
+    L = METEOR_LEN * dc
+    d = np.array([side * L * math.cos(ang), L * math.sin(ang) / A])
+    head = np.array([x0 * dc, y0 * dr]) + d * u
+    tail = head - d * min(u, METEOR_TAIL)
+    return head, tail, min(1.0, (1.0 - u) / 0.3)
 
 
 def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int, tints: bool = False):
@@ -1065,23 +1170,27 @@ def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int, tints: b
     ch, cw = dr // 4, dc // 2
     light = np.zeros(ch * cw, np.float32)
     gr = drawn["groups"]
-    at, w, h = gr["body"]
-    light[at] = w * (np.float32(_base(st)) + _wave(st, h, t))
+    # The whole tree is drawn; it is lit only with music (``night``) and only as far as it has
+    # grown (``p``, the light coming down from the star). Without music it stands dark.
+    night, p = np.float32(st["night"]), st["p"]
+    base = np.float32(_base(st))
+    at, w, h, kind, born = gr["body"]
+    snow = kind == GROUND_K
+    light[at] = w * np.where(snow, base, (base * night + _wave(st, h, t)) * (born <= p))
     bl = geo["bulbs"]
-    levels = _bulb_levels(st, bl, t, st["p"]) if bl else np.zeros(0, np.float32)
-    at, w, own = gr["bulb"]
+    levels = _bulb_levels(st, bl, t, p) if bl else np.zeros(0, np.float32)
+    levels = np.maximum(levels - np.float32(BULB_DARK) * (1 - night), 0.0)   # unlit glass: dark too
+    at, w, own, born = gr["bulb"]
     if len(at):
-        light[at] = np.maximum(levels[own], BULB_DARK * (st["p"] > 0)) * w
-    star = _star_level(st) if st["p"] > 0.0 else 0.0
-    at, w = gr["star"]
-    light[at] = np.float32(star) * np.maximum(w, 0.55)
-    at, ph = gr["sky"]
-    light[at] = st["night"] * (0.2 + 0.1 * np.sin(ph + np.float32(t * 1.7)))
+        light[at] = levels[own] * w * (born <= p)
+    star = _star_level(st) * float(night) if p > 0.0 else 0.0
+    at, w, born = gr["star"]
+    light[at] = np.float32(star) * np.maximum(w, 0.55) * (born <= p)
+    at, w = gr["sky"]
+    light[at] = w * (np.float32(SKY_DARK) + np.float32(SKY_LIT) * night)
 
     mask = drawn["mask"].copy()
     flat = mask.reshape(-1)
-    if st["night"] < 0.05:
-        flat[drawn["sky"]] = False                      # the night is out: no stars
     field = np.zeros(dr * dc, np.float32)
     ftint = np.zeros(dr * dc, np.int8) if tints else None
     # Glows: a bulb's dot is lit when the bulb is bright enough for it.
@@ -1104,25 +1213,45 @@ def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int, tints: b
         if tints:
             ftint[i] = np.where(ray >= field[i], T_GOLD, ftint[i])
         field[i] = np.maximum(field[i], ray)
-    # The snow.
+    # The shooting star: a bright head, its tail fading behind, only over the sky.
+    met = _meteor(st, t, dr, dc, float(geo["A"]))
+    if met is not None:
+        head, tail, bright = met
+        n = int(np.hypot(*(head - tail)) * 1.5) + 2
+        f = np.linspace(0.0, 1.0, n)
+        qx = np.floor(tail[0] + (head[0] - tail[0]) * f).astype(np.int64)
+        qy = np.floor(tail[1] + (head[1] - tail[1]) * f).astype(np.int64)
+        ok = (qx >= 0) & (qx < dc) & (qy >= 0) & (qy < dr)
+        i = qy[ok] * dc + qx[ok]
+        sky = ~drawn["mask"].reshape(-1)[i]
+        i, fl = i[sky], f[ok][sky]
+        v = np.float32(bright) * (0.12 + 0.88 * fl ** 1.6)
+        thick = fl > 0.75                                # the head end two dots thick
+        i = np.concatenate([i, np.minimum(i[thick] + dc, dr * dc - 1)])
+        v = np.concatenate([v, v[thick] * 0.8])
+        fl = np.concatenate([fl, fl[thick]])
+        flat[i] = True
+        if tints:
+            ftint[i] = np.where(v >= field[i], np.where(fl > 0.55, T_SNOW, T_SKY), ftint[i])
+        field[i] = np.maximum(field[i], v)
+    # The snow: far flakes a block, near ones two blocks square.
     sn = _snow(ctx, st, dr, dc, geo["sh"])
     s = speck_block(geo["sh"])
-    xi = np.floor(sn[:, 0]).astype(np.int64)
-    yi = np.floor(sn[:, 1]).astype(np.int64)
-    pts = [(xi, yi)]
-    big = sn[:, 2] > 0
-    for ox, oy in ((-s, 0), (s, 0), (0, -s), (0, s)):
-        pts.append((xi[big] + ox, yi[big] + oy))
-    for px, py in pts:
-        for a in range(s):
-            for b in range(s):
-                qx, qy = px + a, py + b
+    for layer in range(3):
+        on = sn[:, 2] == layer
+        xi = np.floor(sn[on, 0]).astype(np.int64)
+        yi = np.floor(sn[on, 1]).astype(np.int64)
+        size = 2 * s if layer == 2 else s
+        v = np.float32(SNOW_LIGHT[layer])
+        for a in range(size):
+            for b in range(size):
+                qx, qy = xi + a, yi + b
                 ok = (qx >= 0) & (qx < dc) & (qy >= 0) & (qy < dr)
                 i = qy[ok] * dc + qx[ok]
                 flat[i] = True
                 if tints:
-                    ftint[i] = np.where(field[i] <= 0.5, T_SNOW, ftint[i])
-                field[i] = np.maximum(field[i], 0.5)
+                    ftint[i] = np.where(field[i] <= v, T_SNOW, ftint[i])
+                field[i] = np.maximum(field[i], v)
     fc = cell_max(field.reshape(dr, dc)).reshape(-1)
     if not tints:
         return mask, np.maximum(light, fc).reshape(ch, cw), None
@@ -1178,7 +1307,7 @@ def _light(st: dict, kind, w, h, owner, phase, t: float, levels, star: float) ->
         out[b] = np.maximum(levels[owner[b].astype(np.int64)], BULB_DARK) * w[b]
     out[kind == STAR] = star * np.maximum(w[kind == STAR], 0.55)
     k = kind == SKY
-    out[k] = st["night"] * (0.2 + 0.1 * np.sin(phase[k] + np.float32(t * 1.7)))
+    out[k] = w[k] * (SKY_DARK + SKY_LIT * st["night"])  # the far hill and its firs: steady
     return out.astype(np.float32)
 
 
@@ -1228,8 +1357,6 @@ def christmas_tree_gpu(ctx: Ctx) -> np.ndarray | None:
     ld = _light(st, D[:, 3], D[:, 4], D[:, 5], D[:, 7], np.zeros(len(D), np.float32), t, levels, star)
     points = [np.column_stack([D[:, 0], D[:, 1], tint(ld, D[:, 8]), DISC_KIND + np.maximum(D[:, 2], 0.6)])]
     P = g["specks"][g["specks"][:, 5] <= p]
-    if st["night"] < 0.05:
-        P = P[P[:, 2] != SKY]
     lp = _light(st, P[:, 2], P[:, 3], P[:, 4], np.full(len(P), -1.0, np.float32), P[:, 6], t, levels, star)
     sp = g["s"] * 0.5
     points.append(np.column_stack([P[:, 0] + sp, P[:, 1] + sp, tint(lp, P[:, 7]), np.full(len(P), DISC_KIND + max(0.6, sp))]))
@@ -1262,11 +1389,19 @@ def christmas_tree_gpu(ctx: Ctx) -> np.ndarray | None:
                              float(tint(star * 0.9 + 0.1, T_GOLD)),
                              sa["at"][0] + d1 * math.cos(a), sa["at"][1] + d1 * math.sin(a) / A, float(tint(0.1, T_GOLD))])
             lines.append(np.array(rays))
-    # The snow: small discs, the big flakes soft.
+    # The shooting star: its tail in two halves (pale blue, then white), a small bright head.
+    met = _meteor(st, t, dr, dc, float(geo["A"]))
+    if met is not None:
+        head, tail, b = met
+        mid = 0.45 * tail + 0.55 * head
+        lines.append(np.array([[tail[0], tail[1], float(tint(0.12 * b, T_SKY)), mid[0], mid[1], float(tint(0.55 * b, T_SKY))],
+                               [mid[0], mid[1], float(tint(0.55 * b, T_SNOW)), head[0], head[1], float(tint(b, T_SNOW))]]))
+        points.append(np.array([[head[0], head[1], float(tint(b, T_SNOW)), DISC_KIND + max(0.7, 0.003 * H)]]))
+    # The snow, in its three depths.
     sn = _snow(ctx, st, dr, dc, geo["sh"])
-    big = sn[:, 2] > 0
-    points.append(np.column_stack([sn[:, 0], sn[:, 1], tint(np.full(len(sn), 0.5), T_SNOW),
-                                   DISC_KIND + np.where(big, max(0.8, 0.0045 * H), max(0.6, 0.0025 * H))]))
+    layer = sn[:, 2].astype(np.int64)
+    points.append(np.column_stack([sn[:, 0], sn[:, 1], tint(np.take(SNOW_LIGHT, layer), T_SNOW),
+                                   DISC_KIND + np.where(layer == 2, max(0.9, 0.0055 * H), max(0.6, 0.0025 * H))]))
     lut = ctx.ramp(LO + (1.0 - LO) * np.arange(17, dtype=np.float32) / 16.0)
     vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.01, 0, (), points=np.concatenate(points),
                                          lines=np.concatenate(lines))
@@ -1288,10 +1423,10 @@ def christmas_tree(ctx: Ctx):
         return empty(ctx.w, ctx.h)
     st = _state(ctx)
     sc = _scene(st, dr, dc, float(ctx.dot_aspect))
-    _tick(ctx, st)
-    if _stale(st):
-        st["drawn"] = _draw(sc, st["p"], dr, dc)
-        st["drawn_p"] = st["p"]
+    _tick(ctx, st, wait=True)
+    if st["drawn"] is None:
+        st["drawn"] = _draw(sc, 1.0, dr, dc)            # the whole tree, once: only its light changes
+        st["drawn_p"] = 1.0
     own = ctx.paint == "christmas"
     mask, light, tint = _paint(ctx, st, sc, st["drawn"], dr, dc, own)
     codes = pack_braille(mask)

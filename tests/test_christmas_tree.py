@@ -80,24 +80,88 @@ def test_a_beat_runs_up_and_flares_the_star():
     assert lit[0] < 0.05 and max(lit) > 0.8
 
 
+def _lights(st, k, silent):
+    """Each cell's light this frame, and the drawn tree's groups."""
+    s = st["christmas"]
+    dr, dc = 34 * 4, 113 * 2
+    snow, X._snow = X._snow, lambda *a: np.zeros((0, 3))     # the tree alone, no flakes in front
+    try:
+        _, light, _ = X._paint(_ctx(st, k, silent=silent), s, s["scene"], s["drawn"], dr, dc)
+    finally:
+        X._snow = snow
+    return light.reshape(-1), s["drawn"]["groups"]
+
+
 def test_silence_puts_the_lights_out():
+    """The terminal: without music the tree stands dark. No bulbs, no star, the boughs unlit; only
+    the snow on the ground keeps its glimmer."""
     st = _grown()
     for k in range(2, 2 + 60 * 6):
         X.christmas_tree(_ctx(st, k, silent=True))
+    assert st["christmas"]["night"] < 0.01
+    light, gr = _lights(st, 2 + 60 * 6, True)
+    dark = lambda at: light[at].max() < 0.01
+    assert dark(gr["bulb"][0]) and dark(gr["star"][0])
+    at, _, _, kind, _ = gr["body"]
+    assert dark(at[kind != X.GROUND_K])
+    assert light[at[kind == X.GROUND_K]].max() > 0.05
+
+
+def test_a_silent_start_stands_dark_until_the_music_lights_it_from_the_star():
+    st = {}
+    for k in range(120):
+        X.christmas_tree(_ctx(st, k, silent=True))
     s = st["christmas"]
-    assert s["night"] < 0.01
-    bl = s["scene"]["geo"]["bulbs"]
-    lv = X._bulb_levels(s, bl, 6.0, 1.0)
-    assert np.allclose(lv, X.BULB_DARK, atol=0.01)
-    codes, _ = X.christmas_tree(_ctx(st, 2 + 60 * 6, silent=True))
-    sky = s["drawn"]["sky"]
-    dr, dc = 34 * 4, 113 * 2
-    dots = np.zeros(dr * dc, bool)
-    bits = (codes - 0x2800).astype(np.int64)
-    for bit, r, c in ((0, 0, 0), (1, 1, 0), (2, 2, 0), (3, 0, 1), (4, 1, 1), (5, 2, 1), (6, 3, 0), (7, 3, 1)):
-        dots.reshape(dr, dc)[r::4, c::2] = (bits >> bit) & 1
-    # The stars are out (a flake may fall over one).
-    assert dots[sky].mean() < 0.1
+    assert s["p"] == 0.0
+    assert s["drawn"]["mask"].sum() > 1000                # the whole tree is there, unlit
+    light, gr = _lights(st, 120, True)
+    dark = lambda at: light[at].max() < 0.01
+    assert dark(gr["bulb"][0]) and dark(gr["star"][0])
+    for k in range(120, 180):
+        X.christmas_tree(_ctx(st, k))
+    assert 0.0 < s["p"] < 1.0
+    light, gr = _lights(st, 180, False)
+    at, w, born = gr["star"]
+    assert light[at].max() > 0.3                         # the star first
+    at, _, _, kind, born = gr["body"]
+    late = (kind == X.TREE_K) & (born > s["p"])
+    assert late.any() and light[at[late]].max() == 0.0   # the lower boughs still dark
+
+
+def test_no_starfield_only_the_far_hill_behind():
+    g = X.build(136, 226, 1.0)
+    P = g["specks"]
+    sky = P[P[:, 2] == X.SKY]
+    assert len(sky) and sky[:, 1].min() > 0.6 * 136       # far snow under the hill, nothing up in the sky
+
+
+def test_a_drop_sends_a_shooting_star_over_the_sky_and_not_two_at_once():
+    from types import SimpleNamespace
+
+    st = _grown()
+    s = st["christmas"]
+    drop = SimpleNamespace(drop=True, down=False, intensity=1.0)
+    c = _ctx(st, 700)
+    X._meteor_tick(c, s, drop)
+    t0 = s["meteor"][0]
+    X._meteor_tick(_ctx(st, 730), s, drop)
+    assert s["meteor"][0] == t0                          # one at a time, then a gap
+    assert X._meteor(s, t0 + 0.5, 136, 226, 1.0) is not None
+    assert X._meteor(s, t0 + X.METEOR_S + 0.01, 136, 226, 1.0) is None
+    head, tail, _ = X._meteor(s, t0 + 0.5, 136, 226, 1.0)
+    assert head[1] > tail[1] and head[1] < 0.5 * 136      # down a little, high in the sky
+    X._meteor_tick(_ctx(st, 800, silent=True), s, drop)
+    assert s["meteor"][0] == t0                          # none in silence
+
+
+def test_the_snow_falls_in_three_depths_the_near_faster():
+    st = _grown()
+    s = st["christmas"]
+    sn = X._snow(_ctx(st, 900), s, 136, 226, s["scene"]["geo"]["sh"])
+    layer = sn[:, 2].astype(int)
+    assert set(layer.tolist()) == {0, 1, 2}
+    v = s["snow"]["v"]
+    assert v[layer == 2].mean() > 1.5 * v[layer == 0].mean()
 
 
 def test_comes_back_lit_from_the_star_again():

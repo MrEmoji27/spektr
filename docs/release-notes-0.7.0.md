@@ -135,8 +135,10 @@ the ridge and the beat swells it. Big hits still throw a cluster.
 star, every present its own colour (the `christmas` theme, offered only on this mode; pick another
 theme and the tree takes that instead). Boughs in tiers growing out of a trunk you can see up
 the middle, every one set with needles, a string
-of lights and a bead garland swagging round it, baubles, a faceted star, presents in the snow and
-snow falling. It is lit from the star down when it comes up; then every melody note lights the
+of lights and a bead garland swagging round it, baubles, a faceted star, presents in the snow, a
+far hill with small firs behind, snow falling in three depths, and a shooting star now and then on
+a strong downbeat. With no music it stands dark; when the music starts it is lit from the star
+down; then every melody note lights the
 bulbs of its note, the chord warms the tree, and every beat runs a wave of light up to the star,
 which flares. A drop lights every bulb. On Android the GPU draws it.
 

@@ -26,6 +26,18 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
+**Changed: Christmas Tree's backdrop, and it stands dark without music (2026-12-10).** The user:
+the background looked like Space and Snow pasted together, and the tree should not light up with
+no music (terminal; the app's preview before capture keeps its ember). The starfield is gone, and
+so is the speckled ground that read as static. Now: a far snowy hill with small firs, dark green
+(`_backdrop`), a snow bank stippled by blue noise, thick at the crest and round the tree
+(`_ground`), snow in three depths (`SNOW_*`: far small, dim, slow; near bigger, brighter, faster),
+and a shooting star on a strong downbeat or a drop, one at most every seven seconds (`METEOR_*`).
+The terminal draws the whole tree once and only lights it: silent, it stands dark (no bulbs, no
+star, the boughs at the bottom step); music lights it from the star down, and the lights grow only
+while music plays. The tree's colours start darker at the bottom (0.07, was 0.16), so unlit reads
+unlit. The tree's own layout is unchanged (`_spend` keeps the draws the old sky took).
+
 **New: Christmas Tree's own colours, the `christmas` theme (2026-12-10).** Asked for by the user:
 green boughs, red bulbs, a gold star, presents in different colours, for this mode only. The tree
 paints from a table of its own (10 colours x 17 steps: modes/christmas.py `paint_table`), each part
