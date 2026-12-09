@@ -286,8 +286,8 @@ private fun ModeControls(engine: PyEngine, palette: Palette, compact: Boolean, o
         onNext = { EngineManager.cycleMode(1) },
     )
     if (NowPlaying.canControl) MediaStepper(palette)
-    Chip(if (compact) "" else EngineManager.theme, palette, leading = { ThemeDot(palette) },
-        description = "theme: ${EngineManager.theme}") { onSheet(Sheet.Theme) }
+    Chip(if (compact) "" else EngineManager.shownTheme, palette, leading = { ThemeDot(palette) },
+        description = "theme: ${EngineManager.shownTheme}") { onSheet(Sheet.Theme) }
     val on = EngineManager.shuffle
     Chip(if (compact) "" else "shuffle", palette, icon = ShellIcons.Shuffle, emphasis = on,
         description = if (on) "shuffle on" else "shuffle off") { EngineManager.useShuffle(!on) }
