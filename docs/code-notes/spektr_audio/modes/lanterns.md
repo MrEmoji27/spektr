@@ -124,3 +124,11 @@ grid, so they read twice as thick as the moon's haze above them (user). Stars st
 are meant to look like stars. The specks are a dither of a faint level, and a dither at the dot
 size covers the same share of the hill, finer.
 
+## Kept arrays (2026-12-10)
+
+At fine detail the screen is 1.17 million dots, and `_heat` and `lanterns` made a new 4 MB
+array for nearly every step: about half the frame. They keep three now in `st["_heat_buf"]`
+(the light, a spare, a mask), sized to the screen, and write into them (`out=`). The water's
+streaks are worked straight into the water rows. 9.6 ms to 5.3 a frame headless; every frame
+identical to the old code over 900 frames at three sizes, music and silence. Only the frame
+uses them: the returned codes and colours are new arrays.

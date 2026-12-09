@@ -26,6 +26,14 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
+**Faster: the fine scenes with pixels (2026-12-10).** Measured live in Windows Terminal at
+190x50 with sixel: a Lanterns picture went from a median 28.5 ms (stepped down to coarse in one
+run of four; the line is 30 ms) to 13-22 ms, fine detail held in every run. The scenic swell
+(`hit_post`) lifts by a table by colour instead of float maths over every cell (4.5 ms to about
+1.5 at fine detail, every scene); Lanterns keeps its whole-screen arrays between frames (9.6 ms
+to 5.3 headless). Pictures identical: old and new code compared frame by frame, and a test holds
+the table to the per-cell sum.
+
 **Fixed: Higanbana dropped to coarse pixels while it opened (2026-12-09).** With sixel on, the
 flower's open redrew its drawing on every picture at fine detail (40-60 ms each), and fifteen slow
 in a row step a mode down for the visit; every visit opens it again. The redraw now works in the

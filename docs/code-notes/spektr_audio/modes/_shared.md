@@ -233,3 +233,11 @@ bassline the low band fires every 16th and Twin Storms became a wall (darkest fr
 Both reach the tablet: `family_in` is called in spektr_android.py on the grid and the GPU path.
 Tests: tests/test_family_tuning.py.
 
+## The scenic lift is a table (2026-12-10)
+
+`hit_post` on a scene lifts each lit cell by `lift * weight`, and the weight goes by the cell's
+colour alone. So the whole step is a table of RAMP_STEPS entries and one gather, as `hit_lift`
+already did for one lift over the picture. Float maths over every cell cost 4.5 ms a frame at
+fine detail live (Lanterns at 190x50), the table about 1.5. Colours out of the ramp keep the old
+answers: below zero untouched, above the top set to the top where lit.
+`test_the_scenic_lift_by_table_matches_lifting_each_cell` holds it to the per-cell sum.

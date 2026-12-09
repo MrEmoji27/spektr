@@ -487,9 +487,18 @@ def hit_post(m, ctx, out):
     if m.group in SCENIC and lift > 0.004:
         # Only what the mode drew bright: the lift gives the cool end a share of its room too, and
         # held on a scene it raised the faint halos. Faint glows stay as the mode drew them.
+        # A cell's lift goes by its colour alone, so it is a table by colour and one gather, not
+        # float maths over every cell: 4.5 ms a frame at fine detail on Lanterns (2026-12-10).
+        # Same steps as lifting each cell by ``lift * weight``.
         top = RAMP_STEPS - 1
-        weight = np.clip((cidx / top - SCENIC_LIT_FROM) / (SCENIC_LIT_FULL - SCENIC_LIT_FROM), 0.0, 1.0)
-        hit_lift(cidx, lit & (weight > 0.0), lift * weight)
+        c = np.arange(top + 1, dtype=np.float64)
+        weight = np.clip((c / top - SCENIC_LIT_FROM) / (SCENIC_LIT_FULL - SCENIC_LIT_FROM), 0.0, 1.0)
+        lw = lift * weight
+        table = np.minimum(np.arange(top + 1) + np.rint(lw * c + lw * 0.25 * (top - c)).astype(np.int64), top)
+        table = np.where(weight > 0.0, table, np.arange(top + 1))
+        if float(lw.max()) > 0.004:
+            np.copyto(cidx, table[np.clip(cidx, 0, top)].astype(cidx.dtype), where=lit & (cidx >= 0) & (cidx <= top))
+            np.copyto(cidx, np.asarray(top, cidx.dtype), where=lit & (cidx > top))
     else:
         hit_lift(cidx, lit, lift)
     if shine > 0.05:

@@ -130,3 +130,35 @@ def test_the_scenic_lift_leaves_faint_glows_alone():
     _, out = S.hit_post(lofi, ctx, (codes, cidx))[:2]
     assert (out[:, :4] == faint).all()         # the halo stays as the mode drew it
     assert (out[:, 4:] > bright).all()         # the lit parts swell
+
+
+def test_the_scenic_lift_by_table_matches_lifting_each_cell():
+    """The scenic lift is a table by colour (4.5 ms a frame at fine detail as float maths over
+    every cell, 2026-12-10). It must give the steps the per-cell sum gave, out-of-range colours
+    included."""
+    from spektr_audio import modes
+    from spektr_audio.palette import RAMP_STEPS
+
+    lofi = next(m for m in modes.MODES if m.group == "lofi")
+    c = Clock()
+    c.run(4.0, 0.05)
+    c.run(0.6, 0.30)
+    top = RAMP_STEPS - 1
+    rng = np.random.default_rng(5)
+    codes = np.where(rng.random((40, 90)) < 0.7, 0x28FF, 0x2800).astype(np.int64)
+    cidx = rng.integers(-1, top + 3, codes.shape).astype(np.int64)
+    state: dict = {}
+    ctx = SimpleNamespace(frame=c.frame, dt=1 / 60, silent=False, energy=0.3, tempo_bpm=0.0, t=10.0,
+                          hits=SimpleNamespace(band_seq=np.array([c.seq, 0, 0, 0, 0])),
+                          hit_env=lambda: np.zeros(5, np.float32), changed=lambda: False,
+                          scratch=lambda k, f: state.setdefault(k, f() if callable(f) else f))
+    _, over, glow = S.scenic_swell(ctx)
+    lift = S.SCENIC_LIFT * over + S.SCENIC_GLOW_LIFT * glow
+    assert lift > 0.05
+    _, out = S.hit_post(lofi, ctx, (codes, cidx))[:2]
+    lit = codes != 0x2800
+    weight = np.clip((cidx / top - S.SCENIC_LIT_FROM) / (S.SCENIC_LIT_FULL - S.SCENIC_LIT_FROM), 0.0, 1.0)
+    lw = lift * weight
+    steps = np.rint(lw * cidx + lw * 0.25 * (top - cidx)).astype(np.int64)
+    want = np.where(lit & (weight > 0.0), np.minimum(cidx + steps, top), cidx)
+    assert np.array_equal(out, want)

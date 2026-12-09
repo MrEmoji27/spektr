@@ -189,11 +189,19 @@ def _heat(ctx: Ctx, st: dict, shown, dr: int, dc: int) -> np.ndarray:
 
     # The sky: the horizon's glow (the chord), the ridges, and the night (moon, moonlit range,
     # stars) as bright as the music lets it be; the land hides them.
-    heat = sc["glow"] * np.float32(0.06 + 0.3 * st["glow"])
+    # Whole-screen arrays are kept from frame to frame: at fine detail the screen is a million
+    # dots, and a new 4 MB array for each step cost Lanterns 2-3 ms a frame (2026-12-10).
+    buf = st.get("_heat_buf")
+    if buf is None or buf[0].shape != (dr, dc):
+        buf = st["_heat_buf"] = (np.empty((dr, dc), np.float32), np.empty((dr, dc), np.float32),
+                                 np.empty((dr, dc), bool))
+    heat, tmp, mask = buf
+    np.multiply(sc["glow"], np.float32(0.06 + 0.3 * st["glow"]), out=heat)
     np.maximum(heat, sc["ridges"], out=heat)
     night = np.float32(st["night"])
     if night > 0.0:
-        np.maximum(heat, sc["night"] * night, out=heat)
+        np.multiply(sc["night"], night, out=tmp)
+        np.maximum(heat, tmp, out=heat)
         flat = heat.reshape(-1)
         twinkle = (0.22 + 0.12 * np.sin(sc["star_phase"] + np.float32(t * 1.7))) * night
         flat[sc["star_at"]] = np.maximum(flat[sc["star_at"]], twinkle.astype(np.float32))
@@ -219,17 +227,23 @@ def _heat(ctx: Ctx, st: dict, shown, dr: int, dc: int) -> np.ndarray:
     amp = (0.4 + 2.5 * depth) * (1.0 + 2.5 * st["swell"])
     shift = (np.sin(rows * 0.9 + t * 1.3) * amp + np.sin(rows * 0.37 - t * 0.8) * amp * 0.6).astype(np.int32)
     # Each water row is its sky row turned by ``shift``: two slices a row, not a gather of every dot.
-    mirror = np.empty((rows.size, dc), dtype=heat.dtype)
+    mirror = tmp[:rows.size]
     for i, (s_row, k) in enumerate(zip(src.tolist(), (shift % dc).tolist())):
         sky = heat[s_row]
         mirror[i, :dc - k] = sky[k:]
         mirror[i, dc - k:] = sky[:k]
-    mirror *= mirror > 0.3
+    dim = mask[:rows.size]
+    np.less_equal(mirror, 0.3, out=dim)
+    mirror[dim] = 0.0
     ph = t * 0.6
-    streak = sc["wave_s"] * np.float32(0.45 * math.cos(ph)) + sc["wave_c"] * np.float32(0.45 * math.sin(ph))
-    streak += np.float32(0.55)
-    streak *= (0.5 * (1.0 - 0.6 * depth))[:, None]
-    heat[yh:] = mirror * streak
+    water = heat[yh:]
+    np.multiply(sc["wave_s"], np.float32(0.45 * math.cos(ph)), out=water)
+    streak = tmp[rows.size:2 * rows.size] if 2 * rows.size <= dr else np.empty_like(water)
+    np.multiply(sc["wave_c"], np.float32(0.45 * math.sin(ph)), out=streak)
+    water += streak
+    water += np.float32(0.55)
+    water *= (0.5 * (1.0 - 0.6 * depth))[:, None]
+    water *= mirror
     heat[yh, :] = np.maximum(heat[yh, :], 0.06 + 0.1 * st["glow"])
     return heat
 
@@ -277,9 +291,11 @@ def lanterns(ctx: Ctx):
     heat = _heat(ctx, st, shown, dr, dc)
     sc = st["scene"]
 
-    lit = sc["grain"] < heat * np.float32(1.7)
+    _, tmp, lit = st["_heat_buf"]                  # _heat's spare arrays, free again by now
+    np.multiply(heat, np.float32(1.7), out=tmp)
+    np.less(sc["grain"], tmp, out=lit)
     codes = pack_braille(lit)
-    shade = np.clip(heat, 0.0, 1.0)
+    shade = np.clip(heat, 0.0, 1.0, out=tmp)
     # Dot density carries the brightness; the colour starts at 40% of the ramp, so a faint glow is still a colour (true black blackens the ramp's bottom third).
     cidx = ctx.ramp(0.4 + 0.6 * np.round(cell_max(shade) * 16.0) * (1.0 / 16.0))
     return codes, cidx

@@ -1131,6 +1131,9 @@ like the others at double has too few pixels a cell (under 8 x 16, a small font)
 starts the scene over: the lanterns in the air go. A notice unfolding or folding draws the picture
 as text for that moment; once it is up, only its own cells are text.
 
+Lanterns turns coarse now and then at full screen with pixels, on an idle machine: fixed
+2026-12-10, update spektr. Its pictures sat at 28 ms against the 30 ms line.
+
 Higanbana turns coarse (it looks like text) a few seconds into its opening, every time it comes
 up: fixed 2026-12-09, update spektr. Its open redrew on every picture at fine detail, too slow.
 

@@ -596,6 +596,15 @@ Starting up and memory are the same as before.
 
 `spektr --list-modes` is about five times quicker (415 ms down to 83 ms).
 
+The fine scenes with pixels got cheaper, picture for picture the same. Measured live in Windows
+Terminal at 190x50, the author's own setup: a Lanterns picture went from about 28 ms to 13-22 ms
+(the line where a scene steps down is 30 ms), and it now holds fine detail run after run. Three
+things did it. The calm swell every scene gets on the music was float maths over every cell; it
+is a lookup by colour now (4.5 ms down to about 1.5 at fine detail, for every scene). Lanterns
+stopped making a new 4 MB array for each step of its frame (9.6 ms down to 5.3). And Higanbana's
+opening, which redrew on every picture and always stepped down, redraws in the flower's box only
+and never two pictures running.
+
 ### On a Mac
 
 There is a new guide, [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md):
@@ -630,13 +639,16 @@ moved with it.
 
 ### What has not been checked
 
-Tested by hand in Windows Terminal and by the test suite (about 3,950 tests) on Windows.
+Tested by hand in Windows Terminal and by the test suite (about 4,590 tests) on Windows. The
+Windows setup was installed and uninstalled silently into a fresh folder, and the Linux binary
+and install.sh were run in WSL (Ubuntu 24.04) as a new user would.
 Not yet checked: Linux and macOS terminals, the Android app on a real phone, and these new
 things with real music in a real terminal on anything but the author's machine: Tetris
 Wide's merged well, the rebuilt Boot and its control room, JP LED Wall, the reworked wild and
 scene modes, the Lyric Line fonts and your own fonts, the startup screen, the banners' name
 cards and styles, the twelve light themes, every hit and Gonio Beat on real music, the
-Android stop wind-down, the GPU-drawn modes on any Android GPU but the author's tablet's, and
+Android stop wind-down, Christmas Tree with real music, the GPU-drawn modes on any Android GPU
+but the author's tablet's, and
 pixels and glow anywhere but Windows Terminal. If something looks wrong, the debugging guide says what to send.
 
 ### Fixes
@@ -697,7 +709,10 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   streaming by. The train a drop sends past has an engine, carriages of lit windows with people in
   them, doors, wheels and a tail lamp, and takes 3 seconds to pass so you can see it.
 - **The fine scenes with pixels** (Lanterns, Skyline, Lighthouse, Breakers, Vinyl, Accelerando,
-  Spider Lily, Higanbana) hold 30 pictures a second. Some gave 15 with the computer mostly idle.
+  Spider Lily, Higanbana, Christmas Tree) hold their fine detail. Some gave 15 pictures a second
+  with the computer mostly idle, and Lanterns sat right on the line where a scene steps down to
+  coarse. At 190x50 in Windows Terminal: Christmas Tree 30 a second, Lanterns 26-30, each picture
+  well under the line.
 - **Heavy load no longer leaves a scene coarse.** A spell of load stepped Lanterns down to coarse
   dots for the rest of the visit. It comes back to full detail about ten seconds after the load goes.
 - **Higanbana keeps its fine detail while it opens.** It went coarse a few seconds in, every time,
