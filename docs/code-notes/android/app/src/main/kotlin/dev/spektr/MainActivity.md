@@ -67,3 +67,5 @@ The application context: the wind-down outlives the activity if the user leaves 
 
 `--ez clean true` (2026-11-27): the picture alone, no controls, hero or access note
 (`EngineManager.debugClean`), for recording a clip with scrcpy. Used for the Higanbana clip.
+
+Debug extra `herointro` (2026-12-09): `flicker`, `streak` or `bars` pins the home name's launch intro (ShellUi `heroIntroKind`); anything else is ignored and the pick stays random.

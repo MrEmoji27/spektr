@@ -68,6 +68,33 @@ jumped when a taller script left. The drawing itself is bigger and spills out ce
 The bloom: the same lit letters, blurred. Quiet, it breathes; with music it follows the
 loudness, brighter and wider, and flares on each hit.
 
+### Three intros, three idles (2026-12-09)
+
+`heroIntroKind` is picked once a process from `HERO_INTROS`: "flicker", "streak", "bars". Debug
+builds pin one with `--es herointro streak` (MainActivity). The same `flickMs` clock runs all
+three; each is done by HERO_FLICKER_MAX_MS. After it, each has its own idle: the lava only follows
+the flicker.
+
+- **streak**, for a name with a stroke table (`HERO_STROKES`: s p e k t r in Orbitron 800): the
+  N of a splash the maker drew for another project, ported. Each letter's strokes are centrelines in shares of the glyph's ink box,
+  run in writing order with one pen easing (`PEN`). Nine ribbons (`HERO_LANES`, seeded, in the
+  ramp's top colours) race along each stroke clipped to the real outline, a glint ahead of each;
+  the ink (`traceInk`, a thick stroke clipped to the glyph) closes in behind; a spark rides the
+  head; the plain glyph fades in as the letter ends (the seal), so a stroke the table misses
+  never leaves a hole. The outline comes from `Paint.getTextPath` with the Orbitron face
+  (`heroLatinFace`) at the pen positions Compose laid out: Compose's `getPathForRange` is the
+  selection box, not the letter. The table was fitted by drawing it over the glyphs at 300 px:
+  every pixel of ink lies under a mask 1.35 stems wide. A new hero font needs a new table.
+  Idle (`traceIdle`): every 7 s a soft light runs one letter's strokes again.
+  A name with no table (another script) gets the old column streak (`streakMask`, `streakLight`)
+  and a faint beam now and then (`streakIdle`).
+- **bars**: the word is a spectrum of thin columns that bounce (`barLevel`), then lock left to
+  right (`barLock`), each locked column showing its slice of the letters; faint bars and bright
+  caps fade as they lock. Idle (`barsIdle`): every 7 s a wave drops black LED cells, whole square
+  cells a column wide, through the columns to a depth new each pass, and they climb back. The
+  user's picks: black cells, no lit edge, nothing drawn outside the word.
+- The light everywhere is the ramp's brightest colour, never white (user).
+
 ## Modifier
 
 Measured as big as it likes, laid out as taking no room, drawn centred on its slot: a glow

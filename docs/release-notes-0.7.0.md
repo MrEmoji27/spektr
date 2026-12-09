@@ -780,7 +780,11 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
 - **A livelier start.** A CRT beam, bars that rise and jump on three kicks, then "spektr" lands a
   letter at a time and zooms through into the home screen, in the theme last on screen.
 - **The home name** is set in Orbitron, lit from inside by slow blobs of the theme's colours.
-  At launch it strikes like a neon sign, one character at a time, in whichever script it speaks.
+  At launch it arrives one of three ways, picked at random: it strikes like a neon sign, one
+  character at a time, then the lava drifts through it; or a light streak draws each letter
+  along its own strokes, ribbons of the theme's colours racing ahead of the ink, and now and
+  then runs one letter again; or it bounces as a spectrum and locks into the letters, and now
+  and then a wave of black LED cells drops through it.
   During a song in another script it sweeps into that language as soon as the song is found.
 - **The quiet modes breathe on the home screen.** Before capture there is no sound, and the
   meters, the scopes, Warp and Twin Storms lay flat. They drift a little now: low bars

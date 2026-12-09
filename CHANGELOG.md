@@ -11,6 +11,15 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: three ways for the name to arrive (2026-12-09).** Each launch picks one at random.
+The neon flicker, as before, then the lava. A light streak: each letter of "spektr" is drawn along
+its own strokes in writing order, ribbons of the theme's colours racing ahead of the ink with a
+spark on the head (the stroke reveal from a splash of the maker's other project, with a stroke
+table fitted to Orbitron); now and then the pen runs one letter again. An equaliser: the word
+bounces as a spectrum, then locks into the letters left to right; now and then a wave of black
+LED cells drops through the columns and climbs back. The light is the theme's, never white. A
+name in another script has no stroke table, so its streak is a beam that crosses the word.
+
 **Fixed: words flickered under a changing lyric line (2026-12-09).** With real-text lyrics in
 Windows Terminal, the line being swept (smooth sweep) and the dots in a break are sent every frame,
 and each send wiped the top few pixels of the row under it: sixel draws six pixel rows at a time

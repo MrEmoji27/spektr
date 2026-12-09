@@ -66,6 +66,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -350,12 +354,16 @@ fun heroName(): Pair<String, FontFamily> {
 
 private var heroLatinFamily: FontFamily? = null
 
+/** The Orbitron face itself, for the streak intro's glyph outlines (null when it failed to load). */
+private var heroLatinFace: android.graphics.Typeface? = null
+
 /** "spektr" in Orbitron at weight 800 (a variable font, 400 to 900; OFL, bundled with the script fonts). */
 internal fun heroLatin(context: android.content.Context): FontFamily = heroLatinFamily ?: run {
     val face = runCatching {
         android.graphics.Typeface.Builder(context.assets, "fonts/script/Orbitron-Regular.ttf")
             .setFontVariationSettings("'wght' 800").build()
     }.getOrNull()
+    heroLatinFace = face
     (if (face != null) FontFamily(androidx.compose.ui.text.font.Typeface(face)) else FontFamily(Font(R.font.dejavu_sans_bold)))
         .also { heroLatinFamily = it }
 }
@@ -427,6 +435,10 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
     // word that flickers on its own.
     val bands = remember(now) { heroBands(shown.first, now) }
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val fontPx = with(density) { size.sp.toPx() }
+    // The streak intro traces the strokes of a name it has a table for ("spektr" in Orbitron).
+    val traced = remember(now) { heroStrokeLetters(shown.first, now, fontPx) }
+    val lanes = remember(palette) { heroLaneColours(palette) }
     val padPx = with(density) { HERO_PAD.toPx() }
     val wPx = maxOf(now.size.width, was?.size?.width ?: 0) + 2 * padPx
     val hPx = maxOf(now.size.height, was?.size?.height ?: 0) + 2 * padPx
@@ -443,8 +455,10 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         canvas.saveLayer(all, androidx.compose.ui.graphics.Paint())
         val p = t.value
         val old = was
+        val tracing = heroIntroKind == "streak" && traced != null && flickMs < HERO_FLICKER_MAX_MS
         if (old == null || p >= 1f) {
-            drawText(now, brush = brush, topLeft = at(now))
+            if (tracing) translate(at(now).x, at(now).y) { traceInk(flickMs, traced!!, brush) }
+            else drawText(now, brush = brush, topLeft = at(now))
         } else {
             val feather = w * 0.22f
             val edge = -feather + (w + 2 * feather) * p
@@ -460,7 +474,14 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
             canvas.restore()
         }
         val ms = flickMs
-        if (ms < HERO_FLICKER_MAX_MS) {
+        val kind = heroIntroKind
+        val box = androidx.compose.ui.geometry.Rect(at(now), androidx.compose.ui.geometry.Size(now.size.width.toFloat(), now.size.height.toFloat()))
+        val rtl = now.getParagraphDirection(0) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+        // The light is the theme's own brightest colour, never white (user, 2026-12-09).
+        val hot = colors.last()
+        if (ms < HERO_FLICKER_MAX_MS && kind == "streak" && !tracing) streakMask(ms, box, bands, rtl)
+        if (ms < HERO_FLICKER_MAX_MS && kind == "bars") barsMask(ms, box)
+        if (ms < HERO_FLICKER_MAX_MS && kind == "flicker") {
             val x0 = at(now).x
             val n = bands.size + 1
             for (i in 0 until n) {
@@ -474,7 +495,9 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         }
         val ww = w - 2 * padPx
         val wh = h - 2 * padPx
-        for ((i, b) in LAVA.withIndex()) {
+        // Each intro has its own idle once it is over: the flicker the lava, the streak a pen that
+        // runs one letter again now and then, the equaliser a calm spectrum (user, 2026-12-09).
+        if (kind == "flicker") for ((i, b) in LAVA.withIndex()) {
             val c = lava[i % lava.size]
             val o = androidx.compose.ui.geometry.Offset(
                 w / 2f + ww * 0.5f * kotlin.math.sin(time * b[0] + b[3]),
@@ -486,6 +509,15 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
                 rad, o, blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
             )
         }
+        val idle = ms >= HERO_FLICKER_MAX_MS && old == null
+        if (idle && kind == "streak") {
+            if (traced != null) translate(at(now).x, at(now).y) { traceIdle(time, traced, hot, fontPx) }
+            else streakIdle(time, box, bands, rtl, hot)
+        }
+        if (idle && kind == "bars") barsIdle(time, box)
+        if (tracing) translate(at(now).x, at(now).y) { traceLight(ms, traced!!, lanes, hot, fontPx) }
+        else if (ms < HERO_FLICKER_MAX_MS && kind == "streak") streakLight(ms, box, bands, rtl, hot)
+        if (ms < HERO_FLICKER_MAX_MS && kind == "bars") barsLight(ms, box, colors.first(), hot)
         canvas.restore()
     }
 
@@ -515,6 +547,397 @@ internal var heroIntroDone by mutableStateOf(false)
 
 /** The launch flicker has played: once a process, never on the way back from a capture. */
 private var heroFlickered = false
+
+/** Which launch intro plays, picked at random once a process: "flicker" (a neon sign striking),
+ *  "streak" (a beam of light runs the word letter by letter and lights each one top to bottom) or
+ *  "bars" (the word is a spectrum that bounces, then locks into the letters, left to right).
+ *  Debug builds can pin one (`--es herointro streak`). */
+internal val HERO_INTROS = listOf("flicker", "streak", "bars")
+internal var heroIntroKind: String = HERO_INTROS.random()
+
+/** Letter edges on screen, left to right: the text's left, the [bands], the text's right. */
+private fun heroEdges(box: androidx.compose.ui.geometry.Rect, bands: FloatArray): FloatArray =
+    FloatArray(bands.size + 2) { j -> when (j) { 0 -> box.left; bands.size + 1 -> box.right; else -> box.left + bands[j - 1] } }
+
+/** Time for the streak to cross one of [n] letters, and when it has crossed them all. */
+private fun streakStep(n: Int): Float = minOf(240f, 1500f / maxOf(1, n))
+private fun streakEnd(n: Int): Float = HERO_STREAK_START + n * streakStep(n)
+
+/** Where the streak is, in x: letter by letter in the script's own direction, easing in and out of
+ *  each, so it stops on every letter for a breath. */
+private fun streakAt(ms: Float, box: androidx.compose.ui.geometry.Rect, bands: FloatArray, rtl: Boolean): Float {
+    val e = heroEdges(box, bands)
+    val n = e.size - 1
+    val u = (ms - HERO_STREAK_START) / streakStep(n)
+    if (u <= 0f) return if (rtl) box.right else box.left
+    if (u >= n) return if (rtl) box.left else box.right
+    val k = u.toInt()
+    val f = u - k
+    val ease = if (f < 0.5f) 4f * f * f * f else 1f - (-2f * f + 2f).let { it * it * it } / 2f
+    return if (rtl) e[n - k] + (e[n - k - 1] - e[n - k]) * ease else e[k] + (e[k + 1] - e[k]) * ease
+}
+
+/** The streak's reveal: what it has passed is there, the rest dark, a thin soft edge between. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.streakMask(
+    ms: Float, box: androidx.compose.ui.geometry.Rect, bands: FloatArray, rtl: Boolean,
+) {
+    val x = streakAt(ms, box, bands, rtl)
+    val soft = 1.5.dp.toPx()
+    val keep = if (rtl) listOf(Color.Transparent, Color.Black) else listOf(Color.Black, Color.Transparent)
+    drawRect(Brush.horizontalGradient(keep, x - soft, x + soft), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+}
+
+/** The streak itself: the letter it is on burns white-hot from top to bottom, the whole stem at
+ *  once, cooling behind it; a thin beam of light stands over the word where it is. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.streakLight(
+    ms: Float, box: androidx.compose.ui.geometry.Rect, bands: FloatArray, rtl: Boolean, hot: Color,
+) {
+    val n = bands.size + 1
+    val end = streakEnd(n)
+    val on = ((ms - HERO_STREAK_START + 120f) / 120f).coerceIn(0f, 1f) * (1f - (ms - end) / 450f).coerceIn(0f, 1f)
+    if (on <= 0f) return
+    val x = streakAt(ms, box, bands, rtl)
+    val trail = box.width / n * 1.4f
+    val burn = if (rtl) listOf(hot.copy(alpha = on), Color.Transparent) else listOf(Color.Transparent, hot.copy(alpha = on))
+    val (a, b) = if (rtl) x to x + trail else x - trail to x
+    drawRect(Brush.horizontalGradient(burn, a, b), androidx.compose.ui.geometry.Offset(a, 0f),
+        androidx.compose.ui.geometry.Size(b - a, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+    // The beam stands a little past the word's top and bottom, never over the line under it.
+    val top = maxOf(0f, box.top - box.height * 0.15f)
+    val tall = minOf(size.height, box.bottom + box.height * 0.15f) - top
+    val beam = Brush.verticalGradient(listOf(Color.Transparent, hot, hot, Color.Transparent), top, top + tall)
+    val wide = 16.dp.toPx()
+    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, hot.copy(alpha = 0.22f * on), Color.Transparent), x - wide, x + wide),
+        androidx.compose.ui.geometry.Offset(x - wide, top), androidx.compose.ui.geometry.Size(2 * wide, tall))
+    val core = 1.5.dp.toPx()
+    drawRect(beam, androidx.compose.ui.geometry.Offset(x - core, top), androidx.compose.ui.geometry.Size(2 * core, tall), alpha = on)
+}
+
+/** The spectrum's columns: how wide, how many over [box]. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.barColumns(box: androidx.compose.ui.geometry.Rect): Pair<Float, Int> {
+    val w = maxOf(3.dp.toPx(), box.height / 9f)
+    return w to maxOf(1, kotlin.math.ceil(box.width / w).toInt())
+}
+
+/** When column [c] of [cols] locks into the letters. */
+private fun barLock(c: Int, cols: Int): Float = HERO_BARS_START + HERO_BARS_SPAN * c / maxOf(1, cols - 1)
+
+/** Column [c]'s height, 0 to 1 of the word, [ms] in: a bouncing spectrum, then locked full. */
+private fun barLevel(c: Int, cols: Int, ms: Float): Float {
+    val h1 = (kotlin.math.sin(c * 12.9898f) * 43758.547f).let { it - kotlin.math.floor(it) }
+    val h2 = (kotlin.math.sin(c * 78.233f + 1.3f) * 12345.679f).let { it - kotlin.math.floor(it) }
+    val rise = ((ms - 120f) / 260f).coerceIn(0f, 1f)
+    val bounce = kotlin.math.abs(kotlin.math.sin(ms * 0.0105f * (1f + 0.45f * h1) + h2 * 6.283f)) *
+        (0.65f + 0.35f * kotlin.math.sin(ms * 0.0042f + c * 0.55f))
+    val live = rise * (0.14f + 0.66f * bounce)
+    val lock = ((ms - barLock(c, cols)) / HERO_BARS_LOCK_MS).coerceIn(0f, 1f)
+    val s = lock * lock * (3f - 2f * lock)
+    return live + (1f - live) * s
+}
+
+/** The spectrum's reveal: each column shows the word from the bottom up to its bar's head. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsMask(ms: Float, box: androidx.compose.ui.geometry.Rect) {
+    val (cw, cols) = barColumns(box)
+    for (c in 0 until cols) {
+        val lvl = barLevel(c, cols, ms)
+        if (lvl >= 1f) continue
+        val head = box.bottom - box.height * lvl
+        val l = if (c == 0) 0f else box.left + c * cw
+        val r = if (c == cols - 1) size.width else box.left + (c + 1) * cw
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), head - 1f, head + 1f),
+            androidx.compose.ui.geometry.Offset(l, 0f), androidx.compose.ui.geometry.Size(r - l, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+    }
+}
+
+/** The spectrum itself: a faint bar under each head and a bright cap on it, gone once it locks. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsLight(
+    ms: Float, box: androidx.compose.ui.geometry.Rect, deep: Color, hot: Color,
+) {
+    val (cw, cols) = barColumns(box)
+    val gap = 1.5.dp.toPx()
+    val cap = maxOf(2.dp.toPx(), box.height / 26f)
+    for (c in 0 until cols) {
+        val fade = 1f - ((ms - barLock(c, cols) - HERO_BARS_LOCK_MS) / 380f).coerceIn(0f, 1f)
+        val on = fade * ((ms - 120f) / 200f).coerceIn(0f, 1f)
+        if (on <= 0f) continue
+        val head = box.bottom - box.height * minOf(1f, barLevel(c, cols, ms))
+        val l = box.left + c * cw + gap / 2f
+        val bw = minOf(cw - gap, box.right - l)
+        if (bw <= 0f) continue
+        drawRect(deep.copy(alpha = 0.16f * on), androidx.compose.ui.geometry.Offset(l, head), androidx.compose.ui.geometry.Size(bw, box.bottom - head))
+        drawRect(hot.copy(alpha = on), androidx.compose.ui.geometry.Offset(l, head - cap - gap), androidx.compose.ui.geometry.Size(bw, cap))
+    }
+}
+
+/* ---------- The traced streak, after the N of a splash the maker drew for another project: a bundle of coloured ribbons races
+   along each stroke of a letter in writing order, solid ink closes in behind them, a spark rides
+   the head, and the plain glyph fades in as the letter ends, so a stroke the table misses never
+   leaves a hole. Letters go one after another, each starting before the last has landed. ---------- */
+
+/** One stroke of a letter: points as shares of the glyph's ink box (0,0 top left; a point a little
+ *  outside lets the pen enter and leave cleanly), and when it runs, in seconds from the letter's start. */
+private class StrokeDef(val pts: FloatArray, val from: Float, val to: Float)
+
+/** "spektr" in Orbitron 800, in writing order. Fitted by drawing them over the glyphs: every pixel
+ *  of ink lies under a mask HERO_STEM_MASK stems wide. A new hero font needs a new table. */
+private val HERO_STROKES: Map<Char, List<StrokeDef>> = mapOf(
+    's' to listOf(StrokeDef(floatArrayOf(1.06f, .125f, .12f, .125f, .12f, .495f, .88f, .495f, .88f, .875f, -.06f, .875f), 0f, .62f)),
+    'p' to listOf(StrokeDef(floatArrayOf(.12f, -.04f, .12f, 1.04f), 0f, .34f),
+        StrokeDef(floatArrayOf(.05f, .09f, .88f, .09f, .88f, .63f, .05f, .63f), .20f, .66f)),
+    'e' to listOf(StrokeDef(floatArrayOf(-.04f, .52f, .88f, .52f, .88f, .125f, .12f, .125f, .12f, .875f, 1.06f, .875f), 0f, .62f)),
+    'k' to listOf(StrokeDef(floatArrayOf(.125f, -.04f, .125f, 1.04f), 0f, .34f),
+        StrokeDef(floatArrayOf(1.02f, .16f, .28f, .76f), .20f, .52f),
+        StrokeDef(floatArrayOf(.28f, .48f, 1.0f, 1.08f), .36f, .68f)),
+    't' to listOf(StrokeDef(floatArrayOf(.195f, -.04f, .195f, .905f, 1.06f, .905f), 0f, .44f),
+        StrokeDef(floatArrayOf(.25f, .325f, 1.06f, .325f), .30f, .62f)),
+    'r' to listOf(StrokeDef(floatArrayOf(.155f, -.04f, .155f, 1.04f), 0f, .34f),
+        StrokeDef(floatArrayOf(.155f, .125f, 1.06f, .125f), .24f, .56f)),
+)
+
+/** Orbitron 800's stem, as a share of the font size; the mask is this many stems wide. */
+private const val HERO_STEM = 0.143f
+private const val HERO_STEM_MASK = 1.35f
+/** When the first letter starts, how far apart letters start, how long one takes (seconds). */
+private const val HERO_TRACE_START = 0.25f
+private const val HERO_LETTER_STEP = 0.30f
+private const val HERO_LETTER_DUR = 0.90f
+
+/** A stroke in layout pixels, with the running length at each point. */
+private class HeroStroke(val xs: FloatArray, val ys: FloatArray, val run: FloatArray, val width: Float, val from: Float, val to: Float) {
+    val len: Float get() = run.last()
+}
+
+private class HeroLetter(val glyph: androidx.compose.ui.graphics.Path, val strokes: List<HeroStroke>)
+
+/** The name's letters with their strokes placed on the real glyphs, or null when a letter has no table. */
+private fun heroStrokeLetters(text: String, layout: androidx.compose.ui.text.TextLayoutResult, fontPx: Float): List<HeroLetter>? {
+    if (text.isEmpty() || text.any { it !in HERO_STROKES }) return null
+    val face = heroLatinFace ?: return null
+    val width = fontPx * HERO_STEM * HERO_STEM_MASK
+    // The real outlines, from the face at the size Compose laid out, each at its pen position.
+    // (Compose's getPathForRange is the selection box, not the letter.)
+    val paint = android.graphics.Paint().apply { typeface = face; textSize = fontPx }
+    val baseline = layout.getLineBaseline(0)
+    return text.indices.map { k ->
+        val outline = android.graphics.Path()
+        paint.getTextPath(text, k, k + 1, layout.getHorizontalPosition(k, true), baseline, outline)
+        val glyph = outline.asComposePath()
+        val b = glyph.getBounds()
+        if (b.width <= 0f) return null
+        HeroLetter(glyph, HERO_STROKES.getValue(text[k]).map { d ->
+            val n = d.pts.size / 2
+            val xs = FloatArray(n) { b.left + d.pts[2 * it] * b.width }
+            val ys = FloatArray(n) { b.top + d.pts[2 * it + 1] * b.height }
+            val run = FloatArray(n)
+            for (i in 1 until n) run[i] = run[i - 1] + kotlin.math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+            HeroStroke(xs, ys, run, width, d.from, d.to)
+        })
+    }
+}
+
+/** Point and direction (x, y, ux, uy) at distance [d] along [s]; past either end it carries straight on. */
+private fun strokePoint(s: HeroStroke, d: Float): FloatArray {
+    var i = 1
+    while (i < s.xs.size - 1 && s.run[i] < d) i++
+    val seg = (s.run[i] - s.run[i - 1]).takeIf { it > 0f } ?: 1f
+    val ux = (s.xs[i] - s.xs[i - 1]) / seg
+    val uy = (s.ys[i] - s.ys[i - 1]) / seg
+    val along = d - s.run[i - 1]
+    return floatArrayOf(s.xs[i - 1] + ux * along, s.ys[i - 1] + uy * along, ux, uy)
+}
+
+/** The part of the centreline between two distances. */
+private fun strokePortion(s: HeroStroke, d0: Float, d1: Float): androidx.compose.ui.graphics.Path {
+    val path = androidx.compose.ui.graphics.Path()
+    val a0 = maxOf(0f, d0)
+    val a1 = minOf(s.len, d1)
+    if (a1 <= a0) return path
+    val first = strokePoint(s, a0)
+    path.moveTo(first[0], first[1])
+    for (i in s.xs.indices) if (s.run[i] > a0 && s.run[i] < a1) path.lineTo(s.xs[i], s.ys[i])
+    val last = strokePoint(s, a1)
+    path.lineTo(last[0], last[1])
+    return path
+}
+
+/** THE pen easing: a short gather, a fast middle, a long soft landing. Every stroke uses it. */
+private val PEN = androidx.compose.animation.core.CubicBezierEasing(0.55f, 0.05f, 0.15f, 1f)
+private fun prog(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)
+private fun inOutCubic(k: Float) = if (k < 0.5f) 4f * k * k * k else 1f - (-2f * k + 2f).let { it * it * it } / 2f
+/** On while a stroke moves, gone just after it lands. */
+private fun alive(l: Float, from: Float, to: Float) = prog(l, from, from + 0.04f) * (1f - prog(l, to - 0.12f, to + 0.08f))
+
+/** One ribbon of nine across a stroke: its colour (an index into the lane colours), its place
+ *  across the stroke, how late it starts and how long its glint is. Fixed, so every launch is alike. */
+private class Lane(val colour: Int, val off: Float, val delay: Float, val glint: Float)
+private val HERO_LANES: List<Lane> = run {
+    var seed = 1234L
+    fun rnd(): Float { seed = seed * 16807L % 2147483647L; return seed / 2147483647f }
+    val order = intArrayOf(1, 2, 0, 4, 3, 1, 2, 0, 3)
+    List(order.size) { j -> Lane(order[j], (j + 0.5f) / order.size - 0.5f, rnd() * 0.07f, 0.3f + rnd() * 0.7f) }
+}
+
+/** The ribbons' five colours: the theme's ramp from its middle to its brightest. */
+private fun heroLaneColours(palette: Palette): List<Color> {
+    val r = palette.ramp
+    if (r.size < 3) return List(5) { Color(palette.fg) }
+    return listOf(0.45f, 0.6f, 0.75f, 0.9f, 1f).map { Color(r[((r.size - 1) * it).toInt()]) }
+}
+
+/** Seconds into letter [i]'s own run. */
+private fun letterClock(ms: Float, i: Int) = ms / 1000f - (HERO_TRACE_START + i * HERO_LETTER_STEP)
+
+/** The traced ink: what each letter's strokes have laid down so far, in the name's colours. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.traceInk(ms: Float, letters: List<HeroLetter>, brush: Brush) {
+    for ((i, letter) in letters.withIndex()) {
+        val l = letterClock(ms, i)
+        if (l <= 0f) continue
+        if (l >= HERO_LETTER_DUR) { drawPath(letter.glyph, brush); continue }
+        clipPath(letter.glyph) {
+            for (s in letter.strokes) {
+                val inked = s.len * PEN.transform(prog(l, s.from + 0.10f, s.to + 0.14f))
+                if (inked > 0f) drawPath(strokePortion(s, 0f, inked), brush,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(s.width, cap = androidx.compose.ui.graphics.StrokeCap.Butt,
+                        join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+        }
+        val seal = inOutCubic(prog(l, HERO_LETTER_DUR - 0.18f, HERO_LETTER_DUR))
+        if (seal > 0f) drawPath(letter.glyph, brush, alpha = seal)
+    }
+}
+
+/** The light: ribbons racing ahead of the ink inside the glyph, a glint ahead of each, a spark on
+ *  the head of every stroke, all in the theme's colours. Drawn over the lava, so they stay their own. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.traceLight(
+    ms: Float, letters: List<HeroLetter>, colours: List<Color>, hot: Color, fontPx: Float,
+) {
+    val plus = androidx.compose.ui.graphics.BlendMode.Plus
+    for ((i, letter) in letters.withIndex()) {
+        val l = letterClock(ms, i)
+        if (l <= 0f || l >= HERO_LETTER_DUR) continue
+        for (s in letter.strokes) {
+            val start = strokePoint(s, 0f)
+            val laneW = s.width / HERO_LANES.size
+            val inked = s.len * PEN.transform(prog(l, s.from + 0.10f, s.to + 0.14f))
+            for (lane in HERO_LANES) {
+                val h = s.len * PEN.transform(prog(l, s.from + lane.delay, s.to - 0.06f + lane.delay))
+                if (h <= inked) continue
+                val dx = -start[3] * lane.off * s.width
+                val dy = start[2] * lane.off * s.width
+                val c = colours[lane.colour % colours.size]
+                clipPath(letter.glyph) {
+                    translate(dx, dy) {
+                        drawPath(strokePortion(s, inked, h), c, style = androidx.compose.ui.graphics.drawscope.Stroke(laneW * 1.15f))
+                    }
+                }
+                val glow = alive(l, s.from + lane.delay, s.to + lane.delay)
+                if (glow > 0f) {
+                    val reach = lane.glint * fontPx * 0.35f
+                    val tip = strokePoint(s, h + reach * glow)
+                    drawLine(c.copy(alpha = 0.75f * glow),
+                        androidx.compose.ui.geometry.Offset(tip[0] + dx, tip[1] + dy),
+                        androidx.compose.ui.geometry.Offset(tip[0] + dx - tip[2] * reach, tip[1] + dy - tip[3] * reach),
+                        strokeWidth = 1.2.dp.toPx(), blendMode = plus)
+                }
+            }
+            val on = 0.8f * alive(l, s.from, s.to)
+            if (on <= 0f) continue
+            val head = strokePoint(s, s.len * PEN.transform(prog(l, s.from, s.to)))
+            val at = androidx.compose.ui.geometry.Offset(head[0], head[1])
+            val angle = Math.toDegrees(kotlin.math.atan2(head[3], head[2]).toDouble()).toFloat()
+            val reach = fontPx * 0.5f
+            withTransform({ rotate(angle, at); scale(1f, 0.20f, at) }) {
+                drawCircle(Brush.radialGradient(listOf(hot.copy(alpha = on), Color.Transparent), at, reach), reach, at, blendMode = plus)
+            }
+            withTransform({ rotate(angle, at); scale(1f, 0.07f, at) }) {
+                drawCircle(Brush.radialGradient(listOf(hot.copy(alpha = on), Color.Transparent), at, reach * 0.75f), reach * 0.75f, at, blendMode = plus)
+            }
+            val core = fontPx * 0.11f
+            drawCircle(Brush.radialGradient(listOf(hot.copy(alpha = 0.8f * on), Color.Transparent), at, core), core, at, blendMode = plus)
+        }
+    }
+}
+
+/** The streak's idle: every HERO_IDLE_EVERY seconds the pen runs one letter's strokes again, as a
+ *  soft light inside the ink and a dim spark on its head, a different letter each time. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.traceIdle(time: Float, letters: List<HeroLetter>, hot: Color, fontPx: Float) {
+    val turn = (time / HERO_IDLE_EVERY).toInt()
+    val l = time - turn * HERO_IDLE_EVERY - 1f
+    if (l <= 0f || l >= HERO_LETTER_DUR) return
+    val letter = letters[(turn * 5 + 2) % letters.size]
+    val plus = androidx.compose.ui.graphics.BlendMode.Plus
+    for (s in letter.strokes) {
+        val on = 0.45f * alive(l, s.from, s.to)
+        if (on <= 0f) continue
+        val h = s.len * PEN.transform(prog(l, s.from, s.to))
+        val reach = fontPx * 0.6f
+        clipPath(letter.glyph) {
+            drawPath(strokePortion(s, h - reach, h), Brush.linearGradient(listOf(Color.Transparent, hot.copy(alpha = on)),
+                strokePoint(s, h - reach).let { androidx.compose.ui.geometry.Offset(it[0], it[1]) },
+                strokePoint(s, h).let { androidx.compose.ui.geometry.Offset(it[0], it[1]) }),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(s.width), blendMode = plus)
+        }
+        val head = strokePoint(s, h)
+        val at = androidx.compose.ui.geometry.Offset(head[0], head[1])
+        val angle = Math.toDegrees(kotlin.math.atan2(head[3], head[2]).toDouble()).toFloat()
+        withTransform({ rotate(angle, at); scale(1f, 0.2f, at) }) {
+            drawCircle(Brush.radialGradient(listOf(hot.copy(alpha = on), Color.Transparent), at, fontPx * 0.4f), fontPx * 0.4f, at, blendMode = plus)
+        }
+    }
+}
+
+/** The streak's idle for a name with no stroke table: the beam crosses the word once, faint, now and then. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.streakIdle(
+    time: Float, box: androidx.compose.ui.geometry.Rect, bands: FloatArray, rtl: Boolean, hot: Color,
+) {
+    val n = bands.size + 1
+    val t = (time % HERO_IDLE_EVERY - 1f) * 1000f + HERO_STREAK_START
+    if (t < HERO_STREAK_START - 120f || t > streakEnd(n) + 450f) return
+    val x = streakAt(t, box, bands, rtl)
+    val on = 0.4f * (((t - HERO_STREAK_START + 120f) / 120f).coerceIn(0f, 1f)) * (1f - (t - streakEnd(n)) / 450f).coerceIn(0f, 1f)
+    val top = box.top - box.height * 0.15f
+    val tall = box.height * 1.3f
+    val wide = 16.dp.toPx()
+    drawRect(Brush.horizontalGradient(listOf(Color.Transparent, hot.copy(alpha = on), Color.Transparent), x - wide, x + wide),
+        androidx.compose.ui.geometry.Offset(x - wide, top), androidx.compose.ui.geometry.Size(2 * wide, tall),
+        blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+}
+
+/** The equaliser's idle: its intro, now and then. Every HERO_IDLE_EVERY seconds a wave crosses the
+ *  word left to right inside the letters, like an LED meter: each column drops by whole square
+ *  cells to its own depth, new every pass, and climbs back cell by cell. The cells it leaves are
+ *  black (user, 2026-12-09: black cubes, not a lit edge; nothing drawn outside the word). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsIdle(time: Float, box: androidx.compose.ui.geometry.Rect) {
+    val (cw, cols) = barColumns(box)
+    val turn = (time / HERO_IDLE_EVERY).toInt()
+    val t = time - turn * HERO_IDLE_EVERY - 1f
+    if (t < 0f || t > 2.6f) return
+    val cells = maxOf(1, (box.height / cw).toInt())
+    for (c in 0 until cols) {
+        val u = (t - 1.3f * c / maxOf(1, cols - 1)) / 1.1f
+        if (u <= 0f || u >= 1f) continue
+        // Down fast, back up slower, like a bar after a hit; how deep is the column's own, new each pass.
+        val shape = if (u < 0.25f) kotlin.math.sin(Math.PI.toFloat() / 2f * u / 0.25f) else 1f - inOutCubic((u - 0.25f) / 0.75f)
+        val r = (kotlin.math.sin(c * 12.9898f + turn * 78.233f) * 43758.547f).let { it - kotlin.math.floor(it) }
+        val depth = 0.35f + 0.55f * r
+        val drop = kotlin.math.round(shape * depth * cells).toInt()
+        if (drop <= 0) continue
+        val l = box.left + c * cw
+        val w = minOf(cw, box.right - l)
+        drawRect(Color.Black, androidx.compose.ui.geometry.Offset(l, box.top - box.height),
+            androidx.compose.ui.geometry.Size(w, box.height + drop * cw),
+            blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+    }
+}
+
+/** How often the streak's idle runs a letter again, in seconds. */
+private const val HERO_IDLE_EVERY = 7f
+
+private const val HERO_STREAK_START = 300f
+private const val HERO_BARS_START = 900f
+private const val HERO_BARS_SPAN = 1100f
+private const val HERO_BARS_LOCK_MS = 170f
 
 /** Where one character of the name ends and the next begins, in x from the text's left: n - 1
  *  edges for n characters. Characters as the script counts them (grapheme clusters, so a Hindi

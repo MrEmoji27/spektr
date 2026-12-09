@@ -100,6 +100,7 @@ class MainActivity : ComponentActivity() {
         val lit = intent.getBooleanExtra("lit", false)
         val theme = intent.getStringExtra("theme")
         intent.getStringExtra("herolang")?.let { EngineManager.debugHeroLanguage(it) }
+        intent.getStringExtra("herointro")?.takeIf { it in HERO_INTROS }?.let { heroIntroKind = it }
         val gpuTest = intent.getBooleanExtra("gputest", false)
         EngineManager.debugDotPx = intent.getFloatExtra("dotpx", 0f)
         EngineManager.debugClean = intent.getBooleanExtra("clean", false)
