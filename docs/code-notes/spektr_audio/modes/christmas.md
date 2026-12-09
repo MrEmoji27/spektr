@@ -1,0 +1,93 @@
+# `spektr_audio/modes/christmas.py`
+
+Notes for Christmas Tree (see [the index](../../README.md)). Asked for by the user on 2026-12-09:
+a scenic mode like Higanbana, a giant, highly detailed tree that lights up with the music the way
+Lanterns does.
+
+## The plan
+
+Higanbana's shape: build once, then only light. Lanterns' ear: `lanterns._hear` for the melody
+note, its strength and how full the chord is. `conductor.conduct` for the beat, the downbeat, the
+drop and how hard the song is going.
+
+## The geometry (`build`)
+
+One `_Geo` a size. Model space in column dots: x right, y up from the snow, z toward us. `proj`
+tilts it 8 degrees (seen from a little above) and puts it on the screen; flat things (star,
+presents, snow, trunk) go through `flat`. Everything ends as one of four parts:
+
+- segments (two ends, kind, light weight at each end, path, birth, owner),
+- discs (bulbs, beads, a bauble's highlight and dots, the presents' polka dots),
+- balls (a bauble's shaded body),
+- specks (sky stars, the snow's sparkle), a speck block each.
+
+Each part has a kind (sky, snow, trunk, tree, beads, wire, bauble, bulb, star, gift: back to
+front), a weight (how bright it is when lit), a path (0 the snow, 1 the star: where the beat's wave
+is) and a birth (0..1: when it comes in as the tree is lit from the star down).
+
+- `_foliage`: 28 whorls; branch count grows with the cone's radius there; the back half (cos of
+  the azimuth under -0.25) is not built. A bough droops (the top ones reach up: `lift`), wavers
+  a little, three twigs a side. Needles every `gap` (GAP of the height, at least MIN_GAP dots: drawn
+  small the tree went solid) along the outer three quarters: two swept out and down, a fringe under
+  every other one. A tree under TWIGS_FROM dots has no twigs. A leader up to the star.
+- `_lights`: a spiral, 6 turns, swagging between 7 points a turn; a bulb every BULB_GAP of arc,
+  only the near side kept. Bulb `i` (counting the hidden ones) has note `i * 7 % 12`: round the
+  circle of fifths, so a chord's notes hang side by side.
+- `_beads`: the same spiral, 4.2 turns, deeper swags, a bead every 0.0105 of the height.
+- `_baubles`: 26, placed by height bands, never on a bulb or another bauble.
+- `_star`: two outlines, facets to the centre, the left half of each point hatched.
+- `_gifts`: five boxes, the side toward the middle shown, wrapping, ribbon, bow.
+- `_trunk`, `_ground` (edge + sparkle), `_sky` (stars, hidden behind the tree's outline).
+
+Covers: what hides what. Discs, triangles, quads, and "under" (below the snow's edge only the
+snow and the presents show). A dot of a lower kind under a cover of a higher kind is not drawn.
+
+## The terminal (`_dots`, `_draw`, `_paint`)
+
+`_dots` samples every part into dots (segments every STEP dots), drops what is covered, keeps one
+dot a place (the front-most kind; a grid, written kind by kind, no sort of millions), then empties
+a bulb's colour cells of everything behind the bulb: a cell takes one colour, and a lit bulb
+coloured the needles in its cells too, so it read as a square. Sorted front-most last.
+
+`_draw` (15 times a second while it grows, then never): the dots born so far, and each cell's
+front-most dot gives the cell its kind, weight, path, bulb, twinkle. Groups: body, bulb, star, sky.
+
+`_paint` each frame: a cell's light from its group (`_base` + `_wave` for the body, the bulb's
+level, the star's, a sky star's twinkle). Then the dynamic dots: bulbs' and the star's glow
+(`_glows`: every dot a glow can light, with the light it needs, thinned by the grain once, so a
+frame only compares), the star's rays (as long as its flare), the snow. Colour `ramp(LO + (1-LO)
+q)`, LO 0.2: the ember stays a colour on true black.
+
+## The light (`_tick`)
+
+- Growing: GROW_S 6 s. Away over 1.5 s and back: lit again from the star.
+- A note (new, or the same one on a new onset after RELIGHT_S) sets its class's flash to 0.65-1;
+  flashes fade over BULB_S.
+- Bulb level: BULB_DARK + idle (music on: 0.2 + chord + loudness) + twinkle + 0.85 flash + half
+  the wave. A glow only above GLOW_FROM, so the idle string does not bloom.
+- Beat: a wave (size by the conductor's intensity), 0.6 s from the snow to the star; on arrival
+  the star flares, a downbeat's fully, others at 0.6. A drop: every bulb and the star.
+- Silence over HUSH_S: the night goes out (bulbs to bare glass, sky stars off), NIGHT_OUT_S.
+
+## On the GPU (`christmas_tree_gpu`)
+
+The points path, id 44, `GPU_FINE` 4. `_gpu_scene` builds the same parts at the design size and
+drops the covered ones by their middle. Per frame, the grown parts lit by `_light` (the same
+light as the cells): segments as lines, discs as `100 + r` points (solid), balls as `200 + r`
+(shaded from the upper left in the shader), bulbs' and star's glows as `10 + r` (dithered by a
+hash in the shader, thinning to the rim: a smooth glow floors at the table's first colour and
+showed as a disc), the rays as lines, the snow as discs. 18k lines and 2.9k points at the
+tablet's size, about 480 KB a frame, 2.2 ms of Python on the desktop. Not yet measured on the
+tablet.
+
+## Numbers (desktop, 2026-12-09)
+
+Build at fine (190x50, 8x16 dots a cell): geometry 41 ms, dots 68 ms, glows 15 ms. At double
+(braille 2x4): 32 + 16 + 8 ms. A frame, grown: 0.5 ms at braille, 4.2 ms at fine; 4.6 ms while it
+grows (redrawn 15 times a second).
+
+## Tests
+
+`tests/test_christmas_tree.py`: grows star first; a note lights only its bulbs; a beat flares the
+star; silence puts bulbs and stars out; back after a while it grows again; the GPU's lines and
+discs cover 90% of the terminal's tree dots; Android knows it; a frame at fine is cheap.

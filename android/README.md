@@ -45,7 +45,7 @@ two periods of 431 and 307 seconds so the path does not repeat soon. Nothing sit
 the same pixels for hours, and it is too slow to see. The GL renderers draw to the
 screen offset (`OledShift`); Compose moves the controls and the lyric overlays by
 the same amount, so the words stay on the grid's cells. Settings, oled protection:
-off holds everything still. The mode picker offers 86 of the engine's 105 modes, and the theme
+off holds everything still. The mode picker offers 87 of the engine's 106 modes, and the theme
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when
@@ -225,7 +225,7 @@ all. The same dots to 99.9%, held by `tests/test_crosscurrent_gpu.py`. It holds
 120. It is worked out on 3 times the tablet's dots each way (lines a third as thick, discs a
 third the size): on the tablet's own dots it looked coarse.
 
-**43 modes are drawn by the GPU.** The same split for the thirteen lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Night Train, Accelerando, Spider Lily, Higanbana, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat, Maelstrom), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent. Python
+**44 modes are drawn by the GPU.** The same split for the fourteen lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Night Train, Accelerando, Spider Lily, Higanbana, Christmas Tree, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat, Maelstrom), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent. Python
 advances the music exactly as for the terminal and hands over its numbers; a shader works out
 every pixel. Each mode's `<name>_gpu` sits beside its terminal drawing, and a numpy copy of
 each shader in `tests/test_<mode>_gpu.py` is checked against the terminal's picture. Four ways:

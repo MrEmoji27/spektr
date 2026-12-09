@@ -42,7 +42,7 @@ The biggest spektr yet. In short:
 - **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
   closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
 - **Eco watches your machine** and eases the frame rate on battery or under load.
-- **Android** draws at 60 to 120, draws 43 modes on the GPU at the screen's own detail, runs the
+- **Android** draws at 60 to 120, draws 44 modes on the GPU at the screen's own detail, runs the
   lyric modes, and got a focused round of its own. Tested on an 11.2-inch 2560x1536 tablet, in
   landscape, where it looks its best.
 
@@ -130,6 +130,12 @@ moon's path.
 **Static Shooting Star** is the fifth: the Shooting Star sky over a ridge of hills. Every melody
 note sends a meteor across, high notes high, low notes just over the hills. The chord glows behind
 the ridge and the beat swells it. Big hits still throw a cluster.
+
+**Christmas Tree** is a giant fir, dressed: boughs in tiers, every one set with needles, a string
+of lights and a bead garland swagging round it, baubles, a faceted star, presents in the snow and
+snow falling. It is lit from the star down when it comes up; then every melody note lights the
+bulbs of its note, the chord warms the tree, and every beat runs a wave of light up to the star,
+which flares. A drop lights every bulb. On Android the GPU draws it.
 
 **Shooting Star takes its time.** The meteors were too fast and too many. They fly at half the
 speed now, live twice as long, and wait three to four times longer between them. In both
@@ -828,7 +834,7 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   and lightness for each colour and the picture following as you drag. Saved themes sit in the
   picker marked (yours), in the same format as the desktop's.
 - **The theme picker shows true black**: with it on, each swatch is what the screen will show.
-- **43 modes drawn by the graphics chip at the screen's own detail**: the lo-fi scenes, the
+- **44 modes drawn by the graphics chip at the screen's own detail**: the lo-fi scenes, the
   cosmos skies, Plasma, the Chladni plates, Kaleidoscope, the hearts, the tunnels, Warp, Auroras,
   Retro, Radial, Arcs, Riptide, Twin Storms, Maelstrom, Crosscurrent, the Needle meter and six of the JP machines, every bulb
   and pad a real lamp, the words in the app's own font. Python runs only the music; the picture is the

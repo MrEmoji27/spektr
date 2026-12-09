@@ -103,7 +103,7 @@ SIXEL_FINE = 4
 #: How many new postcards a second the banner gets (each costs ~15 ms at sixel 2x; ui/postcard.py).
 POSTCARD_FPS = 20
 
-FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl", "Accelerando", "Spider Lily", "Higanbana"})
+FINE_MODES = frozenset({"Lanterns", "Skyline", "Lighthouse", "Breakers", "Vinyl", "Accelerando", "Spider Lily", "Higanbana", "Christmas Tree"})
 OUTGOING_FULL_RATE = 0.5  # a morph draws the outgoing mode every frame while both modes fit in this share of a frame
 
 

@@ -65,6 +65,8 @@ SELF_ANIMATING = {
     "Spider Lily",
     # (and Higanbana: it opens on its own when it comes up)
     "Higanbana",
+    # (and Christmas Tree: it is lit from the star down when it comes up, and the snow falls)
+    "Christmas Tree",
     # (and JP LED Wall: its shapes step on the beat clock, and with no tempo on the
     # time since the last hit, so the grid moves while the level holds still)
     "JP LED Wall",

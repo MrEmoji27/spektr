@@ -203,7 +203,9 @@ class PointsGpu {
         /** Floats in a points frame (spektr_audio.modes._points.POINTS_FLOATS). */
         const val POINTS_FLOATS = 65
 
-        /** A point's reach in design dots, by kind: dot, soft flake, crystal, splash, spark. */
+        /** A point's reach in design dots, by kind: dot, soft flake, crystal, splash, spark. A kind
+         *  of 10 and up carries its own reach (Christmas Tree): 10 + r a glow, 100 + r a solid disc,
+         *  200 + r a ball lit from the upper left, r in design dots. */
         const val POINT_VS = """#version 300 es
 precision highp float;
 layout(location = 0) in vec4 aV;
@@ -216,6 +218,11 @@ void main() {
     gl_Position = vec4((aV.x + 0.5) / uDesign.x * 2.0 - 1.0, (aV.y + 0.5) / uDesign.y * 2.0 - 1.0, 0.0, 1.0);
     int kind = int(aV.w + 0.5);
     float reach = kind == 0 ? 0.6 : kind == 1 ? 1.0 : kind == 2 ? 1.6 : kind == 3 ? 0.6 : 1.2;
+    if (aV.w > 9.5) {
+        float base = aV.w > 199.5 ? 200.0 : aV.w > 99.5 ? 100.0 : 10.0;
+        reach = max(0.5, aV.w - base);
+        kind = base > 150.0 ? 7 : base > 50.0 ? 6 : 5;
+    }
     gl_PointSize = min(uDotPx.y, max(1.0, ceil(2.0 * reach * uDotPx.x) + 1.0));
     vLight = aV.z;
     vKind = kind;
@@ -223,9 +230,12 @@ void main() {
 }"""
 
         /** The shape of each kind, in design dots from the point's centre. A six-armed crystal for
-         *  the near snow: thin arms with a twig each, a bright core. */
+         *  the near snow: thin arms with a twig each, a bright core. A glow is dithered by a hash,
+         *  thinning out to its rim, as the terminal dithers one: a smooth glow would floor at the
+         *  colour table's first colour and show as a disc. */
         const val POINT_FS = """#version 300 es
 precision highp float;
+precision highp int;
 flat in float vLight;
 flat in int vKind;
 flat in float vReach;
@@ -235,6 +245,11 @@ float arm(vec2 q, float ang, float len, float width) {
     float along = dot(q, d);
     float across = abs(q.x * d.y - q.y * d.x);
     return (along > 0.0 && along < len && across < width) ? 1.0 - 0.5 * along / len : 0.0;
+}
+uint pcg(uint v) {
+    uint state = v * 747796405u + 2891336453u;
+    uint word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+    return (word >> 22u) ^ word;
 }
 void main() {
     vec2 q = (gl_PointCoord - 0.5) * 2.0 * vReach;
@@ -253,6 +268,18 @@ void main() {
             s = max(s, 0.7 * arm(q - tip, a + 0.785, 0.45, 0.1));
             s = max(s, 0.7 * arm(q - tip, a - 0.785, 0.45, 0.1));
         }
+    } else if (vKind == 5) {
+        float x = r / vReach;
+        float f = x < 1.0 ? (1.0 - x) * (1.0 - x) : 0.0;
+        uvec2 p = uvec2(gl_FragCoord.xy);
+        float n = float(pcg(p.x + pcg(p.y + 31u)) & 0xFFFFu) / 65536.0;
+        s = n < f * 0.9 ? 0.35 + 0.65 * f : 0.0;
+    } else if (vKind == 6) {
+        s = r <= vReach ? 1.0 : 0.0;
+    } else if (vKind == 7) {
+        vec2 n2 = q / vReach;
+        float d = dot(n2, n2);
+        s = d <= 1.0 ? 0.18 + 0.62 * max(0.0, dot(vec3(n2, sqrt(max(0.0, 1.0 - d))), vec3(-0.5, 0.6, 0.65))) : 0.0;
     } else {
         s = r <= 0.4 ? 1.0 : r <= 1.2 ? 0.5 * (1.0 - (r - 0.4) / 0.8) : 0.0;
     }

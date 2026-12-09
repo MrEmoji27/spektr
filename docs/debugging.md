@@ -1090,6 +1090,15 @@ Slams land between the beats for a stretch of a song? The beat clock has locked 
 right tempo, half a beat out. It happens on rolling basslines (a bass note on every off-beat
 eighth). The slam only follows the clock; the fix is in the tracker (audio/tempo.py).
 
+## Christmas Tree
+
+A short pause the first time it comes up at a size: the tree is built then (about 125 ms at fine
+detail, 50 ms at double), and kept. Then a frame only lights it, about 4 ms at fine. The bulbs
+stay dark: they light with melody notes and the chord, so a song with no clear tune leaves them
+softly on, and silence puts them out after a second and a half. They come in only as the tree
+is lit from the star down, in the first six seconds. A bulb reads as a block: it should not, its
+colour cells hold only the bulb; report the size and detail.
+
 ## Rainbow on the tablet
 
 Coarse blocks, or no rainbow at all on Crosscurrent, under an animated theme: update the app
@@ -1112,7 +1121,7 @@ machine then (a third of it or more), it climbs back a step at a time: ten secon
 load is down to 60% of what it was, after two seconds of quick pictures. Falls again soon after?
 The wait doubles, up to 80 s. A mode slow on an idle machine stays down; switch away and back and
 it tries full detail again. The fine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
-Accelerando, Night Train, Spider Lily, Higanbana) step down from fine first; one that always looks
+Accelerando, Night Train, Spider Lily, Higanbana, Christmas Tree) step down from fine first; one that always looks
 like the others at double has too few pixels a cell (under 8 x 16, a small font). A step down
 starts the scene over: the lanterns in the air go. A notice unfolding or folding draws the picture
 as text for that moment; once it is up, only its own cells are text.
@@ -1194,6 +1203,11 @@ light streak or equaliser, picked at random, each with its own quiet loop after.
 A name in another script than Latin gets a plain beam in place of the traced streak (the strokes
 are mapped for "spektr" only). Debug builds pin one: `--es herointro streak` (or `bars`,
 `flicker`).
+
+**The name is already there, still, when the start screen ends.** Fixed 2026-12-09: on a second
+launch with the app still in memory, the arrival was marked as played and armed under the start
+screen. Each launch resets it now. Still skipped? The arrival counts frames, at most 50 ms a step,
+so a stall cannot eat it: look at `adb logcat | grep Choreographer` for skipped frames at launch.
 
 **A free font in the font list says Google Play services could not be reached.** The download goes
 through Play services' font provider. A device without them (some Chinese-market tablets, de-

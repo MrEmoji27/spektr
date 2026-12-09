@@ -93,6 +93,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('Night Train', 'lofi', 'a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past', False, 'train'),
     ('Spider Lily', 'lofi', 'red spider lilies on a riverbank at night: every melody note unfurls a flower, every beat rolls a sway through the field, a drop lifts petals into the sky, the river carries a flower past', False, 'higanbana'),
     ('Higanbana', 'lofi', 'one big red spider lily that opens when it comes up, then the music is its light: loud lights it full, every beat runs a wave of light up the stem and out to the anthers', False, 'lycoris'),
+    ('Christmas Tree', 'lofi', 'a giant Christmas tree, dressed and lit from the star down when it comes up: every melody note lights its bulbs, the chord warms the tree, every beat runs a wave of light up to the star', False, 'christmas'),
     ('Shooting Star', 'cosmos', 'a night sky: slow meteors with long trails, a cluster of them on the big hits', False, 'cosmos'),
     ('Constellations', 'cosmos', 'beats draw lines between fixed stars, then the figures fade', False, 'cosmos'),
     ('Star Trails', 'cosmos', 'a long exposure: the sky turns, and the arcs it leaves are the show', False, 'cosmos'),

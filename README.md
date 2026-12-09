@@ -12,7 +12,7 @@
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-MIT-00c853)](https://github.com/MrEmoji27/spektr/blob/main/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20·%20Linux%20·%20macOS-546e7a)](#how-it-captures-audio)
-[![Modes](https://img.shields.io/badge/render%20modes-92-ff6d00)](#modes)
+[![Modes](https://img.shields.io/badge/render%20modes-93-ff6d00)](#modes)
 [![Themes](https://img.shields.io/badge/themes-80-7c4dff)](#themes)
 [![Built with Textual](https://img.shields.io/badge/built%20with-Textual-5e35b1)](https://textual.textualize.io/)
 
@@ -25,7 +25,7 @@ Play music anywhere, from Spotify to a browser tab to a game, and spektr draws i
 terminal. You do not point it at a file or sign in to anything. It listens to whatever your
 speakers are playing.
 
-**Ninety-two render modes. Eighty themes. 60 fps, or your display's.**
+**Ninety-three render modes. Eighty themes. 60 fps, or your display's.**
 
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. It has been tested on one device, an 11.2-inch 2560x1536 tablet, and it is made for a big
@@ -123,52 +123,53 @@ column and then the right.
 
 | | | | |
 |---|---|---|---|
-| **Bars** | the classic, bars with peak markers | **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting |
-| **Bricks** | chunky, no partial cells | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot |
-| **Columns** | gapless, interpolated across the full width | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |
-| **Ladder** | segmented LED stack | **Lyric Gonio** | the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, a kick echoes the words |
-| **Mirror** | grows out from the centre line | **Lyric Gonio Hollow** | Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays all around |
-| **Readout** | scrolling numeric ticker, band levels as plain digits | **Lyric Rain** | the song's lines fall down the screen, each waiting in the middle, bright and swept, until it is sung; any script; frozen while paused |
-| **Stereo** | per-band L/R meters, mirrored from centre | **Spectro** | scrolling waterfall, frequency up, time across |
-| **Wave** | smoothed waveform | **Plasma** | solid colour field, warped by the spectrum |
-| **Scope** | trigger-synced oscilloscope, the trace holds still | **Chladni** | vibrating-plate figure that snaps between real resonances |
-| **ECG** | scrolling trace, like a heart monitor | **Chladni Flow** | the same plate, melting continuously from one figure to the next |
-| **Strings** | plucked strings, bowed by their own band | **Chladni Extreme** | the plate driven past its modes, morphs and escalates |
-| **Helix** | two strands rotating, split by true L/R phase | **VFD** | vacuum-fluorescent bargraph with phosphor afterglow |
-| **Gonio** | stereo phase scope with a phosphor trail | **Needle** | analogue VU, one sweeping needle, one red zone |
-| **Gonio Beat** | Gonio on the beat: a kick punches the trace out and echoes of its own shape ripple away | **VU** | big L/R LED meters with peak hold |
-| **Scatter** | density sparkle, thicker where it's loud | **Kaleidoscope** | radial mirror symmetry, the wedge count follows the spectrum |
-| **Flame** | fire, licking upward from each band | **Dither** | the spectrum printed as a newspaper halftone |
-| **Pulse** | radial pulse with shockwaves | **Dither Storm** | the same crosshatch, but moving, each band drives its own wave, and beats throw rings through it |
-| **Arcs** | hollow rings, one per band, pushed out by level | **Dither Storm Extreme** | Dither Storm with nothing holding it back, hits pile up and a dense passage blows the field to white |
-| **Bubbles** | bubbles from the low end, popping at the top | **Valentine** | a heart that beats with the track, trailing smaller ones upward |
-| **Radial** | the spectrum wrapped into a circle | **Locket** | an outlined heart, pulsing rings of hearts outward on the beat |
-| **Sonar** | one sweep, not the whole spectrum, returns fade like a scope | **Locket Beat** | the locket heart, sending out a steady stream of rings, bright on every beat |
-| **Orbit** | bodies on real elliptical orbits; loud bands swing out | **Maelstrom** | a real fluid sim, stirred by the music |
-| **Fireworks** | beat-triggered launches, bursts, and fall | **Vinyl** | a record whose grooves light up as a radial spectrum |
-| **Dune** | sand piles up by band, avalanching past a threshold | **Rain** | rain on the glass, falling harder when it's loud |
-| **Murmuration** | a flock wheeling and scattering with the beat | **Snow** | snowfall in three planes, gusting and lying in drifts |
-| **Retro** | sunset grid, with the spectrum as the horizon | **Ember** | a coal bed burning by band, sparks off the hot spots |
-| **Auroras** | a light ribbon whose lower rim rides the spectrum | **Lanterns** | a lake at night for music with no words: each melody note sends a lantern up from the shore, the chord warms the sky |
-| **Keys** | a lit keyboard; struck bands scroll away as notes | **Skyline** | a city across the water at night for music with no words: each melody note lights windows, the beat blinks the tower lights, the chord warms the sky |
-| **Band** | a little band playing what the onset detector hears: every kick, snare and hat lands on the kit | **Lighthouse** | a lighthouse over a night sea for music with no words: the beam turns once a bar and flashes on the beat, each melody note puts a ship's light on the horizon |
-| **Boombox** | ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture | **Static Shooting Star** | a night sky over a ridge for music with no words: each melody note sends a meteor across, high notes high, and the chord glows behind the hills |
-| **ASCII Orb** | a ringed globe turning in space, all in ASCII: kicks swell it and throw shock rings, the spectrum bulges its rim, the bass widens the ring. It never stands still | **Breakers** | a beach at night for music with no words: rollers come in from the horizon and break on the downbeat, each melody note is a glint on the water, the chord lights the moon's path |
-| **Accelerando** | a plain under a turning sky: a day a minute to ordinary music, racing on fast songs (a drop sends days past in streaks); the sundial's shadow sweeps like a clock hand | **Night Train** | a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past |
-| **Spider Lily** | red spider lilies on a riverbank at night: every melody note unfurls a flower, every beat rolls a sway through the field, a drop lifts petals into the sky | **Higanbana** | one big red spider lily that opens when it comes up, then the music is its light: loud lights it full, every beat runs a wave of light up the stem and out to the anthers |
-| **Tunnel** | flying down a pipe, ribbed by the beat | **Shooting Star** | a night sky: slow meteors with long trails, a cluster of them on the big hits |
-| **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
-| **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
-| **Riptide** | two currents of wave lines: the kick drives one, the hats the other, the snare bends them all | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
-| **Twin Storms** | two whirlpools, flung wide and whipped round on every beat, trading streams across the middle; past 124 bpm they join into one infinity loop | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
-| **Arc Storm** | lightning: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt every bar | **JP Drift** | the meter's top bulb holds where the bar peaked, then falls after it |
-| **Shatter** | glass: the kick blows it apart, the snare cracks it, a build fills it with cracks, the drop breaks it | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
-| **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
-| **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
-| **Warp** | starfield, accelerating with the music | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
-| **Matrix** | digital rain, falling faster when it's loud | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard |
-| **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
-| **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
+| **Bars** | the classic, bars with peak markers | **Lyric Gonio** | the goniometer's beam writes the line being sung, shaking with the music; between lines the figure plays, a kick echoes the words |
+| **Bricks** | chunky, no partial cells | **Lyric Gonio Hollow** | Lyric Gonio turned inside out: the words are hollow, the beam runs round them and the figure plays all around |
+| **Columns** | gapless, interpolated across the full width | **Lyric Rain** | the song's lines fall down the screen, each waiting in the middle, bright and swept, until it is sung; any script; frozen while paused |
+| **Ladder** | segmented LED stack | **Spectro** | scrolling waterfall, frequency up, time across |
+| **Mirror** | grows out from the centre line | **Plasma** | solid colour field, warped by the spectrum |
+| **Readout** | scrolling numeric ticker, band levels as plain digits | **Chladni** | vibrating-plate figure that snaps between real resonances |
+| **Stereo** | per-band L/R meters, mirrored from centre | **Chladni Flow** | the same plate, melting continuously from one figure to the next |
+| **Wave** | smoothed waveform | **Chladni Extreme** | the plate driven past its modes, morphs and escalates |
+| **Scope** | trigger-synced oscilloscope, the trace holds still | **VFD** | vacuum-fluorescent bargraph with phosphor afterglow |
+| **ECG** | scrolling trace, like a heart monitor | **Needle** | analogue VU, one sweeping needle, one red zone |
+| **Strings** | plucked strings, bowed by their own band | **VU** | big L/R LED meters with peak hold |
+| **Helix** | two strands rotating, split by true L/R phase | **Kaleidoscope** | radial mirror symmetry, the wedge count follows the spectrum |
+| **Gonio** | stereo phase scope with a phosphor trail | **Dither** | the spectrum printed as a newspaper halftone |
+| **Gonio Beat** | Gonio on the beat: a kick punches the trace out and echoes of its own shape ripple away | **Dither Storm** | the same crosshatch, but moving, each band drives its own wave, and beats throw rings through it |
+| **Scatter** | density sparkle, thicker where it's loud | **Dither Storm Extreme** | Dither Storm with nothing holding it back, hits pile up and a dense passage blows the field to white |
+| **Flame** | fire, licking upward from each band | **Valentine** | a heart that beats with the track, trailing smaller ones upward |
+| **Pulse** | radial pulse with shockwaves | **Locket** | an outlined heart, pulsing rings of hearts outward on the beat |
+| **Arcs** | hollow rings, one per band, pushed out by level | **Locket Beat** | the locket heart, sending out a steady stream of rings, bright on every beat |
+| **Bubbles** | bubbles from the low end, popping at the top | **Maelstrom** | a real fluid sim, stirred by the music |
+| **Radial** | the spectrum wrapped into a circle | **Vinyl** | a record whose grooves light up as a radial spectrum |
+| **Sonar** | one sweep, not the whole spectrum, returns fade like a scope | **Rain** | rain on the glass, falling harder when it's loud |
+| **Orbit** | bodies on real elliptical orbits; loud bands swing out | **Snow** | snowfall in three planes, gusting and lying in drifts |
+| **Fireworks** | beat-triggered launches, bursts, and fall | **Ember** | a coal bed burning by band, sparks off the hot spots |
+| **Dune** | sand piles up by band, avalanching past a threshold | **Lanterns** | a lake at night for music with no words: each melody note sends a lantern up from the shore, the chord warms the sky |
+| **Murmuration** | a flock wheeling and scattering with the beat | **Skyline** | a city across the water at night for music with no words: each melody note lights windows, the beat blinks the tower lights, the chord warms the sky |
+| **Retro** | sunset grid, with the spectrum as the horizon | **Lighthouse** | a lighthouse over a night sea for music with no words: the beam turns once a bar and flashes on the beat, each melody note puts a ship's light on the horizon |
+| **Auroras** | a light ribbon whose lower rim rides the spectrum | **Static Shooting Star** | a night sky over a ridge for music with no words: each melody note sends a meteor across, high notes high, and the chord glows behind the hills |
+| **Keys** | a lit keyboard; struck bands scroll away as notes | **Breakers** | a beach at night for music with no words: rollers come in from the horizon and break on the downbeat, each melody note is a glint on the water, the chord lights the moon's path |
+| **Band** | a little band playing what the onset detector hears: every kick, snare and hat lands on the kit | **Accelerando** | a plain under a turning sky: a day a minute to ordinary music, racing on fast songs (a drop sends days past in streaks); the sundial's shadow sweeps like a clock hand |
+| **Boombox** | ASCII art that plays: a boombox in characters picked by their shape; kicks punch the cones and hop the box, the tape turns. No music, and it is a still picture | **Night Train** | a train window at night: a telegraph pole flashes past on every beat and the rail joint jolts the view, every melody note lights a window in the village on the hills, a drop sends a train past |
+| **ASCII Orb** | a ringed globe turning in space, all in ASCII: kicks swell it and throw shock rings, the spectrum bulges its rim, the bass widens the ring. It never stands still | **Spider Lily** | red spider lilies on a riverbank at night: every melody note unfurls a flower, every beat rolls a sway through the field, a drop lifts petals into the sky |
+| **Tunnel** | flying down a pipe, ribbed by the beat | **Higanbana** | one big red spider lily that opens when it comes up, then the music is its light: loud lights it full, every beat runs a wave of light up the stem and out to the anthers |
+| **Tunnel In** | rings thrown out of the centre on the beat, rushing past you | **Christmas Tree** | a giant Christmas tree, lit from the star down when it comes up: every melody note lights its bulbs, the chord warms the tree, every beat runs a wave of light up to the star and it flares |
+| **Crosscurrent** | two streams in one spinning tunnel, round rings rushing out, octagons drawn in, sparking where they cross; the turn speeds up with the tempo and a busy track, and spokes strobe on the beat | **Shooting Star** | a night sky: slow meteors with long trails, a cluster of them on the big hits |
+| **Riptide** | two currents of wave lines: the kick drives one, the hats the other, the snare bends them all | **Constellations** | beats draw lines between fixed stars; the figures fade like film |
+| **Twin Storms** | two whirlpools, flung wide and whipped round on every beat, trading streams across the middle; past 124 bpm they join into one infinity loop | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
+| **Arc Storm** | lightning: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt every bar | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
+| **Shatter** | glass: the kick blows it apart, the snare cracks it, a build fills it with cracks, the drop breaks it | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
+| **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Drift** | the meter's top bulb holds where the bar peaked, then falls after it |
+| **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
+| **Warp** | starfield, accelerating with the music | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
+| **Matrix** | digital rain, falling faster when it's loud | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
+| **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
+| **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard |
+| **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
+| **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
+| **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |  |  |
 
 The eight **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,
@@ -221,7 +222,7 @@ its tunnel forward, kicks its spin and runs a sweep round its spokes. The beat c
 beat clock. It is motion and a few steps of colour, never a whole-screen flash.
 
 Vinyl, Rain, Snow, Ember, Lanterns, Skyline, Lighthouse, Static Shooting Star, Breakers, Accelerando,
-Night Train, Spider Lily and Higanbana are the lofi group, a
+Night Train, Spider Lily, Higanbana and Christmas Tree are the lofi group, a
 shared *look* (warm objects, soft edges, nothing strobing) rather than a
 shared reactivity budget. Each one maps real band data into its geometry,
 so what the music changes is what the object is doing, not just how bright
@@ -300,8 +301,20 @@ holds still, and the music is its light. Loudness takes it from a dim ember to f
 beat runs a wave of light up the stem, through the petals and out along the stamens, flashing at
 the anthers. In silence it glows faintly. Come back to it and it opens again. On Android the GPU draws it.
 
-A ninety-third entry, **None**, is registered as the off switch, it draws nothing.
-That is why the test output counts 93 against the ninety-two listed here, and 105
+Christmas Tree is the tenth: one giant fir, dressed for Christmas, built in 3D and drawn as lines.
+Twenty-eight tiers of drooping boughs, every bough and twig set with needles; a string of lights
+and a bead garland swagging round it; baubles, shaded, some banded; a faceted star on top; five
+wrapped presents in the snow at its foot, under a starry sky with snow falling. When it comes up
+it is lit from the star down over six seconds, then the music is its light. Every melody note
+lights the bulbs of its pitch class, and they flare and fade. The bulbs go round the circle of
+fifths along the string, so a chord lights neighbours and a tune hops about the tree. The chord
+and the loudness warm the whole tree and keep the bulbs softly on. Every beat runs a wave of light
+up from the presents to the star, and the star flares and throws out rays when it gets there, the
+downbeat hardest. A drop lights every bulb. In silence the bulbs and the sky go dark and the tree
+keeps an ember. On Android the GPU draws it.
+
+A ninety-fourth entry, **None**, is registered as the off switch, it draws nothing.
+That is why the test output counts 94 against the ninety-three listed here, and 106
 in total, because the twelve subcell variants below are registered whether or not
 the setting that offers them is on.
 
@@ -717,11 +730,11 @@ written for the terminal works on the phone the day it is written.
 | modes | 92 | 85: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
 | themes | 80 | 80, plus your own from the editor |
 | frame rate | 60, or your display's | 60 by default; 30, 90 or 120 in settings |
-| rendering | terminal cells | cells, **smooth** (the field drawn as a picture), or **drawn by the GPU** at the screen's own detail: 43 modes, see below |
+| rendering | terminal cells | cells, **smooth** (the field drawn as a picture), or **drawn by the GPU** at the screen's own detail: 44 modes, see below |
 | orientation | any | landscape only, both ways round |
 
 **Drawn by the GPU.** On a tablet the cells are coarse: a third of the terminal's dots. So for
-the thirteen lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Night Train, Accelerando, Spider Lily, Higanbana, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat, Maelstrom), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent, Python runs only the music, a few dozen
+the fourteen lo-fi scenes (Lanterns, Breakers, Lighthouse, Skyline, Night Train, Accelerando, Spider Lily, Higanbana, Christmas Tree, Static Shooting Star, Vinyl, Snow, Rain, Ember), the cosmos family (Shooting Star, Constellations, Star Trails, Supernova), the fields (Plasma, Chladni, Chladni Flow, Chladni Extreme, Kaleidoscope, Valentine, Locket, Locket Beat, Maelstrom), the tunnels, Warp, Auroras, Retro, Radial, Arcs, Riptide, Twin Storms, Needle, the JP machines (Bars, Drift, Pulse, Sequencer, Chords, Tracker) and Crosscurrent, Python runs only the music, a few dozen
 numbers a frame, and a shader draws every pixel from the same formulas the terminal uses. The
 picture is the terminal's, at the screen's detail: smooth curves, straight glass, thin lines.
 How fine is set by the device: the app times each scene on the GPU and picks its dot size to
@@ -781,8 +794,8 @@ Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, 
 Konsole), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
 at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
-and it can draw that fast. Nine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
-Accelerando, Night Train, Spider Lily, Higanbana) go to
+and it can draw that fast. Ten scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
+Accelerando, Night Train, Spider Lily, Higanbana, Christmas Tree) go to
 fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, where a cell is
 8 x 16 pixels or more. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay

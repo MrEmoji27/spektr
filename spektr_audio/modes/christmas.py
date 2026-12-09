@@ -1,0 +1,1174 @@
+"""Christmas Tree: one giant fir, dressed for Christmas, that lights up with the music.
+
+A scene, like Higanbana: built once, then the music is its light. When the mode comes up the tree
+is lit from the top down over GROW_S: the star first, then the boughs tier by tier, the strings
+winding down after them, the baubles, the presents last; then a wave of light runs up to the star.
+
+The tree is built in 3D and drawn as lines: 28 whorls of drooping boughs around a leader, each
+bough a curved spine with side twigs, every spine and twig set with needles (two out to the sides,
+a fringe hanging under); the back half is not drawn, the front fades a little toward the sides.
+Around it a string of lights and a bead garland swag down in spirals, only their front halves
+seen. Baubles hang off the boughs (shaded spheres, a highlight, a cap, some banded). A faceted star
+on top. Wrapped presents in the snow at its foot, a starry sky, snow falling.
+
+The music, the way Lanterns hears it (``lanterns._hear``):
+
+- The melody: each melody note lights the bulbs of its pitch class. The bulbs go round the
+  circle of fifths along the string, so a chord lights neighbours and a tune hops about the tree.
+  A lit bulb flares with a glow and fades over about a second.
+- The chord (what has sounded a while) and the loudness warm the whole tree and keep every bulb
+  softly on while music plays.
+- Every beat runs a wave of light up the tree from the presents to the star; when it gets there
+  the star flares, the downbeat's wave hardest, and throws out rays. A drop lights every bulb.
+- Silence puts the night out over a second and a half: the bulbs go dark, the sky's stars fade,
+  the tree keeps an ember and the star a faint glow. The snow keeps falling.
+
+The terminal gets the lines as dots, kept once grown; each frame only the light is worked out (per
+cell), and the bulbs' glows, the star's rays and the snow are laid over. The tablet's GPU gets the
+same geometry as line segments and shaped points (``christmas_tree_gpu``)."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from ..render import cell_max, pack_braille
+from . import Ctx, empty, mode, scene_height, speck_block
+from .conductor import conduct
+from .lanterns import _hear
+
+TAU = 2.0 * math.pi
+#: Seconds the tree takes to light from the star down, when the mode comes up.
+GROW_S = 6.0
+#: The tree, star tip to the snow, as a share of the scene height; the snow line above the bottom.
+TREE = 0.9
+GROUND = 0.045
+#: In tree heights (H): the foliage's foot and apex, its radius at the foot; the star's centre and
+#: radius; the boughs' tiers; needle spacing and length.
+YB, YA, RB = 0.10, 0.87, 0.35
+YS, RS = 0.915, 0.058
+WHORLS = 28
+GAP = 0.0095
+NEEDLE = 0.024
+#: The fewest dots between needles; a tree shorter than TWIGS_FROM dots has no twigs.
+MIN_GAP = 3.2
+TWIGS_FROM = 320
+#: Looked at from a little above: the near boughs drop a little on the screen.
+TILT = math.radians(8.0)
+#: The light: the tree's ember in silence, what loudness and the chord add; a beat's wave (time to
+#: climb the tree, its width) and the afterglow it leaves under it.
+EMBER = 0.30
+LOUD_GAIN = 0.25
+CHORD_GAIN = 0.22
+WAVE_S = 0.6
+WAVE_W = 0.07
+AFTER = 0.16
+#: Bulbs: a melody note's flare fades over BULB_S; unlit glass; how far apart on the string.
+BULB_S = 1.1
+BULB_DARK = 0.24
+BULB_GAP = 0.03
+#: A bulb glows round itself only above this light: a note's flare, the wave, not the idle glow.
+GLOW_FROM = 0.62
+#: Notes no closer than this; a repeat of the same note relights after RELIGHT_S.
+NOTE_GAP_S = 0.1
+RELIGHT_S = 0.3
+#: Silence this long puts the night out, over NIGHT_OUT_S; music brings it back over NIGHT_IN_S.
+HUSH_S = 1.5
+NIGHT_OUT_S = 0.8
+NIGHT_IN_S = 0.4
+#: The colour of a light q: ramp(LO + (1 - LO) q). LO keeps the ember a colour on true black.
+LO = 0.2
+#: Dots apart a line is sampled at.
+STEP = 0.7
+
+# Kinds, back to front: a dot of a lower kind under a cover of a higher one is not drawn.
+SKY, GROUND_K, TRUNK, TREE_K, BEAD, WIRE, BAUBLE, BULB, STAR, GIFT = range(10)
+#: A cell's light comes from the tree's light (these kinds), a bulb, the star or the sky.
+_BODY = (GROUND_K, TRUNK, TREE_K, BEAD, WIRE, BAUBLE, GIFT)
+
+
+# ── geometry ─────────────────────────────────────────────────────────────────────────────────
+
+def _unit(v: np.ndarray) -> np.ndarray:
+    return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+class _Geo:
+    """The scene laid out on a grid of ``dc`` x ``dr`` dots: segments, discs, shaded balls and
+    single specks, each with its kind, light weight, height on the light's path (0 the snow, 1 the
+    star) and when it comes in as the tree grows (0..1); plus the covers (what hides what)."""
+
+    def __init__(self, dr: int, dc: int, aspect: float):
+        self.dr, self.dc, self.A = dr, dc, max(aspect, 1e-6)
+        sh = scene_height(dr, dc, aspect)
+        self.sh = sh
+        self.H = sh * TREE * self.A                     # tree height, in column dots
+        # Needles GAP apart, but at least MIN_GAP dots: drawn small the tree went solid. A small
+        # tree gets fewer twigs for the same reason.
+        self.gap = max(GAP * self.H, MIN_GAP)
+        self.twigs = self.H >= TWIGS_FROM
+        self.cx = dc * 0.5
+        self.gy = dr - 1 - sh * GROUND                  # the snow line's row under the trunk
+        self.segs: list = []
+        self.discs: list = []
+        self.balls: list = []
+        self.specks: list = []
+        self.covers: list = []                          # (kind, kind of shape, params)
+        self.bulbs: dict = {}
+        self.star: dict = {}
+
+    # Model space: x right, y up from the snow, z toward us, in column dots.
+    def proj(self, p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(..., 3) -> screen (..., 2) columns and rows, and depth (bigger is nearer)."""
+        c, s = math.cos(TILT), math.sin(TILT)
+        y2 = p[..., 1] * c - p[..., 2] * s
+        z2 = p[..., 1] * s + p[..., 2] * c
+        return np.stack([self.cx + p[..., 0], self.gy - y2 / self.A], -1), z2
+
+    def flat(self, x, y) -> np.ndarray:
+        """A point on the picture plane (z 0), model x, y -> screen."""
+        x, y = np.broadcast_arrays(np.asarray(x, np.float64), np.asarray(y, np.float64))
+        return np.stack([self.cx + x, self.gy - y * math.cos(TILT) / self.A], -1)
+
+    def seg(self, a, b, kind, v0, v1, h, birth, owner=-1) -> None:
+        """Segments from screen points ``a`` to ``b`` (..., 2); the rest broadcast to them."""
+        a = np.asarray(a, np.float64).reshape(-1, 2)
+        b = np.asarray(b, np.float64).reshape(-1, 2)
+        n = len(a)
+        if n == 0:
+            return
+        cols = [np.broadcast_to(np.asarray(q, np.float64).reshape(-1) if np.ndim(q) else q, (n,))
+                for q in (kind, v0, v1, h, birth, owner)]
+        self.segs.append(np.column_stack([a, b] + cols))
+
+    def line(self, pts, kind, v, h, birth, owner=-1, closed=False) -> None:
+        """A polyline through screen points (n, 2); ``v``, ``h``, ``birth`` scalars or per point."""
+        pts = np.asarray(pts, np.float64)
+        if closed:
+            pts = np.concatenate([pts, pts[:1]])
+        n = len(pts)
+        if n < 2:
+            return
+
+        def ends(q):
+            q = np.broadcast_to(np.asarray(q, np.float64), (n,)) if np.ndim(q) == 0 else np.asarray(q, np.float64)
+            if closed and q.size == n - 1:
+                q = np.concatenate([q, q[:1]])
+            return q[:-1], q[1:]
+        v0, v1 = ends(v)
+        h0, h1 = ends(h)
+        b0, b1 = ends(birth)
+        self.seg(pts[:-1], pts[1:], kind, v0, v1, 0.5 * (h0 + h1), np.maximum(b0, b1), owner)
+
+    def disc(self, at, r, kind, v, h, birth, owner=-1) -> None:
+        at = np.asarray(at, np.float64).reshape(-1, 2)
+        n = len(at)
+        if n == 0:
+            return
+        cols = [np.broadcast_to(np.asarray(q, np.float64).reshape(-1) if np.ndim(q) else q, (n,))
+                for q in (r, kind, v, h, birth, owner)]
+        self.discs.append(np.column_stack([at] + cols))
+
+    def speck(self, at, kind, v, h, birth, phase) -> None:
+        at = np.asarray(at, np.float64).reshape(-1, 2)
+        n = len(at)
+        if n == 0:
+            return
+        cols = [np.broadcast_to(np.asarray(q, np.float64).reshape(-1) if np.ndim(q) else q, (n,))
+                for q in (kind, v, h, birth, phase)]
+        self.specks.append(np.column_stack([at] + cols))
+
+    def done(self) -> dict:
+        def cat(parts, width):
+            return np.concatenate(parts).astype(np.float32) if parts else np.zeros((0, width), np.float32)
+        return {"segs": cat(self.segs, 10), "discs": cat(self.discs, 8), "balls": cat(self.balls, 7),
+                "specks": cat(self.specks, 7), "covers": self.covers, "bulbs": self.bulbs,
+                "star": self.star, "H": self.H, "A": self.A, "sh": self.sh}
+
+
+def _radius(y, H):
+    """The cone's radius at height ``y``."""
+    u = np.clip((YA * H - np.asarray(y, np.float64)) / ((YA - YB) * H), 0.0, 1.0)
+    return RB * H * u ** 0.92
+
+
+def _path(y, H):
+    """Height on the light's path: 0 the snow, 1 the star."""
+    return np.clip(np.asarray(y, np.float64) / (YS * H), 0.0, 1.0)
+
+
+def _needles(g: _Geo, base, fwd, s, length, fade, birth, rng) -> None:
+    """Needles from points ``base`` (n, 3) along a spine going ``fwd``: two swept out to the
+    sides and down, and every other one a fringe hanging under."""
+    up = np.array([0.0, 1.0, 0.0])
+    side = _unit(np.stack([-fwd[:, 2], np.zeros(len(fwd)), fwd[:, 0]], 1))
+    n = len(base)
+    j = rng.normal(size=(n, 3, 3)) * 0.1
+    dirs = [_unit(0.55 * fwd + 0.78 * side - 0.38 * up + j[:, 0]),
+            _unit(0.55 * fwd - 0.78 * side - 0.38 * up + j[:, 1])]
+    fringe = (np.arange(n) % 2 == 0)
+    dirs.append(_unit(0.42 * fwd - 0.9 * up + 0.2 * side * np.where(np.arange(n) % 4 == 0, 1.0, -1.0)[:, None] + j[:, 2]))
+    for k, d in enumerate(dirs):
+        keep = fringe if k == 2 else np.ones(n, bool)
+        tip = base + d * (length * (0.8 if k == 2 else 1.0))[:, None]
+        a, za = g.proj(base[keep])
+        b, _ = g.proj(tip[keep])
+        h = _path(base[keep][:, 1], g.H)
+        v = 0.5 * fade[keep]
+        g.seg(a, b, TREE_K, v, v * 0.85, h, birth[keep])
+
+
+def _foliage(g: _Geo, rng) -> None:
+    """The boughs: 28 whorls around the leader, the back half left out."""
+    H = g.H
+    up = np.array([0.0, 1.0, 0.0])
+    yw, th, L, ph, hr = [], [], [], [], []
+    for i in range(WHORLS):
+        u = (i + 0.5) / WHORLS
+        y = (YB + (YA - YB - 0.03) * u ** 1.1) * H
+        r = float(_radius(y, H))
+        nb = int(5 + round(11 * r / (RB * H)))
+        rot = i * 2.39996 + rng.random()
+        for j in range(nb):
+            a = rot + j / nb * TAU + rng.normal() * 0.12
+            if math.cos(a) < -0.25:
+                continue
+            yw.append(y)
+            th.append(a)
+            L.append(r * (1.02 + 0.16 * rng.random()) + 0.012 * H)
+            ph.append(rng.random() * TAU)
+            hr.append(u)
+    yw, th, L, ph, hr = (np.array(q) for q in (yw, th, L, ph, hr))
+    lift = 0.02 + 0.3 * hr ** 2                        # the top tiers reach up, the low ones hang
+    fade_b = 0.62 + 0.38 * (0.5 + 0.5 * np.cos(th))
+    born_b = 0.06 + 0.55 * (1.0 - hr)
+
+    def at(bi, s):
+        """Points on boughs ``bi`` at fractions ``s`` (same shapes): drooping, a little wavy."""
+        rho = L[bi] * s
+        y = yw[bi] + L[bi] * (lift[bi] * s - 0.34 * s * s + 0.15 * s ** 3)
+        a = th[bi] + 0.07 * np.sin(3.1 * s + ph[bi])
+        return np.stack([rho * np.sin(a), y, rho * np.cos(a)], -1)
+
+    nbough = len(yw)
+    # Spines.
+    s = np.linspace(0.0, 1.0, 12)
+    bi = np.repeat(np.arange(nbough), 12).reshape(nbough, 12)
+    pts = at(bi, np.broadcast_to(s, bi.shape))
+    scr, _ = g.proj(pts)
+    a, b = scr[:, :-1].reshape(-1, 2), scr[:, 1:].reshape(-1, 2)
+    hh = _path(pts[:, :-1, 1], H).reshape(-1)
+    v = np.repeat(fade_b, 11) * 0.55
+    g.seg(a, b, TREE_K, v, v * 0.92, hh, (born_b[:, None] + 0.1 * s[None, :-1]).reshape(-1))
+
+    def along(lengths, lo):
+        """Needle stations: an owner index and a fraction for each, spaced GAP apart."""
+        n = np.maximum(2, (lengths * (1.0 - lo) / g.gap).astype(np.int64))
+        own = np.repeat(np.arange(len(lengths)), n)
+        k = np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)
+        return own, lo + (1.0 - lo) * (k + 0.5) / np.repeat(n, n)
+
+    # Needles on the spines, from a quarter out.
+    own, sf = along(L, 0.22)
+    p = at(own, sf)
+    fwd = _unit(at(own, np.minimum(sf + 0.01, 1.0)) - at(own, sf - 0.01))
+    _needles(g, p, fwd, sf, NEEDLE * H * (1.0 - 0.3 * sf), fade_b[own], born_b[own] + 0.1 * sf, rng)
+
+    # Twigs: three a side, angled forward, each with its needles.
+    if not g.twigs:
+        _leader(g, rng)
+        return
+    st = np.array([0.36, 0.56, 0.76])
+    tb = np.repeat(np.arange(nbough), 6)
+    ts = np.tile(np.repeat(st, 2), nbough)
+    sd = np.tile(np.array([1.0, -1.0] * 3), nbough)
+    t0 = at(tb, ts)
+    f = _unit(at(tb, ts + 0.01) - at(tb, ts - 0.01))
+    side = _unit(np.stack([-f[:, 2], np.zeros(len(f)), f[:, 0]], 1))
+    d = _unit(0.72 * f + 0.68 * side * sd[:, None] - 0.12 * up)
+    tl = L[tb] * 0.3 * (1.15 - ts)
+    t1 = t0 + d * tl[:, None]
+    a, _ = g.proj(t0)
+    b, _ = g.proj(t1)
+    g.seg(a, b, TREE_K, 0.55 * fade_b[tb], 0.5 * fade_b[tb], _path(t0[:, 1], H), born_b[tb] + 0.1 * ts)
+    own, q = along(tl, 0.15)
+    p = t0[own] + d[own] * (tl[own] * q)[:, None]
+    _needles(g, p, d[own], q, NEEDLE * H * 0.78 * (1.0 - 0.3 * q), fade_b[tb][own],
+             born_b[tb][own] + 0.1 * ts[own] + 0.04 * q, rng)
+
+    _leader(g, rng)
+
+
+def _leader(g: _Geo, rng) -> None:
+    """The leader: the top shoot up to the star, needled like a bough."""
+    H = g.H
+    y0, y1 = (YA - 0.07) * H, (YS - 0.02) * H
+    m = max(3, int((y1 - y0) / g.gap))
+    yy = np.linspace(y0, y1, m)
+    p = np.stack([np.zeros(m), yy, np.zeros(m)], 1)
+    scr, _ = g.proj(p)
+    g.line(scr, TREE_K, 0.62, _path(yy, H), 0.06)
+    for sd in (1.0, -1.0):
+        fwd = np.tile(_unit(np.array([sd * 0.6, 0.8, 0.0])), (m, 1))
+        _needles(g, p, fwd, np.zeros(m), np.full(m, NEEDLE * H * 0.6), np.ones(m), np.full(m, 0.06), rng)
+
+
+def _string(g: _Geo, turns: float, top: float, foot: float, swags: int, sag: float, phase: float,
+            n: int = 3000):
+    """A spiral swagging round the cone from ``top`` down to ``foot`` (tree heights): its points
+    (n, 3), how far down it is (0..1), whether each point is on the near side, and its arc length."""
+    H = g.H
+    u = np.linspace(0.0, 1.0, n)
+    phi = phase + u * turns * TAU
+    y = (top * (1.0 - u) + foot * u) * H
+    rad = _radius(y, H) + 0.01 * H
+    k = phi / (TAU / swags)
+    y = y - (0.004 * H + sag * H * rad / (RB * H)) * np.sin(math.pi * (k - np.floor(k)))
+    rad = _radius(y, H) + 0.012 * H
+    p = np.stack([rad * np.sin(phi), y, rad * np.cos(phi)], 1)
+    near = np.cos(phi) > -0.06
+    arc = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+    return p, u, near, arc
+
+
+def _runs(scr, keep, kind, v, h, birth, g: _Geo) -> None:
+    """The near runs of a string as lines."""
+    ok = keep[:-1] & keep[1:]
+    g.seg(scr[:-1][ok], scr[1:][ok], kind, v, v, 0.5 * (h[:-1] + h[1:])[ok], np.maximum(birth[:-1], birth[1:])[ok])
+
+
+def _lights(g: _Geo) -> None:
+    """The string of lights: a wire swagging round, a bulb every BULB_GAP, hanging a little."""
+    H = g.H
+    p, u, near, arc = _string(g, 6.0, YA - 0.07, YB + 0.05, 7, 0.022, 0.6)
+    scr, _ = g.proj(p)
+    h = _path(p[:, 1], H)
+    birth = 0.3 + 0.45 * u
+    _runs(scr, near, WIRE, 0.42, h, birth, g)
+    at = np.searchsorted(arc, np.arange(0.5, arc[-1] / (BULB_GAP * H)) * BULB_GAP * H)
+    at = at[at < len(p)]
+    idx = np.arange(len(at))
+    vis = near[at] & (np.cos(np.arctan2(p[at, 0], p[at, 2])) > 0.05)
+    at, idx = at[vis], idx[vis]
+    rb = 0.0085 * H
+    top = scr[at]
+    centre = top + np.array([0.0, 0.012 * H / g.A])
+    tip = centre + np.array([0.0, 0.007 * H / g.A])
+    w = 0.8 + 0.2 * np.cos(np.arctan2(p[at, 0], p[at, 2]))
+    nb = len(at)
+    owner = np.arange(nb)
+    g.seg(top, centre - np.array([0.0, rb / g.A]), WIRE, 0.55, 0.55, h[at], birth[at])
+    g.disc(centre, rb, BULB, w, h[at], birth[at], owner)
+    g.disc(tip, rb * 0.62, BULB, w, h[at], birth[at], owner)
+    g.covers.append((BULB, "disc", (centre, np.full(nb, rb))))
+    g.bulbs = {"at": centre.astype(np.float32), "r": rb, "note": ((idx * 7) % 12).astype(np.int64),
+               "h": h[at].astype(np.float32), "birth": birth[at].astype(np.float32),
+               "w": w.astype(np.float32), "phase": (idx * 2.399 % TAU).astype(np.float32)}
+
+
+def _beads(g: _Geo) -> None:
+    """A bead garland, deeper swags, round the other way."""
+    H = g.H
+    p, u, near, arc = _string(g, 4.2, YA - 0.13, YB + 0.08, 5, 0.034, 2.6, 2400)
+    scr, _ = g.proj(p)
+    at = np.searchsorted(arc, np.arange(0.0, arc[-1], 0.0105 * H))
+    at = at[(at < len(p))]
+    at = at[near[at]]
+    g.disc(scr[at], max(0.55, 0.0034 * H), BEAD, 0.66, _path(p[at, 1], H), 0.35 + 0.45 * u[at])
+
+
+def _baubles(g: _Geo, rng) -> None:
+    """Baubles hanging off the boughs: a shaded sphere with a highlight, a cap and a hook; a third
+    banded, a third dotted. None over a bulb or another bauble."""
+    H, A = g.H, g.A
+    bulbs = g.bulbs["at"].astype(np.float64)
+    placed: list = []
+    n = 26
+    for k in range(n):
+        for _ in range(40):
+            y = (YB + 0.06 + (YA - 0.22 - YB) * (k + rng.random()) / n) * H
+            phi = (rng.random() * 2.0 - 1.0) * 1.2
+            rad = float(_radius(y, H)) * 0.93
+            p = np.array([rad * math.sin(phi), y - 0.012 * H, rad * math.cos(phi)])
+            at, _ = g.proj(p)
+            r = H * (0.016 + 0.009 * rng.random()) * (0.6 + 0.4 * rad / (RB * H))
+            dx = bulbs[:, 0] - at[0]
+            dy = (bulbs[:, 1] - at[1]) * A
+            if len(bulbs) and np.min(np.hypot(dx, dy)) < r + 0.014 * H:
+                continue
+            if any(math.hypot(at[0] - q[0], (at[1] - q[1]) * A) < r + q[2] + 0.012 * H for q in placed):
+                continue
+            placed.append((at[0], at[1], r, y, rng.integers(3)))
+            break
+    for x, y_row, r, y, style in placed:
+        h = float(_path(y, H))
+        birth = 0.4 + 0.45 * (1.0 - (y / H - YB) / (YA - YB))
+        a = np.linspace(0.0, TAU, 40, endpoint=False)
+        g.line(np.stack([x + r * np.cos(a), y_row + r * np.sin(a) / A], 1), BAUBLE, 0.82, h, birth, closed=True)
+        g.balls.append(np.array([[x, y_row, r, 0.52, h, birth, style]]))
+        g.disc([x - 0.36 * r, y_row - 0.36 * r / A], max(0.6, 0.2 * r), BAUBLE, 1.0, h, birth)
+        cw, ch = 0.26 * r, 0.2 * r / A
+        ctop = y_row - r / A - ch
+        g.line([[x - cw, y_row - r / A + 0.05 * ch], [x - cw, ctop], [x + cw, ctop], [x + cw, y_row - r / A + 0.05 * ch]],
+               BAUBLE, 0.66, h, birth)
+        g.seg([[x, ctop]], [[x, ctop - 0.45 * r / A]], BAUBLE, 0.5, 0.45, h, birth)
+        if style == 1:
+            for c0 in (-0.12, 0.12):
+                t = np.linspace(math.pi * 0.08, math.pi * 0.92, 18)
+                bx = x + r * 0.97 * np.cos(t) * np.sqrt(1.0 - c0 * c0)
+                by = y_row + (c0 * r + 0.22 * r * np.sin(t)) / A
+                g.line(np.stack([bx, by], 1), BAUBLE, 0.72, h, birth)
+        elif style == 2:
+            for ox, oy in ((-0.15, 0.3), (0.4, 0.05), (0.1, -0.35), (-0.5, -0.05), (0.42, 0.5)):
+                g.disc([x + ox * r, y_row + oy * r / A], max(0.55, 0.11 * r), BAUBLE, 0.8, h, birth)
+        g.covers.append((BAUBLE, "disc", (np.array([[x, y_row]]), np.array([r * 1.04]))))
+        g.covers.append((BAUBLE, "quad", np.array([[x - cw, y_row - r / A], [x - cw, ctop],
+                                                  [x + cw, ctop], [x + cw, y_row - r / A]])))
+
+
+def _star(g: _Geo) -> None:
+    """The star on top: outlined twice, faceted from the centre, the facets on one side hatched."""
+    H, A = g.H, g.A
+    c = g.flat(0.0, YS * H)
+    R, ri = RS * H, RS * H * 0.42
+    ang = -math.pi / 2 + np.arange(10) * math.pi / 5
+    rr = np.where(np.arange(10) % 2 == 0, R, ri)
+    vx = c[0] + rr * np.cos(ang)
+    vy = c[1] + rr * np.sin(ang) / A
+    vert = np.stack([vx, vy], 1)
+    born = 0.06 * np.arange(10) / 10
+    g.line(vert, STAR, 0.95, 1.0, born, closed=True)
+    inner = np.stack([c[0] + 0.78 * rr * np.cos(ang), c[1] + 0.78 * rr * np.sin(ang) / A], 1)
+    g.line(inner, STAR, 0.6, 1.0, 0.05, closed=True)
+    g.seg(np.tile(c, (10, 1)), vert, STAR, 0.85, 0.7, 1.0, 0.05)
+    # Each point's left half hatched (the light from the upper left).
+    for k in range(0, 10, 2):
+        tip, left = vert[k], vert[(k - 1) % 10]
+        for f in np.linspace(0.2, 0.85, 4):
+            g.seg([c + (left - c) * f], [c + (tip - c) * f + (tip - c) * (1 - f) * 0.15], STAR, 0.55, 0.55, 1.0, 0.06)
+    for k in range(10):
+        g.covers.append((STAR, "tri", np.stack([c, vert[k], vert[(k + 1) % 10]])))
+    g.star = {"at": c.astype(np.float32), "R": R}
+
+
+def _snow_y(xm, H):
+    """The snow's height at model x: small drifts, a mound round the foot of the tree."""
+    xm = np.asarray(xm, np.float64)
+    return (0.006 * np.sin(xm / H * 9.0) + 0.004 * np.sin(xm / H * 23.0 + 1.0)) * H \
+        + 0.026 * H * np.exp(-(xm / (0.36 * H)) ** 2)
+
+
+def _gifts(g: _Geo) -> None:
+    """Presents in the snow at the foot: boxes seen from a little above and toward the middle,
+    each wrapped (stripes, dots or plain), a ribbon both ways and a bow on top."""
+    H = g.H
+    #     centre x, width, height, depth, wrapping
+    specs = ((-0.29, 0.13, 0.085, 0.09, 0), (-0.155, 0.085, 0.125, 0.07, 1), (-0.035, 0.075, 0.055, 0.06, 2),
+             (0.085, 0.11, 0.075, 0.08, 1), (0.215, 0.09, 0.105, 0.07, 0))
+    for i, (xc, w, hgt, dep, wrap) in enumerate(specs):
+        birth = 0.82 + 0.03 * i
+        hh = 0.02
+        x0, x1 = (xc - w / 2) * H, (xc + w / 2) * H
+        y0 = float(_snow_y(xc * H, H)) - 0.006 * H
+        y1 = y0 + hgt * H
+        sgn = 1.0 if xc < 0 else -1.0                   # the side toward the middle shows
+        ox, oy = sgn * 0.42 * dep * H, 0.3 * dep * H
+        P = lambda x, y: g.flat(x, y)                   # noqa: E731
+        f0, f1, f2, f3 = P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)
+        b3, b2 = P(x0 + ox, y1 + oy), P(x1 + ox, y1 + oy)
+        near_x = x1 if sgn > 0 else x0
+        s0, s1 = P(near_x + ox, y0 + oy), P(near_x + ox, y1 + oy)
+        g.line([f0, f1, f2, f3], GIFT, 0.72, hh, birth, closed=True)
+        g.line([f3, b3, b2, f2], GIFT, 0.68, hh, birth)
+        g.line([P(near_x, y0), s0, s1], GIFT, 0.6, hh, birth)
+        # Wrapping on the front.
+        if wrap == 0:
+            step = 0.022 * H
+            for k in np.arange(-hgt * H, w * H, step):
+                a = np.array([x0 + k, y0])
+                b = np.array([x0 + k + hgt * H, y1])
+                lo = max(0.0, (x0 - a[0]) / (b[0] - a[0]))
+                hi = min(1.0, (x1 - a[0]) / (b[0] - a[0]))
+                if hi > lo:
+                    pa, pb = a + (b - a) * lo, a + (b - a) * hi
+                    g.seg([P(*pa)], [P(*pb)], GIFT, 0.4, 0.4, hh, birth)
+        elif wrap == 1:
+            sp = 0.024 * H
+            for gx in np.arange(x0 + sp * 0.6, x1 - sp * 0.3, sp):
+                for k, gy in enumerate(np.arange(y0 + sp * 0.6, y1 - sp * 0.3, sp)):
+                    g.disc([P(gx + (sp / 2 if k % 2 else 0.0), gy)], max(0.55, 0.0045 * H), GIFT, 0.5, hh, birth)
+        # Shading on the side: hatched.
+        for f in np.linspace(0.2, 0.8, 4):
+            a = P(near_x + ox * f, y0 + oy * f)
+            b = P(near_x + ox * f, y1 + oy * f)
+            g.seg([a], [b], GIFT, 0.34, 0.34, hh, birth)
+        # The ribbon: up the front, across the top both ways, round the side.
+        rw = 0.07 * w * H
+        xm = (x0 + x1) / 2
+        ym = (y0 + y1) / 2
+        for o in (-rw, rw):
+            g.seg([P(xm + o, y0)], [P(xm + o, y1)], GIFT, 0.85, 0.85, hh, birth)
+            g.seg([P(xm + o, y1)], [P(xm + o + ox, y1 + oy)], GIFT, 0.85, 0.85, hh, birth)
+            g.seg([P(x0, ym + o)], [P(x1, ym + o)], GIFT, 0.85, 0.85, hh, birth)
+            g.seg([P(x0 + ox / 2, y1 + oy / 2 + o * 0.6)], [P(x1 + ox / 2, y1 + oy / 2 + o * 0.6)], GIFT, 0.85, 0.85, hh, birth)
+            g.seg([P(near_x, ym + o)], [P(near_x + ox, ym + o + oy)], GIFT, 0.8, 0.8, hh, birth)
+        # The bow: two loops and two tails from the top's middle.
+        bc = np.array([xm + ox / 2, y1 + oy / 2])
+        lw = max(w * 0.3, 0.035) * H
+        t = np.linspace(0.0, TAU, 24)
+        for sd in (-1.0, 1.0):
+            lx = sd * lw * 0.5 * (1.0 - np.cos(t))
+            ly = lw * 0.32 * np.sin(t) + lw * 0.25 * (1.0 - np.cos(t))
+            g.line(np.stack([P(bc[0] + lx[k], bc[1] + ly[k]) for k in range(len(t))]), GIFT, 0.92, hh, birth)
+            g.seg([P(*bc)], [P(bc[0] + sd * lw * 0.45, bc[1] - lw * 0.55)], GIFT, 0.85, 0.7, hh, birth)
+        g.disc([P(*bc)], max(0.6, 0.006 * H), GIFT, 0.95, hh, birth)
+        g.covers.append((GIFT, "quad", np.stack([f0, f1, f2, f3])))
+        g.covers.append((GIFT, "quad", np.stack([f3, f2, b2, b3])))
+        g.covers.append((GIFT, "quad", np.stack([P(near_x, y0), P(near_x, y1), s1, s0])))
+        bow = np.stack([P(bc[0] - lw, bc[1] - lw * 0.1), P(bc[0] + lw, bc[1] - lw * 0.1),
+                        P(bc[0] + lw, bc[1] + lw * 0.65), P(bc[0] - lw, bc[1] + lw * 0.65)])
+        g.covers.append((GIFT, "quad", bow))
+
+
+def _trunk(g: _Geo) -> None:
+    """The trunk under the lowest boughs: flaring into the snow, barked."""
+    H = g.H
+    y = np.linspace(float(_snow_y(0.0, H)) - 0.004 * H, (YB + 0.05) * H, 24)
+    hw = 0.028 * H + 0.02 * H * np.exp(-np.maximum(y, 0.0) / (0.025 * H))
+    h = _path(y, H)
+    for sd in (-1.0, 1.0):
+        g.line(g.flat(sd * hw, y), TRUNK, 0.65, h, 0.68)
+    for k, f in enumerate(np.linspace(-0.7, 0.7, 6)):
+        x = f * hw + 0.004 * H * np.sin(y / H * 70.0 + k * 1.7)
+        g.line(g.flat(x, y), TRUNK, 0.42, h, 0.7)
+    g.covers.append((TRUNK, "quad", np.stack([g.flat(-hw[0], y[0]), g.flat(hw[0], y[0]),
+                                              g.flat(hw[-1], y[-1]), g.flat(-hw[-1], y[-1])])))
+
+
+def _ground(g: _Geo, rng) -> None:
+    """The snow: its edge across the whole width, a sparse sparkle under it."""
+    H, dc, dr = g.H, g.dc, g.dr
+    xs = np.arange(0.0, dc + 2.0, 2.0)
+    xm = xs - g.cx
+    edge = g.flat(xm, _snow_y(xm, H))
+    g.line(edge, GROUND_K, 0.55, 0.0, 0.0)
+    s = speck_block(g.sh)
+    cols = np.arange(0, dc, s)
+    top = np.interp(cols, edge[:, 0], edge[:, 1])
+    rows = np.arange(0, dr, s)
+    yy, xx = np.meshgrid(rows, cols, indexing="ij")
+    under = yy > top[None, :] + 1.5
+    depth = np.clip((yy - top[None, :]) / max(1.0, dr - float(top.min())), 0.0, 1.0)
+    pick = under & (rng.random(yy.shape) < 0.07 * (1.0 - 0.6 * depth))
+    g.speck(np.stack([xx[pick], yy[pick]], 1), GROUND_K, 0.35, 0.0, 0.0, 0.0)
+    g.covers.append((GROUND_K, "under", np.stack([edge[:, 0], edge[:, 1]], 1)))
+
+
+def _sky(g: _Geo, rng) -> None:
+    """Faint stars above the snow, not behind the tree."""
+    s = speck_block(g.sh)
+    br, bc = max(1, g.dr // s), max(1, g.dc // s)
+    n = int(br * bc * 0.002)
+    x = rng.integers(0, bc, n) * s
+    y = rng.integers(0, br, n) * s
+    ok = y < g.gy - g.sh * 0.12
+    g.speck(np.stack([x[ok], y[ok]], 1), SKY, 0.4, 1.0, 0.0, rng.random(ok.sum()) * TAU)
+    # The tree hides them: its outline, a little wide.
+    yy = np.linspace(0.0, YS * g.H + RS * g.H, 64)
+    r = _radius(yy, g.H) * 1.08 + 0.02 * g.H
+    r = np.where(yy > YA * g.H, RS * g.H * 1.1, r)
+    left = g.flat(-r, yy)
+    right = g.flat(r, yy)
+    for k in range(63):
+        g.covers.append((GROUND_K, "quad", np.stack([left[k], right[k], right[k + 1], left[k + 1]])))
+
+
+def build(dr: int, dc: int, aspect: float) -> dict:
+    """The whole scene at this size (the same layout every time)."""
+    g = _Geo(dr, dc, aspect)
+    rng = np.random.default_rng(1225)
+    _sky(g, rng)
+    _ground(g, rng)
+    _trunk(g)
+    _foliage(g, rng)
+    _lights(g)
+    _beads(g)
+    _baubles(g, rng)
+    _star(g)
+    _gifts(g)
+    return g.done()
+
+
+# ── covers: what hides what ──────────────────────────────────────────────────────────────────
+
+def _cover_map(geo: dict, dr: int, dc: int) -> tuple[np.ndarray, np.ndarray]:
+    """Each dot's cover: the kind of the nearest thing over it; a dot of a lower kind is hidden.
+    And what is under the snow: only the snow itself and the presents show there."""
+    cover = np.zeros((dr, dc), np.int8)
+    snow = np.zeros((dr, dc), bool)
+    A = geo["A"]
+    for kind, shape, q in geo["covers"]:
+        if shape == "disc":
+            at, r = q
+            for (x, y), rr in zip(at, r):
+                x0, x1 = max(0, int(x - rr) - 1), min(dc, int(x + rr) + 2)
+                y0, y1 = max(0, int(y - rr / A) - 1), min(dr, int(y + rr / A) + 2)
+                if x0 >= x1 or y0 >= y1:
+                    continue
+                gx = np.arange(x0, x1)[None, :] + 0.5 - x
+                gy = (np.arange(y0, y1)[:, None] + 0.5 - y) * A
+                inside = gx * gx + gy * gy <= rr * rr
+                patch = cover[y0:y1, x0:x1]
+                patch[inside] = np.maximum(patch[inside], kind)
+        elif shape in ("tri", "quad"):
+            poly = np.asarray(q, np.float64)
+            x0, x1 = max(0, int(poly[:, 0].min()) - 1), min(dc, int(poly[:, 0].max()) + 2)
+            y0, y1 = max(0, int(poly[:, 1].min()) - 1), min(dr, int(poly[:, 1].max()) + 2)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            gx = np.arange(x0, x1)[None, :] + 0.5
+            gy = np.arange(y0, y1)[:, None] + 0.5
+            sign = None
+            inside = np.ones((y1 - y0, x1 - x0), bool)
+            for k in range(len(poly)):
+                ax, ay = poly[k]
+                bx, by = poly[(k + 1) % len(poly)]
+                cr = (bx - ax) * (gy - ay) - (by - ay) * (gx - ax)
+                if sign is None:
+                    area = sum((poly[j][0] * poly[(j + 1) % len(poly)][1] - poly[(j + 1) % len(poly)][0] * poly[j][1])
+                               for j in range(len(poly)))
+                    sign = 1.0 if area >= 0 else -1.0
+                inside &= cr * sign >= -0.5 * math.hypot(bx - ax, by - ay)
+            patch = cover[y0:y1, x0:x1]
+            patch[inside] = np.maximum(patch[inside], kind)
+        elif shape == "under":
+            top = np.interp(np.arange(dc) + 0.5, q[:, 0], q[:, 1])
+            snow |= np.arange(dr)[:, None] > top[None, :] + 0.6
+    return cover, snow
+
+
+# ── the terminal's dots ──────────────────────────────────────────────────────────────────────
+
+def _dots(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
+    """Every dot of the scene, uncovered, one a place (the front-most kind wins): flat index,
+    kind, weight, path, birth, owner (a bulb) and phase (a star's twinkle), ordered so the
+    front-most is last."""
+    A = geo["A"]
+    xs, ys, ks, vs, hs, bs, os_, ps = [], [], [], [], [], [], [], []
+    S = geo["segs"]
+    if len(S):
+        n = np.maximum(1, np.ceil(np.maximum(np.abs(S[:, 2] - S[:, 0]), np.abs(S[:, 3] - S[:, 1])) / STEP)).astype(np.int64) + 1
+        own = np.repeat(np.arange(len(S)), n)
+        k = np.arange(n.sum(), dtype=np.float32) - np.repeat((np.cumsum(n) - n).astype(np.float32), n)
+        f = k / np.repeat((n - 1).astype(np.float32), n)
+        xs.append(S[own, 0] + (S[:, 2] - S[:, 0])[own] * f)
+        ys.append(S[own, 1] + (S[:, 3] - S[:, 1])[own] * f)
+        ks.append(S[own, 4])
+        vs.append(S[own, 5] + (S[:, 6] - S[:, 5])[own] * f)
+        hs.append(S[own, 7])
+        bs.append(S[own, 8])
+        os_.append(S[own, 9])
+        ps.append(np.zeros(len(own), np.float32))
+    D = geo["discs"].astype(np.float64)
+    if len(D):
+        rmax = float(D[:, 2].max())
+        ox, oy = np.meshgrid(np.arange(-math.ceil(rmax) - 1, math.ceil(rmax) + 2),
+                             np.arange(-math.ceil(rmax / A) - 1, math.ceil(rmax / A) + 2))
+        ox, oy = ox.ravel(), oy.ravel()
+        px = np.floor(D[:, 0:1]) + ox[None, :]
+        py = np.floor(D[:, 1:2]) + oy[None, :]
+        inside = (px + 0.5 - D[:, 0:1]) ** 2 + ((py + 0.5 - D[:, 1:2]) * A) ** 2 <= np.maximum(D[:, 2:3], 0.55) ** 2
+        own = np.nonzero(inside)[0]
+        xs.append(px[inside])
+        ys.append(py[inside])
+        for out, col in ((ks, 3), (vs, 4), (hs, 5), (bs, 6), (os_, 7)):
+            out.append(D[own, col])
+        ps.append(np.zeros(len(own)))
+    for x, y, r, v, h, birth, style in geo["balls"].astype(np.float64):
+        x0, x1 = int(x - r) - 1, int(x + r) + 2
+        y0, y1 = int(y - r / A) - 1, int(y + r / A) + 2
+        gx, gy = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+        nx = (gx + 0.5 - x) / r
+        ny = -(gy + 0.5 - y) * A / r
+        d2 = nx * nx + ny * ny
+        ok = (d2 < 0.92) & (gx >= 0) & (gx < dc) & (gy >= 0) & (gy < dr)
+        nz = np.sqrt(np.maximum(0.0, 1.0 - d2))
+        lam = np.maximum(0.0, (-0.5 * nx + 0.6 * ny + 0.62 * nz) / 0.99)
+        on = ok & (grain[np.clip(gy, 0, dr - 1), np.clip(gx, 0, dc - 1)] < 0.12 + 0.55 * lam ** 1.4)
+        m = int(on.sum())
+        xs.append(gx[on].astype(np.float64))
+        ys.append(gy[on].astype(np.float64))
+        ks.append(np.full(m, BAUBLE, np.float64))
+        vs.append(v * (0.75 + 0.45 * lam[on]))
+        hs.append(np.full(m, h))
+        bs.append(np.full(m, birth))
+        os_.append(np.full(m, -1.0))
+        ps.append(np.zeros(m))
+    P = geo["specks"].astype(np.float64)
+    if len(P):
+        s = speck_block(geo["sh"])
+        o = np.arange(s)
+        bx = (P[:, 0:1, None] + o[None, None, :]).repeat(s, 1).reshape(len(P), -1)
+        by = (P[:, 1:2, None] + o[None, :, None]).repeat(s, 2).reshape(len(P), -1)
+        xs.append(bx.ravel())
+        ys.append(by.ravel())
+        rep = s * s
+        ks.append(np.repeat(P[:, 2], rep))
+        vs.append(np.repeat(P[:, 3], rep))
+        hs.append(np.repeat(P[:, 4], rep))
+        bs.append(np.repeat(P[:, 5], rep))
+        os_.append(np.full(len(P) * rep, -1.0))
+        ps.append(np.repeat(P[:, 6], rep))
+    x = np.floor(np.concatenate(xs)).astype(np.int32)
+    y = np.floor(np.concatenate(ys)).astype(np.int32)
+    kind = np.concatenate(ks).astype(np.int8)
+    ok = (x >= 0) & (x < dc) & (y >= 0) & (y < dr)
+    flat = y[ok] * dc + x[ok]
+    cover, snow = _cover_map(geo, dr, dc)
+    cover, snow = cover.reshape(-1), snow.reshape(-1)
+    k = kind[ok]
+    ok[ok] = (k >= cover[flat]) & ((k == GROUND_K) | (k == GIFT) | ~snow[flat])
+    at = np.flatnonzero(ok)
+    flat = y[at] * dc + x[at]
+    kind = kind[at]
+    # One dot a place: the front-most kind's (a kind's dots written after the kinds behind it).
+    win = np.full(dr * dc, -1, np.int64)
+    for kk in range(GIFT + 1):
+        sel = np.flatnonzero(kind == kk)
+        win[flat[sel]] = sel
+    w = win[win >= 0]
+    # A cell takes one colour: where a bulb is, the needles in its cells would light up with it
+    # and the bulb would read as a square. Those cells keep only the bulb (and what is in front).
+    fl = flat[w]
+    cw = dc // 2
+    cell = (fl // dc) // 4 * cw + (fl % dc) // 2
+    bulb_cell = np.zeros((dr // 4 + 1) * cw, bool)
+    bulb_cell[cell[kind[w] == BULB]] = True
+    w = w[~bulb_cell[cell] | (kind[w] >= BULB)]
+    pick = at[w]
+    kind = kind[w]
+    val = np.concatenate(vs)[pick].astype(np.float32)
+    # Front-most last, the brighter last within a kind: _draw keeps the last dot in a cell.
+    order = np.lexsort((val, kind))
+    pick = pick[order]
+    return {"flat": flat[w][order], "kind": kind[order], "val": val[order],
+            "h": np.concatenate(hs)[pick].astype(np.float32), "birth": np.concatenate(bs)[pick].astype(np.float32),
+            "owner": np.concatenate(os_)[pick].astype(np.int32), "phase": np.concatenate(ps)[pick].astype(np.float32)}
+
+
+def _glows(geo: dict, dr: int, dc: int, grain: np.ndarray) -> dict:
+    """The dots a bulb's glow and the star's glow and rays can light, each with the light it needs
+    to (a thinned dither, so a frame only compares). Bulbs own 0..n-1, the star n."""
+    H, A = geo["H"], geo["A"]
+    bl = geo["bulbs"]
+    nb = len(bl["at"]) if bl else 0
+    idx, own, need, fall = [], [], [], []
+
+    def ring(cx, cy, R, r_in, o, k):
+        x0, x1 = max(0, int(cx - R)), min(dc, int(cx + R) + 1)
+        y0, y1 = max(0, int(cy - R / A)), min(dr, int(cy + R / A) + 1)
+        if x0 >= x1 or y0 >= y1:
+            return
+        gx, gy = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+        d = np.hypot(gx + 0.5 - cx, (gy + 0.5 - cy) * A)
+        f = np.clip(1.0 - d / R, 0.0, 1.0) ** 2
+        ok = (d > r_in) & (f > 0.0)
+        thr = grain[gy[ok], gx[ok]] / (f[ok] * k)
+        keep = thr <= 1.0
+        idx.append((gy[ok] * dc + gx[ok])[keep])
+        own.append(np.full(int(keep.sum()), o))
+        need.append(thr[keep])
+        fall.append(f[ok][keep])
+
+    if nb:
+        R = 0.034 * H
+        for b in range(nb):
+            ring(float(bl["at"][b, 0]), float(bl["at"][b, 1]), R, bl["r"] * 0.9, b, 0.8)
+    st = geo["star"]
+    if st:
+        ring(float(st["at"][0]), float(st["at"][1]), st["R"] * 1.9, st["R"] * 0.5, nb, 0.4)
+    cat = lambda q, t: np.concatenate(q).astype(t) if q else np.zeros(0, t)   # noqa: E731
+    out = {"idx": cat(idx, np.int64), "own": cat(own, np.int64), "need": cat(need, np.float32),
+           "fall": cat(fall, np.float32)}
+    # The star's rays: eight, long and short by turns, between its points.
+    if st:
+        cx, cy, R = float(st["at"][0]), float(st["at"][1]), st["R"]
+        rays = []
+        for k in range(8):
+            a = -math.pi / 2 + math.pi / 5 / 2 + k * TAU / 8
+            long_ = 1.0 if k % 2 == 0 else 0.6
+            t = np.arange(0.0, 1.0, STEP / (R * 3.6 * long_))
+            d = R * (0.9 + 3.6 * long_ * t)
+            rays.append(np.stack([cx + d * math.cos(a), cy + d * math.sin(a) / A, t, np.full(t.size, long_)], 1))
+        r = np.concatenate(rays)
+        x, y = np.floor(r[:, 0]).astype(np.int64), np.floor(r[:, 1]).astype(np.int64)
+        ok = (x >= 0) & (x < dc) & (y >= 0) & (y < dr)
+        out.update(ray_idx=(y * dc + x)[ok], ray_t=r[ok, 2].astype(np.float32))
+    else:
+        out.update(ray_idx=np.zeros(0, np.int64), ray_t=np.zeros(0, np.float32))
+    return out
+
+
+# ── the music into the light ─────────────────────────────────────────────────────────────────
+
+def _state(ctx: Ctx) -> dict:
+    st = ctx.state.get("christmas")
+    if st is None:
+        st = ctx.state["christmas"] = {
+            "chroma": np.zeros(12, np.float32), "bed": np.zeros(12, np.float32), "loud": 0.0,
+            "p": 0.0, "waves": [], "glow": 0.0, "flash": np.zeros(12, np.float32), "flare": 0.0,
+            "last": -1, "since": 9.0, "night": 0.0 if ctx.silent else 1.0, "hush": 0.0,
+            "snow": None, "size": None, "drawn": None, "drawn_p": -1.0,
+        }
+    return st
+
+
+def _tick(ctx: Ctx, st: dict) -> None:
+    """One frame of the music into the tree: the growing, the bulbs' notes, the chord's warmth,
+    the beat's waves and the star's flare, the night."""
+    dt = min(max(ctx.dt, 0.0), 0.1)
+    t = float(ctx.t)
+    # Away a while (another mode on screen) and back: it is lit again from the star down.
+    if t - st.get("seen", t) > 1.5:
+        st["p"], st["drawn"], st["drawn_p"], st["waves"], st["gpu"] = 0.0, None, -1.0, [], None
+        st["flash"][:] = 0.0
+    st["seen"] = t
+    note, strength, chord = _hear(ctx, st)
+    m = conduct(ctx, st)
+    was = st["p"]
+    if st["p"] < 1.0:
+        st["p"] = min(1.0, st["p"] + dt / GROW_S)
+    k = 1.0 - math.exp(-dt / 0.8) if dt > 0 else 1.0
+    st["glow"] += (chord * (0.4 + 0.6 * st["loud"]) - st["glow"]) * k
+    st["hush"] = st["hush"] + dt if ctx.silent else 0.0
+    out = st["hush"] >= HUSH_S
+    st["night"] += ((0.0 if out else 1.0) - st["night"]) * (1.0 - math.exp(-dt / (NIGHT_OUT_S if out else NIGHT_IN_S)))
+    if out and st["night"] < 0.01:
+        st["night"] = 0.0
+    # The melody: a note lights its bulbs.
+    st["since"] += dt
+    st["flash"] *= np.float32(math.exp(-dt / BULB_S))
+    if note >= 0 and st["since"] >= NOTE_GAP_S and (note != st["last"] or (ctx.onsets and st["since"] >= RELIGHT_S)):
+        st["flash"][note] = max(float(st["flash"][note]), 0.65 + 0.35 * min(1.0, strength * 2.5))
+        st["since"] = 0.0
+    if note >= 0:
+        st["last"] = note
+    # The beat: a wave up the tree; the star flares when it gets there. A drop lights every bulb.
+    if m.beat and not ctx.silent:
+        st["waves"].append([t, 0.55 + 0.45 * m.intensity, bool(m.down), False])
+        st["waves"] = st["waves"][-3:]
+    if was < 1.0 <= st["p"]:
+        st["waves"].append([t, 1.0, True, False])       # grown: a wave of its own
+    if m.drop and not ctx.silent:
+        st["flash"][:] = 1.0
+        st["flare"] = max(st["flare"], 1.2)
+    for w in st["waves"]:
+        if not w[3] and t - w[0] >= WAVE_S * 0.9:
+            w[3] = True
+            st["flare"] = max(st["flare"], w[1] * (1.0 if w[2] else 0.6))
+    st["waves"] = [w for w in st["waves"] if t - w[0] < WAVE_S * 3.0]
+    st["flare"] *= math.exp(-dt / 0.55)
+
+
+def _wave(st: dict, h: np.ndarray, t: float) -> np.ndarray:
+    """The beats' waves at heights ``h``: a band of light climbing, an afterglow under it."""
+    out = np.zeros(h.shape, np.float32)
+    for tb, size, _, _ in st["waves"]:
+        age = t - tb
+        front = age / WAVE_S * 1.15 - 0.08
+        near = np.abs(h - front) < WAVE_W * 3.0
+        out[near] += np.float32(0.55 * size) * np.exp(-((h[near] - front) / WAVE_W) ** 2)
+        under = h < min(front, 1.0)
+        out[under] += np.float32(AFTER * size * math.exp(-age / (WAVE_S * 1.2)))
+    return out
+
+
+def _base(st: dict) -> float:
+    """The tree's own light now: an ember, the loudness and the chord."""
+    return EMBER + st["night"] * (LOUD_GAIN * st["loud"] + CHORD_GAIN * st["glow"])
+
+
+def _bulb_levels(st: dict, bl: dict, t: float, p: float) -> np.ndarray:
+    """Every bulb's light: unlit glass, softly on while music plays, a note's flare, the wave."""
+    night = st["night"]
+    idle = night * (0.2 + 0.2 * st["glow"] + 0.12 * st["loud"])
+    tw = 0.06 * night * np.sin(t * 2.1 + bl["phase"])
+    lv = BULB_DARK + idle + tw + 0.85 * st["flash"][bl["note"]] + 0.5 * _wave(st, bl["h"], t)
+    return np.where(bl["birth"] <= p, np.clip(lv, 0.0, 1.0), 0.0).astype(np.float32)
+
+
+def _star_level(st: dict) -> float:
+    return min(1.0, 0.42 + st["night"] * (0.22 * st["loud"] + 0.2 * st["glow"]) + 0.6 * st["flare"])
+
+
+# ── the terminal ─────────────────────────────────────────────────────────────────────────────
+
+def _scene(st: dict, dr: int, dc: int, aspect: float) -> dict:
+    sc = st.get("scene")
+    if sc is None or sc["size"] != (dr, dc, aspect):
+        geo = build(dr, dc, aspect)
+        grain = np.random.default_rng(77).random((dr, dc)).astype(np.float32)
+        sc = st["scene"] = {"size": (dr, dc, aspect), "geo": geo, "dots": _dots(geo, dr, dc, grain),
+                            "glows": _glows(geo, dr, dc, grain), "grain": grain.reshape(-1)}
+        st["drawn"], st["drawn_p"], st["snow"] = None, -1.0, None
+    return sc
+
+
+def _stale(st: dict) -> bool:
+    """Drawn again 15 times a second while it grows, then kept: only its light changes."""
+    return st["drawn"] is None or (st["drawn_p"] < 1.0 and (st["p"] - st["drawn_p"] >= 1.0 / (GROW_S * 15.0)
+                                                            or st["p"] >= 1.0))
+
+
+def _draw(sc: dict, p: float, dr: int, dc: int) -> dict:
+    """The dots grown so far and what each cell is: the front-most dot in it gives its kind,
+    weight, path, bulb and twinkle."""
+    d = sc["dots"]
+    sel = np.flatnonzero(d["birth"] <= p)
+    mask = np.zeros(dr * dc, bool)
+    mask[d["flat"][sel]] = True
+    cw = dc // 2
+    cell = (d["flat"][sel] // dc) // 4 * cw + (d["flat"][sel] % dc) // 2
+    owner = np.full((dr // 4) * cw, -1, np.int64)
+    owner[cell] = sel                                   # front-most last: it stays
+    has = np.flatnonzero(owner >= 0)
+    o = owner[has]
+    kind = d["kind"][o]
+    groups = {}
+    body = np.isin(kind, _BODY)
+    groups["body"] = (has[body], d["val"][o[body]], d["h"][o[body]])
+    b = kind == BULB
+    groups["bulb"] = (has[b], d["val"][o[b]], d["owner"][o[b]])
+    s = kind == STAR
+    groups["star"] = (has[s], d["val"][o[s]])
+    k = kind == SKY
+    groups["sky"] = (has[k], d["phase"][o[k]])
+    sky = d["flat"][sel][d["kind"][sel] == SKY]
+    return {"mask": mask.reshape(dr, dc), "groups": groups, "sky": sky}
+
+
+def _snow(ctx: Ctx, st: dict, dr: int, dc: int, sh: float) -> np.ndarray:
+    """The falling snow: flakes in front of everything, drifting; (n, 3) column, row, big."""
+    sn = st["snow"]
+    if sn is None:
+        rng = np.random.default_rng(5)
+        n = int(150 * dc / max(1.0, sh * 1.5 * float(ctx.dot_aspect)))
+        sn = st["snow"] = {"x": rng.random(n) * dc, "y": rng.random(n) * dr,
+                           "v": sh * (0.03 + 0.035 * rng.random(n)), "ph": rng.random(n) * TAU,
+                           "big": rng.random(n) < 0.22}
+    dt = min(max(ctx.dt, 0.0), 0.1)
+    sn["y"] += sn["v"] * dt * (0.8 + 0.4 * st["loud"])
+    gone = sn["y"] >= dr
+    sn["y"][gone] -= dr
+    x = (sn["x"] + np.sin(float(ctx.t) * 0.6 + sn["ph"]) * sh * 0.012) % dc
+    return np.stack([x, sn["y"], sn["big"]], 1)
+
+
+def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int):
+    """This frame's light: each cell's from what it is, the glows, the rays and the snow."""
+    t = float(ctx.t)
+    geo, gl = sc["geo"], sc["glows"]
+    ch, cw = dr // 4, dc // 2
+    light = np.zeros(ch * cw, np.float32)
+    gr = drawn["groups"]
+    at, w, h = gr["body"]
+    light[at] = w * (np.float32(_base(st)) + _wave(st, h, t))
+    bl = geo["bulbs"]
+    levels = _bulb_levels(st, bl, t, st["p"]) if bl else np.zeros(0, np.float32)
+    at, w, own = gr["bulb"]
+    if len(at):
+        light[at] = np.maximum(levels[own], BULB_DARK * (st["p"] > 0)) * w
+    star = _star_level(st) if st["p"] > 0.0 else 0.0
+    at, w = gr["star"]
+    light[at] = np.float32(star) * np.maximum(w, 0.55)
+    at, ph = gr["sky"]
+    light[at] = st["night"] * (0.2 + 0.1 * np.sin(ph + np.float32(t * 1.7)))
+
+    mask = drawn["mask"].copy()
+    flat = mask.reshape(-1)
+    if st["night"] < 0.05:
+        flat[drawn["sky"]] = False                      # the night is out: no stars
+    field = np.zeros(dr * dc, np.float32)
+    # Glows: a bulb's dot is lit when the bulb is bright enough for it.
+    lv = np.concatenate([np.maximum(levels - GLOW_FROM, 0.0) / (1.0 - GLOW_FROM), [max(0.0, star - 0.45) * 1.6]]).astype(np.float32)
+    if gl["idx"].size:
+        have = lv[gl["own"]]
+        on = have >= gl["need"]
+        i = gl["idx"][on]
+        flat[i] = True
+        field[i] = np.minimum(1.0, have[on]) * gl["fall"][on] * 0.9 + 0.12
+    # The star's rays, as long as its flare.
+    reach = min(1.0, st["flare"] * 0.9)
+    if gl["ray_idx"].size and reach > 0.05 and st["p"] > 0.0:
+        on = gl["ray_t"] <= reach
+        i = gl["ray_idx"][on]
+        flat[i] = True
+        field[i] = np.maximum(field[i], star * (1.0 - gl["ray_t"][on] / reach) ** 1.2 * 0.9 + 0.1)
+    # The snow.
+    sn = _snow(ctx, st, dr, dc, geo["sh"])
+    s = speck_block(geo["sh"])
+    xi = np.floor(sn[:, 0]).astype(np.int64)
+    yi = np.floor(sn[:, 1]).astype(np.int64)
+    pts = [(xi, yi)]
+    big = sn[:, 2] > 0
+    for ox, oy in ((-s, 0), (s, 0), (0, -s), (0, s)):
+        pts.append((xi[big] + ox, yi[big] + oy))
+    for px, py in pts:
+        for a in range(s):
+            for b in range(s):
+                qx, qy = px + a, py + b
+                ok = (qx >= 0) & (qx < dc) & (qy >= 0) & (qy < dr)
+                i = qy[ok] * dc + qx[ok]
+                flat[i] = True
+                field[i] = np.maximum(field[i], 0.5)
+    light = np.maximum(light, cell_max(field.reshape(dr, dc)).reshape(-1))
+    return mask, light.reshape(ch, cw)
+
+
+# ── the GPU (the Android app) ────────────────────────────────────────────────────────────────
+
+#: Point kinds the points path draws for this scene (PointsGpu.POINT_FS), the reach in design
+#: dots added on: a soft glow, a solid disc, a ball shaded from the upper left.
+GLOW_KIND, DISC_KIND, BALL_KIND = 10.0, 100.0, 200.0
+
+
+def _gpu_scene(dr: int, dc: int, aspect: float) -> dict:
+    """The scene for the GPU: what the covers leave of the segments, discs and specks, each part
+    with its kind, weight, path and birth (``_light`` lights them each frame)."""
+    geo = build(dr, dc, aspect)
+    cover, snow = _cover_map(geo, dr, dc)
+
+    def shown(x, y, kind):
+        xi = np.clip(np.floor(x).astype(np.int64), 0, dc - 1)
+        yi = np.clip(np.floor(y).astype(np.int64), 0, dr - 1)
+        inside = (x >= 0) & (x < dc) & (y >= 0) & (y < dr)
+        k = kind.astype(np.int8)
+        return inside & (k >= cover[yi, xi]) & ((k == GROUND_K) | (k == GIFT) | ~snow[yi, xi])
+
+    S = geo["segs"]
+    S = S[shown(0.5 * (S[:, 0] + S[:, 2]), 0.5 * (S[:, 1] + S[:, 3]), S[:, 4])]
+    D = geo["discs"]
+    D = D[shown(D[:, 0], D[:, 1], D[:, 3])]
+    P = geo["specks"]
+    s = speck_block(geo["sh"])
+    P = P[shown(P[:, 0] + 0.5 * s, P[:, 1] + 0.5 * s, P[:, 2])]
+    B = geo["balls"]
+    return {"geo": geo, "segs": S, "discs": D, "specks": P, "balls": B, "s": s}
+
+
+def _light(st: dict, kind, w, h, owner, phase, t: float, levels, star: float) -> np.ndarray:
+    """The light of parts of the scene: the tree's light for the tree and its dressing, a bulb's
+    level, the star's, a sky star's twinkle."""
+    out = w * (np.float32(_base(st)) + _wave(st, h, t))
+    b = kind == BULB
+    if b.any() and len(levels):
+        out[b] = np.maximum(levels[owner[b].astype(np.int64)], BULB_DARK) * w[b]
+    out[kind == STAR] = star * np.maximum(w[kind == STAR], 0.55)
+    k = kind == SKY
+    out[k] = st["night"] * (0.2 + 0.1 * np.sin(phase[k] + np.float32(t * 1.7)))
+    return out.astype(np.float32)
+
+
+def christmas_tree_gpu(ctx: Ctx) -> np.ndarray | None:
+    """Christmas Tree for a GPU (the Android app), on the points path (``_points``, no
+    background): the music advanced exactly as for the dots, the scene built once a size and only
+    lit each frame. The boughs, needles, strings, star and presents go as line segments lit at both
+    ends; bulbs, beads and the presents' dots as solid discs; the baubles as balls the shader
+    shades; the bulbs' and the star's glows as soft glows; the star's rays as fading lines; the
+    snow as discs and soft flakes. What is not grown yet is left out. ``christmas_tree_gpu_bytes``
+    hands over the bytes. ``None`` when small."""
+    from ._points import points_frame
+
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 24 or dc < 32:
+        return None
+    st = _state(ctx)
+    _tick(ctx, st)
+    aspect = float(ctx.dot_aspect)
+    g = st.get("gpu")
+    if g is None or g["size"] != (dr, dc, aspect):
+        g = st["gpu"] = _gpu_scene(dr, dc, aspect)
+        g["size"] = (dr, dc, aspect)
+        st["snow"] = None
+    geo, t, p = g["geo"], float(ctx.t), st["p"]
+    H = geo["H"]
+    bl = geo["bulbs"]
+    levels = _bulb_levels(st, bl, t, p) if bl else np.zeros(0, np.float32)
+    star = _star_level(st) if p > 0.0 else 0.0
+
+    S = g["segs"][g["segs"][:, 8] <= p]
+    kind = S[:, 4]
+    zeros = np.zeros(len(S), np.float32)
+    l0 = _light(st, kind, S[:, 5], S[:, 7], S[:, 9], zeros, t, levels, star)
+    l1 = _light(st, kind, S[:, 6], S[:, 7], S[:, 9], zeros, t, levels, star)
+    lines = [np.column_stack([S[:, 0], S[:, 1], l0, S[:, 2], S[:, 3], l1])]
+    D = g["discs"][g["discs"][:, 6] <= p]
+    ld = _light(st, D[:, 3], D[:, 4], D[:, 5], D[:, 7], np.zeros(len(D), np.float32), t, levels, star)
+    points = [np.column_stack([D[:, 0], D[:, 1], ld, DISC_KIND + np.maximum(D[:, 2], 0.6)])]
+    P = g["specks"][g["specks"][:, 5] <= p]
+    if st["night"] < 0.05:
+        P = P[P[:, 2] != SKY]
+    lp = _light(st, P[:, 2], P[:, 3], P[:, 4], np.full(len(P), -1.0, np.float32), P[:, 6], t, levels, star)
+    sp = g["s"] * 0.5
+    points.append(np.column_stack([P[:, 0] + sp, P[:, 1] + sp, lp, np.full(len(P), DISC_KIND + max(0.6, sp))]))
+    Bl = g["balls"][g["balls"][:, 5] <= p]
+    if len(Bl):
+        lb = Bl[:, 3] * (np.float32(_base(st)) + _wave(st, Bl[:, 4], t)) * 1.25
+        points.append(np.column_stack([Bl[:, 0], Bl[:, 1], lb, BALL_KIND + Bl[:, 2] * 0.97]))
+    # Glows: a bulb above GLOW_FROM, the star.
+    if bl:
+        lv = np.maximum(levels - GLOW_FROM, 0.0) / (1.0 - GLOW_FROM)
+        on = lv > 0.02
+        if on.any():
+            points.append(np.column_stack([bl["at"][on, 0], bl["at"][on, 1], np.minimum(1.0, lv[on]) * 0.85,
+                                           np.full(int(on.sum()), GLOW_KIND + 0.034 * H)]))
+    sa = geo["star"]
+    if sa and p > 0.0:
+        sv = max(0.0, star - 0.45) * 1.6
+        if sv > 0.02:
+            points.append(np.array([[sa["at"][0], sa["at"][1], min(1.0, sv) * 0.8, GLOW_KIND + sa["R"] * 1.9]]))
+        reach = min(1.0, st["flare"] * 0.9)
+        if reach > 0.05:
+            R, A = sa["R"], geo["A"]
+            rays = []
+            for k in range(8):
+                a = -math.pi / 2 + math.pi / 5 / 2 + k * TAU / 8
+                long_ = 1.0 if k % 2 == 0 else 0.6
+                d0, d1 = R * 0.9, R * (0.9 + 3.6 * long_ * reach)
+                rays.append([sa["at"][0] + d0 * math.cos(a), sa["at"][1] + d0 * math.sin(a) / A, star * 0.9 + 0.1,
+                             sa["at"][0] + d1 * math.cos(a), sa["at"][1] + d1 * math.sin(a) / A, 0.1])
+            lines.append(np.array(rays))
+    # The snow: small discs, the big flakes soft.
+    sn = _snow(ctx, st, dr, dc, geo["sh"])
+    big = sn[:, 2] > 0
+    points.append(np.column_stack([sn[:, 0], sn[:, 1], np.full(len(sn), 0.5),
+                                   DISC_KIND + np.where(big, max(0.8, 0.0045 * H), max(0.6, 0.0025 * H))]))
+    lut = ctx.ramp(LO + (1.0 - LO) * np.arange(17, dtype=np.float32) / 16.0)
+    vals, st["gpu_bytes"] = points_frame(dc, dr, lut, 0.01, 0, (), points=np.concatenate(points),
+                                         lines=np.concatenate(lines))
+    return vals
+
+
+def christmas_tree_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
+    """After ``christmas_tree_gpu``: this frame's segments and points, lit."""
+    st = ctx.state.get("christmas")
+    return b"" if st is None else st.get("gpu_bytes", b"")
+
+
+@mode("Christmas Tree", group="lofi", after="Higanbana",
+      blurb="a giant Christmas tree, dressed and lit from the star down when it comes up: every melody note lights its bulbs, the chord warms the tree, every beat runs a wave of light up to the star")
+def christmas_tree(ctx: Ctx):
+    dr, dc = ctx.dot_rows, ctx.dot_cols
+    if dr < 24 or dc < 32:
+        return empty(ctx.w, ctx.h)
+    st = _state(ctx)
+    sc = _scene(st, dr, dc, float(ctx.dot_aspect))
+    _tick(ctx, st)
+    if _stale(st):
+        st["drawn"] = _draw(sc, st["p"], dr, dc)
+        st["drawn_p"] = st["p"]
+    mask, light = _paint(ctx, st, sc, st["drawn"], dr, dc)
+    codes = pack_braille(mask)
+    q = np.round(np.clip(light, 0.0, 1.0) * 16.0) * (1.0 / 16.0)
+    cidx = ctx.ramp(LO + (1.0 - LO) * q)
+    return codes, cidx

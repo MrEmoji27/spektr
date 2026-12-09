@@ -143,6 +143,7 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
                    "Accelerando": (40, "accelerando", "accelerando_gpu"),
                    "Spider Lily": (41, "higanbana", "spider_lily_gpu"),
                    "Higanbana": (42, "lycoris", "higanbana_gpu"),
+                   "Christmas Tree": (44, "christmas", "christmas_tree_gpu"),
                    "Maelstrom": (43, "maelstrom", "maelstrom_gpu")}
 #: GPU scenes built on a finer grid than the tablet's cells: this many times the dots each way.
 #: Built on the tablet's own dots (226 x 136) a design dot is 11 px: every line a dot thick, the
@@ -151,6 +152,8 @@ GPU_FIELD_NAMES = {"Lanterns": (1, "lanterns", "lanterns_gpu"), "Breakers": (2, 
 GPU_FINE = {"Night Train": 3, "Accelerando": 3, "Spider Lily": 3,
             # Higanbana only glows with the music; its lines are built once: it can afford more.
             "Higanbana": 5,
+            # Christmas Tree: built once and lit after, like Higanbana; its needles want the detail.
+            "Christmas Tree": 4,
             # A dot mode (GPU_DOT_NAMES): its shader decides each dot, drawn as braille discs; at the
             # tablet's own dots the tunnel was big beads and thick rings (user, 2026-11-28).
             "Crosscurrent": 3}
@@ -165,7 +168,8 @@ GPU_THIN = {"Constellations": 3}
 GPU_FIELD_BYTES = {"Skyline": "skyline_gpu_bytes", "Night Train": "night_train_gpu_bytes",
                    "Accelerando": "accelerando_gpu_bytes",
                    "Spider Lily": "spider_lily_gpu_bytes",
-                   "Higanbana": "higanbana_gpu_bytes", "Constellations": "constellations_gpu_bytes",
+                   "Higanbana": "higanbana_gpu_bytes", "Christmas Tree": "christmas_tree_gpu_bytes",
+                   "Constellations": "constellations_gpu_bytes",
                    "Star Trails": "star_trails_gpu_bytes", "Snow": "snow_gpu_bytes",
                    "Rain": "rain_gpu_bytes", "Ember": "ember_gpu_bytes",
                    "Kaleidoscope": "kaleidoscope_gpu_bytes", "Valentine": "valentine_gpu_bytes",

@@ -11,6 +11,28 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Christmas Tree (2026-12-09).** A new scene, asked for by name: one giant fir in 3D, drawn as
+lines. Twenty-eight whorls of drooping boughs (the top ones reach up), each with three twigs a side,
+needles on every spine and twig, the back half left out and the sides fainter. A string of lights
+and a bead garland swag round it in spirals, front halves only; 26 shaded baubles, some banded or
+dotted; a faceted star; five wrapped presents (stripes, dots, ribbon, bow); a starry sky and snow
+falling. It is lit from the star down over 6 s when it comes up, then a wave runs up it. The music
+as Lanterns hears it: a melody note lights the bulbs of its pitch class (they go round the circle
+of fifths along the string, so a chord lights neighbours), flaring with a glow and fading over a
+second; the chord and loudness warm the tree and keep the bulbs softly on; every beat runs a wave
+up to the star, which flares and throws rays, the downbeat hardest; a drop lights every bulb.
+Silence puts the bulbs and the sky out. Built once a size (about 125 ms at fine detail), then only
+lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read as a square. On
+Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
+three new point kinds in `PointsGpu`.
+
+**Fixed: Android, the name's arrival skipped on a second launch (2026-12-09).** Launched again
+while the app was still in memory, the start screen played but the name was already "done": it was
+armed under the start screen and marked as played, so it went straight to its idle. The flags
+lived for the process; each launch resets them now (`heroIntroArm`), with a fresh pick of the
+three arrivals. Its clock also counts frames, at most 50 ms a step, so a stall just after the
+hand-over pauses the arrival instead of playing it unseen.
+
 **Doctor and help catch up with the fonts (2026-12-09).** `spektr --doctor` has three new rows
 under files: **lyric faces** (the 29 shipped faces, all there or which are missing), **letter
 fonts** (your own .ttf/.otf, where the folder is) and **real text** (whether the lyric modes can
