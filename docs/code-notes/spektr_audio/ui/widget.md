@@ -1367,3 +1367,14 @@ colours. Now a change in ``skip`` (``where[4]``) blanks too. tests/test_sixel.py
 On a real change of mode it calls `app.mode_shown(name)` when the app has one. The app uses it to
 switch the Windows Terminal glow tight in the lyric modes (`glow.tighten`). A bare test app
 without the method is fine.
+
+## Stage bands in whole sixel strips (2026-12-09)
+
+The user saw the words not yet sung flicker with the smooth sweep (word sweep hid it) and the
+break's dots flicker after that. Sixel draws six pixel rows at a time, and our pictures say P2=0:
+a strip's unset rows are painted background. A one-row band at 20 px cells went out as 24 px, so
+the top 4 px of the row under it were wiped each time it was sent. The smooth sweep and the dots
+send their band every frame; the row under it came back only when it changed itself. Now
+`_paint_stage` pads a band with the next rows' own pixels up to a whole strip (`pad`), unless
+there is no row of ours under it (the region's end, a banner over it), where it sends as before.
+`tests/test_native_lyrics.py::test_a_changed_band_goes_out_in_whole_sixel_strips`.

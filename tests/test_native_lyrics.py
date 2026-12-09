@@ -659,3 +659,42 @@ def test_rain_keeps_the_native_letters_without_an_overlay():
                                       lyric_script="native", overlay=None))
     rain = next(v for k, v in state.items() if k[0] == "lyric_rain")
     assert rain.get("native") is not None
+
+
+def test_a_changed_band_goes_out_in_whole_sixel_strips(monkeypatch):
+    """Sixel draws six pixel rows at a time and paints the rest of a strip background: a 20 px
+    band went out as 24 and wiped the top of the row under it, so a band sent every frame (the
+    smooth sweep, the break's dots) made the words below flicker (user, 2026-12-09). A band now
+    carries the next rows' own pixels up to a whole strip."""
+    import re
+    from types import SimpleNamespace
+
+    import reactivity
+
+    from spektr_audio.render import stage
+
+    viz = reactivity._widget([0.0])
+    viz.set_mode("Lyrics")
+    viz._stage_sheet = {"kind": "list"}
+    out = []
+    viz.app._driver = SimpleNamespace(write=out.append, flush=lambda: None, is_inline=False)
+    viz.app.termcaps = SimpleNamespace(cell_px=(10, 20))
+    viz.app.size = SimpleNamespace(width=40, height=30)
+    region = SimpleNamespace(x=0, y=0, width=40, height=12)
+    monkeypatch.setattr(viz, "_stage_words", lambda: {"kind": "list"})
+    monkeypatch.setattr(viz, "_stage_turn", lambda words: (words, viz.palette))
+    frames = iter(range(2))
+
+    def draw(*_a, **_k):
+        can = stage.Canvas(400, 240, (0, 0, 0))
+        can.fill(0, 120, 400, 140, (200, 50, 80))       # the row under the change: words
+        if next(frames):
+            can.fill(30, 100, 90, 118, (255, 255, 255))  # cell row 5 changes
+        return can
+
+    monkeypatch.setattr(viz._stage, "draw", draw)
+    viz._paint_stage(region)
+    out.clear()
+    viz._paint_stage(region)
+    heights = [int(h) for h in re.findall(r'"1;1;\d+;(\d+)', "".join(out))]
+    assert heights == [24], heights

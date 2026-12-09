@@ -1619,8 +1619,15 @@ class AudioVisualizer(Widget):
             free = ~busy[r]
             edges = np.flatnonzero(np.diff(np.concatenate(([0], free.astype(np.int8), [0]))))
             for c0, c1 in zip(edges[0::2].tolist(), edges[1::2].tolist()):
-                part = can.img[r * ch:end * ch, c0 * cw:c1 * cw]
                 last = fit and end == region.height
+                # Sixel draws six pixel rows at a time, and with P2=0 the rows past the band are
+                # painted background: a 20 px band went out as 24 and wiped the top 4 px of the row
+                # under it, so a band sent every frame (the smooth sweep, the break's dots) made the
+                # words below flicker (user, 2026-12-09). Send the next rows' own pixels instead.
+                pad = 0 if last else (-(end - r) * ch) % 6
+                if pad and (end >= rows or busy[end, c0:c1].any()):
+                    pad = 0                   # nothing of ours under it to send: as before
+                part = can.img[r * ch:end * ch + pad, c0 * cw:c1 * cw]
                 if last:                      # whole bands only on the terminal's last row
                     part = part[:part.shape[0] // 6 * 6]
                 if not part.size:

@@ -325,6 +325,10 @@ costs nothing.
 words are spread evenly and drift). Some songs have one timed copy, made for one cut: another
 cut of the song starts its words elsewhere. `[` and `]` move the words half a second a press.
 
+**The words under the sung line flicker (smooth sweep), or under a break's dots.** Fixed
+2026-12-09: a picture band of a 20 px row went out as 24 px and wiped the row below. If you still
+see it, set **lyric sweep** to word and tell me your cell size (`spektr --doctor`, cell px).
+
 **Real text or grid?** Lyrics, Lyric Line and TTY write real text only when all hold: Windows,
 **pixels** on sixel, the style is not **terminal**, no pop-up notice up, not mid-morph. Otherwise
 the grid draws the words. Words wrong or slow: set the style to terminal and compare. The grid's

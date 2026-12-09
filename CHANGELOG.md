@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Fixed: words flickered under a changing lyric line (2026-12-09).** With real-text lyrics in
+Windows Terminal, the line being swept (smooth sweep) and the dots in a break are sent every frame,
+and each send wiped the top few pixels of the row under it: sixel draws six pixel rows at a time
+and a 20 px row is not six. A band now carries the next rows' own pixels to a whole strip.
+
 **Fixed: clicking "get more fonts…" did nothing (2026-12-09).** The font card ignored clicks;
 a click moved the cursor and showed the font, and that row has nothing to show. A click on a row
 now picks it, as Enter does.
