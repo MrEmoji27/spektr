@@ -540,6 +540,10 @@ spektr runs the quick half of that check before it starts and warns you
 first. Turn it off in settings (**check on start**) or skip it once with
 `--no-check`.
 
+**It checks the lyric fonts too.** Under files: whether the faces spektr ships for lyrics are
+all there, which of your own fonts it found and where the folder is, and whether this machine
+writes the words as real letters or draws them in dots.
+
 **It knows where it runs.** Which terminal (Windows Terminal, the old console, VS Code, WezTerm,
 kitty, Ghostty, mintty, Konsole and more), which shell, tmux or screen, and ssh. The doctor's
 fixes come in your shell's own words: `$env:X='1'` in PowerShell, `set X=1` in cmd, `export X=1`
@@ -636,6 +640,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 - **Clicking a font picks it.** The Shift+F card ignored the mouse: a click only moved the
   cursor, so **get more fonts…** looked dead. A click is Enter now.
 - **Night Train's houses stand on the hills**, walls and all, instead of floating on a slope.
+- **The chorus glow stays in its line on Android.** A line sung again glows, and that glow used
+  to spill into the lines under it. It is half as wide now and kept inside its own line.
 - **Lyrics takes every font.** Handwritten and pixel were left out; now you choose. TTY still needs
   fonts with every letter one width.
 - **Lyrics stay clean.** A notice that closed over the lyrics no longer leaves its bar and letters
@@ -654,6 +660,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   Bootleg the line sits in a box in the middle of its frame, in the Gonios at the foot.
 - **The help shows how to bring your own font.** Press `h`, go to the last page: the folder, the
   key (Shift+F), what TTY takes, and the fonts spektr found. Capital keys read "shift F" there now.
+  The keys page has the font card's own keys (Tab, Delete, Ctrl+O, Ctrl+X twice, a click), and
+  the fonts page says which styles carry the Indian scripts and Japanese.
 - **The font list tells you what doesn't fit.** TTY is a terminal: it takes only fonts with every
   letter one width. Press F there and a warning says which fonts are left out, your own by name.
 - **Every script, every lyric mode.** TTY now types Tamil, Hindi, Urdu and the rest itself,

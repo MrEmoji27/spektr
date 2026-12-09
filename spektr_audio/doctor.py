@@ -19,7 +19,8 @@ SECTION = {"terminal": "terminal", "output encoding": "output-encoding",
            "code page": "code-page", "escape codes": "escape-codes", "font": "font",
            "colour": "colour", "locale": "locale", "size": "size",
            "output is a terminal": "output-is-a-terminal", "listens to": "listens-to",
-           "now playing": "now-playing", "multiplexer": "multiplexer"}
+           "now playing": "now-playing", "multiplexer": "multiplexer",
+           "lyric faces": "lyrics", "letter fonts": "lyrics", "real text": "lyrics"}
 PSEUDO_HOST = "PseudoConsoleWindow"
 GOOD_FONTS =("cascadia", "jetbrains", "fira", "hack", "iosevka", "dejavu", "noto", "nerd")
 
@@ -243,6 +244,9 @@ def collect(env: dict | None = None, system: str | None = None, console: dict | 
         add(checkup.analyser())
         add(checkup.settings_file())
         add(checkup.fonts())
+        add(checkup.lyric_faces())
+        add(checkup.letter_fonts())
+        add(checkup.real_text())
         add(checkup.plugins())
         add(checkup.crashes())
     return checks

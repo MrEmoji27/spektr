@@ -85,7 +85,8 @@ _KEY_HELP = {
 #: The help panel's pages: (name, the section headings on it). Left and right turn them.
 HELP_PAGES = (
     ("start here", ("start here", "worth trying", "when it goes wrong")),
-    ("keys", ("keys", "in a picker: v, t, shift F", "in the loadout: l", "in the settings panel: c")),
+    ("keys", ("keys", "in a picker: v, t, shift F", "in the font card: shift F", "in the loadout: l",
+              "in the settings panel: c")),
     ("what things are", ("what these mean",)),
     ("now", ("now",)),
     ("files", ("files", "your own fonts", "more")),
@@ -1971,6 +1972,13 @@ class Spektr(App):
                 ("enter", "keep it"),
                 ("esc", "cancel, and what you had comes back"),
             ]),
+            ("in the font card: shift F", [
+                ("tab", "next section; shift tab goes back"),
+                ("click", "picks the row, as enter does"),
+                ("delete", "removes a font you downloaded"),
+                ("ctrl o", "opens the fonts folder"),
+                ("ctrl x", "twice in 3 s: removes every download"),
+            ]),
             ("in the loadout: l", [
                 ("↑ ↓", "move"),
                 ("space", "picks a mode in or out, or loads a saved ★ set"),
@@ -2056,6 +2064,7 @@ class Spektr(App):
         mine = ownfonts.scan()
         found = (", ".join(f.family for f in mine[:3]) + (f" and {len(mine) - 3} more" if len(mine) > 3 else "")
                  if mine else "none yet")
+        free = len(googlefonts.families())
         # The list shows each entry's first line, cut at the panel's width; the rest shows in the
         # box under it. First lines kept short enough to read whole.
         return [
@@ -2068,7 +2077,9 @@ class Spektr(App):
             ("scripts", "letters it lacks are written in clean."),
             ("", "a Tamil or Arabic line keeps its own face."),
             ("found", found),
-            ("free", "shift F, last entry: get more fonts. 2,041"),
+            ("styles", "rounded writes six Indian scripts in Baloo;"),
+            ("", "pixel writes Japanese in DotGothic16."),
+            ("free", f"shift F, last entry: get more fonts. {free:,}"),
             ("", "from Google Fonts, free; the one under the"),
             ("", "cursor shows on the lyrics, enter keeps it,"),
             ("", "delete in the list removes it again."),

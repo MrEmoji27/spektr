@@ -963,3 +963,9 @@ The user agreed: Shift+F's letters section (Lyric Line) is where the FIGlet and 
 picked now, previewed on the line. The row left `LYRIC_ROWS` and `_settings_rows`; the lyrics door's
 note says fonts are on Shift+F. `settings.lyric_line_font`, `_set_lyric_line_font` and `lyric_fonts`
 stay: the card writes the setting, and a saved pick carries over.
+
+## Help: font card keys, live free count (2026-12-09)
+
+`_help_sections` has "in the font card: shift F" on the keys page (HELP_PAGES): tab, click,
+delete, ctrl o, ctrl x twice. `_help_fonts` counts `googlefonts.families()` live (was a fixed
+2,041) and names the rounded (Baloo, six Indian scripts) and pixel (DotGothic16, Japanese) faces.

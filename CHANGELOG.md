@@ -11,6 +11,13 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Doctor and help catch up with the fonts (2026-12-09).** `spektr --doctor` has three new rows
+under files: **lyric faces** (the 29 shipped faces, all there or which are missing), **letter
+fonts** (your own .ttf/.otf, where the folder is) and **real text** (whether the lyric modes can
+write real letters here). The old "your fonts" row is "figlet fonts", which is what it counts.
+The help's keys page has the font card's keys; its fonts page counts the free fonts live and
+names the rounded and pixel faces for Indian scripts and Japanese.
+
 **Android: three ways for the name to arrive (2026-12-09).** Each launch picks one at random.
 The neon flicker, as before, then the lava. A light streak: each letter of "spektr" is drawn along
 its own strokes in writing order, ribbons of the theme's colours racing ahead of the ink with a

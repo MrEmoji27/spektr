@@ -327,7 +327,18 @@ cut of the song starts its words elsewhere. `[` and `]` move the words half a se
 
 **The words under the sung line flicker (smooth sweep), or under a break's dots.** Fixed
 2026-12-09: a picture band of a 20 px row went out as 24 px and wiped the row below. If you still
-see it, set **lyric sweep** to word and tell me your cell size (`spektr --doctor`, cell px).
+see it, set **lyric sweep** to word and send `spektr --doctor --save` with your Windows Terminal
+font size (the bug hangs on how tall a row is in pixels).
+
+**The doctor's lyric rows.** `spektr --doctor`, under files:
+
+- **lyric faces**: the fonts spektr ships for real-text lyrics (29 files). "missing" means the
+  install is damaged; those styles fall back to clean. Install spektr again.
+- **letter fonts**: your own .ttf and .otf in the fonts folder, dropped in or got from Google
+  Fonts in Shift+F. "none yet" is fine: it only shows where the folder is.
+- **real text**: whether this machine can write the words as real letters. "no" is not a fault:
+  off Windows the words are drawn in dots, and fonts and lyric size do not apply.
+- **figlet fonts** is something else: FIGlet fonts for the grid-drawn lyric styles.
 
 **Real text or grid?** Lyrics, Lyric Line and TTY write real text only when all hold: Windows,
 **pixels** on sixel, the style is not **terminal**, no pop-up notice up, not mid-morph. Otherwise
@@ -1177,6 +1188,12 @@ Still wrong: close the tab and open a new one.
 The one device it has been tested on: a Lenovo Tab P11 Pro Gen 2 (TB132FU), 11.2-inch 2560x1536
 OLED at 120 Hz, Kompanio 1300T, Mali-G77 MC9, Android 14, in landscape. Every number below comes
 from it. On anything else, say so in a report: the doctor's device rows give the model and GPU.
+
+**The name on the home screen arrives a different way each launch.** On purpose: neon flicker,
+light streak or equaliser, picked at random, each with its own quiet loop after. Nothing to fix.
+A name in another script than Latin gets a plain beam in place of the traced streak (the strokes
+are mapped for "spektr" only). Debug builds pin one: `--es herointro streak` (or `bars`,
+`flicker`).
 
 **A free font in the font list says Google Play services could not be reached.** The download goes
 through Play services' font provider. A device without them (some Chinese-market tablets, de-

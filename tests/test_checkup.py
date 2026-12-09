@@ -89,3 +89,26 @@ def test_the_engine_checks_need_no_terminal_and_print_as_ascii():
 def test_the_startup_check_stays_quick():
     rows = doctor.collect(env={}, system="Linux", audio=False)
     assert not any(c.area == "speed" for c in rows), "the start-up check measures nothing"
+
+
+def test_the_doctor_checks_the_lyric_faces_and_letter_fonts(monkeypatch, tmp_path):
+    """2026-12-09: the doctor says whether the shipped lyric faces are all there, which of your own
+    .ttf/.otf it found, and whether the lyric modes can write real text."""
+    from spektr_audio import checkup, fontstyles, ownfonts
+    from spektr_audio.doctor import INFO, OK, WARN
+    from spektr_audio.render import textraster
+
+    assert checkup.lyric_faces().status == OK
+    monkeypatch.setattr(fontstyles, "FILES", fontstyles.FILES + ("Nowhere-Regular.ttf",))
+    gone = checkup.lyric_faces()
+    assert gone.status == WARN and "Nowhere-Regular.ttf" in gone.advice and "clean" in gone.advice
+
+    monkeypatch.setattr(ownfonts, "scan", lambda fresh=False: ())
+    monkeypatch.setattr(ownfonts, "folder", lambda: tmp_path)
+    assert checkup.letter_fonts().status == INFO and "none yet" in checkup.letter_fonts().value
+
+    monkeypatch.setattr(textraster, "available", lambda: False)
+    off = checkup.real_text()
+    assert off.status == INFO and "grid" in off.value and "Windows" in off.advice
+    monkeypatch.setattr(textraster, "available", lambda: True)
+    assert checkup.real_text().status == OK

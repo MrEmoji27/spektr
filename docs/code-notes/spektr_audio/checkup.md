@@ -10,3 +10,11 @@ that cannot run says so as INFO. See `doctor.md`, "Deep checks".
 - `analyser()`: one second of tone through `Analyser._analyse_hops`, the way capture feeds it.
 - `listen(seconds)`: `Capture().start()`, wait for samples, then peak in dB of the last second.
 - `engine_checks(w, h, mode, fps)`: libraries, speed, analysis, fonts. What Android runs.
+
+## Lyric font rows (2026-12-09)
+
+`lyric_faces` checks every `fontstyles.FILES` entry is in `spektr_audio/fonts` (WARN with the
+missing names: those styles fall back to clean). `letter_fonts` lists `ownfonts.scan(fresh=True)`
+and shows the folder when empty. `real_text` asks `textraster.available()`: no is INFO, not a
+fault (off Windows the words are dots). `fonts` is the FIGlet count; its row is "figlet fonts"
+now, which is what it counts. All three link to the guide's Lyrics section (doctor SECTION).

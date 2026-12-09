@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 import statistics
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -170,20 +171,73 @@ def listen(seconds: float = 1.0) -> Check:
 
 
 def fonts() -> Check:
-    """The user's own Lyric Line fonts: how many loaded, how many were skipped and why."""
+    """The user's own FIGlet fonts (the letters of Lyric Line's grid styles): how many loaded, how many skipped and why."""
     try:
         from . import fonts as F
 
         n = F.load_user_fonts()
         skipped = list(getattr(F, "REJECTED", []))
     except Exception as exc:  # noqa: BLE001
-        return Check("files", "your fonts", f"could not be read: {type(exc).__name__}", INFO)
+        return Check("files", "figlet fonts", f"could not be read: {type(exc).__name__}", INFO)
     if skipped:
         names = ", ".join(f"{name} ({why})" for name, why in skipped[:3])
         more = f" and {len(skipped) - 3} more" if len(skipped) > 3 else ""
-        return Check("files", "your fonts", f"{n} loaded, {len(skipped)} skipped", WARN,
+        return Check("files", "figlet fonts", f"{n} loaded, {len(skipped)} skipped", WARN,
                      f"Skipped: {names}{more}. Fix: spektr --list-fonts says what each needs.")
-    return Check("files", "your fonts", f"{n} loaded", OK if n else INFO)
+    return Check("files", "figlet fonts", f"{n} loaded", OK if n else INFO)
+
+
+def lyric_faces() -> Check:
+    """The faces spektr ships for real-text lyrics (fontstyles.FILES): all there, or which are not."""
+    try:
+        from . import fontstyles
+
+        where = Path(__file__).resolve().parent / "fonts"
+        gone = [f for f in fontstyles.FILES if not (where / f).is_file()]
+    except Exception as exc:  # noqa: BLE001
+        return Check("files", "lyric faces", f"could not be read: {type(exc).__name__}", INFO)
+    if gone:
+        more = f" and {len(gone) - 3} more" if len(gone) > 3 else ""
+        return Check("files", "lyric faces", f"{len(gone)} of {len(fontstyles.FILES)} missing", WARN,
+                     f"Missing: {', '.join(gone[:3])}{more}. Those styles fall back to clean. "
+                     "Fix: install spektr again; the faces ship with it.")
+    return Check("files", "lyric faces", f"{len(fontstyles.FILES)} shipped, all there", OK)
+
+
+def letter_fonts() -> Check:
+    """Your own .ttf/.otf for the lyric modes, dropped in or downloaded (ownfonts): how many, where."""
+    try:
+        from . import ownfonts
+
+        mine = ownfonts.scan(fresh=True)
+        where = ownfonts.folder()
+    except Exception as exc:  # noqa: BLE001
+        return Check("files", "letter fonts", f"could not be read: {type(exc).__name__}", INFO)
+    if not mine:
+        return Check("files", "letter fonts", f"none yet, in {_home(where)}", INFO)
+    names = ", ".join(f.family for f in mine[:3]) + (f" and {len(mine) - 3} more" if len(mine) > 3 else "")
+    return Check("files", "letter fonts", f"{len(mine)}: {names}", OK)
+
+
+def real_text() -> Check:
+    """Whether the lyric modes can write real text (Windows GDI) or draw their words on the grid."""
+    try:
+        from .render import textraster
+
+        ok = textraster.available()
+    except Exception:  # noqa: BLE001
+        ok = False
+    if ok:
+        return Check("files", "real text", "yes: Lyrics, Lyric Line and TTY can write real letters", OK)
+    return Check("files", "real text", "no: the lyric modes draw their words on the grid", INFO,
+                 "Real text needs Windows and pixels on. Elsewhere the words are drawn in dots, which "
+                 "works everywhere; fonts and lyric size then do not apply.")
+
+
+def _home(path) -> str:
+    home = str(Path.home())
+    text = str(path)
+    return text.replace(home, "~", 1) if home and text.startswith(home) else text
 
 
 def settings_file() -> Check:

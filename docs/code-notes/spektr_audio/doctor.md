@@ -132,3 +132,8 @@ sixel does not reach the real terminal even when DA1 says sixel, so the check wa
 widget's `_sixel_wanted` is False there. tmux answers DA1 for itself, so its answer is trusted
 instead: the note says pixels need tmux built with sixel (3.4+) and are on only if tmux says so.
 Test: `tests/test_multiplexer.py`.
+
+## Lyric font rows (2026-12-09)
+
+`collect` adds `checkup.lyric_faces`, `letter_fonts`, `real_text` after the FIGlet row; SECTION
+sends all three to `#lyrics` in debugging.md, which explains each.
