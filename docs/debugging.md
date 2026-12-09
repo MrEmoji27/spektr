@@ -305,6 +305,11 @@ changes.
 your player does not publish them. Everything else works. On Linux, use a player
 that supports MPRIS (most do).
 
+**Android: no previous / play / next in the deck.** They show only while a player reports a
+song, the same thing that puts the title at the top. No title, no buttons: switch on notification
+access for spektr (Settings, Notifications, Device and app notifications). A player that offers no
+next (some radio apps) ignores that button; spektr cannot do more than ask.
+
 **Windows does not answer.** `spektr --doctor` asks for real, and says "installed, but
 Windows does not answer" if the media service takes more than three seconds. The same
 thing shows once, as a banner, when spektr is running. It is Windows, not spektr: the

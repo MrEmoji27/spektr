@@ -26,3 +26,12 @@ draws while it is true. The pref is set the moment the note is shown, not when i
 first cut set it on close, and an app closed with the note still up showed it again on every start
 (the user, same day). `noteSeen` only takes it off the screen. Once per install. An install that
 had access before this build sees it once too, on its next start.
+
+## Driving the player (2026-12-09)
+
+The user: "changing songs is a hassle". The controller NowPlaying already follows has
+`transportControls`, so `previous`, `next` and `playPause` are one call each. `playing` and
+`canControl` are Compose state, set in `push`: the deck shows its buttons only while a player
+reports a song (`canControl`), and the middle one follows the player (`playing`). `playPause`
+flips `playing` at once so the icon answers the tap; the player's own state lands a moment later
+through the callback and wins. No new permission: notification access already covers it.

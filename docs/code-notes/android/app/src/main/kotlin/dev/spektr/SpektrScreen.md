@@ -456,3 +456,8 @@ restarts the timer; while resting it consumes the press, so the touch that wakes
 nothing under it. `keepScreenOn` is `capturing || screensaver` (it was `capturing` only, so the
 tablet slept on home). Leaving the view calls `homeRest(false)`, a no-op once a capture owns the
 brightness.
+
+## Media buttons in the deck (2026-12-09)
+
+`ModeControls` puts `MediaStepper` right after the mode stepper when `NowPlaying.canControl`:
+at home and while capturing alike. No player, no buttons, and the deck is as before.

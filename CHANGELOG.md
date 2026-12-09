@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Android: the deck drives your player (2026-12-09).** Previous, play/pause and next sit beside
+the mode while a player reports a song, in a pill like the mode stepper's. Through the media
+session spektr already follows; no new permission.
+
 **Rounded Indian scripts, pixel Japanese (2026-12-09).** The rounded style had no face of its
 own for Indian scripts; it now draws Hindi, Bengali, Gujarati, Punjabi, Malayalam and Odia in the
 Baloo family (weight 600), picked by eye from a preview sheet. Tamil and Urdu keep their faces.

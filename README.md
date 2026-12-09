@@ -686,7 +686,8 @@ the scenes to its screen, but smaller is smaller.
 
 **What it captures.** Whatever that device is playing. Android gives no app a way to read
 another device's audio, so the tablet draws the tablet. Put the music on it and let the
-desktop get on with work.
+desktop get on with work. While something plays, the deck has the player's previous,
+play/pause and next beside the mode, so you can change songs without leaving spektr.
 
 The permission prompt asks to record the screen. That is Android's design, not ours: audio
 capture is part of the screen-recording API and there is no audio-only permission to ask

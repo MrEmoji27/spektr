@@ -30,6 +30,22 @@ object NowPlaying {
     var label: String? by mutableStateOf(null)
         private set
 
+    /** Whether the followed player is playing: the deck's middle button shows pause, else play. */
+    var playing by mutableStateOf(false)
+        private set
+
+    /** A player is there to drive: the deck shows [MediaStepper]. */
+    var canControl by mutableStateOf(false)
+        private set
+
+    fun previous() { controller?.transportControls?.skipToPrevious() }
+    fun next() { controller?.transportControls?.skipToNext() }
+    fun playPause() {
+        val t = controller?.transportControls ?: return
+        if (playing) t.pause() else t.play()
+        playing = !playing          // the player's own state follows in a moment (push)
+    }
+
     /** Access was just allowed and the user has not yet been told what that means: the one-time note (AccessNote) is up. */
     var firstNote by mutableStateOf(false)
         private set
@@ -130,6 +146,8 @@ object NowPlaying {
             (SystemClock.elapsedRealtime() - state.lastPositionUpdateTime) / 1000.0 * (if (playing) state.playbackSpeed.toDouble() else 0.0)
         } else 0.0
         label = if (title.isBlank()) null else if (artist.isBlank()) title else "$artist — $title"
+        this.playing = playing
+        canControl = c != null && label != null
         EngineManager.setTrack(title, artist, duration, position, playing, age.coerceAtLeast(0.0))
     }
 }

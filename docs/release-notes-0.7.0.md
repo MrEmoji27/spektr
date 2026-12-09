@@ -762,7 +762,9 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   not fat beads.
 - **The deck.** One floating bar at the bottom, where a thumb reaches: the mode with its family,
   the theme with a swatch, shuffle, smooth, settings, and start or stop in the theme's accent.
-  While capturing it hides itself four seconds after the last touch.
+  While capturing it hides itself four seconds after the last touch. When a player is
+  playing, the deck also has its **previous, play/pause and next** buttons beside the mode, so
+  changing songs takes one tap, not a trip to the music app.
 - **The pickers are a panel on the right**, grouped by family, themes as swatches, and picking
   keeps the panel open so you judge the choice live. Shuffle is here (modes, themes or both).
 - **Settings, one page at a time:** a menu down the left (lyrics, picture, motion, device, about)

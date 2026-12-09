@@ -87,3 +87,9 @@ filled. [extra] goes after the row (a "+ new" chip, say).
 FocusRequester, so a search opened by a button gets the keyboard at once) and `clearable` (off
 where a close button sits beside it). `PanelTabs` takes `rule = false` when its row carries other
 things and the caller draws the line under the whole row.
+
+## MediaStepper (2026-12-09)
+
+The player's previous, play or pause, next, in a 44 dp pill drawn like `ModeStepper`'s, so the
+deck reads as two steppers: modes, then songs. Icons `SkipBack`, `SkipAhead`, `Pause` (filled,
+like `Play`). Picked by the user from two mocks: in the deck (A) over a pill under the title (B).

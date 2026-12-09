@@ -111,6 +111,9 @@ object ShellIcons {
     val Font = stroke("M3 19l5-14 5 14", "M5 14h6", "M17.5 10a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5", "M20 10v9")
     val Note = stroke("M9 18V5l12-2v13", "M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0", "M15 16a3 3 0 1 0 6 0a3 3 0 1 0 -6 0")
     val Check = stroke("M5 12l5 5L20 7")
+    val SkipBack = filled("M6 5h2v14H6z M20 5v14L9 12z")
+    val SkipAhead = filled("M16 5h2v14h-2z M4 5v14l11-7z")
+    val Pause = filled("M7 5h3.5v14H7z M13.5 5H17v14h-3.5z")
     val Stop = filled("M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z")
     val Play = filled("M8 5v14l11-7z")
     val Lyrics = stroke("M4 6h16", "M4 12h10", "M4 18h13")
@@ -251,6 +254,32 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
         Box(Modifier.size(44.dp).clickable(onClick = onNext).semantics { contentDescription = "next mode" },
             contentAlignment = Alignment.Center) {
             Icon(ShellIcons.Next, null, tint = fg, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** The player's own controls: previous, play or pause, next, in a pill like [ModeStepper]'s.
+ *  They drive the app whose song spektr is following ([NowPlaying]). */
+@Composable
+fun MediaStepper(palette: Palette) {
+    val fg = Color(palette.fg)
+    val shape = RoundedCornerShape(12.dp)
+    val inBar = LocalInBar.current
+    val playing = NowPlaying.playing
+    Row(
+        Modifier.height(44.dp).clip(shape).background(fg.copy(alpha = if (inBar) 0.07f else 0.06f), shape)
+            .then(if (inBar) Modifier else Modifier.border(1.dp, fg.copy(alpha = 0.22f), shape)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for ((icon, what, act) in listOf(
+            Triple(ShellIcons.SkipBack, "previous song", NowPlaying::previous),
+            Triple(if (playing) ShellIcons.Pause else ShellIcons.Play, if (playing) "pause" else "play", NowPlaying::playPause),
+            Triple(ShellIcons.SkipAhead, "next song", NowPlaying::next),
+        )) {
+            Box(Modifier.size(44.dp).clickable { act() }.semantics { contentDescription = what },
+                contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }
