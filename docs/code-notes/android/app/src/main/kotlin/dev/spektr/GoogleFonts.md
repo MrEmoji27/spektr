@@ -8,7 +8,7 @@ res/values/font_certs.xml, Google's sample file, Apache 2.0). The provider hands
 is copied to `files/fonts/<family>.ttf` so the stage draws it offline, at once, with no
 provider round trip at start. Keys are `gf:<family>`.
 
-The list is assets/fonts/google-fonts.tsv (tools/build_google_fonts.py): name, kind, licence,
+The list is `fonts/google-fonts.tsv` in the app assets (`android/app/src/main/assets`) (tools/build_google_fonts.py): name, kind, licence,
 scripts. Every family is OFL, Apache 2.0 or the Ubuntu Font Licence. The app ships no font of
 it: the device asks Google for the one picked, by name. Google sees the device's address, as
 when a web page loads a font. The browser says so over the list.
