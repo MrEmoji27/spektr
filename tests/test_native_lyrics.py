@@ -488,6 +488,7 @@ def test_the_widget_paints_a_native_line_in_the_terminal_style(monkeypatch, mode
     assert viz._stage_sheet is None and not viz._stage_takes(1)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="real text is drawn by Windows GDI")
 def test_bootleg_puts_a_native_line_in_a_box_of_real_text(monkeypatch):
     """Bootleg, desktop, pixels on: a native-script line is drawn by spektr in a box inside the
     frame; the frame, log and side panel stay text round it (2026-12-08: Windows Terminal crammed

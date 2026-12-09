@@ -208,6 +208,7 @@ def test_the_big_line_and_its_reading_stay_on_the_canvas(size, box):
     assert rows.size and rows[0] > 0 and rows[-1] < h - 1, "ink touches the edge: cut off"
 
 
+@pytest.mark.skipif(not textraster.available(), reason="real text is drawn by Windows GDI")
 def test_a_word_sweep_lights_whole_words_in_a_line_of_kanji_and_latin():
     """The engine paces Latin and kanji in cells (a kanji is two); counted by clusters, "I love
     東京" lit wrong letters (2026-12-08)."""
