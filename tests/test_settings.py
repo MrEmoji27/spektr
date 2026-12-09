@@ -434,17 +434,16 @@ def test_a_bad_backdrop_in_the_file_means_black(junk):
 
 # ── lyric line font ─────────────────────────────────────────────────────────
 
-def test_the_font_row_names_every_font_and_explains_the_fallback():
+def test_the_font_row_is_gone_and_every_letter_font_has_a_name():
+    """Lyric Line's letter fonts live in Shift+F's letters section now, not in c (user, 2026-12-09)."""
+    from spektr_audio.ui.app import LYRIC_ROWS, _font_label
+
     _, _, rows, values = _rows()
-    row = next(r for r in rows if r.key == "lyric_line_font")
-    assert tuple(row.choices) == config.LYRIC_LINE_FONTS
-    assert values["lyric_line_font"] == "pixel"
-    labels = [row.render(c) for c in row.choices]
+    assert not any(r.key == "lyric_line_font" for r in rows) and "lyric_line_font" not in LYRIC_ROWS
+    labels = [_font_label(c) for c in config.LYRIC_LINE_FONTS]
     assert len(set(labels)) == len(labels) and all(labels)
     assert labels[0].startswith("Pixel") and labels[-1] == "Plain text"
     assert "Slant Relief" in labels and "Def Leppard" in labels and "Acidtronics" in labels
-    about = row.about()
-    assert "patorjk" in about and "pixel" in about and "plain" in about
 
 
 def test_the_font_is_saved_and_an_unknown_choice_is_ignored(tmp_path):

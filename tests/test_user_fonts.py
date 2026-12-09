@@ -8,6 +8,8 @@ import pytest
 from test_lyric_line import drawn_in, text_of
 
 from spektr_audio import config, fonts
+from spektr_audio.ui.app import _font_label
+from spektr_audio.ui.pickers import FontPicker
 
 BUILT_IN = fonts.HERE
 
@@ -75,7 +77,7 @@ def test_the_setting_keeps_your_font_and_a_deleted_one_falls_back(tmp_path):
     assert picture.strip()                                     # drawn in pixel, not blank
 
 
-def test_the_settings_row_lists_your_fonts_and_r_finds_new_ones(tmp_path):
+def test_shift_f_lists_your_letter_fonts_and_r_finds_new_ones(tmp_path):
     from spektr_audio.app import Spektr
     from spektr_audio.ui.app import lyric_fonts
 
@@ -94,15 +96,16 @@ def test_the_settings_row_lists_your_fonts_and_r_finds_new_ones(tmp_path):
             seen["after"] = lyric_fonts()
             app._set_lyric_line_font("user:second")
             seen["chosen"] = app.settings.lyric_line_font
-            rows, _ = app._settings_rows(app.viz, app.settings)
-            row = next(r for r in rows if r.key == "lyric_line_font")
-            seen["note"] = row.note if isinstance(row.note, str) else row.note()
+            app.viz.set_mode("Lyric Line")
+            await pilot.press("F")                     # Shift+F: the letters section has it
+            await pilot.pause(0.3)
+            seen["card"] = list(app.screen.query_one(FontPicker)._rows)
 
     asyncio.run(run())
     assert "user:first" in seen["start"] and "user:second" not in seen["start"]
     assert seen["after"][-1] == "plain" and "user:second" in seen["after"]
     assert seen["chosen"] == "user:second"
-    assert str(tmp_path / "fonts") in seen["note"]
+    assert "grid:user:second" in seen["card"]
 
 
 def test_a_font_saved_with_a_bom_or_zipped_loads(tmp_path):
@@ -158,19 +161,15 @@ def test_pick_it_with_the_keys_see_it_drawn_and_it_is_still_there_after_a_restar
         async with app.run_test(size=(120, 36)) as pilot:
             await pilot.pause(0.3)
             if first:
-                await pilot.press("c")
-                panel, door = await until(pilot, lambda: panel_with(app, "lyrics"), "settings")
-                await walk_to(pilot, panel, door)
-                await pilot.press("right")              # the lyrics page
-                panel, row = await until(pilot, lambda: panel_with(app, "lyric_line_font"),
-                                         "the lyrics page")
-                await walk_to(pilot, panel, row)
-                for _ in range(40):
-                    if app.settings.lyric_line_font == "user:boxy":
-                        break
-                    await pilot.press("right")
-                seen["label"] = panel._row_text(row)
-                await pilot.press("escape")
+                app.viz.set_mode("Lyric Line")
+                await pilot.press("F")                 # Shift+F, letters section (no row in c)
+                picker = await until(pilot, lambda: app.screen.query(FontPicker).first()
+                                     if app.screen.query(FontPicker) else None, "the font card")
+                for ch in "boxy":
+                    await pilot.press(ch)
+                await until(pilot, lambda: picker._selected() == "grid:user:boxy", "boxy under the cursor")
+                await pilot.press("enter")
+                seen["label"] = _font_label("user:boxy")
             seen["first" if first else "second"] = app.settings.lyric_line_font
             seen["drawn"] = text_of(drawn_in(app.settings.lyric_line_font))
 

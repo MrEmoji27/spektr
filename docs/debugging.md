@@ -328,7 +328,7 @@ cut of the song starts its words elsewhere. `[` and `]` move the words half a se
 **Real text or grid?** Lyrics, Lyric Line and TTY write real text only when all hold: Windows,
 **pixels** on sixel, the style is not **terminal**, no pop-up notice up, not mid-morph. Otherwise
 the grid draws the words. Words wrong or slow: set the style to terminal and compare. The grid's
-**lyric line font** is used by terminal only. One exception: Lyric Line in terminal with lyrics
+letter font (Shift+F, **letters**, on Lyric Line) is used by terminal only. One exception: Lyric Line in terminal with lyrics
 script native. A line in an Indian script, Arabic or Japanese is drawn as real text in that
 script's own face (no style); Latin lines stay in the grid's letters.
 

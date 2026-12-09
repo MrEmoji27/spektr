@@ -239,8 +239,8 @@ on. Answers are kept in memory while spektr runs and are gone when it quits. It 
 the system to say what is playing, so it works on Windows and Linux.
 
 **Lyric Line** uses the same lookup and the same setting. It draws only the line being
-sung, as big as the screen lets it be, in the font you pick in `c` under **lyric line
-font**: spektr's own pixel letters (the default, sized to fit), 26 fonts from
+sung, as big as the screen lets it be, in the font you pick with Shift+F under
+**letters**: spektr's own pixel letters (the default, sized to fit), 26 fonts from
 patorjk.com's ASCII art generator (Slant Relief, Colossal, Def Leppard, ANSI Shadow,
 Graffiti, the TheDraw colour fonts Acidtronics and Adome, and more), or plain text. Big
 fonts need a big window; a line that does not fit drops to the pixel letters. A second
@@ -352,8 +352,9 @@ offline.
 
 **FIGlet fonts.** Drop any FIGlet (`.flf`, `.tlf`) or TheDraw (`.tdf`) font file into the
 `fonts` folder next to your settings (`%APPDATA%\spektr\fonts` on Windows,
-`~/.config/spektr/fonts` elsewhere) and press `r`. It shows up under **lyric line font**,
-named after the file. Zip-compressed FIGlet files and files saved with a byte-order mark work as
+`~/.config/spektr/fonts` elsewhere) and press `r`. It shows up on Lyric Line's Shift+F card under
+**letters**, named after the file. (Settings had a **lyric line font** row for this; Shift+F is
+the one place now.) Zip-compressed FIGlet files and files saved with a byte-order mark work as
 they are. `spektr --list-fonts` lists every font, says where the folder is, and tells you why a
 file was skipped.
 

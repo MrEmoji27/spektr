@@ -956,3 +956,10 @@ The visualiser reports each mode change. 0.6 s after a mode settles, `_fit_glow`
 installed Windows Terminal shader tight (a lyric mode) or full (any other) through `glow.tighten`;
 the wait keeps a run through the mode list from reloading the shader each step. Glow off: nothing.
 `on_unmount` puts the full shader back before the glow cleanup.
+
+## The lyric line font row, removed (2026-12-09)
+
+The user agreed: Shift+F's letters section (Lyric Line) is where the FIGlet and TheDraw fonts are
+picked now, previewed on the line. The row left `LYRIC_ROWS` and `_settings_rows`; the lyrics door's
+note says fonts are on Shift+F. `settings.lyric_line_font`, `_set_lyric_line_font` and `lyric_fonts`
+stay: the card writes the setting, and a saved pick carries over.

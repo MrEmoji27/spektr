@@ -429,7 +429,7 @@ across unchanged.
 
 Drop a FIGlet font (`.flf`, or a TOIlet `.tlf`) or a TheDraw font (`.tdf`) into
 `~/.config/spektr/fonts/`, or `%APPDATA%\spektr\fonts\` on Windows, and press `r`. It shows
-up in settings (`c`) under **lyric line font**, named after the file and marked (yours):
+up on Lyric Line's Shift+F card under **letters**, named after the file and marked (yours):
 `retro_block.flf` becomes "Retro Block (yours)". No code, no restart.
 
 Where to get them: [patorjk.com's generator](https://patorjk.com/software/taag/) (every font it

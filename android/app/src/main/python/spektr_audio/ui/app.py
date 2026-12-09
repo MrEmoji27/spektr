@@ -49,7 +49,7 @@ LYRICS_POLL_SECONDS = 1.0
 LYRICS_NUDGE_S = 0.5
 #: The settings rows that live on the lyrics page, in the order it shows them.
 LYRIC_ROWS = ("lyrics_lookup", "lyric_style", "tty_style", "lyric_size", "lyrics_script", "native_letters", "lyric_sweep", "word_pop", "lyric_reading",
-              "lyrics_delay", "lyrics_align", "lyric_line_backdrop", "lyric_line_font")
+              "lyrics_delay", "lyrics_align", "lyric_line_backdrop")
 #: The settings rows that live on the source page.
 SOURCE_ROWS = ("source_input", "source_device", "source_live")
 SOURCE_NAMES = {"system": "system audio", "mic": "microphone"}
@@ -2087,7 +2087,7 @@ class Spektr(App):
             step=lambda delta: self.call_after_refresh(self.action_lyric_settings) if delta > 0 else None,
             note="Everything about the words, on a page of its own: the lookup, the letters, how "
             "the words light as they are sung, their timing against the music, the reading under "
-            "a line in another script, and the Lyric Line font. Press → to open it.",
+            "a line in another script. Fonts are on Shift+F. Press → to open it.",
         ))
         main.append(Setting(
             "source", "source", [],
@@ -2609,19 +2609,6 @@ class Spektr(App):
                 "Behind the line in the Lyric Line mode. Black is plain black, so the "
                 "words are all there is. Spectrum draws faint bars that move with the "
                 "music behind them.",
-            ),
-            Setting(
-                "lyric_line_font",
-                "lyric line font",
-                lyric_fonts(),
-                _font_label,
-                self._set_lyric_line_font,
-                "The font in the Lyric Line mode; picking one sets lyric style to terminal (the backdrop row also shows only there). Pixel is spektr's own block letters, "
-                "sized to fit. The rest are FIGlet and TheDraw fonts from patorjk.com. "
-                "Big fonts need a big window: a line that does not fit drops to pixel, "
-                "then to plain text. Add your own: drop .flf, .tlf or .tdf files into "
-                f"{fonts.user_dir(self._config_dir)} and press r; they are listed here "
-                "marked (yours).",
             ),
             Setting(
                 "fine_modes",

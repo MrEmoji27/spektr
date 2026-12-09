@@ -11,6 +11,10 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Settings: the lyric line font row is gone (2026-12-09).** Lyric Line's FIGlet and TheDraw
+fonts are picked on the Shift+F card, under letters; one place, previewed. The setting itself
+stays, so a saved pick carries over.
+
 **Android: the deck drives your player (2026-12-09).** Previous, play/pause and next sit beside
 the mode while a player reports a song, in a pill like the mode stepper's. Through the media
 session spektr already follows; no new permission.
