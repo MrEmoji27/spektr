@@ -26,17 +26,25 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
+**Fixed: the Android name's arrival in Arabic ran backwards (2026-12-10).** The user asked if
+the three arrivals work in other languages. Recorded on the tablet in Japanese, Hindi and Arabic:
+all draw, character by character in the script's own clusters, but in Arabic the streak started
+at the last letter and the equaliser locked from the left. The direction came from the text
+layout, which said left to right; it now comes from the name's letters (`heroRtl`), and the
+equaliser's columns lock in reading order too.
+
 **Changed: Christmas Tree's backdrop, and it stands dark without music (2026-12-10).** The user:
 the background looked like Space and Snow pasted together, and the tree should not light up with
 no music (terminal; the app's preview before capture keeps its ember). The starfield is gone, and
-so is the speckled ground that read as static. Now: a far snowy hill with small firs, dark green
-(`_backdrop`), a snow bank stippled by blue noise, thick at the crest and round the tree
+so is the speckled ground that read as static. Now: a snow bank stippled by blue noise, thick at the crest and round the tree
 (`_ground`), snow in three depths (`SNOW_*`: far small, dim, slow; near bigger, brighter, faster),
 and a shooting star on a strong downbeat or a drop, one at most every seven seconds (`METEOR_*`).
 The terminal draws the whole tree once and only lights it: silent, it stands dark (no bulbs, no
 star, the boughs at the bottom step); music lights it from the star down, and the lights grow only
 while music plays. The tree's colours start darker at the bottom (0.07, was 0.16), so unlit reads
-unlit. The tree's own layout is unchanged (`_spend` keeps the draws the old sky took).
+unlit. The string of lights starts at the tree's left edge as it comes round to the front: begun
+round the front already, its top was two lone bulbs and a gap (seen by the user). The baubles
+step round the bulbs, so some moved with it. `_spend` keeps the draws the old sky took.
 
 **New: Christmas Tree's own colours, the `christmas` theme (2026-12-10).** Asked for by the user:
 green boughs, red bulbs, a gold star, presents in different colours, for this mode only. The tree

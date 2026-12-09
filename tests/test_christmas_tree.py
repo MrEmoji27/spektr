@@ -128,11 +128,11 @@ def test_a_silent_start_stands_dark_until_the_music_lights_it_from_the_star():
     assert late.any() and light[at[late]].max() == 0.0   # the lower boughs still dark
 
 
-def test_no_starfield_only_the_far_hill_behind():
+def test_nothing_behind_the_tree_but_the_night():
     g = X.build(136, 226, 1.0)
-    P = g["specks"]
-    sky = P[P[:, 2] == X.SKY]
-    assert len(sky) and sky[:, 1].min() > 0.6 * 136       # far snow under the hill, nothing up in the sky
+    for part in ("segs", "discs", "specks"):
+        col = 4 if part == "segs" else 3 if part == "discs" else 2
+        assert not (g[part][:, col] == X.SKY).any()      # no stars, no far hill
 
 
 def test_a_drop_sends_a_shooting_star_over_the_sky_and_not_two_at_once():
@@ -231,3 +231,14 @@ def test_frame_cost_holds_at_fine_detail():
         X.christmas_tree(_ctx(st, k, 760, 200, tempo=120.0))
         times.append(time.perf_counter() - t0)
     assert sorted(times)[len(times) // 2] < 0.03, math.fsum(times) / len(times)
+
+
+def test_the_string_of_lights_starts_with_a_whole_run_across_the_front():
+    """It used to start round the front already: two bulbs at the top, a gap, then the string."""
+    g = X.build(136, 226, 1.0)
+    bl = g["bulbs"]
+    order = np.argsort(bl["birth"], kind="stable")
+    first = bl["at"][order[:6]].astype(np.float64)
+    step = np.hypot(np.diff(first[:, 0]), np.diff(first[:, 1]) * g["A"])
+    assert step.max() < 3.0 * X.BULB_GAP * g["H"]           # six bulbs in one run, no jump
+    assert first[:, 0].max() - first[:, 0].min() > 0.04 * g["H"]

@@ -482,11 +482,13 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         val ms = flickMs
         val kind = heroIntroKind
         val box = androidx.compose.ui.geometry.Rect(at(now), androidx.compose.ui.geometry.Size(now.size.width.toFloat(), now.size.height.toFloat()))
-        val rtl = now.getParagraphDirection(0) == androidx.compose.ui.text.style.ResolvedTextDirection.Rtl
+        // Read from the name's own letters: the layout said left to right for Arabic, so its
+        // streak ran from the last letter (seen on the tablet, 2026-12-10).
+        val rtl = heroRtl(shown.first)
         // The light is the theme's own brightest colour, never white (user, 2026-12-09).
         val hot = colors.last()
         if (ms < HERO_FLICKER_MAX_MS && kind == "streak" && !tracing) streakMask(ms, box, bands, rtl)
-        if (ms < HERO_FLICKER_MAX_MS && kind == "bars") barsMask(ms, box)
+        if (ms < HERO_FLICKER_MAX_MS && kind == "bars") barsMask(ms, box, rtl)
         if (ms < HERO_FLICKER_MAX_MS && kind == "flicker") {
             val x0 = at(now).x
             val n = bands.size + 1
@@ -523,7 +525,7 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         if (idle && kind == "bars") barsIdle(time, box)
         if (tracing) translate(at(now).x, at(now).y) { traceLight(ms, traced!!, lanes, hot, fontPx) }
         else if (ms < HERO_FLICKER_MAX_MS && kind == "streak") streakLight(ms, box, bands, rtl, hot)
-        if (ms < HERO_FLICKER_MAX_MS && kind == "bars") barsLight(ms, box, colors.first(), hot)
+        if (ms < HERO_FLICKER_MAX_MS && kind == "bars") barsLight(ms, box, colors.first(), hot, rtl)
         canvas.restore()
     }
 
@@ -566,7 +568,7 @@ internal fun heroIntroArm() {
 
 /** Which launch intro plays, picked at random each launch ([heroIntroArm]): "flicker" (a neon sign striking),
  *  "streak" (a beam of light runs the word letter by letter and lights each one top to bottom) or
- *  "bars" (the word is a spectrum that bounces, then locks into the letters, left to right).
+ *  "bars" (the word is a spectrum that bounces, then locks into the letters in reading order).
  *  Debug builds can pin one (`--es herointro streak`). */
 internal val HERO_INTROS = listOf("flicker", "streak", "bars")
 internal var heroIntroKind: String = HERO_INTROS.random()
@@ -635,27 +637,34 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.barColumns(box: and
     return w to maxOf(1, kotlin.math.ceil(box.width / w).toInt())
 }
 
-/** When column [c] of [cols] locks into the letters. */
-private fun barLock(c: Int, cols: Int): Float = HERO_BARS_START + HERO_BARS_SPAN * c / maxOf(1, cols - 1)
+/** When column [c] of [cols] locks into the letters: in reading order, from the right for [rtl]. */
+private fun barLock(c: Int, cols: Int, rtl: Boolean = false): Float =
+    HERO_BARS_START + HERO_BARS_SPAN * (if (rtl) cols - 1 - c else c) / maxOf(1, cols - 1)
+
+/** Whether [name] reads right to left (Arabic): any letter of a right-to-left script. */
+internal fun heroRtl(name: String): Boolean = name.any {
+    val d = Character.getDirectionality(it)
+    d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
+}
 
 /** Column [c]'s height, 0 to 1 of the word, [ms] in: a bouncing spectrum, then locked full. */
-private fun barLevel(c: Int, cols: Int, ms: Float): Float {
+private fun barLevel(c: Int, cols: Int, ms: Float, rtl: Boolean = false): Float {
     val h1 = (kotlin.math.sin(c * 12.9898f) * 43758.547f).let { it - kotlin.math.floor(it) }
     val h2 = (kotlin.math.sin(c * 78.233f + 1.3f) * 12345.679f).let { it - kotlin.math.floor(it) }
     val rise = ((ms - 120f) / 260f).coerceIn(0f, 1f)
     val bounce = kotlin.math.abs(kotlin.math.sin(ms * 0.0105f * (1f + 0.45f * h1) + h2 * 6.283f)) *
         (0.65f + 0.35f * kotlin.math.sin(ms * 0.0042f + c * 0.55f))
     val live = rise * (0.14f + 0.66f * bounce)
-    val lock = ((ms - barLock(c, cols)) / HERO_BARS_LOCK_MS).coerceIn(0f, 1f)
+    val lock = ((ms - barLock(c, cols, rtl)) / HERO_BARS_LOCK_MS).coerceIn(0f, 1f)
     val s = lock * lock * (3f - 2f * lock)
     return live + (1f - live) * s
 }
 
 /** The spectrum's reveal: each column shows the word from the bottom up to its bar's head. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsMask(ms: Float, box: androidx.compose.ui.geometry.Rect) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsMask(ms: Float, box: androidx.compose.ui.geometry.Rect, rtl: Boolean) {
     val (cw, cols) = barColumns(box)
     for (c in 0 until cols) {
-        val lvl = barLevel(c, cols, ms)
+        val lvl = barLevel(c, cols, ms, rtl)
         if (lvl >= 1f) continue
         val head = box.bottom - box.height * lvl
         val l = if (c == 0) 0f else box.left + c * cw
@@ -668,16 +677,16 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsMask(ms: Float,
 
 /** The spectrum itself: a faint bar under each head and a bright cap on it, gone once it locks. */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsLight(
-    ms: Float, box: androidx.compose.ui.geometry.Rect, deep: Color, hot: Color,
+    ms: Float, box: androidx.compose.ui.geometry.Rect, deep: Color, hot: Color, rtl: Boolean,
 ) {
     val (cw, cols) = barColumns(box)
     val gap = 1.5.dp.toPx()
     val cap = maxOf(2.dp.toPx(), box.height / 26f)
     for (c in 0 until cols) {
-        val fade = 1f - ((ms - barLock(c, cols) - HERO_BARS_LOCK_MS) / 380f).coerceIn(0f, 1f)
+        val fade = 1f - ((ms - barLock(c, cols, rtl) - HERO_BARS_LOCK_MS) / 380f).coerceIn(0f, 1f)
         val on = fade * ((ms - 120f) / 200f).coerceIn(0f, 1f)
         if (on <= 0f) continue
-        val head = box.bottom - box.height * minOf(1f, barLevel(c, cols, ms))
+        val head = box.bottom - box.height * minOf(1f, barLevel(c, cols, ms, rtl))
         val l = box.left + c * cw + gap / 2f
         val bw = minOf(cw - gap, box.right - l)
         if (bw <= 0f) continue

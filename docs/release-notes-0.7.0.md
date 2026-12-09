@@ -135,9 +135,8 @@ the ridge and the beat swells it. Big hits still throw a cluster.
 star, every present its own colour (the `christmas` theme, offered only on this mode; pick another
 theme and the tree takes that instead). Boughs in tiers growing out of a trunk you can see up
 the middle, every one set with needles, a string
-of lights and a bead garland swagging round it, baubles, a faceted star, presents in the snow, a
-far hill with small firs behind, snow falling in three depths, and a shooting star now and then on
-a strong downbeat. With no music it stands dark; when the music starts it is lit from the star
+of lights and a bead garland swagging round it, baubles, a faceted star, presents in the snow,
+snow falling in three depths, and a shooting star now and then on a strong downbeat. With no music it stands dark; when the music starts it is lit from the star
 down; then every melody note lights the
 bulbs of its note, the chord warms the tree, and every beat runs a wave of light up to the star,
 which flares. A drop lights every bulb. On Android the GPU draws it.
@@ -824,6 +823,8 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   then runs one letter again; or it bounces as a spectrum and locks into the letters, and now
   and then a wave of black LED cells drops through it.
   During a song in another script it sweeps into that language as soon as the song is found.
+  The three arrivals work in every script it speaks, in reading order: Arabic is lit from the
+  right.
 
   ![The name on the home screen arriving three ways: neon, a light streak along each letter's strokes, an equaliser](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero-intros.avif)
 

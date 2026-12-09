@@ -9,8 +9,8 @@ bough a curved spine with side twigs, every spine and twig set with needles (two
 a fringe hanging under); the back half is not drawn, the front fades a little toward the sides.
 Around it a string of lights and a bead garland swag down in spirals, only their front halves
 seen. Baubles hang off the boughs (shaded spheres, a highlight, a cap, some banded). A faceted star
-on top. Wrapped presents in the snow at its foot; behind, a far snowy hill with small firs; snow
-falling in three depths; now and then a shooting star on a strong downbeat or a drop.
+on top. Wrapped presents in the snow at its foot; snow falling in three depths; now and then a
+shooting star on a strong downbeat or a drop.
 
 The music, the way Lanterns hears it (``lanterns._hear``):
 
@@ -86,8 +86,6 @@ SNOW_LIGHT = (0.3, 0.5, 0.75)
 #: A shooting star crosses the sky on a strong downbeat or a drop, at most one this often, over
 #: METEOR_S; its path is METEOR_LEN of the width, its tail METEOR_TAIL of the path.
 METEOR_GAP_S = 7.0
-#: The far hill and its firs: this light with no music, this much more with it.
-SKY_DARK, SKY_LIT = 0.12, 0.5
 METEOR_S = 1.1
 METEOR_LEN = 0.34
 METEOR_TAIL = 0.3
@@ -405,7 +403,9 @@ def _runs(scr, keep, kind, v, h, birth, g: _Geo) -> None:
 def _lights(g: _Geo) -> None:
     """The string of lights: a wire swagging round, a bulb every BULB_GAP, hanging a little."""
     H = g.H
-    p, u, near, arc = _string(g, 6.0, YA - 0.07, YB + 0.05, 7, 0.022, 0.6)
+    # It starts at the tree's left edge as it comes round to the front, so its first run crosses
+    # the whole front (begun at 0.6, the top was a stub of two bulbs and a gap).
+    p, u, near, arc = _string(g, 6.0, YA - 0.07, YB + 0.05, 7, 0.022, -math.pi / 2 - 0.06)
     scr, _ = g.proj(p)
     h = _path(p[:, 1], H)
     birth = 0.3 + 0.45 * u
@@ -673,64 +673,6 @@ def _ground(g: _Geo) -> None:
     g.covers.append((GROUND_K, "under", np.stack([edge[:, 0], edge[:, 1]], 1)))
 
 
-def _hill_y(xm, H):
-    """The far hill's height at model x."""
-    xm = np.asarray(xm, np.float64)
-    return H * (0.12 + 0.03 * np.sin(xm / H * 3.1 + 0.7) + 0.014 * np.sin(xm / H * 7.3 + 2.0))
-
-
-def _backdrop(g: _Geo) -> None:
-    """Far off behind the tree: a snowy hill, faint, and small firs along it, dark green in the
-    tree's own colours. Steady (SKY lights them, no twinkle). The tree hides them: its outline,
-    a little wide, covers them."""
-    from ..bluenoise import mask, tile
-
-    rng = np.random.default_rng(1231)
-    H, dc = g.H, g.dc
-    xm = np.arange(0.0, dc + 2.0, 2.0) - g.cx
-    g.line(g.flat(xm, _hill_y(xm, H)), SKY, 0.5, 0.0, 0.0)
-    # The far snow between the hill and the bank: a light stipple.
-    s = speck_block(g.sh)
-    cols = np.arange(0, dc, s)
-    hill = g.flat(cols - g.cx, _hill_y(cols - g.cx, H))[:, 1]
-    bank = g.flat(cols - g.cx, _snow_y(cols - g.cx, H))[:, 1]
-    rows = np.arange(0, g.dr, s)
-    yy, xx = np.meshgrid(rows, cols, indexing="ij")
-    between = (yy > hill[None, :] + 1.0) & (yy < bank[None, :])
-    rank = tile(mask(64), len(rows), len(cols))
-    pick = between & (rank < 0.016)
-    g.speck(np.stack([xx[pick], yy[pick]], 1), SKY, 0.3, 0.0, 0.0, 0.0)
-    # Firs along the hill, none near the tree.
-    g.tint = float(T_GREEN)
-    x = -dc / 2.0 - 0.05 * H
-    while x < dc / 2.0 + 0.05 * H:
-        x += H * (0.07 + 0.08 * rng.random())
-        if abs(x) < 0.4 * H or rng.random() < 0.2:
-            continue
-        hh = H * (0.06 + 0.06 * rng.random())
-        w = 0.62 * hh
-        base = float(_hill_y(x, H)) - 0.01 * H
-        side = [(0.0, 1.0), (-0.2, 0.72), (-0.1, 0.72), (-0.34, 0.42), (-0.2, 0.42), (-0.5, 0.1)]
-        pts = [(x + a * w, base + b * hh) for a, b in side]
-        pts += [(x - a * w, base + b * hh) for a, b in side[::-1]]
-        pts += [(x + 0.5 * w, base + 0.1 * hh), (x - 0.5 * w, base + 0.1 * hh)]
-        P = np.array(pts)
-        g.line(g.flat(P[:, 0], P[:, 1]), SKY, 0.6, 0.0, 0.0)
-        # Filled, darker than the edge: a line a dot row up the inside.
-        ys = np.arange(base + 0.1 * hh, base + 0.95 * hh, g.A / math.cos(TILT))
-        hw = 0.5 * w * (1.0 - (ys - base) / hh) * 0.8
-        g.seg(g.flat(x - hw, ys), g.flat(x + hw, ys), SKY, 0.32, 0.32, 0.0, 0.0)
-    g.tint = -1.0
-    # The tree hides them: its outline, a little wide.
-    yy = np.linspace(0.0, YS * g.H + RS * g.H, 64)
-    r = _radius(yy, g.H) * 1.08 + 0.02 * g.H
-    r = np.where(yy > YA * g.H, RS * g.H * 1.1, r)
-    left = g.flat(-r, yy)
-    right = g.flat(r, yy)
-    for k in range(63):
-        g.covers.append((GROUND_K, "quad", np.stack([left[k], right[k], right[k + 1], left[k + 1]])))
-
-
 def _spend(g: _Geo, rng) -> None:
     """The draws the old starry sky and speckled snow took from the tree's rng (until 2026-12-10):
     spent still, so the boughs and baubles stay where they were."""
@@ -748,7 +690,6 @@ def build(dr: int, dc: int, aspect: float) -> dict:
     g = _Geo(dr, dc, aspect)
     rng = np.random.default_rng(1225)
     _spend(g, rng)
-    _backdrop(g)
     _ground(g)
     _trunk(g)
     _foliage(g, rng)
@@ -1103,12 +1044,9 @@ def _draw(sc: dict, p: float, dr: int, dc: int) -> dict:
     groups["bulb"] = (has[b], d["val"][o[b]], d["owner"][o[b]], born[b])
     s = kind == STAR
     groups["star"] = (has[s], d["val"][o[s]], born[s])
-    k = kind == SKY
-    groups["sky"] = (has[k], d["val"][o[k]])
-    sky = d["flat"][sel][d["kind"][sel] == SKY]
     tint = np.zeros((dr // 4) * cw, np.int8)
     tint[has] = d["tint"][o]
-    return {"mask": mask.reshape(dr, dc), "groups": groups, "sky": sky, "tint": tint}
+    return {"mask": mask.reshape(dr, dc), "groups": groups, "tint": tint}
 
 
 def _snow(ctx: Ctx, st: dict, dr: int, dc: int, sh: float) -> np.ndarray:
@@ -1186,8 +1124,6 @@ def _paint(ctx: Ctx, st: dict, sc: dict, drawn: dict, dr: int, dc: int, tints: b
     star = _star_level(st) * float(night) if p > 0.0 else 0.0
     at, w, born = gr["star"]
     light[at] = np.float32(star) * np.maximum(w, 0.55) * (born <= p)
-    at, w = gr["sky"]
-    light[at] = w * (np.float32(SKY_DARK) + np.float32(SKY_LIT) * night)
 
     mask = drawn["mask"].copy()
     flat = mask.reshape(-1)
@@ -1300,14 +1236,12 @@ def _gpu_scene(dr: int, dc: int, aspect: float) -> dict:
 
 def _light(st: dict, kind, w, h, owner, phase, t: float, levels, star: float) -> np.ndarray:
     """The light of parts of the scene: the tree's light for the tree and its dressing, a bulb's
-    level, the star's, a sky star's twinkle."""
+    level, the star's."""
     out = w * (np.float32(_base(st)) + _wave(st, h, t))
     b = kind == BULB
     if b.any() and len(levels):
         out[b] = np.maximum(levels[owner[b].astype(np.int64)], BULB_DARK) * w[b]
     out[kind == STAR] = star * np.maximum(w[kind == STAR], 0.55)
-    k = kind == SKY
-    out[k] = w[k] * (SKY_DARK + SKY_LIT * st["night"])  # the far hill and its firs: steady
     return out.astype(np.float32)
 
 

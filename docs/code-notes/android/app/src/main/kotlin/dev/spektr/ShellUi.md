@@ -120,3 +120,11 @@ things and the caller draws the line under the whole row.
 The player's previous, play or pause, next, in a 44 dp pill drawn like `ModeStepper`'s, so the
 deck reads as two steppers: modes, then songs. Icons `SkipBack`, `SkipAhead`, `Pause` (filled,
 like `Play`). Picked by the user from two mocks: in the deck (A) over a pill under the title (B).
+
+## Right to left (2026-12-10)
+
+`heroRtl(name)`: true when a letter of the name is of a right-to-left script. It replaced
+`getParagraphDirection(0)` on the measured layout, which came back left to right for the Arabic
+name, so the streak lit from its last letter. The bars lock in reading order too: `barLock(c, cols,
+rtl)` counts columns from the right. Checked by recording all three arrivals on the tablet in
+Japanese, Hindi and Arabic (debug `--es herolang`, `--es herointro`).

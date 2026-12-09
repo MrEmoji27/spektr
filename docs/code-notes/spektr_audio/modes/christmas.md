@@ -130,8 +130,8 @@ turn on those frames. The bridge's `set_tree_colours` is the desktop's `christma
 The user: the background read as Space and Snow pasted behind the tree; and the tree should not
 light up with no music (terminal only: the app shows a preview before capture).
 
-- `_backdrop`: a far hill (`_hill_y`) with small firs, kind SKY, own rng (1231). SKY no longer
-  twinkles: `SKY_DARK + SKY_LIT * night`, times the part's weight. The tree's outline covers them.
+- Nothing behind the tree but the night: no stars (kind SKY is unused now; its tint still colours
+  the shooting star's tail). A far hill with firs was tried the same day; the user had it removed.
 - `_ground`: the bank stippled by the blue-noise rank mask (even, not random static): dense at the
   crest (`exp(-7 d)`), thicker near the tree.
 - `_spend`: the draws the old sky and ground took from the tree's rng, still taken, so the boughs and
@@ -146,3 +146,5 @@ light up with no music (terminal only: the app shows a preview before capture).
   the ground keeps `_base`. `_tick(wait=True)` grows `p` only while music plays; a silent start
   begins hushed. The GPU path is as it was (ember in silence).
 - `paint_table` starts darker (0.07 linear) so the unlit tree reads unlit.
+- The string of lights starts at phase -pi/2 - 0.06: the left edge, just coming round to the front.
+  Begun at 0.6 it started mid-front at the narrow top: a stub of two bulbs, then behind the tree.
