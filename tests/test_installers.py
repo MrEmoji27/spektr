@@ -1,0 +1,144 @@
+"""The two one-line installers: they parse, they carry the site's colours, and an
+update that does not work leaves the spektr you had alone."""
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+PS1 = ROOT / "install.ps1"
+SH = ROOT / "install.sh"
+
+on_windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows PowerShell")
+on_posix = pytest.mark.skipif(sys.platform == "win32", reason="a POSIX sh")
+
+
+def test_ps1_is_ascii_without_a_bom():
+    # `irm` guesses the encoding; ASCII reads the same whatever it guesses
+    PS1.read_bytes().decode("ascii")
+
+
+def test_both_wear_the_site_colours():
+    ps1, sh = PS1.read_text("ascii"), SH.read_text("utf-8")
+    for text in (ps1, sh):
+        assert "48;2;0;0;242" in text and "38;2;242;242;242" in text
+        assert not re.search(r"123[ ,;]47[ ,;]247", text), "the old sunset"
+
+
+def test_path_is_never_written_expanded():
+    # .NET's call turns %USERPROFILE%\bin into C:\Users\... for good, in everyone's entries
+    text = PS1.read_text("ascii")
+    assert not re.search(r"SetEnvironmentVariable\('Path'", text, re.I)
+    assert not re.search(r"GetEnvironmentVariable\('Path'", text, re.I)
+    assert text.count("DoNotExpandEnvironmentNames") == 2      # the installer and its uninstaller
+
+
+def test_ps1_does_without_get_filehash():
+    # Windows PowerShell started from PowerShell 7 does not find that one
+    assert "(Get-FileHash" not in PS1.read_text("ascii")
+
+
+@on_windows
+def test_ps1_and_its_uninstaller_parse_in_windows_powershell():
+    script = (
+        "$t = [IO.File]::ReadAllText($env:PS1); $e = $null;"
+        "[void][Management.Automation.Language.Parser]::ParseInput($t, [ref]$null, [ref]$e); $e | % { \"$_\" };"
+        "$u = [regex]::Match($t, \"(?s)uninstall = @'\\r?\\n(.*?)\\r?\\n'@\").Groups[1].Value;"
+        "if ($u.Length -lt 500) { 'no uninstaller found' };"
+        "[void][Management.Automation.Language.Parser]::ParseInput($u, [ref]$null, [ref]$e); $e | % { \"$_\" }"
+    )
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True,
+                         env={**os.environ, "PS1": str(PS1)}, timeout=60)
+    assert out.stdout.strip() == "" and out.returncode == 0, out.stdout + out.stderr
+
+
+@on_windows
+def test_ps1_refuses_a_bad_download_and_keeps_what_was_there(tmp_path):
+    here = tmp_path / "app"
+    (here / "_internal").mkdir(parents=True)
+    (here / "spektr.exe").write_bytes(b"MZ the one that worked")
+    (here / "_internal" / "x.dll").write_bytes(b"x")
+    page = tmp_path / "spektr.exe"
+    page.write_text("<html>Blocked by your school</html>")
+    env = {**os.environ, "SPEKTR_DIR": str(here), "SPEKTR_FROM": str(page), "SPEKTR_NO_PATH": "1",
+           "SPEKTR_NO_SHORTCUT": "1", "SPEKTR_NO_LAUNCH": "1", "APPDATA": str(tmp_path)}
+    out = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(PS1)],
+                         capture_output=True, stdin=subprocess.DEVNULL, env=env, timeout=60)
+    said = out.stdout.decode("utf-8", "replace")
+    assert out.returncode == 1 and "is not spektr" in said and "untouched" in said, said
+    assert (here / "spektr.exe").read_bytes() == b"MZ the one that worked"
+    assert sorted(p.name for p in here.iterdir()) == ["_internal", "spektr.exe"]
+
+
+def test_the_zip_has_the_program_at_the_top(tmp_path):
+    sys.path.insert(0, str(ROOT / "packaging"))
+    try:
+        from pack_zip import pack
+    finally:
+        sys.path.pop(0)
+    build = tmp_path / "spektr"
+    (build / "_internal" / "deep").mkdir(parents=True)
+    (build / "spektr.exe").write_bytes(b"MZ")
+    (build / "_internal" / "deep" / "a.dll").write_bytes(b"a")
+    assert pack(build, tmp_path / "out.zip") == 2
+    assert zipfile.ZipFile(tmp_path / "out.zip").namelist() == ["_internal/deep/a.dll", "spektr.exe"]
+    (build / "spektr.exe").unlink()
+    with pytest.raises(SystemExit):
+        pack(build, tmp_path / "none.zip")
+
+
+# -- install.sh, with stand-in programs ------------------------------------------
+
+GOOD = '#!/bin/sh\n[ "$1" = --version ] && echo "spektr 0.7.0" || echo "106 modes loaded"\n'
+DEAD = '#!/bin/sh\necho "libz.so.1: no such file" >&2\nexit 1\n'
+HALF = '#!/bin/sh\n[ "$1" = --version ] && echo "spektr 0.8.0" || { echo "mode Koi: boom" >&2; exit 1; }\n'
+
+
+def _install(home, program, script=None):
+    """The way `curl | sh` does it: the script on stdin."""
+    build = home.parent / "build"
+    build.write_text(program)
+    home.mkdir(exist_ok=True)
+    env = {**os.environ, "HOME": str(home), "SPEKTR_FROM": str(build), "SHELL": "/bin/bash"}
+    for name in ("SPEKTR_DIR", "SPEKTR_VERSION", "SPEKTR_USE_UV"):
+        env.pop(name, None)
+    return subprocess.run([shutil.which("dash") or "sh"], input=script or SH.read_text("utf-8"),
+                          capture_output=True, text=True, env=env, timeout=60)
+
+
+@on_posix
+def test_sh_installs_and_leaves_nothing_else(tmp_path):
+    out = _install(tmp_path / "home", GOOD)
+    assert out.returncode == 0 and "106 modes loaded" in out.stdout, out.stdout + out.stderr
+    assert [p.name for p in (tmp_path / "home/.local/bin").iterdir()] == ["spektr"]
+
+
+def test_the_longest_way_out_fits_the_sheet():
+    text = SH.read_text("utf-8")
+    wide = int(re.search(r"^WIDE=(\d+)$", text, re.M).group(1))
+    assert 3 + 18 + len("uv tool uninstall spektr-audio") + 3 <= wide
+
+
+@on_posix
+@pytest.mark.parametrize("program, reason", [(DEAD, "libz.so.1"), (HALF, "Koi: boom")])
+def test_sh_keeps_the_old_one_when_the_new_one_is_broken(tmp_path, program, reason):
+    home = tmp_path / "home"
+    _install(home, GOOD)
+    out = _install(home, program)
+    assert out.returncode == 1 and reason in out.stdout and "untouched" in out.stdout, out.stdout
+    assert (home / ".local/bin/spektr").read_text() == GOOD
+    assert [p.name for p in (home / ".local/bin").iterdir()] == ["spektr"]
+
+
+@on_posix
+@pytest.mark.parametrize("share", [0.2, 0.5, 0.8, 0.99])
+def test_sh_cut_off_half_way_does_nothing(tmp_path, share):
+    text = SH.read_text("utf-8")
+    _install(tmp_path / "home", GOOD, script=text[: int(len(text) * share)])
+    assert list((tmp_path / "home").iterdir()) == []

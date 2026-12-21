@@ -79,6 +79,23 @@ jobs:
           SPEKTR_ONEDIR: "1"
         run: pyinstaller --noconfirm --clean packaging/spektr.spec
 
+      - name: Pack the folder build for the one-line install
+        run: python packaging/pack_zip.py
+
+      - name: Install it with install.ps1
+        # Windows PowerShell, because that is where people paste it.
+        shell: powershell
+        env:
+          SPEKTR_FROM: dist/spektr-windows.zip
+          SPEKTR_DIR: ${{ runner.temp }}\spektr one line
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:SPEKTR_DIR\spektr.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmd /c "`"$env:SPEKTR_DIR\spektr-uninstall.cmd`" <nul"
+          if ($LASTEXITCODE -ne 0 -or (Test-Path "$env:SPEKTR_DIR\spektr.exe")) { exit 1 }
+
       - name: Check the build script parses
         # The same script a user runs by hand. Windows PowerShell 5.1 reads
         # .ps1 as ANSI unless it has a UTF-8 BOM, and a mis-decoded em dash
@@ -103,6 +120,7 @@ jobs:
           name: spektr-windows
           path: |
             dist/spektr.exe
+            dist/spektr-windows.zip
             dist/installer/*.exe
           if-no-files-found: error
 
@@ -124,4 +142,4 @@ jobs:
             echo "::error::no release for $TAG. Create it first: gh release create $TAG --draft --title \"spektr ${TAG#v}\" --notes-file docs/release-notes-${TAG#v}.md"
             exit 1
           }
-          gh release upload "$TAG" dist/spektr.exe dist/installer/*.exe --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" dist/spektr.exe dist/spektr-windows.zip dist/installer/*.exe --repo "$GITHUB_REPOSITORY" --clobber

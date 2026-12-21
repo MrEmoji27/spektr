@@ -40,9 +40,10 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex
 > ```
 >
-> It installs spektr in your user folder, puts it on your PATH and in the Start
-> Menu, and checks it runs. No admin rights needed. Run it again to update, and
-> `spektr-uninstall` to remove it.
+> It installs spektr in your user folder and puts it on your PATH and in the Start
+> Menu. No admin rights needed. Run it again to update: the new one is checked before
+> it replaces the old one, so a bad download cannot break the spektr you have.
+> `spektr-uninstall` removes it and keeps your settings.
 >
 > Or run it without installing anything: this downloads spektr next to you and
 > starts it, and deleting the file is the uninstall.
@@ -56,11 +57,12 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > black window opens with the visualiser in it. That is a terminal, and it is meant to
 > happen. Windows may warn that it does not recognise the app: choose **More info**, then
 > **Run anyway**. The build is unsigned because certificates cost money. There is an
-> installer in the same release if you want a Start Menu entry and a faster start.
+> installer in the same release too. Installed spektr starts at once; the single
+> `spektr.exe` unpacks itself first, about two seconds every time.
 
 > [!TIP]
 > **Linux or macOS, one line.** This installs spektr in `~/.local/bin` (the Linux
-> binary, or from PyPI on macOS, see [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md) for what a Mac needs) and tells you if any audio library is missing:
+> binary, or from PyPI on macOS, see [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md) for what a Mac needs). It checks the new one before it replaces an old one, and tells you if an audio library is missing or `~/.local/bin` is not on your PATH:
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh

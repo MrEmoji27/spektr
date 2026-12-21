@@ -89,6 +89,12 @@ jobs:
           # loads every mode module: the frozen build has to carry them all
           ./dist/spektr --check-modes
 
+      - name: Install it with install.sh
+        run: |
+          dir=$(mktemp -d)
+          SPEKTR_FROM=dist/spektr SPEKTR_DIR="$dir" sh install.sh
+          "$dir/spektr" --version
+
       - uses: actions/upload-artifact@v4
         with:
           name: spektr-linux

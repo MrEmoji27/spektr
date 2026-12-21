@@ -566,6 +566,20 @@ Nothing is sent anywhere on its own.
 
 ### Installing stops failing
 
+- **The one-line install, rebuilt.** On Windows it now installs the folder build, so spektr starts
+  in 0.15 s instead of 2.5 s, for the same download. It checks the file against the release's
+  checksum, runs the new spektr and loads every mode, and only then puts it in place of the old
+  one: a bad update can no longer break a working install. It skips the download when you already
+  have the newest, waits if spektr is running, and tells you when another copy of spektr comes
+  first on your PATH. Blue and white now, like the site.
+- **The one-line install rewrote your PATH.** Entries like `%USERPROFILE%\bin` came out as a
+  fixed folder, in the installer and the uninstaller both. It now adds or removes its own folder
+  and touches nothing else.
+- **`spektr-uninstall` deleted the whole folder it was in.** Harmless by default, not if you had
+  set `SPEKTR_DIR` to a folder with other things in it. It takes only its own files now, and
+  tells you where your settings are.
+- **On Linux** a missing audio library is a warning with the command to run, not a green tick; if
+  the binary cannot run on your system, the installer goes through Python by itself.
 - **The 0.6.0 Windows installer failed on every PC** with
   `IPersistFile::Save failed; code 0x8007007B`. A Start Menu shortcut had a
   `?` in its name, and Windows does not allow that in a file name. Gone.
@@ -895,7 +909,8 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
 | You have | Do this |
 |---|---|
 | Windows | paste into PowerShell: `irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 \| iex` |
-| Windows, no install | download `spektr.exe` and double-click it |
+| Windows, no install | download `spektr.exe` and double-click it (starts a couple of seconds slower) |
+| Windows, no install, quick start | unzip `spektr-windows.zip` anywhere and open `spektr.exe` in it |
 | Windows, classic installer | `spektr-0.7.0.0-setup.exe` |
 | Linux or macOS | paste into a terminal: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh \| sh` |
 | Linux, no install | download `spektr`, then `chmod +x spektr` and run it. Needs Ubuntu 18.10, Debian 10, Fedora 29 or newer |

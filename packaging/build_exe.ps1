@@ -17,6 +17,7 @@
 .PARAMETER OneDir
     Build dist/spektr/ (a folder) instead of a single exe. Starts instantly
     because there is nothing to self-extract; this is what the installer ships.
+    Also packed as dist/spektr-windows.zip, which install.ps1 downloads.
 
 .PARAMETER Installer
     After building, compile packaging/installer.iss with Inno Setup into
@@ -255,6 +256,12 @@ Step "smoke test: $relative --version"
 $reported = & $artifact --version
 if ($LASTEXITCODE -ne 0) { throw "the built exe failed to run" }
 Write-Host "    $reported" -ForegroundColor Green
+
+if ($OneDir) {
+    Step "packing dist\spektr-windows.zip (what the one-line install downloads)"
+    & $venvPython "packaging\pack_zip.py"
+    if ($LASTEXITCODE -ne 0) { throw "packing the zip failed" }
+}
 
 # ---- installer --------------------------------------------------------------
 if ($Installer) {

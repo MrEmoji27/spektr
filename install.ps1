@@ -2,14 +2,18 @@
 #
 #   irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex
 #
-# Puts spektr.exe in %LOCALAPPDATA%\spektr, adds it to your PATH and the Start
-# Menu, and checks it runs. Run it again to update. To remove it, run
-# spektr-uninstall. No Python needed, and no admin rights.
+# Puts spektr in %LOCALAPPDATA%\spektr, adds it to your PATH and the Start
+# Menu. Run it again to update. To remove it, run spektr-uninstall. No Python
+# needed, and no admin rights.
+#
+# The new copy is unpacked beside the old one, checked, and only then put in
+# its place. If anything fails before that, the spektr you had is untouched.
 #
 # Settings, as environment variables, all optional:
 #   SPEKTR_VERSION      a release to install, like v0.6.0 (default: the latest)
 #   SPEKTR_DIR          where to install (default: %LOCALAPPDATA%\spektr)
-#   SPEKTR_FROM         install this local spektr.exe instead of downloading
+#   SPEKTR_FROM         install this local spektr.exe or spektr-windows.zip
+#   SPEKTR_FORCE        install again even when that version is already there
 #   SPEKTR_NO_PATH      leave PATH alone
 #   SPEKTR_NO_SHORTCUT  no Start Menu entry
 #   SPEKTR_NO_LAUNCH    do not offer to start spektr at the end
@@ -17,17 +21,32 @@
 #
 # Written for Windows PowerShell 5.1, which is what `irm | iex` runs in, and
 # kept to ASCII: the glyphs are built from code points, so the script reads the
-# same whatever encoding it was fetched in.
+# same whatever encoding it was fetched in. PowerShell does not tell $a from
+# $A: mind the short names.
 
 & {
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Host ''
+    Write-Host '  This PC keeps PowerShell locked down, so this installer cannot run here.'
+    Write-Host '  Try Python instead:  py -m pip install --user spektr-audio'
+    Write-Host '  Then start it with:  py -m spektr_audio'
+    Write-Host ''
+    return
+}
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $Repo = 'MrEmoji27/spektr'
+$Releases = "https://github.com/$Repo/releases"
 $Dir = if ($env:SPEKTR_DIR) { $env:SPEKTR_DIR } else { Join-Path $env:LOCALAPPDATA 'spektr' }
+$Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir).TrimEnd('\')
 $Exe = Join-Path $Dir 'spektr.exe'
-$State = @{ Step = '' }   # the step on screen, for Done to rewrite
+$Fresh = Join-Path $Dir '.new'
+$Spare = Join-Path $Dir '.old'
+$Mine = @('spektr.exe', '_internal')          # what an install is made of; nothing else in $Dir is ours
+$State = @{ Step = ''; Temp = $null; Why = '' }
+$Took = [Diagnostics.Stopwatch]::StartNew()
 
 # -- output ------------------------------------------------------------------
 
@@ -35,9 +54,9 @@ $oldEncoding = [Console]::OutputEncoding
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $Live = (-not [Console]::IsOutputRedirected) -or [bool]$env:SPEKTR_ANIMATE
 $Color = $Live -and -not $env:NO_COLOR -and $Host.UI.SupportsVirtualTerminal
-$E = [char]27
+$Esc = [char]27
 
-$Blocks = @(0x2581, 0x2582, 0x2583, 0x2584, 0x2585, 0x2586, 0x2587, 0x2588) | ForEach-Object { [string][char]$_ }
+$Blocks = -join (0x2581..0x2588 | ForEach-Object { [char]$_ })
 $Full = [string][char]0x2588
 $Dot = [string][char]0x00B7
 $Tick = [string][char]0x2713
@@ -45,74 +64,62 @@ $Cross = [string][char]0x2717
 $Arrow = [string][char]0x25B8
 $Spin = @(0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827, 0x2807, 0x280F) | ForEach-Object { [string][char]$_ }
 
-# the spektr sunset: violet, magenta, orange, gold
-$Stops = @(@(123, 47, 247), @(241, 7, 163), @(255, 109, 0), @(255, 208, 0))
-
-function Blend([double]$u) {
-    $u = [Math]::Min(1.0, [Math]::Max(0.0, $u))
-    $x = $u * ($Stops.Count - 1)
-    $i = [Math]::Min([int][Math]::Floor($x), $Stops.Count - 2)
-    $f = $x - $i
-    $a = $Stops[$i]; $b = $Stops[$i + 1]
-    return @(0, 1, 2 | ForEach-Object { [int]($a[$_] + ($b[$_] - $a[$_]) * $f) })
+# The site's colours. The blue is only ever a ground with white on it: as thin
+# text on a black terminal nobody can read it, and white on blue reads on a
+# light terminal too. Everything off the blue is the terminal's own colour.
+$Reset = ''; $Blue = ''; $White = ''; $Soft = ''; $Faint = ''; $Red = ''; $Strong = ''; $Quiet = ''
+if ($Color) {
+    $Reset = "$Esc[0m"; $Strong = "$Esc[1m"; $Quiet = "$Esc[2m"
+    $Blue = "$Esc[48;2;0;0;242m"           # 0000f2
+    $White = "$Esc[38;2;242;242;242m"      # f2f2f2
+    $Soft = "$Esc[38;2;160;160;242m"       # the white at 66% on the blue
+    $Faint = "$Esc[38;2;82;82;242m"        # and at 34%
+    $Red = "$Esc[38;2;255;80;80m"          # failures only
 }
-
-function Paint([string]$text, $rgb) {
-    if (-not $Color) { return $text }
-    return "$E[38;2;$($rgb[0]);$($rgb[1]);$($rgb[2])m$text$E[0m"
-}
-
-function Dim([string]$text) { if ($Color) { "$E[2m$text$E[0m" } else { $text } }
-function Bold([string]$text) { if ($Color) { "$E[1m$text$E[0m" } else { $text } }
 
 function Say([string]$text) { [Console]::Out.Write($text) }
+function Dim([string]$text) { "$Quiet$text$Reset" }
+function Bold([string]$text) { "$Strong$text$Reset" }
+function Wipe { if ($Color) { "$Esc[K" } elseif ($Live) { ' ' * 30 } else { '' } }
 
-function Step([string]$what) {
-    if ($Live) { Say ('  ' + (Paint $Arrow (Blend 0.66)) + ' ' + $what.PadRight(24)) }
+function Begin([string]$what) {
+    $State.Step = $what
+    if ($Live) { Say "  $Arrow $($what.PadRight(24))" }
+}
+function Done([string]$detail) { Say "`r  $(Bold $Tick) $($State.Step.PadRight(24))$(Dim $detail)$(Wipe)`n" }
+function Warn([string]$detail) { Say "`r  $(Bold '!') $($State.Step.PadRight(24))$detail$(Wipe)`n" }
+
+# Say why, say what to do, stop. The catch at the bottom ends it quietly: no red PowerShell
+# error with line numbers under a message that already said it.
+function Fail([string]$why, [string[]]$hints = @()) {
+    Say "`r$(Wipe)`n  $Red$Cross$Reset $(Bold $why)`n"
+    foreach ($hint in $hints) { if ($hint) { Say "    $hint`n" } }
+    if ($State.ContainsKey('Before')) { Say "    $(Dim "Your spektr $($State.Before) is untouched and still works.")`n" }
+    throw 'spektr-stop'
 }
 
-function Done([string]$detail) {
-    Say ("`r" + '  ' + (Paint $Tick @(80, 220, 120)) + ' ')
-    # rewrite the label in place, then the detail after it
-    Say ($State.Step.PadRight(24) + (Dim $detail) + "`n")
+# A strip of spectrum on the blue, its first $lit bars playing and the rest waiting.
+function Strip([int]$width, [double]$t, [int]$lit) {
+    $on = New-Object Text.StringBuilder
+    for ($i = 0; $i -lt [Math]::Min($lit, $width); $i++) {
+        $h = 0.5 + 0.5 * [Math]::Sin($t * 7.0 + $i * 0.55) * [Math]::Cos($t * 3.1 - $i * 0.23)
+        [void]$on.Append($Blocks[[int][Math]::Round($h * 7)])
+    }
+    "$Blue$White$on$Faint$($Dot * [Math]::Max(0, $width - $lit))$Reset"
 }
 
-function Fail([string]$why, [string]$hint) {
-    Say ("`n  " + (Paint $Cross @(255, 80, 80)) + ' ' + (Bold $why) + "`n")
-    if ($hint) { Say ('    ' + $hint + "`n") }
-    Say "`n"
-    try { [Console]::OutputEncoding = $oldEncoding } catch {}
-    throw 'spektr was not installed.'
-}
-
-function Begin([string]$what) { $State.Step = $what; Step $what }
-
-# Wait for a .NET task with a spinner turning beside the step's name, instead of a frozen line.
-function Await($task, [string]$what, [double]$limit = 20) {
+# Wait for a .NET task, a spinner turning by the step's name instead of a frozen line.
+function Await($task, [double]$limit) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $k = 0
     while (-not $task.IsCompleted -and $clock.Elapsed.TotalSeconds -lt $limit) {
-        if ($Live) {
-            Say ("`r  " + (Paint $Spin[$k % $Spin.Count] (Blend (($k % 20) / 19.0))) + ' ' + $what.PadRight(24))
-        }
+        if ($Live) { Say "`r  $($Spin[$k % 10]) $($State.Step.PadRight(24))" }
         $k++
         Start-Sleep -Milliseconds 60
     }
-    if ($Live) { Say ("`r  " + (Paint $Arrow (Blend 0.66)) + ' ' + $what.PadRight(24)) }
-    return $task.IsCompleted -and -not $task.IsFaulted
-}
-
-# One frame of a spectrum, $width bars, moving with $t. Used for the intro
-# and for anything that makes you wait.
-function Spectrum([int]$width, [double]$t, [int]$lit) {
-    $out = New-Object Text.StringBuilder
-    for ($i = 0; $i -lt $width; $i++) {
-        if ($i -ge $lit) { [void]$out.Append((Dim $Dot)); continue }
-        $h = 0.5 + 0.5 * [Math]::Sin($t * 7.0 + $i * 0.55) * [Math]::Cos($t * 3.1 - $i * 0.23)
-        $g = $Blocks[[int][Math]::Round($h * ($Blocks.Count - 1))]
-        [void]$out.Append((Paint $g (Blend ($i / [Math]::Max(1, $width - 1)))))
-    }
-    return $out.ToString()
+    if ($task.IsFaulted) { throw $task.Exception.GetBaseException() }
+    if (-not $task.IsCompleted) { throw "no answer in $limit seconds" }
+    return $task.Result
 }
 
 # -- the banner ----------------------------------------------------------------
@@ -124,202 +131,422 @@ $Logo = @(
     '     # #      #      #   #    #    #  #  ',
     ' ####  #      ###### #    #   #    #   # '
 )
+$Wide = $Logo[0].Length + 6
+$Motto = 'a music visualiser for your terminal'
 
-# The logo, its columns lit up to $upto, the gradient shifted by $shift (a shimmer passing).
-function LogoFrame([int]$upto, [double]$shift) {
-    $frame = New-Object Text.StringBuilder
-    foreach ($row in $Logo) {
-        [void]$frame.Append('  ')
-        for ($i = 0; $i -lt $row.Length; $i++) {
-            if ($row[$i] -ne '#' -or $i -gt $upto) { [void]$frame.Append(' '); continue }
-            $u = $i / ($row.Length - 1)
-            $glint = [Math]::Max(0.0, 1.0 - [Math]::Abs($u - $shift) * 6.0)
-            $rgb = Blend $u
-            $rgb = @(0, 1, 2 | ForEach-Object { [int]($rgb[$_] + (255 - $rgb[$_]) * $glint * 0.8) })
-            [void]$frame.Append((Paint $Full $rgb))
-        }
-        [void]$frame.Append("`n")
+function Row([string]$inside) { "  $Blue$White$inside$Reset`n" }
+
+# The blue sheet: the name lit up to column $upto, and under it a spectrum ($t from 0) or the motto.
+function Sheet([int]$upto, [double]$t) {
+    $sheet = Row (' ' * $Wide)
+    foreach ($line in $Logo) {
+        $lit = [Math]::Min($upto, $line.Length)
+        $art = $line.Replace('#', $Full)
+        $sheet += Row ('   ' + $art.Substring(0, $lit) + $Faint + $art.Substring($lit) + '   ')
     }
-    return $frame.ToString()
+    $sheet += Row (' ' * $Wide)
+    if ($t -ge 0) { $sheet += "  $Blue   $(Strip $Logo[0].Length $t $upto)$Blue   $Reset`n" }
+    else { $sheet += Row ("   $Soft" + $Motto.PadRight($Wide - 3)) }
+    $sheet + (Row (' ' * $Wide))
+}
+
+function Client {
+    $c = New-Object Net.Http.HttpClient
+    $c.DefaultRequestHeaders.Add('User-Agent', 'spektr-installer')
+    return $c
+}
+
+function Running {
+    Get-Process spektr -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $Exe } catch { $false } }
+}
+
+# $url into the file $to, a strip filling up. Gives back the seconds it took.
+function Fetch([string]$url, [string]$to) {
+    $client = Client
+    $in = $null; $out = $null
+    try {
+        $resp = Await $client.GetAsync($url, [Net.Http.HttpCompletionOption]::ResponseHeadersRead) 30
+        if (-not $resp.IsSuccessStatusCode) { throw "GitHub answered $([int]$resp.StatusCode)" }
+        $total = $resp.Content.Headers.ContentLength
+        $in = $resp.Content.ReadAsStreamAsync().Result
+        $out = [IO.File]::Create($to)
+        $buf = New-Object byte[] 262144
+        $got = 0L; $drawn = -1.0
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while ($true) {
+            $read = $in.ReadAsync($buf, 0, $buf.Length)
+            if (-not $read.Wait(30000)) { throw 'the network went quiet for 30 seconds' }
+            if ($read.Result -le 0) { break }
+            $out.Write($buf, 0, $read.Result)
+            $got += $read.Result
+            $now = $clock.Elapsed.TotalSeconds
+            if ($Live -and ($now - $drawn) -ge 0.05) {
+                $drawn = $now
+                $share = if ($total) { $got / $total } else { 0.0 }
+                $of = if ($total) { ' / {0:N0} MB' -f ($total / 1MB) } else { ' MB' }
+                $left = if ($total -and $now -gt 1) { ', {0:N0} s left' -f (($total - $got) / ($got / $now)) } else { '' }
+                Say "`r  $Arrow $($State.Step.PadRight(24))$(Strip 24 $now ([int](24 * $share))) $(Dim ('{0:N0}{1}{2}' -f ($got / 1MB), $of, $left))$(Wipe)"
+            }
+        }
+        if ($total -and $got -ne $total) { throw 'the connection dropped part way' }
+        return $clock.Elapsed.TotalSeconds
+    } finally {
+        if ($out) { $out.Close() }
+        if ($in) { $in.Close() }
+        $client.Dispose()
+    }
+}
+
+# By hand: Windows PowerShell started from PowerShell 7 cannot find its own Get-FileHash.
+function Sha256([string]$path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $fs = [IO.File]::OpenRead($path)
+    try { return [BitConverter]::ToString($sha.ComputeHash($fs)).Replace('-', '').ToLower() }
+    finally { $fs.Close(); $sha.Dispose() }
+}
+
+# Run a spektr with $argv and give back what it printed, a strip playing meanwhile.
+function Watch([string]$program, [string[]]$argv) {
+    $State.Why = ''
+    $log = [IO.Path]::GetTempFileName()
+    # A locked-down PC (school lab, work laptop) can refuse to start a program
+    # from your user folder: "Access is denied". Remember that, do not crash.
+    try {
+        $p = Start-Process -FilePath $program -ArgumentList $argv -NoNewWindow -PassThru `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+        $null = $p.Handle        # without it Windows PowerShell never learns the exit code
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while (-not $p.HasExited) {
+            if ($Live) { Say "`r  $Arrow $($State.Step.PadRight(24))$(Strip 24 $clock.Elapsed.TotalSeconds 24)" }
+            if ($clock.Elapsed.TotalSeconds -gt 120) { $p.Kill(); break }
+            Start-Sleep -Milliseconds 40
+        }
+        $p.WaitForExit()
+        $text = "$(Get-Content $log -Raw -ErrorAction SilentlyContinue)".Trim()
+        if ($p.ExitCode -eq 0 -and $text) { return $text }
+        $State.Why = "$(Get-Content "$log.err" -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | Select-Object -Last 1)"
+    } catch {
+        $State.Refused = $_.Exception.GetBaseException().Message
+    } finally {
+        Remove-Item $log, "$log.err" -Force -ErrorAction SilentlyContinue
+    }
+    return $null
+}
+
+# Antivirus holds a new file open for a moment, so a move gets a few tries.
+function Move-Firmly([string]$from, [string]$to) {
+    for ($i = 0; ; $i++) {
+        try { Move-Item -LiteralPath $from -Destination $to -Force; return } catch { if ($i -ge 10) { throw } }
+        Start-Sleep -Milliseconds 200
+    }
 }
 
 Say "`n"
-$width = $Logo[0].Length
+try {
 if ($Color) {
-    # Sweep in from the left, then one bright glint runs across, then it settles.
-    $up = "$E[$($Logo.Count)A"
-    Say "$E[?25l"                              # no cursor flicker while it draws
-    for ($c = 0; $c -le $width; $c += 2) { Say (LogoFrame $c -1.0); Say $up; Start-Sleep -Milliseconds 12 }
-    for ($g = -0.2; $g -le 1.2; $g += 0.08) { Say (LogoFrame $width $g); Say $up; Start-Sleep -Milliseconds 16 }
-    Say (LogoFrame $width -1.0)
-    Say "$E[?25h"
-} else {
-    Say (LogoFrame $width -1.0)
-}
-Say ('  ' + (Dim 'a music visualiser for your terminal') + "`n`n")
-if ($Live) {
-    # a second of the thing itself
-    $w = $Logo[0].Length
+    Say "$Esc[?25l"                              # no cursor flicker while it draws
     $clock = [Diagnostics.Stopwatch]::StartNew()
-    while ($clock.Elapsed.TotalSeconds -lt 1.1) {
-        Say ("`r  " + (Spectrum $w $clock.Elapsed.TotalSeconds $w))
-        Start-Sleep -Milliseconds 40
+    while (($t = $clock.Elapsed.TotalSeconds) -lt 0.9) {
+        $u = [Math]::Min(1.0, $t / 0.6)
+        Say ((Sheet ([int]($Logo[0].Length * (1 - [Math]::Pow(1 - $u, 3)))) $t) + "$Esc[$($Logo.Count + 4)A")
+        Start-Sleep -Milliseconds 25
     }
-    Say ("`r  " + (' ' * $w) + "`r")
+    Say ((Sheet 99 -1.0) + "`n")
+} elseif ($Live) {
+    Say ((Sheet 99 -1.0) + "`n")
+} else {
+    Say "  spektr, $Motto`n`n"
 }
 
 # -- 1. the system -----------------------------------------------------------------
 
 Begin 'Checking your system'
 $os = [Environment]::OSVersion.Version
-if ($os.Major -lt 10) {
-    Fail 'spektr needs Windows 10 or newer.' ''
-}
+if ($os.Major -lt 10) { Fail 'spektr needs Windows 10 or newer.' }
 $arch = $env:PROCESSOR_ARCHITECTURE
+if ($env:PROCESSOR_ARCHITEW6432) { $arch = $env:PROCESSOR_ARCHITEW6432 }     # a 32-bit PowerShell
 $archNote = switch ($arch) {
     'AMD64' { 'x64' }
     'ARM64' { 'ARM64, running the x64 build' }
     default { Fail "spektr has no build for $arch Windows." 'Try the Python install: pip install spektr-audio' }
 }
-$winName = if ($os.Build -ge 22000) { 'Windows 11' } else { 'Windows 10' }
-Done "$winName ($archNote), PowerShell $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"
+# A run cut off half way (power, a closed window) can leave the only good copy set aside.
+if ((Test-Path "$Spare\spektr.exe") -and -not (Test-Path $Exe)) {
+    foreach ($f in $Mine) {
+        if (Test-Path "$Spare\$f") {
+            if (Test-Path "$Dir\$f") { Remove-Item "$Dir\$f" -Recurse -Force }
+            Move-Firmly "$Spare\$f" "$Dir\$f"
+        }
+    }
+}
+if ((Test-Path "$Dir\_internal") -and -not (Test-Path $Exe)) {
+    Fail "$Dir belongs to another program." 'Set SPEKTR_DIR to a folder of its own.'
+}
+$before = $null
+if (Test-Path $Exe) {
+    try { $before = (Get-Item $Exe).VersionInfo.ProductVersion } catch {}
+    if (-not $before) { $before = 'an older build' }
+    $State.Before = $before
+}
+foreach ($left in $Fresh, $Spare) { if (Test-Path $left) { Remove-Item $left -Recurse -Force } }
+Done "$(if ($os.Build -ge 22000) { 'Windows 11' } else { 'Windows 10' }), $archNote"
 
 # -- 2. which release ------------------------------------------------------------
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$tag = $env:SPEKTR_VERSION
+Add-Type -AssemblyName System.Net.Http
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+try { [Net.WebRequest]::DefaultWebProxy.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials } catch {}
+
 $source = $env:SPEKTR_FROM
+$want = $env:SPEKTR_VERSION
+if ($want -and $want -notmatch '^v') { $want = "v$want" }
+$file = 'spektr.exe'; $sum = ''; $tag = $want
 if ($source) {
     Begin 'Using a local build'
-    if (-not (Test-Path $source)) { Fail "There is no file at $source." '' }
+    if (-not (Test-Path $source -PathType Leaf)) { Fail "There is no file at $source." }
+    $source = (Resolve-Path $source).Path
+    if ($source -match '\.zip$') { $file = 'spektr-windows.zip' }
     Done $source
 } else {
     Begin 'Finding the release'
-    if (-not $tag) {
-        try {
-            Add-Type -AssemblyName System.Net.Http
-            $api = New-Object Net.Http.HttpClient
-            $api.DefaultRequestHeaders.Add('User-Agent', 'spektr-installer')
-            $ask = $api.GetStringAsync("https://api.github.com/repos/$Repo/releases/latest")
-            if (Await $ask 'Finding the release' 15) { $tag = ($ask.Result | ConvertFrom-Json).tag_name }
-            $api.Dispose()
-        } catch {
-            $tag = $null   # rate-limited or offline: the download link below still works
+    $api = Client
+    try {
+        $what = if ($want) { "tags/$want" } else { 'latest' }
+        $rel = (Await $api.GetStringAsync("https://api.github.com/repos/$Repo/releases/$what") 15) | ConvertFrom-Json
+        $tag = $rel.tag_name
+        # The folder build starts in a blink; the single exe unpacks itself on every start.
+        foreach ($name in 'spektr-windows.zip', 'spektr.exe') {
+            $asset = $rel.assets | Where-Object { $_.name -eq $name } | Select-Object -First 1
+            if ($asset) {
+                $file = $asset.name
+                $digest = $asset.PSObject.Properties['digest']
+                if ($digest -and "$($digest.Value)" -match '^sha256:([0-9a-f]{64})$') { $sum = $Matches[1] }
+                break
+            }
         }
-    }
+    } catch {
+        # GitHub's API counts requests per address and can say no; the plain link still works.
+    } finally { $api.Dispose() }
     if ($tag) { Done $tag } else { Done 'the latest' }
+
+    $whole = (Test-Path "$Dir\_internal") -or $file -eq 'spektr.exe'
+    if ($before -and $tag -and $before -eq $tag.TrimStart('v') -and $whole -and -not $env:SPEKTR_FORCE) {
+        $State.Current = $true
+    }
+}
+$current = $State.ContainsKey('Current')
+
+# -- 3. not while it is running: said before the download, not after ---------------
+
+if ($before -and -not $current -and (Running)) {
+    Begin 'spektr is running'
+    if (-not $Live -or [Console]::IsInputRedirected) { Fail 'spektr is running.' 'Close it, then run this again.' }
+    $clock = [Diagnostics.Stopwatch]::StartNew(); $k = 0
+    while (Running) {
+        if ($clock.Elapsed.TotalMinutes -gt 5) { Fail 'spektr is still running.' 'Close it, then run this again.' }
+        Say "`r  $($Spin[$k % 10]) $('spektr is running'.PadRight(24))close it (q) and this goes on"
+        $k++
+        Start-Sleep -Milliseconds 120
+    }
+    Done 'closed, going on'
 }
 
-# -- 3. the download, with something to watch --------------------------------------
-
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("spektr-" + [Guid]::NewGuid().ToString('N') + '.exe')
-if ($source) {
-    Copy-Item $source $tmp
+if ($current) {
+    Begin 'Checking it starts'
+    $version = Watch $Exe @('--version')
+    if (-not $version) {
+        $State.Remove('Before')
+        Fail "The spektr $before you have does not start." 'Put it in again: set $env:SPEKTR_FORCE = 1, then run the same line.'
+    }
+    Done "$version, already the newest"
 } else {
-    $url = if ($tag) { "https://github.com/$Repo/releases/download/$tag/spektr.exe" }
-           else { "https://github.com/$Repo/releases/latest/download/spektr.exe" }
-    Begin 'Downloading spektr.exe'
-    Add-Type -AssemblyName System.Net.Http
-    $client = New-Object Net.Http.HttpClient
-    $client.DefaultRequestHeaders.Add('User-Agent', 'spektr-installer')
-    try {
-        $resp = $client.GetAsync($url, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).Result
-        if (-not $resp.IsSuccessStatusCode) {
-            Fail "The download failed ($([int]$resp.StatusCode))." "Check the release exists: https://github.com/$Repo/releases"
+
+    # -- 4. the download, with something to watch ----------------------------------
+
+    $got = $source
+    if (-not $source) {
+        $url = if ($tag) { "$Releases/download/$tag/$file" } else { "$Releases/latest/download/$file" }
+        $got = Join-Path ([IO.Path]::GetTempPath()) ('spektr-' + [Guid]::NewGuid().ToString('N') + [IO.Path]::GetExtension($file))
+        $State.Temp = $got
+        Begin 'Downloading spektr'
+        $secs = $null
+        for ($try = 1; $null -eq $secs; $try++) {
+            try { $secs = Fetch $url $got } catch {
+                $why = $_.Exception.GetBaseException().Message.TrimEnd('.')
+                if ($try -ge 3 -or $why -match 'answered 4') {
+                    Fail 'The download failed.' @("$why.", "By hand: $Releases", 'Is the network blocking it? A phone hotspot is enough.')
+                }
+                if ($Live) { Say "`r  $(Bold '!') $($State.Step.PadRight(24))$(Dim "$why. Trying again.")$(Wipe)" }
+                Start-Sleep -Seconds 2
+            }
         }
-        $total = $resp.Content.Headers.ContentLength
-        $in = $resp.Content.ReadAsStreamAsync().Result
-        $out = [IO.File]::Create($tmp)
-        $buf = New-Object byte[] 65536
-        $got = 0L
-        $clock = [Diagnostics.Stopwatch]::StartNew()
-        $drawn = -1.0
+        $note = '{0:N0} MB in {1:N0} s' -f ((Get-Item $got).Length / 1MB), [Math]::Max(1, $secs)
+        if ($sum) {
+            if ((Sha256 $got) -ne $sum) {
+                Fail 'The download does not match the release.' 'Something on the way changed it. Try again, or try another network.'
+            }
+            $note += ', checksum matches'
+        }
+        Done $note
+    }
+
+    # -- 5. unpack beside the old one, and try it there -----------------------------
+
+    Begin 'Unpacking'
+    [void](New-Item -ItemType Directory -Force -Path $Fresh)
+    if ($file -match '\.zip$') {
+        $zip = $null
         try {
-            while (($n = $in.Read($buf, 0, $buf.Length)) -gt 0) {
-                $out.Write($buf, 0, $n)
-                $got += $n
+            $zip = [IO.Compression.ZipFile]::OpenRead($got)
+            $n = 0; $drawn = -1.0; $clock = [Diagnostics.Stopwatch]::StartNew()
+            foreach ($entry in $zip.Entries) {
+                $n++
+                $to = [IO.Path]::GetFullPath((Join-Path $Fresh $entry.FullName))
+                if (-not $to.StartsWith("$Fresh\")) { throw 'a file in it points outside its folder' }
+                if (-not $entry.Name) { continue }
+                [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($to))
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $to, $true)
                 $now = $clock.Elapsed.TotalSeconds
                 if ($Live -and ($now - $drawn) -ge 0.05) {
                     $drawn = $now
-                    $share = if ($total) { $got / $total } else { 0.0 }
-                    $mb = '{0:N1}' -f ($got / 1MB)
-                    $of = if ($total) { ' / {0:N1} MB' -f ($total / 1MB) } else { ' MB' }
-                    $rate = if ($now -gt 0) { '  {0:N1} MB/s' -f ($got / 1MB / $now) } else { '' }
-                    Say ("`r  " + (Paint $Arrow (Blend 0.66)) + ' ' + 'Downloading spektr.exe'.PadRight(24) +
-                         (Spectrum 28 $now ([int](28 * $share))) + ' ' + (Dim "$mb$of$rate") + '   ')
+                    Say "`r  $Arrow $($State.Step.PadRight(24))$(Strip 24 $now ([int](24 * $n / $zip.Entries.Count)))"
                 }
             }
-        } finally {
-            $out.Close(); $in.Close()
-        }
-    } catch {
-        if ($_.Exception.Message -eq 'spektr was not installed.') { throw }
-        Fail 'The download failed.' "$($_.Exception.GetBaseException().Message)"
-    } finally {
-        $client.Dispose()
+        } catch {
+            Fail 'The download would not unpack.' $_.Exception.GetBaseException().Message
+        } finally { if ($zip) { $zip.Dispose() } }
+    } else {
+        Copy-Item $got "$Fresh\spektr.exe"
     }
-    if ($Live) { Say ("`r" + (' ' * 90) + "`r") }
-    Done ('{0:N1} MB in {1:N1} s' -f ((Get-Item $tmp).Length / 1MB), $clock.Elapsed.TotalSeconds)
-}
+    # a Windows program starts with MZ; anything else is an error page
+    $head = New-Object byte[] 2
+    if (Test-Path "$Fresh\spektr.exe") {
+        $fs = [IO.File]::OpenRead("$Fresh\spektr.exe"); [void]$fs.Read($head, 0, 2); $fs.Close()
+    }
+    if ($head[0] -ne 0x4D -or $head[1] -ne 0x5A) {
+        Fail 'What came down is not spektr.' "Try again, or download it from $Releases"
+    }
+    Done $(if ($before) { 'beside the one you have' } else { 'done' })
 
-# a Windows program starts with MZ; anything else is an error page
-$head = New-Object byte[] 2
-$fs = [IO.File]::OpenRead($tmp); [void]$fs.Read($head, 0, 2); $fs.Close()
-if ((Get-Item $tmp).Length -lt 1MB -or $head[0] -ne 0x4D -or $head[1] -ne 0x5A) {
-    Remove-Item $tmp -Force
-    Fail 'What came down is not spektr.exe.' "Try again, or download it from https://github.com/$Repo/releases"
-}
+    Begin 'Checking it starts'
+    $version = Watch "$Fresh\spektr.exe" @('--version')
+    if (-not $version) {
+        $python = 'Or use Python: py -m pip install --user spektr-audio, then py -m spektr_audio'
+        if (-not (Test-Path "$Fresh\spektr.exe")) {
+            Fail 'Something deleted spektr.exe right after it was unpacked.' `
+                @('Antivirus, or a school or work PC policy, took it away. Allow it there, or ask whoever runs this PC.', $python)
+        }
+        if ($State.ContainsKey('Refused')) {
+            Fail "Windows would not let spektr.exe run: $($State.Refused)" `
+                @('This PC blocks programs in your user folder (school or work lockdown, or antivirus).', $python)
+        }
+        Fail 'The new spektr does not start on this PC.' @($State.Why, $python)
+    }
+    Done $version
+    # --check-modes arrived in 0.5.5; an older build would start the visualiser
+    $v = [version]'0.0'
+    [void][version]::TryParse(($version -replace '^spektr\s+', ''), [ref]$v)
+    if ($v -ge [version]'0.5.5') {
+        Begin 'Loading every mode'
+        $modes = Watch "$Fresh\spektr.exe" @('--check-modes')
+        if (-not $modes) { Fail "Some of spektr's modes failed to load." @($State.Why, "Please tell us: https://github.com/$Repo/issues") }
+        Done $modes
+    }
 
-# -- 4. install ------------------------------------------------------------------
+    # -- 6. it works: put it in place, and put the old one back if that fails -------
 
-$before = $null
-if (Test-Path $Exe) {
-    # An update: say from what. The file's own version is instant; running it is not needed.
-    try { $before = (Get-Item $Exe).VersionInfo.ProductVersion } catch { $before = $null }
-    if (-not $before) { $before = 'an older build' }
-}
-Begin $(if ($before) { 'Updating' } else { 'Installing' })
-$running = Get-Process spektr -ErrorAction SilentlyContinue | Where-Object {
-    try { $_.Path -eq $Exe } catch { $false }
-}
-if ($running) {
-    Remove-Item $tmp -Force
-    Fail 'spektr is running.' 'Close it, then run this again.'
-}
-New-Item -ItemType Directory -Force -Path $Dir | Out-Null
-Move-Item -Force $tmp $Exe
+    Begin $(if ($before) { 'Updating' } else { 'Installing' })
+    [void](New-Item -ItemType Directory -Force -Path $Spare)
+    $State.Swapping = $true                    # from here the good copy may be in .old: do not clear it
+    $moved = @(); $placed = @()
+    try {
+        foreach ($f in $Mine) { if (Test-Path "$Dir\$f") { Move-Firmly "$Dir\$f" "$Spare\$f"; $moved += $f } }
+        foreach ($f in $Mine) { if (Test-Path "$Fresh\$f") { Move-Firmly "$Fresh\$f" "$Dir\$f"; $placed += $f } }
+    } catch {
+        $why = $_.Exception.GetBaseException().Message
+        foreach ($f in $placed) { Remove-Item "$Dir\$f" -Recurse -Force -ErrorAction SilentlyContinue }
+        foreach ($f in $moved) { Move-Firmly "$Spare\$f" "$Dir\$f" }
+        $State.Remove('Swapping')
+        Fail 'Windows would not let the new files in.' @($why, 'Close spektr everywhere, then run this again.')
+    }
+    $State.Remove('Swapping')
+    $State.Remove('Before')
 
-# an uninstaller next to it, on the PATH as spektr-uninstall
-$uninstall = @'
-$ErrorActionPreference = 'SilentlyContinue'
-$dir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$path = [Environment]::GetEnvironmentVariable('Path', 'User')
-$keep = ($path -split ';' | Where-Object { $_ -and ($_.TrimEnd('\') -ne $dir.TrimEnd('\')) }) -join ';'
-[Environment]::SetEnvironmentVariable('Path', $keep, 'User')
-Remove-Item (Join-Path ([Environment]::GetFolderPath('Programs')) 'spektr.lnk') -Force
-Write-Host 'spektr is uninstalled. Your settings are kept in your config folder.'
-Start-Process cmd.exe -ArgumentList '/c', "timeout /t 1 >nul & rmdir /s /q `"$dir`"" -WindowStyle Hidden
+    # An uninstaller next to it, on the PATH as spektr-uninstall. It takes away what this put
+    # there and nothing else: SPEKTR_DIR can be a folder with other things in it.
+    $uninstall = @'
+$ErrorActionPreference = 'Stop'
+$dir = (Split-Path -Parent $MyInvocation.MyCommand.Path).TrimEnd('\')
+$exe = Join-Path $dir 'spektr.exe'
+if (Get-Process spektr -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $exe } catch { $false } }) {
+    Write-Host '  spektr is running. Close it, then run spektr-uninstall again.'
+    exit 1
+}
+try {
+    foreach ($f in 'spektr.exe', '_internal', '.new', '.old') {
+        if (Test-Path "$dir\$f") { Remove-Item "$dir\$f" -Recurse -Force }
+    }
+} catch {
+    Write-Host "  Windows would not remove it: $($_.Exception.Message)"
+    exit 1
+}
+# PATH as it is stored, so entries like %USERPROFILE%\bin stay as they were
+$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$path = $key.GetValue('Path', $null, 'DoNotExpandEnvironmentNames')
+if ($path) {
+    $keep = @($path -split ';' | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -ne $dir }) -join ';'
+    if ($keep -cne $path) {
+        $key.SetValue('Path', $keep, $key.GetValueKind('Path'))
+        [Environment]::SetEnvironmentVariable('SPEKTR_PATH_CHANGED', $null, 'User')
+    }
+}
+$key.Close()
+$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'spektr.lnk'
+if (Test-Path $lnk) {
+    if ((New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath -eq $exe) { Remove-Item $lnk -Force }
+}
+Write-Host '  spektr is uninstalled.'
+$own = Join-Path $env:APPDATA 'spektr'
+if (Test-Path $own) { Write-Host "  Your settings, themes and fonts are still in $own" }
+# this file and its .cmd last, once they are no longer running; the folder only if it is empty
+Start-Process cmd.exe -WindowStyle Hidden -ArgumentList '/c', `
+    "ping -n 2 127.0.0.1 >nul & del /q `"$dir\uninstall.ps1`" `"$dir\spektr-uninstall.cmd`" & rmdir `"$dir`""
 '@
-Set-Content -Path (Join-Path $Dir 'uninstall.ps1') -Value $uninstall -Encoding UTF8
-Set-Content -Path (Join-Path $Dir 'spektr-uninstall.cmd') -Encoding ASCII -Value `
-    '@powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1"'
-Done $(if ($before) { "from $before, in $Dir" } else { $Dir })
+    Set-Content -Path "$Dir\uninstall.ps1" -Value $uninstall -Encoding UTF8
+    Set-Content -Path "$Dir\spektr-uninstall.cmd" -Encoding ASCII -Value `
+        '@powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0uninstall.ps1"'
+    Done $(if ($before) { "$before to $($version -replace '^spektr\s+', '')" } else { $Dir })
+}
 
-# -- 5. PATH and the Start Menu ----------------------------------------------------
+# -- 7. PATH and the Start Menu ----------------------------------------------------
 
-$pathNote = ''
-if (-not $env:SPEKTR_NO_PATH) {
+$notes = @()
+if ($env:SPEKTR_NO_PATH) {
+    $notes += "PATH was left alone, so start it with: & '$Exe'"
+} else {
     Begin 'Adding to PATH'
-    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $parts = @($userPath -split ';' | Where-Object { $_ })
-    if ($parts | Where-Object { $_.TrimEnd('\') -eq $Dir.TrimEnd('\') }) {
+    # Straight from the registry: .NET's own call swaps %USERPROFILE% and friends in the
+    # user's other entries for today's value and stores the whole PATH as plain text.
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+    $stored = "$($key.GetValue('Path', '', 'DoNotExpandEnvironmentNames'))"
+    if (@($stored -split ';' | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') -eq $Dir })) {
         Done 'already there'
     } else {
-        [Environment]::SetEnvironmentVariable('Path', (($parts + $Dir) -join ';'), 'User')
-        $pathNote = 'new terminals'
-        Done 'done, for new terminals'
+        $kind = if ($stored) { $key.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+        $key.SetValue('Path', $(if ($stored) { $stored.TrimEnd(';') + ';' + $Dir } else { $Dir }), $kind)
+        # clearing a name nobody uses makes .NET tell every window the environment changed
+        [Environment]::SetEnvironmentVariable('SPEKTR_PATH_CHANGED', $null, 'User')
+        Done 'for this window and new ones'
     }
+    $key.Close()
     if (-not (($env:Path -split ';') -contains $Dir)) { $env:Path = "$env:Path;$Dir" }
+    # A pip install puts its own spektr.exe on PATH, and the first one there wins.
+    $first = Get-Command spektr -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($first -and $first.Path -ne $Exe) {
+        $notes += "Typing spektr starts another copy first: $($first.Path)"
+        if ($first.Path -match '\\Scripts\\') { $notes += 'That one came with Python. To remove it: py -m pip uninstall spektr-audio' }
+    }
 }
 if (-not $env:SPEKTR_NO_SHORTCUT) {
     Begin 'Start Menu entry'
@@ -327,107 +554,58 @@ if (-not $env:SPEKTR_NO_SHORTCUT) {
         $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut(
             (Join-Path ([Environment]::GetFolderPath('Programs')) 'spektr.lnk'))
         $lnk.TargetPath = $Exe
-        $lnk.WorkingDirectory = $Dir
+        $lnk.WorkingDirectory = $env:USERPROFILE
         $lnk.IconLocation = "$Exe,0"
         $lnk.Description = 'A music visualiser for your terminal'
         $lnk.Save()
         Done 'spektr'
     } catch {
-        Done 'skipped, Windows would not make one'
+        Warn 'skipped, Windows would not make one'
     }
 }
-
-# -- 6. check it runs, with something to watch while the first start unpacks --------
-
-function Watch([string]$label, [string[]]$argv) {
-    $State.Step = $label
-    $outFile = [IO.Path]::GetTempFileName()
-    # A locked-down PC (school lab, work laptop) can refuse to start a program
-    # from your user folder: "Access is denied". Remember that, do not crash.
-    try {
-        $p = Start-Process -FilePath $Exe -ArgumentList $argv -NoNewWindow -PassThru `
-            -RedirectStandardOutput $outFile -RedirectStandardError "$outFile.err"
-    } catch {
-        $State.Refused = $_.Exception.GetBaseException().Message
-        Remove-Item $outFile, "$outFile.err" -Force -ErrorAction SilentlyContinue
-        return $null
-    }
-    # read the handle now: without it Windows PowerShell never learns the exit code
-    $null = $p.Handle
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    while (-not $p.HasExited) {
-        if ($Live) {
-            Say ("`r  " + (Paint $Arrow (Blend 0.66)) + ' ' + $label.PadRight(24) + (Spectrum 16 $clock.Elapsed.TotalSeconds 16))
-        }
-        if ($clock.Elapsed.TotalSeconds -gt 120) { $p.Kill(); break }
-        Start-Sleep -Milliseconds 40
-    }
-    $p.WaitForExit()
-    $text = (Get-Content $outFile -Raw -ErrorAction SilentlyContinue)
-    Remove-Item $outFile, "$outFile.err" -Force -ErrorAction SilentlyContinue
-    if ($Live) { Say ("`r" + (' ' * 60) + "`r") }
-    if ($p.ExitCode -ne 0 -or -not $text) { return $null }
-    return $text.Trim()
-}
-
-$version = Watch 'Checking it starts' @('--version')
-if (-not $version) {
-    $python = 'Or skip the .exe and use Python: py -m pip install --user spektr-audio, then py -m spektr_audio'
-    if (-not (Test-Path $Exe)) {
-        Fail 'Something deleted spektr.exe right after it was installed.' `
-            ("Antivirus, or a school or work PC policy, took it away. Allow it there, or ask whoever runs this PC.`n    " + $python)
-    }
-    if ($State.ContainsKey('Refused')) {
-        Fail "Windows would not let spektr.exe run: $($State.Refused)" `
-            ("This PC blocks programs in your user folder (school or work lockdown, or antivirus).`n    " + $python)
-    }
-    Fail 'spektr.exe is installed but would not start.' "Try running it yourself: $Exe"
-}
-Done $version
-# --check-modes arrived in 0.5.5; an older build would start the visualiser
-$v = [version]'0.0'
-[void][version]::TryParse(($version -replace '^spektr\s+', ''), [ref]$v)
-if ($v -ge [version]'0.5.5') {
-    $modes = Watch 'Loading every mode' @('--check-modes')
-    if (-not $modes) { Fail 'Some of spektr''s modes failed to load.' "Run $Exe --check-modes to see which." }
-    Done $modes
+if (-not (Get-Command wt.exe -ErrorAction SilentlyContinue)) {
+    $notes += 'spektr looks best in Windows Terminal, free from Microsoft: winget install Microsoft.WindowsTerminal'
 }
 
 # -- done -------------------------------------------------------------------------
 
-$lines = @(
-    (Bold "$version is installed."),
-    '',
-    ('Start it       ' + (Paint 'spektr' (Blend 0.66))),
-    ('Every option   ' + (Paint 'spektr --help' (Blend 0.66))),
-    ('Uninstall      ' + (Paint 'spektr-uninstall' (Blend 0.66)))
-)
-if ($pathNote) { $lines += ''; $lines += (Dim 'Open a new terminal first, so it can find spektr.') }
-$plain = @($lines | ForEach-Object { $_ -replace "$E\[[0-9;]*m", '' })
-$wide = ($plain | Measure-Object -Property Length -Maximum).Maximum + 4
-$h = [string][char]0x2500
-Say ("`n  " + (Paint ([string][char]0x256D + ($h * $wide) + [string][char]0x256E) (Blend 0.1)) + "`n")
-for ($i = 0; $i -lt $lines.Count; $i++) {
-    $pad = ' ' * ($wide - 4 - $plain[$i].Length)
-    Say ('  ' + (Paint ([string][char]0x2502) (Blend 0.1)) + '  ' + $lines[$i] + $pad + '  ' +
-         (Paint ([string][char]0x2502) (Blend 0.9)) + "`n")
-}
-Say ('  ' + (Paint ([string][char]0x2570 + ($h * $wide) + [string][char]0x256F) (Blend 0.9)) + "`n")
-if ($Live) {
-    # a last second of the thing itself, as wide as the box, then it settles to one quiet line
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    while ($clock.Elapsed.TotalSeconds -lt 1.2) {
-        Say ("`r   " + (Spectrum $wide ($clock.Elapsed.TotalSeconds * 1.4) $wide))
-        Start-Sleep -Milliseconds 33
-    }
-    Say ("`r   " + (Spectrum $wide 0.0 0) + "`n")
-}
+$secs = [Math]::Ceiling($Took.Elapsed.TotalSeconds)
+$title = if ($current) { "$version is up to date" }
+         elseif ($before) { "$version is ready, updated in $secs s" }
+         else { "$version is ready, installed in $secs s" }
+$rows = @(@('Start it', 'spektr'), @('Every option', 'spektr --help'),
+          @('Something wrong', 'spektr --doctor'), @('Remove it', 'spektr-uninstall'))
+Say "`n"
+if ($Live) { Say (Row (' ' * $Wide)) }
+Say (Row ("   $Strong" + $title.PadRight($Wide - 3)))
+Say (Row (' ' * $Wide))
+foreach ($r in $rows) { Say (Row ("   $Soft" + $r[0].PadRight(18) + $White + $r[1].PadRight($Wide - 21))) }
+if ($Live) { Say (Row (' ' * $Wide)) }
+foreach ($note in $notes) { Say "`n  $(Bold '!') $note" }
+if ($notes) { Say "`n" }
 Say "`n"
 
-try { [Console]::OutputEncoding = $oldEncoding } catch {}
-
 if ($Live -and -not $env:SPEKTR_NO_LAUNCH -and -not [Console]::IsInputRedirected) {
-    $answer = Read-Host '  Start spektr now? [Y/n]'
-    if ($answer -notmatch '^[nN]') { & $Exe }
+    if ($Color) { Say "$Esc[?25h" }
+    Say '  Play some music, then press Enter to start spektr (n to stop here) '
+    if ("$([Console]::ReadLine())" -notmatch '^\s*[nN]') { $State.Launch = $true }
 }
+} catch {
+    if ("$($_.Exception.Message)" -ne 'spektr-stop') {
+        Say "`n  $Red$Cross$Reset $(Bold 'The installer tripped over something it did not expect.')`n"
+        Say "    $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))`n"
+        Say "    Please tell us: https://github.com/$Repo/issues`n"
+    }
+    Say "`n"
+    $State.Failed = $true
+} finally {
+    if ($Color) { Say "$Esc[?25h$Reset" }
+    if ($State.Temp) { Remove-Item $State.Temp -Force -ErrorAction SilentlyContinue }
+    if (Test-Path $Fresh) { Remove-Item $Fresh -Recurse -Force -ErrorAction SilentlyContinue }
+    if ((Test-Path $Spare) -and -not $State.ContainsKey('Swapping')) { Remove-Item $Spare -Recurse -Force -ErrorAction SilentlyContinue }
+    try { [Console]::OutputEncoding = $oldEncoding } catch {}
+}
+if ($State.ContainsKey('Launch')) { & $Exe }
+# An exit code for whoever ran this as a file. Under `irm | iex` an exit would close the window.
+if ($State.ContainsKey('Failed') -and $PSCommandPath -and (Split-Path -Leaf $PSCommandPath) -eq 'install.ps1') { exit 1 }
 }

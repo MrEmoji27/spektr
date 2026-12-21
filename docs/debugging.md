@@ -710,7 +710,9 @@ not get that far. Find the words you see, then go to the section.
 | `Windows protected your PC` | [SmartScreen](#smartscreen) |
 | `Access is denied`, `spektr.exe` is gone, `Failed to load Python DLL`, `contains malicious content` | [Blocked by the PC](#blocked-by-the-pc) |
 | spektr was installed yesterday, today it is gone | [Lab PCs forget](#lab-pcs-forget) |
-| `spektr is not recognized`, `spektr: command not found` | [Not on PATH](#not-on-path) |
+| `spektr is not recognized`, `spektr: command not found`, an old spektr starts | [Not on PATH](#not-on-path) |
+| `The download does not match the release` | [Changed on the way](#changed-on-the-way) |
+| The installer says `spektr is running` | [Still running](#still-running) |
 | `IPersistFile::Save failed; code 0x8007007B` | [The 0.6.0 setup bug](#the-060-setup-bug) |
 | pip says `from versions: none` | [Python too old](#python-too-old) |
 | `error: externally-managed-environment` | [pip not allowed](#pip-not-allowed) |
@@ -719,11 +721,15 @@ not get that far. Find the words you see, then go to the section.
 | The installer says PortAudio or libpulse is missing | [Linux audio libraries](#linux-audio-libraries) |
 | `running scripts is disabled on this system` | [Scripts disabled](#scripts-disabled) |
 
+A failed update never costs you the spektr you had. The installer puts the new one
+beside the old one, runs it, loads every mode, and only then swaps them (since
+2026-12-21). If it stops, it says so and the old one still works.
+
 Two things are true of almost all of these. First, nothing is wrong with spektr
 or the download; the machine said no. Second, there are three ways in, and a PC
 that blocks one often allows another:
 
-1. The one-line install. A single `spektr.exe`, or a single `spektr` on Linux.
+1. The one-line install. A folder with `spektr.exe` in it, or a single `spektr` on Linux.
 2. Python: `py -m pip install --user spektr-audio` on Windows, then
    `py -m spektr_audio`.
 3. uv, which brings its own Python and needs no admin: install
@@ -784,6 +790,26 @@ SPEKTR_FROM="$PWD/spektr" sh install.sh
 pip behind a proxy takes `--proxy http://host:port`; ask whoever runs the
 network for the address.
 
+### Changed on the way
+
+**What you see.** `The download does not match the release.`
+
+**What it is.** GitHub publishes a checksum for every file. The installer works out
+its own from what came down, and the two differ. Something between GitHub and you
+changed the file: a proxy that rewrites downloads, or a cache holding a broken copy.
+
+**Fix.** Run it again. If it says so twice, use another network. Do not run the file
+you got.
+
+### Still running
+
+**What you see.** `spektr is running`, and the installer waits.
+
+**What it is.** Windows does not let anyone replace a program while it runs.
+
+**Fix.** Press `q` in spektr. The installer sees it close and goes on. No spektr on
+screen? Look for `spektr.exe` in Task Manager and end it.
+
 ### SmartScreen
 
 **What you see.** A blue box: `Windows protected your PC`, when you open
@@ -799,7 +825,7 @@ the PC's owner removed it; see the next section.
 
 **What you see.** Any of these:
 
-- The one-line install gets as far as the Start Menu entry, then says Windows
+- The one-line install stops at **Checking it starts** and says Windows
   would not let `spektr.exe` run (`Access is denied`), or that something deleted
   it. Older copies of the installer crash here with a raw `Start-Process` error.
 - `spektr.exe` was there and now is not in `%LOCALAPPDATA%\spektr`.
@@ -810,9 +836,9 @@ the PC's owner removed it; see the next section.
 
 **What it is.** The PC is locked down. School labs and work laptops often do not
 let you run programs from your own user folder (AppLocker or a similar policy),
-and antivirus often deletes a program it has never seen before. spektr.exe
-unpacks itself into your temp folder each time it starts, and that folder is
-blocked too. The last message is antivirus refusing the idea of "download a
+and antivirus often deletes a program it has never seen before. The single
+spektr.exe unpacks itself into your temp folder each time it starts, and that
+folder is blocked too; the one-line install and the setup do not do that. The last message is antivirus refusing the idea of "download a
 script and run it", whatever the script is. To such a policy spektr is a
 stranger. Nothing is wrong with spektr and nothing is wrong with the download.
 The PC said no.
@@ -847,10 +873,14 @@ stick and run it from there, if the PC lets you.
 is not recognized` on Windows, or `spektr: command not found` on Linux.
 
 **What it is.** PATH is the list of folders your terminal searches for commands.
-The installer adds spektr's folder to it, but a terminal reads PATH once, when it
-opens. The one you installed from is older than the change. On Linux, the
+The installer adds spektr's folder to it, for the window you pasted the line into and for
+new ones. Any other window that was already open read PATH before the change. On Linux, the
 installer puts spektr in `~/.local/bin`, and some systems leave that folder off
-PATH; the installer tells you when.
+PATH; the installer tells you when, and prints the one line that fixes it for your shell.
+
+**An old spektr starts instead?** Two copies, and the first one on PATH wins. Usually the
+other one came from pip. The installer names it. `py -m pip uninstall spektr-audio` removes
+it on Windows; `where.exe spektr` (or `command -v spektr` on Linux) shows which one runs.
 
 **Fix.** Open a new terminal. With the setup (spektr-...-setup.exe), a terminal opened from the
 Start menu or Explorer sees the new PATH at once since 2026-12-09; an older setup needed a
@@ -956,7 +986,8 @@ start spektr with `py -m spektr_audio`; it always works.
 
 **Fix.** In order:
 
-- Use uv. Its Python runs on much older systems.
+- Use uv. Its Python runs on much older systems. The one-line install goes that way by
+  itself when the binary does not start.
 - Use the one-line install, or uv.
 - `chmod +x spektr`, then `./spektr`.
 - Point it at a folder you own:
@@ -968,7 +999,7 @@ TMPDIR=~/.cache/spektr-tmp spektr
 
 ### Linux audio libraries
 
-**What you see.** The installer says `missing PortAudio` or `missing libpulse`,
+**What you see.** The installer says `PortAudio missing` or `libpulse missing`,
 with a command. Or spektr starts and nothing moves.
 
 **What it is.** spektr talks to your sound system through two libraries the

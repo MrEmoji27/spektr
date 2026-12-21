@@ -11,6 +11,21 @@ port version that is.
 
 ## spektr 0.7.0
 
+**The one-line install, rebuilt (2026-12-21).** `install.ps1` shipped the single exe, which unpacks
+itself on every start: 2.4 to 2.7 s before anything happens, measured on `--version`. The folder
+build takes 0.15 s. It is now a release file of its own, `spektr-windows.zip`, no bigger to
+download, and the installer takes it; a release without one (0.6.0) still gives the exe. Both
+installers now put the new copy beside the old one, check it against GitHub's checksum, run it and
+load every mode, and swap last, so a bad download leaves the spektr you had. They skip the download
+when you are up to date and offer to start spektr at the end.
+
+Two faults went with it. The Windows one wrote PATH through .NET, which turns `%USERPROFILE%\bin` in
+your own entries into a fixed folder and the whole value into plain text; it edits the registry
+value as stored now. And `spektr-uninstall` removed its whole folder, other people's files in a
+shared `SPEKTR_DIR` included; it removes its own files. Colours are the site's: white on `#0000f2`,
+nothing else tinted. Tests in `test_installers.py`; both release builds install themselves with
+their script before they upload.
+
 **Faster: Lyric Line and Lyrics as real text (2026-12-21).** All 106 modes were timed live in
 Windows Terminal at 190x50, and Lyric Line came last. Turning a picture of big letters into sixel
 was numpy work, 19 ms of a 31 ms picture. It is C now, 1.6 ms, the same bytes, and the numpy way
