@@ -74,8 +74,8 @@ which answers JSON with the LRC base64-encoded in `content`. Kugou puts credits 
 a `Title - Artist` line in the first second. Lyrics that only exist under a title in another
 script (YOASOBI's 夜に駆ける) do not match a romanised title; lrclib usually has those.
 
-Two more sources were tried and left out on 2026-10-03: NetEase (`music.163.com`) fails its
-TLS handshake on this user's network, and lyrics.ovh's certificate has expired. The check is
+Two more sources were tried and left out on 2026-10-03: NetEase (`music.163.com`) fails its TLS
+handshake on some networks, and lyrics.ovh's certificate has expired. The check is
 not switched off for a lyrics site.
 
 A whole lookup has `FETCH_BUDGET_S` (12 s); a later service is skipped when less than a
@@ -109,7 +109,7 @@ search and two lyrics. Since 2026-10-09 it is 17, see below, plus busy retries.
 
 ## NetEase, QQ Music and JioSaavn (2026-10-09)
 
-The user asked for more sources for Hindi, Telugu, Tamil and other Asian songs.
+Hindi, Telugu, Tamil and other Asian songs needed more sources.
 
 - `_netease`: `music.163.com/api/search/get?s=<title artist>&type=1`, then
   `api/song/lyric?id=<id>&lv=1&kv=1&tv=-1` (`tv=-1`: no translation). The LRC is in
@@ -137,7 +137,7 @@ The user asked for more sources for Hindi, Telugu, Tamil and other Asian songs.
 ## The cache
 
 Memory only, for the session (`_SESSION_CACHE`, keyed on artist and title, lower case).
-Nothing about a song is written to disk; the user asked for that. A song with no lyrics is
+Nothing about a song is written to disk, on purpose. A song with no lyrics is
 remembered as `None` until spektr quits. A network failure, at any of the services, is not
 remembered: a timeout is a bad day, not a song with no lyrics. That is why each request
 returns a second value, whether the answer is worth keeping; only a 404 or a real answer is.
@@ -225,7 +225,7 @@ and reads it with `getattr` defaults, so a frame drawn with no app behind it sti
   - Kuwo sends `&` in artist names as the six characters `\u0026`; `_AMP` reads it back.
 - Musixmatch was tried and left out (2026-10-09): its desktop API answers every song with
   the same made-up lyric to a client it does not trust. NetEase, QQ Music and JioSaavn were
-  added at the user's word; see below.
+  added later; see below.
 - `_choose`: timed beats untimed, and lyrics already in Latin letters beat the Indian
   scripts (a person spelled them, not a rule). When replacing lyrics that were found, only
   a Latin version of the same recording will do: about the same length, so its timestamps

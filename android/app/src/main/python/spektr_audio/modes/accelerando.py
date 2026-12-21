@@ -1,6 +1,6 @@
 """Accelerando: a plain under a turning sky, where the music is the clock.
 
-Time runs at a pace set by the tempo (user, 2026-12-01): ordinary music turns the sky a day a
+Time runs at a pace set by the tempo (2026-12-01): ordinary music turns the sky a day a
 minute, smoothly; from 120 BPM it speeds up on a square, eight times at 180 and over, so fast music
 drives it crazy, like the wild modes without their slam. A build hurries it and a drop sends days
 racing past, but only on fast music (``wild``); when a rush is spent time settles on a new dawn.
@@ -22,8 +22,7 @@ from .lanterns import _hear
 TAU = 2.0 * math.pi
 #: Where the ground starts, as a share of the height.
 HORIZON = 0.62
-#: The clock's pace, in days a second, set by the tempo (user, 2026-12-01: "tied to the bpm so high
-#: bpm songs will drive it crazy ... at usual music it will go at a smooth pace"; it ran a day in
+#: The clock's pace, in days a second, set by the tempo (2026-12-01; it ran a day in
 #: 8-36 s on instrumentals, a step a beat grew with every BPM and with the loudness). PACE_CALM up
 #: to PACE_FROM_BPM, growing on a square up to PACE_WILD times at PACE_TO_BPM and over.
 PACE_CALM = 1.0 / 60.0          # a day a minute
@@ -160,7 +159,7 @@ def wild(bpm: float) -> float:
 #: The clock, shared by the copies of the mode's state one widget keeps (a detail each: plain,
 #: double, fine; and the banner's small picture), by the owner the widget writes in each
 #: (``state["_owner"]``). A mode moved to another detail "starts over" there: on a resume after a
-#: pause the sky jumped back to dawn (user, 2026-12-01). It moves once a frame. A state with no
+#: pause the sky jumped back to dawn (2026-12-01). It moves once a frame. A state with no
 #: owner (tests, the audit's quiet and loud copies) keeps its own.
 CLOCK_KEYS = ("day", "day_to", "rush", "high", "settle", "build_t", "seen_drops", "hist")
 _CLOCKS: dict = {}

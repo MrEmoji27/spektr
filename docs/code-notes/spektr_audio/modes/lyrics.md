@@ -87,12 +87,12 @@ sung, align)` and the app shapes it (LyricOverlay.kt): low colour whole, high co
 `sung` clusters, from the right in a right-to-left script. Nothing is refused in native.
 `ctx.lyric_align` (`_align`, `_x`): left (as always), centre, right, for the lines, the dots and the
 song's name; "II paused" takes the far side. The foot note ("plain lyrics...", "timing
-estimated...") is gone: the user found it noise. The time and the bar stay.
+estimated...") is gone: it was noise. The time and the bar stay.
 
 ## What the app had and the terminal did not (2026-11-14)
 
 The Android app grew a lyrics page: sweep, word pop, second line, timing, a chorus that glows.
-The user asked for most of it here. What cells can do is in; what they cannot is not.
+What cells can do is in; what they cannot is not.
 
 - **The sweep** is not this file's business. The app snaps `progress` before the mode sees it
   (`lyrics.snap_sweep`, setting `lyric_sweep`). So every lyric mode follows it for free.
@@ -112,7 +112,7 @@ The user asked for most of it here. What cells can do is in; what they cannot is
 
 ## The pop and the reading, for the other lyric modes (2026-11-14)
 
-The user's word the same day: "add the pop and reading to the other lyric modes too". Two
+The pop and the reading went to the other lyric modes the same day. Two
 helpers here do it, so six modes do not each grow their own.
 
 - **`pop_sweep(ctx, row, chars, sung)`**. Every mode already has `sung`: per letter of a row, 0

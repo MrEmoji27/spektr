@@ -292,7 +292,7 @@ up to 20% brighter each. Without hits both are exactly as before (the multiplier
   hats brighten it by half, a change by double for a quarter second. (1.0, 1.0) without hits.
 - ECG: the big hits (`ctx.onsets`, react.py `BIG_HIT`) are written into the scrolling history as
   two-dot bright ticks (`ecg_marks`), a heart monitor's beats. The low band alone marked a quarter
-  of the history on the user's acid track (the 303's bassline lands there too); the whole kick
+  of the history on an acid track (the 303's bassline lands there too); the whole kick
   envelope lit nearly every column. With ticks on the big hits: 5.5 a second at 160 BPM, the old
   half of the history still dim (mean colour 19 against 15 without hits).
 - Strings: each string is plucked by its own hit band (`hit_band_of`), `0.4 + 0.6 x strength`,

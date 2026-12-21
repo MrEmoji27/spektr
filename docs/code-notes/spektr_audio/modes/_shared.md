@@ -159,8 +159,8 @@ it when this runs over 100k dots a frame.
 
 ## `hit_post` and `POST_GROUPS` (2026-11-07)
 
-For families whose own code stays as it was (fields: Chladni's 0.6 motion is pinned by the
-user's 2026-11-04 call), the reaction is laid over the finished picture. Called by the widget
+For families whose own code stays as it was (fields: Chladni's 0.6 motion is pinned since 2026-11-04),
+the reaction is laid over the finished picture. Called by the widget
 (main and banner mini) and the Android bridge right after the mode; never for plugins. The kick's
 pop (light over 0.6 x its own last half second) lifts the colours by 0.25 (`hit_lift`), snares and
 hats turn up to 5% of the already-bright lit cells to the top colour, a change lifts by 0.4 for
@@ -190,24 +190,24 @@ by the kick heard at it was tried and reverted the same day: see code-notes mode
 
 ## Retro is not wild (2026-11-29)
 
-The user: why is Retro bouncing. `wild_slam` goes by `families.place`, and the family tree
+Retro was bouncing. `wild_slam` goes by `families.place`, and the family tree
 had filed Retro under wild rides, so the sunset grid was zoomed 10% on every beat (and took the
 wild rainbow loop). It is in night scenes now. A family move changes how a mode is drawn:
 check `wild_slam` and `_rainbow_style` before moving one.
 
 ## Families removed (2026-11-29)
 
-``modes/families.py`` (nine families over the groups, 2026-11-26) is gone: the user's call, the
-merge moved modes and changed how some drew. ``wild_slam`` goes by ``group == "wild"`` plus
+``modes/families.py`` (nine families over the groups, 2026-11-26) is gone: the merge moved modes and
+changed how some drew. ``wild_slam`` goes by ``group == "wild"`` plus
 ``SLAM_MODES`` (Crosscurrent, asked for as the flagship); the games style by ``SLAM_GAMES``. The
 "rides" style went with the rides' slam. Where an earlier note here says family, read group.
 
 ## Mode tuning by family (2026-12-01)
 
-The user's brief: "the wild modes need to react wildly at high bpm and scenic modes are for low
-layed back instrumentals that do not punch thru so i want these modes to react to such music and
-hold that visual reactivity elegantly and fade gracefully". Scenic = the lofi group. Judged in
-old/new trial windows on the user's own playlist; the user: "the lofi and wild family are ok".
+The wild modes react wildly at a high BPM. The scenic modes are for laid-back instrumentals that do not
+punch through: they react to that music, hold it and fade gracefully. Scenic = the lofi group. Judged in
+old/new
+windows side by side.
 
 **Scenic (group lofi).** Measured first (docs probe family_probe, 30 s of Pigalle, Reverie,
 i was born to be alone, Adagio for Strings): the hit detector fires 11-17 times a second even on

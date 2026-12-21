@@ -344,7 +344,7 @@ With true black on (2026-11-09) a swatch is what the screen will show: backgroun
 colour `_oled_fg` picks, the ramp's dark end blackened (`_blacken`), except for an animated theme,
 which is never blackened. `set_oled` drops the cached swatches when the setting changes, and
 `EngineManager.useOled` reads them again if the picker had them. Until then the picker showed every
-theme as if true black were off, which is not how the user runs it.
+theme as if true black were off, which is wrong for anyone who has it on.
 
 *Line 472, above `step = max(1, len(hexes) // n)`:*
 
@@ -518,19 +518,19 @@ rising out must not take the next line's size.
 Seen on the tablet (2026-11-08): Lyrics with a Japanese song, paused, at home and in replay. NOT seen
 yet: the sweep and the glide during a playing song (needs music on the tablet).
 
-Hidden since the same day (user: keep the grid ones as a hidden feature): the row is "classic
+Hidden since the same day: the row is "classic
 lyrics", shown only after seven taps on "made by zemo" on the home screen
 (`EngineManager.unlockClassicLyrics`, pref `classic_lyrics`). Locked, the app always starts in
 "real", whatever was saved.
 
-Script fonts (2026-11-08, the user asked for Japanese, Hindi, Telugu, Malayalam and Tamil):
+Script fonts (2026-11-08: Japanese, Hindi, Telugu, Malayalam and Tamil):
 `EngineManager.SCRIPT_FONTS`, files in the app's `fonts/script` asset folder (Google Fonts, OFL, licences in
 `LICENSES-OFL.txt`), keyed `asset:<file>` in `stageFonts`; `EngineManager.typefaceFor` loads and
 caches them (a system family otherwise). The picker lists them after the system faces, grouped by
 script, each tile naming the font and showing a few words in its script. Minikin falls back to the
 system fonts for any letter a font lacks (Latin in a Telugu font, say). About 9 MB of APK.
 
-More script fonts (2026-11-08, the user asked for all supported native scripts and Latin): 43 more
+More script fonts (2026-11-08, all supported native scripts and Latin): 43 more
 Google Fonts families, OFL, in the same `fonts/script` asset folder, grouped by script in
 `EngineManager.SCRIPT_FONTS` (Japanese, Korean, Chinese, Hindi, Bengali, Punjabi, Gujarati, Kannada,
 Odia, Sinhala, Tamil, Telugu, Malayalam, Arabic with Urdu, Thai, Cyrillic, Greek, Latin).
@@ -538,16 +538,16 @@ Each script has two or three with different character; CJK faces are the smalles
 skipped at 8.4 MB). `HERO_NAMES` now names a shipped font for every language there (Japanese still
 Dela Gothic One). See FONTS_REPORT.md at the repo root for the per-font list and APK sizes.
 
-The name's easter egg (2026-11-08, the user asked): `Engine.song_language` gives the playing
+The name's easter egg (2026-11-08): `Engine.song_language` gives the playing
 song's language by its letters (`lyrictext.language`: the words found, else the title; "" for
 Latin, so a romanised song stays "spektr"), cached per found lyrics. `EngineManager` polls it
 once a second (`songLanguage`); `heroOnStop` (from `CaptureController.home`) sets `heroLocal`;
-`HERO_NAMES` in ShellUi.kt holds the name per language and its font (Japanese always Dela Gothic
-One, the user's pick; Hindi Rozha One; Tamil Mukta Malar; Telugu Ramabhadra; Malayalam Manjari;
+`HERO_NAMES` in ShellUi.kt holds the name per language and its font (Japanese always Dela Gothic One;
+Hindi Rozha One; Tamil Mukta Malar; Telugu Ramabhadra; Malayalam Manjari;
 the rest the system's). Taps on the home name or the small capture name toggle it.
 
-Sweep clip fix (2026-11-08, the user: "not all the words/characters are lit up ... only with native
-scripts"): `LyricStage.drawSwept` clipped the lit copy to each layout line's box, and Indian scripts
+Sweep clip fix (2026-11-08): `LyricStage.drawSwept` clipped the lit copy to each layout line's box,
+and Indian scripts
 draw marks above and below it (matras, bindu, the u-hook), so those stayed dim. The engine's
 progress was right (every line of the test song reached 1.0 at its span's end). The clip now reaches
 a line's height above the first line (a quarter into the gap otherwise) and half a line below
@@ -562,7 +562,7 @@ adds SINGLE_TOP | CLEAR_TOP; `LyricStage` redraws itself every frame while it ha
 the slot back when its window becomes visible. Checked: two plain launch intents leave the task at
 one activity.
 
-The lyric stage, second round (2026-11-08, the user asked for all five): the sheet is "s2" now,
+The lyric stage, second round (2026-11-08): the sheet is "s2" now,
 three fields before the lines: `kick` (modes/lyrics.py `_stage_kick`: the hit detector's low band
 or the onsets, easing over 0.2 s), `repeats` (`_repeats`: per line, how often the same words came
 before) and the readings (`_reading`: `lyrictext.normalise(..., latin=True)`, "" for Latin lines
@@ -576,7 +576,7 @@ SAVER_LINE_S), and the reading under a line in small dim type. "s1" sheets still
 
 ## TTY on the stage, wire s3 (2026-11-08)
 
-The user asked for TTY as real text, like Lyrics. TTY joined `STAGE_MODES`. `modes/tty.py` calls
+TTY is real text too, like Lyrics. TTY joined `STAGE_MODES`. `modes/tty.py` calls
 `stage_sheet(ctx, "tty")` and adds `band`: the rows between the prompt and the foot, as shares of
 the height. The grid keeps the terminal (title bar, prompt, notes, foot, scan line) and drops the
 history and the big line; Kotlin `LyricStage.drawTty` types the line in monospace and draws the
@@ -588,7 +588,7 @@ panel's tiles (Bootleg, TTY and Lyric Line in grid). "" when the font cannot dra
 
 ## Rainbow on Android (2026-11-08)
 
-The user found rainbow broken on Android. The desktop turns an animated theme's loop every
+Rainbow was broken on Android. The desktop turns an animated theme's loop every
 `RAINBOW_SECONDS_PER_CYCLE` (10.7 s) and spreads one turn across the width (`widget._animate_ramp`);
 the bridge did neither, so rainbow was a still stripe of hues by height. Now `render` shifts drawn
 cells' indices by `_rainbow_shift()` plus a per-column spread (`_rainbow`), the same picture as the
@@ -651,8 +651,8 @@ ctypes missing, odd libc: speed only
 
 ### _oled_fg
 
-The chrome's text on a true-black background. A light theme's text is near black (the user,
-2026-11-07: "with modus-operandi all the UI text goes black"), so it takes the theme's own pale
+The chrome's text on a true-black background. A light theme's text is near black (2026-11-07), so it
+takes the theme's own pale
 background instead, or a pale tint of its hot colour.
 
 ### _Words
@@ -895,8 +895,8 @@ bands between 0.04 and 0.11 in a slow swell across them, the wave 0.05 high, the
 onsets, no tempo. It fades up over 1.5 s. Left out: Scatter and Stereo (it barely shows),
 Maelstrom (a full plume, not subtle), Arc Storm (gone under the home dimming).
 
-A first try fed every mode a synthetic groove through the analyser. The user: too much, wanted a
-subtle drift on some modes. Reverted (0f6f57e).
+A first try fed every mode a synthetic groove through the analyser. That was too much; it is a subtle
+drift on some modes now. Reverted (0f6f57e).
 
 Tests: `test_on_the_home_screen_a_few_flat_modes_breathe`, `test_the_drift_is_faint`,
 `test_modes_outside_the_list_keep_their_own_quiet` in `tests/test_android_bridge.py`.

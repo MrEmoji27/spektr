@@ -3,7 +3,7 @@
     python tools/acid_bench.py                 # make the tracks, score classic and hits
     python tools/acid_bench.py --wav DIR       # also write the tracks as .wav to listen to
 
-The user's report (2026-11-07): on acid, with so much going on, the onset detector missed things
+The report (2026-11-07): on acid, with so much going on, the onset detector missed things
 and the modes did not react. The song library has no acid in it, so this makes some, with the
 answer key written down as it is made:
 

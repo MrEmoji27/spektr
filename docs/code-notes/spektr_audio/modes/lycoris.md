@@ -16,7 +16,7 @@ and `_stale` are shared by the dot mode and the GPU, so both run alike; the dot 
 
 ## Extra detail on the tablet (2026-11-27)
 
-The user: go for extra detail, since all it does is glow with the music. It is built once and only
+Extra detail, since all it does is glow with the music. It is built once and only
 lit after, so it can afford it: the bridge builds it on 5x the tablet's dots (`GPU_FINE`, the other
 new scenes 3x), and `GPU_SEGS` went 10 -> 16, so a petal's rims and veins and a stamen are fine
 separate curves. About 9,100 segments, 221 KB a frame. The opening redrew 15 times a second at
@@ -26,7 +26,7 @@ Python 2.5 ms a frame on the tablet. The terminal's dots are unchanged (golden).
 
 ## Pixels stepped it down while it opened (2026-12-09)
 
-The user: Higanbana "kept switching back to text" with sixel on. Live in Windows Terminal (temp
+Higanbana kept switching back to text with sixel on. Live in Windows Terminal (temp
 config, 190x50): at fine detail every picture during the open cost 40-60 ms. Pictures came about
 10 a second, so the flower moved more than 1/120 of its open between them and every one was a
 redraw. Fifteen slow in a row and the widget stepped it to double for the visit, on an idle machine

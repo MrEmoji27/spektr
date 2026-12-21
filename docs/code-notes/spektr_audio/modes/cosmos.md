@@ -979,10 +979,10 @@ Remnant: the core cools for three times the shell's life.
 
 ## Star Trails, a disc of rings (2026-11-07, fifth cut)
 
-Set aside the same day: the user preferred the longer-trails exposure below; the code is that one again.
+Set aside the same day for the longer-trails exposure below; the code is that one again.
 
-The packed sky (below) was "too big and not in sync; think of it as a bunch of rings together, with
-a trail". In a real exposure every star turns at the same rate for the same time, so every arc spans
+The packed sky (below) was too big and not in sync. Think of rings turning together, each with a trail.
+In a real exposure every star turns at the same rate for the same time, so every arc spans
 the same angle: that is the order the packed cut lacked (each arc had its own length and its band
 stretched it). Now:
 
@@ -999,7 +999,7 @@ At 120x36: quiet 3.5% of dots, 13% of cells; loud 7%, 25%; 0.5 ms a frame.
 
 ## Star Trails, a packed sky (2026-11-07, later)
 
-The user, after a star-trail timelapse: the whole sky covered with trails, no space between, the
+After a star-trail timelapse: the whole sky covered with trails, no space between, the
 colours forming one spectrum; slow and gentle at idle. The exposure design (an accumulation
 buffer fading with tau) could not: a trail was only as long as omega * tau, so a slow sky never
 filled, and the old tests capped exactly what was now wanted. Rewritten (`_rings`):
@@ -1020,7 +1020,7 @@ frame. The blur and the exposure are gone (`_blur_merge`, `_angular_gap`, `_expo
 
 ## Shooting Star, trails and clusters (2026-11-07)
 
-The user: meteors "blaze past"; wanted the anime look, a fast head leaving a visible trail that
+Meteors blazed past. The aim is the anime look, a fast head leaving a visible trail that
 fades slowly toward where it went, a bunch of small ones following as a cluster, a gentle one on
 lo-fi, one now and then at idle. Each meteor is a dict with its own `trail` (where the head has
 been, with times); every point fades on the meteor's own `fade` time (0.2-0.3 s; a fragment's
@@ -1035,8 +1035,8 @@ of a drop 16 clusters and 16 singles.
 
 ## Two skies: Shooting Star, calm, and Static Shooting Star, the scene (2026-11-15)
 
-First cut the same day turned Shooting Star itself into a scene. Wrong reading. The user: the
-trouble was that the meteors were too fast and too often; it should move at a scene's pace, not
+First cut the same day turned Shooting Star itself into a scene. Wrong reading. The trouble was that the
+meteors were too fast and too often; it should move at a scene's pace, not
 become one. And the scene was good, so keep it under its own name.
 
 So `_shoot(ctx, key, scene)` draws both. `_sky(dr, dc, scene)` picks the numbers.
@@ -1063,8 +1063,7 @@ Tests: `tests/test_cosmos_family.py`, the block for both modes.
 
 ## The rare meteor (2026-11-16)
 
-The user: a twinkle at the end of a few shooting stars, their trail a bit brighter, "only a very
-few and not all". Both modes, same code.
+A twinkle at the end of a very few shooting stars, their trail a bit brighter. Both modes, same code.
 
 `_throw` rolls `_SPARK_ODDS` (0.12) for the lead. Fragments never. A winner gets `star` True and a
 cut `life`, so it stops inside the sky instead of leaving it: 40 to 70% of its way across, or near
@@ -1086,7 +1085,7 @@ The roll comes from the sky's own rng, so the golden frames of both modes moved.
 
 ## Star Trails, longer trails (2026-11-07)
 
-The user: longer trails, more of the screen filled. `_TRAIL_TAU` 3.2 -> 7.0 s, `_TRAIL_FILL` 0.95 ->
+Longer trails, more of the screen filled. `_TRAIL_TAU` 3.2 -> 7.0 s, `_TRAIL_FILL` 0.95 ->
 2.5 star gaps (arcs now run into each other along a ring), `_TRAIL_BLUR_GAIN` 3.5 -> 1.2 (with long
 trails the blur smeared the outer rings into bands). Measured on the acid track at 160x45: 11% ->
 28% of dots lit. Tried 3 gaps (38%, nearly whole rings) and 6 (59%, solid rings, no stars left).
@@ -1094,7 +1093,7 @@ The fill test now measures dots (20-40%), not cells: thin arcs light many cells 
 
 ## Star Trails, fuller and calmer (2026-11-05)
 
-The user asked: fill more of the screen, more responsive, slower "shooting stars". Done as:
+The aim: fill more of the screen, more responsive, slower "shooting stars". Done as:
 
 - stars: `dr * dc * _TRAIL_DENSITY` (1 per 190 dots), radius `sqrt(uniform)` so they spread evenly
   over the area, from `_TRAIL_INNER` of the way out. Was one per ten dots of the outer

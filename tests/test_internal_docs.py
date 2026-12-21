@@ -13,6 +13,7 @@ local to one clone and silent when it fails. This is the part that travels.
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -107,3 +108,36 @@ def test_no_key_material_is_tracked():
         or p.endswith("key.properties")
     ]
     assert not suspicious, "key material is tracked: " + ", ".join(suspicious)
+
+
+#: How a note that quotes a conversation starts. "The user's settings", "tells the user" and the
+#: like mean whoever runs spektr, and are fine.
+CHATTER = re.compile(
+    r"\b[Tt]he user(?: \([^)]*\))?: |(?<!\w)\((?:the )?user[,:)]"
+    r"|\bUser: |, the user[:,] "
+    r"|\b[Tt]he user (?:asked for (?:an?|it|the|all) |wanted|sent|found|saw|said|agreed|preferred)"
+    r"|\buser's (?:pick,|idea|word|call|brief|screenshot|playlist)|\b[Mm]y (?:guess|bug)")
+
+
+#: Cheap first look: no such word, no line to test.
+CHATTER_HINT = re.compile(r"[Uu]ser|[Mm]y (?:guess|bug)")
+
+
+def test_public_text_says_what_the_code_does_not_who_asked():
+    """Notes, comments and the changelog give the reason, never the conversation behind it."""
+    found = []
+    for name in _tracked():
+        if (not name.endswith((".md", ".py", ".kt", ".ps1", ".sh"))
+                or name.startswith("android/app/src/main/python/spektr_audio/")
+                or name == "tests/test_internal_docs.py"):
+            continue
+        path = ROOT / name
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if not CHATTER_HINT.search(text):
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            if CHATTER.search(line):
+                found.append(f"{name}:{n}: {line.strip()[:90]}")
+    assert not found, "say the reason, not who asked:\n" + "\n".join(found)

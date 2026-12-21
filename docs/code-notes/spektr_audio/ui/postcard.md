@@ -8,17 +8,17 @@ Tetris, Tetris Wide, Spider Lily, four JP modes) and fell back to the name card.
 as a flat line or a few specks: a mode's idea needs room. And it cost a second mode draw a frame.
 
 **Why not half blocks?** The first cut (2026-12-03) summed each cell's light into two half-block
-pixels. A one dot line became a smear a pixel tall, and a dim stipple a wash. The user, 2026-12-07:
-"blurry and all the detail is gone". Braille has eight dots a cell, four times the pixels, and the
+pixels. A one dot line became a smear a pixel tall, and a dim stipple a wash. It was blurry and lost the
+detail (2026-12-07). Braille has eight dots a cell, four times the pixels, and the
 modes are drawn in dots anyway.
 
 **How.** `dots` unpacks the picture into its screen dots, 4 x 2 a cell: braille by its own bits,
 a glyph in GLYPHS (blocks `▁`..`█`, half and quarter blocks, shades, `•` `─` `│` and the like)
 by the dots of its shape, a pad (PADS: `·` `.` `∙` `░`, a panel's unlit cells) by none, any other
 glyph lighting its cell evenly at TEXT_LIGHT, a painted background whole. Why: the JP modes fill
-the screen with `·` pads and `▆` LEDs. Counted as TEXT_LIGHT a cell, every card went solid (the
-user, 2026-12-07: "in the jp modes the postcard banner is broken"). A first fix drew pads by their
-shape; shrunk, a field of them came out as speckle ("needs a lil more refining"). Now pads draw
+the screen with `·` pads and `▆` LEDs. Counted as TEXT_LIGHT a cell, every card went solid in the JP
+modes (2026-12-07). A first fix drew pads by their
+shape; shrunk, a field of them came out as speckle. Now pads draw
 one dim dot a card cell, always the same dot, wherever the patch holds a pad and nothing else
 lit: an even grid that reads as the panel. Only dots at least half lit start a line. `thumbnail`
 cuts them into patches, one per card dot (about 7 x 4 screen dots at sixel 2x), and lights a

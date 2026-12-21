@@ -5,8 +5,7 @@ Added 2026-10-02 (stage 2 of the Tetris plan). Redone a fourth time 2026-10-03.
 
 ## What it is
 
-Four [Tetris](tetris.md) games merged into one well. The user: "merge the 4 tetris instance as
-one and dont scale it just make 4 of them as one like merge them". So: one board 40 columns
+Four [Tetris](tetris.md) games merged into one well. Not one board scaled up: one board 40 columns
 wide (`_COLS` times four), its cells exactly the classic size (`cw = 2 * ch`, never wider), one
 pair of walls, one floor. Four players drop pieces into it at once. A line clears only when
 all 40 cells of it are full. `tetris_wide.py` is one call, `tetris.draw_well(ctx, "tetris_wide")`.

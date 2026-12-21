@@ -1,7 +1,7 @@
 # `spektr_audio/modes/christmas.py`
 
-Notes for Christmas Tree (see [the index](../../README.md)). Asked for by the user on 2026-12-09:
-a scenic mode like Higanbana, a giant, highly detailed tree that lights up with the music the way
+Notes for Christmas Tree (see [the index](../../README.md)). Made 2026-12-09: a scenic mode like
+Higanbana, a giant, highly detailed tree that lights up with the music the way
 Lanterns does.
 
 ## The plan
@@ -94,7 +94,7 @@ discs cover 90% of the terminal's tree dots; Android knows it; a frame at fine i
 
 ## The trunk up the middle (2026-12-09)
 
-The user: "I can't see the tree in the centre." The trunk only ran from the snow to under the
+The tree did not show in the centre. The trunk only ran from the snow to under the
 lowest boughs, and the middle present stood on its foot. Now it runs up to the leader, flared at
 the snow and thin at the top, two bark lines all the way and four low down. The needles and twigs
 over it are left out where they are made (`_bare`): all of them on it, fewer out to 1.5 of its
@@ -105,7 +105,7 @@ the places they had.
 
 ## Its own colours (2026-12-10)
 
-The user: green for the branches, red for the bulbs, gold for the star, presents in different
+Green for the branches, red for the bulbs, gold for the star, presents in different
 colours, a theme only this mode has. A theme is one ramp, and a mode only says how bright a cell
 is, so the tree brings its own paint table: `PAINT_COLOURS`, ten groups of `PAINT_LEVELS` (17)
 steps, dark to full to a little pale (`PAINT_PALE`: the reds barely, or a lit bulb reads pink).
@@ -127,11 +127,11 @@ turn on those frames. The bridge's `set_tree_colours` is the desktop's `christma
 
 ## The backdrop, and dark without music (2026-12-10)
 
-The user: the background read as Space and Snow pasted behind the tree; and the tree should not
+The background read as Space and Snow pasted behind the tree; and the tree should not
 light up with no music (terminal only: the app shows a preview before capture).
 
 - Nothing behind the tree but the night: no stars (kind SKY is unused now; its tint still colours
-  the shooting star's tail). A far hill with firs was tried the same day; the user had it removed.
+  the shooting star's tail). A far hill with firs was tried and removed.
 - `_ground`: the bank stippled by the blue-noise rank mask (even, not random static): dense at the
   crest (`exp(-7 d)`), thicker near the tree.
 - `_spend`: the draws the old sky and ground took from the tree's rng, still taken, so the boughs and

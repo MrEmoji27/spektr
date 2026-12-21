@@ -653,7 +653,7 @@ def _calm(viz, W, scale, n=None, ms=6.0):
 
 
 def test_a_step_down_from_a_busy_machine_comes_back_once_it_is_calm(monkeypatch):
-    """One spell of heavy load left Lanterns coarse for the whole visit (user, 2026-12-03). Slow
+    """One spell of heavy load left Lanterns coarse for the whole visit (2026-12-03). Slow
     while other programs had the machine, it goes back up once they let go: after the wait and a
     run of quick paints, never before."""
     viz, now, load, W = _down_viz(monkeypatch)
@@ -842,7 +842,7 @@ def test_a_lyric_mode_shown_as_text_for_a_message_gets_pixels_again_with_the_wor
 
 @pytest.mark.skipif(not textraster.available(), reason="real text needs Windows GDI")
 def test_a_banner_closing_over_the_lyrics_gets_its_cells_blanked(tmp_path, monkeypatch):
-    """2026-12-09 (the user's screenshot): a notice over Lyrics with real text closed, and its
+    """2026-12-09: a notice over Lyrics with real text closed, and its
     bar and letters stayed on screen. Windows Terminal draws text over a picture, and the stage
     blanked cells only for its first picture, so the banner's text was never erased. Now the
     rows a banner leaves get blanked (ECH) before the picture goes back over them."""

@@ -549,7 +549,7 @@ _TUNNEL_FADE_FLOOR = 1.3
 _TUNNEL_RING_FLOOR = 0.8
 _TUNNEL_RING_GAP = 1.8
 
-# 2026-11-07 the user: rings froze at idle. Silence still drifts, slowly,
+# 2026-11-07: rings froze at idle. Silence still drifts, slowly,
 # instead of stopping; music keeps the beat-driven speed above.
 _TUNNEL_IDLE_RIBS_PER_S = 0.08
 

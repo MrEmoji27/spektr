@@ -112,8 +112,8 @@ the contrast walk (uRamp: its two ends on the palette).
 
 ## LANTERNS_FS and runGpuField (2026-11-24)
 
-The user: the scenic modes look weird on the tablet, and then "make sure these modes are as
-detailed as the screen size is available". Lanterns, drawn by the engine in cells, had a third of
+The scenic modes looked wrong on the tablet, and were coarser than its screen allows. Lanterns, drawn by
+the engine in cells, had a third of
 the terminal's dots and cost 4-7 ms of Python a frame, so double detail was out of reach.
 
 Now the engine sends 97 floats a frame (`planes == 7`) and `LANTERNS_FS` works out every dot at
@@ -210,7 +210,7 @@ draws their dots round. The GPU would only save about 1.5 ms of CPU.
 power 2 or 3), continuous where the terminal reads a 1024-step table. Tablet: 60 fps at 1.19 px,
 4.1 and 5.0 ms.
 
-2026-11-25, Locket's lower arcs broke up (user). A width in heart radii is thick on the heart's
+2026-11-25, Locket's lower arcs broke up. A width in heart radii is thick on the heart's
 sides and thin on its lower arcs, where the radii change fastest across the screen. `LOCKET_FS`
 now measures each distance against the slope of the heart radii, worked out from the formula
 (scale = rad / rh(angle); the outline's slope blended between neighbouring angles) and taken
@@ -226,7 +226,7 @@ fast ones as streaks fading back to the middle), 25 Auroras (`AURORA_FS`: the ri
 profile per pixel from the bands, the sway smooth where the terminal moves whole columns), 26
 Retro (`RETRO_FS`: sun, perspective floor and smooth scrolling rows, the spectrum's skyline from a
 row of floats in `uTown` via `uploadRow`, up to 32 twinkling stars). Not yet seen on the tablet
-(the user asked it be left alone, 2026-11-25).
+(2026-11-25).
 27 Radial (`RADIAL_FS`: spokes by the band at their angle, blended where the terminal steps through
 512) and 28 Arcs (`ARCS_FS`: a ring per band at its peak's radius, brighter by the band at its
 angle); both 81 floats (`POLAR_FLOATS`). Not yet seen on the tablet.
@@ -247,7 +247,7 @@ fine as the screen. Shaders are checked with glslang before they go to the devic
 `spektr_android.GPU_FINE`: GPU scenes the bridge builds on a finer grid, as a factor on the cells
 (Night Train, Accelerando, Spider Lily, Higanbana: 3). The mode gets a copy of the context with
 `w` and `h` times the factor; the shaders read the design size from the floats, so nothing else
-changes. On the tablet's own 226 x 136 dots a dot was 11 px and the user found the scenes coarse;
+changes. On the tablet's own 226 x 136 dots a dot was 11 px and the scenes were coarse;
 at 3x (678 x 408) they are drawn about as fine as the terminal draws them at sixel 2x.
 
 Crosscurrent (2026-11-28), the one dot mode, takes it too (3). `crosscurrent_gpu(ctx, fine)` puts
@@ -277,12 +277,12 @@ cannot see it; only the tablet can.
 `JP_LED_FS` (JP Bars, JP Drift) and `JP_PULSE_FS` drew every unlit bulb as a filled lens at ramp
 index `recede * 0.6`, on the idea that a lower index is darker. It is not. Ramp index is a place
 on the theme, not a brightness. On ruby the lens came out at contrast 1.78 against black and the
-lowest lit bulbs at 1.82: the same red, every bulb filled, a wall (the user: "its all red"). On
+lowest lit bulbs at 1.82: the same red, every bulb filled, a wall. On
 gruvbox the lens was brighter than the lit bars. Now an unlit bulb is its outline only (JP LED: a
 rim 0.05 of a row thick; Pulse: a thin line at each end of the segment), in the measured recede
 colour itself (`recede_index`, contrast 2.2). Little ink, so the lit bars carry on every theme,
 like the terminal's small `·`.
 
-Same day, after a mock of lens / outline / none, the user chose none: unlit bulbs and segments
+After a mock of lens / outline / none, it is none: unlit bulbs and segments
 are not drawn at all here. Only lit bulbs, lamps and peaks show. (The terminal keeps faint dots:
 see the jp.py note.)

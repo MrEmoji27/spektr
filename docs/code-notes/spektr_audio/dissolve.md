@@ -699,7 +699,7 @@ rather than cutting to the incoming frame on the frame it resized.
 
 ## The clean morph on cells (2026-11-16)
 
-The user: the morph must not lag or break with the glow shader on. The shader runs in the
+The morph must not lag or break with the glow shader on. The shader runs in the
 terminal and costs us nothing. What lagged was our own frame: at double detail (pixels, 380x100
 cells, 304,000 dots) `_reveal` unpacked both pictures to dots, compared, and packed again.
 5.3 ms a frame.
@@ -749,8 +749,8 @@ and compares every kind pair, three sizes, gathers, pushes.
 
 ## The swarm (2026-11-27)
 
-The user's idea: rearrange half the old picture's pixels and draw the rest, for a better switch
-and a lighter one. `Swarm(old)` reads the old picture once, at the switch:
+Rearrange half the old picture's pixels and draw the rest: a better switch and a lighter one.
+`Swarm(old)` reads the old picture once, at the switch:
 
 - Its dots below `SWARM_SHARE` (0.5) in the blue-noise rank fly; the rest stay and fade out by
   `SWARM_FADE` (0.6), higher ranks last.

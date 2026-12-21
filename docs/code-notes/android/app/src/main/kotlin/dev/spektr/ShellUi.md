@@ -91,9 +91,9 @@ the flicker.
 - **bars**: the word is a spectrum of thin columns that bounce (`barLevel`), then lock left to
   right (`barLock`), each locked column showing its slice of the letters; faint bars and bright
   caps fade as they lock. Idle (`barsIdle`): every 7 s a wave drops black LED cells, whole square
-  cells a column wide, through the columns to a depth new each pass, and they climb back. The
-  user's picks: black cells, no lit edge, nothing drawn outside the word.
-- The light everywhere is the ramp's brightest colour, never white (user).
+  cells a column wide, through the columns to a depth new each pass, and they climb back. Black cells,
+  no lit edge, nothing drawn outside the word.
+- The light everywhere is the ramp's brightest colour, never white.
 
 ## Modifier
 
@@ -119,7 +119,7 @@ things and the caller draws the line under the whole row.
 
 The player's previous, play or pause, next, in a 44 dp pill drawn like `ModeStepper`'s, so the
 deck reads as two steppers: modes, then songs. Icons `SkipBack`, `SkipAhead`, `Pause` (filled,
-like `Play`). Picked by the user from two mocks: in the deck (A) over a pill under the title (B).
+like `Play`). In the deck, not in a pill under the title.
 
 ## Right to left (2026-12-10)
 

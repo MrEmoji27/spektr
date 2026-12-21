@@ -1,9 +1,9 @@
 # `spektr_audio/modes/tty.py`
 
-Written for this project (see [the index](../../README.md)). Added 2026-10-09. The user asked for a
-Bootleg rework that focuses on "the terminal and the lyric". A first try, Bootleg Shell (shell
-history inside Bootleg's frame and font), was "too similar to bootleg" and was deleted. The user
-then picked a bare green tty, and Small, the classic `figlet` font, for the line being sung. It is
+Written for this project (see [the index](../../README.md)). Added 2026-10-09. A Bootleg rework about
+the terminal and the lyric. A first try, Bootleg Shell (shell
+history inside Bootleg's frame and font), was too close to Bootleg and was deleted. Then a bare
+green tty, and Small, the classic `figlet` font, for the line being sung. It is
 a trial: desktop only, not synced to Android.
 
 It reads the same `LyricsView` (`Ctx.lyric`) as the other lyric modes. No lookup, no clock. It only
@@ -16,8 +16,8 @@ A real terminal, nothing dressed up. No frame, no boxes, no jack-in.
 - **The title bar.** Rows one and two, from 10 rows tall up (`_TITLE_MIN_H`): a terminal
   emulator's title row and a `─` window edge that flares on the beat. Left, three window dots;
   centre, `zemo@spektr: ~ — play — 100×28`, the real cell count; right, one item of `_facts`,
-  moving on every `_BEATS_PER_ITEM` beats (a bar). The user asked for it "niche and technical
-  and about spektr itself or just ramble", so `_facts` alternates true live numbers (version,
+  moving on every `_BEATS_PER_ITEM` beats (a bar). It is niche, technical and about spektr itself, or it
+  rambles: `_facts` alternates true live numbers (version,
   fps from `dt`, bpm, key and confidence, palette, onset count, lyric line, cells, modes
   registered) with rambles ("no gpu was harmed", "c++ rewrite: mid 2027"). Fixed order, so the
   same music draws the same picture. Too narrow: the ramble goes first, then the dots.
@@ -25,20 +25,20 @@ A real terminal, nothing dressed up. No frame, no boxes, no jack-in.
   title (the part before ` - `), lower case, every run of other characters one `_` (`_slug`).
 - **The output.** The lines sung while TTY was watching, at most `_HISTORY_MAX` (3), one row each
   (cut with `…`), oldest at the top. Each holds `_HOLD_S` (2.5 s) after it was sung, fades out
-  over `_FADE_S` (1.5 s), and is gone (user, 2026-11-05: "dim out and disappear and not take
-  unwanted space"). A line sung before TTY was on screen has no time in `st["entered"]` and is not
+  over `_FADE_S` (1.5 s), and is gone (2026-11-05). A line sung before TTY was on screen has no time in
+  `st["entered"]` and is not
   shown. Brightness by rank, `_RANKS` (0.34, 0.25, 0.17), times the fade. Blank lyric lines print
   nothing.
 - **The font.** Geist Pixel (`_FONT`), Vercel's pixel typeface as braille dots, four rows tall,
-  since 2026-11-05. The same evening it was Terminus, Mono9 and Future Smooth first: too big, too
-  big, and "oh hell nah"; the user asked for real fonts, Geist, "and try out the pixel one". A line that does not fit tries `_FALLBACK` (Small, then Mini)
+  since 2026-11-05. The same evening it was Terminus, Mono9 and Future Smooth first: all wrong; then
+  real fonts, Geist and its pixel one. A line that does not fit tries `_FALLBACK` (Small, then Mini)
   before plain type: big fonts failed on long lines, fell to plain type, and looked unloaded.
 - **The animation.** When a line finishes it types itself into the output over `_TYPE_S`,
   its last letter bright like a cursor (`_TYPING_HEAD`). The older lines step down a rank over
   `_SHIFT_S`. `st["entered"]` keeps when each line went in, `st["last"]` the latest; a line
   never seen entering (a seek, the mode just picked) is shown whole at once.
 - **The line being sung.** Big, in figlet's Standard (`_FONT`; Small, then Jazmine on 2026-10-09, then
-  Standard on 2026-11-04 when the user left the pick to Claude: it is what `figlet` prints in a bare
+  Standard on 2026-11-04: it is what `figlet` prints in a bare
   terminal, five rows, and fits most lines in one or two rows at 190 columns), wrapped by words by Lyric Line's
   `_art_fit`. It types in letter by letter when it arrives (`_STAGGER_S`), then is swept karaoke
   style with Bootleg's `_sung` and `_sweep`: the sung part burns, the rest waits at `_UNSUNG`.
@@ -47,8 +47,8 @@ A real terminal, nothing dressed up. No frame, no boxes, no jack-in.
 - **In the middle.** The big line is centred in the rows between the prompt and the status line.
   The lines already sung stack up directly above it, newest nearest, as many as fit under the
   prompt. The prompt stays on the top row. No lyrics (a `play:` error) stacks from the top as before.
-- **Centred.** The lyrics, sung lines and the big line, sit in the middle of the width
-  (`_centre`); the user asked. The shell's own text stays at the left margin like a terminal's:
+- **Centred.** The lyrics, sung lines and the big line, sit in the middle of the width (`_centre`). The
+  shell's own text stays at the left margin like a terminal's:
   the `play` command, errors, `buffering`, the status row.
 - **Scrolling.** Everything is a list of items, top to bottom. If they do not fit above the
   status row, items fall off the top, the `play` command first. That is what a terminal does.
@@ -78,13 +78,13 @@ Tests: `tests/test_tty.py`.
 ## Trying fonts (2026-10-09)
 
 `_font()` reads `SPEKTR_TTY_FONT` each frame. If it names a font `fonts.load` knows (built-in or banner), the
-line is drawn in it; otherwise Standard. The user asked to test a few fonts; this lets them do it
-without a code change or a setting. Shortlist given: Bootleg `ansi-compact`, `future-smooth`,
+line is drawn in it; otherwise Standard. This is for testing fonts without a code change or a setting.
+Shortlist given: Bootleg `ansi-compact`, `future-smooth`,
 `rubifont`, `cybermedium`, `elite`; TTY `smslant`, `standard`, `mini`, `smshadow`, `rectangles`.
 
 ## The cursor types the line (2026-11-07)
 
-The user: a finished line was drawn twice, once big and once typed into the history. Now `_block`
+A finished line was drawn twice, once big and once typed into the history. Now `_block`
 shows a letter once its singing starts (`sung > 0`), so the cursor types the line as it is sung,
 placed by the whole line's width so it grows in place; plain lyrics come in whole. `_history`: the
 finished line moves up whole, no retyping, no timeout; at most `_HISTORY_MAX` (3) above the current,
@@ -115,4 +115,4 @@ col, rows, cols, text, lo, hi, sung, cursor). The line being typed takes `_NATIV
 big like the figlet line; the full line is laid out and only the typed clusters shown (`lo`
 None), so letters never shift while typing; the cursor is drawn with the words, after them, or
 before them for a right-to-left script. Dim history lines: one row each. Windows Terminal crammed
-these lines once they were rewritten (the user, about Tamil). Pixels off: the old path.
+these lines once they were rewritten. Pixels off: the old path.

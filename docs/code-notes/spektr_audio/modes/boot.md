@@ -1,12 +1,12 @@
 # `spektr_audio/modes/boot.py`
 
-**Boot**, rebuilt 2026-10-03 (the user: "the boot needs an overhaul"). The old Boot typed a
+**Boot**, rebuilt 2026-10-03. The old Boot typed a
 loop of fake log lines and barely listened. This one boots a PC in four acts, each driven by
 the music, then reboots on a drop.
 
 ## The admin
 
-`ADMIN = "zemo"` (the user's name, asked for 2026-10-08). POST lists an Administrator device,
+`ADMIN = "zemo"` (the author, since 2026-10-08). POST lists an Administrator device,
 the log starts `Session 1 of user zemo` (last of `SERVICES`), htop's USER column is `zemo` for
 every process except the kernel worker and Xorg (`ROOT_PIDS`), and the reboot stops the
 session. Bootleg reuses `ADMIN`.
@@ -60,13 +60,11 @@ so the baseline was left alone.
 
 ## The panel under htop's summary (2026-10-04)
 
-The user, with a screenshot of the htop screen: "we need to fill in the bottom right space in the boot
-mode, take Evangelion and Akira as your reference." With two meter columns, the right half under the
+The bottom right of the htop screen was empty. With two meter columns, the right half under the
 Tasks/Load/Uptime/Tempo lines was empty down to the F-keys. `_panel` fills it (only when it is at least
 36 wide and 11 tall), in box-drawing characters, all in the theme ramp:
 
-- **spektr's own source**, the easter egg (the user, later the same day: "instead of the MAGI system
-  why don't we create a div there and stream spektr's source code"). `_stream` types it out line by
+- **spektr's own source**, the easter egg, in place of the MAGI system. `_stream` types it out line by
   line in a box titled with the file's path, starting with `boot.py` itself and going on through the
   package. It types 40 to 360 characters a second by loudness, with a 14-character burst on every
   beat; finished lines scroll up, the line being typed has a blinking cursor. `_code_level` lights

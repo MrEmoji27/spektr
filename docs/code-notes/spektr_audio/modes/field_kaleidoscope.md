@@ -76,8 +76,8 @@ much of the wedge the largest visible fragment takes:
 22 was chosen off that table and it was still too few. The table measures
 the largest fragment as a share of one *wedge*; what the eye judges is its
 share of the *screen*, and by that measure 22 cuts put a third of the frame
-inside a single piece of glass — one flat region with a few slivers around
-it, which is what "I can't see the shapes" describes. Measured over the
+inside a single piece of glass — one flat region with a few slivers around it, so no shapes to see.
+Measured over the
 rendered cell grid at 80x24, largest fragment as a share of the screen:
 
     cuts   fragments   visible   largest   400x100 total   segments

@@ -1,6 +1,6 @@
 """Free fonts from Google Fonts on the desktop (googlefonts.py, Shift+F "get more fonts…"): the font
 under the cursor is fetched and shown, Enter keeps it, Esc drops it, Delete removes one kept, as
-easily (user, 2026-12-09). The network is faked: a shipped font file stands in for Google's."""
+easily (2026-12-09). The network is faked: a shipped font file stands in for Google's."""
 from __future__ import annotations
 
 import asyncio

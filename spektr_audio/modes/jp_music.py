@@ -550,7 +550,7 @@ def jp_chords(ctx: Ctx):
         centres[p] = mid
 
     # The line under the keys (the last chords' names, "key of ...") and the note names under the
-    # keys went 2026-12-07: the user, asked why the JP modes print text, said remove it.
+    # keys went 2026-12-07: the JP modes print no text.
     return codes, cidx
 
 
@@ -599,7 +599,7 @@ def jp_panel(ctx: Ctx):
     group_c = [int(np.asarray(ctx.ramp(np.float32(g)))) for g in _GROUP_HEAT]
     x0 = (w - (pad_w * _STEPS + gap * (_STEPS - 1))) // 2
     level = min(1.0, float(ctx.range(0.0, 1.0)))
-    # No display, no words (2026-12-07, the user: remove the text): the lamp row and the pads.
+    # No display, no words (2026-12-07): the lamp row and the pads.
     # The TEMPO, key, beat lamps, L and R meters, BAR counter, the drum letters and the step
     # numbers under each pad went.
     y = (rows - (1 + pad_h)) // 2

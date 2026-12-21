@@ -44,7 +44,7 @@ Data lives in `$SPEKTR_LEARN` (default ~/spektr-learn).
 
 ## Where it stands (2026-11-28)
 
-173 songs (100 RWC pop, 15 RWC other, 2 EDM, 56 from the user's playlist), 41 held out. With the
+173 songs (100 RWC pop, 15 RWC other, 2 EDM, 56 from a mixed playlist), 41 held out. With the
 0.3 mix, on the held-out songs: lit against the teacher 0.815 -> 0.904 (median), F 0.758 ->
 0.862; against the hand taps F 0.753 -> 0.869. Four songs better by more than 0.1, two worse:
 Into the Void 0.54 -> 0.35 and one RWC pop song 0.72 -> 0.57. The learned signal alone did worse

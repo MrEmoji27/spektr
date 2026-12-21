@@ -218,14 +218,14 @@ bulbs never light, so what they are compared against does not matter.
 *Line 330, above `off = _OFF if unlit else SPACE`:*
 
 The bulbs above the level are marked ``_OFF`` (``·``) here, so peaks, trails and tops can find
-the free bulbs. They used to stay on screen, a panel with the power on. Since 2026-12-09 they do
-not (the user, after "its all red" on the tablet and a mock of three looks). Same day, on the
-terminal they came back: without them the JP meters read as one more bar mode (the user: "a
-variant of ladder mode"). Back *subtle*: ``_dim_unlit`` draws them last in ``unlit_index``, the
+the free bulbs. They used to stay on screen, a panel with the power on. Since 2026-12-09 they do not: on
+the tablet everything read as lit. Same day, on the
+terminal they came back: without them the JP meters read as one more bar mode. Back *subtle*:
+``_dim_unlit`` draws them last in ``unlit_index``, the
 ramp entry nearest contrast 1.5 against the background (``_UNLIT_CONTRAST``; it was the recede
 colour, 2.2). A theme whose ramp has nothing that dark (gruvbox's dimmest is 7.7) gets its
 dimmest entry: the ramp is the limit, a colour outside it would touch every render path. Picked
-from a mock of four (dots 2.2, dots 1.5, foot lines, braille dot) on ruby, the user's theme. The
+from a mock of four (dots 2.2, dots 1.5, foot lines, braille dot) on ruby. The
 tablet still draws no unlit bulbs: its shaders skip them.
 
 ## `peak_bulbs`
@@ -325,8 +325,8 @@ bar rises again, and holds one block at a time. tests/test_jp.py
 
 The meter, its tops let down slowly: a falling bar leaves its top bulb behind, and it drops.
 
-**What the user asked for (2026-12-09):** "hold the top bar, and fall down when the bar goes
-down". Each band keeps one float, ``top``, a bulb index. While the bar reaches it, it is the bar's
+**The behaviour (2026-12-09):** the top bulb holds, and falls when the bar goes down. Each band keeps
+one float, ``top``, a bulb index. While the bar reaches it, it is the bar's
 own top bulb (nothing extra drawn). When the bar falls, the top bulb hangs where it was for
 ``_DRIFT_HOLD_S`` (0.12 s), then falls under gravity scaled to the ladder (``_DRIFT_FALL_S``: the
 whole ladder in half a second from rest) until it meets the bar and is its top again. It is a
@@ -337,8 +337,8 @@ JP Bars' peak lamps, which hold longer, fall slower and sit as ``▂``.
 particles and landed on the bar in a cap that melted. The landing test ("at or under the cap's
 top") passed the frame each bulb broke off, because the cap rides the bar and the bulbs are born
 in it: nothing was ever seen falling, and every column wore a full cap. A first fix (every other
-bulb dropping, landing only from above, 4bc96c9) made the drops visible; the user then asked for
-the top to hold and fall instead. Particles, caps, the onset knock: gone. Before that it was a
+bulb dropping, landing only from above, 4bc96c9) made the drops visible; then the top was made to hold
+and fall instead. Particles, caps, the onset knock: gone. Before that it was a
 sand pile (``_drift_rest``, drains, avalanches); see git history.
 
 **Silence.** A bar that goes to nothing takes its top bulb down with it to -1: no bulb is left
@@ -437,7 +437,7 @@ nothing whatever its index says (see tests/test_blank_runs.py).
 
 ## `jp_stack` (JP Stack)
 
-Added 2026-09-29 at the user's request: the meter stands on the floor as usual
+Added 2026-09-29: the meter stands on the floor as usual
 and follows the spectrum, but a bar *grows* by bulbs that fall in from the top
 of the frame like Tetris pieces and land on the stack.
 
@@ -452,17 +452,16 @@ the target drops, bulbs leave the top of the stack at about a column height per
 
 So the reaction on the bar is delayed by the fall time (about half a
 second), on purpose: that delay is what makes the falling read as the growth.
-The pool is `_FALL_MAX` (shared with Drift). It is in `modes.DESKTOP_ONLY`
-until the user has seen it and picked it (prototype rule); the Android engine
+The pool is `_FALL_MAX` (shared with Drift). It is in `modes.DESKTOP_ONLY` (prototype rule); the Android
+engine
 copy is synced but the picker hides it.
 
-Slowed 2026-09-29 at the user's request ("slow down the pace of the falling
-bricks"): fall 0.35 s to 0.6 s, spawn gap 0.04 s to 0.08 s, shed 0.6 s to 0.9 s.
+Slowed 2026-09-29: fall 0.35 s to 0.6 s, spawn gap 0.04 s to 0.08 s, shed 0.6 s to 0.9 s.
 
 **The peak lamp follows the stack (2026-12-09).** It followed the live level, the same as JP Bars.
 But here the bar lags the level by the fall time on purpose, so when the music came in the lamps
-stood at each bar's full height over an empty floor: an outline of bars not built yet (the user:
-"showing the bars even before they fell"). The unlit dots had hidden it; once they went, the lamps
+stood at each bar's full height over an empty floor: an outline of bars not built yet. The unlit dots
+had hidden it; once they went, the lamps
 floated alone. Now the lamp is fed the level the built stack lights (``(2·stack - 1) / rows``), so
 it shows only after a built bar sheds below where it topped out.
 
@@ -495,8 +494,8 @@ the lit bulbs and peaks dot for dot with a dot of slack at the edges.
 
 ## The deck's face (2026-12-03)
 
-**2026-12-07: the words went.** The user, of the JP modes: "why do we have the text and such?",
-then "yea remove them"; then, of the scale left at the bottom, still text. `panel_display`,
+**2026-12-07: the words went.** Meters do not need words, and the scale left at the bottom was still
+text. `panel_display`,
 `_pulse_readout`, `stamp_meter`, `channel_levels`, `panel_scale`, `panel_rows`, `_panel_frame`
 and `stamp` are gone: the ladder is the whole screen, on the terminal as on the tablet. Below is
 how it was built.
@@ -529,8 +528,8 @@ drawn as ▂ two bulbs above the stack, on an unlit bulb only, in the ladder's c
 
 **Pulse's hub.** The empty hub holds a small display: the loudest spoke's peak as a two digit
 figure, and two two bulb channel meters under it when the dial has the room (`max_r` at least
-45). It had the words `PEAK` over the figure and `L`, `R` by the meters; the user had them
-removed on 2026-12-07. In silence the value reads `--` in the recede colour, so a silent dial still paints nothing
+45). It had the words `PEAK` over the figure and `L`, `R` by the meters until 2026-12-07. In silence the
+value reads `--` in the recede colour, so a silent dial still paints nothing
 but unlit bulbs.
 
 **What the GPU gets.** The strips are the terminal's. `_jp_bars_advance` and `_jp_drift_advance`

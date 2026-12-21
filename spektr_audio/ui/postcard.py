@@ -7,7 +7,7 @@ picture the widget just drew instead, at whatever detail it was drawn (plain, do
 text or blocks), and shrinks it: every mode shows what it looks like, it always fits, and it does
 not care whether the screen is text or sixel.
 
-2026-12-07, the user: "blurry and all the detail is gone". The first cut summed each cell's light
+2026-12-07: it was blurry and lost the detail. The first cut summed each cell's light
 into half blocks, two pixels a cell, so a thin line became a smear. Now the screen's own dots are
 unpacked (a braille cell is 2 x 4 of them; any other glyph lights its cell evenly, a painted
 background whole) and shrunk into braille, eight dots a cell: four times the pixels. Each card

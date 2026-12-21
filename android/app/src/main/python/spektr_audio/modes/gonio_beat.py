@@ -1,7 +1,7 @@
 """Gonio Beat: Gonio, on the beat. Same scope, same phosphor, same colours; the hits shake it.
 
-Third cut (2026-11-07). The user, of the second: "a variant of gonio like how it looks, but what we
-have now is ugly". That one hung a graticule, a dotted rim, rings, dashes, arcs, sparks, a hits a
+Third cut (2026-11-07). It should look like Gonio; the second cut did not. That one hung a
+graticule, a dotted rim, rings, dashes, arcs, sparks, a hits a
 second readout and a five-band meter around the trace. All gone. What is left is Gonio's own
 picture, and three things the beat does to it:
 

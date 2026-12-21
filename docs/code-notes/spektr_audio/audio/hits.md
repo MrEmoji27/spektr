@@ -1,10 +1,8 @@
 # `spektr_audio/audio/hits.py`
 
-Every hit in the sound, in five bands, and every change of arrangement (2026-11-07). The user:
-"a new beat detection that will recognize every beat and change in audio", for acid, where the
-onset detector heard little and the modes did not react. "Songs like that are very dense in
-audio information ... so I want something that can directly detect the audio information and
-react to that, this will be a lot different from current beat detection."
+Every hit in the sound, in five bands, and every change of arrangement (2026-11-07). Made for acid,
+where the onset detector heard little and the modes did not react. Such songs are dense, so this hears
+every event in the audio, not only the beat.
 
 ## Why the onset detector misses dense music
 
@@ -56,7 +54,7 @@ Kicks and claps 92 to 100%, the 303's notes 93 to 99%, its slides 93 to 100%. Th
 ~50 ms into a note: the 303's resonance sweeping down after an accent, each mel band it enters a
 rise. A cap on any one band's rise and a wider SuperFlux spread were tried; neither paid.
 
-On the user's track (acid polyvox, 4:50, ~160 BPM): old onsets 1.8 a second, hits 14.4 (the
+On one track (acid polyvox, 4:50, ~160 BPM): old onsets 1.8 a second, hits 14.4 (the
 sixteenth grid is 10.7; the 303 plays off it too). Its first change: 120.3 s.
 
 Cost: 79 µs a hop at 48 kHz (187.5 hops a second), 1.5% of one desktop core. It was 189 µs before
@@ -104,8 +102,8 @@ metal 24 -> 19 and hit 0.81 -> 1.0. `PEAK_S` is gone.
 
 Hits: every attack in the sound, in five bands, and every change in what it sounds like.
 
-The user (2026-11-07): "a new beat detection that will recognize every beat and change in audio",
-because on acid, with so much in it, the onset detector heard little and the modes did not react.
+Since 2026-11-07, because on acid, with so much in it, the onset detector heard little and the modes did
+not react.
 
 Why the onset detector (``OnsetDetector``) misses them, and what this does instead:
 

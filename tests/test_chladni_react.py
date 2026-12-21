@@ -1,6 +1,6 @@
 """The Chladni family follows the music every frame, as in 0.6.0.
 
-The user (2026-11-04): the 0.7 reworks (Extreme snapping on every beat, Chladni and Flow holding
+2026-11-04: the 0.7 reworks (Extreme snapping on every beat, Chladni and Flow holding
 a figure for the bar) lost the reactive look. The plates went back to the 0.6.0 code. These pin
 that: the figure moves with the spectrum without waiting for a beat, and Extreme answers hits.
 """

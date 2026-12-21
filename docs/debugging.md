@@ -902,7 +902,7 @@ see [Blocked by the PC](#blocked-by-the-pc).
 `IPersistFile::Save failed; code 0x8007007B. The filename, directory name, or
 volume label syntax is incorrect.`
 
-**What it is.** My bug. The 0.6.0 installer names a Start Menu shortcut
+**What it is.** A bug. The 0.6.0 installer names a Start Menu shortcut
 "what am I listening to?", and Windows does not allow `?` in a file name. It
 fails on every PC. Fixed in 0.7.0.
 

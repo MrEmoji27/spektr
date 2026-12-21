@@ -17,12 +17,12 @@ list (`_plan`, cached on the list).
 - The variant counts how many modes took that effect before. It turns the direction
   (`dir`), the speed (`speed`), the spatial frequency (`k`), the colour axis (across,
   down, diagonal) and the font rotation, so two whirls never look the same.
-- **Fonts (2026-12-01, second pass).** One look for every card, the user's pick from rendered
-  previews: pixel blocks. `CARD_FONTS` = RubiFont, then miniwi (the same quarter-block letters,
+- **Fonts (2026-12-01, second pass).** One look for every card, pixel blocks. `CARD_FONTS` = RubiFont,
+  then miniwi (the same quarter-block letters,
   smaller) for a name too long for it; `font_of(name)` is the first that fits 7 x 50 (80 names
   RubiFont, 25 miniwi). A family's members share it and tell apart by their effects (`FAMILIES`,
   each member its own effect). The first pass that day, a hand-picked font per mode from 370
-  FIGlet faces, was called hideous: looks go by the user's eye, not by fit rules.
+  FIGlet faces, was hideous: looks go by eye, not by fit rules.
 - A plugin added later is not in the cached plan; `look_of` hashes its name instead.
 
 ## The letters
@@ -61,7 +61,7 @@ font reads it from disk; `fonts.render` caches the art.
 
 ## Readable first (2026-12-03)
 
-User: "names to be readable and unique animations". Measured first (each effect, 3 s, the share
+Names must be readable, each with its own animation. Measured first (each effect, 3 s, the share
 of the name's letter cells shown as their own glyph and lit): eleven effects broke the name. pads
 lit letters as pads; marquee scrolled the word off; meter and dissolve dimmed or hid parts; strobe
 turned letters to blocks; type, drop and assemble looped their entrance every few seconds; glitch

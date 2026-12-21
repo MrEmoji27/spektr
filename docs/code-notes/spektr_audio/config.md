@@ -349,7 +349,7 @@ See `ui/splash.md`.
 
 ## The file is never rewritten behind your back (2026-10-03)
 
-The user: "make sure the config file does not get overwritten or changed after an update".
+An update must never overwrite or change the config file.
 It could be, three ways: a file that failed to parse loaded as defaults and the save on quit
 wrote those defaults over it (a BOM from Notepad was enough: the file was read as plain
 UTF-8); every save wrote every field, so a value this version clamps or does not offer was
@@ -391,7 +391,7 @@ falls back to the default. `--react` sets it; settings, "react to".
 ## First start (2026-11-07)
 
 No settings file at all (`read_json` says MISSING): `load` sets `_first_run` and a theme from
-`first_theme()`, a random dark built-in one, never classic, never animated. The user: a new install
+`first_theme()`, a random dark built-in one, never classic, never animated. A new install
 should not open on classic. Dark only: 16 of the 66 built-ins are light, and a first look that
 floods a dark terminal with near-white is a bad one. The pick is made after the baseline, so it
 counts as a change and the first save keeps it. An unreadable file is not a first start: it keeps

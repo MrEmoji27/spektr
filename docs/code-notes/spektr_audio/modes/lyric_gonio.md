@@ -6,7 +6,7 @@ Lyric Gonio. The goniometer writes the words.
 
 - First cut (2026-11-08 morning): Lyric Line's block letters in front, Gonio Beat's trace behind at
   half light, a one-cell ring round the letters. On Android the words went to the real-text stage.
-  The user: "what i had in mind was that gonio own effect would form words". Removed.
+  The point is that Gonio's own trace forms the words. Removed.
 - Second cut (2026-11-08): the beam is the text. A goniometer is an XY scope; an XY scope can
   write, the way a vector display does. Grid only, on the desktop and on Android alike.
 
@@ -51,8 +51,8 @@ messages go at the foot, any size draws.
 
 ## Lyric Gonio Hollow (2026-11-08)
 
-The user: "invert the gonio effect so the words will be hollow and the gonio effect will be around
-them but i also like the current one so keep it". A second mode on the same routine
+The inverse, beside the first: hollow words with the trace around them. A second mode on the same
+routine
 (`_draw(ctx, hollow=True)`), its own scratch key.
 
 - `_hollow(text, dc, dr, aspect)`: the stroke path's dots grown by `max(1, int(unit * 0.3))` into
@@ -75,8 +75,8 @@ line). Audit: `SELF_ANIMATING` (the big figure's phosphor settles on steady inpu
 
 Lyric Gonio: the goniometer's own beam writes the line being sung.
 
-Second cut (2026-11-08). The first put Lyric Line's block letters in front of Gonio Beat's trace;
-the user: "what i had in mind was that gonio own effect would form words". A goniometer is an XY
+Second cut (2026-11-08). The first put Lyric Line's block letters in front of Gonio Beat's trace, which
+is not the point: the trace itself should form the words. A goniometer is an XY
 scope, and an XY scope can write: the beam is steered along the letters' strokes, a vector
 display. So here the trace IS the text.
 
@@ -95,8 +95,7 @@ letters over ``FORM_S``; with no line (a gap, the lead-in) they let go and the f
 A line the font cannot spell (another script) gets the plain trace and the line in ordinary type
 at the foot. Grid only, desktop and Android alike: the beam is the picture.
 
-Lyric Gonio Hollow (2026-11-08, the user: "invert the gonio effect so the words will be hollow and
-the gonio effect will be around them"): the letters are thickened into solid shapes
+Lyric Gonio Hollow (2026-11-08): the letters are thickened into solid shapes
 (``_hollow``), the beam runs their outlines instead of their strokes, their insides are kept dark,
 and Gonio's figure plays big all around (``HOLLOW_SCOPE``, ``HOLLOW_FIGURE``). Same kicks, echoes
 and sweep.

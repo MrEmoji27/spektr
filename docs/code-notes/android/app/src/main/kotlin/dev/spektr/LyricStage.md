@@ -181,7 +181,7 @@ The old line rises out and fades.
 
 ## Lyric size in Lyric Line (2026-11-24)
 
-The user found lyric size did nothing in Lyric Line: `bigLayout` fits the line to the screen and
+Lyric size did nothing in Lyric Line: `bigLayout` fits the line to the screen and
 never read `lyricScale`. Now the scale raises the ceiling: cap 0.32 of the height times the
 scale, rows 3 + round(scale - 1), room 0.7 to 0.92 of the height. Normal is as before. Dots and
 the reading under the line grow with it.
@@ -189,5 +189,5 @@ the reading under the line grow with it.
 ## drawHalo
 
 The chorus glow: the line stroked at 6 % of the letter size (12 % until 2026-12-09), each line
-clipped to its own box, so the glow never reaches the words above or below (user: it leaked into
-the lines under it). The pop glow scales the sung word 3 % (was 6 %), inside the word's box.
+clipped to its own box, so the glow never reaches the words above or below (it leaked into the lines
+under it). The pop glow scales the sung word 3 % (was 6 %), inside the word's box.

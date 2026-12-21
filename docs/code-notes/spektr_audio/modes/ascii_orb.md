@@ -4,7 +4,7 @@ Written for this project, not moved out of code (see [the index](../../README.md
 
 ## Why
 
-The user asked (2026-11-24) for "a fully animated ascii mode, smooth and functional". Boombox
+A fully animated ASCII mode (2026-11-24). Boombox
 already draws in ASCII picked by shape (`render/asciiart.py`), but it is a still picture that
 music moves. This one moves every frame.
 
@@ -26,7 +26,7 @@ A globe in space, worked out as light at six points a cell (`_light`), then turn
 
 ## What moves it
 
-Beat first (the user's rule): a kick or onset swells the orb, flares the rim, shoves the spin
+Beat first: a kick or onset swells the orb, flares the rim, shoves the spin
 and throws a shock ring. Then the spectrum bulges the rim (low at the bottom, high at the top,
 the same on both sides), the bass widens and lights the ring, the level speeds the spin. Every
 level eases (fast up, slow down); the spin is an angle carried frame to frame. With no music it
@@ -40,4 +40,4 @@ in that box only. 190x50: about 4.5 ms (it was 9 before the box and the precompu
 
 ## Desktop only
 
-In `DESKTOP_ONLY` until the user has judged it (prototypes skip Android).
+In `DESKTOP_ONLY` (prototypes skip Android).

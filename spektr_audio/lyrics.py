@@ -1128,7 +1128,7 @@ def snap_sweep(text: str, progress: float, how: str) -> float:
 
 def with_breaks(found: Lyrics, length: float = 0.0) -> list[tuple[float, str]]:
     """``found``'s lines with a blank one wherever the singing stops for a while: an instrumental
-    part showed the last words until the next came (user, 2026-12-01). ``length``: the song's, for
+    part showed the last words until the next came. ``length``: the song's, for
     the part after the last line. Untimed words are left alone."""
     lines = list(found.lines)
     if not found.synced:

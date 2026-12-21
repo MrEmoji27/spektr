@@ -229,8 +229,8 @@ def test_the_beat_shows(name, monkeypatch):
 @pytest.mark.parametrize("name", ["JP Bars", "JP Drift", "JP Stack", "JP Pulse", "JP Sequencer",
                                   "JP LED Wall", "JP Chords", "JP Panel", "JP Tracker"])
 def test_no_jp_face_prints_text(name):
-    """2026-12-07, the user, of the JP modes: "why do we have the text and such?", then "yea
-    remove them"; then, of the scale and step numbers left at the bottom: still text. No JP mode
+    """2026-12-07: meters do not need words, and the scale and step numbers left at the bottom were
+    still text. No JP mode
     prints a letter or a digit. (JP Chords' chord name is drawn in big block letters: the picture.)"""
     st: dict = {}
     for i in range(40):

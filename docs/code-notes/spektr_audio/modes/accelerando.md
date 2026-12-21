@@ -19,7 +19,7 @@ samples the trail at 48 points. Lines (rim, hour marks, hatching, furrows, horiz
 
 ## At the song's tempo (2026-11-27)
 
-The user, watching it: "not smooth", and "its speed tied to the bpm of the song". The clock moved a
+It was not smooth, and its speed was not tied to the song's tempo. The clock moved a
 step on every beat (`m.beat`), eased in `STEP_S`. Now `day_to` grows by `step * bpm / 60 * dt` every
 frame: the same distance a beat, laid evenly across it, so time runs at a speed the tempo sets.
 No tempo: 1/0.6 beats a second (100 BPM), as the old free-running fallback. The ease (`STEP_S`)
@@ -27,9 +27,7 @@ stays and now only smooths changes of speed.
 
 ## Pace by the tempo, one clock (2026-12-01)
 
-The user: "tied to the bpm so high bpm songs will drive it crazy and its kinda like the wild mode
-just wont slam and at usual music it will go at a smooth pace but rn its fast paced even for an
-instrumental song", and "pausing and resume again is reseting the movement progress".
+Pausing and resuming also reset the movement.
 
 Measured (docs probe accel_pause, Pigalle, read at 137 BPM): five days in 15 s. A step a beat grew
 with every BPM and with the loudness, and the section reading found builds and a drop on a

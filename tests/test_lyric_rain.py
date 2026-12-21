@@ -242,8 +242,8 @@ def test_dot_words_fall_a_dot_at_a_time_not_a_row_at_a_time():
 
 
 def test_the_line_waits_on_the_now_row_until_it_is_sung():
-    """User, 2026-12-08: the rain "goes too fast and doesn't wait until the whole lyric is
-    covered". The line being sung stays on the now row, its middle within its own height, from
+    """2026-12-08: the rain went too fast and did not wait until the whole lyric was covered. The
+    line being sung stays on the now row, its middle within its own height, from
     its first word to its last; the stream moves on after."""
     st: dict = {}
     pos, seen = 4.0, {}

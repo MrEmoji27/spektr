@@ -19,8 +19,8 @@
 
 ## Only while spektr runs (2026-11-05, same day)
 
-The first version switched the terminal's setting and left it: the user quit spektr and their
-whole shell glowed. Now `settings.glow` (spektr's config, default off) says whether it is wanted,
+The first version switched the terminal's setting and left it: after spektr quit the whole shell glowed.
+Now `settings.glow` (spektr's config, default off) says whether it is wanted,
 and the terminal only has it while spektr runs:
 
 - start (`_apply_glow_on_start`, after the first refresh): `cleanup()` first, for a leftover from a
@@ -35,7 +35,7 @@ and the terminal only has it while spektr runs:
 
 ## The watcher (2026-11-07)
 
-The user: the glow stayed on with spektr not running. Cause: a native crash (the faulthandler one,
+The glow stayed on with spektr not running. Cause: a native crash (the faulthandler one,
 crash.md) and spektr being killed run neither atexit nor the console handler, so the shader stayed
 until the next start's cleanup. Now `session_on` also starts `_watch_from`: a hidden process,
 `spektr --glow-watch PID DIR` (handled first thing in `cli.main`), its own console and process
@@ -60,7 +60,7 @@ the two sit at the same levels, and a smaller radius did not help.
 
 ## `tighten`
 
-The lyric modes' tighter glow (user, 2026-12-09: the full 16 px glow ran from the big line into
+The lyric modes' tighter glow (2026-12-09: the full 16 px glow ran from the big line into
 the lines under it). The installed Windows Terminal shader is rewritten with RADIUS 7 and
 STRENGTH 0.7 while a lyric mode is on, and with the full values otherwise; the terminal reloads a
 shader whose file changes, so that is the whole switch. Written only when it differs. The app calls

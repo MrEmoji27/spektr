@@ -67,7 +67,7 @@ def installed_shader(kind: str, config_dir: Path | None = None) -> Path:
 # ── the lyric modes' tighter glow ────────────────────────────────────────────
 
 #: In a lyric mode the glow reaches this far, this strong: words sit in lines close together, and the
-#: full glow (16 px) ran from the big line into the lines under it (user, 2026-12-09). The picture
+#: full glow (16 px) ran from the big line into the lines under it (2026-12-09). The picture
 #: modes keep the full glow.
 LYRIC_RADIUS = 7.0
 LYRIC_STRENGTH = 0.7

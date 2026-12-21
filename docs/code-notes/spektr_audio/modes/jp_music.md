@@ -420,7 +420,7 @@ numbers back out as glyphs and asserts they are the terminal's, every frame, hit
 
 ## JP Chords, JP Tracker: styled cells (2026-11-25)
 
-JP Panel was tried this way and taken back (user: it looked worse and lost its details): it stays
+JP Panel was tried this way and taken back (it looked worse and lost its details): it stays
 in cells. `jp_panel_gpu` remains but nothing calls it.
 
 
@@ -437,7 +437,7 @@ bytes back into the terminal's glyphs and colours, every frame.
 
 ## JP Panel's meters and counter (2026-12-03, gone 2026-12-07)
 
-Gone with the rest of the JP text (the user: "yea remove them"): the display row (TEMPO, key,
+Gone with the rest of the JP text: the display row (TEMPO, key,
 four beat lamps), this row (meters, counter), the drum letters and the step numbers under the
 pads. The panel is the lamp row and the pads now, centred as one block of `pad_h + 1` rows. JP
 Chords lost its foot line (past chords, the key; the history it kept went too) and the note names

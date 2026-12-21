@@ -6,8 +6,8 @@ Written for this project, not moved out of code (see [the index](../README.md)).
 
 The Indian scripts cannot be drawn in a cell grid: a letter takes a base and marks that ride on it
 and change its shape, and a cell holds one code point. So the lyric engine writes them in Latin
-letters. This is the engine for that. The user asked for Hindi as Hinglish ("tum hi ho"), and then
-for the same across the languages.
+letters. This is the engine for that. Hindi reads as Hinglish ("tum hi ho"), and the other languages the
+same way.
 
 ## One engine for nine scripts
 

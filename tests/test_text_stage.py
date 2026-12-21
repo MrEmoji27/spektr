@@ -125,7 +125,7 @@ def test_tty_types_in_its_pixel_face_and_falls_back_for_other_scripts():
 @drawn
 @pytest.mark.parametrize("px", [100, 200, 340, 420])
 def test_big_letters_stay_smooth(px):
-    """GDI hands very big text back in black and white (the user saw jagged edges, 2026-12-01)."""
+    """GDI hands very big text back in black and white (jagged edges, 2026-12-01)."""
     mask, pad = textraster.mask("Ag \u0914\u0930", px, 800)
     w, h = textraster.size("Ag \u0914\u0930", px, 800)
     assert mask.shape == (h + 2 * pad, w + 2 * pad)
@@ -177,7 +177,7 @@ def _ink_rows(can, x0, x1):
 
 @drawn
 def test_the_word_pop_never_moves_the_line():
-    """No hop on the desktop (user, 2026-12-08: the jump lifted the whole line, not the word, and
+    """No hop on the desktop (2026-12-08: the jump lifted the whole line, not the word, and
     looked worse than the tablet's). The word the sweep reached burns brighter in place; a kick
     does not swell the line. A saved "jump" is read as glow."""
     def ink(sheet, pop):
@@ -224,7 +224,7 @@ def test_a_word_sweep_lights_whole_words_in_a_line_of_kanji_and_latin():
 
 @drawn
 def test_the_list_never_reaches_into_the_song_name():
-    """2026-12-09 (the user's screenshot): a line scrolling out the top was drawn whole and its
+    """2026-12-09: a line scrolling out the top was drawn whole and its
     upper part ran into the song's name. Nothing of the list above its first row, mid-scroll too."""
     st = stage.Stage()
     lines = tuple(f"line number {k} of the song" for k in range(30))

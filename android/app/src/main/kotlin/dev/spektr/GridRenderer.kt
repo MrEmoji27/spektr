@@ -2216,7 +2216,7 @@ void main() {
                 float ex = min(dxl, dxr), ey = min(dyt, dyb);
                 bool corner = ex < rad && ey < rad && length(vec2(rad - ex, rad - ey)) > rad;
                 if (!corner) {
-                    // Unlit bulbs are not drawn: only what is lit shows (user, 2026-12-09).
+                    // Unlit bulbs are not drawn: only what is lit shows.
                     if (s > 0.5) {
                         idx = uP[8 + k];
                         if (!lamp && ey > 0.17 && ex > 0.11) idx = min(63.0, idx + 4.0);
@@ -2277,7 +2277,7 @@ void main() {
                 if (f > 0.1 && f < 0.5 && gut > 0.3 && gut < 0.7) qn = min(16.0, qn + 2.0);
                 idx = uP[64 + int(qn)];
             }
-            // Unlit segments are not drawn (user, 2026-12-09).
+            // Unlit segments are not drawn (2026-12-09).
         }
         if (pk > top && b == pk && f < min(0.6, max(0.22, 1.05 / pitch))) idx = uP[64 + int(warm)];
     }
@@ -3165,7 +3165,7 @@ uniform float uP[97];
 uniform vec2 uOut;
 out vec4 o;
 // A ridge line's half width in design dots: a dot, or 2.5 screen dots where a design dot is bigger
-// (on the tablet a design dot is 11 px and the ridges were 22 px bands; the user: a little thick).
+// (on the tablet a design dot is 11 px and the ridges were 22 px bands).
 float hw = 1.0;
 uint pcg(uint v) {
     uint state = v * 747796405u + 2891336453u;

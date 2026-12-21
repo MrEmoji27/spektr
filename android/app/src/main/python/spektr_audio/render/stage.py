@@ -31,7 +31,7 @@ COLOURS = 31
 SANS, MONO = "Segoe UI", "Consolas"
 #: The size the big line is measured at while its own is searched for.
 _REF = 100
-#: TTY's pixel face (the user's pick, 2026-12-01).
+#: TTY's pixel face (2026-12-01).
 TTY_FACE = "Press Start 2P"
 
 
@@ -273,9 +273,8 @@ class Stage:
                sung: int, glow: float = 0.0, pop: float = 0.0, pop_span: tuple = (0, 0)) -> None:
         """One wrapped line: ``lo``, and ``hi`` over the first ``sung`` clusters, lifted for a
         chorus (``glow``), the word just reached (``pop_span``) brighter while ``pop`` is above 0.
-        The word stays in place: the hop the tablet does ("jump") was dropped here (user,
-        2026-12-08). No halo: on big letters it read as a smeared outline with a hard edge (user,
-        2026-12-01)."""
+        The word stays in place: the hop the tablet does ("jump") was dropped here (2026-12-08). No
+        halo: on big letters it read as a smeared outline with a hard edge (2026-12-01)."""
         lh = b.line_h
         for r, (a, _end, text) in enumerate(b.rows):
             top = int(round(y + r * lh))
@@ -568,8 +567,8 @@ class Stage:
             if y + tall(i) - ch >= first:
                 one(i, y)
             i -= 1
-        # A line scrolling out the top is drawn whole, and its upper part ran into the song's
-        # name (2026-12-09, the user's screenshot): nothing of the list above ``first``.
+        # A line scrolling out the top is drawn whole, and its upper part ran into the song's name (2026-12-09):
+        # nothing of the list above ``first``.
         can.img[:max(0, int(first))] = 0
         if s["index"] < 0 and s["lead"] > 0:
             x = colw / 2 if align == "c" else colw - ch * 1.4 if align == "r" else ch * 1.4

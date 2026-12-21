@@ -482,7 +482,7 @@ def reading_row(ctx: Ctx, codes, cidx, row: int, text: str, level: float, x0: in
 def _native_song(ctx: Ctx) -> bool:
     """Terminal style (``ctx.stage_apart``): the whole list goes to real text when the song has a
     line the grid cannot hold. Windows Terminal crams Tamil and the other Indian scripts once the
-    sweep starts colouring and rewriting a line piece by piece (user, 2026-12-08)."""
+    sweep starts colouring and rewriting a line piece by piece (2026-12-08)."""
     view = ctx.lyric
     if not _native(ctx) or str(getattr(view, "state", "off")) != "ready":
         return False
@@ -645,8 +645,8 @@ def lyrics(ctx: Ctx):
     if h >= _TRACK_ROW and track and playing is False:
         tx = left if align == "right" else left + col_w - len(tag)
         _put(codes, cidx, 0, tx, tag, ctx.ramp(np.full(len(tag), 0.55, dtype=np.float32)))
-    # No note at the foot ("plain lyrics...", "timing estimated..."): the user found it noise
-    # (2026-11-07). The time and the bar stay.
+    # No note at the foot ("plain lyrics...", "timing estimated..."): it was noise (2026-11-07). The time and the
+    # bar stay.
     if h >= _TRACK_ROW:
         if duration and exact:
             done = int(round(col_w * min(1.0, max(0.0, position / duration))))

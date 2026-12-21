@@ -55,8 +55,8 @@ _STACK_SPAWN_S = 0.08
 _STACK_SHED_S = 0.9
 
 #: No printed strips: the JP meters had a display strip over the ladder (a word, a clock, L and R
-#: meters) and a frequency scale under it. Both went on 2026-12-07 (the user: "why do we have the
-#: text and such?", then of the scale left at the bottom: still text). The ladder is the screen.
+#: meters) and a frequency scale under it. Both went on 2026-12-07: meters do not need words. The ladder is the
+#: screen.
 
 
 def recede_index(palette) -> int:

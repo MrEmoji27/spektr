@@ -92,7 +92,7 @@ def test_the_file_is_really_drawn():
 
 
 def test_the_font_list_warns_what_a_mode_leaves_out(tmp_path):
-    """User, 2026-12-08: "add a font warning to modes like tty". The list leaves out what the mode
+    """A font a mode cannot use is named in a warning (2026-12-08). The list leaves out what the mode
     refuses; a note over it says what and why, your own fonts by name."""
     import asyncio
 

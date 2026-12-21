@@ -98,7 +98,7 @@ SIXEL_SLOW_FRAMES = 15  # ... this many frames in a row: that mode steps down fo
 # or more over the slow run. Then, once SIXEL_RETRY_S has gone, SIXEL_CALM_FRAMES paints in a row
 # were under half of too slow, and the others' load is down to SIXEL_EASED of what it was (or
 # SIXEL_QUIET), the detail goes back up one step. Falling again within twice the wait doubles it, to
-# SIXEL_RETRY_MAX_S (user, 2026-12-03: Lanterns stayed coarse after one spell of heavy load). Not the
+# SIXEL_RETRY_MAX_S (2026-12-03: Lanterns stayed coarse after one spell of heavy load). Not the
 # paint's own CPU time: under load this laptop's cores slow down, and a 20 ms paint took 40 ms on
 # the CPU itself, never starved.
 SIXEL_BUSY = 0.35
@@ -109,8 +109,8 @@ SIXEL_RETRY_MAX_S = 80.0
 SIXEL_CALM_FRAMES = 60
 #: Modes held to a frame band whatever the fps setting: (floor, ceiling) pictures a second. The
 #: ticks go no faster than the ceiling, so they leave the picture its time; the picture rate never
-#: settles under the floor, and a paint too slow for the floor steps the detail down instead (user,
-#: 2026-12-01: Night Train "lock at 60 fps and a min of 40"; at unlimited it gave 22 at fine detail).
+#: settles under the floor, and a paint too slow for the floor steps the detail down instead (2026-12-01: Night
+#: Train, aiming at 60 fps and never under 40; at unlimited it gave 22 at fine detail).
 MODE_FPS = {"Night Train": (40, 60)}
 # The scenes of lines and shapes go finer: 8 x 16 dots to a cell, about a pixel and a quarter each
 # on a 10 x 20 cell, the detail the Android GPU draws them at. Slow at that, a scene steps down to
@@ -1696,7 +1696,7 @@ class AudioVisualizer(Widget):
                 # Sixel draws six pixel rows at a time, and with P2=0 the rows past the band are
                 # painted background: a 20 px band went out as 24 and wiped the top 4 px of the row
                 # under it, so a band sent every frame (the smooth sweep, the break's dots) made the
-                # words below flicker (user, 2026-12-09). Send the next rows' own pixels instead.
+                # words below flicker (2026-12-09). Send the next rows' own pixels instead.
                 pad = 0 if last else (-(end - r) * ch) % 6
                 if pad and (end >= rows or busy[end, c0:c1].any()):
                     pad = 0                   # nothing of ours under it to send: as before

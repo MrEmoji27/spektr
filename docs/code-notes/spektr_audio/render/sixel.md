@@ -181,7 +181,7 @@ colour of its lit quarters (the ramp's bright end is the loud end).
 
 ## `_filled`: the background is painted in (2026-11-14)
 
-The user's seventh report of "glitching and tearing" with pixels and glow. Six fixes before it
+Glitching and tearing with pixels and glow, again. Six fixes before it
 went after timing: sync brackets, the blank before the image, Textual's partial repaint. This
 one was not timing. It was in every frame.
 
@@ -190,7 +190,7 @@ pixel, and only as wide as what is drawn. The raster size in the header does not
 the rest. Outside the built part the cells stay text cells. Two things follow:
 
 1. A text mode's last frame stays on screen above the new pixel picture. Plasma's red field
-   over the top two thirds, the new mode in the bottom third. The user's screenshot.
+   over the top two thirds, the new mode in the bottom third.
 2. Even on a clean screen: text cells are the theme's background, (13, 2, 6) in ruby. An unlit
    pixel inside the image is (0, 0, 0). A seam. It sits at the picture's top edge, so it jumps
    on every beat. With glow on it is plain to see.
@@ -204,7 +204,7 @@ the whole width. The picture goes on top. The last band is cut to the rows the i
 it would run into the row below. Both encoders go through it, so they still agree byte for
 byte. Cost: about nine bytes a band, 164 bands at 190x50.
 
-**Proof.** A probe ran the real `m` key through ten modes on the user's own settings, grabbed
+**Proof.** A probe ran the real `m` key through ten modes on everyday settings, grabbed
 the window 35 times a second, and read the background down three columns. Before: (13, 2, 6)
 above the picture's top edge, (0, 0, 0) below. After: (13, 0, 5) top to bottom (sixel colours
 are in percent, so it is two levels off the text cells; not visible). Blank-row events 46 before
@@ -212,13 +212,13 @@ in 507 grabs, 0 in 875 after. The probe was scratch; `tests/test_sixel.py` holds
 
 **Lesson for the next one.** My earlier probes switched modes with `viz.set_mode` and found
 nothing in 3,000 grabs. The fault only showed through `app.action_cycle_mode`, text mode to
-pixel mode, the way the user does it. Probe the user's path, not a shortcut to it.
+pixel mode, the way a person does it. Probe the user's path, not a shortcut to it.
 
 ## `on_last_row`: pixels on the terminal's last row (2026-11-16)
 
 The last row used to go out as text, because an image that ended there scrolled the screen. With
 pixels on, that row was braille dots under a picture of real pixels: a dotted strip along the
-bottom. The user sent a screenshot of Ember and asked what it was.
+bottom. Seen on Ember.
 
 Tested in Windows Terminal 1.25, 190x50, an image over rows 2 to 50 and a mark on row 1:
 

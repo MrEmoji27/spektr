@@ -1,6 +1,6 @@
 # `spektr_audio/modes/breakers.py`
 
-A beach at night (2026-11-15). The user asked for a scene, animated, built on waves. It listens
+A beach at night (2026-11-15). A scene built on waves. It listens
 the way Lanterns and Lighthouse do, through the same `_hear` (lanterns.py).
 
 ## What the music does

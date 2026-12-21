@@ -187,7 +187,7 @@ def _font_height(name):
 
 
 def test_every_card_is_pixel_blocks_and_never_falls_to_another_look():
-    """One look for every card (the user's pick): RubiFont, or miniwi for a long name. At the full
+    """One look for every card: RubiFont, or miniwi for a long name. At the full
     card (7 x 50) no name may fall to any other font."""
     from spektr_audio import modes
 
@@ -788,7 +788,7 @@ def test_a_mode_that_draws_nothing_small_gets_its_name_instead(tmp_path):
 
 
 def test_a_minimal_note_is_glass_the_mode_runs_round_its_letters(tmp_path):
-    """The user's pick (2026-12-01): no box, no bar, no strip. Only the cells under the letters
+    """Since 2026-12-01: no box, no bar, no strip. Only the cells under the letters
     are dark and left to Textual; the picture takes every other cell, the gap between the words
     too. A warning is glass as well (2026-12-03): a stripe in its colour down its left, its sign
     by its heading."""
@@ -873,7 +873,7 @@ def test_the_widget_reads_the_pictures_colour_in_a_cell():
 
 @pytest.mark.parametrize("effect", namecard.EFFECTS)
 def test_every_name_card_effect_keeps_the_name_readable(effect):
-    """The name must read (user, 2026-12-03). After its entrance (typed, dropped, flown in), with no
+    """The name must read (2026-12-03). After its entrance (typed, dropped, flown in), with no
     beat to bounce it, every effect shows each letter cell of the name as its own glyph, lit at least
     READ_FLOOR, in nearly every frame. Moves go to the light and to the cells round the word."""
     from types import SimpleNamespace

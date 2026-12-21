@@ -1,7 +1,6 @@
 """Switching "react to" between hits and beat, live, on every mode: nothing breaks, nothing replays.
 
-The user (2026-11-07): "make sure the switch is proper and dynamic and we don't lose anything or
-run into bugs or errors". The real widget over the real analyser, one tick at a time on the
+2026-11-07: a switch must lose nothing. The real widget over the real analyser, one tick at a time on the
 signal's own clock, the setting flipped every quarter second.
 """
 from __future__ import annotations

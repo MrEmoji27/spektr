@@ -72,7 +72,7 @@ LYRICS_ALIGN_DEFAULT = "left"
 LYRIC_SWEEPS = ("smooth", "word", "line")
 LYRIC_SWEEP_DEFAULT = "smooth"
 #: What the word the sweep reaches does: it burns brighter and cools, or is left alone. The
-#: Android app also hops it ("jump"); the desktop dropped that (user, 2026-12-08: a gimmick), so a
+#: Android app also hops it ("jump"); the desktop dropped that (a gimmick), so a
 #: saved "jump" reads as glow.
 WORD_POPS = ("glow", "off")
 WORD_POP_DEFAULT = "glow"
@@ -355,7 +355,7 @@ def load(config_dir: Path | None = None) -> Settings:
 def first_theme(rng=None) -> str:
     """A theme for someone who has never run spektr: any dark built-in one but classic.
 
-    2026-11-07, the user: a new install should not open on classic, but on a random theme. Dark
+    2026-11-07: a new install should not open on classic, but on a random theme. Dark
     ones only: a light theme fills the whole terminal with near-white, a shock for a first look
     on a dark terminal (16 of the 75 are light). Picked once; the first save keeps it."""
     import random

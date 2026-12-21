@@ -486,7 +486,7 @@ _AS_BOLT_S = 0.22
 _AS_PARTS = {"kick": (0, 1), "snare": (2, 3, 4), "hat": (5, 6)}
 #: An arc's light is mostly its strike's flash; a band's loudness alone leaves a faint arc only
 #: when loud (AS_RESIDUAL x level). Unstruck arcs ease toward their next shape over AS_CRAWL_S.
-#: Before (2026-12-01, user: "the arc storm feels odd"): every arc drawn every frame at 0.22 or
+#: Before (2026-12-01): every arc drawn every frame at 0.22 or
 #: more, its shape held for half a bar then swapped, so the lightning hung still like neon (71 % of
 #: frames unchanged on acid) and jumped.
 _AS_RESIDUAL = 0.35

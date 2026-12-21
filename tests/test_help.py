@@ -315,7 +315,7 @@ def test_the_start_page_reads_without_cut_off_rows(monkeypatch):
 
 
 def test_the_help_says_how_to_bring_your_own_font(monkeypatch):
-    """User, 2026-12-08: the help mentions the own-fonts section. A capital key reads "shift F",
+    """2026-12-08: the help mentions the own-fonts section. A capital key reads "shift F",
     not "F" next to "f" (full screen)."""
     _, panel = _panel(monkeypatch)
     rows = _rows(panel)

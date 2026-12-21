@@ -6,10 +6,10 @@ Written for this project (see [the index](../../README.md)). Added 2026-10-03. T
 ## Why a third wall
 
 Two walls were built before this one (2026-09-27 and 2026-09-29, in `jp_music.py`) and
-both were withheld; the second was "would not even release it". Rendered through a fake
+both were withheld; the second was not good enough to release. Rendered through a fake
 song on 2026-10-03, the reason was plain: almost every LED was lit almost all the time, at
 about the same colour, so a beat changed little that the eye could find. More shows would
-not have fixed that. Contrast would. The user's brief for this one: a real DJ LED pad (a
+not have fixed that. Contrast would. The brief: a real DJ LED pad (a
 Launchpad, a Push) as the reference, the grid reacting systematically and in sync, in
 proper shapes. Both old walls and their tests are gone.
 
@@ -115,7 +115,7 @@ music.
 
 ## The display strip (2026-12-03, gone 2026-12-07)
 
-Gone with the rest of the JP text (the user: "yea remove them"). `TOP` is 0: the pads fill the
+Gone with the rest of the JP text. `TOP` is 0: the pads fill the
 screen again. What follows is how it was.
 
 The top two rows are a display now: the song's section (`CALM`, `BUILD`, `GROOVE`, `PEAK`,

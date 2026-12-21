@@ -33,8 +33,8 @@ interference pattern has many local extrema even at low mode numbers.
 driver), and ``nodal`` is quantised to 12 buckets before ramping so
 neighbouring pixels collapse into the same colour index more often. That
 combination measured worst-case ~7ms at 400x100, down from ~9-14ms and
-frequently over the 11ms slow-mode threshold — which read as exactly the
-"pops up, lags, then catches up" pattern it was reported as, since
+frequently over the 11ms slow-mode threshold — which showed as a picture that pops up, lags, then
+catches up, since
 crossing that threshold makes the widget reuse every other frame.
 
 ## `_chladni.geo`
@@ -170,8 +170,8 @@ interference pattern has many local extrema even at low mode numbers.
 driver), and ``nodal`` is quantised to 12 buckets before ramping so
 neighbouring pixels collapse into the same colour index more often. That
 combination measured worst-case ~7ms at 400x100, down from ~9-14ms and
-frequently over the 11ms slow-mode threshold — which read as exactly the
-"pops up, lags, then catches up" pattern it was reported as, since
+frequently over the 11ms slow-mode threshold — which showed as a picture that pops up, lags, then
+catches up, since
 crossing that threshold makes the widget reuse every other frame.
 
 *Line 219, above `cols = w`:*

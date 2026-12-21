@@ -1,6 +1,6 @@
 # `render/asciiart.py`: pictures as ASCII, by shape
 
-Asked for on 2026-11-14: "an ascii art mode". The user sent a Claude skill for ASCII art
+Added 2026-11-14. The idea comes from an ASCII art skill
 (OmniJeff/claude-skills). It is figlet banners and borders: no use here. The find was Alex
 Harri's article, "ASCII characters are not pixels" (alexharri.com/blog/ascii-rendering). This
 file is that method.

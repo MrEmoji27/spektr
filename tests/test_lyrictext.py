@@ -9,7 +9,7 @@ import pytest
 
 from spektr_audio import lyrictext as L
 
-# The strings the probe tried in the user's Windows Terminal on 2026-09-30.
+# The strings the probe tried in Windows Terminal on 2026-09-30.
 JAPANESE = "こんにちは世界"
 CHINESE = "你好，世界"
 KOREAN = "안녕하세요 세계"

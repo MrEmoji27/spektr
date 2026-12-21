@@ -5,7 +5,7 @@ is sung, and the column falls at a constant speed: a line comes in at the top, c
 row as it is sung (bright, swept letter by letter, as in Lyric Line), and falls on out at the
 bottom, dimming. Nothing else is drawn: no glyph rain, no trail (a trail of the line's own
 letters read as the line drawn three times). Until 2026-11-08 this was Matrix glyph rain with lines
-riding in it, half of them rising; the user asked for the text itself to travel instead.
+riding in it, half of them rising; now the text itself travels.
 
 How it moves:
 
@@ -14,7 +14,7 @@ How it moves:
   most ``_NUDGE`` of its rate, so the fall stays smooth between the player's updates and never
   stops on a coarse one; a seek (``_JUMP_S`` off) moves it at once. Paused, it stops.
 - **The wait** (since 2026-12-08; it was one constant speed, and a line fell half the screen while
-  it was sung: the user, "goes too fast and doesn't wait until the whole lyric is covered").
+  it was sung, before the whole lyric was covered).
   Lines sit one above the next, a gap apart. The line being sung stays centred on the now row,
   drifting a little, until it has been sung (``lyrics.sweep_span``); then the stream glides,
   eased, to the next line, taking at least ``_MOVE_S`` (``_knots``, ``_offset``). Untimed words
@@ -110,10 +110,10 @@ _DOT_SHARE = 0.8
 _DOT_WIDE = 0.9
 
 
-#: The wait (2026-12-08, user: "goes too fast and doesn't wait until the whole lyric is covered"):
+#: The wait (2026-12-08):
 #: the line being sung sits on the now row while it is sung, drifting this share of its height,
-#: then the stream glides on to the next line, taking at least _MOVE_S. Values picked side by side
-#: by the user, 2026-12-08: drift 1.0 and 0.7 s over 0.5 and 0.45 s ("the soft").
+#: then the stream glides on to the next line, taking at least _MOVE_S. Values picked side by side, 2026-12-08:
+#: drift 1.0 and 0.7 s over 0.5 and 0.45 s.
 _DRIFT = 1.0
 _MOVE_S = 0.7
 
@@ -280,8 +280,8 @@ def _dot_layout(st: dict, lines, ctx: Ctx, latin: bool, view) -> dict | None:
 def _rain_native(ctx: Ctx) -> bool:
     """Lyrics script native: Rain draws the song's own letters as its own dots. It needs no text
     handed to the terminal (``Ctx.overlay``), so it does not wait for one: there is none while a
-    morph runs or the theme is see-through, and Rain fell back to Latin letters then (user's
-    screenshot, 2026-12-08: a song romanised just after switching to Rain)."""
+    morph runs or the theme is see-through, and Rain fell back to Latin letters then (a song
+    romanised just after switching to Rain)."""
     return getattr(ctx, "lyric_script", "original") == "native"
 
 

@@ -1,4 +1,4 @@
-"""The lyric modes get a tighter glow (user, 2026-12-09: the full 16 px glow ran from the big line
+"""The lyric modes get a tighter glow (2026-12-09: the full 16 px glow ran from the big line
 into the lines under it). glow.tighten rewrites the installed shader; Windows Terminal reloads it."""
 from __future__ import annotations
 

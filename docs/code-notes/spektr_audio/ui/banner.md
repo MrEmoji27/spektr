@@ -6,8 +6,8 @@ Rebuilt 2026-10-03: spektr draws its own banners now, in the theme, playing the 
 ## Why
 
 Banners were Textual toasts. They wore Textual's colours, not the theme's, sat
-still, and looked the same over Bars as over Plasma. The user asked twice for
-banners that move and match what is on screen. A toast cannot do that: its look
+still, and looked the same over Bars as over Plasma. Banners move and match what is on screen. A toast
+cannot do that: its look
 is CSS variables from Textual's theme, and spektr's themes are its own palettes.
 So spektr draws them itself.
 
@@ -150,8 +150,8 @@ to 0.44 ms with the strip.
 
 ## Postcards, and one theme for everything (2026-10-03, later)
 
-The user's words: the banners "are not completely blending with the tui", "completely styled",
-"small animated postcard for every mode and theme". Rendered on screen, two things were wrong.
+The banners did not blend with the picture. Now each is a small animated postcard for its mode and
+theme. Rendered on screen, two things were wrong.
 The card's paper was the theme background lifted 9% toward the text colour in linear light,
 which on gruvbox is a grey-brown slab, and the mini view sat inside on the darker real
 background, a card with a hole in it. And the header, footer and panels wore Textual's own
@@ -182,10 +182,7 @@ screen now declares its own top layer, `banners` (`Screen { layers: base overlay
 
 ## Name cards and the banner style (2026-10-03, last)
 
-The user: "for the mode we cant or couldnt show preview or the mini just show their name in
-that space animated and each such mode should atleast get their own distinct animation". And
-then: "make ones where the preview of the modes are disabled and looks minimal and keep this
-as a setting".
+Minimal banners, with no live preview of the mode, are a setting.
 
 **Name cards.** The one-row strip that stood in when `mini_frame` gave nothing is gone, with
 `strip`, `FAMILY` and its glyph tables. In its place `namecard.frame` draws the mode's name in
@@ -207,8 +204,7 @@ Barebones still wins: plainer than `minimal`, with no motion either.
 
 ## Letters, not postcards (2026-10-03, after a screenshot)
 
-The user sent a screenshot of the "song titles" warning over Tetris Wide: "the error banner is
-kinda messy". Three things were wrong in it.
+The "song titles" warning over Tetris Wide was messy. Three things were wrong in it.
 
 - **An empty picture.** Tetris Wide cannot draw at 50 x 5 and returns a blank frame, not an
   error, so `mini_frame` handed back four rows of spaces and the card had a hole. `mini_frame`
@@ -231,7 +227,7 @@ instead of 20 times a second. Postcards still redraw every tick: their picture m
 
 ## Minimal is a subtitle (2026-12-01)
 
-The user: "the whole goal is to keep it minimal", the box did not blend in. Picked from two
+The goal is minimal; the box did not blend in. Picked from two
 previews (glass, the words painted into the picture, or a subtitle strip): the strip. `_strip()`
 is a plain note in the minimal style; `_dress` drops the border, pads one column a side, sets
 `width: auto` and the background to the mode's own (`palette.theme.bg`), so on a dark scene only
@@ -244,7 +240,7 @@ and a query missed it, so a quick repeat stacked twice.
 
 ## Minimal is glass (2026-12-01, the same day)
 
-The user, seeing the strip: "go deeper with the blend and do glass". `glass()` replaced `_strip`:
+After the strip came glass. `glass()` replaced `_strip`:
 the note's background is transparent and only runs of letters carry the mode's background
 (`glass_runs`: a single space keeps a phrase together, two or more let the mode through).
 `glass_boxes()` hands the app one 1-row Region per run, and `app.banner_regions` gives those, not
@@ -256,23 +252,23 @@ cannot show another widget through blank cells: there the note reads as the stri
 
 ## Glass letters take the picture's colour (2026-12-01, later)
 
-The user's screenshot of the first glass: the picture ran round the words, but each run of letters
+In the first glass the picture ran round the words, but each run of letters
 sat on black cells that read as bars. A terminal cell is pixels or a letter, never both, so each
 letter's cell now takes the colour the picture had there (`AudioVisualizer.glass_colour(x, y)`:
 the lit dots' colours over the background, by how much of the cell they cover, from the last
 frame drawn), pulled toward the screen's background only as far as the ink needs to read
 (`_glass_style`: the first of 0, 0.2 ... 1.0 of the way that gives contrast 4.5). A glass note
 refreshes every tick (`_tick`), so the cells follow the picture. With Textual alone (no direct
-writing) there is no last frame: the cells take the screen's background, as before. The user:
-"now its perfect with the minimal banners".
+writing) there is no last frame: the cells take the screen's background, as before. The minimal banners
+are settled.
 
 **Postcard source (2026-12-03).** `render` asks `viz.postcard(width, rows, paper)` first: the
 picture on screen shrunk into the card (ui/postcard.md). Only when that gives nothing (a lyric
 mode, no picture yet) does it fall to `mini_frame`, then the name card. The flash on a renewed
 note bolds the card's rows, as it did the mini view's.
 
-**Postcards draw their own box (2026-12-07).** The user: show the screen in the postcard and
-put the name on the border, moving. `crawls()` is true for a pictured note in the postcard style.
+**Postcards draw their own box (2026-12-07).** The postcard shows the screen, with the name moving round
+the border. `crawls()` is true for a pictured note in the postcard style.
 Then `_dress` takes Textual's border and padding off, and `render` returns `crawl(...)`: the
 picture rows framed by hand in rounded lines. `ticker` puts `_crawl_label` on the top edge: it
 holds at `CRAWL_LEAD` for `CRAWL_HOLD`, then slides left at `CRAWL_CPS`, with `CRAWL_GAP` of
@@ -282,11 +278,10 @@ edge colour still pulses on the beat (`_edge_now`) and goes to ink on a renewed 
 fails `crawl_fits` (too long, a wide letter) or has many lines, the text goes inside under the
 picture and only heading and mode ride the edge. First try was a loop round the whole edge,
 clockwise: the bottom read backwards ("cissalc · sraB"). Any loop flips one side, so the words
-keep to the top. `_full_rows` counts the box as picture + 2. Minimal banners: locked (user,
-2026-12-07, "glad with how they are").
+keep to the top. `_full_rows` counts the box as picture + 2. Minimal banners: locked (2026-12-07).
 
-**Postcards use the room (2026-12-07).** The user: "blurry and all the detail is gone ... we
-still can use the available space ryt?" The screen card (`_screen_card`: postcard style, a live
+**Postcards use the room (2026-12-07).** The postcard was blurry and wasted room. The screen card
+(`_screen_card`: postcard style, a live
 widget, not a lyric mode) no longer takes `_picture_rows` (3 to 7). `_postcard_rows(width)` gives
 it the screen's own shape at the card's width (`width * screen h / screen w`), within
 `POSTCARD_ROWS` (5, 16) and never past a quarter of the window: 12 rows at 190 x 50. The picture

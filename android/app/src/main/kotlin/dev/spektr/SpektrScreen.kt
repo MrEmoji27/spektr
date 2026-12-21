@@ -553,7 +553,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
             else -> (maxWidth * 0.42f).coerceIn(420.dp, 680.dp)
         }
         val ownHeader = sheet == Sheet.Settings
-        // The font sheet is a card (user's pick, 2026-12-09): narrower, 90 % tall, centred on the
+        // The font sheet is a card (2026-12-09): narrower, 90 % tall, centred on the
         // right edge, an accent border; the lyrics it changes stay in sight beside it.
         val card = sheet == Sheet.Font
         val accent = palette.accent()
@@ -1002,8 +1002,8 @@ private fun ListHead(title: String, palette: Palette, note: String? = null) {
     }
 }
 
-/** Every real-text font in one list under one search (user's pick, 2026-12-09: the desktop's
- *  card, each font named in its own face): the styles, the fonts you downloaded, the system's faces, the
+/** Every real-text font in one list under one search (the desktop's card, each font named in its
+ *  own face): the styles, the fonts you downloaded, the system's faces, the
  *  script fonts, then Google Fonts' free ones. A free font not yet here shows its name in the
  *  app's font (it has no face until it is fetched); one tap gets it and uses it, one tap on
  *  "remove" takes it off again. TTY lists the monospaced free fonts only. The faces load while the
@@ -1018,7 +1018,7 @@ private fun StageFontList(palette: Palette) {
     val current = EngineManager.stageFonts[mode].orEmpty()
     val tick = GoogleFonts.tick
     val styles = remember(mode) { EngineManager.styleChoices(mode) }
-    // TTY is a terminal: one width a letter, so only the system's monospaced faces (user, 2026-12-09).
+    // TTY is a terminal: one width a letter, so only the system's monospaced faces (2026-12-09).
     val faces = remember(styles) {
         EngineManager.STAGE_FONT_CHOICES.filter { k -> styles.none { it.second == k } && (!tty || "monospace" in k) }
     }
@@ -1058,7 +1058,7 @@ private fun StageFontList(palette: Palette) {
     val shownScripts = scripts.map { (script, fonts) -> script to fonts.filter { hit(script, it.name) } }
         .filter { it.second.isNotEmpty() }
     val shownFree = free.filter { it.name !in fetched && hit(it.name, it.category) }
-    // The tabs (user, 2026-12-09: bring them back): one a section, each jumps to its title; the
+    // The tabs (2026-12-09): one a section, each jumps to its title; the
     // one lit follows the scroll. Start = the index of the section's title in the list.
     val sections = buildList {
         if (shownStyles.isNotEmpty()) add("styles" to 1 + shownStyles.size)
@@ -1070,7 +1070,7 @@ private fun StageFontList(palette: Palette) {
     val starts = sections.runningFold(0) { at, (_, n) -> at + n }
     val list = rememberLazyListState()
     val here = starts.dropLast(1).indexOfLast { it <= list.firstVisibleItemIndex }.coerceAtLeast(0)
-    // The search is a button until tapped (user, 2026-12-09); open, it filters as you type and
+    // The search is a button until tapped (2026-12-09); open, it filters as you type and
     // takes the tabs' place. Back or its close button shuts it and clears it.
     var searching by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
@@ -1131,7 +1131,7 @@ private fun StageFontList(palette: Palette) {
             if (shownMine.isNotEmpty()) item(key = "h-mine") { ListHead("yours", palette) }
             items(shownMine, key = { "gf:$it" }) { name ->
                 val key = GoogleFonts.PREFIX + name
-                // Removing is one tap, as getting is (user, 2026-12-09).
+                // Removing is one tap, as getting is (2026-12-09).
                 FontRow(name, family(key), byName[name]?.category ?: "downloaded",
                     key == current, palette,
                     right = { RowAction("remove \u2715", fg.copy(alpha = 0.55f), "remove $name") { GoogleFonts.remove(context, name) } },

@@ -435,7 +435,7 @@ def test_a_bad_backdrop_in_the_file_means_black(junk):
 # ── lyric line font ─────────────────────────────────────────────────────────
 
 def test_the_font_row_is_gone_and_every_letter_font_has_a_name():
-    """Lyric Line's letter fonts live in Shift+F's letters section now, not in c (user, 2026-12-09)."""
+    """Lyric Line's letter fonts live in Shift+F's letters section now, not in c (2026-12-09)."""
     from spektr_audio.ui.app import LYRIC_ROWS, _font_label
 
     _, _, rows, values = _rows()

@@ -284,7 +284,7 @@ _JOINERS = frozenset("‌‍")
 NATIVE_CELLS = 1.6
 
 
-#: Left out of native drawing on purpose: the user said no to Hebrew (see the code notes).
+#: Left out of native drawing on purpose (see the code notes).
 _NOT_NATIVE = ("HEBREW",)
 
 

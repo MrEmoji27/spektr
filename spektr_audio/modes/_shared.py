@@ -239,7 +239,7 @@ POST_MIX = {
 }
 POST_GROUPS = frozenset(POST_MIX)
 
-#: Mode tuning by family (2026-12-01, the user's brief): the scenic modes (group "lofi") are for
+#: Mode tuning by family (2026-12-01): the scenic modes (group "lofi") are for
 #: laid-back instrumentals that do not punch through. On them the hit detector still fires 11-17
 #: times a second, and the kick pump flickered with every hit and was gone in 0.08 s: the light
 #: moved in a sliver (0.04-0.09 of the ramp) and Lanterns, Skyline, Higanbana stood still 92-99 %
@@ -263,8 +263,7 @@ SCENIC_LIFT = 0.45              # the colour lift for a swell over the song's ow
 SCENIC_GLOW_LIFT = 0.22
 #: The swell and the glow lift a cell by how bright the mode drew it: nothing at SCENIC_LIT_FROM of
 #: the ramp or below, all of it from SCENIC_LIT_FULL. A cut at 0.35 still lifted Lanterns' moon halo
-#: (its faintest dots sit at 0.53: the mode starts every colour at 0.4) and the moon kept looking
-#: bigger (user, 2026-12-01, twice).
+#: (its faintest dots sit at 0.53: the mode starts every colour at 0.4) and the moon kept looking bigger.
 SCENIC_LIT_FROM = 0.7
 SCENIC_LIT_FULL = 0.9
 SCENIC_GLOW_RISE_S = 0.08
@@ -339,8 +338,8 @@ SLAM_DROP = {"zoom": 0.16, "lift": 0.45}     # added on a drop
 SLAM_DECAY = 0.12          # of a beat; at most 45 ms (was 0.22 / 70 ms: zoomed 240 ms of a 385 ms beat)
 SLAM_DECAY_MAX_S = 0.045
 SLAM_DROP_S = 0.6
-#: The slam grows with the tempo (2026-12-01, the user's brief: "the wild modes need to react wildly
-#: at high bpm"): SLAM_SLOW times at SLAM_SLOW_BPM or less, SLAM_FAST times at SLAM_FAST_BPM or more.
+#: The slam grows with the tempo (2026-12-01): SLAM_SLOW times at SLAM_SLOW_BPM or less, SLAM_FAST times at
+#: SLAM_FAST_BPM or more.
 #: The kicks between the beats were tried as small slams too and dropped: on acid's rolling
 #: bassline the low band fires every 16th, Twin Storms' darkest frames rose from 0.41 to 0.53 of
 #: the ramp and its range halved (a wall, not a storm).
@@ -370,7 +369,7 @@ def wild_beat(ctx) -> tuple[float, float, float, float]:
 
     Every beat lands full. Sizing each by the kick heard at it was tried (2026-11-28) and reverted:
     on a rolling bassline the low band fires every 16th at one strength, so the size was noise
-    and the slams shrank; the misses the user saw on Into the Void were the beat clock's off-beat
+    and the slams shrank; the misses on Into the Void were the beat clock's off-beat
     lock, not the slam.
 
     The beat clock decides: on 115 hand-tapped songs its beats were 0.84 recall, 0.69 precision

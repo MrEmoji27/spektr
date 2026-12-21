@@ -1,6 +1,6 @@
 """Tunnel at idle: the rings must keep drifting, slowly, in silence.
 
-2026-11-07 the user: rings froze at idle. ``_tunnel`` advanced its ring
+2026-11-07: rings froze at idle. ``_tunnel`` advanced its ring
 phase only from the beat-driven ``ribs_per_beat`` — which was zero in
 silence, as was its surge — so a silent tunnel drew the same picture every
 frame. Silence now drifts at a slow resting speed; music keeps the

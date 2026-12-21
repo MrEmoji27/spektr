@@ -492,7 +492,7 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         // Read from the name's own letters: the layout said left to right for Arabic, so its
         // streak ran from the last letter (seen on the tablet, 2026-12-10).
         val rtl = heroRtl(shown.first)
-        // The light is the theme's own brightest colour, never white (user, 2026-12-09).
+        // The light is the theme's own brightest colour, never white (2026-12-09).
         val hot = colors.last()
         if (ms < HERO_FLICKER_MAX_MS && kind == "streak" && !tracing) streakMask(ms, box, bands, rtl)
         if (ms < HERO_FLICKER_MAX_MS && kind == "bars") barsMask(ms, box, rtl)
@@ -511,7 +511,7 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
         val ww = w - 2 * padPx
         val wh = h - 2 * padPx
         // Each intro has its own idle once it is over: the flicker the lava, the streak a pen that
-        // runs one letter again now and then, the equaliser a calm spectrum (user, 2026-12-09).
+        // runs one letter again now and then, the equaliser a calm spectrum (2026-12-09).
         if (kind == "flicker") for ((i, b) in LAVA.withIndex()) {
             val c = lava[i % lava.size]
             val o = androidx.compose.ui.geometry.Offset(
@@ -566,7 +566,7 @@ private var heroFlickered = false
 /** A new launch (the activity made again, the process still alive): the start screen plays, so
  *  the name waits for it and strikes again, with a fresh pick of intro. Both flags lived for the
  *  process, so a second launch armed the name under the start screen and found it already played:
- *  it went straight to its idle (user, 2026-12-09). */
+ *  it went straight to its idle (2026-12-09). */
 internal fun heroIntroArm() {
     heroIntroDone = false
     heroFlickered = false
@@ -1007,7 +1007,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.streakIdle(
 /** The equaliser's idle: its intro, now and then. Every HERO_IDLE_EVERY seconds a wave crosses the
  *  word left to right inside the letters, like an LED meter: each column drops by whole square
  *  cells to its own depth, new every pass, and climbs back cell by cell. The cells it leaves are
- *  black (user, 2026-12-09: black cubes, not a lit edge; nothing drawn outside the word). */
+ *  black (2026-12-09: black cubes, not a lit edge; nothing drawn outside the word). */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.barsIdle(time: Float, box: androidx.compose.ui.geometry.Rect) {
     val (cw, cols) = barColumns(box)
     val turn = (time / HERO_IDLE_EVERY).toInt()

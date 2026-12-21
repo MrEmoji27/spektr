@@ -638,7 +638,7 @@ def _native_band(ctx: Ctx, lay: dict, codes, lv, text: str, progress: float, syn
     if boxed:
         # The desktop with pixels: spektr draws the line in the box itself, in the script's own
         # face. Windows Terminal crams Indian scripts once the sweep starts rewriting the line
-        # (user, 2026-12-08). The box is in the grid's cells; the widget paints only there.
+        # (2026-12-08). The box is in the grid's cells; the widget paints only there.
         stage_sheet(ctx, "line")
         ctx.stage.update(box=(top, ax + 2, rows, max(4, aw - 4)), track="", backdrop="off",
                          playing=None, gain=min(1.0, burn))

@@ -1,7 +1,7 @@
 # modes/lanterns.py — Lanterns
 
 A scene for music with no words. A lake at night, and the melody written into it as lanterns.
-Built 2026-11-09 after a piano roll (Score) that the user turned down: they wanted a scene.
+Built 2026-11-09 in place of a piano roll (Score): a scene, not a chart.
 
 ## What it hears (`_hear`)
 
@@ -10,7 +10,7 @@ Built 2026-11-09 after a piano roll (Score) that the user turned down: they want
 3. **Melody**: the class rising most above the bed, by 12% of the loudest, and itself 45% of it.
 4. **Chord**: how full the bed's top three classes are, 0 to 1. Warms the horizon.
 
-On the user's lofi clip the bed mattered: without it the pad was the "melody" all the time.
+On a lofi clip the bed mattered: without it the pad was the "melody" all the time.
 
 ## What it draws
 
@@ -104,7 +104,7 @@ shift can round the other way). Stars are left out: the shader places them by a 
 
 ## Thinner ridges on the tablet (2026-11-27)
 
-The user, on the tablet: the landscapes' lines feel a little thick. `LANTERNS_FS` drew a ridge where
+On the tablet the landscapes' lines felt a little thick. `LANTERNS_FS` drew a ridge where
 `abs(Y - ridge) < 1.0` design dots: two dots, and on the tablet a design dot is 11 px, so a 22 px
 band. The half width is now `min(1.0, 2.5 * dr / uOut.y)`: a dot where the screen is as coarse as
 the design (the terminal, the numpy copy in `tests/test_lanterns_gpu.py`), 2.5 screen dots on the
@@ -120,7 +120,7 @@ Bright cells round the moon (docs probe moon_probe, Reverie): 75 median before t
 75 after.
 
 **Far-range specks are single dots (2026-12-03).** At fine detail they shared the stars' 2 x 2 block
-grid, so they read twice as thick as the moon's haze above them (user). Stars stay blocks: they
+grid, so they read twice as thick as the moon's haze above them. Stars stay blocks: they
 are meant to look like stars. The specks are a dither of a faint level, and a dither at the dot
 size covers the same share of the hill, finer.
 

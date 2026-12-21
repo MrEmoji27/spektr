@@ -550,7 +550,7 @@ six quoted hex strings do not justify a dependency. Every value here is a
 
 ## Twelve light themes (2026-10-03)
 
-The user: "we need more light mode themes". There were four (catppuccin-latte, flexoki-light,
+More light themes. There were four (catppuccin-latte, flexoki-light,
 gruvbox-light, tokyo-night-day). Added, each from its published palette, after
 tokyo-night-day: `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`. 67 built in now, 16 light.
 
@@ -561,8 +561,8 @@ Rose Pine Dawn). Solarized's body text base00 is under 4.5:1 on base3, so fg is 
 
 ## Eight more colours (2026-11-07)
 
-lemon, peach, coral, magenta, lavender, olive, mocha, pearl: 75 themes. Fourteen were first
-picked by an OKLab distance; the user saw crimson ~ ruby, and with true black on (which blackens
+lemon, peach, coral, magenta, lavender, olive, mocha, pearl: 75 themes. Fourteen were first picked by an
+OKLab distance; crimson still looked like ruby, and with true black on (which blackens
 the dark end) more pairs met. Each was then set beside its nearest theme as a swatch, plain and
 blackened, and six cut: crimson ~ ruby, azure ~ ice, cobalt ~ sapphire, gold ~ citrine, orchid ~
 magenta, teal ~ deep-sea. Judge colours by eye under true black, not by a number.

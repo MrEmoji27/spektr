@@ -361,8 +361,8 @@ class Banner(Widget):
         return self._card
 
     def glass(self) -> bool:
-        """Every note in the minimal style is glass (the user's pick, 2026-12-01, after a subtitle
-        strip): no box, no bar, no strip. The words sit on the mode itself; only the cells under
+        """Every note in the minimal style is glass (2026-12-01, after a subtitle strip): no box, no
+        bar, no strip. The words sit on the mode itself; only the cells under
         the letters are dark, so they read, and the picture runs up to every letter and through
         the gaps between the words (``glass_boxes``: the app leaves only those cells to Textual).
         A warning or an error is glass too (2026-12-03: the box broke the minimal look), marked
@@ -386,7 +386,7 @@ class Banner(Widget):
 
     def crawls(self) -> bool:
         """A postcard draws its own box: the picture fills it and the words run round its edge
-        (the user's idea, 2026-12-07), so the picture is not pushed down by a line of text."""
+        (2026-12-07), so the picture is not pushed down by a line of text."""
         return self._pictured() and self._style() == "postcard"
 
     def _dress(self, pulse: float = 0.0) -> None:

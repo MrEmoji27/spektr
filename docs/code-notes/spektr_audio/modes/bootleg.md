@@ -31,9 +31,9 @@ It only draws.
   granted a session. Dim, new lines glow, the whole log swells with `pulse`.
 - **The letters: one fixed font.** `_FONT = "pagga"` (FIGlet, via `fonts` and Lyric Line's
   `_art_fit`): three rows tall, about four cells a character, and it keeps its size whatever
-  the window. The user asked for "a fixed kind of font for this mode" after seeing the pixel
-  letters scale to fill a 190x50 window and swallow the log. The first fixed font, ANSI
-  Shadow (six rows), was "too big": the user wanted "small and compact like plain text".
+  the window. The font is fixed because pixel letters scaled to fill a 190x50 window and swallowed the
+  log. The first fixed font, ANSI Shadow (six rows), was too big: it has to be small and compact, like
+  plain text.
   Pagga is the smallest face we ship that still reads as solid lettering. Others tried:
   `cyberlarge` (3 rows, ASCII, 154 wide for the same line), `ansi-compact` (111 wide),
   `future-smooth` (63 wide, thin lines, closest to plain text but weak on stand-out).
@@ -53,7 +53,7 @@ It only draws.
 - **The band.** The rows the letters use, plus `_PAD` (two) above and below, are cleared of log across
   the whole window. This is what makes the letters readable. The log runs above and below it.
 - **The sweep (karaoke, again since 2026-10-09).** For a while only the word being said burned.
-  The user had not asked for that and wanted karaoke back. `_sung` gives each character how
+  Karaoke came back. `_sung` gives each character how
   much of it has been sung, 0 to 1, by cell width across the wrapped rows; `_sweep` turns that
   into a level, `_UNSUNG` (0.45) to `_BURN`, the sung part swelling with `_gain` so it flashes
   on the beat. Pixel letters turn solid `█` once sung, `▓` before. A line with no word timing
@@ -76,8 +76,8 @@ The palette is a heat ramp: colour, not brightness. A dim log is not dim, it is 
 legibility comes from shape and from rank on the ramp, not from shade. Three tries failed
 before this one: a log on every row (letters vanished into it), letters only where the
 spectrum was low (worked, but ties the layout to the audio), a thin moat round the letters
-(not enough). The band is what holds. The user tested it three times and said "the lyrics don't
-stand out". First fix: bold strokes, dense glyph fill, solid blocks for the word being said.
+(not enough). The band is what holds. The lyrics did not stand out. First fix: bold strokes, dense glyph
+fill, solid blocks for the word being said.
 Second fix: shade blocks for every word (glyph noise did not read as lyrics) and a line with
 no word timing burns whole. `found.synced` in `ui/app.py` is whether the lyric file has
 timestamps, so plain lyrics from lrclib, or lines spread evenly over the song, have no word
@@ -106,14 +106,14 @@ with the song read from the tablet's media sessions.
 ## Trying fonts (2026-10-09)
 
 `_font()` reads `SPEKTR_BOOTLEG_FONT` each frame. If it names a font `fonts.load` knows (built-in or banner), the
-line is drawn in it; otherwise Pagga. The user asked to test a few fonts; this lets them do it
-without a code change or a setting. Shortlist given: Bootleg `ansi-compact`, `future-smooth`,
+line is drawn in it; otherwise Pagga. This is for testing fonts without a code change or a setting.
+Shortlist given: Bootleg `ansi-compact`, `future-smooth`,
 `rubifont`, `cybermedium`, `elite`; TTY `smslant`, `standard`, `mini`, `smshadow`, `rectangles`.
 
 ## Alphabet (2026-10-09)
 
-The user tested fonts on a private preview page drawn by spektr's own engine and picked
-**Alphabet** for Bootleg. `_FONT = "alphabet"`, a banner font, five rows, each letter drawn out of
+The font is **Alphabet**, picked from previews drawn by spektr's own engine. `_FONT = "alphabet"`, a
+banner font, five rows, each letter drawn out of
 copies of itself (an H of H's). It has lower case, so the line keeps its case. `fonts.load` finds it
 in `BANNER_FONTS` (`fonts.known` would not, so the mode checks `load`). Pagga's notes above stay as
 history; `_inked` still strips `░` for any font that has paper.
@@ -131,8 +131,8 @@ From `_ZONES_MIN_H` (18) rows of window, `_layout` cuts the main window into thr
 zone at the top (`log_h`, a fifth of the rows, the newest lines only, raised by `_LOG_ZONE` to be
 readable), a `[ PAYLOAD ]` divider and the words' band (`lay["lyric"]`, a layout dict of its own
 that every word drawer takes), a `[ SIGNAL TRACE ]` divider and the trace (`trace_h`, a fifth): the
-waveform in braille, brighter on the beat. The user: "the bootleg visuals are being overshadowed by
-the song lyrics". Before, the log filled the window and the words were drawn over it.
+waveform in braille, brighter on the beat. The lyrics overshadowed the picture. Before, the log filled
+the window and the words were drawn over it.
 
 A line that does not fit the chosen font in its band tries `_FALLBACK` (Geist Pixel) before the
 big letters and plain type. The Android picker tests fit against the band, not the window.
@@ -154,7 +154,7 @@ takes this path (no overlay). Tests: `test_a_native_line_goes_to_the_app_as_one_
 
 ## Faster (2026-11-08)
 
-The user asked to optimise Bootleg. Measured with a song playing (scratch bl_prof.py): 1.51 ms a
+Bootleg, optimised. Measured with a song playing (scratch bl_prof.py): 1.51 ms a
 frame at 190x50, 2.79 ms at 400x100. A third of it was the side panel's forty htop meters, one
 Python call each (`boot._meter`, `_put`). `boot.meter_column` draws the whole stack in one numpy
 pass, the same cells and levels (fuzzed against `_meter` over 5,000 random shapes, no mismatch); it

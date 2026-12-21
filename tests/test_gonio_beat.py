@@ -148,7 +148,7 @@ def test_silence_draws_nothing():
 
 
 def test_it_is_on_android_too():
-    # Kept (2026-11-07): the user asked for it on the tablet.
+    # Kept on the tablet (2026-11-07).
     from spektr_audio.modes import android_offered
 
     assert "Gonio Beat" not in DESKTOP_ONLY

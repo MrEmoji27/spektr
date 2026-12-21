@@ -415,7 +415,7 @@ class LyricStage(context: Context) : View(context) {
 
     /** The layout with the paint stroked slightly bigger at low alpha: the chorus glow without a
      *  shadow mask. Each line's glow stays inside that line's own box, so it never reaches the
-     *  words above or below (user, 2026-12-09: it leaked into the lines under it). The stroke was
+     *  words above or below (2026-12-09: it leaked into the lines under it). The stroke was
      *  12 % of the letter size; 6 % now. */
     private fun drawHalo(canvas: Canvas, l: StaticLayout, hi: Int, glow: Float) {
         val paint = l.paint
@@ -597,7 +597,7 @@ class LyricStage(context: Context) : View(context) {
                 // The glow: the sung part again, a little bigger and see-through, fading as the pop settles.
                 canvas.save()
                 clipSung()
-                canvas.scale(1.03f, 1.03f, (p.left + p.right) / 2f, baseline)   // 1.06 spilled (user, 2026-12-09)
+                canvas.scale(1.03f, 1.03f, (p.left + p.right) / 2f, baseline)   // 1.06 spilled (2026-12-09)
                 paint.color = hi
                 paint.alpha = (140f * ease).toInt().coerceIn(0, 255)
                 canvas.drawTextRun(l.text, p.start, p.stop, ls, le, p.left, baseline, rtl, paint)

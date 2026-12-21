@@ -91,7 +91,7 @@ opaque: the bar under it showed through
 
 ## SettingsPages
 
-Since 2026-11-09 (the user picked mockup B): one page at a time, a menu down the left on a panel
+Since 2026-11-09: one page at a time, a menu down the left on a panel
 wider than 640 dp, tabs along the top below that. It replaced one long list with tabs that only
 jumped within it: "about" landed on a nearly black page (a spacer the height of the panel). The
 panel is 64% of the screen for settings (Pickers), 42% for the other sheets, and settings draws
@@ -115,7 +115,7 @@ every bundled OFL font's notice and the licence text.
 ## ModeGrid
 
 Every mode in tiles, one section per family, opened at the family of the mode in use. Kept bare on
-purpose (the user, 2026-11-08): no search, no tabs, just the families.
+purpose: no search, no tabs, just the families.
 
 Each section's title as a flattened index: one title per section, then its tiles.
 
@@ -125,9 +125,8 @@ Light by its background's luminance; a theme not measured yet counts as dark.
 
 ## StageFontList (2026-12-09, replaced StageFontGrid and GoogleFontBrowser)
 
-The real-text font sheet. The user picked it from mocks: the desktop's card (one search over
-everything) with each font named in its own face, a mix of mocks A and C (the mocks' filler line
-"hold the light" went out the same day: a name says more). One LazyColumn, in sections: styles
+The real-text font sheet. It is the desktop's card (one search over everything) with each font named in
+its own face: a name says more than a sample line. One LazyColumn, in sections: styles
 (sub line: the Latin face),
 yours (downloaded, "remove ✕" on the row), faces (system), each script's fonts (their own
 sample), then free Google Fonts. A free font not fetched yet has no face, so its name shows in
@@ -136,7 +135,7 @@ scripts and the style's face. TTY lists the monospaced faces and free fonts only
 one width a letter). Faces load while the
 list is open; `pruneFaces` lets them go when it closes (DisposableEffect).
 
-Top row (user, 2026-12-09): a search button, then the tabs (PanelTabs, no rule: styles, yours,
+Top row (2026-12-09): a search button, then the tabs (PanelTabs, no rule: styles, yours,
 faces, each script, free). A tab jumps to its section's title (`starts`, the title indexes); the
 lit tab follows the scroll. The search button opens the field in the tabs' place, focused, the
 keyboard up; the list filters as you type and goes back to the top. Its close button or Back

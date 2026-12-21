@@ -790,7 +790,7 @@ Three things keep it honest:
 - A paint (mode, image, write) over `SIXEL_DOUBLE_MS` (30, under the 33 ms between two pictures
   at `SIXEL_FPS`) for `SIXEL_SLOW_FRAMES` (15) frames running steps the mode down: fine to double
   (`_sixel_coarse`), double to single (`_sixel_single`). Not judged mid-morph. It was 20 ms until
-  2026-11-29: Breakers paints at fine detail in 20.4 ms median on the user's idle PC (Accelerando
+  2026-11-29: Breakers paints at fine detail in 20.4 ms median on an idle PC (Accelerando
   17.3, Lighthouse 17.0, Lanterns 16.1; at double all under 8), so fine scenes dropped and stayed.
 - `_retry_detail` (from `set_mode` and `expect`): a step down lasts one visit. It forgets the
   stale finer copy of the mode's memory too.
@@ -855,11 +855,11 @@ Found by reading and by failing tests, not by a user report:
 
 ## Barebones strips the extras (2026-10-03)
 
-The user's rule: one switch makes the app plain, and it is not eco. When
+One switch makes the app plain, and it is not eco. When
 `settings.barebones` is on: `_start_morph` does nothing, so a mode change is an instant cut;
 `mini_frame` returns None, so banners get no mini view; and every mode gets `ctx.bare=True`,
-which the lyric modes read to skip their motion. It was first wired to `eco_active()`; the
-user moved it to its own setting the same day, so eco's auto easing on battery never takes
+which the lyric modes read to skip their motion. It was first wired to `eco_active()`; it got its own
+setting the same day, so eco's auto easing on battery never takes
 the extras away. Eco itself still only changes the frame rate, the bars and shuffle's pool.
 
 ## `AudioVisualizer._dress_chrome` (2026-10-03)
@@ -871,12 +871,12 @@ theme the app had (`_chrome_was`). Under auto it puts that theme back. See `ui/b
 
 ## The direct writer drew one row low (2026-10-03)
 
-The user: "when the error banner comes it lifts off the footer by a lil". It was not the
+The error banner sat a little off the footer. It was not the
 banner. `_paint` placed the direct writer at `_direct_region()` (the rows the header and
 footer leave free, starting at screen row 1 with the header up) but handed it the whole frame,
 whose row 0 belongs under the header. So with no banner up every row sat one row too low and
 the last frame row went past the footer. A banner switches painting to Textual, which puts
-row `i` on row `i`, and the picture jumped up a row: the Tetris floor "lifted off the footer".
+row `i` on row `i`, and the picture jumped up a row: the Tetris floor lifted off the footer.
 Now the frame is cut to the free rows (`rows = slice(top, top + region.height)`), the same
 for `cidx`, `bidx` and `clear`, so both painters agree. Test:
 `test_direct_writer.py::test_the_direct_writer_puts_every_row_where_textual_would`.
@@ -1088,8 +1088,8 @@ band that was caught on screen is the banner one: see `_render_spans_only` in ap
 
 ## One write: `ride_along` (2026-11-15, drawing core stage 1)
 
-Seven reports of tearing, six fixes, each a new rule about who may write when. The user: upgrade
-the core, stop patching. The cause under all of them: two writers, two writes. Textual paints over
+Seven reports of tearing, six fixes, each a new rule about who may write when. The core was upgraded
+instead of patched. The cause under all of them: two writers, two writes. Textual paints over
 picture cells in its write. We put the picture back in ours, a tick later. Between the two the
 terminal shows Textual's copy: text at single detail where pixels were.
 
@@ -1110,8 +1110,8 @@ again, so its clock does not move.
 - No ride when the region moved, when Textual owns the screen (panel, splash), or before the
   first frame. Then the next tick draws, as before.
 
-Proof, live (`tools/tear_probe.py --both`, Windows Terminal 190x50, sixel, the user's settings,
-glow off): a full Textual repaint four times a second over a solid lit picture. Grabs where the
+Proof, live (`tools/tear_probe.py --both`, Windows Terminal 190x50, sixel, everyday settings, glow off):
+a full Textual repaint four times a second over a solid lit picture. Grabs where the
 picture showed as text: 12 of 390 before, 0 of 400 after, two runs each. Tests:
 `tests/test_ride_along.py`.
 
@@ -1152,7 +1152,7 @@ the lever is `dissolve.blend` and the first frame, not bytes. Not touched.
 
 ## A mode switch under pixels, the stutter (2026-11-16)
 
-The user: accommodate the glow shader, the morph must not break or lag. Measured live first
+With the glow shader on, the morph must not break or lag. Measured live first
 (Windows Terminal, 190x50, pixels at double detail, glow on, fps unlimited, 16 switches with the
 `m` key's own action). The slowest paint inside a switch was 21 to 44 ms against 17 usual, tick
 gaps up to 74 ms. The shader was not the cause. Three things of ours were:
@@ -1173,7 +1173,7 @@ looked at in a screenshot: whole, no tear.
 
 ## The switches that were still slow (2026-11-16, later)
 
-The user: fix those too. Logged what sat inside each long gap. The finding: a tick longer than the
+Those are fixed too. Logged what sat inside each long gap. The finding: a tick longer than the
 timer's interval loses the next slot, so a 26 ms morph frame shows as a 46 ms gap. The cure is a
 shorter tick, not a faster terminal.
 
@@ -1222,7 +1222,7 @@ the first frame drew the old mode, the new mode and the blend. Three fixes:
 Headless numbers. Live ones run about three times these. Auroras is heavy in itself (7-9 ms at
 double), not cold. The probe is scratch; it times `_picture` around `set_mode(dissolve=True)`.
 
-Live, same day (WT 190x50, pixels, glow on, the user's settings, 19 switches from Gonio Beat with
+Live, same day (WT 190x50, pixels, glow on, everyday settings, 19 switches from Gonio Beat with
 the `m` key's action): 12-14 of 19 switches with no gap over 26 ms, and HEAD before this change
 gave 14. Within run noise. Our picture got cheaper on the switches it aimed at (Retro -> Auroras
 14.3 -> 10.5 ms, Boombox -> Tunnel 12.1 -> 8.3), but the long gaps that are left are mostly not
@@ -1284,7 +1284,7 @@ and `_pic_sent` moves `_sixel_t` to that slot (or to the tick, if it fell a whol
 burst to catch up). At 144 ticks, 60 a second is gaps of 14 and 21 ms in turn; that is 60 on a
 144 Hz screen whoever draws it. `_pace_budget` is now half of `1000 / rate`, the real gap.
 
-Live (WT 190x50, glow, user's 144 Hz screen): Gonio Beat, Orbit, Fireworks, Sonar, Bubbles, Dune
+Live (WT 190x50, glow, a 144 Hz screen): Gonio Beat, Orbit, Fireworks, Sonar, Bubbles, Dune
 60 a second; Arcs 51, Radial 49, Flame 41, Pulse 41, Scatter 31. Main thread mean 36%, max 46%.
 Ticks 144 throughout. No backlog skips. Switches: 19 of 19 with no picture gap over 50 ms, worst
 54 ms.
@@ -1304,8 +1304,8 @@ leave the picture its time), `_pic_floor` is the fewest pictures a second (set o
 pacer's floor for pictures and ticks), and `_judge_double` calls a paint slow at 1000/floor ms
 (25 at 40) instead of `SIXEL_DOUBLE_MS`, so a mode that cannot hold the floor steps its detail
 down. Night Train (40, 60), taken out of FINE_MODES: at fine it gave 22 pictures a second at
-190 x 50 (its picture 9.6 ms to draw, 75 KB), at double a steady 40 (48 KB). The user: "lock at 60
-fps and a min of 40". The other fine scenes give 20-30 at that size: the next speed item.
+190 x 50 (its picture 9.6 ms to draw, 75 KB), at double a steady 40 (48 KB). The aim: 60 fps, never
+under 40. The other fine scenes give 20-30 at that size: the next speed item.
 
 ## glass_colour (2026-12-01)
 
@@ -1318,7 +1318,7 @@ one widget keeps of a mode (a detail each, the banner's picture) can share a clo
 
 ## `AudioVisualizer._judge_double` and `_detail_back`: back up after load
 
-A step down used to last the whole visit. One spell of heavy load (user, 2026-12-03) left Lanterns
+A step down used to last the whole visit. One spell of heavy load (2026-12-03) left Lanterns
 on double or single dots until a mode switch. Now the slow run is judged: `_LoadRun` reads the
 whole machine's busy share (`power_probe.MachineLoad`, the eco governor's reader) less this
 process's own CPU time. Others at `SIXEL_BUSY` (a third) or more: the load did it, and the step
@@ -1378,7 +1378,7 @@ without the method is fine.
 
 ## Stage bands in whole sixel strips (2026-12-09)
 
-The user saw the words not yet sung flicker with the smooth sweep (word sweep hid it) and the
+The words not yet sung flickered with the smooth sweep (word sweep hid it) and the
 break's dots flicker after that. Sixel draws six pixel rows at a time, and our pictures say P2=0:
 a strip's unset rows are painted background. A one-row band at 20 px cells went out as 24 px, so
 the top 4 px of the row under it were wiped each time it was sent. The smooth sweep and the dots

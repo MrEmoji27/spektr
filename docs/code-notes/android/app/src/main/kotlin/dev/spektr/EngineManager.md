@@ -420,7 +420,7 @@ by the engine), null (no words). `hasFontChoice` and the font sheet read only th
 
 ## The lo-fi scenes are smooth (2026-11-24)
 
-The user: the scenic modes look "a little weird" on the tablet. Set beside the terminal with the
+The scenic modes looked wrong on the tablet. Set beside the terminal with the
 same audio (the tablet's replay.wav fed to the desktop), the same Python drew both; the tablet
 drew a third of the dots (grid 113x34 in cells, the terminal 190x50 at double detail under
 pixels) as separate round discs, so the stars' dither read as noise and a lantern as a blob.

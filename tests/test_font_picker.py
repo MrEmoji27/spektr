@@ -1,5 +1,5 @@
 """The font picker (F): the mode on screen's font, from a list that previews as you move, as the
-tablet's font sheet does (user, 2026-12-03)."""
+tablet's font sheet does (2026-12-03)."""
 from __future__ import annotations
 
 import asyncio

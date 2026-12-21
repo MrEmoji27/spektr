@@ -21,7 +21,7 @@ Per pixel, one pass:
    A sample spills only by how much brighter it is than the pixel itself: `max(c - base, 0)`.
    2026-11-07: before, it spilled whole, and a mode that fills the screen with colour (Chladni)
    glowed into itself: the field lifted and shifted colour, and the taps dragged faint copies of
-   every bright line beside it ("ghosting and wrong coloured characters", the user saw). Measured
+   every bright line beside it (ghosting and wrong coloured characters). Measured
    first that spektr's own output was exact (every cell checked through a terminal emulator, 0
    wrong over 360 frames), then reproduced the shader in numpy on a Chladni frame. Dots on a dark
    background glow the same as before. 24 taps became 32 for the same reason.

@@ -16,7 +16,7 @@ modes turned them all into `?`.
 A character whose `east_asian_width` is `W` or `F` is **wide**. It is drawn in its own cell and
 the next, and the next cell holds U+200B (a zero-width space, `ZWSP`). A terminal draws the wide
 glyph over two columns and the space as nothing, so the cell model and the terminal agree on
-where the cursor is. This was checked by hand in the user's Windows Terminal on 2026-09-30
+where the cursor is. This was checked by hand in Windows Terminal on 2026-09-30
 (Japanese, Chinese and Korean, plus decomposed accents). It is not checked on any other
 terminal.
 

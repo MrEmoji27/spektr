@@ -21,4 +21,4 @@ Persian and Urdu left to right and in loose letters: backwards and broken. Check
 ## What it does not do
 
 The full Unicode bidi algorithm (embedding levels, isolates). Lyrics are one line of one language
-with the odd English word or number; this covers that. Hebrew is not drawn anywhere (user's rule).
+with the odd English word or number; this covers that. Hebrew is not drawn anywhere.

@@ -41,7 +41,7 @@ def test_light_lands_where_it_is_on_screen():
 
 
 def test_a_thin_line_stays_a_thin_unbroken_line():
-    """2026-12-07, the user: "blurry and all the detail is gone". Half blocks summed a one dot line
+    """2026-12-07: it was blurry and lost the detail. Half blocks summed a one dot line
     into a smear two pixels tall, or lost it; braille keeps it one card dot thin, end to end."""
     codes = np.full((50, 190), BLANK, dtype=np.int32)
     codes[20, :] = BLANK + 0x01                            # one row of dots, the cell's top left
@@ -148,7 +148,7 @@ def test_the_postcard_takes_the_rows_the_screen_shape_asks():
 
 
 def test_a_screen_of_unlit_pads_is_not_a_solid_card():
-    """2026-12-07, the user: the JP postcards were broken. JP Bars fills the screen with `·` unlit
+    """2026-12-07: the JP postcards were broken. JP Bars fills the screen with `·` unlit
     pads and `▆` LEDs; each glyph counted as a cell 60 % lit, so the card went solid. Glyphs now
     light the dots of their own shape; pads, which shrunk turn to noise, are a faint even grid."""
     codes = np.full((50, 190), ord("·"), dtype=np.int32)

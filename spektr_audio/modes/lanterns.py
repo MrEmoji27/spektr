@@ -104,7 +104,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     if s > 1:
         # One grain a block where the stars are, so each lights whole. The far range's moonlit
         # specks stay one dot each, as fine as the moon's haze: as blocks they read twice as thick
-        # as the sky's dots (user, 2026-12-03, at fine detail).
+        # as the sky's dots (2026-12-03, at fine detail).
         grain[stars] = blocks(rng.random((br, bc)).astype(np.float32))[stars]
     return {
         "yh": yh, "mr": mr, "ridges": ridges, "night": night, "glow": glow,

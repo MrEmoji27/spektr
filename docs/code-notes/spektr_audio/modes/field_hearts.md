@@ -495,7 +495,7 @@ How many beats a ring takes to cross from the heart to the edge of the frame.
 The flight time in seconds is held to this, whatever the tempo, and is the
 flight time when there is no tempo at all (`_SHOT_LIFE_S`, 1.4).
 
-Slowed on 2026-09-29 at the user's request, about a quarter: 2.0 beats became
+Slowed on 2026-09-29, about a quarter: 2.0 beats became
 2.5, the range (0.7, 1.8) became (0.9, 2.2) and the no-tempo flight 1.1 s became
 1.4 s. A ring now shows at the frame's heart about 0.03 s later, and up to
 about eight are in flight at once, inside the twelve slots.
@@ -627,7 +627,7 @@ before. The pictures did not move. `locket_gpu`, `locket_beat_gpu` (89 floats) a
 `locket_gpu_bytes` (the outline once). `tests/test_locket_gpu.py`: lit dots within one dot of
 Python's (the table and 256 angles vs continuous).
 
-2026-11-25 (user: rings do not go past the screen, the outline breaks): Locket Beat's rings end at
+2026-11-25 (rings did not go past the screen, the outline broke): Locket Beat's rings end at
 `_RING_END` (1.08) times the farthest dot's heart radius, past every corner, not at 1.3 heart
 radii. The GPU's outlines (`_fine_outline`) refine each angle's radius by bisection: the table's
 0.005 steps, magnified on the tablet, rippled the outer rings. Goldens updated for Locket Beat.

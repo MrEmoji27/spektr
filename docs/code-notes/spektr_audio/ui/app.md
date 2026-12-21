@@ -709,8 +709,8 @@ entries a frame. The direct and sixel writers already sent one. The patch on
 `WriterThread.write` holds everything from begin to end and queues it once. Same bytes.
 
 Why it matters: the queue counts entries, not bytes, and `_terminal_busy` reads `qsize()`. Split
-frames made the queue look 3 to 5 times fuller, and a frame in pieces can straddle a vsync. Found
-by the opencode worker on the user's settings (WT 190x50, sixel, glow, 144 Hz): `tools/term_stress.py`
+frames made the queue look 3 to 5 times fuller, and a frame in pieces can straddle a vsync. Found on
+everyday settings (WT 190x50, sixel, glow, 144 Hz): `tools/term_stress.py`
 queue max went from tour 20, resize 19, pixels 9 (FAIL) to 2 or less everywhere (PASS). Re-run by
 hand on main after the merge: PASS, max 2. Test: `tests/test_sync_coalesce.py`.
 
@@ -906,8 +906,8 @@ and saves.
 ## `Spektr.action_pick_font` (F, 2026-12-03)
 
 The tablet has a font sheet per mode; the desktop had three settings rows (lyric style, TTY style,
-lyric line font), seen only after the panel closed. User: "the font change is not elegant as it is
-in the android tab". Now F opens a `Picker` for the mode on screen: the styles it takes
+lyric line font), seen only after the panel closed. Changing the font was not as elegant as on the
+tablet. Now F opens a `Picker` for the mode on screen: the styles it takes
 (`fontstyles.offered`), each tagged with its Latin face and an about line naming its face per
 script; Lyric Line also lists the grid letter fonts (`grid:<key>`: style terminal plus that font).
 Moving previews at once (`put` sets the setting and redraws); Esc restores all three settings as
@@ -921,7 +921,7 @@ live behind the list. Tests: tests/test_font_picker.py.
 fonts it turns down by family, as one warning line over the F list. TTY: "Not every font fits TTY:
 it is a terminal, every letter one width", bold, rounded, serif, handwritten and proportional own
 fonts. Lyrics: handwritten and pixel, with the reason. Lyric Line takes all: no note. Before this a
-dropped-in proportional font just was not in TTY's list, with no word why (user asked).
+dropped-in proportional font just was not in TTY's list, with no word why.
 
 ## Help: "your own fonts" (2026-12-08)
 
@@ -944,8 +944,8 @@ kept one is tagged "downloaded" and Delete removes it; a removed font in use fal
 ## Font list look (`FontPicker` CSS)
 
 A card floating at the right edge, centred top to bottom, the height of what it holds: rounded
-accent border, title centred, a boxed filter, the about box under the list. The user picked it
-from three headless mocks (2026-12-09). Not full screen and not dimmed: a full-screen overlay hid
+accent border, title centred, a boxed filter, the about box under the list. Since 2026-12-09. Not full
+screen and not dimmed: a full-screen overlay hid
 the header and the text-mode lyrics it previews. The rules sit at the END of the CSS: the generic
 `Picker` rules below them had won before. `widget._stage_width` counts a card up to 6 columns off
 the right edge as beside the words. Descriptions short: faces by script, no folder path.
@@ -959,7 +959,7 @@ the wait keeps a run through the mode list from reloading the shader each step. 
 
 ## The lyric line font row, removed (2026-12-09)
 
-The user agreed: Shift+F's letters section (Lyric Line) is where the FIGlet and TheDraw fonts are
+Shift+F's letters section (Lyric Line) is where the FIGlet and TheDraw fonts are
 picked now, previewed on the line. The row left `LYRIC_ROWS` and `_settings_rows`; the lyrics door's
 note says fonts are on Shift+F. `settings.lyric_line_font`, `_set_lyric_line_font` and `lyric_fonts`
 stay: the card writes the setting, and a saved pick carries over.

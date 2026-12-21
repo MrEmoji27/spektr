@@ -82,8 +82,8 @@ FAMILIES = (
     ("Shooting Star", "Static Shooting Star"),
 )
 
-#: Every card in one look, pixel blocks (the user's pick, 2026-12-01, after a font per mode was
-#: called hideous): RubiFont, and for a name too long for it (Murmuration, Kaleidoscope Ultra,
+#: Every card in one look, pixel blocks (2026-12-01, after a hideous font per mode): RubiFont, and for a name too
+#: long for it (Murmuration, Kaleidoscope Ultra,
 #: Dither Storm Extreme...) miniwi, the same quarter-block letters smaller. At the full card
 #: (7 x 50) 80 names take RubiFont and 25 miniwi; a smaller card falls to the next that fits.
 CARD_FONTS = ("rubifont", "miniwi")

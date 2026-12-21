@@ -1,7 +1,7 @@
 # `spektr_audio/modes/gonio_beat.py`
 
-Gonio Beat, third cut (2026-11-07). The user, of the second: "a variant of gonio like how it
-looks, but what we have now is ugly". The rule now: it is Gonio. Same trace, same phosphor, same
+Gonio Beat, third cut (2026-11-07). It should look like Gonio; the second cut did not. The rule now: it
+is Gonio. Same trace, same phosphor, same
 colours, nothing hung around it. The beat moves the picture; it does not decorate it.
 
 History, so nobody puts the clutter back:
@@ -31,7 +31,7 @@ Only braille and blanks, every frame: it goes out as sixel pixels whole.
 
 Without `ctx.hits` (react "beat", hand-built contexts) the onsets are the kicks.
 
-On near-mono music (the user's acid track) the trace is a vertical line, as in Gonio, and the beat
+On near-mono music the trace is a vertical line, as in Gonio, and the beat
 shows as the line punching longer and its echoes stretching past it. Wide stereo shows the echoes
 best. Checked 2026-11-07 frame by frame against Gonio, rendered to PNG. Desktop only
 (`DESKTOP_ONLY`).

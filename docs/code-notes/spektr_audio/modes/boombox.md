@@ -1,10 +1,9 @@
 # `modes/boombox.py`: Boombox
 
-ASCII art that plays. Asked for on 2026-11-14: an ASCII art mode that "moves if there happens
-to be music and if no music then it will stand still like completely motionless". The details
-were left to me. I picked a boombox: every part of one has a job a sound can do.
+ASCII art that plays. Added 2026-11-14: it moves when there is music, and with none it stands completely
+still. A boombox, because every part of one has a job a sound can do.
 
-It is desktop only (`DESKTOP_ONLY`) until the user has seen it and said keep.
+It is desktop only (`DESKTOP_ONLY`).
 
 ## The rule: the sound moves it, the clock does not
 

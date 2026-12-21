@@ -1,7 +1,7 @@
 # `spektr_audio/render/stage.py`
 
-The desktop twin of Android's `LyricStage.kt` (2026-11-30). The user: the terminal's lyrics lacked
-what the tablet's had; make it one to one.
+The desktop twin of Android's `LyricStage.kt` (2026-11-30). The terminal's lyrics lacked what the
+tablet's had; now they match.
 
 The engine half was already there. A lyric mode handed `Ctx.stage` fills a sheet
 (`modes/lyrics.py` `stage_sheet`) and leaves the words out of the grid. Here the sheet becomes
@@ -21,12 +21,12 @@ Measured at 190x48, 10x20 cells: draw 1 ms (Lyric Line 8-12), changed rows encod
 Styles (2026-12-01): `styled()` asks `fontstyles` for the line's face and takes it only if it has
 every letter. A new song or style lays everything out again.
 
-TTY's face (2026-12-01): Press Start 2P, the user's pick from seven mockups. Shipped in
+TTY's face (2026-12-01): Press Start 2P. Shipped in
 `spektr_audio/fonts` (SIL OFL), loaded for this process only. It has no Indian, Arabic or Japanese
 letters, so such a line is typed in Consolas (`tty_face`). The tablet still types in its system
 monospace until the font system is redone.
 
-First live look (user, 2026-12-01): the romanised line showed with **second line** off, because
+First live look (2026-12-01): the romanised line showed with **second line** off, because
 the sheet always carries it for the tablet, which filters it itself (`_stage_words`). And an open
 settings panel covered the right end of the words (`_stage_width`).
 
@@ -56,7 +56,7 @@ sheet is not used at all and the grid draws everything (`_stage_takes`).
 
 **Word pop "jump": built 2026-12-01, taken out 2026-12-08.** It cut the reached word out of its
 line and drew it raised, and a kick swelled the line by 3.5 %. On the desktop it read as the whole
-line jumping, worse than the tablet's (user), so it went: `_block` lost `jump` and `swell`,
+line jumping, worse than the tablet's, so it went: `_block` lost `jump` and `swell`,
 `Canvas.clear` and `KICK_SWELL` went with them, `config.WORD_POPS` is glow and off, and a saved
 "jump" clamps to glow. The tablet keeps its own (LyricStage.kt). Glow: the word's sung part burns
 brighter in place, eased (1-t)^2 over `POP_S` = 0.32 s.
@@ -76,7 +76,7 @@ leave room for it, and when nothing fits the reading goes.
 
 `sung_clusters` (2026-12-08): progress is in cells for all but Indian scripts and Arabic; the
 clusters are counted by their widths, cached on the block as `_widths`. Android's LyricStage.kt
-still counts clusters (left as it is for now, by the user's word).
+still counts clusters (left as it is for now).
 
 ## Kind "items" (2026-12-08)
 
@@ -92,6 +92,6 @@ Tibetan) grows up to 2x while it fits the width and its row count.
 ## The list stays under the song's name (2026-12-09)
 
 `_list` draws a line when any of it is inside ``first..last``, so a line scrolling out the top was
-drawn whole and its upper part ran into the song's name (the user's screenshot, Lyrics with their
-own font). After the list, every row above ``first`` is blanked; `_head` draws the name after.
+drawn whole and its upper part ran into the song's name. After the list, every row above ``first`` is
+blanked; `_head` draws the name after.
 tests/test_text_stage.py ``test_the_list_never_reaches_into_the_song_name``.

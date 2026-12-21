@@ -1,8 +1,6 @@
 # `spektr_audio/modes/band.py`
 
-Written for this project (2026-10-04). The user: "create a new mode that can visualize the new onset
-detector spektr has, so each kick, snare or whatever can be visually shown, kinda like a mini band".
-
+Written for this project (2026-10-04).
 **Band**, in the scenes after Keys, desktop only (`modes.DESKTOP_ONLY`). Two parts:
 
 - **The stage**, the top two thirds, in braille dots. A drum kit in the middle: the kick drum (a ring
@@ -23,7 +21,7 @@ rows and 7.5% of its dot columns, and everything on the stage is placed from it.
 
 ## A better look (2026-10-04, later)
 
-The user: "improve the visual look of the band mode". The first version drew every piece as a thin
+The first version drew every piece as a thin
 outline and the keys as bars. Now:
 
 - **Drums are cylinders** (`_Stage.drum`): the head, the two sides of the shell and the lower half of

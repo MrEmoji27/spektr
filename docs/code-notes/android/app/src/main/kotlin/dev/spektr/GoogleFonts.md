@@ -21,6 +21,6 @@ checked to load as a typeface, then renamed: a cut download never shows up as a 
 
 ## remove
 
-One tap, as fetching is (user, 2026-12-09). Every mode drawing in the font goes back to its
+One tap, as fetching is (2026-12-09). Every mode drawing in the font goes back to its
 own default (EngineManager.dropStageFont), the face is let go, the file is deleted. No
 confirmation: getting it back is one tap too.

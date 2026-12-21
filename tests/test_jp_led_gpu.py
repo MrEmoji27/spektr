@@ -66,7 +66,7 @@ def test_the_bytes_are_the_terminals_bulbs(name):
 
 def test_the_terminal_and_the_tablet_both_draw_the_whole_height_and_no_text():
     """The terminal printed a display strip over the ladder and a frequency scale under it; the
-    tablet never had them. Both went 2026-12-07 (the user: no text), so the two ladders match."""
+    tablet never had them. Both went 2026-12-07 (no text), so the two ladders match."""
     st: dict = {}
     ca = _ctx(st, 0, w=113, h=34)
     assert int(JP.jp_bars_gpu(ca)[1]) == ca.h

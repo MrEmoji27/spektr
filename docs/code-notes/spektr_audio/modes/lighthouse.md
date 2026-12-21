@@ -1,8 +1,7 @@
 # `modes/lighthouse.py`: Lighthouse
 
 A light on a headland over a night sea. The third scene for music with no words, after
-Lanterns and Skyline (see [the index](../../README.md)). Asked for on 2026-11-14: "a new and
-unique scenic mode".
+Lanterns and Skyline (see [the index](../../README.md)). Added 2026-11-14.
 
 ## What the music does
 

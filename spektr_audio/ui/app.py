@@ -475,7 +475,7 @@ class Spektr(App):
     }
     /* The font list: a card floating at the right, 80 % tall (it holds the font list and the
        fonts' care since 2026-12-09; a fixed height so it does not jump as the filter cuts), so the lyrics
-       it previews stay in sight (user picked this look from three mocks, 2026-12-09). No dimming
+       it previews stay in sight. No dimming
        behind it: the picture is drawn round the card's box (banner_regions), and a dim layer
        would only flicker under it. */
     FontPicker {
@@ -1066,7 +1066,7 @@ class Spektr(App):
 
     def action_pick_font(self) -> None:
         """The font of the mode on screen, picked from a list that previews as you move, as the
-        tablet's font sheet does (user, 2026-12-03: the settings rows were not elegant). Lyrics and
+        tablet's font sheet does (2026-12-03). Lyrics and
         Lyric Line take a style (and Lyric Line a grid font too); TTY takes its own. Any other mode
         draws its own letters: a note says so."""
         viz = self.viz
@@ -1080,7 +1080,7 @@ class Spektr(App):
         ownfonts.scan(fresh=True)                 # a file dropped in since the last look
         styles = list(fontstyles.offered(mode))
         labels, about, display, sections = {}, {}, {}, {}
-        # In sections, in this order (user, 2026-12-09, look B): the styles, Lyric Line's
+        # In sections, in this order: the styles, Lyric Line's
         # letters, your fonts (downloaded or your own files, each with its size), the free ones.
         built = [st for st in styles if ownfonts.find(st) is None]
         yours = [st for st in styles if ownfonts.find(st) is not None]
@@ -1319,8 +1319,7 @@ class Spektr(App):
     @staticmethod
     def _font_note(mode: str) -> str:
         """The warning over the font list: which fonts ``mode`` will not take, and why. The list
-        leaves them out, and a user's own font dropped in the folder just went missing with no word
-        (user, 2026-12-08: "add a font warning to modes like tty")."""
+        leaves them out, and a user's own font dropped in the folder just went missing with no word."""
         left = [s for s in fontstyles.STYLES if fontstyles.refusal(s, mode)]
         mine = [f for f in ownfonts.scan() if fontstyles.refusal(f.style, mode)]
         if not left and not mine:
@@ -2891,7 +2890,7 @@ class Spektr(App):
         if choice in lyric_fonts():
             self.settings.lyric_line_font = choice
             # These are the terminal style's letters: picking one that nothing then drew looked
-            # like a dead setting (user, 2026-12-01).
+            # like a dead setting (2026-12-01).
             self.settings.lyric_style = "terminal"
             self._save_settings()
 

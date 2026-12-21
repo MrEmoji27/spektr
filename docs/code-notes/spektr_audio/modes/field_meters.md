@@ -75,7 +75,7 @@ LED segmentation
 
 Needle and VU read `_meter_level`: with hits, `_vu_level` x `HITS_SCALE` (0.65) plus a kick jolt
 (0.18 Needle, 0.12 VU). With react "hits" the springs reach the true peaks (30 ms attack after each
-hit) and on the user's 160 BPM acid track both meters sat pinned in the red; 0.65 puts them back
+hit) and on a 160 BPM acid track both meters sat pinned in the red; 0.65 puts them back
 where they were and leaves the kick on top. Needle: snares and hats light the arc, a change
 lights it all for 0.3 s, the pivot flashes on the kick. VU: snares and hats flare the peak marker
 two cells wide. Without hits both are exactly as before.

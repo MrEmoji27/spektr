@@ -105,7 +105,7 @@ def _scene(state):
 
 @pytest.mark.parametrize("name,key", BOTH)
 def test_a_hard_hit_throws_a_cluster_and_a_hat_at_most_one_gentle_star(name, key):
-    """2026-11-07, the user: a cluster on the big hits, a lead and a bunch of small ones following."""
+    """2026-11-07: a cluster on the big hits, a lead and a bunch of small ones following."""
     fn = M.get(name).fn
     for trial in range(12):
         state: dict = {}
@@ -139,7 +139,7 @@ def _fly(fn, state, key, monkeypatch, odds, seconds=14.0, w=120, h=40):
 
 @pytest.mark.parametrize("name,key", BOTH)
 def test_the_rare_meteor_burns_out_in_the_sky_and_twinkles_there(name, key, monkeypatch):
-    """2026-11-16, the user: a twinkle at the end of a very few, and their trail a bit brighter."""
+    """2026-11-16: a twinkle at the end of a very few, and their trail a bit brighter."""
     fn = M.get(name).fn
     seen = _fly(fn, {}, key, monkeypatch, 1.0)
     stars = [m for _, m, _, _ in seen if m]
@@ -163,7 +163,7 @@ def test_the_rare_meteor_burns_out_in_the_sky_and_twinkles_there(name, key, monk
 
 @pytest.mark.parametrize("name,key", BOTH)
 def test_the_rare_meteor_is_rare_and_the_rest_are_as_they_were(name, key, monkeypatch):
-    assert 0.05 <= cosmos._SPARK_ODDS <= 0.2, "a very few, the user's word"
+    assert 0.05 <= cosmos._SPARK_ODDS <= 0.2, "a very few"
     fn = M.get(name).fn
     plain = _fly(fn, {}, key, monkeypatch, 0.0)
     assert all(not m["star"] and m["lit"] is None for _, m, _, _ in plain if m)
@@ -245,7 +245,7 @@ def test_a_drop_throws_clusters_no_closer_than_the_gap(name, key, gap, least):
 
 
 def test_the_calm_sky_is_slower_and_rarer_than_the_scene():
-    """2026-11-15, the user: the meteors were too fast and too often."""
+    """2026-11-15: the meteors were too fast and too often."""
     speeds = {}
     for name, key in BOTH:
         fn = M.get(name).fn
@@ -400,8 +400,8 @@ def test_a_driven_sky_stays_a_sky_of_arcs():
         if t > 6.0:
             lit.append(float(_braille_dots(codes).mean()))
             cells.append(_lit(codes))
-    # Measured on dots: thin arcs light many cells for few dots. 2026-11-05: 28% of cells. 2026-11-07
-    # the user asked for longer trails and a fuller screen: arcs 2.5 gaps long, 29% of dots, 58% of
+    # Measured on dots: thin arcs light many cells for few dots. 2026-11-05: 28% of cells. 2026-11-07, longer trails
+    # and a fuller screen: arcs 2.5 gaps long, 29% of dots, 58% of
     # cells. Six gaps made solid rings, 63% of dots: no longer a sky of arcs.
     assert 0.20 < np.mean(lit) < 0.40, f"a driven exposure lit {100 * np.mean(lit):.0f}% of the dots"
     assert np.mean(cells) > 0.45, "the trails fill the screen"

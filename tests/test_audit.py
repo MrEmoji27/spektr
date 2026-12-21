@@ -357,8 +357,7 @@ def check_ramp_usage() -> list[str]:
     contrast at all on ordinary material.
 
     Kaleidoscope failed this at 4 distinct indices spanning 24 of 63: 187
-    fragments of glass quantised into three visible colours, which is what
-    "can't see the shapes" looks like from the render side. The floor is set
+    fragments of glass quantised into three visible colours, so no shapes to see. The floor is set
     well under every other mode (the next lowest spans 42) so it catches a
     mode that has collapsed, not one that is merely restrained.
     """

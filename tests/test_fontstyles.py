@@ -22,7 +22,7 @@ def test_every_face_file_ships_with_its_licence():
 
 
 def test_the_desktop_faces_stay_inside_the_size_budget():
-    """The user: desktop under 50 MB. The faces are 25.7 MB of it, unpacked (one face a native
+    """Desktop under 50 MB. The faces are 25.7 MB of it, unpacked (one face a native
     script added 2026-12-08, 3.4 MB; rounded Baloo for six Indian scripts and pixel DotGothic16
     added 2026-12-09, 4.9 MB; the installer was 36.5 MB before both)."""
     assert sum((FONTS / name).stat().st_size for name in FS.FILES) < 26_500_000

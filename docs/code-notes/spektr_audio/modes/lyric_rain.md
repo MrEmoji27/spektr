@@ -6,8 +6,8 @@ Written for this project (see [the index](../../README.md)). Added after Lyric G
 ## Why it was rebuilt
 
 The first version (a worker's, merged 2026-11-08) was Matrix glyph rain with the lyric lines riding
-in it, even lines falling and odd ones rising. The user called it Matrix rain mashed with lyrics:
-they wanted the text itself to travel, lines moving in constant smooth motion. So the glyphs went,
+in it, even lines falling and odd ones rising. That was Matrix rain mashed with lyrics. The text itself
+should travel, lines moving in constant smooth motion. So the glyphs went,
 and the lines became the rain.
 
 ## What it draws
@@ -67,8 +67,8 @@ gets `_RAIN_LATIN`, which names the modes that do show the script, not "cannot d
 
 ## The wait, and native script (2026-12-08)
 
-User: "doesn't support native scripts and also the lyric rain goes too fast and doesn't wait
-until the whole lyric is covered". Two causes. The stream ran at one constant speed, so a line
+It drew no native scripts, and a line fell past before it was sung to the end. Two causes for the
+second. The stream ran at one constant speed, so a line
 fell about seven rows while it was sung. And the song time came from the sweep's progress times
 the gap to the next line; the sweep ends when the singing does, so the clock was pushed ahead.
 
@@ -84,7 +84,7 @@ makes a line's dots the first time it shows: the mask at `_NATIVE_INK` coverage,
 its cluster (prefix widths) for the sweep, rows squeezed by the dot aspect. `_rain_dots` draws
 both kinds. First frame of a 60-line song: ~60 ms once; frames after ~1 ms.
 
-Tuned the same day side by side: the user picked drift 1.0 (the whole line height while sung)
+Tuned the same day side by side: drift 1.0 (the whole line height while sung)
 and a glide of at least 0.7 s, over 0.5 and 0.45 s.
 
 ## Native needs only the setting (2026-12-08)

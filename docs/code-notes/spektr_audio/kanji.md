@@ -6,7 +6,7 @@ Written for this project (see [the index](../README.md)). Added 2026-11-08.
 
 The Android second line puts a Latin reading under each line in another script. Japanese lines
 nearly all have kanji, and kanji need a dictionary: before this, a kanji line got no reading, so a
-Japanese song showed one reading (a kana-only line) and then none. The user filed that as a bug.
+Japanese song showed one reading (a kana-only line) and then none. That was a bug.
 
 ## How
 

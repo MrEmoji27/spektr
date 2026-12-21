@@ -138,7 +138,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
             w = dc * (0.018 + 0.016 * rng.random())
             h = sh * (0.03 + 0.025 * rng.random())
             # Seated on the lowest ground under its whole width: by the centre alone a house on a
-            # slope floated on one side and sank on the other (user, 2026-12-09).
+            # slope floated on one side and sank on the other (2026-12-09).
             span = np.arange(int(at - w / 2), int(at + w / 2) + 2) % loop_hill
             houses.append({"x": float(at), "w": float(w), "h": float(h), "dim": float(rng.random() < 0.3),
                            "roof": float(0.5 + 0.4 * rng.random()), "low": float(hill[span].min())})

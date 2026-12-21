@@ -377,12 +377,12 @@ colour). Empty: no row at all. The font list uses it.
 ## `key_label`: capitals read "shift F" (2026-12-08)
 
 A one-letter capital key is spelled `shift F` in the help's keys page. "F" beside "f" (full
-screen) read as one key; the user asked which was meant.
+screen) read as one key.
 
 ## `FontPicker`
 
 The font list. Delete removes the font under the cursor when `on_remove` says it may go (a font
-from Google Fonts), as easily as Enter got it (user, 2026-12-09); a priority binding, so the
+from Google Fonts), as easily as Enter got it (2026-12-09); a priority binding, so the
 filter box gives it up (Backspace still edits). The filter matches the shown name too, and ranks
 the name itself first, then names starting with the words, then holding them, then loose matches:
 2,041 names, and "Anton" sat under "Alumni Sans Collegiate One". `relabel` retags one row.
@@ -399,5 +399,5 @@ title-less count and previewed the wrong font. Filtering gives a flat ranked lis
 
 `FontPicker.on_option_list_option_selected` calls `action_choose`. Before, the card had no
 handler: a click moved the cursor and previewed, Enter kept. "get more fonts…" previews nothing,
-so to a mouse it did nothing at all (the user). Now a click on any row is Enter on it; the
+so to a mouse it did nothing at all. Now a click on any row is Enter on it; the
 section titles are disabled rows and take no click.

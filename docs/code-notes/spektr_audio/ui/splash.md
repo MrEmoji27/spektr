@@ -1,6 +1,6 @@
 # `spektr_audio/ui/splash.py`
 
-The startup screen (2026-10-03). spektr had none. The user agreed to one on these terms: about
+The startup screen (2026-10-03). spektr had none. One is allowed on these terms: about
 a second, shown while the audio opens so it adds no wait, any key skips it, off under
 barebones, its own setting.
 
@@ -55,10 +55,10 @@ History, so nobody does these again:
 - 2026-11-06: a cap of 1/30 s a tick. At 60 ticks a second that is fine, but any tick late past
   33 ms lost time, and under startup load the sweep ran in slow motion: "it lags".
 - 2026-11-06: the sweep started on the first tick, ran 0.05 s, froze through the stall, then went
-  on. The user saw it as a stutter in the draw. Hence `build_from`.
+  on. It showed as a stutter in the draw. Hence `build_from`.
 - Exits tried and dropped: an opacity fade (Textual blends toward the flat background, so it
-  faded to an empty screen and the picture popped in) and a lift off the top through
-  `styles.offset` (the user: a gimmick). It cuts now.
+  faded to an empty screen and the picture popped in) and a lift off the top through `styles.offset` (a
+  gimmick). It cuts now.
 
 `Splash.covers` (up and not yet leaving) is read through `Spektr.splash_covers` by
 `AudioVisualizer._tick`, which then steps the springs (the splash draws from them) and builds

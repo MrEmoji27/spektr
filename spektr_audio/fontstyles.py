@@ -14,7 +14,7 @@ FACES: dict = {
     "clean": {},
     "bold": {"latin": ("Anton", 400), "devanagari": ("Mukta", 700), "arabic": ("Cairo", 800),
              "japanese": ("Dela Gothic One", 400)},
-    # Baloo for the Indian scripts the user picked by eye (2026-12-09): variable files at 600, the
+    # Baloo for the Indian scripts, picked by eye (2026-12-09): variable files at 600, the
     # weight of the previews; Tamil kept Mukta Malar, Urdu Cairo (Baloo Bhaijaan broke its letters).
     "rounded": {"latin": ("Comfortaa", 700), "arabic": ("Cairo", 400), "japanese": ("Zen Maru Gothic", 700),
                 "devanagari": ("Baloo 2", 600), "bengali": ("Baloo Da 2", 600),
@@ -75,7 +75,7 @@ _BLOCKS = ((0x0980, "bengali"), (0x0A00, "gurmukhi"), (0x0A80, "gujarati"), (0x0
 #: The modes whose words can be real text, and the styles each refuses, with the reason shown.
 REFUSED: dict = {
     # Lyrics refused handwritten ("too thin at list size") and pixel ("too wide for a list") until
-    # 2026-12-09: guesses, never asked for. The user: it should take most fonts. It takes all.
+    # 2026-12-09: guesses. It should take most fonts. It takes all.
     "Lyrics": {},
     "Lyric Line": {},
     "TTY": {s: "TTY is a terminal" for s in ("bold", "rounded", "serif", "handwritten")},

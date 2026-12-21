@@ -1189,8 +1189,8 @@ a pile only grows, and only crossing 1.0 brings it down to 0.55, spilling into i
 hits rework added 0.05 x (0.5 + strength) of sand per fresh hit. Measured on the acid track through
 the Android engine, 30 s: with it, 23.7 collapses a second and every pile full within 5 s, so it read
 as a meter bouncing like Ladder; without it (hits still lifting the bands), 0 collapses and the mean
-height climbing 0.14 -> 0.29 over the 30 s. Taken out. A wind that eroded the piles was tried the
-same day and rejected: the user wants Dune to only grow.
+height climbing 0.14 -> 0.29 over the 30 s. Taken out. A wind that eroded the piles was tried the same
+day and rejected: Dune only grows.
 
 ## On the GPU (2026-11-25)
 

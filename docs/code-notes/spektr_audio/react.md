@@ -21,7 +21,7 @@ With the `react` setting on "hits" (the default):
 
 With "beat" see "React beat, once a beat" below.
 
-Tuned on the user's acid track, Bars, 4 s at 62 s and at 150 s, through the real widget
+Tuned on an acid track, Bars, 4 s at 62 s and at 150 s, through the real widget
 (`tests/reactivity.py`'s driver): frame-to-frame motion 0.026 to 0.056, effects 7 to 15-24 in
 4 s. Gains of 0.45/0.35/0.35/0.30/0.25 with `BIG_HIT` 0.5 fired effects 8 times a second, too
 busy for beat-first. The mean bar height went 0.32 to 0.48-0.53 and lower gains barely moved it:

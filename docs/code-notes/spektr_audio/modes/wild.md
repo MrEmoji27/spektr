@@ -245,7 +245,7 @@ the cracks: jagged lines running out from where the hit landed
 
 ## Played by the drums (2026-10-04)
 
-The user: "we gotta revisit the wild mode family and update or rework their reactivity". The
+The wild modes' reactivity, reworked. The
 four read two things: the loudness of the low and high halves of the spectrum, and "a hit
 happened" (`_hit`, any onset). They ignored the beat clock, the bar, which drum it was, and
 where the song was. Measured on a scripted 16-bar song (calm, build, drop, break; kick, snare
@@ -288,8 +288,8 @@ build, drop, break: Riptide .46 .49 .52 .44, Twin Storms .37 .47 .53 .31, Arc St
 
 ## Twin Storms on beats only (2026-10-04, later)
 
-The user: "Twin Storms needs rework, it's reacting worse now, so let's not give it in-depth audio
-info; just beats is enough, and wild modes are supposed to react wildly on the beat." It no longer
+Twin Storms reacted worse with in-depth audio info: beats are enough, and a wild mode reacts wildly on
+the beat. It no longer
 reads the drums or the sections. On every beat (`m.beat`): every particle gets a throw (0.5 to 1.3,
 shrinking for those already out, capped at `_TS_FLING_MAX`), the spin whips up (`whirl`, back down
 over 0.35 of a beat), both storms flash, and `_TS_BEAT_TRADE` (12) particles facing the other storm
@@ -301,7 +301,7 @@ back and both storms stayed blown apart. Smaller throws and the spin burst keep 
 
 ## Every beat lands (2026-10-04, later)
 
-"Wild modes are supposed to react wildly on the beat." Measured with steady music on a 120 bpm clock
+A wild mode reacts wildly on the beat. Measured with steady music on a 120 bpm clock
 and no other hits, change in the frames just after a beat against mid-beat: Riptide 1.53, Shatter
 3.39 (it breathes on every beat already), Arc Storm 0.99, Twin Storms 0.92.
 
@@ -356,7 +356,7 @@ slowly, silence lets go, nothing jumps more than 0.2 a frame, the tablet's bytes
 
 ## Sized beats, not a metronome (2026-11-28)
 
-The user: some wild modes "just bouncing", the reaction tied to the high BPM. Probe
+Some wild modes only bounced, the reaction tied to a high BPM. Probe
 (`wild_probe.py`, internal): five wild modes on three pop songs and Void/Acid. Each beat's motion
 did not follow the kick heard at it (correlation about 0.05); quiet beats moved as much as loud;
 the slam kept the picture zoomed 240 ms of a 385 ms beat. Without the slam Twin Storms had no beat
@@ -376,7 +376,7 @@ Clips: build/wild-2026-11-28/ (before top, after bottom, Void 100-130 s, drop at
 
 ### Reverted the same day: kick sizing
 
-The user watched the clips: "missing most of the high paced fast beats" on Into the Void.
+The clips missed most of the fast beats on Into the Void.
 Measured: before and after, only 46-55% of Void's beats got a slam; the beat clock had the tempo
 (156) but sat on the off-beat for long stretches. Kick sizing made it worse there (0.55 -> 0.46):
 Void's low band fires on every 16th at one strength, so "the kick's size" was noise and slams
@@ -386,7 +386,7 @@ held arcs. The off-beat lock is the tracker's (audio/tempo.py) to fix.
 
 ## Arc Storm flashes and crawls (2026-12-01)
 
-The user: "the arc storm feels odd". Every arc was drawn every frame at 0.22 of light or more, and
+Arc Storm felt odd. Every arc was drawn every frame at 0.22 of light or more, and
 an arc nobody struck held its shape for half a bar, then swapped it (the 2026-11-28 fix against
 reshaping on every 8th): the lightning hung still like neon, 47 % of frames unchanged on acid, and
 jumped. Now an arc's light is mostly its strike's flash (`_AS_FLASH` x the flare, which dies in

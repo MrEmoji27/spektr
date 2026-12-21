@@ -174,8 +174,8 @@ class Picker(Widget):
 
 
 class FontPicker(Picker):
-    """The font list, and where your fonts are looked after (user, 2026-12-09: Shift+F manages
-    them, look B, a card). Items come in ``sections`` (styles, letters, yours, free), each under
+    """The font list, and where your fonts are looked after (2026-12-09: Shift+F manages them, a
+    card). Items come in ``sections`` (styles, letters, yours, free), each under
     its title while the filter is empty; Tab and Shift+Tab jump from one to the next and the line
     of tabs under the title says where the cursor is. Filtering gives one flat list, best match
     first. Delete removes the font under the cursor when ``on_remove`` says it may go (a font
@@ -322,7 +322,7 @@ class FontPicker(Picker):
 
     def on_option_list_option_selected(self, event) -> None:
         """A click on a row picks it, as Enter does. Clicks only moved the cursor, so "get more
-        fonts…", which shows nothing under the cursor, looked dead to a mouse (user, 2026-12-09)."""
+        fonts…", which shows nothing under the cursor, looked dead to a mouse (2026-12-09)."""
         event.stop()
         self.action_choose()
 
@@ -707,8 +707,7 @@ _KEY_LABEL = {
 
 def key_label(key: str) -> str:
     """``"m,space"`` -> ``"m / space"``, with the punctuation keys spelled out, and a capital
-    spelled ``shift F``: "F" next to "f" read as the same key (user, 2026-12-08: "f is tied to
-    full screen, so what exactly do you mean by F?")."""
+    spelled ``shift F``: "F" next to "f" read as the same key."""
     def one(k: str) -> str:
         k = k.strip()
         if len(k) == 1 and k.isalpha() and k.isupper():

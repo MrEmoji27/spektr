@@ -19,17 +19,17 @@ How long ago the player read that position, on the same clock it used.
 
 ## The first-time note (2026-11-15)
 
-The user wanted a small pop-up when access is first allowed. `refresh` runs on start and on every
+A small pop-up shows when access is first allowed. `refresh` runs on start and on every
 resume, so it sees the moment the user comes back from Settings with access on. If access is on
 and the pref `access_note_seen` is not set, `firstNote` goes true. `AccessNote` (SpektrScreen.kt)
 draws while it is true. The pref is set the moment the note is shown, not when it is closed: the
-first cut set it on close, and an app closed with the note still up showed it again on every start
-(the user, same day). `noteSeen` only takes it off the screen. Once per install. An install that
+first cut set it on close, and an app closed with the note still up showed it again on every start.
+`noteSeen` only takes it off the screen. Once per install. An install that
 had access before this build sees it once too, on its next start.
 
 ## Driving the player (2026-12-09)
 
-The user: "changing songs is a hassle". The controller NowPlaying already follows has
+Changing songs meant leaving the app. The controller NowPlaying already follows has
 `transportControls`, so `previous`, `next` and `playPause` are one call each. `playing` and
 `canControl` are Compose state, set in `push`: the deck shows its buttons only while a player
 reports a song (`canControl`), and the middle one follows the player (`playing`). `playPause`

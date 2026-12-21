@@ -157,7 +157,7 @@ def _scenery(dr: int, dc: int, aspect: float) -> dict:
     s = speck_block(sh)
     br, bc, blocks = speck_grid(dr, dc, s)
     # No star in front of the moon: one written over its disc punched a dark dot in the crescent
-    # (user, 2026-12-01).
+    # (2026-12-01).
     stars = blocks(rng.random((br, bc)) < 0.0012) & ~land & (y < dr * 0.5) & (d1 > mr + 1.5)
     star_at = np.flatnonzero(stars)
 
@@ -338,7 +338,7 @@ def _heat(ctx: Ctx, st: dict, now: dict) -> np.ndarray:
     px, py, v = now["plane"]
     if 0 <= px < dc - 4 * unit:
         # A plane at night: a thin dim body and its lamp at the nose on the blink. It was a solid
-        # block and read as a stray brick in the sky (user, 2026-12-01).
+        # block and read as a stray brick in the sky (2026-12-01).
         row = py + unit // 2
         body = heat[row, px:px + 3 * unit]
         np.maximum(body, np.float32(0.3), out=body)

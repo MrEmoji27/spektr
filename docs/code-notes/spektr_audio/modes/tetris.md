@@ -96,8 +96,8 @@ goldens did not move. `_score` is now incremental and gives the same numbers as 
 
 ## Not done
 
-Playing it by hand was ruled out for now (asked and answered 2026-09-29): a
-music-driven show only. It is in `modes.DESKTOP_ONLY` until the user has seen it.
+Playing it by hand was ruled out for now (2026-09-29): a
+music-driven show only. It is in `modes.DESKTOP_ONLY`.
 
 The board is still one 10-wide board. On a wide terminal most of the screen is
 empty. Stage 2 is the answer, as its own mode.

@@ -377,9 +377,8 @@ def test_an_edge_cell_is_coloured_by_each_side_s_mean_not_its_extremes():
     """The third and last thing that made these modes read as pixels.
 
     A cell painted with its extremes is more contrasty than the field it
-    stands for. Around a Chladni nodal line that turned the halo into flat
-    slabs with a hard step between them, which is what "the coloured streaks
-    are what are kinda pixelated" was pointing at — every cell in the halo was
+    stands for. Around a Chladni nodal line that turned the halo into flat slabs with a hard step
+    between them: every cell in the halo was
     reporting the brightest and darkest thing in it rather than what was there.
 
     Here the cut lights the top three rows, holding 1.0, 0.9 and 0.6, so the

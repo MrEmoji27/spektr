@@ -99,8 +99,7 @@ def test_silence_draws_only_unlit_bulbs(name, size):
     codes, cidx = _play(name, *size, state, 0.0, 3.0, _silence)[:2]
     assert _quiet_picture(name, codes, cidx) == 0
     if name in FLAT:
-        # In silence the panel is its unlit bulbs, faint (the user, 2026-12-09: gone, then back
-        # subtle, terminal only).
+        # In silence the panel is its unlit bulbs, faint (2026-12-09: gone, then back subtle, terminal only).
         drawn = codes != SPACE
         assert drawn.any(), "the panel itself vanished in silence"
         assert (codes[drawn] == K._OFF).all() and (cidx[drawn] == K.unlit_index(PAL)).all()
@@ -173,7 +172,7 @@ def test_drift_bulbs_fall_downward():
 
 
 def test_drift_top_bulb_holds_then_falls_back_into_the_bar():
-    """The user's words (2026-12-09): hold the top bulb, and fall when the bar goes down. A bar
+    """2026-12-09: hold the top bulb, and fall when the bar goes down. A bar
     dropped from loud to quiet leaves its top bulb where it was for a moment, then it falls, and
     within a second it is the bar's top again."""
     state: dict = {}

@@ -12,7 +12,7 @@ from .lanterns import BAR_SURE, _hear
 
 _STAR_DENSITY = 1.0 / 260.0
 
-# Shooting Star (third cut, 2026-11-07). The user: meteors "blaze past"; wanted the anime look, a
+# Shooting Star (third cut, 2026-11-07). Meteors blazed past. The aim is the anime look, a
 # fast head that leaves a visible trail behind it which fades slowly toward where it went, with a
 # bunch of small ones following it as a cluster; gentle single ones on lo-fi; one now and then at
 # idle. So each meteor carries its trail: where its head has been, every point fading on the
@@ -40,7 +40,7 @@ _SHOOT_KINDS = {
 _SHOOT_SOLID = 0.55
 _SHOOT_WIDE = 0.62
 _SHOOT_FRAGMENT_FADE = 0.6    # a fragment's trail fades this much sooner than its lead's
-# Shooting Star, calm (2026-11-15). The user: the meteors were too fast and too often; it should
+# Shooting Star, calm (2026-11-15). The meteors were too fast and too often; it should
 # move like a scene does, without becoming one. Same sky, same rules, about half the speed, twice
 # the life (so a meteor still crosses), a longer trail, and three to four times the wait.
 _CALM_KINDS = {
@@ -54,7 +54,7 @@ _CALM_IDLE_S = (16.0, 24.0)
 # bottom, every melody note a meteor that crosses high for a high note and low for a low one, the
 # chord a glow behind the ridge, the beat a swell in that glow and in the stars. It keeps the fast
 # meteors and the short waits above.
-# The rare one (2026-11-16, the user: a twinkle at the end of a very few, and their trail a bit
+# The rare one (2026-11-16: a twinkle at the end of a very few, and their trail a bit
 # brighter). About one lead in eight. It does not fly off the screen: it burns out in the sky, at
 # full brightness to the end, and where it stops a four-point star blinks and goes.
 _SPARK_ODDS = 0.12            # a lead meteor is one of these this often; fragments never
@@ -676,11 +676,10 @@ def constellations_gpu_bytes(ctx: Ctx, town: bool) -> bytes:
     return shine.tobytes() + ids.astype("<u2").tobytes()
 
 
-#: How long a trail lasts, and how many star gaps (along its ring) it may run. 2026-11-07 the
-#: user asked for longer trails and a fuller screen: from 3.2 s and 0.95 gaps (trails never met,
+#: How long a trail lasts, and how many star gaps (along its ring) it may run. 2026-11-07, longer trails and a
+#: fuller screen: from 3.2 s and 0.95 gaps (trails never met,
 #: 11% of dots lit on the acid track) to 7 s and 2.5 gaps (arcs run into each other along a ring,
-#: 28%). A packed sky and then a disc of rings were tried the same day and set aside: the user
-#: preferred this.
+#: 28%). A packed sky and then a disc of rings were tried the same day and set aside for this.
 _TRAIL_TAU = 7.0
 
 _TRAIL_FILL = 2.5

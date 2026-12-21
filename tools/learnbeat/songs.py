@@ -47,7 +47,7 @@ HOLD = {row[0] for row in _lines("hold.txt")}
 
 
 def is_holdout(sid: str) -> bool:
-    """One song in five (one in four of the playlist, the user's own mix), fixed by a hash of its
+    """One song in five (one in four of the playlist), fixed by a hash of its
     id (crc32: the same on every machine), plus HOLD."""
     import zlib
     key = split_key(sid)

@@ -110,7 +110,7 @@ def test_family_in_touches_only_the_scenic_modes():
 
 
 def test_the_scenic_lift_leaves_faint_glows_alone():
-    """Lifting the faint halo round Lanterns' moon made the moon look bigger (user, 2026-12-01)."""
+    """Lifting the faint halo round Lanterns' moon made the moon look bigger (2026-12-01)."""
     from spektr_audio import modes
     from spektr_audio.palette import RAMP_STEPS
 

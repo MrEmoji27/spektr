@@ -4,8 +4,8 @@ Notes for Night Train (see [the index](../../README.md)).
 
 ## Moonlit stipple and a train with parts (2026-12-07)
 
-The user: "needs details on the train (that passes by) and the terrain, which has weird streaks of
-lines". The lines were the shading: mountains hatched every ninth row, hills every fifth, and the
+The train lacked detail, and the terrain had streaks of lines. The lines were the shading: mountains
+hatched every ninth row, hills every fifth, and the
 ground four rows of dashes. Across a 190 x 50 window that is twenty long stripes.
 
 - **Land.** `_lit_world` makes each layer's moonlight once a size, round its whole loop: a
@@ -60,7 +60,7 @@ but it was part of the one-off scene build that lands on the first frame.
 
 ## Houses seated, walls drawn (2026-12-09)
 
-The user: "the houses on the terrain are not proper". Two faults, the same in the grid and the
+The houses did not sit on the terrain. Two faults, the same in the grid and the
 tablet shader. A house stood on the hill's height under its centre only, so on a slope one side
 floated and the other sank: each house now keeps `low`, the lowest hill top under its whole
 width, taken once when the scene is made, and stands on it (the uphill side is cut into the

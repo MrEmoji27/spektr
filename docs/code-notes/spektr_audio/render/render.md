@@ -546,8 +546,7 @@ A Bayer matrix scatters its thresholds deliberately — that is what turns
 a coverage fraction into a tone — so the subcells it lights are spread
 across the cell rather than lying where the field is high. For a gradient
 that is exactly right. For a *line* it is destruction: Chladni's nodal
-curves came out as a halftone screen rather than as curves, which is what
-"the old ones were much better in looks" was about. Rasterising the cells
+curves came out as a halftone screen rather than as curves. Rasterising the cells
 to pixels and looking at them showed it in a second; the numbers had
 called it correct for weeks.
 
@@ -574,8 +573,8 @@ This is the last of the three things that made these modes read as
 pixels, and the one that survived the other two fixes. Painting a cell
 with its extremes makes it more contrasty than the field it stands for:
 around a Chladni nodal line the halo came out as flat slabs of orange
-with a hard step between them — "the coloured streaks are what are kinda
-pixelated" — because every cell in the halo reported the brightest and
+with a hard step between them, pixelated streaks, because every cell in the halo reported the brightest
+and
 darkest thing in it rather than what was actually there. The mean of the
 subcells the glyph lights is what an antialiased downsample would use,
 and the halo becomes the gradient it is.

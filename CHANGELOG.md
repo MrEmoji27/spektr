@@ -33,7 +33,7 @@ Windows Terminal at 190x50, and Lyric Line came last. Turning a picture of big l
 was numpy work, 19 ms of a 31 ms picture. It is C now, 1.6 ms, the same bytes, and the numpy way
 stays for a build without C. The colour lookup skips rows with no ink.
 
-**Christmas Tree (2026-12-09).** A new scene, asked for by name: one giant fir in 3D, drawn as
+**Christmas Tree (2026-12-09).** A new scene: one giant fir in 3D, drawn as
 lines. Twenty-eight whorls of drooping boughs (the top ones reach up), each with three twigs a side,
 needles on every spine and twig, the back half left out and the sides fainter. A string of lights
 and a bead garland swag round it in spirals, front halves only; 26 shaded baubles, some banded or
@@ -48,25 +48,25 @@ lit: 4 ms a frame at fine. A bulb's colour cells hold only the bulb, or it read 
 Android it is on the points path (id 44): segments, solid discs, shaded balls and dithered glows,
 three new point kinds in `PointsGpu`.
 
-**Changed: the light streak traces every script (2026-12-10).** The user asked how the Japanese
-streak compared with the English one: it did not. "spektr" has a hand-drawn stroke table, so its
+**Changed: the light streak traces every script (2026-12-10).** The Japanese streak did not compare with
+the English one. "spektr" has a hand-drawn stroke table, so its
 pen runs each stroke with ribbons, ink and a spark; every other name only got a plain beam wiping
 across. Now any name without a table is traced round its outline (`heroOutlineLetters`): the whole
 name's outline from its own face in one go (joined scripts keep their shapes), its contours given
 to the letter they sit over, letters in reading order, each contour a stroke for the same pen.
 Recorded on the tablet in Japanese, Hindi and Arabic. First cut drew the ink as a thin band on
-the edge, so letters showed hollow until they sealed (the user asked why); the ink is now as wide
+the edge, so letters showed hollow until they sealed; the ink is now as wide
 as each letter's own stroke, measured as 2 x area / perimeter of its outline.
 
-**Fixed: the Android name's arrival in Arabic ran backwards (2026-12-10).** The user asked if
-the three arrivals work in other languages. Recorded on the tablet in Japanese, Hindi and Arabic:
+**Fixed: the Android name's arrival in Arabic ran backwards (2026-12-10).** The three arrivals were
+checked in other languages. Recorded on the tablet in Japanese, Hindi and Arabic:
 all draw, character by character in the script's own clusters, but in Arabic the streak started
 at the last letter and the equaliser locked from the left. The direction came from the text
 layout, which said left to right; it now comes from the name's letters (`heroRtl`), and the
 equaliser's columns lock in reading order too.
 
-**Changed: Christmas Tree's backdrop, and it stands dark without music (2026-12-10).** The user:
-the background looked like Space and Snow pasted together, and the tree should not light up with
+**Changed: Christmas Tree's backdrop, and it stands dark without music (2026-12-10).** The background
+looked like Space and Snow pasted together, and the tree should not light up with
 no music (terminal; the app's preview before capture keeps its ember). The starfield is gone, and
 so is the speckled ground that read as static. Now: a snow bank stippled by blue noise, thick at the crest and round the tree
 (`_ground`), snow in three depths (`SNOW_*`: far small, dim, slow; near bigger, brighter, faster),
@@ -75,11 +75,11 @@ The terminal draws the whole tree once and only lights it: silent, it stands dar
 star, the boughs at the bottom step); music lights it from the star down, and the lights grow only
 while music plays. The tree's colours start darker at the bottom (0.07, was 0.16), so unlit reads
 unlit. The string of lights starts at the tree's left edge as it comes round to the front: begun
-round the front already, its top was two lone bulbs and a gap (seen by the user). The baubles
+round the front already, its top was two lone bulbs and a gap. The baubles
 step round the bulbs, so some moved with it. `_spend` keeps the draws the old sky took.
 
-**New: Christmas Tree's own colours, the `christmas` theme (2026-12-10).** Asked for by the user:
-green boughs, red bulbs, a gold star, presents in different colours, for this mode only. The tree
+**New: Christmas Tree's own colours, the `christmas` theme (2026-12-10).** Green boughs, red bulbs, a
+gold star, presents in different colours, for this mode only. The tree
 paints from a table of its own (10 colours x 17 steps: modes/christmas.py `paint_table`), each part
 in its colour group (`KIND_TINT`, `GIFT_TINTS`, `BAUBLE_TINTS`), each cell at its own light; glows
 take their bulb's red or the star's gold. The theme is listed in the picker only on Christmas Tree
@@ -290,12 +290,12 @@ cells only; the frame, log and side panel stay text). Windows Terminal crammed t
 sweep rewrote it. Also fixed on the way: the painter refused a staged sheet in the terminal style
 (Lyric Line showed no words), and the Lyrics mode was briefly registered as a helper.
 
-**No word jump on the desktop (2026-12-08).** The user: the jump lifted the whole lyric line, not
+**No word jump on the desktop (2026-12-08).** The jump lifted the whole lyric line, not
 the word, and looked worse than on the tablet. Word pop is glow or off now; glow is the default
 and a saved "jump" reads as glow. The kick swell under jump went with it. Android keeps its jump.
 
 **A face for every native script; Lyric Line stops handing them to the terminal (2026-12-08).**
-The user's Tamil line in Lyric Line (terminal style, ansi-compact letters) came out squeezed,
+A Tamil line in Lyric Line (terminal style, ansi-compact letters) came out squeezed,
 letters on letters: it went to Windows Terminal as text at double size, and WT crams Indian
 scripts. With pixels on sixel, Lyric Line in the terminal style now sends only those lines to the
 real-text stage (`Ctx.stage_apart`); Latin lines stay in the grid's letters. And each script the
@@ -311,7 +311,7 @@ with every letter the same width. A line in a script the font lacks is written i
 file loads for spektr only; nothing is installed. A setting naming a file that is gone draws clean
 and waits for it. Desktop on Windows (real text needs it); Android to follow.
 
-**No freeze at start (2026-12-08).** The user saw a short freeze right after spektr started.
+**No freeze at start (2026-12-08).** There was a short freeze right after spektr started.
 Measured in a maximised terminal on their settings: a 979 ms stall on the first frame. The
 blue-noise mask (Night Train's moonlight, the postcards, the morphs) was made at start by about
 4,400 small FFTs, under a lock the first frame waited on. The two sizes spektr uses now ship
@@ -336,12 +336,12 @@ previews as you move, as the tablet's font sheet does: the styles that mode take
 faces by script; Lyric Line's grid letters too. Enter keeps it, Esc puts the old one back. Before,
 a font was three rows deep in the settings panel and showed only after you closed it.
 
-**The JP modes print no words (2026-12-07).** The user, of the JP modes: "why do we have the text
-and such?", then "yea remove them". Gone: the display strip over JP Bars, JP Drift and JP Stack
+**The JP modes print no words (2026-12-07).** Meters do not need words. Gone: the display strip over JP
+Bars, JP Drift and JP Stack
 (the mode word, the clock, the L and R meters), JP Pulse's reading and meters in the hub, JP
 Panel's TEMPO, key, beat lamps, L and R meters, BAR counter and the drum letters under its pads,
 JP LED Wall's section name, clock and meters, JP Chords' line of past chords and its key, JP
-Tracker's HAT, SNR and KCK. Then, of the scale kept at the bottom, the user: still text. So the
+Tracker's HAT, SNR and KCK. The scale at the bottom was text too, so the
 frequency scale under the bars, Panel's step numbers and the note names in Tracker and Chords
 went too. No JP mode prints a letter or a digit; Chords' chord name, drawn in big block letters,
 is its picture and stays. The ladders run the whole height, as on the tablet; LED Wall's pads
@@ -537,7 +537,7 @@ Lyric Line, Lyric Gonio and Hollow showed nothing in native script: the line is 
 terminal's text, and the frame went out as an image. Such a frame goes as cells now. And Retro,
 filed with the wild rides since the families, slammed on every beat: it is a night scene.
 
-**Constellations on the tablet with fine lines (2026-11-28).** User: coarse, like Crosscurrent was.
+**Constellations on the tablet with fine lines (2026-11-28).** It was coarse, as Crosscurrent was.
 Its lines were a design dot thick (11 px on the tablet) and a line's end stars lit a square cell.
 Now the lines are a third as thick, the stars smaller and always round (`GPU_THIN`, head slot 4).
 The chart is the same: Constellations places its stars by the grid's area, so a 3x grid would have
@@ -552,24 +552,24 @@ frames are bit for bit the same). On 41 held-out songs, mixed 3 to 7 with today'
 against hand taps went from 0.75 to 0.87; two songs got worse, so it is not on by default.
 `SPEKTR_NO_LEARNED=1` switches it off.
 
-**The wild modes stop bouncing to the tempo (2026-11-28).** The user: some wild modes "just
-bouncing", tied to the high BPM. Measured on five songs: the slam held the whole picture zoomed
+**The wild modes stop bouncing to the tempo (2026-11-28).** Some wild modes only bounced, tied to the
+high BPM. Measured on five songs: the slam held the whole picture zoomed
 for about 240 ms of a 385 ms beat, and Twin Storms' spin was set by the BPM, so a fast song was one
 fast blur. The slam now lasts 45 ms at most (was 70): whole-picture zoom time down by about 45%
 (Void: 68% of frames to 39%). Twin Storms spins by the song's section, not the tempo. Arc Storm's
 arcs nobody struck hold their shape for half a bar (a bar when calm), not an eighth. Sizing each
 beat by the kick heard at it was tried the same day and reverted: on a rolling bassline the low
-band fires every 16th at one strength, so the size was noise and slams shrank. The beats the user
-saw missed on Into the Void are the beat clock locking the off-beat; that is the tracker's job.
+band fires every 16th at one strength, so the size was noise and slams shrank. The beats missed on Into
+the Void are the beat clock locking the off-beat; that is the tracker's job.
 
-**Crosscurrent on the tablet at 3x detail (2026-11-28).** User: coarse. Its shader worked out one
+**Crosscurrent on the tablet at 3x detail (2026-11-28).** It was coarse. Its shader worked out one
 dot per tablet braille dot and drew each as a big disc. The bridge now builds it on 3x the dots
 (GPU_FINE, as the new scenes); lines stay a dot wide, so a third as thick, and the lengths it keeps
 in dots (the hole, the strobe's dashes, the inner spokes) grow with it, so the tunnel keeps its
 shape. Discs a third the size.
 
 **Accelerando runs at the song's tempo, smoothly (2026-11-27).** It moved time a step on every
-beat, eased in 70 ms: the sun, moon and stars jumped and the user found it not smooth. Now the same
+beat, eased in 70 ms: the sun, moon and stars jumped. Now the same
 step a beat is spread evenly over the beat, so the sky turns at a speed set by the BPM, a fast song
 fast and a slow one slow; with no tempo, as at 100 BPM. Builds, drops and the new dawn after a rush
 are as before.
@@ -579,8 +579,9 @@ runs in a shader at the screen's own detail, 60 fps, 1.8 ms a frame, Python's sh
 Accelerando's stars turn round the pole with whole trails, each read from its own ring. Spider
 Lily's flowers go as strokes over a riverbank shader, all of them drawn at once (19 ms a frame
 one by one, 4 ms together). Higanbana's 3D flower goes as lines, kept once open, each end lit by
-the beat's wave as its dots are. All four at 60 fps on the tablet; the dot pictures are unchanged. Then the user, on the tablet: big, thick lines,
-"awful to look at". Built on the tablet's own dots (226 x 136) a dot is 11 px. The bridge now
+the beat's wave as its dots are. All four at 60 fps on the tablet; the dot pictures are unchanged. On
+the tablet the lines came out big and thick. Built on the tablet's own dots (226 x 136) a dot is 11 px.
+The bridge now
 builds these four on three times the dots each way (`GPU_FINE`): about what the terminal draws
 them at, lines a few pixels thin, the far lilies and the stars fine. Still 60 fps. Higanbana, which only glows with the music,
 goes to 5x and 16 segments a curve: every petal's rims and veins drawn as separate fine lines. And
@@ -588,15 +589,15 @@ Lanterns' ridgelines on the tablet go from 22 px bands to about 7 px.
 Wires and roofs are smooth curves and lines are a few pixels thin, where the dot picture made them
 11 px bands.
 
-**Swarm: a morph where the dots fly (2026-11-27).** The user's idea: instead of drawing two
-pictures and dissolving one into the other, move half the old picture's dots and draw only the
+**Swarm: a morph where the dots fly (2026-11-27).** Instead of drawing two pictures and dissolving one
+into the other, move half the old picture's dots and draw only the
 rest. Settings, morph: swarm (`--morph swarm`). At the switch, half the old picture's dots (an even
 half, in blue-noise order) take off left to right, arc, and land on the new picture's dots, the
 leftmost ink on the leftmost ink, so the shape travels across. The other half fade where they
 stand, and the new mode draws in around the arrivals. The old mode is not drawn at all during the
 morph: its last picture is read once at the switch, so a switch costs one mode's frame, not two
 (1.2-3.8 ms a frame at double detail, the same as clean). Dot pictures only; a switch to or from a
-text or block mode morphs the clean way. Clean stays the default until the user has seen it.
+text or block mode morphs the clean way. Clean stays the default.
 
 **The name card and the splash turn in the rainbow again (2026-11-27).** Since the rainbow stopped
 rebuilding the palette every frame, the cards drawn outside the picture read the paint table as a
@@ -737,8 +738,8 @@ and pulses the stamens; a drop throws a gust that bends the field and lifts 70 p
 sky; the current carries a fallen flower past now and then; the chord warms the moon and the far
 bank. Drawn as strokes laid brightest-last, 11 ms at fine detail at 190 x 48. Desktop only.
 
-**Two new scenes: Accelerando, Night Train (2026-11-26).** The freeze lifted for these, at the
-user's word. Accelerando makes the music the clock: every beat moves time a step, eased in 70 ms,
+**Two new scenes: Accelerando, Night Train (2026-11-26).** Accelerando makes the music the clock: every
+beat moves time a step, eased in 70 ms,
 so the sun jumps along its arc and a pillar's shadow ticks round a dial; a build hurries time, a
 drop sends days past, the sun drawn into its arc and the stars into rings, then time settles on a
 new dawn. Each frame is a 0.35 s exposure, light averaged, so it never flashes. Night Train: a
@@ -1476,8 +1477,8 @@ errors still get a crash report.
 
 **Star Trails, longer trails.** Trails last 7 s instead of 3.2 and may run two and a half star
 gaps along their ring instead of stopping short of the next star; motion blur is lighter so long
-trails stay lines. On the acid track 28% of the sky is lit, was 11%. (A packed sky and a disc of
-rings were tried the same day; the user kept this.)
+trails stay lines. On the acid track 28% of the sky is lit, was 11%. (A packed sky and a disc of rings
+were tried first.)
 
 **Pixels, faster and steadier.** The sixel encoder is now C: 3.5 ms for a dense frame at 190x50
 double detail, was 32. A banner sliding in no longer flips the picture from pixels to braille for

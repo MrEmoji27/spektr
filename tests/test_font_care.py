@@ -1,4 +1,4 @@
-"""Shift+F looks after your fonts too (user, 2026-12-09, look B): sections with titles, Tab from
+"""Shift+F looks after your fonts too (2026-12-09): sections with titles, Tab from
 one to the next, each font of yours with its size, a footer with the count and the room they
 take, Ctrl+O opens the folder, Ctrl+X twice removes every downloaded font. And the lyrics playing
 beside the card: opening it changes nothing, a title is never previewed, and a font that is
@@ -127,7 +127,7 @@ def test_ctrl_o_opens_the_fonts_folder(tmp_path, monkeypatch):
 
 def test_a_click_on_get_more_fonts_opens_the_free_list(tmp_path):
     """A click only moved the cursor, and "get more fonts…" previews nothing, so it looked dead to a
-    mouse (user, 2026-12-09). A click picks the row now, as Enter does."""
+    mouse (2026-12-09). A click picks the row now, as Enter does."""
     def hook(app, app_module, seen):
         app._pick_google_font = lambda mode: seen.setdefault("free", mode)
 

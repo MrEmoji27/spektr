@@ -1,8 +1,8 @@
 # `ui/tips.py`: tips in the footer
 
-The user asked for occasional suggestions, on by default, switched in settings (2026-11-05). The
-first version was a two-row amber LED board over the foot of the picture; the user found it big,
-annoying and out of the design, and wanted it subtle. So now:
+Occasional suggestions, on by default, switched in settings (2026-11-05). The
+first version was a two-row amber LED board over the foot of the picture; it was big, annoying and out
+of the design. So now:
 
 - `TipBoard`: one row on the `banners` layer, docked at the bottom, placed by `app._tip_spot` in
   the footer's empty right end: from three cells past the last `FooterKey` to the footer's edge,

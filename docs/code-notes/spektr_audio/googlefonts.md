@@ -4,7 +4,7 @@ Notes moved out of the code (see [the index](../README.md)).
 
 ## (module)
 
-The free fonts, fetched on the user's look. The way in is the one web pages use: ask
+The free fonts, fetched when looked at. The way in is the one web pages use: ask
 fonts.googleapis.com's CSS for the family with an old browser's name, it answers with a plain .ttf
 on fonts.gstatic.com (a new browser's name gets .woff2, which GDI will not load). Only that host,
 only HTTPS, only an upright face. The bytes are checked to read as a font (ownfonts.read) before

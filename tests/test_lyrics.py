@@ -542,7 +542,7 @@ def test_a_paused_player_says_so():
 
 
 def test_plain_lyrics_are_not_labelled_and_scroll_with_the_song():
-    assert "plain lyrics" not in text_of(run(view_at(1, synced=False)))   # the user: noise
+    assert "plain lyrics" not in text_of(run(view_at(1, synced=False)))   # noise
     a = row_with(run(view_at(1, synced=False)), "second")
     b = row_with(run(view_at(3, synced=False)), "fourth")
     assert a == b

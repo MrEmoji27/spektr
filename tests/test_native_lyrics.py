@@ -203,7 +203,7 @@ def test_scripts_the_grid_cannot_draw_are_native_and_the_rest_are_not():
         assert LT.has_native(text), text
     for text in ("hello", "привет", "γεια", "こんにちは", "안녕", "你好"):
         assert not LT.has_native(text), text
-    assert not LT.has_native("שלום")                       # the user said no to Hebrew
+    assert not LT.has_native("שלום")                       # left out on purpose
 
 
 def test_a_zwnj_does_not_pull_the_next_letter_into_its_cluster():
@@ -550,7 +550,7 @@ EVERY_SCRIPT = {
 @pytest.mark.parametrize("mode", ["Lyric Line", "Lyrics", "Bootleg", "TTY", "Lyric Gonio"])
 @pytest.mark.parametrize("script", sorted(EVERY_SCRIPT))
 def test_every_native_script_is_drawn_by_spektr_in_every_lyric_mode(monkeypatch, script, mode):
-    """User, 2026-12-08: not just Tamil, every native script. On Windows with pixels, a line the
+    """2026-12-08: not just Tamil, every native script. On Windows with pixels, a line the
     grid cannot hold goes to spektr's own drawing (never handed to the terminal), in a face that
     has its letters, and comes out with ink."""
     import reactivity
@@ -648,7 +648,7 @@ def test_every_style_draws_native_script(monkeypatch, script, mode):
 @pytest.mark.skipif(not __import__("spektr_audio.render.textraster", fromlist=["x"]).available(),
                     reason="real text needs Windows GDI")
 def test_rain_keeps_the_native_letters_without_an_overlay():
-    """User's screenshot, 2026-12-08: while a morph runs the widget hands no overlay, and Rain
+    """2026-12-08: while a morph runs the widget hands no overlay, and Rain
     romanised the song. Rain draws its own dots: the setting alone decides."""
     from spektr_audio.modes import lyric_rain
 
@@ -665,7 +665,7 @@ def test_rain_keeps_the_native_letters_without_an_overlay():
 def test_a_changed_band_goes_out_in_whole_sixel_strips(monkeypatch):
     """Sixel draws six pixel rows at a time and paints the rest of a strip background: a 20 px
     band went out as 24 and wiped the top of the row under it, so a band sent every frame (the
-    smooth sweep, the break's dots) made the words below flicker (user, 2026-12-09). A band now
+    smooth sweep, the break's dots) made the words below flicker (2026-12-09). A band now
     carries the next rows' own pixels up to a whole strip."""
     import re
     from types import SimpleNamespace

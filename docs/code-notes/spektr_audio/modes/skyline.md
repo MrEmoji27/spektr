@@ -1,12 +1,12 @@
 # `modes/skyline.py`: Skyline
 
 A city at night, seen from the road. The second scene for music with no words, after Lanterns
-(see [the index](../../README.md)). The user plays classical, instrumentals and lofi, and
-asked for another scene on 2026-11-14. The first cut was a town across water. Too close to
-Lanterns. Reworked the same day on the user's word: no water, three rows of buildings, a road.
+(see [the index](../../README.md)). Another scene for classical, instrumentals and lofi (2026-11-14).
+The first cut was a town across water. Too close to
+Lanterns. Reworked the same day: no water, three rows of buildings, a road.
 
-0.4.0 had a mode called Skyline: bands as buildings, at text-cell size. Dropped in 614f2c5 on
-the user's call. This one shares the name and nothing else.
+0.4.0 had a mode called Skyline: bands as buildings, at text-cell size. Dropped in 614f2c5. This one
+shares the name and nothing else.
 
 ## What the music does
 
@@ -76,7 +76,7 @@ come from a hash). Tablet: 60 fps, render 1.9 ms, engine 0.6 ms a frame.
 
 ## Detail fixes (2026-12-01)
 
-The user's screenshot: a dark dot inside the crescent and a red brick in the sky. The stars were
+A dark dot inside the crescent and a red brick in the sky. The stars were
 written over the sky (``flat[star_at] = ...``), so a star inside the moon's disc punched a dim dot
 in it: no star within the moon's disc now, and a star only ever brightens. The plane was a solid
 2-by-1 block: now a thin dim body (one dot row, three units) and its lamp at the nose on the blink.

@@ -1,7 +1,7 @@
 """Tips: now and then a short line of advice drifts through the empty end of the footer.
 
-The first version was a two-row amber LED board over the picture, and the user found it big,
-loud and out of place. This one is the opposite: one line, in the space right of the footer's
+The first version was a two-row amber LED board over the picture: big, loud and out of place. This
+one is the opposite: one line, in the space right of the footer's
 keys that holds nothing, in the footer's own background and a muted shade of the theme's text,
 fading in at the right edge and out at the left. It covers no picture. When the footer is hidden,
 or the window is too narrow to leave room, no tip shows at all.

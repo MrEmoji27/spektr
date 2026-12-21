@@ -178,7 +178,7 @@ fell back to lyric fonts.
 
 ## Your own fonts (2026-10-03)
 
-The user: "make it easier for people to add fonts for the lyric mode". Adding one used to mean
+Adding one used to mean
 a file in the package and a line in `FONTS` and `config.LYRIC_LINE_FONTS`. Now a file dropped
 into `user_dir()` (`fonts` beside config.json) is enough.
 
@@ -202,7 +202,7 @@ Tests: `tests/test_user_fonts.py`.
 
 ## Checked against real files (2026-10-03, the same day)
 
-The user: "check the newly added font feature". Run against a folder of awkward files:
+Run against a folder of awkward files:
 
 - **A BOM** (Notepad, some editors) made the FIGlet header read as `﻿flf2a`, so the font was
   called "not a font". `Figlet` decodes `utf-8-sig` now, and strips the BOM before the latin-1
@@ -226,4 +226,4 @@ The user: "check the newly added font feature". Run against a folder of awkward 
 
 `load_user_fonts` runs at every start (a worker in `Spektr.on_mount`) and now makes
 `<config>/fonts` if it is missing. The help sends people there for FIGlet files and their own
-.ttf/.otf, and nothing made it: the user found no folder and had to make it by hand.
+.ttf/.otf, and nothing made it: it had to be made by hand.

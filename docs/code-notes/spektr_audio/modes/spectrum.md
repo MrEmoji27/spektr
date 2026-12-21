@@ -79,6 +79,6 @@ reading: each column's colour lifts by its hit band's light x `HEAT` (0.30), sof
 w/16 columns so the gapless modes show no seams; a kick adds `PUMP` (0.10) everywhere; a change
 adds a quarter-second lift. The lift scales with how hot a cell already is, plus a quarter of its
 room to the top: the tops flare and the floor keeps the theme's colour (a flat lift turned
-whole bars one colour, checked on the user's acid track). Peak caps in the high and air bands turn
+whole bars one colour, checked on an acid track). Peak caps in the high and air bands turn
 thick (`━`) while their hit is lit. Readout: a kick shoves the tape on, each band's digits go hot
 on its hit. Nothing changes without hits, so the goldens stand.
