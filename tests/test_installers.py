@@ -39,6 +39,23 @@ def test_path_is_never_written_expanded():
     assert text.count("DoNotExpandEnvironmentNames") == 2      # the installer and its uninstaller
 
 
+def test_both_draw_the_same_name():
+    dots = re.compile(r"^[ (']*'?([# ]{84})'?,?$", re.M)
+    one, two = (dots.findall(f.read_text("utf-8")) for f in (PS1, SH))
+    assert len(two) in (19, 20)      # sh opens its string on the first row
+    assert one[-len(two):] == two
+
+
+def test_ps1_never_spells_one_name_two_ways():
+    # $dots and $Dots are the same variable: one quietly overwrites the other
+    text = re.sub(r"(?s)uninstall = @'.*?\n'@", "", PS1.read_text("ascii"))
+    text = re.sub(r"(?m)^\s*#.*$", "", text)
+    spelled = {}
+    for name in re.findall(r"\$([A-Za-z_]\w*)(?!:)", text):
+        spelled.setdefault(name.lower(), set()).add(name)
+    assert {k: v for k, v in spelled.items() if len(v) > 1} == {}
+
+
 def test_ps1_does_without_get_filehash():
     # Windows PowerShell started from PowerShell 7 does not find that one
     assert "(Get-FileHash" not in PS1.read_text("ascii")
@@ -122,7 +139,7 @@ def test_sh_installs_and_leaves_nothing_else(tmp_path):
 def test_the_longest_way_out_fits_the_sheet():
     text = SH.read_text("utf-8")
     wide = int(re.search(r"^WIDE=(\d+)$", text, re.M).group(1))
-    assert 3 + 18 + len("uv tool uninstall spektr-audio") + 3 <= wide
+    assert 5 + 16 + len("uv tool uninstall spektr-audio") <= wide
 
 
 @on_posix

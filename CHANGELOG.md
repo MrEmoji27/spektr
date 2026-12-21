@@ -22,8 +22,10 @@ when you are up to date and offer to start spektr at the end.
 Two faults went with it. The Windows one wrote PATH through .NET, which turns `%USERPROFILE%\bin` in
 your own entries into a fixed folder and the whole value into plain text; it edits the registry
 value as stored now. And `spektr-uninstall` removed its whole folder, other people's files in a
-shared `SPEKTR_DIR` included; it removes its own files. Colours are the site's: white on `#0000f2`,
-nothing else tinted. Tests in `test_installers.py`; both release builds install themselves with
+shared `SPEKTR_DIR` included; it removes its own files. The name is drawn in braille, white on
+`#0000f2`, and plays while it works: the letters drop in, each hops to its own band over a spectrum, a
+finished step is a hit, the download's speed is the loudness, and a failure stops the music. It is a
+drum loop from the clock, not your sound: listening would take compiled code in a pasted script. Tests in `test_installers.py`; both release builds install themselves with
 their script before they upload.
 
 **Faster: Lyric Line and Lyrics as real text (2026-12-21).** All 106 modes were timed live in

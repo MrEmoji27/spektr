@@ -571,7 +571,7 @@ Nothing is sent anywhere on its own.
   checksum, runs the new spektr and loads every mode, and only then puts it in place of the old
   one: a bad update can no longer break a working install. It skips the download when you already
   have the newest, waits if spektr is running, and tells you when another copy of spektr comes
-  first on your PATH. Blue and white now, like the site.
+  first on your PATH. The name plays in braille while it works, and hops when a step is done.
 - **The one-line install rewrote your PATH.** Entries like `%USERPROFILE%\bin` came out as a
   fixed folder, in the installer and the uninstaller both. It now adds or removes its own folder
   and touches nothing else.

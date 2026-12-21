@@ -28,13 +28,19 @@ set -eu
 REPO="MrEmoji27/spektr"
 RELEASES="https://github.com/$REPO/releases"
 DIR="${SPEKTR_DIR:-$HOME/.local/bin}"
-LOGO_W=41
-WIDE=54
+WIDE=52
 TMP=""
 LOG=""
 HAD=""
 STEP=""
 VERSION=""
+# the animation: frames drawn, which sheet plays, rows under it, the frame of the last hit, loudness
+FRAME=0
+SHEET=""
+BELOW=0
+HIT=99999
+LOUD=80
+TTY=""
 
 # -- output --------------------------------------------------------------------
 
@@ -43,33 +49,53 @@ LIVE=0
 COLOR=0
 [ "$LIVE" = 1 ] && [ -z "${NO_COLOR:-}" ] && COLOR=1
 E=$(printf '\033')
+# the console without a window has no braille in its font
+BRAILLE=1; [ "${TERM:-}" = linux ] && BRAILLE=0
+ROWS=24; COLUMNS_=80
+if [ "$LIVE" = 1 ]; then
+    size=$( (stty size </dev/tty) 2>/dev/null) || size=""
+    case "$size" in
+        0*|"") ;;
+        *" "*) ROWS="${size% *}"; COLUMNS_="${size#* }" ;;
+    esac
+fi
 
 # The site's colours. The blue is only ever a ground with white on it: as thin
 # text on a black terminal nobody can read it, and white on blue reads on a
 # light terminal too. Terminals that do not say they have 24-bit colour (Apple's
 # Terminal, most ssh) get the nearest of the 256.
-RESET=""; BLUE=""; WHITE=""; SOFT=""; FAINT=""; RED=""; BOLD=""; DIM=""; WIPE=""
+RESET=""; BLUE=""; WHITE=""; SOFT=""; SILVER=""; FAINT=""; RED=""; BOLD=""; DIM=""; WIPE=""
 if [ "$COLOR" = 1 ]; then
     RESET="$E[0m"; BOLD="$E[1m"; DIM="$E[2m"; WIPE="$E[K"
     case "${COLORTERM:-}" in
         truecolor|24bit)
             BLUE="$E[48;2;0;0;242m"; WHITE="$E[38;2;242;242;242m"
-            SOFT="$E[38;2;160;160;242m"; FAINT="$E[38;2;82;82;242m"; RED="$E[38;2;255;80;80m" ;;
+            SOFT="$E[38;2;160;160;242m"; SILVER="$E[38;2;201;201;242m"; FAINT="$E[38;2;82;82;242m"; RED="$E[38;2;255;80;80m" ;;
         *)
             BLUE="$E[48;5;21m"; WHITE="$E[38;5;255m"
-            SOFT="$E[38;5;147m"; FAINT="$E[38;5;63m"; RED="$E[38;5;203m" ;;
+            SOFT="$E[38;5;147m"; SILVER="$E[38;5;189m"; FAINT="$E[38;5;63m"; RED="$E[38;5;203m" ;;
     esac
 elif [ "$LIVE" = 1 ]; then
     WIPE="                    "
 fi
 
 begin() { STEP="$1"; [ "$LIVE" = 1 ] && printf '  ▸ %-24s' "$STEP"; return 0; }
-line() { if [ "$LIVE" = 1 ]; then printf '\r'; fi; printf '  %s %-24s%s%s\n' "$1" "$STEP" "$2" "$WIPE"; }
-done_() { line "$BOLD✓$RESET" "$DIM$1$RESET"; }
-warn() { line "$BOLD!$RESET" "$1"; }
+# line <mark> <detail> <length of it>. It may wrap in a narrow window: count the rows it takes, the
+# sheet above is found by them.
+line() {
+    if [ "$LIVE" = 1 ]; then
+        HIT=$FRAME; play
+        BELOW=$((BELOW + (28 + $3 + COLUMNS_) / COLUMNS_))
+        printf '\r'
+    fi
+    printf '  %s %-24s%s%s\n' "$1" "$STEP" "$2" "$WIPE"
+}
+done_() { line "$BOLD✓$RESET" "$DIM$1$RESET" ${#1}; }
+warn() { line "$BOLD!$RESET" "$1" ${#1}; }
 
 # fail <why> [what to do]...
 fail() {
+    LOUD=0; HIT=99999; play rest            # the music stops
     [ "$LIVE" = 1 ] && printf '\r%s' "$WIPE"
     printf '\n  %s✗%s %s%s%s\n' "$RED" "$RESET" "$BOLD" "$1" "$RESET"
     shift
@@ -83,15 +109,16 @@ fail() {
 tidy() {
     [ -n "$TMP" ] && rm -f "$TMP"
     [ -n "$LOG" ] && rm -f "$LOG"
+    [ -n "$TTY" ] && stty "$TTY" </dev/tty 2>/dev/null
+    TTY=""
     [ "$COLOR" = 1 ] && printf '%s[?25h%s' "$E" "$RESET"
     return 0
 }
 
-# strip <width> <seconds> <lit>: a strip of spectrum on the blue, its first <lit>
-# bars playing and the rest waiting.
+# strip <width> <lit>: a strip of spectrum on the blue, its first <lit> bars playing and the rest waiting.
 strip() {
-    awk -v w="$1" -v t="$2" -v lit="$3" -v on="$BLUE$WHITE" -v off="$FAINT" -v end="$RESET" 'BEGIN {
-        split("▁ ▂ ▃ ▄ ▅ ▆ ▇ █", g, " ")
+    awk -v w="$1" -v f="$FRAME" -v lit="$2" -v on="$BLUE$WHITE" -v off="$FAINT" -v end="$RESET" 'BEGIN {
+        split("▁ ▂ ▃ ▄ ▅ ▆ ▇ █", g, " "); t = f * 0.06
         printf "%s", on
         for (i = 0; i < w; i++) {
             if (i >= lit) { if (!dark++) printf "%s", off; printf "·"; continue }
@@ -101,19 +128,25 @@ strip() {
         printf "%s", end }'
 }
 
-nap() { sleep 0.08 2>/dev/null || sleep 1; }
+nap() { sleep 0.03 2>/dev/null || sleep 1; }
 # seconds, with a fraction where date has one (a Mac's prints the N)
 now() { date +%s.%N 2>/dev/null | grep -v N || date +%s; }
 since() { awk -v a="$1" -v b="$(now)" 'BEGIN { print b - a }'; }
 
-# Keep a strip playing by the step's name until process <pid> ends; give back how it ended.
+# Keep the sheet playing until process <pid> ends; give back how it ended.
 play_until() {
-    began=$(now)
     while [ "$LIVE" = 1 ] && kill -0 "$1" 2>/dev/null; do
-        printf '\r  ▸ %-24s%s' "$STEP" "$(strip 24 "$(since "$began")" 24)"
+        play
+        spin
         nap
     done
     wait "$1"
+}
+spin() {
+    set -- ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏
+    [ "$BRAILLE" = 1 ] || set -- '|' / - '\' '|' / - '\' '|' /
+    shift $((FRAME / 2 % 10))
+    printf '\r  %s %-24s' "$1" "$STEP"
 }
 
 # -- the banner --------------------------------------------------------------------
@@ -121,22 +154,114 @@ play_until() {
 row() { printf '  %s%s%s%s\n' "$BLUE" "$WHITE" "$1" "$RESET"; }
 blank() { row "$(printf '%*s' "$WIDE" '')"; }
 
-sheet() {  # sheet <seconds>, or nothing for the motto
-    blank
-    for art in \
-        ' ####  #####  ###### #    # ###### ##### ' \
-        '#      #    # #      #   #    #    #    #' \
-        ' ####  #####  #####  ####     #    ##### ' \
-        '     # #      #      #   #    #    #  #  ' \
-        ' ####  #      ###### #    #   #    #   # '
-    do row "   $(printf '%s' "$art" | sed 's/#/█/g')          "; done
-    blank
-    if [ -n "${1:-}" ]; then
-        printf '  %s   %s%s          %s\n' "$BLUE" "$(strip "$LOGO_W" "$1" "$LOGO_W")" "$BLUE" "$RESET"
-    else
-        row "$(printf '   %s%-51s' "$SOFT" 'a music visualiser for your terminal')"
-    fi
-    blank
+# The name, a dot a character: 84 by 20, seven cells of braille a letter.
+ART='    #####      ########     ###########   ####    #####  ############  #########    
+   ########    ##########   ###########   ####   ###### #############  ###########  
+  #########    ##########   ###########   ####   #####  #############  ###########  
+  ##########   ###########  ###########   ####  ######  #############  ############ 
+ ####   ####   ####  #####  #####         ####  #####   #############  ####   ##### 
+ ####   ####   ####   ####  ####          #### #####        #####      ####    #### 
+ #####         ####   ####  ####          #### #####         ####      ####    #### 
+ ########      ####   ####  ##########    #########          ####      ####   ##### 
+  #########    ####  #####  ###########   #########          ####      ###########  
+  ##########   ###########  ###########   ##########         ####      ###########  
+    ########   ##########   ###########   ##########         ####      ##########   
+      #######  #########    #####         ##########         ####      #########    
+        #####  #######      ####          ##### #####        ####      #### #####   
+ ####    ####  ####         ####          #####  ####        ####      ####  #####  
+ ####    ####  ####         ####          ####   #####       ####      ####  #####  
+ ####   #####  ####         ###########   ####   #####       ####      ####   ####  
+ ###########   ####         ############  ####    #####      ####      ####   ##### 
+  ##########   ####         ############  ####    #####      ####      ####   ##### 
+  #########    ####         ############  ####    #####      ####      ####    #####
+    ######     ####         ###########   ####     #####     ####      ####    #####'
+
+# Every braille character in order, made here because no two awks agree on printing one by number.
+CELLS=""
+cells() {
+    CELLS=$(for a in 240 241 242 243; do for b in 20 21 22 23 24 25 26 27; do for c in 0 1 2 3 4 5 6 7; do
+        printf "\\342\\$a\\$b$c "
+    done; done; done)
+}
+
+# frame head|floor <up> [rest]: the sheet with the name on it, or only the floor of one, drawn <up>
+# rows up, and back to the start of this line.
+#
+# The tune: nothing here listens. It is a drum loop at 120, worked out from the frame number alone:
+# kick low, snare in the middle, hat on top, a lead wandering between. What is real is what moves
+# it: a finished step is a hit, the speed of the download is how loud it plays, and a failure stops
+# it. Every letter hears its own part of the range and hops to it.
+frame() {
+    printf '%s\n' "$ART" | awk -v what="$1" -v up="$2" -v rest="${3:-}" -v f="$FRAME" -v hf="$HIT" -v loud="$LOUD" \
+        -v cells="$CELLS" -v blue="$BLUE" -v soft="$SOFT" -v silver="$SILVER" -v white="$WHITE" -v end="$RESET" -v e="$E" '
+        function g(x, at, w) { x = (x - at) / w; return exp(-x * x) }
+        function mod(a, b) { return a - b * int(a / b) }
+        function level(u,   v, k) {
+            v = loud / 100 * fade * (0.12 + 0.06 * sin(t * 2.3 + u * 9) + 0.05 * sin(t * 3.7 - u * 17) \
+                + kick * g(u, 0.06, 0.20) + 0.75 * snare * g(u, 0.45, 0.16) + 0.55 * hat * g(u, 0.95, 0.18) \
+                + lead * g(u, at, 0.08)) + hit
+            if (t < 2) for (k = 0; k < 6; k++) if (t >= land[k])
+                v += 0.9 * exp(-7 * (t - land[k])) * g(u, (k + 0.5) / 6, 0.07)
+            if (bars) v *= 0.78 + 0.30 * sin((u * 34 - 0.5) * 2.4 + t * 5)      # no two bars alike
+            return v < 0 ? 0 : (v > 1 ? 1 : v)
+        }
+        # the character for the 2 by 4 dots whose lowest left one is at column x, height y
+        function cell(x, y,   n) {
+            n = dot(x, y + 3) + 2 * dot(x, y + 2) + 4 * dot(x, y + 1) + 8 * dot(x + 1, y + 3) \
+                + 16 * dot(x + 1, y + 2) + 32 * dot(x + 1, y + 1) + 64 * dot(x, y) + 128 * dot(x + 1, y)
+            return n ? c[n + 1] : " "
+        }
+        function dot(x, y) {
+            if (bars) return (x - 1) % 3 < 2 && x > 0 && x < 103 && y < high[int((x - 1) / 3)]
+            y -= hop[int(x / 14)]
+            return y >= 0 && y < 20 && substr(art[20 - y], x + 1, 1) == "#"
+        }
+        { art[NR] = $0 }
+        END {
+            split(cells, c, " ")
+            t = rest ? 8.03 : f * 0.06; fade = t < 1.2 ? t / 1.2 : 1
+            for (i = 0; i < 6; i++) land[i] = 0.4 + 0.12 * i
+            kick = 1.2 * exp(-4.5 * mod(t, 0.5)); snare = 1.2 * exp(-5 * mod(t + 0.5, 1)); hat = 1.3 * exp(-9 * mod(t, 0.25))
+            n = sin(int(t * 4) * 12.9898) * 43758.5453; n -= int(n); if (n < 0) n++
+            at = 0.2 + 0.6 * n; lead = 0.85 * exp(-3 * mod(t, 0.25))
+            hit = (!rest && f >= hf) ? 0.55 * exp(-5 * (f - hf) * 0.06) : 0
+            out = up ? e "[?2026h\r" e "[" up "A" : ""
+            if (what == "head") {
+                for (i = 0; i < 6; i++) {
+                    if (rest) hop[i] = 0
+                    else if (t < land[i]) { n = (land[i] - t) / 0.3; n = 26 * n * n; hop[i] = n > 24 ? 24 : int(n) }
+                    else hop[i] = int(4 * level((i + 0.5) / 6) + 0.5)
+                }
+                for (r = 5; r >= 0; r--) {
+                    out = out "  " blue white "     "
+                    for (x = 0; x < 84; x += 2) out = out cell(x, 4 * r)
+                    out = out "     " end "\n"
+                }
+                out = out sprintf("  %s%52s%s\n", blue, "", end)
+                out = out sprintf("  %s%s     %-47s%s\n", blue, soft, "a music visualiser for your terminal", end)
+            }
+            bars = 1
+            for (i = 0; i < 34; i++) high[i] = int(1.5 + 11 * level((i + 0.5) / 34))
+            tint[0] = soft; tint[1] = silver; tint[2] = white
+            for (r = 2; r >= 0; r--) {
+                out = out "  " blue tint[r]
+                for (x = 0; x < 104; x += 2) out = out cell(x, 4 * r)
+                out = out end "\n"
+            }
+            n = up - (what == "head" ? 11 : 3)
+            if (n > 0) out = out e "[" n "B"
+            if (up) out = out "\r" e "[?2026l"
+            printf "%s", out
+        }'
+}
+
+# Draw the playing sheet again where it stands. Not once it has scrolled out of the window.
+play() {
+    FRAME=$((FRAME + 1))
+    [ -n "$SHEET" ] || return 0
+    tall=3; [ "$SHEET" = head ] && tall=11
+    [ $((BELOW + tall)) -lt "$ROWS" ] || return 0
+    frame "$SHEET" $((BELOW + tall)) "${1:-}"
 }
 
 banner() {
@@ -145,16 +270,30 @@ banner() {
         printf '  spektr, a music visualiser for your terminal\n\n'
         return
     fi
-    if [ "$COLOR" = 1 ]; then
-        printf '%s[?25l' "$E"
-        for t in 0 0.08 0.16 0.24 0.32 0.4 0.48 0.56 0.64 0.72; do
-            sheet "$t"
-            printf '%s[9A' "$E"
-            nap
-        done
+    if [ "$BRAILLE" = 0 ]; then
+        blank
+        for art in \
+            ' ████  █████  ██████ █    █ ██████ █████  ' \
+            '█      █    █ █      █   █    █    █    █ ' \
+            ' ████  █████  █████  ████     █    █████  ' \
+            '     █ █      █      █   █    █    █  █   ' \
+            ' ████  █      ██████ █    █   █    █   █  '
+        do row "     $art     "; done
+        blank
+        row "$(printf '     %s%-47s' "$SOFT" 'a music visualiser for your terminal')"
+        blank
+        printf '\n'
+        return
     fi
-    sheet
-    printf '\n'
+    cells
+    if [ "$COLOR" = 0 ] || [ "$COLUMNS_" -lt 56 ]; then
+        frame head 0 rest
+        printf '\n'
+        return
+    fi
+    printf '%s[?25l\n\n\n\n\n\n\n\n\n\n\n\n' "$E"
+    SHEET=head; BELOW=1
+    while [ $FRAME -lt 26 ]; do play; nap; done
 }
 
 # -- 1. the system -------------------------------------------------------------------
@@ -222,14 +361,20 @@ download() {
     began=$(now)
     curl -fsSL --connect-timeout 15 --speed-limit 1 --speed-time 30 --retry 3 "$url" -o "$TMP" 2>"$LOG" &
     pid=$!
+    had=0; best=1
     while [ "$LIVE" = 1 ] && kill -0 "$pid" 2>/dev/null; do
-        t=$(since "$began")
-        set -- $(awk -v g="$(wc -c < "$TMP")" -v n="$total" 'BEGIN {
-            printf "%d %.0f %.0f", (n > 0) ? 24 * g / n : 0, g / 1048576, n / 1048576 }')
+        got=$(wc -c <"$TMP" | tr -d ' ')
+        step=$((got - had)); had=$got
+        [ "$step" -gt "$best" ] && best=$step
+        LOUD=$(((LOUD * 7 + 25 + 75 * step / best) / 8))
+        play
+        set -- $(awk -v g="$got" -v n="$total" 'BEGIN {
+            printf "%d %.0f %.0f", (n > 0) ? 20 * g / n : 0, g / 1048576, n / 1048576 }')
         of="MB"; [ "$total" -gt 0 ] && of="/ $3 MB"
-        printf '\r  ▸ %-24s%s %s%s %s%s%s' "$STEP" "$(strip 24 "$t" "$1")" "$DIM" "$2" "$of" "$RESET" "$WIPE"
+        printf '\r  ▸ %-24s%s %s%s %s%s%s' "$STEP" "$(strip 20 "$1")" "$DIM" "$2" "$of" "$RESET" "$WIPE"
         nap
     done
+    LOUD=80
     wait "$pid" || fail 'The download failed.' "$(tail -n 1 "$LOG")" "By hand: $RELEASES" \
         'Is the network blocking it? A phone hotspot is enough.'
     note=$(awk -v g="$(wc -c < "$TMP")" -v t="$(since "$began")" 'BEGIN {
@@ -295,7 +440,10 @@ install_binary() {
         if [ "$HOW" = binary ] && [ -z "$HAD" ]; then
             # an old or unusual Linux: the same spektr runs there on uv's Python
             warn 'the ready-made one does not run here, so through Python instead'
-            [ -n "$WHY" ] && printf '    %s%s%s\n' "$DIM" "$WHY" "$RESET"
+            if [ -n "$WHY" ]; then
+                printf '    %s%s%s\n' "$DIM" "$WHY" "$RESET"
+                BELOW=$((BELOW + (3 + ${#WHY} + COLUMNS_) / COLUMNS_))
+            fi
             HOW=uv
             install_uv
             return
@@ -379,7 +527,15 @@ install_uv() {
 
 # -- done ----------------------------------------------------------------------------
 
-note() { printf '\n  %s!%s %s\n' "$BOLD" "$RESET" "$1"; shift; for l in "$@"; do printf '    %s\n' "$l"; done; }
+note() {
+    printf '\n  %s!%s %s\n' "$BOLD" "$RESET" "$1"
+    BELOW=$((BELOW + 1 + (3 + ${#1} + COLUMNS_) / COLUMNS_))
+    shift
+    for l in "$@"; do
+        printf '    %s\n' "$l"
+        BELOW=$((BELOW + (3 + ${#l} + COLUMNS_) / COLUMNS_))
+    done
+}
 
 # The one line that puts <folder> on PATH in the shell this person uses.
 path_line() {
@@ -396,14 +552,17 @@ finish() {
     if [ "$HOW" = uv ]; then gone='uv tool uninstall spektr-audio'; else gone="rm $SPEKTR"; fi
     case "$gone" in *"$HOME"/*) gone="${gone%%"$HOME"/*}~/${gone#*"$HOME"/}" ;; esac
     if [ "${CURRENT:-0}" = 1 ]; then title="$VERSION is up to date"; else title="$VERSION is ready"; fi
+    HIT=$FRAME; play rest                   # the name comes to rest; the last sheet takes over
+    playing="$SHEET"; SHEET=""
     printf '\n'
     [ "$LIVE" = 1 ] && blank
-    row "$(printf '   %s%-51s' "$BOLD" "$title")"
+    row "$(printf '     %s%-47s' "$BOLD" "$title")"
     blank
     for pair in 'Start it|spektr' 'Every option|spektr --help' 'Something wrong|spektr --doctor' "Remove it|$gone"; do
-        row "$(printf '   %s%-18s%s%-33s' "$SOFT" "${pair%%|*}" "$WHITE" "${pair#*|}")"
+        row "$(printf '     %s%-16s%s%-31s' "$SOFT" "${pair%%|*}" "$WHITE" "${pair#*|}")"
     done
-    [ "$LIVE" = 1 ] && blank
+    if [ -n "$playing" ]; then frame floor 0 rest; elif [ "$LIVE" = 1 ]; then blank; fi
+    BELOW=1
 
     where=$(dirname "$SPEKTR")
     first=$(command -v spektr 2>/dev/null) || first=""
@@ -418,10 +577,21 @@ finish() {
     printf '\n'
 
     [ "$LIVE" = 1 ] && [ -z "${SPEKTR_NO_LAUNCH:-}" ] && [ -z "${LIBS:-}" ] && (: </dev/tty) 2>/dev/null || return 0
-    [ "$COLOR" = 1 ] && printf '%s[?25h' "$E"
-    printf '  Play some music, then press Enter to start spektr (n to stop here) '
-    read -r answer </dev/tty || return 0
-    case "$answer" in [nN]*) return 0 ;; esac
+    # the floor plays until a key comes. Enter arrives as a carriage return: a newline would be lost
+    # by $( ) and look like no key at all.
+    ask='  Play some music, then press Enter to start spektr (n to stop here) '
+    if [ -n "$playing" ] && [ "$COLUMNS_" -gt ${#ask} ]; then SHEET=floor; fi
+    TTY=$(stty -g </dev/tty) && stty -icanon -echo -icrnl min 0 time 0 </dev/tty || return 0
+    printf '%s' "$ask"
+    while :; do
+        case "$(dd bs=1 count=1 2>/dev/null </dev/tty)" in
+            "$(printf '\r')") break ;;
+            n|N|q|"$E") printf '\n'; return 0 ;;
+        esac
+        if [ -n "$SHEET" ]; then play; printf '%s' "$ask"; fi
+        nap
+    done
+    printf '\n'
     tidy
     trap - EXIT
     exec "$SPEKTR" </dev/tty
