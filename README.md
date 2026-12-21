@@ -108,9 +108,17 @@ pip install spektr-audio      # into the Python you are in
 spektr
 ```
 
+In a fresh environment on Windows:
+
+```powershell
+py -3.13 -m venv myenv        # or the version you have, 3.10 or newer
+myenv\Scripts\python -m pip install spektr-audio
+myenv\Scripts\spektr
+```
+
 The command is `spektr`; `spektr-audio` runs the same program, for when another tool has taken the short name. `pipx` and `uv tool` give spektr an environment of its own. Plain `pip` is fine too, with one rare catch: an unrelated logging package on PyPI is also called `spektr`, and if both are pip-installed into the same environment they overwrite each other's files. The chance of that is very low, and `pipx`, `uv tool` and the installers above avoid it entirely. To update later: `pipx upgrade spektr-audio`, `uv tool upgrade spektr-audio` or `pip install -U spektr-audio`.
 
-If pip says `from versions: none`, your Python is older than 3.10. If a school or work PC says `Access is denied` or deletes `spektr.exe`, it does not let you run downloaded programs. Both have a way round in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#installing).
+If pip says `from versions: none`, your Python is older than 3.10. If it dies with `metadata-generation-failed` while building numpy, you are in Python 3.13t, the free-threaded build; use the normal one, `py -3.13`. If a school or work PC says `Access is denied` or deletes `spektr.exe`, it does not let you run downloaded programs. All three have a way round in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#installing).
 
 > [!NOTE]
 > The package is `spektr-audio`, because `spektr` on PyPI belongs to an unrelated

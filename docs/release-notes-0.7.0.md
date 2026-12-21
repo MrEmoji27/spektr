@@ -592,7 +592,8 @@ Nothing is sent anywhere on its own.
 - **[docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md)
   has a new Installing section.** Every way we know the install can fail:
   locked PCs, blocked networks, old Python, pip refusing, the Linux binary,
-  PATH. Each one with the words you see and what to do.
+  PATH, and pip dying on numpy under Python 3.13t, the free-threaded build. Each one with the
+  words you see and what to do.
 
 ### Faster and lighter
 
@@ -631,7 +632,7 @@ what a Mac needs, how to route your music to spektr with BlackHole, and which te
 to use. It says plainly that nobody has run spektr on a Mac yet. If you have one, a
 report is very welcome.
 
-The README now shows the install with `pipx`, `uv` and `pip`.
+The README now shows the install with `pipx`, `uv` and `pip`, and in a fresh environment.
 
 ### The package is `spektr_audio` now
 
@@ -640,7 +641,7 @@ environment overwrote files. spektr's own package is now `spektr_audio`.
 
 Nothing you type changes. The command is still `spektr`, and there is a second
 one, `spektr-audio`, for when another program has already taken the short
-name. Your settings and `spektr.exe` are unchanged. Only code that imports
+name. If you start it through Python, that is `python -m spektr_audio` now, not `python -m spektr`. Your settings and `spektr.exe` are unchanged. Only code that imports
 spektr sees the new name, and old plugins that import `spektr.api` still
 load.
 

@@ -716,6 +716,7 @@ not get that far. Find the words you see, then go to the section.
 | `IPersistFile::Save failed; code 0x8007007B` | [The 0.6.0 setup bug](#the-060-setup-bug) |
 | pip says `from versions: none` | [Python too old](#python-too-old) |
 | `metadata-generation-failed` while pip builds numpy | [Free-threaded Python](#free-threaded-python) |
+| `No module named spektr_audio` | [No module named spektr_audio](#no-module-named-spektr_audio) |
 | `error: externally-managed-environment` | [pip not allowed](#pip-not-allowed) |
 | `pip` or `py` is not recognized, `No module named pip`, `Python was not found` | [No pip](#no-pip) |
 | `GLIBC_2.28 not found`, `Exec format error`, `Permission denied`, `failed to map segment` | [Linux binary](#linux-binary) |
@@ -740,7 +741,7 @@ that blocks one often allows another:
 
 ### Installer settings
 
-The installers ask nothing. They read these from the environment. Set one in the same window, then
+The installers ask no questions about the install. They read these from the environment. Set one in the same window, then
 paste the line.
 
 | Setting | What it does | Where |
@@ -1001,6 +1002,24 @@ py -3.13 -m spektr_audio
 
 Or `py -3.13 -m venv` for a new environment; the old one cannot be changed over.
 
+### No module named spektr_audio
+
+**What you see.** `py -m spektr_audio` says `No module named spektr_audio`.
+
+**What it is.** One of two things. Your spektr is 0.6.0 or older: the module was called `spektr`
+then, and there was no `spektr-audio` command and no `--doctor`. Or pip put spektr in one Python and
+`py` started another.
+
+**Fix.** Ask the Python you are using what it has:
+
+```
+py -m pip show spektr-audio
+```
+
+`Version: 0.6.0` means update it, `py -m pip install -U spektr-audio`. If that is still the newest
+there is, start it with `py -m spektr`. `Package(s) not found` means the other Python has it:
+`py -0p` lists them all, and `py -3.13 -m spektr_audio` picks one.
+
 ### pip not allowed
 
 **What you see.** `error: externally-managed-environment`, and a long note about
@@ -1030,7 +1049,7 @@ means pip worked and put the `spektr` command where your terminal does not look.
 **Fix.** Linux: use the one-line install or uv; neither needs pip or sudo.
 Windows: install Python 3.10 or newer from python.org (tick **Add python.exe to
 PATH**), or use the one-line install and never touch Python. After the warning,
-start spektr with `py -m spektr_audio`; it always works.
+start spektr with `py -m spektr_audio` (`py -m spektr` on 0.6.0 and older).
 
 ### Linux binary
 
