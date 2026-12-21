@@ -27,6 +27,9 @@ then spektr from PyPI:
 curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh
 ```
 
+Run it again to update. This script has been tested on Linux, not yet on a Mac. If it stops, use one
+of the lines below and [tell us](https://github.com/MrEmoji27/spektr/issues) what it said.
+
 Or by hand, with the tool you already use:
 
 ```bash

@@ -720,10 +720,12 @@ not get that far. Find the words you see, then go to the section.
 | `GLIBC_2.28 not found`, `Exec format error`, `Permission denied`, `failed to map segment` | [Linux binary](#linux-binary) |
 | The installer says PortAudio or libpulse is missing | [Linux audio libraries](#linux-audio-libraries) |
 | `running scripts is disabled on this system` | [Scripts disabled](#scripts-disabled) |
+| The installer's name is boxes, plain letters, or does not move | [The installer looks wrong](#the-installer-looks-wrong) |
+| You want another folder, an older version, or no PATH change | [Installer settings](#installer-settings) |
 
 A failed update never costs you the spektr you had. The installer puts the new one
-beside the old one, runs it, loads every mode, and only then swaps them (since
-2026-12-21). If it stops, it says so and the old one still works.
+beside the old one, runs it, loads every mode, and only then swaps them. If it stops, it says so and the old one still works. Not so where it goes
+through uv (a Mac, an ARM Linux, an old Linux): uv replaces first, and the check comes after.
 
 Two things are true of almost all of these. First, nothing is wrong with spektr
 or the download; the machine said no. Second, there are three ways in, and a PC
@@ -734,6 +736,45 @@ that blocks one often allows another:
    `py -m spektr_audio`.
 3. uv, which brings its own Python and needs no admin: install
    [uv](https://docs.astral.sh/uv/), then `uv tool install spektr-audio`.
+
+### Installer settings
+
+The installers ask nothing. They read these from the environment. Set one in the same window, then
+paste the line.
+
+| Setting | What it does | Where |
+|---|---|---|
+| `SPEKTR_VERSION` | installs that release, like `v0.6.0`, not the latest | all |
+| `SPEKTR_DIR` | installs there. Default: `%LOCALAPPDATA%\spektr`, or `~/.local/bin` | Windows, Linux |
+| `SPEKTR_FROM` | installs a file you already have, no download | all |
+| `SPEKTR_FORCE` | installs again when you already have that version | Windows, Linux |
+| `SPEKTR_NO_LAUNCH` | does not offer to start spektr at the end | all |
+| `SPEKTR_NO_PATH` | leaves PATH alone | Windows |
+| `SPEKTR_NO_SHORTCUT` | no Start Menu entry | Windows |
+| `SPEKTR_USE_UV` | uses the Python package through uv, not the binary | Linux |
+| `NO_COLOR` | plain text, no animation | all |
+
+Where the install goes through uv, uv picks the folder and always installs again.
+
+Any value turns a switch on:
+
+```
+$env:SPEKTR_NO_PATH = 1; irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex
+curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_DIR=~/bin sh
+```
+
+On Windows the setting stays until you close that window.
+
+### The installer looks wrong
+
+**What you see.** The name in plain blocks, or as boxes, or no blue and nothing moving.
+
+**What it is.** Blocks: the old Windows console and the Linux text console have no braille in
+their fonts, so the installer draws block letters there. Boxes: your terminal's font has no
+braille and the installer could not tell. No blue: `NO_COLOR` is set, or the output goes to a
+file. The movement is a drum loop, not your music; spektr does the listening once it runs.
+
+**Fix.** None needed. The install is the same. For plain text, set `NO_COLOR` to 1 first.
 
 ### Wrong window
 
@@ -786,6 +827,8 @@ and run it from the folder holding both:
 $env:SPEKTR_FROM = "$PWD\spektr.exe"; Get-Content -Raw .\install.ps1 | iex
 SPEKTR_FROM="$PWD/spektr" sh install.sh
 ```
+
+`spektr-windows.zip` works there in place of `spektr.exe`, and what it installs starts faster.
 
 pip behind a proxy takes `--proxy http://host:port`; ask whoever runs the
 network for the address.

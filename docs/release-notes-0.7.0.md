@@ -571,7 +571,9 @@ Nothing is sent anywhere on its own.
   checksum, runs the new spektr and loads every mode, and only then puts it in place of the old
   one: a bad update can no longer break a working install. It skips the download when you already
   have the newest, waits if spektr is running, and tells you when another copy of spektr comes
-  first on your PATH. The name plays in braille while it works, and hops when a step is done.
+  first on your PATH. The name plays in braille while it works, and hops when a step is done. At
+  the end, press Enter and spektr starts. Its settings (folder, version, no PATH) are in
+  [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#installer-settings).
 - **The one-line install rewrote your PATH.** Entries like `%USERPROFILE%\bin` came out as a
   fixed folder, in the installer and the uninstaller both. It now adds or removes its own folder
   and touches nothing else.
@@ -658,8 +660,10 @@ moved with it.
 
 Tested by hand in Windows Terminal and by the test suite (about 4,590 tests) on Windows. The
 Windows setup was installed and uninstalled silently into a fresh folder, and the Linux binary
-and install.sh were run in WSL (Ubuntu 24.04) as a new user would.
-Not yet checked: Linux and macOS terminals, the Android app on a real phone, and these new
+and install.sh were run in WSL (Ubuntu 24.04) as a new user would. The one-line install was run on
+Windows PowerShell 5.1 and in WSL under dash and bash: new, update, a broken download, a release that is not there, spektr
+still running, PATH.
+Not yet checked: the one-line install on a Mac, on Alpine and on Windows for ARM; Linux and macOS terminals, the Android app on a real phone, and these new
 things with real music in a real terminal on anything but the author's machine: Tetris
 Wide's merged well, the rebuilt Boot and its control room, JP LED Wall, the reworked wild and
 scene modes, the Lyric Line fonts and your own fonts, the startup screen, the banners' name

@@ -45,6 +45,10 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > it replaces the old one, so a bad download cannot break the spektr you have.
 > `spektr-uninstall` removes it and keeps your settings.
 >
+> The name plays while it works. At the end, press Enter to start spektr, or `n` to stop.
+> To pick the folder, the version, or leave PATH alone, see
+> [installer settings](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#installer-settings).
+>
 > Or run it without installing anything: this downloads spektr next to you and
 > starts it, and deleting the file is the uninstall.
 >
@@ -58,11 +62,12 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > happen. Windows may warn that it does not recognise the app: choose **More info**, then
 > **Run anyway**. The build is unsigned because certificates cost money. There is an
 > installer in the same release too. Installed spektr starts at once; the single
-> `spektr.exe` unpacks itself first, about two seconds every time.
+> `spektr.exe` unpacks itself first, about two seconds every time. For a quick start with no
+> install, unzip `spektr-windows.zip` from the release and open the `spektr.exe` in it.
 
 > [!TIP]
 > **Linux or macOS, one line.** This installs spektr in `~/.local/bin` (the Linux
-> binary, or from PyPI on macOS, see [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md) for what a Mac needs). It checks the new one before it replaces an old one, and tells you if an audio library is missing or `~/.local/bin` is not on your PATH:
+> binary, or from PyPI on macOS, see [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md) for what a Mac needs). On Linux it checks the new one before it replaces an old one. It tells you if an audio library is missing or `~/.local/bin` is not on your PATH. Run it again to update:
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh
