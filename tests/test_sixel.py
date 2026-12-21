@@ -546,6 +546,22 @@ def test_the_c_encoder_on_edge_frames():
     assert sixel.image(text, np.zeros((3, 3), np.int32), (10, 20), REGS) is None
 
 
+@pytest.mark.skipif(sixel._c_index is None, reason="the C encoder is not built here")
+def test_the_c_text_encoder_writes_the_same_bytes_as_numpy():
+    rng = np.random.default_rng(3)
+    for t in range(400):
+        h, w, k = int(rng.integers(1, 40)), int(rng.integers(1, 120)), int(rng.integers(2, 256))
+        img = rng.integers(0, k, (h, w)).astype(np.uint8)
+        img[rng.random((h, w)) < rng.random()] = 0
+        if t % 3 == 0:
+            img = np.repeat(img, 5, axis=1)
+        if t % 5 == 0:
+            img[:, :img.shape[1] // 2] = 0
+        if t % 7 == 0:
+            img[:] = 0
+        assert sixel._c_index(np.ascontiguousarray(img)).decode() == sixel._index_body(img)
+
+
 def test_every_band_is_painted_with_the_background_first_and_the_last_is_cut_to_the_image():
     """Windows Terminal only builds the image where pixels are drawn: an empty top left the old
     text frame showing, with a seam that moved with the picture (2026-11-14). So every pixel is drawn."""

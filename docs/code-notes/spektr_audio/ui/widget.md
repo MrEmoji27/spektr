@@ -496,7 +496,15 @@ the timer and ``_target_fps``.
 A rate someone asked for wins over the one idling would have
 gone back to.
 
-## `AudioVisualizer._tick`
+## Do not replace the tick timer lightly (2026-12-21)
+
+Textual's `Timer._run`, when a tick runs over its slot, drops that slot and the next one too: at 30
+ticks a 34 ms paint is followed by the next one 100 ms after it began. Breakers and Lighthouse sit
+at that line. Two ways round it were tried and taken out the same day. One `set_timer` a tick: a
+one-shot due in under a microsecond never fires, the picture froze and 69 modes after it never
+drew. One fresh `set_interval` a tick: ticks multiplied, to 450 a second, and then the app starved;
+why was not traced. A short run of a few modes passed both times. Only the run of all 106 showed it.
+
 
 *Line 896, above `if len(frame.bands) != len(self._spring.x):`:*
 

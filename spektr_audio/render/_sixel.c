@@ -239,7 +239,95 @@ fail_buffers:
     return NULL;
 }
 
+/* An indexed picture (h x w bytes, 0 the background) as a sixel body: sixel.indexed's bands, "-"
+ * between them. For real text (render/stage.py): 19 ms a picture of big letters in numpy at
+ * 1900x980, about 1 here (2026-12-21). The same bytes as the numpy way (tests/test_sixel.py). */
+static PyObject *index_body(PyObject *self, PyObject *args)
+{
+    PyObject *o_img;
+    Py_buffer img;
+    if (!PyArg_ParseTuple(args, "O", &o_img))
+        return NULL;
+    if (PyObject_GetBuffer(o_img, &img, PyBUF_C_CONTIGUOUS | PyBUF_FORMAT) < 0)
+        return NULL;
+    if (img.ndim != 2 || img.itemsize != 1) {
+        PyBuffer_Release(&img);
+        PyErr_SetString(PyExc_ValueError, "expected a contiguous 2-d uint8 array");
+        return NULL;
+    }
+    Py_ssize_t h = img.shape[0], w = img.shape[1];
+    const unsigned char *px = img.buf;
+    unsigned char *bits = PyMem_Calloc((size_t)REGS * (size_t)(w ? w : 1), 1);
+    Out out = {NULL, 0, 0};
+    PyObject *res = NULL;
+    if (!bits) {
+        PyErr_NoMemory();
+        goto done;
+    }
+    for (Py_ssize_t y0 = 0; y0 < h; y0 += 6) {
+        Py_ssize_t head[REGS], last[REGS];
+        unsigned char used[REGS] = {0};
+        if (y0 && put(&out, '-') < 0)
+            goto done;
+        for (Py_ssize_t y = y0; y < h && y < y0 + 6; y++) {
+            const unsigned char *row = px + y * w;
+            unsigned char mask = (unsigned char)(1u << (y - y0));
+            for (Py_ssize_t x = 0; x < w; x++) {
+                unsigned long long word;
+                while (x + 8 <= w && (memcpy(&word, row + x, 8), word == 0))
+                    x += 8;                         /* the background, eight at a time */
+                if (x >= w)
+                    break;
+                int reg = row[x];
+                if (!reg)
+                    continue;
+                bits[(size_t)reg * (size_t)w + x] |= mask;
+                if (!used[reg]) {
+                    used[reg] = 1;
+                    head[reg] = x;
+                    last[reg] = x + 1;
+                } else {
+                    if (x < head[reg])
+                        head[reg] = x;
+                    if (x + 1 > last[reg])
+                        last[reg] = x + 1;
+                }
+            }
+        }
+        int n = 0;
+        for (int reg = 1; reg < REGS; reg++) {
+            if (!used[reg])
+                continue;
+            unsigned char *row = bits + (size_t)reg * (size_t)w;
+            if (n++ && put(&out, '$') < 0)
+                goto done;
+            if (grow(&out, 8) < 0)
+                goto done;
+            out.n += snprintf(out.p + out.n, 8, "#%d", reg);
+            Py_ssize_t x = head[reg], end = last[reg];
+            if (run(&out, x, (char)63) < 0)
+                goto done;
+            while (x < end) {
+                Py_ssize_t y = x + 1;
+                while (y < end && row[y] == row[x])
+                    y++;
+                if (run(&out, y - x, (char)(63 + row[x])) < 0)
+                    goto done;
+                x = y;
+            }
+            memset(row + head[reg], 0, (size_t)(end - head[reg]));
+        }
+    }
+    res = PyBytes_FromStringAndSize(out.p ? out.p : "", out.n);
+done:
+    PyMem_Free(out.p);
+    PyMem_Free(bits);
+    PyBuffer_Release(&img);
+    return res;
+}
+
 static PyMethodDef methods[] = {
+    {"index_body", index_body, METH_VARARGS, "index_body(img) -> the sixel bands of an indexed picture"},
     {"encode", encode, METH_VARARGS,
      "encode(codes, cidx, y0, y1, x0, x1, h, w) -> the sixel body (bands to the last '-')"},
     {NULL, NULL, 0, NULL},

@@ -7,6 +7,11 @@ something that is not braille or blank. Text and blocks need a font; those frame
 `indexed(img, table)` is the second way in: a picture of register numbers, for real text
 (`stage.py`). Same band format, same painted background.
 
+Its bands come from C, `_sixel.index_body` (2026-12-21): 1.6 ms a picture of big letters at
+1900x980, where numpy took 19. `_index_body` is the numpy way, kept for a build without C, and the
+two are held to the same bytes by `tests/test_sixel.py`. A faster numpy way was tried: quicker on
+letters, slower on Lyric Line's bars. Dropped.
+
 ## The format
 
 `ESC P 0;0;0 q`, a raster size, the colour registers, then the picture six pixel rows at a time.

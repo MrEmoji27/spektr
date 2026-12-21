@@ -7,6 +7,8 @@ The engine half was already there. A lyric mode handed `Ctx.stage` fills a sheet
 (`modes/lyrics.py` `stage_sheet`) and leaves the words out of the grid. Here the sheet becomes
 pixels. `Stage` keeps what moves between frames: scroll, rise, pop, paused drift. `Canvas` is an
 indexed picture, 8 shades of up to 31 colours, so it goes straight to sixel (`sixel.indexed`).
+The widget's compare with the last picture looks up colours only on rows of cells that hold ink
+(2026-12-21).
 
 The numbers (scroll ease, anchor, pop time, ranks) are the Kotlin ones. Change both.
 

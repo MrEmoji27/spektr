@@ -11,6 +11,11 @@ port version that is.
 
 ## spektr 0.7.0
 
+**Faster: Lyric Line and Lyrics as real text (2026-12-21).** All 106 modes were timed live in
+Windows Terminal at 190x50, and Lyric Line came last. Turning a picture of big letters into sixel
+was numpy work, 19 ms of a 31 ms picture. It is C now, 1.6 ms, the same bytes, and the numpy way
+stays for a build without C. The colour lookup skips rows with no ink.
+
 **Christmas Tree (2026-12-09).** A new scene, asked for by name: one giant fir in 3D, drawn as
 lines. Twenty-eight whorls of drooping boughs (the top ones reach up), each with three twigs a side,
 needles on every spine and twig, the back half left out and the sides fainter. A string of lights

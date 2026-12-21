@@ -1638,7 +1638,11 @@ class AudioVisualizer(Widget):
             can.img = np.pad(can.img, ((0, 0), (0, region.width * cw - can.w)))
         table = can.table()
         lut = np.array([(r << 16) | (g << 8) | b for r, g, b in table], dtype=np.int32)
-        packed = lut[can.img]
+        # Rows of cells with ink only: the rest is the background, and 1900 x 980 lookups cost 5 ms.
+        inked = can.img.reshape(rows, -1).any(axis=1)
+        packed = np.full(can.img.shape, lut[0], dtype=np.int32)
+        for r in np.flatnonzero(inked).tolist():
+            packed[r * ch:(r + 1) * ch] = lut[can.img[r * ch:(r + 1) * ch]]
         # Cells that are the grid's, not the picture's.
         outside = np.zeros((rows, region.width), dtype=bool)
         around = b""

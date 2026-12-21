@@ -98,6 +98,10 @@ try:
     from ._sixel import encode as _c_encode
 except ImportError:  # pragma: no cover - a build without the C extension
     _c_encode = None
+try:
+    from ._sixel import index_body as _c_index
+except ImportError:  # pragma: no cover - no C extension, or one built before this was in it
+    _c_index = None
 
 
 def _filled(body: str, w: int, h: int) -> str:
@@ -217,6 +221,13 @@ def indexed(img: np.ndarray, table: list) -> str:
     For real text (render/stage.py): mostly background, a few shades a band."""
     h, w = img.shape
     regs = "".join(f"#{i};2;{r * 100 // 255};{g * 100 // 255};{b * 100 // 255}" for i, (r, g, b) in enumerate(table))
+    body = _index_body(img) if _c_index is None else _c_index(np.ascontiguousarray(img)).decode("ascii")
+    return f'\x1bP0;0;0q"1;1;{w};{h}' + regs + _filled(body, w, h) + "\x1b\\"
+
+
+def _index_body(img: np.ndarray) -> str:
+    """``indexed``'s bands without the C helper: the same bytes, some twenty times slower."""
+    h = img.shape[0]
     weights = (1 << np.arange(6, dtype=np.uint8))[:, None]
     bands = []
     for y in range(0, h, 6):
@@ -243,7 +254,7 @@ def indexed(img: np.ndarray, table: list) -> str:
                 out.append(f"!{n}{chr(value)}" if n > 3 else chr(value) * n)
             parts.append("".join(out))
         bands.append("$".join(parts))
-    return f'\x1bP0;0;0q"1;1;{w};{h}' + regs + _filled("-".join(bands), w, h) + "\x1b\\"
+    return "-".join(bands)
 
 
 def is_dots(codes: np.ndarray) -> bool:

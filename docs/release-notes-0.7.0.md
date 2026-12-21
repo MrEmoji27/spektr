@@ -716,6 +716,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   with the computer mostly idle, and Lanterns sat right on the line where a scene steps down to
   coarse. At 190x50 in Windows Terminal: Christmas Tree 30 a second, Lanterns 26-30, each picture
   well under the line.
+- **Lyric Line keeps up.** Its big letters are packed for the terminal in C now, 1.6 ms a picture
+  where it took 19.
 - **Heavy load no longer leaves a scene coarse.** A spell of load stepped Lanterns down to coarse
   dots for the rest of the visit. It comes back to full detail about ten seconds after the load goes.
 - **Higanbana keeps its fine detail while it opens.** It went coarse a few seconds in, every time,
