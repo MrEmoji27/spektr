@@ -715,6 +715,7 @@ not get that far. Find the words you see, then go to the section.
 | The installer says `spektr is running` | [Still running](#still-running) |
 | `IPersistFile::Save failed; code 0x8007007B` | [The 0.6.0 setup bug](#the-060-setup-bug) |
 | pip says `from versions: none` | [Python too old](#python-too-old) |
+| `metadata-generation-failed` while pip builds numpy | [Free-threaded Python](#free-threaded-python) |
 | `error: externally-managed-environment` | [pip not allowed](#pip-not-allowed) |
 | `pip` or `py` is not recognized, `No module named pip`, `Python was not found` | [No pip](#no-pip) |
 | `GLIBC_2.28 not found`, `Exec format error`, `Permission denied`, `failed to map segment` | [Linux binary](#linux-binary) |
@@ -974,6 +975,31 @@ curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | 
 ```
 
 Elsewhere, get a newer Python, or use uv, which brings its own.
+
+### Free-threaded Python
+
+**What you see.** pip downloads numpy as source, tries to build it, prints a long error and ends with
+`metadata-generation-failed`. The words `This is an issue with the package mentioned above` are
+about numpy.
+
+**What it is.** Python 3.13 comes in two builds. The second, `3.13t`, is an experiment that runs
+without the global lock. numpy ships no ready file for it, so pip tries to compile one. With
+both installed, plain `py` can pick the experiment. Look:
+
+```
+py -0p
+```
+
+A star on `3.13t` is this. `py -m venv` makes the same kind of environment, so pip fails in there too.
+
+**Fix.** Name the normal one:
+
+```
+py -3.13 -m pip install --user spektr-audio
+py -3.13 -m spektr_audio
+```
+
+Or `py -3.13 -m venv` for a new environment; the old one cannot be changed over.
 
 ### pip not allowed
 

@@ -28,7 +28,8 @@ finished step is a hit, the download's speed is the loudness, and a failure stop
 drum loop from the clock, not your sound: listening would take compiled code in a pasted script. The
 floor keeps playing at the end until you press Enter to start spektr, or `n` to stop. A console with
 no braille in its font gets block letters; `NO_COLOR`, or output sent to a file, gets plain text.
-Every setting they take is listed in `docs/debugging.md`. Tests in `test_installers.py`; both release
+Every setting they take is listed in `docs/debugging.md`, and so is pip failing to build numpy on
+Python 3.13t, the free-threaded build. Tests in `test_installers.py`; both release
 builds install themselves with their script before they upload.
 
 **Faster: Lyric Line and Lyrics as real text (2026-12-21).** All 106 modes were timed live in
