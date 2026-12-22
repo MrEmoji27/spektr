@@ -501,7 +501,8 @@ class Stage:
             self.key, self.blocks, self.reads, self.disp = key, [None] * len(lines), [None] * len(lines), None
         n = len(lines)
         i0 = min(max(s["index"], 0), n - 1)
-        target = (i0 + saver) % n if saver >= 0 else -0.5 if s["index"] < 0 else float(i0)
+        going = min(s.get("scroll", s["index"]), n - 1)
+        target = (i0 + saver) % n if saver >= 0 else -0.5 if going < 0 else float(going)
         if self.disp is None or abs(self.disp - target) > 6.0:
             self.disp = target
         else:
@@ -540,6 +541,8 @@ class Stage:
             d = abs(i - disp)
             edge = 1.0 - 0.35 * max(0.0, (first + 2 * ch - y) / ch, (y + height - (last - 2 * ch)) / ch)
             base = max(0.20, 1.0 - 0.6 * d) * (0.85 if i < disp else 1.0) * max(0.2, edge)
+            if s["synced"] and saver < 0 and i > s["index"]:
+                base = min(base, 0.40 * s["gain"] / 0.55)
             hi = self._rgb(min(1.0, s["gain"]))
             lo = self._rgb(min(1.0, 0.40 * s["gain"]))
             live = current and saver < 0

@@ -798,7 +798,7 @@ RAINBOW_SECONDS_PER_CYCLE, as on the desktop (ui/widget.py).
 
 The last frame's words for the app to draw as real text, or "" when the grid has them.
 
-Fields between : "s3", kind (list, line, tty), id, message, track, index, progress,
+Fields between : "s4", kind (list, line, tty), id, message, track, index, progress,
 synced, exact, playing (1, 0, -1 unknown), position, duration, lead, align, gain, levels
 (ramp indices for 0..1, comma separated), kick (0..1), repeats (per line, comma separated),
 readings (Latin under each line, between

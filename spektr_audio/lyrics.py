@@ -1339,6 +1339,21 @@ def convert_native(got: Lyrics | None) -> Lyrics | None:
     return Lyrics(lines, got.synced, got.duration, marks)
 
 
+#: The list starts moving to the next line this long before it is sung, so the line is in place when
+#: its first word lights. Never more than ``SCROLL_LEAD_SHARE`` of the line being left.
+SCROLL_LEAD_S = 0.3
+SCROLL_LEAD_SHARE = 0.25
+
+
+def scroll_index(times, index: int, position: float) -> int:
+    """Which line the list should be moving to: ``index``, or the next one just before it starts."""
+    if not -1 <= index < len(times) - 1:
+        return index
+    ahead = float(times[index + 1])
+    since = ahead - (float(times[index]) if index >= 0 else 0.0)
+    return index + 1 if 0.0 < ahead - position <= min(SCROLL_LEAD_S, SCROLL_LEAD_SHARE * since) else index
+
+
 def line_at(lines, position: float) -> tuple[int, float]:
     """Which line is being sung at ``position``, and how far through it."""
     index = -1

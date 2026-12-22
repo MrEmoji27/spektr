@@ -15,7 +15,10 @@ touches the network or the clock. In the `ready` state:
   it fade with their distance (`_lit`: 1.0, then 0.4, then a floor of 0.2) and
   the ones already sung are a shade dimmer than the ones to come.
 - **A smooth scroll.** The display index chases the real one with a
-  `_SCROLL_TAU` (0.16 s) ease, so a new line glides up instead of jumping. A jump
+  `_SCROLL_TAU` (0.16 s) ease, so a new line glides up instead of jumping.
+  It leaves `SCROLL_LEAD_S` (0.3 s) before the line is sung (`lyrics.scroll_index`), so the line
+  has nearly arrived when its first word lights; only the scroll is early, never the light.
+  A waiting line is never brighter than an unsung one: it would dim as its turn came. A jump
   of more than `_SNAP` (6) lines is a seek and snaps. Rows are whole cells, so the
   glide is a few row steps, not a pixel slide; a terminal cannot do better.
 - **The sweep.** The current line's characters up to `progress` are fully lit,

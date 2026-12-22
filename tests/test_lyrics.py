@@ -1826,3 +1826,38 @@ def test_a_timing_uploaded_many_times_does_not_pull_the_median():
     moved = [_lrc([(t + s, line) for t, line in rows]) for s in (0.4, 0.4, 0.4, 0.4, 0.1)]
     got = lyrics._retime(lyrics._from_payload(_lrc(rows)), moved, "Song", "Artist", 300.0)
     assert got.lines[5][0] == pytest.approx(90.1, abs=0.02)
+
+
+def test_the_list_moves_to_the_next_line_just_before_it_is_sung():
+    times = (10.0, 20.0, 20.8)
+    assert lyrics.scroll_index(times, 0, 19.6) == 0
+    assert lyrics.scroll_index(times, 0, 19.75) == 1
+    assert lyrics.scroll_index(times, 1, 20.5) == 1, "a short line keeps most of its own time"
+    assert lyrics.scroll_index(times, 1, 20.65) == 2
+    assert lyrics.scroll_index(times, 2, 99.0) == 2
+    assert lyrics.scroll_index(times, -1, 9.8) == 0 and lyrics.scroll_index(times, -1, 5.0) == -1
+    assert lyrics.scroll_index((), -1, 5.0) == -1
+
+
+def test_the_coming_line_has_nearly_arrived_when_its_first_word_lights():
+    words = tuple(f"line {i} here" for i in range(6))
+    times = tuple(4.0 * i for i in range(6))
+
+    def view(index, position, synced=True):
+        return lyrics.LyricsView(state="ready", lines=words, times=times, index=index, synced=synced,
+                                 exact=True, position=position)
+
+    rest = row_with(run(view(2, 9.0)), "line 2")
+    state: dict = {}
+    run(view(1, 7.0), 90, state)
+    out = run(view(1, 7.8), 60, state)                       # line 1 is still the one being sung
+    assert row_with(out, "line 2") == rest
+    at = {row: out[1][row_with(out, row)][[x != SPACE for x in out[0][row_with(out, row)]]].max()
+          for row in ("line 1", "line 2")}
+    turn = run(view(2, 8.0), 1, state)
+    row = row_with(turn, "line 2")
+    assert at["line 2"] <= turn[1][row][turn[0][row] != SPACE].max(), "it dimmed as its turn came"
+    assert at["line 1"] >= at["line 2"], "only the list moves early, not the light"
+    held: dict = {}
+    run(view(1, 7.0, False), 90, held)
+    assert row_with(run(view(1, 7.8, False), 60, held), "line 2") != rest, "untimed words have no next time"

@@ -342,14 +342,14 @@ def test_bridge_stage_encoding_sends_the_lines_only_when_they_change():
     assert eng.lyric_stage("") == ""
     eng._stage = dict(kind="line", id="ab", lines=("one", "two"), message="", track="Song - A",
                       index=1, progress=0.25, synced=True, exact=False, playing=1, position=3.5,
-                      duration=200.0, lead=1.0, align="centre", gain=1.1, levels=(0, 5, 9),
+                      duration=200.0, lead=1.0, scroll=2, align="centre", gain=1.1, levels=(0, 5, 9),
                       kick=0.5, repeats=(0, 1), roman=("wan", "tsu"))
     f = eng.lyric_stage("").split("")
-    assert f[0] == "s3" and f[1] == "line" and f[2] == "ab" and f[5] == "1" and f[13] == "c"
+    assert f[0] == "s4" and f[1] == "line" and f[2] == "ab" and f[5] == "1" and f[20] == "2" and f[13] == "c"
     assert f[15] == "0,5,9" and f[16] == "0.500" and f[17] == "0,1"
-    assert f[18] == "" and f[19] == "" and f[20].split("") == ["one", "two"]   # readings when asked
+    assert f[18] == "" and f[19] == "" and f[21].split("") == ["one", "two"]   # readings when asked
     same = eng.lyric_stage("ab").split("")
-    assert same[17] == same[18] == same[20] == "="
+    assert same[17] == same[18] == same[21] == "="
     eng._stage = dict(eng._stage, kind="tty", band=(0.1, 0.95))
     assert eng.lyric_stage("ab").split("")[19] == "0.1000,0.9500"
     assert eng.set_second_line(True) is True

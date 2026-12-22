@@ -8,6 +8,7 @@ import numpy as np
 
 from .. import kanji, romanise
 from .. import lyrictext as LT
+from ..lyrics import scroll_index
 from ..render import SPACE as SPACE_CODE
 from . import Ctx, empty, mode
 
@@ -285,11 +286,19 @@ def stage_sheet(ctx: Ctx, kind: str, boost: float = 0.0) -> None:
         playing=-1 if playing is None else int(bool(playing)),
         position=_finite(getattr(view, "position", 0.0)),
         duration=_finite(getattr(view, "duration", 0.0) or 0.0),
-        lead=_finite(times[0]) if times else 0.0,
+        lead=_finite(times[0]) if times else 0.0, scroll=_going(view, times),
         align=_align(ctx) if kind == "list" else "centre", gain=float(_gain(ctx) + boost),
         levels=tuple(int(x) for x in levels),
         kick=_stage_kick(ctx, st), repeats=st["repeats"], roman=st["roman"],
     )
+
+
+def _going(view, times) -> int:
+    """The line the app's list scrolls to (``scroll_index``)."""
+    index = int(getattr(view, "index", -1))
+    if not getattr(view, "synced", False):
+        return index
+    return scroll_index(times, index, _finite(getattr(view, "position", 0.0)))
 
 
 def _repeats(lines) -> tuple:
@@ -543,9 +552,8 @@ def lyrics(ctx: Ctx):
     off = _offsets(rows, reads)
     popping = getattr(ctx, "lyric_pop", "off") in ("glow", "jump")
 
-    target = float(max(index, 0))
-    if index < 0:
-        target = -0.5
+    going = scroll_index(times, index, position) if synced else index
+    target = float(going) if going >= 0 else -0.5
     disp = st.get("disp")
     if disp is None or abs(disp - target) > _SNAP:
         disp = target
@@ -584,6 +592,8 @@ def lyrics(ctx: Ctx):
             continue
         past = i < disp
         base = _lit(d, past) * max(0.2, edge)
+        if synced and i > index:
+            base = min(base, _UNSUNG * gain / 0.55)      # never brighter waiting than when its turn starts
         if marks[i]:
             counts = [len(LT.clusters(t)) for t in block]
             for r, text in enumerate(block):

@@ -47,6 +47,10 @@ and timing its words from the rest, 77 words in 12 songs: off by 0.92 s before, 
 median of the uploads now counts a timing once however often it was uploaded, and is used in every
 script, not only native.
 
+**A lyric line is in place when it is sung (2026-12-22).** The list started moving when the line
+started, and took a third of a second to get there: the first words lit on a moving line, and read as
+late. It now starts 0.3 s before, less for a short line. The light keeps its time.
+
 **A break's dots hold still (2026-12-22).** The three dots of an instrumental break and of the intro
 took the words' beat swell. On a small dim dot that is a blink: 118 to 141 of 255 in one frame, on
 every beat, measured on the tablet. A dot that waits keeps one light now and changes once, when it

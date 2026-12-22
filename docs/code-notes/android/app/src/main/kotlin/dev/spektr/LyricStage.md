@@ -12,7 +12,8 @@ TTY: the words' band between the terminal's prompt and its foot, top and bottom 
 
 ## parse
 
-s1: no kick, repeats or readings; s2 adds them; s3 adds the band before the lines.
+s1: no kick, repeats or readings; s2 adds them; s3 adds the band before the lines;
+s4 adds the line the list scrolls to, after the band (`lyrics.scroll_index`, 0.3 s early).
 
 ## drawLineAlone
 

@@ -957,7 +957,7 @@ class Engine:
         same = sid == known
         roman = "\x1e".join(st.get("roman", ())) if second else ""
         band = st.get("band")
-        fields = ("s3", st["kind"], sid, st["message"], st["track"], str(st["index"]),
+        fields = ("s4", st["kind"], sid, st["message"], st["track"], str(st["index"]),
                   f"{st['progress']:.4f}", str(int(st["synced"])), str(int(st["exact"])),
                   str(st["playing"]), f"{st['position']:.3f}", f"{st['duration']:.3f}",
                   f"{st['lead']:.3f}", st["align"][:1], f"{st['gain']:.3f}",
@@ -965,6 +965,7 @@ class Engine:
                   "=" if same else ",".join(map(str, st.get("repeats", ()))),
                   "=" if same else roman,
                   f"{band[0]:.4f},{band[1]:.4f}" if band else "",
+                  str(st.get("scroll", st["index"])),
                   "=" if same else "\x1e".join(st["lines"]))
         return "\x1f".join(f.replace("\x1f", " ") for f in fields)
 

@@ -41,6 +41,8 @@ class StageSheet(
     val roman: List<String> = emptyList(),
     /** TTY: the words' band between the terminal's prompt and its foot, top and bottom as shares of the height; null for the other kinds. */
     val band: FloatArray? = null,
+    /** The line the list moves to: the next one a moment before it is sung, else [index]. */
+    val scroll: Int = index,
 ) {
     /** The same sheet with another line as the one being sung, untimed: the paused screensaver. */
     fun showing(i: Int): StageSheet = StageSheet(kind, id, message, track, i, 0f, false, exact, playing,
@@ -52,11 +54,12 @@ class StageSheet(
 
         /** The sheet in [text]; its lines from [prev] when the engine sent "=" (same id). */
         fun parse(text: String, prev: StageSheet?): StageSheet? {
-            val v3 = text.startsWith("s3")
+            val v4 = text.startsWith("s4")
+            val v3 = v4 || text.startsWith("s3")
             val v2 = v3 || text.startsWith("s2")
-            val n = if (v3) 21 else if (v2) 20 else 17
+            val n = if (v4) 22 else if (v3) 21 else if (v2) 20 else 17
             val f = text.split(FIELD, limit = n)
-            if (f.size < n || (f[0] != "s1" && f[0] != "s2" && f[0] != "s3")) return null
+            if (f.size < n || f[0] !in setOf("s1", "s2", "s3", "s4")) return null
             val id = f[2]
             val same = prev != null && prev.id == id
             val lines = when {
@@ -94,6 +97,7 @@ class StageSheet(
                 roman = roman,
                 band = if (v3) f[19].split(',').mapNotNull { it.toFloatOrNull() }
                     .takeIf { it.size == 2 }?.toFloatArray() else null,
+                scroll = (if (v4) f[20].toIntOrNull() else null) ?: f[5].toIntOrNull() ?: -1,
             )
         }
     }
@@ -649,8 +653,8 @@ class LyricStage(context: Context) : View(context) {
 
         val target = when {
             saver >= 0f -> (sheet.index.coerceAtLeast(0) + saver) % layouts.size
-            sheet.index < 0 -> -0.5f
-            else -> min(sheet.index, layouts.size - 1).toFloat()
+            sheet.scroll < 0 -> -0.5f
+            else -> min(sheet.scroll, layouts.size - 1).toFloat()
         }
         if (disp.isNaN() || abs(disp - target) > 6f) disp = target
         else disp += (target - disp) * (1f - exp(-dt / SCROLL_TAU_S))
@@ -677,7 +681,9 @@ class LyricStage(context: Context) : View(context) {
             }
             val d = abs(i - disp)
             val edge = 1f - 0.35f * max(0f, max((first + 2 * cellH - y) / cellH, (y + h - (last - 2 * cellH)) / cellH))
-            val base = max(0.20f, 1f - 0.6f * d) * (if (i < disp) 0.85f else 1f) * max(0.2f, edge)
+            var base = max(0.20f, 1f - 0.6f * d) * (if (i < disp) 0.85f else 1f) * max(0.2f, edge)
+            // Never brighter waiting than when its turn starts: it dimmed as its first word lit.
+            if (sheet.synced && saver < 0f && i > sheet.index) base = min(base, 0.40f * sheet.gain / 0.55f)
             val live = current && saver < 0f
             if (live) {
                 canvas.save()
