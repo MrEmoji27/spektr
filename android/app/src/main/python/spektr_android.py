@@ -476,7 +476,7 @@ class _Words:
         span = song.duration if song is not None and song.duration else 0.0
         words, times, pairs = self._lines(found, span)
         index, progress = _lyrics.line_at(pairs, position)
-        progress = _lyrics.line_progress(found, pairs, index, progress)
+        progress = _lyrics.line_progress(found, pairs, index, progress, position)
         if found.synced and 0 <= index < len(words):
             progress = _lyrics.snap_sweep(words[index], progress, getattr(self, "sweep", "smooth"))
         return _lyrics.LyricsView(

@@ -181,7 +181,13 @@ the start of the next one; the last line is assumed to run for
 The sweep is also capped by how long the line takes to sing (`_swept_s`): `SWEPT_BASE_S` (3 s) and
 `SWEPT_PER_CELL_S` (0.07 s) per cell, never under `SWEPT_MIN_S` (4 s). Fitted 2026-12-22 to uploads with
 a blank row where a line stops. It was `_sung_s`, 6 s at least, and the last words trailed by 2 s;
-`_sung_s` still says how long the line is held before the dots. The cap matters only before a long
+`_sung_s` still says how long the line is held before the dots.
+
+Between close lines the sweep takes `SWEPT_SHARE` (0.85) of the gap, the rest is breath. Measured against
+the voice (a recording with sound, a speech recogniser's word times): 0.90 suited one song, 0.70 the
+other. A line crowded with words fills more of its gap than a sparse one, so its end can now light up
+to half a second early; two songs are too few to fit that. `line_progress` takes `position` so real word
+times are followed past the guessed end. The cap matters only before a long
 gap. Take a three-second line, then twenty seconds of guitar with no blank line in the
 file. The sweep used to crawl across all twenty, and Bootleg's burning word sat on the
 first word for most of it. Now the line is done in its sung time and waits, whole, for

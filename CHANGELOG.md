@@ -47,6 +47,11 @@ and timing its words from the rest, 77 words in 12 songs: off by 0.92 s before, 
 median of the uploads now counts a timing once however often it was uploaded, and is used in every
 script, not only native.
 
+**Words keep up with the voice to the end of a line (2026-12-22).** A line was swept over all the time
+to the next one, but singers stop and breathe: the words fell further behind with each one. The sweep
+now takes 85% of that time. Checked against the voice in two songs: words inside a line were 0.25 and
+0.43 s late, now 0.01 and 0.20. A line with a time for every word follows them to the last.
+
 **The last words before a pause no longer trail (2026-12-22).** A line with a pause after it was swept
 over 6 s or more, however short, so its last words lit up to 2 s after they were sung. It now takes
 3 s and a bit for each letter, 4 at least: fitted to the uploads that mark where a line stops, 616

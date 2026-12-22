@@ -373,7 +373,8 @@ def test_the_line_starts_exactly_on_its_own_time():
 
 def test_the_sweep_runs_through_a_line_and_stops_at_the_next():
     index, progress = lyrics.line_at(LINES, 3.0)
-    assert (index, progress) == (0, pytest.approx(0.5))
+    assert (index, progress) == (0, pytest.approx(0.5 / lyrics.SWEPT_SHARE))
+    assert lyrics.line_at(LINES, 1.0 + 4.0 * lyrics.SWEPT_SHARE)[1] == pytest.approx(1.0), "then a breath"
     assert lyrics.line_at(LINES, 4.999)[0] == 0
     assert lyrics.line_at(LINES, 5.0) == (2, 0.0)
 
@@ -381,7 +382,7 @@ def test_the_sweep_runs_through_a_line_and_stops_at_the_next():
 def test_two_lines_at_the_same_second_do_not_divide_by_zero():
     """The later of the two is the one being sung, and it starts there."""
     assert lyrics.line_at(LINES, 5.0)[1] == 0.0
-    assert lyrics.line_at(LINES, 7.0) == (2, pytest.approx(0.5))
+    assert lyrics.line_at(LINES, 7.0) == (2, pytest.approx(0.5 / lyrics.SWEPT_SHARE))
 
 
 def test_a_line_before_a_long_break_is_not_swept_across_the_whole_break():
@@ -399,6 +400,18 @@ def test_a_long_line_gets_longer_to_sing():
     assert 0.0 < progress < 1.0
 
 
+def test_word_times_are_followed_past_where_a_guessed_sweep_ends():
+    """A slow line with a time for every word: the last word waits for its own time."""
+    line = (10.0, "one two three four")
+    marks = (10.0, 12.0, 15.0, 17.5)
+    found = lyrics.Lyrics([line, (30.0, "next")], True, 60.0, {line: marks})
+    pairs = lyrics.with_breaks(found)
+    for position, words in ((14.9, 2), (17.4, 3), (18.0, 4)):
+        index, p = lyrics.line_at(pairs, position)
+        lit = lyrics.snap_sweep(line[1], lyrics.line_progress(found, pairs, index, p, position), "word")
+        assert index == 0 and round(lit * len(line[1])) == len(" ".join(line[1].split()[:words])), position
+
+
 def test_the_last_line_runs_to_the_end():
     _index, progress = lyrics.line_at(LINES, 9.0 + lyrics.SWEPT_MIN_S / 2)
     assert progress == pytest.approx(0.5)
@@ -413,7 +426,7 @@ def test_the_sweep_ends_before_the_line_leaves_for_a_break():
     assert span == pytest.approx(lyrics.SWEPT_BASE_S + lyrics.SWEPT_PER_CELL_S * len(text))
     assert span < lyrics._sung_s(text) < lines[1][0] - 10.0
     close = [(10.0, text), (13.0, "next")]
-    assert lyrics.sweep_span(close, 0) == pytest.approx(3.0), "the next line still ends it"
+    assert lyrics.sweep_span(close, 0) == pytest.approx(3.0 * lyrics.SWEPT_SHARE), "the next line still ends it"
 
 
 # ── the mode ────────────────────────────────────────────────────────────────
@@ -773,7 +786,7 @@ def test_an_answer_arriving_makes_it_ready(app_for, monkeypatch):
     app._lyrics_clock.start(0.0)
     view = app.lyrics_view(tick=5.0)
     assert (view.prev, view.current, view.next) == ("one", "two", "three")
-    assert view.progress == pytest.approx(0.25)
+    assert view.progress == pytest.approx(0.25 / lyrics.SWEPT_SHARE)
     assert view.synced is True and view.index == 1
 
 
@@ -1556,7 +1569,7 @@ def test_line_progress_uses_the_word_times_for_synced_lyrics_only():
     pairs = [(10.0, "aa bbbbbbbbbbbb cc"), (14.0, "next")]
     found = lyrics.Lyrics(pairs, True, 100.0, {(10.0, "aa bbbbbbbbbbbb cc"): (10.0, 13.0, 13.5)})
     index, raw = lyrics.line_at(pairs, 12.0)
-    assert index == 0 and raw == pytest.approx(0.5)
+    assert index == 0 and raw == pytest.approx(0.5 / lyrics.SWEPT_SHARE)
     assert lyrics.line_progress(found, pairs, index, raw) < 3 / 18, "the time says: still on the first word"
     plain = lyrics.Lyrics(pairs, False, 100.0)
     assert lyrics.line_progress(plain, pairs, index, raw) == raw, "unsynced lyrics are left alone"

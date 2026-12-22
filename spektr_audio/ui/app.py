@@ -1899,7 +1899,7 @@ class Spektr(App):
         span = song.duration if song is not None and song.duration else 0.0
         words, times, pairs = self._lyric_rows(found, span)
         index, progress = lyrics.line_at(pairs, position)
-        progress = lyrics.line_progress(found, pairs, index, progress)
+        progress = lyrics.line_progress(found, pairs, index, progress, position)
         if found.synced and 0 <= index < len(words):
             progress = lyrics.snap_sweep(words[index], progress, self.settings.lyric_sweep)
         return lyrics.LyricsView(

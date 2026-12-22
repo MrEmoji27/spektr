@@ -74,6 +74,8 @@ SUNG_PER_CELL_S = 0.15
 SWEPT_MIN_S = 4.0
 SWEPT_BASE_S = 3.0
 SWEPT_PER_CELL_S = 0.07
+#: The share of the time to the next line that is sung: the rest is the singer's breath.
+SWEPT_SHARE = 0.85
 #: A line that has been sung stays this long, then, if the next is still at least ``BREAK_MIN_S``
 #: off, it leaves and the break's dots fill until the words come back.
 BREAK_HOLD_S = 1.0
@@ -547,6 +549,8 @@ def _agreed(found: Lyrics, cands: list, title: str, artist: str, duration: float
 #: Copies that must start a line at the same word, this close together, to time that word by it.
 ANCHOR_MIN = 2
 ANCHOR_WINDOW_S = 0.5
+#: The words after the last known one take no longer than this a syllable once the line should be over.
+TAIL_PER_SYLLABLE_S = 0.4
 
 
 def _word_keys(text: str) -> list[str]:
@@ -571,7 +575,9 @@ def _anchored(found: Lyrics, cands: list, title: str, artist: str, duration: flo
         words = _word_keys(text)
         if (when, text) in marks or len(words) < 4:
             continue
-        end = when + sweep_span(found.lines, i)
+        stop = when + sweep_span(found.lines, i)
+        nxt = float(found.lines[i + 1][0]) if i + 1 < len(found.lines) else when + LAST_LINE_S
+        end = min(nxt, when + _sung_s(text))                 # where a word may still be sung
         known = [(0, when)]
         for k in range(2, len(words) - 1):
             ahead, hits = words[k:k + 3], []
@@ -588,6 +594,9 @@ def _anchored(found: Lyrics, cands: list, title: str, artist: str, duration: flo
         if len(known) < 2:
             continue
         sizes, times = [_syllables(w) for w in str(text).split()], []
+        # After the last known word: to the line's usual stop, or a little past a late word.
+        last = known[-1][1]
+        end = max(stop, last + min(SWEPT_SHARE * (end - last), TAIL_PER_SYLLABLE_S * sum(sizes[known[-1][0]:])))
         for (k0, t0), (k1, t1) in zip(known, [*known[1:], (len(words), end)]):
             total, before = sum(sizes[k0:k1]), 0
             for size in sizes[k0:k1]:
@@ -1241,12 +1250,22 @@ def paced(text: str, progress: float, marks=None, start: float = 0.0, span: floa
     return min(1.0, max(0.0, (starts[k] + frac * cells[k]) / total))
 
 
-def line_progress(found: Lyrics, pairs, index: int, progress: float) -> float:
-    """The sweep's progress through line ``index``: by its word times if it has them, else by syllables."""
+#: How long a line's last word is lit across when only its start is known.
+LAST_WORD_S = 0.5
+
+
+def line_progress(found: Lyrics, pairs, index: int, progress: float, position: float | None = None) -> float:
+    """The sweep's progress through line ``index``: by its word times if it has them, else by syllables.
+    With ``position``, word times are followed to the last one, past where a guessed sweep would end."""
     if index < 0 or not found.synced or index >= len(pairs):
         return progress
     when, text = pairs[index][0], pairs[index][1]
-    return paced(str(text), progress, found.marks.get((when, text)), float(when), sweep_span(pairs, index))
+    marks, start, span = found.marks.get((when, text)), float(when), sweep_span(pairs, index)
+    if marks and position is not None and len(marks) == len(str(text).split()):
+        end = float(pairs[index + 1][0]) if index + 1 < len(pairs) else marks[-1] + LAST_WORD_S
+        span = max(span, min(end, marks[-1] + LAST_WORD_S) - start)
+        progress = min(1.0, max(0.0, (position - start) / span)) if span > 0.0 else 0.0
+    return paced(str(text), progress, marks, start, span)
 
 
 #: How the sweep lights a line: letter by letter, a whole word at a time, or the whole line at once.
@@ -1322,7 +1341,7 @@ def sweep_span(lines, index: int) -> float:
     text = str(lines[index][1]) if len(lines[index]) > 1 else ""
     if len(lines[index]) > 1 and not text.strip() and index + 1 < len(lines):
         return end - start
-    return min(end - start, _swept_s(text))
+    return min(SWEPT_SHARE * (end - start), _swept_s(text))
 
 
 def convert_native(got: Lyrics | None) -> Lyrics | None:
