@@ -68,6 +68,12 @@ LAST_LINE_S = 6.0
 SUNG_MIN_S = LAST_LINE_S
 
 SUNG_PER_CELL_S = 0.15
+#: How long the sweep takes over a line with a pause after it: a base, and a bit for each cell. Fitted
+#: to the uploads that mark where a line stops (616 lines, 26 songs). ``SUNG_*`` is how long the line
+#: is held on screen, and is meant to be longer.
+SWEPT_MIN_S = 4.0
+SWEPT_BASE_S = 3.0
+SWEPT_PER_CELL_S = 0.07
 #: A line that has been sung stays this long, then, if the next is still at least ``BREAK_MIN_S``
 #: off, it leaves and the break's dots fill until the words come back.
 BREAK_HOLD_S = 1.0
@@ -1187,6 +1193,11 @@ def _sung_s(text: str) -> float:
     return max(SUNG_MIN_S, SUNG_PER_CELL_S * _cells(text or ""))
 
 
+def _swept_s(text: str) -> float:
+    """About how long a line with a pause after it is really sung for."""
+    return max(SWEPT_MIN_S, SWEPT_BASE_S + SWEPT_PER_CELL_S * _cells(text or ""))
+
+
 _VOWELS = re.compile(r"[aeiouyàáâãäåæèéêëìíîïòóôõöøùúûüýÿ]+", re.I)
 
 
@@ -1311,7 +1322,7 @@ def sweep_span(lines, index: int) -> float:
     text = str(lines[index][1]) if len(lines[index]) > 1 else ""
     if len(lines[index]) > 1 and not text.strip() and index + 1 < len(lines):
         return end - start
-    return min(end - start, _sung_s(text))
+    return min(end - start, _swept_s(text))
 
 
 def convert_native(got: Lyrics | None) -> Lyrics | None:

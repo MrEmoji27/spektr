@@ -178,12 +178,14 @@ through it we are, or `(-1, 0.0)` before the first line. The end of a line is
 the start of the next one; the last line is assumed to run for
 `LAST_LINE_S` (6 s), because there is no next timestamp to stop at.
 
-The sweep is also capped by how long the line takes to sing: `SUNG_PER_CELL_S` (0.15 s)
-per cell of the line, never under `SUNG_MIN_S` (6 s). The cap matters only before a long
+The sweep is also capped by how long the line takes to sing (`_swept_s`): `SWEPT_BASE_S` (3 s) and
+`SWEPT_PER_CELL_S` (0.07 s) per cell, never under `SWEPT_MIN_S` (4 s). Fitted 2026-12-22 to uploads with
+a blank row where a line stops. It was `_sung_s`, 6 s at least, and the last words trailed by 2 s;
+`_sung_s` still says how long the line is held before the dots. The cap matters only before a long
 gap. Take a three-second line, then twenty seconds of guitar with no blank line in the
 file. The sweep used to crawl across all twenty, and Bootleg's burning word sat on the
 first word for most of it. Now the line is done in its sung time and waits, whole, for
-the next. A gap under six seconds changes nothing. Cells, not characters, so a Chinese
+the next. A gap under four seconds changes nothing. Cells, not characters, so a Chinese
 line (two cells a character) gets about 0.3 s a syllable.
 
 Two lines at the same second is a real thing in LRC files. The later of the
@@ -250,7 +252,8 @@ and reads it with `getattr` defaults, so a frame drawn with no app behind it sti
 | `MAX_BODY` | the most bytes of an answer it reads; a real lyric is a few kilobytes |
 | `UNSYNCED_STEP_S` | with no known length, plain lyrics step one line this often |
 | `LAST_LINE_S` | how long the last line of a synced lyric is assumed to run on |
-| `SUNG_MIN_S`, `SUNG_PER_CELL_S` | the longest a line's sweep may run: 6 s, or 0.15 s a cell if that is longer |
+| `SWEPT_MIN_S`, `SWEPT_BASE_S`, `SWEPT_PER_CELL_S` | the longest a line's sweep may run: 3 s and 0.07 s a cell, 4 s at least |
+| `SUNG_MIN_S`, `SUNG_PER_CELL_S` | how long a line is held before a break's dots: 6 s, or 0.15 s a cell if that is longer |
 | `_TAG` | `[mm:ss]`, `[mm:ss.xx]`, `[mm:ss.xxx]` and `[mm:ss:xx]` |
 | `_STAMP` | an enhanced-LRC word stamp, `<mm:ss.xx>`, cut out of the words |
 | `_OFFSET` | `[offset:+ms]`, the file's own shift for every line |

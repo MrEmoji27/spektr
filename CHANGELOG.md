@@ -47,6 +47,11 @@ and timing its words from the rest, 77 words in 12 songs: off by 0.92 s before, 
 median of the uploads now counts a timing once however often it was uploaded, and is used in every
 script, not only native.
 
+**The last words before a pause no longer trail (2026-12-22).** A line with a pause after it was swept
+over 6 s or more, however short, so its last words lit up to 2 s after they were sung. It now takes
+3 s and a bit for each letter, 4 at least: fitted to the uploads that mark where a line stops, 616
+lines in 26 songs, typically 1.2 s off where it was 1.6. The line stays on screen as long as before.
+
 **A lyric line is in place when it is sung (2026-12-22).** The list started moving when the line
 started, and took a third of a second to get there: the first words lit on a moving line, and read as
 late. It now starts 0.3 s before, less for a short line. The light keeps its time.

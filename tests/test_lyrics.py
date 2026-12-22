@@ -400,8 +400,20 @@ def test_a_long_line_gets_longer_to_sing():
 
 
 def test_the_last_line_runs_to_the_end():
-    _index, progress = lyrics.line_at(LINES, 9.0 + lyrics.LAST_LINE_S / 2)
+    _index, progress = lyrics.line_at(LINES, 9.0 + lyrics.SWEPT_MIN_S / 2)
     assert progress == pytest.approx(0.5)
+    assert lyrics.line_at(LINES, 9.0 + lyrics.SWEPT_MIN_S)[1] == pytest.approx(1.0)
+
+
+def test_the_sweep_ends_before_the_line_leaves_for_a_break():
+    """The words are done in about their sung time; the line then stands whole until the dots."""
+    text = "ten words of about this size sung before a pause"
+    lines = lyrics.with_breaks(lyrics.Lyrics([(10.0, text), (40.0, "next")], True, 60.0))
+    span = lyrics.sweep_span(lines, 0)
+    assert span == pytest.approx(lyrics.SWEPT_BASE_S + lyrics.SWEPT_PER_CELL_S * len(text))
+    assert span < lyrics._sung_s(text) < lines[1][0] - 10.0
+    close = [(10.0, text), (13.0, "next")]
+    assert lyrics.sweep_span(close, 0) == pytest.approx(3.0), "the next line still ends it"
 
 
 # ── the mode ────────────────────────────────────────────────────────────────
