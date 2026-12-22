@@ -36,7 +36,9 @@ builds install themselves with their script before they upload.
 and some are bad: one had its first line 55 s early and stopped 50 s before the singing did. Now the
 other uploads of the same length are asked too. With four different timings or more, a copy the rest
 clearly agree with takes over. Of twelve well-known songs four got a better copy and eight kept
-theirs. One more request a song, at most 2.5 s; if it fails the first answer stays.
+theirs. One more request a song, at most 2.5 s; if it fails the first answer stays. A player can send the
+length after the title: the words are looked up again then, on the tablet and the desktop. Before,
+the lookup without a length was the only one, and its answer was kept for the session.
 
 **A break's dots hold still (2026-12-22).** The three dots of an instrumental break and of the intro
 took the words' beat swell. On a small dim dot that is a blink: 118 to 141 of 255 in one frame, on

@@ -353,6 +353,7 @@ class _Words:
         self.key: tuple[str, str, bool, bool] | None = None
         self.state = "waiting"
         self.found = None
+        self.asked = 0.0                    # the length the last lookup was given
         self._rows = None
 
     @property
@@ -378,9 +379,15 @@ class _Words:
         if key != self.key:
             self.key, self.found, self.state = key, None, "searching"
             self.clock.start(0.0)
-            threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
+            self._look_up(song)
+        elif _lyrics.new_length(self.asked, song.duration):
+            self._look_up(song)             # the words in hand stay up until the answer
         if pos is not None:
             self.clock.sync(pos, bool(playing), when=at)
+
+    def _look_up(self, song: Track) -> None:
+        self.asked = float(song.duration or 0.0)
+        threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
 
     def _fetch(self, song: Track) -> None:
         try:
@@ -388,7 +395,14 @@ class _Words:
                                 native=self.native)
         except Exception:  # noqa: BLE001 — fetch never raises, but a thread must not die loudly
             got = None
+        sung = [t for t, line in got.lines if line.strip()] if got is not None else []
+        print(f"lyrics: length {float(song.duration or 0.0):.0f} s, "
+              + (f"{len(sung)} lines, {sung[0]:.1f} to {sung[-1]:.1f} s" if sung else "no words"))
         if (song.artist, song.title, self.native, self.native_letters) != self.key:
+            return
+        if self.asked and float(song.duration or 0.0) != self.asked:
+            return                          # a later lookup knows the length better
+        if got is None and self.found is not None:
             return
         got = self._convert_native(got)
         self.found = got
@@ -429,7 +443,7 @@ class _Words:
         if song is not None:
             self.key, self.found, self.state = (
                 song.artist, song.title, on, self.native_letters), None, "searching"
-            threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
+            self._look_up(song)
 
     def set_native_letters(self, on: bool) -> None:
         """Romanised words in their own script or not: a change looks the song up again."""
@@ -441,7 +455,7 @@ class _Words:
         if song is not None:
             self.key, self.found, self.state = (
                 song.artist, song.title, self.native, on), None, "searching"
-            threading.Thread(target=self._fetch, args=(song,), daemon=True, name="spektr-lyrics").start()
+            self._look_up(song)
 
     # The old name, kept working for callers that still use it.
     def set_hindi_letters(self, on: bool) -> None:

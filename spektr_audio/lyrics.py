@@ -571,6 +571,12 @@ _SESSION_CACHE: dict[str, Lyrics | None] = {}
 _SESSION_CACHE_MAX = 32
 
 
+def new_length(asked: float, now: float | None) -> bool:
+    """Whether a song's words must be looked up again: its length came after its name, or changed. A
+    lookup without one cannot tell the album cut from the single, nor the good uploads from the bad."""
+    return bool(now) and abs(float(now) - float(asked or 0.0)) > SAME_LENGTH_S
+
+
 def _session_key(artist: str, title: str) -> str:
     """A cache key for this song: unique, simple, reproducible."""
     return f"{artist}\n{title}".lower()
@@ -961,6 +967,8 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     if not title:
         return None
     key = _session_key(artist, title) + ("|native" if native else "")
+    if duration:
+        key += f"|{float(duration):.0f}"                   # asked without a length is another question
     if key in _SESSION_CACHE:
         return _SESSION_CACHE[key]
     played = float(duration or 0.0)

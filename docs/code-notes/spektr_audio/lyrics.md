@@ -555,3 +555,12 @@ slightly different good one. Letters must match (own script, Indian script): the
 
 With the exact answer in hand and "original" script no search was made before; now one is, held to
 `VOTE_ASK_S`. A failed search changes nothing.
+
+## `new_length` (2026-12-22)
+
+Players may send a song's title first and its length after. A lookup without the length cannot tell
+one cut from another, and the uploads cannot vote (`_agreed`). So both song followers (`ui/app.py`,
+the tablet's `_Words`) remember the length they asked with and ask again when it comes or moves by
+more than `SAME_LENGTH_S`. The words in hand stay up; an answer to the older question is dropped,
+whichever comes back last. The session cache keys on the length too. The tablet prints one line a
+lookup to the log: the length asked with, the lines, the first and last time. No title.

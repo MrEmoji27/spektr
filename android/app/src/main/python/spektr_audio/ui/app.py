@@ -586,6 +586,7 @@ class Spektr(App):
         self._lyrics_clock = lyrics.LyricsClock()
         self._lyrics_state = "off"
         self._lyrics_key: tuple[str, str] | None = None
+        self._lyrics_asked = 0.0            # the song's length as the last lookup was given it
         self._lyrics: lyrics.Lyrics | None = None
         self._lyrics_song: nowplaying.Track | None = None
 
@@ -1822,6 +1823,8 @@ class Spektr(App):
         key = (track.artist, track.title)
         if key == self._lyrics_key and self._lyrics_state in ("searching", "ready", "none"):
             self._sync_clock(track)
+            if lyrics.new_length(self._lyrics_asked, track.duration):
+                self._look_up_lyrics(track)     # the words in hand stay up until the answer
             return
         self._lyrics_key = key
         self._lyrics = None
@@ -1832,6 +1835,7 @@ class Spektr(App):
 
     def _look_up_lyrics(self, track) -> None:
         """Look the words up on a thread, so a slow answer cannot stutter a frame."""
+        self._lyrics_asked = float(track.duration or 0.0)
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -1854,6 +1858,10 @@ class Spektr(App):
             return
         if asked is not None and asked != (self.settings.lyrics_script == "native", self.settings.native_letters):
             return  # the script settings changed while this lookup ran; a newer one is on its way
+        if self._lyrics_asked and float(track.duration or 0.0) != self._lyrics_asked:
+            return  # a later lookup knows the length better
+        if got is None and self._lyrics is not None:
+            return
         self._lyrics = got
         self._lyrics_state = "ready" if got is not None else "none"
 

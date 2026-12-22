@@ -699,3 +699,48 @@ def test_a_changed_band_goes_out_in_whole_sixel_strips(monkeypatch):
     viz._paint_stage(region)
     heights = [int(h) for h in re.findall(r'"1;1;\d+;(\d+)', "".join(out))]
     assert heights == [24], heights
+
+
+def test_the_tablet_asks_again_when_the_length_comes_after_the_name(monkeypatch):
+    """Players send the title first and the length a moment later."""
+    import threading
+    import time
+
+    import spektr_android as B
+
+    first = threading.Event()
+    short, long = (lyrics.Lyrics([(t, "la")], True, 435.0) for t in (12.0, 67.5))
+
+    def fetch(_title, _artist, duration=0.0, native=False):
+        if not duration:
+            first.wait(2.0)                                 # the poor answer comes last: it must not win
+            return short
+        return long
+
+    monkeypatch.setattr(B._lyrics, "fetch", fetch)
+    words = B._Words()
+    words.set_track("Song", "Artist", 0.0, 0.0, True, 0.0)
+    words.set_track("Song", "Artist", 435.0, 0.1, True, 0.0)
+    until = time.monotonic() + 2.0
+    while words.found is None and time.monotonic() < until:
+        time.sleep(0.01)
+    first.set()
+    time.sleep(0.1)
+    assert words.found is long and words.state == "ready"
+    asked = []
+    monkeypatch.setattr(B._lyrics, "fetch", lambda *a, **k: asked.append(k))
+    words.set_track("Song", "Artist", 435.4, 4.0, True, 0.0)       # the same length again: nothing to ask
+    time.sleep(0.05)
+    assert asked == []
+
+
+def test_an_answer_found_without_the_length_is_not_reused_with_it(monkeypatch):
+    lyrics._SESSION_CACHE.clear()
+    lengths = []
+    monkeypatch.setattr(lyrics, "_request",
+                        lambda t, a, timeout, duration=0.0: lengths.append(duration) or (
+                            lyrics.Lyrics([(1.0, "la")], True, 435.0), True))
+    monkeypatch.setattr(lyrics, "_search", lambda *a, **k: ([], True))
+    for duration in (0.0, 435.0, 435.0):
+        lyrics.fetch("Song", "Artist", duration=duration)
+    assert lengths == [0.0, 435.0]

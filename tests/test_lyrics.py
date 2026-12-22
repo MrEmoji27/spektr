@@ -1757,3 +1757,17 @@ def test_the_lookup_asks_the_others_when_the_first_answer_is_exact(monkeypatch, 
     lyrics._SESSION_CACHE.clear()
     monkeypatch.setattr(lyrics, "_search", lambda *a, **k: ([], False))           # no answer: the first one stays
     assert _starts(lyrics.fetch("Song", "Artist", duration=300.0)) == 12.0
+
+
+def test_the_length_coming_late_asks_again_and_the_words_stay_up(app_for, monkeypatch):
+    app = app_for(lyrics_lookup=True)
+    asked = []
+    monkeypatch.setattr(app, "_look_up_lyrics", lambda t: (asked.append(t.duration),
+                                                           setattr(app, "_lyrics_asked", float(t.duration or 0.0))))
+    song = _Song()
+    for length in (None, 122.0, 122.0, 122.4):
+        song.duration = length
+        app._follow_song(song)
+        app._lyrics, app._lyrics_state = lyrics.Lyrics([(0.0, "one")], True), "ready"
+    assert asked == [None, 122.0]
+    assert app._lyrics is not None and app._lyrics_state == "ready"
