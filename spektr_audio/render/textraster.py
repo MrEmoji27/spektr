@@ -219,5 +219,9 @@ def _draw(text: str, family: str, px: int, weight: int, flags: int) -> tuple[np.
     part = big[top:top + rows - max(0, -shift), left:left + cols - max(0, -shift)]
     y, x = max(0, -shift), max(0, -shift)
     frame[y:y + part.shape[0], x:x + part.shape[1]] = part
-    small = frame.reshape(rows // _OVER, _OVER, cols // _OVER, _OVER).sum(axis=(1, 3))
+    # Slices added up: a reshape and a sum over two axes took 60 ms for what this does in a few.
+    small = np.zeros((rows // _OVER, cols // _OVER), np.uint16)
+    for dy in range(_OVER):
+        for dx in range(_OVER):
+            small += frame[dy::_OVER, dx::_OVER]
     return (small // (_OVER * _OVER)).astype(np.uint8), pad

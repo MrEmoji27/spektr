@@ -234,3 +234,31 @@ def test_the_list_never_reaches_into_the_song_name():
                        roman=("",) * 30)
         can = st.draw(sheet, 800, 480, (10, 20), RAMP, (0, 0, 0), 10.0 + k * 0.05, 0.05)
         assert not can.img[:first].any(), f"list ink above its top at step {k}"
+
+
+@drawn
+def test_the_coming_line_is_sized_before_its_turn_and_the_same_way():
+    """Lyric Line sized a line in the picture it started in, up to 80 ms: now a little a picture."""
+    lines = ("the first line", "a much longer second line of the song to size", "the third")
+    st = stage.Stage()
+    for k in range(400):
+        _draw(st, _sheet("line", 0, lines=lines), now=10.0 + k * 0.03)
+        if any(key[0] == lines[1] for key in st._big):
+            break
+    ahead = next((b for key, b in st._big.items() if key[0] == lines[1]), None)
+    assert ahead is not None, "the next line was never sized ahead"
+    key = next(key for key in st._big if key[0] == lines[1])
+    alone = stage.Stage()
+    alone.style, alone.japanese = st.style, st.japanese
+    fresh = alone._fit(*key)
+    assert (fresh.px, fresh.rows, fresh.ink) == (ahead.px, ahead.rows, ahead.ink)
+
+
+@drawn
+def test_a_big_mask_is_the_average_of_the_double_size_one():
+    px = textraster._BIG + 13
+    small, pad = textraster._draw("Ag", "Segoe UI", px, 800, 0)
+    w, h = textraster.size("Ag", px, 800, "Segoe UI")
+    assert small.shape == (h + 2 * pad, w + 2 * pad) and small.dtype == np.uint8
+    edges = np.unique(small)
+    assert edges[0] == 0 and edges[-1] == 255 and len(edges) > 4, "no smooth edge"

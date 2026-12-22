@@ -95,3 +95,15 @@ Tibetan) grows up to 2x while it fits the width and its row count.
 drawn whole and its upper part ran into the song's name. After the list, every row above ``first`` is
 blanked; `_head` draws the name after.
 tests/test_text_stage.py ``test_the_list_never_reaches_into_the_song_name``.
+
+
+## The coming line is sized ahead (2026-12-22)
+
+`_fit` tries sizes and draws masks to find the biggest that fits: up to 90 ms, and it ran in the picture
+a line started in. `_fitting` is the same work as a generator; `_ahead` runs it for `AHEAD_S` (4 ms) a
+picture while the line before is up, and `_fit` finishes whatever is left. No thread: GDI has one drawing
+handle here. One big mask is one piece and can pass 4 ms. Of 69 line starts, 19 took over 33 ms before, 1
+after (190x50 cells of 10x20).
+
+Most of a big mask was numpy, not Windows: `textraster._draw` averaged with `reshape(...).sum(axis=(1, 3))`,
+60 ms on 4000 x 700. Adding the slices gives the same pixels in a few.

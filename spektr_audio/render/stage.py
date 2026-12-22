@@ -5,6 +5,7 @@ image, which ``sixel.indexed`` sends. Keep the numbers the same as the Kotlin.""
 from __future__ import annotations
 
 import math
+import time
 import unicodedata
 
 import numpy as np
@@ -26,6 +27,8 @@ TTY_SHIFT_S = 0.4
 #: Grey steps from the background to a colour, and the colours one picture can hold.
 STEPS = 8
 #: Android's lyric sizes, and the rows its screen is cut into (EngineManager).
+#: Time a picture may spend on the coming line of Lyric Line (``Stage._ahead``).
+AHEAD_S = 0.004
 SIZES = {"normal": 1.0, "large": 1.3, "larger": 1.6, "huge": 2.0}
 ROWS = 40
 COLOURS = 31
@@ -259,6 +262,7 @@ class Stage:
         self.tty = None
         self.tty_changed = 0.0
         self._big: dict = {}
+        self._coming = None                    # (key, the sizing half done)
         self.styled = None
         self.style, self.japanese = "clean", False
 
@@ -424,7 +428,7 @@ class Stage:
         if (sheet["id"], style) != self.styled:      # a new song or style: lay everything out again
             self.styled = (sheet["id"], style)
             self.japanese = LT.language(sheet["lines"]) == "ja"
-            self.key, self._big = None, {}
+            self.key, self._big, self._coming = None, {}, None
             self.line = None
         self.style = style
         can = Canvas(w, h, bg)
@@ -582,47 +586,75 @@ class Stage:
         """The big line: as large as fits in three rows and 70% of the height; a bigger lyric
         size raises that, up to one more row and 92% at huge."""
         key = (text, w, h, scale)
-        got = self._big.get(key)
-        if got is None:
-            rows, room = 3 + int(scale - 1.0 + 0.5), h * min(0.92, 0.7 + 0.22 * (scale - 1.0))
-            lo, hi = 8, max(9, int(h * 0.32 * scale))
-            family, weight = styled(self.style, text, "Lyric Line", 800, self.japanese)
-            while hi - lo > 2:
-                mid = (lo + hi) // 2
-                # Measured at one size and scaled: every size asked for costs the system's time.
-                k = _REF / mid
-                b = Block(text, _REF, int(w * 0.92 * k), weight, family)
-                if len(b.rows) <= rows and b.height / k <= room and b.width / k <= w * 0.92:
-                    lo = mid
-                else:
-                    hi = mid
-            lo = int(lo * 0.98)               # letters do not scale to the pixel
-            got = Block(text, lo, int(w * 0.92), weight, family)
-            # The rows are measured by the font's line box ("Ag"); Indian vowel signs and kana reach
-            # past it. At huge on a short canvas (Bootleg's box) that ink ran off the top and the
-            # bottom (2026-12-08): shrink until the ink itself fits.
-            for _ in range(4):
-                got.ink = _ink(got)
-                need = got.ink[1] - got.ink[0]
-                if need <= room or got.px <= 8:
-                    break
-                got = Block(text, max(8, int(got.px * room / need * 0.98)), int(w * 0.92), weight, family)
-            got.ink = _ink(got)
-            # And the other way: a face whose letters sit small in a tall line (Microsoft Himalaya,
-            # Tibetan) grows until its ink fills the room, while it still fits as wide.
+        if key not in self._big:
+            steps = self._coming[1] if self._coming and self._coming[0] == key else self._fitting(*key)
+            for _ in steps:                    # begun ahead of time, or all of it now
+                pass
+        return self._big[key]
+
+    def _ahead(self, text: str, w: int, h: int, scale: float) -> None:
+        """Size the coming line a little at a time: whole, it cost up to 80 ms in the very picture
+        the line started in."""
+        key = (text, w, h, scale)
+        if key in self._big:
+            return
+        if self._coming is None or self._coming[0] != key:
+            self._coming = (key, self._fitting(*key))
+        until = time.perf_counter() + AHEAD_S
+        for _ in self._coming[1]:
+            if time.perf_counter() >= until:
+                return
+        self._coming = None
+
+    def _fitting(self, text: str, w: int, h: int, scale: float):
+        """``_fit``'s work, stopping after each piece; the answer lands in ``_big``."""
+        rows, room = 3 + int(scale - 1.0 + 0.5), h * min(0.92, 0.7 + 0.22 * (scale - 1.0))
+        lo, hi = 8, max(9, int(h * 0.32 * scale))
+        family, weight = styled(self.style, text, "Lyric Line", 800, self.japanese)
+        while hi - lo > 2:
+            mid = (lo + hi) // 2
+            # Measured at one size and scaled: every size asked for costs the system's time.
+            k = _REF / mid
+            b = Block(text, _REF, int(w * 0.92 * k), weight, family)
+            if len(b.rows) <= rows and b.height / k <= room and b.width / k <= w * 0.92:
+                lo = mid
+            else:
+                hi = mid
+            yield
+
+        def inked(block: Block):
+            for _a, _b, row in block.rows:
+                TR.mask(row, block.px, block.weight, block.family, block.rtl)      # kept, for ``_ink``
+                yield
+            block.ink = _ink(block)
+
+        lo = int(lo * 0.98)               # letters do not scale to the pixel
+        got = Block(text, lo, int(w * 0.92), weight, family)
+        yield
+        # The rows are measured by the font's line box ("Ag"); Indian vowel signs and kana reach
+        # past it. At huge on a short canvas (Bootleg's box) that ink ran off the top and the
+        # bottom (2026-12-08): shrink until the ink itself fits.
+        for _ in range(4):
+            yield from inked(got)
             need = got.ink[1] - got.ink[0]
-            if 0 < need < room * 0.6:
-                grow = min(room * 0.85 / need, w * 0.92 / max(1, got.width), 2.0)
-                if grow > 1.1:
-                    big = Block(text, int(got.px * grow), int(w * 0.92), weight, family)
-                    if len(big.rows) <= len(got.rows):
-                        big.ink = _ink(big)
-                        if big.ink[1] - big.ink[0] <= room:
-                            got = big
-            if len(self._big) > 64:
-                self._big.clear()
-            self._big[key] = got
-        return got
+            if need <= room or got.px <= 8:
+                break
+            got = Block(text, max(8, int(got.px * room / need * 0.98)), int(w * 0.92), weight, family)
+        yield from inked(got)
+        # And the other way: a face whose letters sit small in a tall line (Microsoft Himalaya,
+        # Tibetan) grows until its ink fills the room, while it still fits as wide.
+        need = got.ink[1] - got.ink[0]
+        if 0 < need < room * 0.6:
+            grow = min(room * 0.85 / need, w * 0.92 / max(1, got.width), 2.0)
+            if grow > 1.1:
+                big = Block(text, int(got.px * grow), int(w * 0.92), weight, family)
+                if len(big.rows) <= len(got.rows):
+                    yield from inked(big)
+                    if big.ink[1] - big.ink[0] <= room:
+                        got = big
+        if len(self._big) > 64:
+            self._big.clear()
+        self._big[(text, w, h, scale)] = got
 
     def _line(self, can: Canvas, ch: int, now: float, resting: bool, sweep: str, pop: str,
               scale: float) -> None:
@@ -655,6 +687,10 @@ class Stage:
                 c = _mix(self._rgb(min(1.0, 0.40 * gain)), can.bg, e)
                 self._block(can, old, left, int((can.h - old.height) / 2 - rise * e), colw, "c", c, c, 0)
         b = self.shown
+        if e >= 1.0 and not resting:
+            coming = next((t for t in lines[max(0, index + 1):index + 3] if t.strip()), "")
+            if coming:
+                self._ahead(coming, can.w, can.h, scale)
         if b is None:
             fill = (s["position"] / s["lead"] if s["lead"] > 0 else 1.0) if index < 0 else progress
             self._dots(can, can.w / 2, can.h / 2, ch * 1.4, min(1.0, max(0.0, fill)))

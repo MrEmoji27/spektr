@@ -47,6 +47,10 @@ and timing its words from the rest, 77 words in 12 songs: off by 0.92 s before, 
 median of the uploads now counts a timing once however often it was uploaded, and is used in every
 script, not only native.
 
+**Lyric Line: no stall as a line starts (2026-12-22).** Finding the biggest size a line fits at took up
+to 90 ms, in the very picture the line started in. It is now worked out a little at a time while the
+line before is sung, and drawing very large letters is three times cheaper. The picture is the same.
+
 **Words keep up with the voice to the end of a line (2026-12-22).** A line was swept over all the time
 to the next one, but singers stop and breathe: the words fell further behind with each one. The sweep
 now takes 85% of that time. Checked against the voice in two songs: words inside a line were 0.25 and
