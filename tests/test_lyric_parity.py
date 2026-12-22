@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 from test_lyric_line import ctx_for, text_of
 from test_lyrics import _ready, _Song, app_for  # noqa: F401  (app_for is a fixture)
 
@@ -274,3 +275,46 @@ def test_in_tty_the_cursor_stays_on_the_line_being_typed_not_on_its_reading():
     said = next(i for i, row in enumerate(grid) if "privet mir" in row)
     assert "█" not in grid[said]
     assert any("█" in row for row in grid[:said]), "the cursor is above, with the words"
+
+
+def _dot_colours(name, beat, state, index, h=24):
+    """The colours of a break's three dots (index 1) or the intro's (-1), at a place in the beat."""
+    from types import SimpleNamespace as NS
+
+    import numpy as np
+
+    from spektr_audio.modes import Ctx
+    from spektr_audio.modes import get as get_mode
+    from spektr_audio.palette import BUILTIN, Palette
+
+    b = np.full(16, 0.4)
+    view = NS(state="ready", track="a", lines=("one two", "", "three four"), times=(4.0, 6.0, 14.0), index=index,
+              progress=0.3, synced=True, exact=True, playing=True, position=1.0 if index < 0 else 8.4, duration=60.0,
+              word_times=())
+    c = Ctx(w=100, h=h, bands=b, peaks=b, bands_l=b, bands_r=b, wave=np.zeros(16), stereo=np.zeros((16, 2)), frame=1,
+            t=1.0, dt=0.0, energy=0.4, silent=False, palette=Palette(BUILTIN["gruvbox"]), state=state, lyric=view,
+            tempo_bpm=120.0, beat_phase=beat)
+    out = get_mode(name).fn(c)
+    return [int(x) for x in np.asarray(out[1])[np.asarray(out[0]) == ord("\u25cf")]]
+
+
+@pytest.mark.parametrize("index", [1, -1])
+@pytest.mark.parametrize("name", ["Lyrics", "Lyric Line"])
+def test_the_breaks_dots_do_not_blink_with_the_beat(name, index):
+    state = {}
+    _dot_colours(name, 0.5, state, index)
+    seen = {tuple(_dot_colours(name, beat, state, index)) for beat in (0.0, 0.1, 0.5, 0.99)}
+    assert len(seen) == 1 and len(next(iter(seen))) == 3, seen
+    lit, *waiting = next(iter(seen))
+    assert waiting[0] == waiting[1] < lit
+
+
+def test_every_painter_holds_a_waiting_dot_at_the_same_light():
+    from spektr_audio.modes import lyrics as M
+    from spektr_audio.render import stage
+
+    root = Path(__file__).resolve().parent.parent
+    kt = (root / "android/app/src/main/kotlin/dev/spektr/LyricStage.kt").read_text(encoding="utf-8")
+    assert stage.DOT_WAIT == M.DOT_WAIT and f"DOT_WAIT = {M.DOT_WAIT}f" in kt
+    dots = kt[kt.index("private fun drawDots("):]
+    assert "gain" not in dots[:dots.index("\n    }\n")]

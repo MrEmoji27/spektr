@@ -138,3 +138,11 @@ helpers here do it, so six modes do not each grow their own.
 - Not in the dot paths (Rain in dots, Gonio writing the line). A row of type in a frame of dots
   stops it going out as pixels. And a line with a reading is in a script the dot font does not
   have, so those paths do not draw it anyway.
+
+## `dot_light`, `DOT_WAIT` (2026-12-22)
+
+A break's dots do not take `_gain`. The gain jumps from its lowest to its highest in one frame, on the
+beat, then falls away. On a line of words that reads as breathing. On a dim dot it moved the light a
+step or two of the stage's 21, with nothing between: a blink. 0.36 is the middle of where the swell
+used to carry a waiting dot. Pause still dims them in Lyric Line and Lyric Rain. `render/stage.py` and
+`LyricStage.kt` hold the same number; `tests/test_lyric_parity.py` checks all three.

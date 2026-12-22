@@ -330,6 +330,9 @@ cut of the song starts its words elsewhere. `[` and `]` move the words half a se
 see it, set **lyric sweep** to word and send `spektr --doctor --save` with your Windows Terminal
 font size (the bug hangs on how tall a row is in pixels).
 
+**The three dots of a break blink on the beat.** Fixed 2026-12-22, update spektr (and the Android
+app): they took the words' beat swell. A waiting dot holds still and changes once, when it fills.
+
 **The doctor's lyric rows.** `spektr --doctor`, under files:
 
 - **lyric faces**: the fonts spektr ships for real-text lyrics (29 files). "missing" means the

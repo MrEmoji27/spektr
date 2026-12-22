@@ -191,3 +191,8 @@ the reading under the line grow with it.
 The chorus glow: the line stroked at 6 % of the letter size (12 % until 2026-12-09), each line
 clipped to its own box, so the glow never reaches the words above or below (it leaked into the lines
 under it). The pop glow scales the sung word 3 % (was 6 %), inside the word's box.
+
+## drawDots (2026-12-22)
+
+No `sheet.gain`: the beat swell made a waiting dot blink, 118 to 141 of 255 in one frame on a screen
+recording. A waiting dot is `DOT_WAIT`, a filled one full. Why: the lyrics.md note, `dot_light`.

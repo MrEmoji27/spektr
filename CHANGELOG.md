@@ -32,6 +32,11 @@ Every setting they take is listed in `docs/debugging.md`, and so is pip failing 
 Python 3.13t, the free-threaded build. Tests in `test_installers.py`; both release
 builds install themselves with their script before they upload.
 
+**A break's dots hold still (2026-12-22).** The three dots of an instrumental break and of the intro
+took the words' beat swell. On a small dim dot that is a blink: 118 to 141 of 255 in one frame, on
+every beat, measured on the tablet. A dot that waits keeps one light now and changes once, when it
+fills. Android and desktop, Lyrics, Lyric Line and Lyric Rain.
+
 **Faster: Vinyl (2026-12-22).** It took a sine for every groove dot, some 800,000 a picture at fine
 detail. A groove's light goes by its radius alone. So one table of light by radius, and every dot
 looks its own up, in one pass of C. Live at 190x50 with pixels the drawing fell from 16 ms to 5 and

@@ -17,6 +17,7 @@ SCROLL_TAU_S = 0.16
 ANCHOR = 0.40
 RISE_S = 0.28
 POP_S = 0.32
+DOT_WAIT = 0.36
 SAVER_AFTER_S = 4.0
 SAVER_LINES_PER_S = 0.22
 SAVER_LINE_S = 4.0
@@ -338,8 +339,8 @@ class Stage:
 
     def _dots(self, can: Canvas, cx: float, cy: float, size: float, fill: float) -> None:
         for j in range(3):
-            lit = 0.30 + 0.70 * float(fill * 3.0 > j + 0.5)
-            can.dot(cx + (j - 1) * size * 0.7, cy, size * 0.18, self._rgb(min(1.0, lit * self.sheet["gain"])))
+            # Not with the beat: ``modes.lyrics.DOT_WAIT``, the same number.
+            can.dot(cx + (j - 1) * size * 0.7, cy, size * 0.18, self._rgb(1.0 if fill * 3.0 > j + 0.5 else DOT_WAIT))
 
     def _small(self, can: Canvas, text: str, x: int, y: int, px: int, level: float) -> int:
         m, pad = TR.mask(text, px, 400, SANS, right_to_left(text))

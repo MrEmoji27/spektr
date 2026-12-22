@@ -60,6 +60,7 @@ from .lyrics import (
     _say,
     _undrawable,
     cells_of,
+    dot_light,
     pop_sweep,
     reading_for,
     reading_row,
@@ -379,7 +380,7 @@ def _native_raster(lay: dict, i: int) -> tuple:
 
 
 def _rain_dots(ctx: Ctx, lay: dict, clock: float, current: int, progress: float, synced: bool,
-               gain: float):
+               gain: float, dim: float):
     """The stream as dot words: every line that is on screen, where the clock puts it, to the dot."""
     dc, dr = ctx.dot_cols, ctx.dot_rows
     ux, uy = lay["ux"], lay["uy"]
@@ -402,9 +403,8 @@ def _rain_dots(ctx: Ctx, lay: dict, clock: float, current: int, progress: float,
                 side = 2 * ux
                 x0 = (dc - 5 * side) // 2
                 for j in range(3):
-                    lit_v = (0.30 + 0.70 * float(fill * 3.0 > j + 0.5)) * gain
                     ys = slice(max(0, y0), max(0, min(dr, y0 + 2 * uy)))
-                    level[ys, x0 + 2 * j * side:x0 + (2 * j + 1) * side] = min(1.0, lit_v)
+                    level[ys, x0 + 2 * j * side:x0 + (2 * j + 1) * side] = dot_light(fill, j) * dim
             continue
         if native:
             mask, who, chars, letters = _native_raster(lay, i)
@@ -502,7 +502,7 @@ def lyric_rain(ctx: Ctx):
     st["clock"] = clock
     if dots is not None:
         return _rain_dots(ctx, dots, clock, index if 0 <= index < len(lines) else -1,
-                          float(np.clip(progress, 0.0, 1.0)), synced, gain)
+                          float(np.clip(progress, 0.0, 1.0)), synced, gain, _PAUSED_DIM if paused else 1.0)
 
     now = int(round(h * _NOW))
     offset = _offset(lay, clock)
@@ -531,9 +531,8 @@ def lyric_rain(ctx: Ctx):
                 fill = float(min(1.0, max(0.0, progress)))
                 x0 = max(0, (w - 5) // 2)
                 for j in range(3):
-                    lit_v = 0.30 + 0.70 * float(fill * 3.0 > j + 0.5)
-                    _put(codes, cidx, y_int, x0 + 2 * j, _DOT,
-                         ctx.ramp(np.array([min(1.0, lit_v * gain)], dtype=np.float32)))
+                    light = dot_light(fill, j) * (_PAUSED_DIM if paused else 1.0)
+                    _put(codes, cidx, y_int, x0 + 2 * j, _DOT, ctx.ramp(np.array([light], dtype=np.float32)))
             continue
         total = sum(LT.width(r) for r in rows)
         done = 0

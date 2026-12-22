@@ -681,6 +681,7 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 - **Clicking a font picks it.** The Shift+F card ignored the mouse: a click only moved the
   cursor, so **get more fonts…** looked dead. A click is Enter now.
 - **Night Train's houses stand on the hills**, walls and all, instead of floating on a slope.
+- **The dots in a break no longer blink with the beat.** Each changes once, when it fills.
 - **The chorus glow stays in its line on Android.** A line sung again glows, and that glow used
   to spill into the lines under it. It is half as wide now and kept inside its own line.
 - **Lyrics takes every font.** Handwritten and pixel were left out; now you choose. TTY still needs

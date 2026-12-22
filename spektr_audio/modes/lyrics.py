@@ -89,6 +89,16 @@ def _gain(ctx: Ctx) -> float:
     return 1.0 + 0.25 * ctx.pulse + 0.18 * float(ctx.energy)
 
 
+#: A break's dot that has not filled yet. Held still: the words swell with the beat (``_gain``), but on
+#: a dot this small and dim the same swell is a blink.
+DOT_WAIT = 0.36
+
+
+def dot_light(fill: float, j: int) -> float:
+    """How lit dot ``j`` of a break's three is, ``fill`` (0..1) of the way through the wait."""
+    return 1.0 if fill * 3.0 > j + 0.5 else DOT_WAIT
+
+
 def _place(h: int, rows: int, note: bool) -> tuple[int, int, int | None]:
     """Rows for the previous line, the current block and the next one."""
     bottom = h - 1 - (1 if note else 0)
@@ -570,8 +580,7 @@ def lyrics(ctx: Ctx):
                 fill = np.clip(progress, 0.0, 1.0)
                 x0 = _x(align, left, col_w, 5)
                 for j in range(3):
-                    lit = 0.30 + 0.70 * float(fill * 3.0 > j + 0.5)
-                    _put(codes, cidx, y, x0 + 2 * j, _DOT, ctx.ramp(np.array([min(1.0, lit * gain)])))
+                    _put(codes, cidx, y, x0 + 2 * j, _DOT, ctx.ramp(np.array([dot_light(fill, j)])))
             continue
         past = i < disp
         base = _lit(d, past) * max(0.2, edge)
@@ -629,9 +638,7 @@ def lyrics(ctx: Ctx):
         fill = np.clip(position / lead, 0.0, 1.0) if lead > 0 else 1.0
         x0 = _x(align, left, col_w, 5)
         for j in range(3):
-            lit = 0.30 + 0.70 * float(fill * 3.0 > j + 0.5)
-            _put(codes, cidx, max(first, anchor - 2), x0 + 2 * j, _DOT,
-                 ctx.ramp(np.array([min(1.0, lit * gain)])))
+            _put(codes, cidx, max(first, anchor - 2), x0 + 2 * j, _DOT, ctx.ramp(np.array([dot_light(fill, j)])))
 
     # The song's name follows the lines (left, centre, right); "II paused" takes the far side.
     tag = "II paused"

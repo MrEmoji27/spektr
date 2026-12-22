@@ -407,8 +407,8 @@ class LyricStage(context: Context) : View(context) {
     private fun drawDots(canvas: Canvas, sheet: StageSheet, cx: Float, cy: Float, size: Float, fill: Float) {
         val r = size * 0.18f
         for (j in 0 until 3) {
-            val lit = 0.30f + 0.70f * (if (fill * 3f > j + 0.5f) 1f else 0f)
-            barPaint.color = colour(sheet, min(1f, lit * sheet.gain))
+            // Not with the beat: a swell on a dot this small and dim is a blink.
+            barPaint.color = colour(sheet, if (fill * 3f > j + 0.5f) 1f else DOT_WAIT)
             canvas.drawCircle(cx + (j - 1) * size * 0.7f, cy, r, barPaint)
         }
     }
@@ -819,6 +819,8 @@ class LyricStage(context: Context) : View(context) {
         private const val POP_S = 0.32f
         /** How far a kick swells the line being sung (a share of its size). */
         private const val KICK_SWELL = 0.035f
+        /** A break's dot that has not filled yet (Python: modes.lyrics.DOT_WAIT). */
+        private const val DOT_WAIT = 0.36f
         /** Paused this long, the words start drifting on their own (the screensaver). */
         private const val SAVER_AFTER_S = 4f
         /** The drifting list's pace, in lines a second, and the big line's turn. */

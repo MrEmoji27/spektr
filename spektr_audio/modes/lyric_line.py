@@ -26,6 +26,7 @@ from .lyrics import (
     _say,
     _undrawable,
     cells_of,
+    dot_light,
     pop_sweep,
     reading_for,
     reading_row,
@@ -167,12 +168,11 @@ def _cells(pixels: np.ndarray) -> np.ndarray:
     return codes
 
 
-def _dots(ctx: Ctx, codes, cidx, row: int, fill: float, gain: float) -> None:
-    """Three dots that fill in as the wait for the next line runs out."""
+def _dots(ctx: Ctx, codes, cidx, row: int, fill: float, dim: float) -> None:
+    """Three dots that fill in as the wait for the next line runs out, ``dim`` when paused."""
     start = max(0, (ctx.w - 5) // 2)
     for j in range(3):
-        lit = 0.30 + 0.70 * float(np.clip(fill, 0.0, 1.0) * 3.0 > j + 0.5)
-        _put(codes, cidx, row, start + 2 * j, _DOT, ctx.ramp(np.array([min(1.0, lit * gain)])))
+        _put(codes, cidx, row, start + 2 * j, _DOT, ctx.ramp(np.array([dot_light(fill, j) * dim])))
 
 
 def _backdrop(ctx: Ctx, codes, cidx) -> None:
@@ -421,7 +421,7 @@ def draw_line(ctx: Ctx, boost: float = 0.0):
             lead = times[0] if times else 0.0
             pos = _finite(getattr(view, "position", 0.0))
             fill = pos / lead if lead > 0 else 1.0
-        _dots(ctx, codes, cidx, h // 2, fill, gain)
+        _dots(ctx, codes, cidx, h // 2, fill, 0.55 if playing is False else 1.0)
     else:
         font = str(getattr(ctx, "lyric_line_font", "pixel"))
         art = _art_fit(font, text, w, h) if fonts.known(font) else None
