@@ -334,6 +334,11 @@ font size (the bug hangs on how tall a row is in pixels).
 was bad. Since 2026-12-22 spektr compares the uploads of the same length and drops one the others
 disagree with. It needs four different timings to do that: with fewer it cannot know who is right.
 
+**The words are a little off.** Uploads are tapped in by hand and differ by 0.2 s a line at best. Every
+line early or late by the same bit is the player's clock (some report a position once, at the start):
+press `[` or `]`, or set the lyric delay on Android. Pausing and playing makes the player report again.
+Only some lines off is the upload.
+
 **The three dots of a break blink on the beat.** Fixed 2026-12-22, update spektr (and the Android
 app): they took the words' beat swell. A waiting dot holds still and changes once, when it fills.
 

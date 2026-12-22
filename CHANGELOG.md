@@ -40,6 +40,13 @@ theirs. One more request a song, at most 2.5 s; if it fails the first answer sta
 length after the title: the words are looked up again then, on the tablet and the desktop. Before,
 the lookup without a length was the only one, and its answer was kept for the session.
 
+**Words inside a line land closer (2026-12-22).** Uploads time lines, not words, and some join two
+sung lines into one: the second half was a guess by syllables, up to 1.4 s late. Copies that split
+the line know when the second half starts, so two that agree now time it. Tested by hiding an upload
+and timing its words from the rest, 77 words in 12 songs: off by 0.92 s before, 0.23 after. The
+median of the uploads now counts a timing once however often it was uploaded, and is used in every
+script, not only native.
+
 **A break's dots hold still (2026-12-22).** The three dots of an instrumental break and of the intro
 took the words' beat swell. On a small dim dot that is a blink: 118 to 141 of 255 in one frame, on
 every beat, measured on the tablet. A dot that waits keeps one light now and changes once, when it

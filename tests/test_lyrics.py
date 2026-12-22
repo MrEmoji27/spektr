@@ -1771,3 +1771,58 @@ def test_the_length_coming_late_asks_again_and_the_words_stay_up(app_for, monkey
         app._lyrics, app._lyrics_state = lyrics.Lyrics([(0.0, "one")], True), "ready"
     assert asked == [None, 122.0]
     assert app._lyrics is not None and app._lyrics_state == "ready"
+
+
+# ── words inside a line, timed by the copies with shorter lines ──
+
+
+def _lrc(rows, length=300.0):
+    text = "\n".join(f"[{int(t) // 60:02d}:{t % 60:05.2f}]{line}" for t, line in rows)
+    return {"trackName": "Song", "artistName": "Artist", "duration": length, "syncedLyrics": text}
+
+
+_JOINED = [(60.0, "one two three four five six seven eight"), (67.0, "nine ten"), (75.0, "eleven twelve")]
+
+
+def _split(at, shift=0.0):
+    return _lrc([(60.0 + shift, "one two three four"), (at, "five six seven eight"), (67.0 + shift, "nine ten"),
+                 (75.0 + shift, "eleven twelve")])
+
+
+def _word_times(others):
+    found = lyrics._from_payload(_lrc(_JOINED))
+    got = lyrics._anchored(found, others, "Song", "Artist", 300.0)
+    assert got.lines == found.lines
+    return got.marks.get(_JOINED[0])
+
+
+def test_a_joined_line_takes_its_middle_from_the_copies_that_split_it():
+    marks = _word_times([_split(62.0, 0.3), _split(62.2, 0.7)])
+    assert len(marks) == 8 and list(marks) == sorted(marks)
+    assert marks[0] == 60.0 and marks[4] == pytest.approx(62.1)
+    assert marks[-1] < 67.0
+    # The sweep follows: at 62.1 s the first half is lit, not a third of the line.
+    found = lyrics.Lyrics(_JOINED, True, 300.0, {_JOINED[0]: marks})
+    index, p = lyrics.line_at(_JOINED, 62.1)
+    half = len("one two three four ") / len(_JOINED[0][1])
+    assert lyrics.line_progress(found, _JOINED, index, p) == pytest.approx(half, abs=0.03)
+
+
+def test_one_copy_or_copies_that_disagree_time_no_word():
+    assert _word_times([_split(62.0, 0.3)]) is None
+    assert _word_times([_split(62.0, 0.3)] * 5) is None, "one timing uploaded five times is one opinion"
+    assert _word_times([_split(61.0, 0.3), _split(64.5, 0.7)]) is None
+
+
+def test_word_times_of_its_own_are_kept():
+    own = (60.0, 60.5, 61.0, 61.5, 63.0, 63.5, 64.0, 64.5)
+    found = lyrics.Lyrics(list(_JOINED), True, 300.0, {_JOINED[0]: own})
+    got = lyrics._by_all(found, [_split(62.0, 0.3), _split(62.2, 0.7)], "Song", "Artist", 300.0)
+    assert got.marks[_JOINED[0]] == own
+
+
+def test_a_timing_uploaded_many_times_does_not_pull_the_median():
+    rows = [(60.0 + 6.0 * i, f"la {i}") for i in range(20)]
+    moved = [_lrc([(t + s, line) for t, line in rows]) for s in (0.4, 0.4, 0.4, 0.4, 0.1)]
+    got = lyrics._retime(lyrics._from_payload(_lrc(rows)), moved, "Song", "Artist", 300.0)
+    assert got.lines[5][0] == pytest.approx(90.1, abs=0.02)

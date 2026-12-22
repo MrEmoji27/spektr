@@ -496,53 +496,106 @@ def _votes(copies: list[list[float]]) -> list[float]:
     return out
 
 
-def _agreed(found: Lyrics, cands: list, title: str, artist: str, duration: float) -> Lyrics:
-    """``found``, or the upload the other uploads clearly agree with more. The service's first answer
-    can be a bad one: a first line 55 s early, the last minute missing. One timing uploaded many times
-    has one vote. Only a copy in the same kind of letters takes over; any script may vote."""
-    if not found.synced or duration <= 0:
-        return found
-
-    def times(got):
-        return sorted(t for t, line in got.lines if line.strip())
-
-    def letters(got):
-        return lyrictext.own_script_share([line for _t, line in got.lines]) * 2 > 1, _is_indic(got)
-
-    copies, kept = [times(found)], [found]
-    if not copies[0]:
-        return found
-    for rec in cands[:MAX_CANDIDATES]:
-        if not _same_song(rec, title, artist, duration) or not _same_length(rec, duration):
-            continue
-        got = _from_payload(rec)
-        if got is None or not got.synced:
-            continue
-        t = times(got)
-        if t and not any(_shared(t, c, 0.06) > 0.9 for c in copies):
-            copies.append(t)
-            kept.append(got)
-    if len(copies) < VOTE_MIN:
-        return found
-    votes, own = _votes(copies), letters(found)
-    best = max((i for i in range(len(kept)) if letters(kept[i]) == own), key=lambda i: votes[i])
-    return kept[best] if votes[best] - votes[0] >= VOTE_MARGIN else found
+def _sung_at(got: Lyrics) -> list[float]:
+    return sorted(t for t, line in got.lines if line.strip())
 
 
-def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float = 0.0) -> Lyrics:
-    """``found``'s lines at the median of every upload's time for them."""
-    if not found.synced:
-        return found
-    others = []
+def _copies(found: Lyrics, cands: list, title: str, artist: str, duration: float) -> list[Lyrics]:
+    """``found`` and every other timing of this song at this length. One timing uploaded many times is
+    here once: it is one person's opinion."""
+    kept, seen = [found], [_sung_at(found)]
     for rec in cands[:MAX_CANDIDATES]:
         if not _same_song(rec, title, artist, duration):
             continue
         if _length(rec) > 0 and duration > 0 and not _same_length(rec, duration):
             continue
         got = _from_payload(rec)
-        if got is None or not got.synced or got.lines == found.lines:
+        if got is None or not got.synced:
             continue
-        others.append(sorted(t for t, line in got.lines if line.strip()))
+        t = _sung_at(got)
+        if t and not any(c and _shared(t, c, 0.06) > 0.9 for c in seen):
+            kept.append(got)
+            seen.append(t)
+    return kept
+
+
+def _agreed(found: Lyrics, cands: list, title: str, artist: str, duration: float) -> Lyrics:
+    """``found``, or the upload the other uploads clearly agree with more. The service's first answer
+    can be a bad one: a first line 55 s early, the last minute missing. Only a copy in the same kind
+    of letters takes over; any script may vote."""
+    if not found.synced or duration <= 0 or not _sung_at(found):
+        return found
+
+    def letters(got):
+        return lyrictext.own_script_share([line for _t, line in got.lines]) * 2 > 1, _is_indic(got)
+
+    kept = _copies(found, [r for r in cands if isinstance(r, dict) and _same_length(r, duration)],
+                   title, artist, duration)
+    if len(kept) < VOTE_MIN:
+        return found
+    votes, own = _votes([_sung_at(got) for got in kept]), letters(found)
+    best = max((i for i in range(len(kept)) if letters(kept[i]) == own), key=lambda i: votes[i])
+    return kept[best] if votes[best] - votes[0] >= VOTE_MARGIN else found
+
+
+#: Copies that must start a line at the same word, this close together, to time that word by it.
+ANCHOR_MIN = 2
+ANCHOR_WINDOW_S = 0.5
+
+
+def _word_keys(text: str) -> list[str]:
+    """``text``'s words for comparing, one for each word it is drawn as."""
+    return ["".join(re.findall(r"\w+", w.casefold())) for w in str(text).split()]
+
+
+def _anchored(found: Lyrics, cands: list, title: str, artist: str, duration: float) -> Lyrics:
+    """Word times inside a line, from copies that break the song into shorter lines: where two or more
+    start a line at this one's fifth word, that is when the fifth word is sung. The words between two
+    known times are spread by syllables."""
+    import statistics
+
+    if not found.synced:
+        return found
+    others = [[(t, _word_keys(line)) for t, line in got.lines if line.strip()]
+              for got in _copies(found, cands, title, artist, duration)[1:]]
+    if len(others) < ANCHOR_MIN:
+        return found
+    marks = dict(found.marks)
+    for i, (when, text) in enumerate(found.lines):
+        words = _word_keys(text)
+        if (when, text) in marks or len(words) < 4:
+            continue
+        end = when + sweep_span(found.lines, i)
+        known = [(0, when)]
+        for k in range(2, len(words) - 1):
+            ahead, hits = words[k:k + 3], []
+            for lines in others:
+                near = [t for t, w in lines if len(w) > 1 and w[:3] == ahead[:len(w)] and when < t < end]
+                if near:
+                    hits.append(near[0])
+            if len(hits) < ANCHOR_MIN:
+                continue
+            at = statistics.median_low(hits)
+            close = [t for t in hits if abs(t - at) <= ANCHOR_WINDOW_S]
+            if len(close) >= ANCHOR_MIN and len(close) * 2 >= len(hits) and at > known[-1][1] + 0.2:
+                known.append((k, statistics.median(close)))
+        if len(known) < 2:
+            continue
+        sizes, times = [_syllables(w) for w in str(text).split()], []
+        for (k0, t0), (k1, t1) in zip(known, [*known[1:], (len(words), end)]):
+            total, before = sum(sizes[k0:k1]), 0
+            for size in sizes[k0:k1]:
+                times.append(t0 + (t1 - t0) * before / total)
+                before += size
+        marks[(when, text)] = tuple(times)
+    return Lyrics(found.lines, True, found.duration, marks) if len(marks) > len(found.marks) else found
+
+
+def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float = 0.0) -> Lyrics:
+    """``found``'s lines at the median of every upload's time for them."""
+    if not found.synced:
+        return found
+    others = [_sung_at(got) for got in _copies(found, cands, title, artist, duration)[1:]]
     if len(others) + 1 < CONSENSUS_MIN:
         return found
     import bisect
@@ -562,6 +615,15 @@ def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float
         if lines[i][0] < lines[i - 1][0]:
             lines[i] = (lines[i - 1][0], lines[i][1])
     return Lyrics(lines, True, found.duration, {})
+
+
+def _by_all(found: Lyrics, cands: list, title: str, artist: str, duration: float) -> Lyrics:
+    """The best copy, its lines at the median of every copy, its words by the copies with shorter
+    lines. A copy with word times of its own keeps them all: it was made with care."""
+    found = _agreed(found, cands, title, artist, duration)
+    if found.marks:
+        return found
+    return _anchored(_retime(found, cands, title, artist, duration), cands, title, artist, duration)
 
 
 #: Words kept for the session only (nothing is written to disk for played songs). Bounded: the
@@ -998,14 +1060,12 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
             if timed is not None and timed.synced:
                 found = timed
         if found is not None:
-            found = _agreed(found, results, title, artist, float(duration or 0.0))
-        if native and found is not None:
-            found = _retime(found, results, title, artist, float(duration or 0.0))
+            found = _by_all(found, results, title, artist, float(duration or 0.0))
         worth_keeping = worth_keeping and answered
     elif duration and _whole and left() >= 1.0:
         # The exact answer is in hand. Ask what the other uploads say, but not for long.
         results, _answered = _search(title, artist, min(VOTE_ASK_S, left()))
-        found = _agreed(found, results, title, artist, float(duration))
+        found = _by_all(found, results, title, artist, float(duration))
     if found is None and _whole:
         others = [p.strip() for p in _ARTISTS.split(artist or "") if p.strip()][1:3]
         for who in others:
@@ -1014,8 +1074,7 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
             res, _answered = _search_as(title, who, max(1.0, left()))
             found = _choose(res, title, artist, None, float(duration or 0.0), native)
             if found is not None:
-                if native:
-                    found = _retime(found, res, title, artist, float(duration or 0.0))
+                found = _by_all(found, res, title, artist, float(duration or 0.0))
                 break
     if _whole and (found is None or (native and not _script_ok(found, True))):
         for part in _halves(title, native):

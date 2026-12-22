@@ -564,3 +564,23 @@ the tablet's `_Words`) remember the length they asked with and ask again when it
 more than `SAME_LENGTH_S`. The words in hand stay up; an answer to the older question is dropped,
 whichever comes back last. The session cache keys on the length too. The tablet prints one line a
 lookup to the log: the length asked with, the lines, the first and last time. No title.
+
+## `_copies`, `_anchored`, `_by_all` (2026-12-22)
+
+`_by_all` is the whole use of the other uploads: pick the best copy (`_agreed`), put its lines at the
+median (`_retime`), time words inside its lines (`_anchored`). A copy with word times of its own stops
+after the first step.
+
+`_copies` holds each different timing once. `_retime` counted re-uploads: one timing uploaded three
+times pulled lines 0.4 s its way.
+
+`_anchored`: a copy with 38 lines for a song others write in 43 joins sung lines. `paced` then spreads
+the words by syllables over the whole span and knows nothing of the breath in the middle. A copy that
+splits there has a line starting with the same three words, so its time is that word's time. Two
+different copies within `ANCHOR_WINDOW_S` are needed, and at least half of those that split there.
+Between known words the syllables still decide. The result is ordinary word times (`Lyrics.marks`),
+so every lyric mode follows with no change.
+
+Tested by hiding one upload at a time and timing its words from the rest, 12 songs, 77 words: median
+error 0.92 -> 0.23 s, more than half a second off 73% -> 23%. Line starts are 0.23 s off by the same
+test: that is how well people tap, and the floor for this method.
