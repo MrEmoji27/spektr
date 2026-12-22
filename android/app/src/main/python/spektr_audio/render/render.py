@@ -128,6 +128,21 @@ def cell_max(field: np.ndarray) -> np.ndarray:
     return m
 
 
+def table_cells(numbers: np.ndarray, table: np.ndarray, floor: float) -> tuple[np.ndarray, np.ndarray]:
+    """A picture whose dots each look their light up: ``numbers`` is a ``(h*4, w*2)`` uint16 grid,
+    ``table`` 65536 float32. Gives the braille of the dots lit above ``floor`` and each cell's
+    brightest light: ``pack_braille(f > floor), cell_max(f)`` for ``f = table[numbers]``, without
+    ever writing that field out."""
+    if (_c is not None and hasattr(_c, "table_cells") and numbers.flags.c_contiguous
+            and numbers.shape[0] >= 4 and numbers.shape[1] >= 2):
+        h, w = numbers.shape[0] // 4, numbers.shape[1] // 2
+        codes, light = np.empty((h, w), dtype=np.int32), np.empty((h, w), dtype=np.float32)
+        _c.table_cells(numbers, table.reshape(1, -1), floor, codes, light)
+        return codes, light
+    field = table[numbers]
+    return pack_braille(field > np.float32(floor)), cell_max(field)
+
+
 def cell_mean(field: np.ndarray) -> np.ndarray:
     h4, w2 = field.shape
     h, w = h4 // 4, w2 // 2

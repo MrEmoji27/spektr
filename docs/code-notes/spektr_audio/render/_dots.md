@@ -25,3 +25,11 @@ float64 field (`cell_max`), and any 2-d shape (`_noise_bits`); anything else, or
 
 Scatter 5.10 -> 2.68 ms, Radial 2.24 -> 1.50, Orbit 0.99 -> 0.54, Gonio Beat 1.27 -> 0.84,
 Fireworks 2.25 -> 1.68, Flame 3.41 -> 2.80.
+
+## `table_cells` (2026-12-22)
+
+For a picture whose dots each look their light up in a table. It reads eight numbers a cell and
+writes the cell's braille and its brightest light, with no float field between. The table must hold
+65536 floats, one for every uint16, so no number can read past its end and the loop needs no check;
+any other size is refused. Same values as `table[numbers]` through `pack_braille` and `cell_max`.
+Used by Vinyl.

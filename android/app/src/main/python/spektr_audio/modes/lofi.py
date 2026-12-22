@@ -6,13 +6,20 @@ import math
 
 import numpy as np
 
-from ..render import cell_max, noise, pack_braille
+from ..render import cell_max, noise, pack_braille, table_cells
 from . import Ctx, empty, mode, spread
 from . import polar_grid as _polar
 
 _ARM_TURN = 0.08
 _VINYL_BANDS = 14
 _VINYL_PERIOD = 2.6
+
+
+#: The record's light goes by radius alone, so a frame works out one table of light by radius and
+#: every dot looks its own up. A dot's number is its step (0 dark, 1 the label, the rest the grooves
+#: from the label out) plus what lies on it: dust, the arm or the glint, each its own table.
+_VINYL_STEPS = 1 << 14
+_DUST, _ARM, _GLINT = 1 << 14, 2 << 14, 3 << 14
 
 
 def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc: int) -> dict:
@@ -25,31 +32,29 @@ def _vinyl_static(dist: np.ndarray, turn: np.ndarray, max_r: float, dr: int, dc:
     ang_d = np.abs(turn - _ARM_TURN)
     ang_d = np.minimum(ang_d, 1.0 - ang_d)
 
+    grooves = _VINYL_STEPS - 2
     span = max(disc_r - label_r, 1e-6)
-    band_at_r = np.clip(
-        ((dist - label_r) / span * _VINYL_BANDS).astype(np.int32), 0, _VINYL_BANDS - 1
-    )
+    step = np.clip((dist - label_r) / span * grooves, 0, grooves - 1).astype(np.uint16) + np.uint16(2)
+    step[dist <= label_r] = 1
+    step[~on_disc | (dist <= hole_r)] = 0
+    flat = step.ravel()
+    dust = np.flatnonzero(on_disc & (noise((dr, dc), 31) < 0.0035))
+    arm = np.flatnonzero((ang_d < 0.006) & (dist > label_r * 0.55) & (dist < disc_r * 1.03))
+    flat[dust] |= _DUST
+    flat[arm] = (flat[arm] & (_VINYL_STEPS - 1)) | _ARM
 
-    groove_zone = on_disc & (dist > label_r)
-    glint_zone = on_disc & (dist > hole_r)
-    gz = np.flatnonzero(groove_zone)
-    # Groove dots in band order: a frame's band light is then np.repeat of the bands, not a gather.
-    gz = gz[np.argsort(band_at_r.ravel()[gz], kind="stable")]
-    lz = np.flatnonzero(glint_zone)
-    d035 = (dist * np.float32(0.35)).astype(np.float32).ravel()
-    dop = (dist / np.float32(_VINYL_PERIOD)).astype(np.float32).ravel()
+    # The dots the glint can light, in order of their turn: a frame's glint is one slice of them.
+    lz = np.flatnonzero(on_disc & (dist > hole_r)).astype(np.int32)
+    lz_turn = turn.ravel()[lz]
+    order = np.argsort(lz_turn, kind="stable")
+    radius = (label_r + (np.arange(grooves) + 0.5) / grooves * span).astype(np.float32)
     return {
-        # The grooves and the glint, as flat index lists with their per-dot values: a frame works
-        # on those dots, not on the whole grid, and the values are the same ones.
-        "gz": gz, "gz_d035": d035[gz], "gz_dop": dop[gz],
-        "gz_edges": np.cumsum(np.bincount(band_at_r.ravel()[gz], minlength=_VINYL_BANDS)).tolist(),
-        "gz_lit": np.empty(gz.size, dtype=bool),
-        "lz": lz, "lz_turn": turn.ravel()[lz],
-        "label_i": np.flatnonzero(on_disc & (dist <= label_r) & (dist > hole_r)),
-        "tonearm_i": np.flatnonzero((ang_d < 0.006) & (dist > label_r * 0.55) & (dist < disc_r * 1.03)),
-        "dust_i": np.flatnonzero(on_disc & (noise((dr, dc), 31) < 0.0035)),
+        "step": step, "dust_i": dust,
+        "lz": lz[order], "lz_turn": lz_turn[order],
+        "r_sine": radius * np.float32(0.35),
+        "r_groove": (radius - np.float32(label_r)) / np.float32(_VINYL_PERIOD),
+        "r_band": np.arange(grooves) * _VINYL_BANDS // grooves,
         "disc_r": disc_r, "label_r": label_r, "hole_r": hole_r,
-        "label_over_period": np.float32(label_r / _VINYL_PERIOD),
     }
 
 
@@ -117,46 +122,43 @@ def _vinyl_advance(ctx: Ctx) -> dict:
     return {"warm": st["warm"], "bass": bass, "skip": skip, "v": sp["v"], "lv": lv}
 
 
-def _vinyl_heat(ctx: Ctx, sv: dict, now: dict) -> np.ndarray:
-    """The light of every dot: the grooves lit by their band, the label, dust, the glint, the arm."""
-    dr, dc = ctx.dot_rows, ctx.dot_cols
-    lv, warm, skip = now["lv"], now["warm"], now["skip"]
-    groove = np.subtract(sv["gz_d035"], np.float32(now["v"] * 3.0))
-    np.sin(groove, out=groove)
+def _vinyl_table(sv: dict, now: dict) -> np.ndarray:
+    """This frame's light for every number a dot can have (``_VINYL_STEPS`` of each kind)."""
+    lv, warm = now["lv"], now["warm"]
+    groove = np.sin(sv["r_sine"] - np.float32(now["v"] * 3.0))
     groove *= np.float32(warm * 2.2 / _VINYL_PERIOD)
-    groove += sv["gz_dop"]
-    groove -= sv["label_over_period"]
+    groove += sv["r_groove"]
     groove -= np.floor(groove)
+    lb = lv[sv["r_band"]]
+    table = np.zeros((4, _VINYL_STEPS), dtype=np.float32)
+    plain = table[0]
+    plain[1] = 0.35 + 0.5 * now["bass"]
+    # Lit below the band's line, at its light.
+    plain[2:] = (groove < 0.16 + 0.34 * lb) * (0.12 + 0.80 * lb)
+    np.maximum(plain, 0.55, out=table[1])
+    np.maximum(plain, 0.45 + 0.4 * warm, out=table[2])
+    np.maximum(plain, 0.80 + 0.20 * now["skip"], out=table[3])
+    return np.clip(table, 0.0, 1.0, out=table).ravel()
 
-    # Band by band (the groove dots are in band order): lit below the band's line, at its light.
-    lit = sv["gz_lit"]
-    e0 = 0
-    for b, e1 in enumerate(sv["gz_edges"]):
-        if e1 > e0:
-            g, m, lb = groove[e0:e1], lit[e0:e1], float(lv[b])
-            np.less(g, np.float32(0.16 + 0.34 * lb), out=m)
-            np.multiply(m, np.float32(0.12 + 0.80 * lb), out=g)
-        e0 = e1
-    heat = np.zeros((dr, dc), dtype=np.float32)
-    flat = heat.ravel()
-    flat[sv["gz"]] = groove
 
+def _vinyl_look(sv: dict, now: dict, read):
+    """``read(numbers, table)`` with this frame's glint laid on the dots' numbers, then lifted off."""
     lo, hi = (now["v"] + 0.49) % 1.0, (now["v"] + 0.51) % 1.0
-    tz = sv["lz_turn"]
-    if lo < hi:
-        in_glint = (tz >= np.float32(lo)) & (tz < np.float32(hi))
-    else:
-        in_glint = (tz >= np.float32(lo)) | (tz < np.float32(hi))
-    glint = sv["lz"][in_glint]
+    a, b = np.searchsorted(sv["lz_turn"], np.asarray([lo, hi], dtype=np.float32))
+    lz = sv["lz"]
+    glint = lz[a:b] if lo < hi else np.concatenate([lz[a:], lz[:b]])
+    flat = sv["step"].ravel()
+    under = flat[glint]
+    flat[glint] = under | _GLINT
+    try:
+        return read(sv["step"], _vinyl_table(sv, now))
+    finally:
+        flat[glint] = under
 
-    flat[sv["label_i"]] = 0.35 + 0.5 * now["bass"]
-    dust = sv["dust_i"]
-    flat[dust] = np.maximum(flat[dust], 0.55)
-    flat[glint] = np.maximum(flat[glint], 0.80 + 0.20 * skip)
-    arm = sv["tonearm_i"]
-    flat[arm] = np.maximum(flat[arm], 0.45 + 0.4 * warm)
-    np.clip(heat, 0.0, 1.0, out=heat)
-    return heat
+
+def _vinyl_heat(ctx: Ctx, sv: dict, now: dict) -> np.ndarray:
+    """The light of every dot, as a field: what the drawing's cells are made from."""
+    return _vinyl_look(sv, now, lambda step, table: table[step])
 
 
 @mode("Vinyl", group="lofi", blurb="a record whose grooves light up as a radial spectrum")
@@ -166,11 +168,8 @@ def vinyl(ctx: Ctx):
     if dr < 16 or dc < 16:
         return empty(ctx.w, ctx.h)
     sv = _vinyl_sv(ctx)
-    heat = _vinyl_heat(ctx, sv, _vinyl_advance(ctx))
-    lit = heat > 0.03
-    codes = pack_braille(lit)
-    cidx = ctx.ramp(cell_max(heat))
-    return codes, cidx
+    codes, light = _vinyl_look(sv, _vinyl_advance(ctx), lambda step, table: table_cells(step, table, 0.03))
+    return codes, ctx.ramp(light)
 
 
 #: Floats in a ``vinyl_gpu`` frame: the head, the bands, the colour table.

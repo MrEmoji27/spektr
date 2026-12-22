@@ -250,7 +250,63 @@ static PyObject *zoom_braille(PyObject *self, PyObject *args)
     Py_RETURN_NONE;
 }
 
+/* table_cells: dots that each look their light up in a table of 65536 floats (one for every uint16,
+ * so no number can read outside it): the braille of the dots above the floor and each cell's
+ * brightest light, in one pass, with no field of floats written between. */
+static PyObject *table_cells(PyObject *self, PyObject *args)
+{
+    PyObject *o_num, *o_table, *o_codes, *o_light;
+    double floor_;
+    if (!PyArg_ParseTuple(args, "OOdOO", &o_num, &o_table, &floor_, &o_codes, &o_light))
+        return NULL;
+    PyObject *objs[4] = {o_num, o_table, o_codes, o_light};
+    Py_buffer b[4];
+    for (int i = 0; i < 4; i++) {
+        if (take(objs[i], &b[i], i >= 2) < 0) {
+            while (i-- > 0)
+                PyBuffer_Release(&b[i]);
+            return NULL;
+        }
+    }
+    Py_ssize_t h = b[2].shape[0], w = b[2].shape[1], cols = b[0].shape[1];
+    int ok = b[0].itemsize == 2 && b[1].itemsize == 4 && b[2].itemsize == 4 && b[3].itemsize == 4
+             && b[1].format && b[1].format[0] == 'f' && b[3].format && b[3].format[0] == 'f'
+             && b[1].shape[0] * b[1].shape[1] == 65536 && b[0].shape[0] >= h * 4 && cols >= w * 2
+             && b[3].shape[0] == h && b[3].shape[1] == w;
+    if (ok) {
+        const uint16_t *num = b[0].buf;
+        const float *table = b[1].buf, lim = (float)floor_;
+        int32_t *codes = b[2].buf;
+        float *light = b[3].buf;
+        for (Py_ssize_t y = 0; y < h; y++) {
+            const uint16_t *r[4];
+            for (int k = 0; k < 4; k++)
+                r[k] = num + (y * 4 + k) * cols;
+            for (Py_ssize_t x = 0; x < w; x++) {
+                float m = table[r[0][x * 2]];
+                int v = 0;
+                for (int k = 0; k < 4; k++) {
+                    float p = table[r[k][x * 2]], q = table[r[k][x * 2 + 1]];
+                    v |= (p > lim) << DOT_BIT[k][0] | (q > lim) << DOT_BIT[k][1];
+                    m = p > m ? p : m;
+                    m = q > m ? q : m;
+                }
+                codes[y * w + x] = BRAILLE + v;
+                light[y * w + x] = m;
+            }
+        }
+    }
+    for (int i = 0; i < 4; i++)
+        PyBuffer_Release(&b[i]);
+    if (!ok) {
+        PyErr_SetString(PyExc_ValueError, "shapes or types do not agree");
+        return NULL;
+    }
+    Py_RETURN_NONE;
+}
+
 static PyMethodDef methods[] = {
+    {"table_cells", table_cells, METH_VARARGS, "table_cells(num_u16, table_f32, floor, codes_i32, light_f32): dots lit by a table"},
     {"zoom_braille", zoom_braille, METH_VARARGS, "zoom_braille(src_i32, rows_i64, cols_i64, out_i32): dots remapped"},
     {"pack_braille", pack_braille, METH_VARARGS, "pack_braille(dots_u8, out_i32): braille codes into out"},
     {"cell_max", cell_max, METH_VARARGS, "cell_max(field, out): the max of every 4x2 block into out"},

@@ -74,3 +74,22 @@ def test_zoom_braille_matches_numpy_and_moves_dots_not_cells(shape, monkeypatch)
     ident = R.zoom_braille(codes, np.arange(h * 4), np.arange(w * 2))
     blank = (codes == 32) | (codes == ord("A"))
     assert np.array_equal(ident[~blank], codes[~blank]) and (ident[blank] == 0x2800).all()
+
+
+@pytest.mark.parametrize("shape", [(400, 760), (43, 23), (4, 2)])
+def test_table_cells_matches_the_field_it_never_writes(shape, monkeypatch):
+    rng = np.random.default_rng(sum(shape))
+    numbers = rng.integers(0, 65536, shape).astype(np.uint16)
+    numbers.flat[0], numbers.flat[-1] = 0, 65535
+    table = np.where(rng.random(65536) < 0.6, 0.0, rng.random(65536)).astype(np.float32)
+    table[:3] = np.float32(0.03)                              # on the floor is not above it
+    got = R.table_cells(numbers, table, 0.03)
+    want = _numpy(R.table_cells, numbers, table, 0.03, monkeypatch=monkeypatch)
+    for g, w in zip(got, want):
+        assert g.dtype == w.dtype and np.array_equal(g, w)
+
+
+def test_table_cells_refuses_a_table_a_number_could_read_past():
+    codes, light = np.empty((1, 1), dtype=np.int32), np.empty((1, 1), dtype=np.float32)
+    with pytest.raises(ValueError):
+        R._c.table_cells(np.zeros((4, 2), dtype=np.uint16), np.zeros((1, 100), dtype=np.float32), 0.03, codes, light)

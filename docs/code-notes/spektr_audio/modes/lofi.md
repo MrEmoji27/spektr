@@ -483,3 +483,22 @@ move. `ember_gpu`: sparks as points, heat as the background's numbers.
 (with Python's grain) against Python's bed and haze.
 
 All nine lo-fi scenes now draw on the tablet's GPU.
+
+## Vinyl by a table (2026-12-22)
+
+Replaces the flat lists of 2026-11-05. The record's light goes by radius alone; angle only matters
+to the arm and the glint, and the dust is a fixed set of dots. So `_vinyl_static` keeps one uint16 a
+dot: its radius as one of 16384 steps in the low 14 bits (0 dark, 1 the label, the rest the grooves)
+and what lies on it in the top two (nothing, dust, the arm, the glint). `_vinyl_table` works out a
+frame's light for the 65536 numbers: 16382 sines, not 800,000. `render.table_cells` turns numbers and
+table into braille and cell light in one pass, and the 5 MB field between is never written.
+
+The glint moves. Its dots are kept in order of their turn, so a frame's glint is a slice found by two
+searches. `_vinyl_look` writes it onto the numbers, draws, and puts back what was under it, in a
+`finally`: a mark left behind would stay for good. Test:
+`test_the_glint_leaves_no_mark_on_the_record`.
+
+Where two things cross, the arm covers dust and the glint covers both.
+
+The steps are finer than a fiftieth of a dot at fine detail, so 0.1% of dots flip, all on groove
+edges (0.8% of cells at 400x100). Mode build at 760x200 cells: 10.5 -> 2.3 ms, 7.8 without C.

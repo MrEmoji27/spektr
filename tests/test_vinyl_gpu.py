@@ -85,3 +85,13 @@ def test_the_kotlin_side_agrees_on_the_size_and_slots():
     assert re.search(r"VINYL_FLOATS = 49\b", src) and "uniform float uP[49];" in src
     assert "uP[16 + band]" in src and "uP[32 + q]" in src
     assert LO.VINYL_GPU_FLOATS == 49
+
+
+def test_the_glint_leaves_no_mark_on_the_record():
+    """The glint is laid on the kept dots and lifted off again: after any number of frames, turns
+    past zero included, the record is the one that was built."""
+    st = {}
+    first = LO._vinyl_sv(_ctx(st, 0, 80, 40))["step"].copy()
+    for k in range(600):
+        LO.vinyl(_ctx(st, k, 80, 40))
+    assert np.array_equal(LO._vinyl_sv(_ctx(st, 600, 80, 40))["step"], first)

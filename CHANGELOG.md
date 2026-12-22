@@ -32,6 +32,12 @@ Every setting they take is listed in `docs/debugging.md`, and so is pip failing 
 Python 3.13t, the free-threaded build. Tests in `test_installers.py`; both release
 builds install themselves with their script before they upload.
 
+**Faster: Vinyl (2026-12-22).** It took a sine for every groove dot, some 800,000 a picture at fine
+detail. A groove's light goes by its radius alone. So one table of light by radius, and every dot
+looks its own up, in one pass of C. Live at 190x50 with pixels the drawing fell from 16 ms to 5 and
+the whole paint from 22 to 12. Under one cell in a hundred differs, by a dot on a groove's edge.
+Without C it is faster than before too.
+
 **Faster: Lyric Line and Lyrics as real text (2026-12-21).** All 106 modes were timed live in
 Windows Terminal at 190x50, and Lyric Line came last. Turning a picture of big letters into sixel
 was numpy work, 19 ms of a 31 ms picture. It is C now, 1.6 ms, the same bytes, and the numpy way

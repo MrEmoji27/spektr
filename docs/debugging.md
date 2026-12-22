@@ -1262,6 +1262,9 @@ as text for that moment; once it is up, only its own cells are text.
 Lanterns turns coarse now and then at full screen with pixels, on an idle machine: fixed
 2026-12-10, update spektr. Its pictures sat at 28 ms against the 30 ms line.
 
+Vinyl jerks or turns coarse at full screen with pixels: fixed 2026-12-22, update spektr. A picture
+took 22 to 31 ms and one over 33 leaves a 100 ms hole. It takes about 12 now.
+
 Higanbana turns coarse (it looks like text) a few seconds into its opening, every time it comes
 up: fixed 2026-12-09, update spektr. Its open redrew on every picture at fine detail, too slow.
 

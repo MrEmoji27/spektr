@@ -737,6 +737,8 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   well under the line.
 - **Lyric Line keeps up.** Its big letters are packed for the terminal in C now, 1.6 ms a picture
   where it took 19.
+- **Vinyl draws three times faster**, 5 ms a picture where it took 16, so it keeps its fine grooves
+  when the computer is busy.
 - **Heavy load no longer leaves a scene coarse.** A spell of load stepped Lanterns down to coarse
   dots for the rest of the visit. It comes back to full detail about ten seconds after the load goes.
 - **Higanbana keeps its fine detail while it opens.** It went coarse a few seconds in, every time,
