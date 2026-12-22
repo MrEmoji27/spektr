@@ -537,3 +537,21 @@ are the whitespace words of what is left, each with the time of its first letter
 counted everything in cells, so the word sweep lit half words in Tamil. It now uses the same
 measure as `paced`. The stage's `sung_clusters` turns cells back into clusters by each cluster's
 width: a kanji is two cells and one cluster.
+
+## `_agreed`, `_votes` (2026-12-22)
+
+lrclib's exact lookup gives one upload, not the best one. For a 435 s song it gave a copy whose first
+line was at 12 s where the others say 65 to 67, with nothing after 264 s where they sing to 314.
+`_retime` cannot mend that: it only moves lines that already have a neighbour within half a second.
+
+Each different timing is scored by the share of its lines the others also have within a second, both
+ways, so a missing line costs as much as an extra one. The same timing uploaded nine times is one
+opinion. An end out of place costs `VOTE_MARGIN`: on lines alone the bad copy above lost by only 0.06,
+too close to act on, because its middle is fine. Ends only count when two thirds of the others agree
+where they are (some uploads leave out an ad-lib intro).
+
+A copy takes over only when it leads by `VOTE_MARGIN`, so a good first answer is not traded for a
+slightly different good one. Letters must match (own script, Indian script): the vote is about time.
+
+With the exact answer in hand and "original" script no search was made before; now one is, held to
+`VOTE_ASK_S`. A failed search changes nothing.

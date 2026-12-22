@@ -330,6 +330,10 @@ cut of the song starts its words elsewhere. `[` and `]` move the words half a se
 see it, set **lyric sweep** to word and send `spektr --doctor --save` with your Windows Terminal
 font size (the bug hangs on how tall a row is in pixels).
 
+**The first line comes far too early, or the words stop long before the singing.** The uploaded copy
+was bad. Since 2026-12-22 spektr compares the uploads of the same length and drops one the others
+disagree with. It needs four different timings to do that: with fewer it cannot know who is right.
+
 **The three dots of a break blink on the beat.** Fixed 2026-12-22, update spektr (and the Android
 app): they took the words' beat swell. A waiting dot holds still and changes once, when it fills.
 

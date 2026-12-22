@@ -1696,3 +1696,64 @@ def test_the_word_sweep_lights_whole_tamil_words():
         at += 1
     for p in (0.05, 0.2, 0.3, 0.45, 0.5, 0.65, 0.7, 0.85, 0.95):
         assert LT.native_progress(text, lyrics.snap_sweep(text, p, "word")) in ends, p
+
+
+# ── the uploads vote on the timing ───────────────────────────
+
+
+def _upload(times, word="la", length=300.0, name="Song", shift=0.0):
+    rows = "\n".join(f"[{int(t + shift) // 60:02d}:{(t + shift) % 60:05.2f}] {word} {i}" for i, t in enumerate(times))
+    return {"trackName": name, "artistName": "Artist", "duration": length, "syncedLyrics": rows}
+
+
+_SUNG = [60.0 + 6.0 * i for i in range(30)]
+_BAD = [12.0] + [t + 3.0 for t in _SUNG[1:20]]                     # starts far too early, drifts, stops short
+
+
+def _starts(found):
+    return [t for t, line in found.lines if line.strip()][0]
+
+
+def _vote(first, others, duration=300.0):
+    return lyrics._agreed(lyrics._from_payload(first), others, "Song", "Artist", duration)
+
+
+def test_a_copy_the_other_uploads_disagree_with_is_given_up():
+    good = [_upload(_SUNG, shift=s) for s in (0.0, 0.3, 0.6)]
+    got = _vote(_upload(_BAD), [_upload(_BAD), *good])
+    assert _starts(got) >= 60.0 and len(got.lines) == 30
+
+
+def test_a_copy_the_others_agree_with_is_kept_word_for_word():
+    first = _upload(_SUNG, word="mine", shift=0.2)
+    got = _vote(first, [_upload(_SUNG, shift=s) for s in (0.0, 0.4, 0.6)] + [_upload(_BAD)])
+    assert got.lines == lyrics._from_payload(first).lines
+
+
+def test_one_timing_uploaded_many_times_has_one_vote():
+    first = _upload(_BAD)
+    assert _vote(first, [_upload(_SUNG)] * 8).lines == lyrics._from_payload(first).lines
+
+
+def test_another_length_or_another_song_does_not_vote():
+    first, shifts = _upload(_BAD), (0.0, 0.3, 0.6)
+    for others in ([_upload(_SUNG, shift=s, length=240.0) for s in shifts],
+                   [_upload(_SUNG, shift=s, name="Nothing Like It") for s in shifts]):
+        assert _vote(first, others).lines == lyrics._from_payload(first).lines
+
+
+def test_a_vote_never_changes_the_letters():
+    first = _upload(_BAD)
+    others = [_upload(_SUNG, word="さくら", shift=s) for s in (0.0, 0.3, 0.6)]
+    assert _vote(first, others).lines == lyrics._from_payload(first).lines
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_the_lookup_asks_the_others_when_the_first_answer_is_exact(monkeypatch, native):
+    lyrics._SESSION_CACHE.clear()
+    monkeypatch.setattr(lyrics, "_request", lambda *a, **k: (lyrics._from_payload(_upload(_BAD)), True))
+    monkeypatch.setattr(lyrics, "_search", lambda *a, **k: ([_upload(_SUNG, shift=s) for s in (0.0, 0.3, 0.6)], True))
+    assert _starts(lyrics.fetch("Song", "Artist", duration=300.0, native=native)) >= 60.0
+    lyrics._SESSION_CACHE.clear()
+    monkeypatch.setattr(lyrics, "_search", lambda *a, **k: ([], False))           # no answer: the first one stays
+    assert _starts(lyrics.fetch("Song", "Artist", duration=300.0)) == 12.0

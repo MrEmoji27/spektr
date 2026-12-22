@@ -453,6 +453,82 @@ CONSENSUS_WINDOW_S = 0.5
 CONSENSUS_MIN = 3
 
 
+#: Distinct timings needed, the chosen one included, before the others may vote it out.
+VOTE_MIN = 4
+#: Two copies have the same line when they put one this close.
+VOTE_WINDOW_S = 1.0
+#: How much better the others must agree with another copy (0..1) before it takes over.
+VOTE_MARGIN = 0.15
+#: A first or last line this far from where two thirds of the others put it costs ``VOTE_MARGIN``.
+VOTE_END_S = 5.0
+#: The longest the words are held back to ask for the other copies when one is already in hand.
+VOTE_ASK_S = 2.5
+
+
+def _shared(a: list[float], b: list[float], window: float) -> float:
+    """The share of the lines at ``a`` with a line of ``b`` within ``window``, and the other way, averaged."""
+    import bisect
+
+    def one_way(x, y):
+        hit = 0
+        for t in x:
+            i = bisect.bisect_left(y, t)
+            hit += any(abs(y[j] - t) <= window for j in (i - 1, i) if 0 <= j < len(y))
+        return hit / len(x)
+    return (one_way(a, b) + one_way(b, a)) / 2.0
+
+
+def _votes(copies: list[list[float]]) -> list[float]:
+    """How well each copy's line times agree with all the others', 0..1, less for an end out of place."""
+    import statistics
+
+    out = []
+    for i, mine in enumerate(copies):
+        others = [c for j, c in enumerate(copies) if j != i]
+        score = sum(_shared(mine, c, VOTE_WINDOW_S) for c in others) / len(others)
+        for end in (0, -1):
+            theirs = [c[end] for c in others]
+            middle = statistics.median(theirs)
+            agreed = sum(abs(t - middle) <= VOTE_END_S for t in theirs) * 3 >= len(theirs) * 2
+            if agreed and abs(mine[end] - middle) > VOTE_END_S:
+                score -= VOTE_MARGIN
+        out.append(score)
+    return out
+
+
+def _agreed(found: Lyrics, cands: list, title: str, artist: str, duration: float) -> Lyrics:
+    """``found``, or the upload the other uploads clearly agree with more. The service's first answer
+    can be a bad one: a first line 55 s early, the last minute missing. One timing uploaded many times
+    has one vote. Only a copy in the same kind of letters takes over; any script may vote."""
+    if not found.synced or duration <= 0:
+        return found
+
+    def times(got):
+        return sorted(t for t, line in got.lines if line.strip())
+
+    def letters(got):
+        return lyrictext.own_script_share([line for _t, line in got.lines]) * 2 > 1, _is_indic(got)
+
+    copies, kept = [times(found)], [found]
+    if not copies[0]:
+        return found
+    for rec in cands[:MAX_CANDIDATES]:
+        if not _same_song(rec, title, artist, duration) or not _same_length(rec, duration):
+            continue
+        got = _from_payload(rec)
+        if got is None or not got.synced:
+            continue
+        t = times(got)
+        if t and not any(_shared(t, c, 0.06) > 0.9 for c in copies):
+            copies.append(t)
+            kept.append(got)
+    if len(copies) < VOTE_MIN:
+        return found
+    votes, own = _votes(copies), letters(found)
+    best = max((i for i in range(len(kept)) if letters(kept[i]) == own), key=lambda i: votes[i])
+    return kept[best] if votes[best] - votes[0] >= VOTE_MARGIN else found
+
+
 def _retime(found: Lyrics, cands: list, title: str, artist: str, duration: float = 0.0) -> Lyrics:
     """``found``'s lines at the median of every upload's time for them."""
     if not found.synced:
@@ -913,9 +989,15 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
             timed = _choose(results, title, artist, None, float(duration or 0.0))
             if timed is not None and timed.synced:
                 found = timed
+        if found is not None:
+            found = _agreed(found, results, title, artist, float(duration or 0.0))
         if native and found is not None:
             found = _retime(found, results, title, artist, float(duration or 0.0))
         worth_keeping = worth_keeping and answered
+    elif duration and _whole and left() >= 1.0:
+        # The exact answer is in hand. Ask what the other uploads say, but not for long.
+        results, _answered = _search(title, artist, min(VOTE_ASK_S, left()))
+        found = _agreed(found, results, title, artist, float(duration))
     if found is None and _whole:
         others = [p.strip() for p in _ARTISTS.split(artist or "") if p.strip()][1:3]
         for who in others:
