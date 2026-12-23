@@ -1919,11 +1919,11 @@ class Spektr(App):
         return self._lyrics_words()
 
     def _nudge_lyrics(self, direction: int) -> bool:
-        """``[`` and ``]`` move the words, but only where there are words."""
+        """``[`` lights the words earlier, ``]`` later, for this song; only where there are words."""
         if not self._lyrics_wanted() or self._lyrics_state != "ready":
             return False
-        self._lyrics_clock.nudge(LYRICS_NUDGE_S * direction)
-        self.notify(f"lyrics {LYRICS_NUDGE_S * direction:+.1f} s", timeout=1)
+        self._lyrics_clock.nudge(-LYRICS_NUDGE_S * direction)     # a clock further on lights them sooner
+        self.notify(f"words {LYRICS_NUDGE_S:.1f} s {'later' if direction > 0 else 'earlier'}, this song", timeout=1)
         return True
 
     def _update_subtitle(self) -> None:
@@ -2619,10 +2619,11 @@ class Spektr(App):
                 [],
                 live=lambda: "0 ms" if not s.lyrics_delay_ms else f"{s.lyrics_delay_ms:+d} ms",
                 step=self._step_lyrics_delay,
-                note="Moves the words against the music, 50 ms a press, and remembers it. → is "
-                "later, ← is earlier. The player says where the song is, but what you hear comes "
-                "later through a Bluetooth headset, about 150 to 250 ms: go later until each line "
-                "lights as it is sung. The [ and ] keys still shift one song by half a second.",
+                note="Moves the words against the music, 50 ms a press. → is later, ← is earlier. "
+                "0 ms is right for most songs. Some were timed a little early or late: move it until "
+                "each line lights as it is sung. It stays for the next song, so put it back to 0 "
+                "after. A Bluetooth headset plays late, about 150 to 250 ms: go later and leave it. "
+                "The [ and ] keys move one song only, half a second earlier or later.",
             ),
             Setting(
                 "lyric_line_backdrop",

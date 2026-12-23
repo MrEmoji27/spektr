@@ -230,8 +230,10 @@ The **Lyrics** mode reads your player's real position once a second, so the word
 follow a seek, a pause or a new song by themselves. The line being sung is bright
 and lit as far as the song has got, the lines around it fade away, and three dots
 fill through a break with no singing. A thin bar and the time sit at the bottom. If
-your player does not report where it is, spektr says so, and `[` and `]` move the
-words half a second at a time. A lyric file's own `[offset:]` is obeyed. Words timed past the end of the song (an upload timed for
+your player does not report where it is, spektr says so, and `[` (earlier) and `]` (later) move the
+words half a second at a time. Most songs are right with **lyrics timing** at 0 ms. A few were
+uploaded a little early or late: use the keys, which move that song only, or lyrics timing, 50 ms a
+press, on the desktop and Android, and put it back to 0 after. A lyric file's own `[offset:]` is obeyed. Words timed past the end of the song (an upload timed for
 a longer cut) are not trusted: spektr looks elsewhere, or shows them untimed. Word-by-word
 stamps in a file are read past, never drawn. A short line before a long solo is lit in
 the time it takes to sing, then waits for the next line. A busy lyrics server is asked

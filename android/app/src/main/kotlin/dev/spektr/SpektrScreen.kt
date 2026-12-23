@@ -1677,9 +1677,10 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}, page: 
         val delay = EngineManager.lyricDelayMs
         SettingRow(
             "lyrics timing  " + (if (delay == 0) "0 ms" else "%+d ms".format(delay)),
-            "Moves the words against the music. The player says where the song is, but what " +
-                "you hear comes later through a Bluetooth headset, about 150 to 250 ms: set " +
-                "\"later\" until each line lights as it is sung.",
+            "Moves the words against the music. 0 ms is right for most songs. Some were timed a " +
+                "little early or late: move it until each line lights as it is sung. It stays for " +
+                "the next song, so put it back to 0 after. A Bluetooth headset plays late, about " +
+                "150 to 250 ms: set \"later\" and leave it.",
             palette,
         ) {
             ChoiceRow(palette) {

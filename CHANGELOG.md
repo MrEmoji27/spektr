@@ -32,6 +32,12 @@ Every setting they take is listed in `docs/debugging.md`, and so is pip failing 
 Python 3.13t, the free-threaded build. Tests in `test_installers.py`; both release
 builds install themselves with their script before they upload.
 
+**Lyrics: `[` is earlier and `]` is later, as written (2026-12-23).** The keys ran the other way: `]`
+moved the clock on, so a line lit half a second sooner, while the help, the guide and **lyrics
+timing** all call that way later. The notice now says which way the words went. The timing row, on the
+desktop and Android, and the guide say when to touch it: 0 ms is right for most songs, a few were
+uploaded a little early or late, and a Bluetooth headset wants it later for good.
+
 **Lyrics: the uploads vote on the timing (2026-12-22).** lrclib's first answer was taken as it came,
 and some are bad: one had its first line 55 s early and stopped 50 s before the singing did. Now the
 other uploads of the same length are asked too. With four different timings or more, a copy the rest

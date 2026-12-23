@@ -874,9 +874,31 @@ def test_the_brackets_move_the_words_and_not_the_sensitivity(app_for, monkeypatc
     app._lyrics_clock.start(1.0)
     app.notify = lambda *a, **k: None  # type: ignore[method-assign]
     app.action_gain(-1)
-    assert app._lyrics_clock.position == pytest.approx(0.5)
+    assert app._lyrics_clock.position == pytest.approx(1.5)
     app.action_gain(1)
     assert app._lyrics_clock.position == pytest.approx(1.0)
+
+
+def test_the_right_bracket_lights_a_line_later_as_the_timing_row_does(app_for):
+    """``]`` and a positive lyrics timing both mean later. The keys ran the other way once."""
+    app = app_for(lyrics_lookup=True)
+    app._follow_song(_Song())
+    app._lyrics_state = "ready"
+    app._lyrics = lyrics.Lyrics([(0.0, "one"), (4.0, "two")], True)
+    said = []
+    app.notify = lambda text, **k: said.append(text)  # type: ignore[method-assign]
+
+    def lit(at, keys=0, timing=0):
+        app._lyrics_clock.start(at)
+        app.settings.lyrics_delay_ms = timing
+        for _ in range(abs(keys)):
+            app.action_gain(1 if keys > 0 else -1)
+        return app.lyrics_view().index
+
+    assert lit(3.8) == 0 and lit(4.2) == 1
+    assert lit(3.8, keys=-1) == 1 and lit(3.8, timing=-500) == 1, "earlier: lit before it was due"
+    assert lit(4.2, keys=1) == 0 and lit(4.2, timing=500) == 0, "later: not lit yet"
+    assert "earlier" in said[0] and "later" in said[1]
 
 
 def test_the_brackets_are_still_sensitivity_anywhere_else(app_for, monkeypatch):

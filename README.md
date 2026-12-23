@@ -592,6 +592,14 @@ spektr. Lyrics, Lyric Line (double size), TTY and Bootleg. How good it looks dep
 draws Tamil and Malayalam tight. **native letters: convert** writes romanised Indian songs in
 their own script.
 
+**Words early or late on one song?** Leave **lyrics timing** at 0 ms: most songs are right there.
+Lyrics are timed by hand by whoever uploaded them, so a few songs sit a little early or late. On the
+desktop, press `[` for half a second earlier or `]` for half a second later: that song only, forgotten
+at the next one. For a finer push, on the desktop (`c`, the **lyrics** page) or Android (settings),
+move **lyrics timing**, 50 ms a press, until each line lights as it is sung. That one stays for every
+song, so put it back to 0 after. A Bluetooth headset plays everything late: set it later, 150 to
+250 ms, and leave it.
+
 **Free fonts on Android.** On a lyric mode, open **font**: one list, tabs along the top to jump
 through it, and a search button that filters as you type. Each font shows a
 line in its own face; under the styles, the system's faces and the script fonts come every Google
@@ -606,7 +614,8 @@ words come in the song's own letters, Japanese, Korean, Russian, Arabic, Thai, M
 whatever it is, and the app draws the scripts a terminal cannot with the phone's own text
 engine, joined letters and right to left included. Only the Lyrics mode so far. **lyrics
 align** puts its lines left, centre or right (on the desktop too, in `c`), and **lyrics
-timing** moves the words earlier or later, 50 ms a press, for a Bluetooth headset's delay.
+timing** moves the words earlier or later, 50 ms a press, for a song timed a little off or a
+Bluetooth headset's delay.
 
 Changing mode fades one picture into the other rather than cutting. Within a family the
 outgoing picture keeps moving to the music while it changes shape. Between families the

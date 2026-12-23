@@ -447,6 +447,12 @@ where a user with words a beat out needs them and nowhere else does. The
 binding, the action name and the footer label are untouched, so nothing else
 in the app moved, and the help sentence says both.
 
+`[` is earlier, `]` is later. The clock holds a place in the song, so a clock further on lights a line
+sooner: `]` takes half a second off it. It used to add, which was backwards against the help and
+against `lyrics_delay_ms`. Test: `test_the_right_bracket_lights_a_line_later_as_the_timing_row_does`,
+which looks at the line lit, not at the clock. The keys hold for one song (`LyricsClock.start` drops the
+offset); `lyrics_delay_ms` holds for every song and is saved, so its default stays 0.
+
 ## `Spektr.action_help`
 
 Every key, and where the files are: generated, never written out.

@@ -323,7 +323,8 @@ costs nothing.
 
 **The words run a line or more ahead for the whole song.** Check the lyrics are timed (untimed
 words are spread evenly and drift). Some songs have one timed copy, made for one cut: another
-cut of the song starts its words elsewhere. `[` and `]` move the words half a second a press.
+cut of the song starts its words elsewhere. `[` moves the words half a second earlier, `]` half a
+second later, for this song.
 
 **The words under the sung line flicker (smooth sweep), or under a break's dots.** Fixed
 2026-12-09: a picture band of a 20 px row went out as 24 px and wiped the row below. If you still
@@ -334,10 +335,18 @@ font size (the bug hangs on how tall a row is in pixels).
 was bad. Since 2026-12-22 spektr compares the uploads of the same length and drops one the others
 disagree with. It needs four different timings to do that: with fewer it cannot know who is right.
 
-**The words are a little off.** Uploads are tapped in by hand and differ by 0.2 s a line at best. Every
-line early or late by the same bit is the player's clock (some report a position once, at the start):
-press `[` or `]` (half a second a press), or set the lyrics delay in the settings (50 ms a step; "lyrics timing" on Android). Pausing and playing makes the player report again.
-Only some lines off is the upload.
+**The words are a little off.** Look at how many songs do it.
+
+| What is off | Why | What to do |
+|---|---|---|
+| nothing, on most songs | 0 ms is the right setting | leave **lyrics timing** at 0 |
+| one song, every line by the same bit | the upload was tapped in early or late, or the player gave its position once, badly | pause and play, so the player reports again. Still off: `[` earlier, `]` later, half a second a press, this song only. Finer: **lyrics timing**, 50 ms a press, then back to 0 for the next song |
+| one song, only some lines | the upload: hands differ by 0.2 s a line at best | nothing moves one line alone |
+| every song, words early | the sound reaches you late: a Bluetooth headset, 150 to 250 ms | **lyrics timing** later, and leave it |
+
+**Lyrics timing** is on the lyrics page of the settings (`c`), and in the settings on Android. It holds
+for every song and is saved. Android has no `[` and `]`: use lyrics timing there. Plus is later, minus
+is earlier. Until 2026-12-23 the two keys ran backwards, `]` earlier; an old development build still does.
 
 **The three dots of a break blink on the beat.** Fixed 2026-12-22, update spektr (and the Android
 app): they took the words' beat swell. A waiting dot holds still and changes once, when it fills.

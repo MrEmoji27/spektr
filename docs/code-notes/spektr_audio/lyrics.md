@@ -164,7 +164,8 @@ for the delay. Silence is a loudness gate, not "the music stopped", so this mode
 drifts across quiet passages; that is why anchoring is the main path.
 
 `nudge` (the `[` and `]` keys) adds a hand-set offset on top of either, kept across
-resyncs and forgotten when the song changes (`start`).
+resyncs and forgotten when the song changes (`start`). Plus moves the clock on, so the words light
+sooner: the `]` key, later, passes a minus.
 
 The first version of this file only had the free clock and froze the words on one
 line whenever the input read as silent (a quiet passage, or a low system volume).

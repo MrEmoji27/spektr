@@ -57,7 +57,8 @@ Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desk
 Lyrics can come in the song's own script (settings, lyrics script: native): Japanese, Arabic,
 Thai, Malayalam and the rest, drawn by Android's own text engine over the grid, right to left
 where the language is. Settings also hold lyrics align (left, centre, right) and lyrics timing
-(50 ms a press, for a Bluetooth headset's delay).
+(50 ms a press). 0 ms is right for most songs. A few were timed a little early or late: move it, then
+put it back to 0 for the next song. For a Bluetooth headset's delay, set it later and leave it.
 
 **Native letters.** Many songs in every Indian language are only in Latin letters online, so even
 in native they came back in Latin. With **native letters** set to convert (off by default, right
