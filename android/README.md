@@ -283,7 +283,7 @@ browser or file manager to install an APK.
 
 | what | needs | without it |
 |---|---|---|
-| the 42 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
+| the 44 GPU-drawn modes | ES 3.0 | the mode is drawn in cells |
 | Star Trails on the GPU | ES 3.2, or `GL_EXT_color_buffer_float` / `_half_float` | Star Trails in cells |
 | auto detail | `GL_EXT_disjoint_timer_query` | each scene stays at about 2.2 million dots for the screen |
 

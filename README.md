@@ -194,7 +194,7 @@ column and then the right.
 | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
 | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |  |  |
 
-The eight **JP** modes are inspired by Japanese audio hardware. The first four
+The nine **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,
 the unlit bulbs faint dots behind it, and each adds one idea from another
 mode: **Keys**' note roll, **Rain**'s falling drops, **Radial**'s circle, and for **JP Stack** the falling blocks of Tetris, which drop
@@ -226,7 +226,7 @@ They take their time: slow heads, long trails, seconds between them.
 About one in eight is the rare one: a brighter trail, and it burns out in the sky with a twinkle.
 It has company now: **Constellations** grows figures by drawing one line per
 beat, **Star Trails** turns slowly round a fixed pole while its arcs build up, each
-ring brightening with its own part of the spectrum, and **Supernova** spends its whole budget on rare, hard hits ,
+ring brightening with its own part of the spectrum, and **Supernova** spends its whole budget on rare, hard hits:
 a shell that expands for five seconds and a core that glows on after it.
 
 **Riptide**, **Twin Storms**, **Arc Storm** and **Shatter** are the *wild* group:
@@ -539,7 +539,7 @@ def nightrider(ctx):
     return pack_braille(field > 0.10), ctx.ramp(cell_max(field))
 ```
 
-You return codepoints and heat, never colours, so every plugin works with all sixty-seven
+You return codepoints and heat, never colours, so every plugin works with all eighty
 themes for free.
 
 > [!WARNING]
@@ -594,10 +594,10 @@ loadout are all remembered between runs.
 > what to do about them are in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
 
 **Lyrics in the song's own script, in the terminal.** Press `c`, **lyrics script: Native
-script**. Lines in scripts a cell cannot hold, Hindi, Tamil, Bengali, Arabic, Persian, Thai and
-the rest, are printed by the terminal as real text; Arabic is joined and turned right to left by
-spektr. Lyrics, Lyric Line (double size), TTY and Bootleg. How good it looks depends on your terminal's font: Windows Terminal
-draws Tamil and Malayalam tight. **native letters: convert** writes romanised Indian songs in
+script**. This is for scripts a cell cannot hold: Hindi, Tamil, Bengali, Arabic, Persian, Thai and
+the rest. On Windows with pixels on, spektr draws them itself, each script in its own face. Elsewhere
+the terminal prints them as real text, and Arabic is joined and turned right to left by spektr. Then how good it
+looks depends on your terminal's font: Windows Terminal draws Tamil and Malayalam tight. **native letters: convert** writes romanised Indian songs in
 their own script.
 
 **Words early or late on one song?** Leave **lyrics timing** at 0 ms: most songs are right there.
@@ -620,13 +620,13 @@ is sent. Needs Google Play services.
 **Lyrics on Android, in the song's own script.** Settings, **lyrics script: native**: the
 words come in the song's own letters, Japanese, Korean, Russian, Arabic, Thai, Malayalam or
 whatever it is, and the app draws the scripts a terminal cannot with the phone's own text
-engine, joined letters and right to left included. Only the Lyrics mode so far. **lyrics
+engine, joined letters and right to left included, in Lyrics, Lyric Line and TTY. **lyrics
 align** puts its lines left, centre or right (on the desktop too, in `c`), and **lyrics
 timing** moves the words earlier or later, 50 ms a press, for a song timed a little off or a
 Bluetooth headset's delay.
 
-Changing mode fades one picture into the other rather than cutting. Within a family the
-outgoing picture keeps moving to the music while it changes shape. Between families the
+Changing mode fades one picture into the other rather than cutting. Within a group the
+outgoing picture keeps moving to the music while it changes shape. Between groups the
 change is slower and more deliberate.
 
 ## When something looks wrong
@@ -711,8 +711,8 @@ microphone) and which device. The microphone is for a podcast or a room: spektr 
 behind people talking. On the microphone the bars span the voice (80 Hz to 6 kHz), the gate
 learns the room's own hum, and there is no beat clock, because speech has none.
 
-Why loopback needs `soundcard` rather than `sounddevice`, and how to read `--diagnose`:
-**[docs/audio-capture.md](https://github.com/MrEmoji27/spektr/blob/main/docs/audio-capture.md)**.
+When it hears nothing, or the wrong thing:
+**[docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#listens-to)**.
 
 ## spektr on Android
 
@@ -828,9 +828,6 @@ palette indices, never strings and never a Rich render.
 For what every part of the code does and why, file by file and function by function,
 see **[docs/code-notes](https://github.com/MrEmoji27/spektr/blob/main/docs/code-notes/README.md)**.
 
-Why each of those, and what breaks without them:
-**[docs/how-it-works.md](https://github.com/MrEmoji27/spektr/blob/main/docs/how-it-works.md)**.
-
 ### Real pixels (sixel)
 
 Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm,
@@ -900,7 +897,6 @@ python tests/test_audit.py   # mutation, animation, reactivity, leaks
 when `tests/golden/modes.json` was recorded. A change meant to alter a picture regenerates
 that file with `python tests/golden.py --update` and says so in its commit message.
 
-What each gate covers and where it stands: **[docs/development.md](https://github.com/MrEmoji27/spektr/blob/main/docs/development.md)**.
 Building the Windows exe and installer:
 **[packaging/README.md](https://github.com/MrEmoji27/spektr/blob/main/packaging/README.md)**.
 

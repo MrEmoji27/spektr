@@ -7,9 +7,7 @@ Body of the GitHub release for v0.7.0. Publishing:
     # the tag also runs publish-pypi.yml: trusted publishing on PyPI is
     # already set up (owner MrEmoji27, repository spektr, workflow
     # publish-pypi.yml)
-    # pictures: every "shots/..." line below is a picture kept out of the repo.
-    # Open the draft on github.com, drag each file onto its line, delete the old
-    # line. The other pictures point at assets/ already.
+    # pictures: all of them point at assets/ on main, so main must be pushed first.
     # once the exe, installer, Linux binary and APK are attached:
     gh release edit v0.7.0 --draft=false
 -->
@@ -32,8 +30,9 @@ The biggest spektr yet. In short:
 - **Real pixels and a glow.** On a terminal that draws sixel the dots are real pixels, four times
   as many. Windows Terminal and Ghostty can glow. In the lyric modes Windows Terminal's glow pulls
   in tight, so a line never glows into the one under it.
-- **New things to watch.** Twelve new visuals, a rebuilt Boot, Boombox, and five scenes for music
-  with no words: Lanterns, Skyline, Lighthouse, Breakers and Static Shooting Star.
+- **New things to watch.** Twenty-five new modes: ten scenes for music with no words (Lanterns,
+  Skyline, Night Train, Christmas Tree and more), the seven lyric modes, two Tetris boards, JP Stack,
+  JP LED Wall, Band, Boombox, ASCII Orb and Gonio Beat. And a rebuilt Boot.
 - **Every hit, on every mode.** Kick, snare and hats each land their own way, and the wild and
   scene modes play the beat.
 - **One look.** The whole app wears your theme. Banners are live postcards of the mode, there is a
@@ -49,11 +48,11 @@ The biggest spektr yet. In short:
   landscape, where it looks its best.
 
 **Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
-being one. The beat tracker was rebuilt. There are twelve new visuals and a rebuilt Boot.
+being one. The beat tracker was rebuilt. There are twenty-five new modes and a rebuilt Boot.
 Lyrics came in, in many languages and fonts. Banners, a startup screen, twelve light themes and
 eco mode all landed. Almost every mode was touched. A ".5" tells you "a few things changed".
-This is a different spektr from 0.6.0, so it gets the next minor number. Nothing about how you
-install or run it changed. 0.6.5 was never released, so there is no 0.6.5 to skip to or from.
+This is a different spektr from 0.6.0, so it gets the next minor number. The commands
+you type to install and run it are the same. 0.6.5 was never released, so there is no 0.6.5 to skip to or from.
 
 ### It holds the beat
 
@@ -92,8 +91,8 @@ second. Now it listens for every hit in five bands, low to air, on a 21 ms windo
 against its own recent past: the kick, each note of a bassline, a 303's slides, every hat. On
 synthetic acid with every hit known it hears 90 to 99% of them, where it heard 12 to 36%. Each
 hit lifts the bars in its own band and the big ones fire the modes' effects, four to six times a
-second on that track. Settings, **react to**: hits, or beat for one pop a beat. **Gonio Beat**
-(desktop) draws it band by band: a kick's shockwave, a bass note's ring, a mid's arc, a hat's
+second on that track. Settings, **react to**: hits, or beat for one pop a beat. **Gonio Beat**,
+a new mode, draws it band by band: a kick's shockwave, a bass note's ring, a mid's arc, a hat's
 spark.
 
 A hit fires the moment it rises past its threshold, not a hop after its peak: a kick is heard 6 ms
@@ -133,6 +132,22 @@ moon's path.
 note sends a meteor across, high notes high, low notes just over the hills. The chord glows behind
 the ridge and the beat swells it. Big hits still throw a cluster.
 
+**Accelerando** is a clock the music winds: a plain, a stone pillar and a sundial under a turning sky.
+Ordinary music gives it a day a minute, a fast song races, and a drop sends whole days past in streaks.
+
+**Night Train** is the view from a train window. A telegraph pole flashes past on every beat and the
+rail joint jolts the view, every melody note lights a window in the village on the hills, and a drop
+sends a train past the other way.
+
+**Spider Lily** is a riverbank of red spider lilies at night. Every melody note unfurls a flower, every
+beat rolls a sway through the field, a drop lifts petals into the sky.
+
+**Higanbana** is one of those flowers, big, in 3D. It opens over eight seconds when it comes up. Then the
+music is its light: every beat runs a wave of it up the stem and out to the anthers.
+
+**ASCII Orb** is a ringed globe turning in space, all in plain characters. A kick swells it and throws a
+shock ring, the spectrum bulges its rim, the bass widens the ring.
+
 **Christmas Tree** is a giant fir, dressed, in its own colours: green boughs, red bulbs, a gold
 star, every present its own colour (the `christmas` theme, offered only on this mode; pick another
 theme and the tree takes that instead). Boughs in tiers growing out of a trunk you can see up
@@ -152,12 +167,12 @@ the sky, and where it stops a small four-point star blinks three times.
 its own part of the spectrum, bass at the pole and treble at the edge. The beat shows in light now,
 not in spin. With the glow on it is a real long exposure.
 
-shots/desktop-modes-full.mp4
+![twelve modes in turn, each in its own theme](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/modes.avif)
 
 <sub>Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Star Trails, Supernova, JP Bars,
 JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and glow on.</sub>
 
-### Twelve new visuals
+### More new modes
 
 | Visual | What you see |
 |---|---|
@@ -174,7 +189,7 @@ JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and
 | **JP LED Wall** | a DJ pad grid like a Launchpad: square pads lit together on the beat, in rings, frames, crosses, X's and wipes over a level meter, changing with the part of the song |
 | **Band** | a little band on stage playing what the onset detector hears: a full kit where the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat and the crash flares on the bar; a keyboard lit by the notes being played, a bass amp whose cone pumps, and three lanes along the bottom marking every kick, snare and hat as it lands |
 
-JP Stack, Tetris, Tetris Wide, JP LED Wall and Band are for the desktop app only. The lyric modes run on Android too.
+JP Stack, Tetris, Tetris Wide, JP LED Wall, Band, Boombox and ASCII Orb are for the desktop app only. The lyric modes run on Android too.
 
 **Swell is gone.** A saved Swell opens Breakers, the other night sea. **Locket Beat's rings** fly
 past the edge of the screen now instead of fading out short of it.
@@ -242,15 +257,12 @@ the time it takes to sing, then waits for the next line. A busy lyrics server is
 again instead of counted as "no lyrics", and a song is found under a longer catalogue
 title or an artist name in another script (米津玄師 for Kenshi Yonezu).
 
-![Lyrics: a Japanese song in its own script, the line being sung lit](shots/lyrics_lyrics.webp)
-
-<sub>Lyrics, `blade-runner`: a Japanese song in its own letters, the line being sung lit pink.</sub>
-
-It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then
-the mode sends the song title and the artist name to [lrclib.net](https://lrclib.net),
-and nothing else, and only while the mode is on the screen. It is off until you turn it
-on. Answers are kept in memory while spektr runs and are gone when it quits. It needs
-the system to say what is playing, so it works on Windows and Linux.
+It has nothing to show until you ask. Press `c` and turn on **lyrics lookup**. Then, only while a lyric
+mode is on the screen, spektr sends the song's title and artist, and its length when the player gives it,
+to [lrclib.net](https://lrclib.net). If lrclib has no timed words, the same goes to the music services
+[listed below](#six-places-to-look). Nothing else is sent. It is off until you turn it on. Answers are kept
+in memory while spektr runs and are gone when it quits. It needs the system to say what is playing: on the
+desktop that is Windows and Linux.
 
 **Lyric Line** uses the same lookup and the same setting. It draws only the line being
 sung, as big as the screen lets it be, in the font you pick with Shift+F under
@@ -260,10 +272,6 @@ Graffiti, the TheDraw colour fonts Acidtronics and Adome, and more), or plain te
 fonts need a big window; a line that does not fit drops to the pixel letters. A second
 setting, **lyric line backdrop**, chooses what is behind the words: plain black (the
 default), or faint bars that move with the music.
-
-![Lyric Line: one line in big pixel letters, swept as it is sung](shots/lyrics_lyric_line.webp)
-
-<sub>Lyric Line, `blade-runner`, pixel letters: the sung part yellow, the rest waiting pink.</sub>
 
 **Bootleg** uses the same lookup and the same setting. It looks like a netrunner's terminal,
 in the spirit of Cyberpunk 2077 and Akira. It jacks in when you pick it, with a start-up screen
@@ -284,22 +292,23 @@ of the ones people sing in. A new setting, **lyrics script** (press `c`), choose
 - **Original letters** (the default): Latin with accents, Cyrillic, Greek, Chinese, Japanese
   and Korean are drawn as they are written. A wide character takes two cells, lines with no
   spaces wrap anywhere, and nothing is cut in half at the edge of the window.
-- **Native script:** every song in its own letters, the Android way. The scripts a cell cannot
-  hold are printed by the terminal as real text over empty cells: Hindi, Tamil, Bengali, Arabic,
-  Persian, Urdu, Thai and the rest. Arabic is joined and turned right to left by spektr, since
-  terminals do neither. Lyrics, Lyric Line (double size in Windows Terminal), TTY and Bootleg. With **native letters: convert**, a romanised Indian
-  song is written back in its own script. What follows about "cannot be drawn" is for the
-  other two choices.
+- **Native script:** every song in its own letters, the Android way: Hindi, Tamil, Bengali, Arabic,
+  Persian, Urdu, Thai and the rest too. On Windows with pixels on, spektr draws them, each script in its
+  own face. Elsewhere the terminal prints them as real text, and its font decides how good that looks;
+  spektr joins Arabic and turns it right to left, since terminals do neither. With **native letters:
+  convert**, a romanised Indian song is written back in its own script.
 - **English letters:** the same songs written in English letters. Russian, Greek, Korean and
   Japanese kana are romanised (not translated). Chinese characters and Japanese kanji have no
   rules to read them by, so they stay as they are.
-- **Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and Malayalam** cannot be
-  drawn in their own letters yet, so they always come out in Latin letters, whichever you
-  chose: Hindi as Hinglish ("Tum hi ho, ab tum hi ho"). The spelling comes from rules, not a
+
+With **original** and **English letters** two kinds of song are different:
+
+- **Hindi, Punjabi, Gujarati, Bengali, Odia, Tamil, Telugu, Kannada and Malayalam** come out in Latin
+  letters: Hindi as Hinglish ("Tum hi ho"). The spelling comes from rules, not a
   dictionary, so it is good and not perfect: "Kesariya" comes out "Kesriya".
-- **Says so:** Arabic and Thai. A song in either shows "These lyrics are in a
-  script spektr cannot draw yet." No rules can read them: Arabic leaves its vowels out, and Thai
-  needs a dictionary to break its words.
+- **Arabic and Thai** show "These lyrics are in a script spektr cannot draw yet." No rules can read
+  them: Arabic leaves its vowels out, and Thai needs a dictionary to break its words. Pick native script.
+
 - **Tested** in Windows Terminal, by hand and in the test suite. **Linux and macOS
   terminals are untested.** If your terminal draws a Japanese line a little too wide or
   too narrow, it may treat the invisible second cell differently, and I want to hear
@@ -313,7 +322,9 @@ that finds nothing, spektr asks the same server's search once, with the title cl
 the same song. If the lyrics found are in an Indian script, it prefers a Latin version of the
 same recording when there is one.
 
-**Six places to look.** lrclib.net first. If it has no timed words for the song, spektr
+#### Six places to look
+
+lrclib.net first. If it has no timed words for the song, spektr
 asks **Kugou**, **Kuwo**, **NetEase Cloud Music** and **QQ Music**, big music services with
 timed lyrics for many Indian, Korean, Japanese and Chinese songs. If none has any words at all,
 **JioSaavn** is asked last, for plain Indian lyrics in Latin letters. A source's words are taken only if the singer, the
@@ -432,8 +443,8 @@ edge shrinks to show how long it has left. A note stays 4 seconds, a warning 6, 
 under 3, longer when there is a lot to read. Hover to hold one; click to send it away.
 Pressing a key ten times (say `m` through the modes) gives one note that changes, not ten.
 
-![postcard banner: listening, with Skyline drawn small](shots/banner_status_postcard.webp)
-![postcard banner: sensitivity, with Skyline drawn small](shots/banner_info.webp)
+![postcard banner: listening, with Skyline drawn small](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/banner-status-postcard.webp)
+![postcard banner: sensitivity, with Skyline drawn small](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/banner-info.webp)
 
 <sub>Postcards on Skyline, `blade-runner`: the audio check, and a sensitivity change (`]`).</sub>
 
@@ -443,7 +454,7 @@ the letters, never through them. Variations of one mode share a font and move ap
 whirls, Snow snows round it, Tetris drops the letters in one by one, ECG draws a heartbeat beside
 it, Lyric Line runs marquee bulbs round its name, JP LED Wall lights pads around it.
 
-![name banner: Skyline written big with stars around it](shots/banner_status_name.webp)
+![name banner: Skyline written big with stars around it](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/banner-status-name.webp)
 
 <sub>The **name** style: Skyline's own name card.</sub>
 
@@ -454,8 +465,8 @@ the mode with no box: a stripe down the left in the warning or error colour mark
 sign (▲ or ■) leads the heading, an error's heading flashes once, and the stripe dims from the
 top as the time runs out.
 
-![a warning banner: song titles](shots/banner_warning.webp)
-![an error banner: mode stopped](shots/banner_error.webp)
+![a warning banner: song titles](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/banner-warning.webp)
+![an error banner: mode stopped](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/banner-error.webp)
 
 <sub>A warning and an error, in the theme's warning and error colours.</sub>
 
@@ -464,7 +475,7 @@ name), **name** (always the animated name) or **minimal** (glass: the words alon
 mode, no box, no bar; the picture runs up to every letter, and each letter's cell takes the picture's colour under it,
 darkened only enough to read).
 
-![minimal banner: listening, words only](shots/banner_status_minimal.webp)
+![minimal banner: listening, words only](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/banner-status-minimal.webp)
 
 <sub>The **minimal** style.</sub>
 
@@ -707,17 +718,17 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   instead of trails piling up the whole ladder.
 - **Tamil and the other Indian scripts read right in Lyric Line, Lyrics and Bootleg.** A native
   line was printed by Windows Terminal, and once it played the letters piled onto each other.
-  spektr draws those lines itself now, each script in its own free face (the tablet's); in
+  With pixels on, spektr draws those lines itself now, each script in its own free face (the tablet's); in
   Bootleg the line sits in a box in the middle of its frame, in the Gonios at the foot.
 - **The help shows how to bring your own font.** Press `h`, go to the last page: the folder, the
   key (Shift+F), what TTY takes, and the fonts spektr found. Capital keys read "shift F" there now.
   The keys page has the font card's own keys (Tab, Delete, Ctrl+O, Ctrl+X twice, a click), and
   the fonts page says which styles carry the Indian scripts and Japanese.
 - **The font list tells you what doesn't fit.** TTY is a terminal: it takes only fonts with every
-  letter one width. Press F there and a warning says which fonts are left out, your own by name.
+  letter one width. Press Shift+F there and a warning says which fonts are left out, your own by name.
 - **Every script, every lyric mode.** TTY now types Tamil, Hindi, Urdu and the rest itself,
   big, instead of handing them to the terminal. Thai, Lao, Khmer, Burmese, Tibetan, Amharic, Odia
-  and more each get a proper face. Tested: 22 scripts in all six lyric modes.
+  and more each get a proper face (Windows, pixels on). Tested: 22 scripts in six of the lyric modes.
 - **Lyric Rain waits for you.** The line being sung holds in the middle until it is sung, then the
   rain moves on. And it rains in Tamil, Hindi, Urdu and the other scripts now (Windows), in
   their own letters.
@@ -891,8 +902,8 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   the list gliding up at the screen's rate. **Lyric size** makes the words up to twice as big.
 - **Songs in their own script**, with fonts made for Japanese, Hindi, Telugu, Malayalam and
   Tamil. **Native letters** (off by default) writes Indian songs that are only online in Latin
-  letters back in their own script, for twelve languages. Lyric Line, Bootleg and TTY take a font
-  you pick, from 55.
+  letters back in their own script, for twelve languages. The styles and fonts to pick from are
+  under [Fonts](#fonts-yours-to-keep).
 
 **Picture and themes**
 

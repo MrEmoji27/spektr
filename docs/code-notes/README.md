@@ -57,7 +57,6 @@ where the note sat when it was moved.
 | [`spektr_audio/modes/scope.py`](spektr_audio/modes/scope.md) | 177 |
 | [`spektr_audio/modes/gonio_beat.py`](spektr_audio/modes/gonio_beat.md) | new |
 | [`spektr_audio/modes/spectrum.py`](spektr_audio/modes/spectrum.md) | 26 |
-| [`spektr_audio/modes/terrain.py`](spektr_audio/modes/terrain.md) | 101 |
 | [`spektr_audio/modes/tetris.py`](spektr_audio/modes/tetris.md) | 40 |
 | [`spektr_audio/modes/wild.py`](spektr_audio/modes/wild.md) | 98 |
 | [`spektr_audio/motion.py`](spektr_audio/motion.md) | 81 |
@@ -132,7 +131,6 @@ where the note sat when it was moved.
 | [`android/app/src/main/kotlin/dev/spektr/FrameBuf.kt`](android/app/src/main/kotlin/dev/spektr/FrameBuf.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/GoogleFonts.kt`](android/app/src/main/kotlin/dev/spektr/GoogleFonts.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/GridRenderer.kt`](android/app/src/main/kotlin/dev/spektr/GridRenderer.md) | new |
-| [`android/app/src/main/kotlin/dev/spektr/HeroPulse.kt`](android/app/src/main/kotlin/dev/spektr/HeroPulse.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/LyricOverlay.kt`](android/app/src/main/kotlin/dev/spektr/LyricOverlay.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/LyricStage.kt`](android/app/src/main/kotlin/dev/spektr/LyricStage.md) | new |
 | [`android/app/src/main/kotlin/dev/spektr/MainActivity.kt`](android/app/src/main/kotlin/dev/spektr/MainActivity.md) | new |
