@@ -32,23 +32,18 @@ def test_exit_closes_every_open_recorder_and_stops_every_capture():
     assert cap.stop_asked and not cap._running
 
 
-def test_the_exit_handler_is_registered_once():
-    import atexit
+def test_the_exit_handler_is_registered_once(monkeypatch):
+    """soundcard is a stand-in: the real one needs a sound server just to be imported on Linux
+    (OSError with no PulseAudio library, AssertionError with the library and no server)."""
+    import sys
+    import types
 
     calls = []
-    real = atexit.register
-    atexit.register = lambda fn: calls.append(fn)
-    try:
-        hooked, C._HOOKED = C._HOOKED, False
-        try:
-            C.load_soundcard()
-            C.load_soundcard()
-        except (ImportError, OSError):                 # no soundcard, or no PulseAudio library
-            return                                     # nothing to hook
-        finally:
-            C._HOOKED = hooked or C._HOOKED
-    finally:
-        atexit.register = real
+    monkeypatch.setitem(sys.modules, "soundcard", types.ModuleType("soundcard"))
+    monkeypatch.setattr(C.atexit, "register", calls.append)
+    monkeypatch.setattr(C, "_HOOKED", False)
+    C.load_soundcard()
+    C.load_soundcard()
     assert calls == [C._close_open_streams]
 
 
