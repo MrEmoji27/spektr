@@ -116,6 +116,8 @@ jobs:
           path: dist/*
 
   publish:
+    # A tag only. Run by hand on a branch, the rest is a test build: a version on PyPI can never be replaced.
+    if: startsWith(github.ref, 'refs/tags/')
     needs: [wheels, pure]
     runs-on: ubuntu-latest
     environment: pypi
