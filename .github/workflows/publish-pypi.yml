@@ -65,6 +65,10 @@ jobs:
           CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-*"
           CIBW_SKIP: "*-win32 *_i686 *-musllinux_*"
           CIBW_ARCHS_MACOS: "x86_64 arm64"
+          # The test installs the wheel with its dependencies. The newest numpy has no wheel for
+          # the old Linux image, and pip would try to compile it with a gcc it refuses: take the
+          # newest numpy that comes ready-made.
+          CIBW_ENVIRONMENT: "PIP_ONLY_BINARY=numpy"
           # The wheel must carry the writer, and the writer must load: a wheel without it is
           # what this job exists to stop.
           CIBW_TEST_COMMAND: >-
