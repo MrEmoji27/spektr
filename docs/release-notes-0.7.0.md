@@ -663,7 +663,7 @@ moved with it.
 
 ### What has not been checked
 
-Tested by hand in Windows Terminal and by the test suite (about 4,590 tests) on Windows. The
+Tested by hand in Windows Terminal and by the test suite (about 4,660 tests) on Windows. The
 Windows setup was installed and uninstalled silently into a fresh folder, and the Linux binary
 and install.sh were run in WSL (Ubuntu 24.04) as a new user would. The one-line install was run on
 Windows PowerShell 5.1 and in WSL under dash and bash: new, update, a broken download, a release that is not there, spektr
