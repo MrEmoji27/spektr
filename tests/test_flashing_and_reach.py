@@ -36,6 +36,15 @@ def test_android_names_the_ones_it_has():
     assert listed == {n for n in M.FLASHES if not n.endswith(" (o)")} - M.DESKTOP_ONLY
 
 
+def test_android_says_it_on_the_about_page_and_never_over_the_start():
+    """A dialog on the first home screen lay over the start animation and the hero text."""
+    screen = _kt("SpektrScreen.kt")
+    assert screen.count("FLASHING_MODES") == 2, "the list, and the about page that prints it"
+    start = screen.split("if (introDone && palette != null", 1)[1].split("StartScreen(", 1)[0]
+    assert "lash" not in start
+    assert "flash_note" not in _kt("EngineManager.kt")
+
+
 def test_the_mode_list_and_the_help_say_it():
     from spektr_audio.ui import app as A
 

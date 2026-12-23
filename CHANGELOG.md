@@ -13,8 +13,8 @@ port version that is.
 
 **A warning about flashing light (2026-12-23).** Nineteen modes flash a large part of the picture more
 than three times a second on fast music, the limit WCAG 2.3.1 sets for photosensitive people. Nothing said
-so. Now the README, the welcome panel, the first page of help, the mode list and a one-time note on
-Android do, and Android keeps it in settings, about. Measured on real songs, not certified.
+so. Now the README, the welcome panel, the first page of help and the mode list do, and on Android
+settings, about. Measured on real songs, not certified.
 
 **Android: easier to read, and to use without seeing it (2026-12-23).** Small text was a fixed share of
 the theme's text colour: fine on black, under 2 to 1 on a light theme. It now takes as much as the theme

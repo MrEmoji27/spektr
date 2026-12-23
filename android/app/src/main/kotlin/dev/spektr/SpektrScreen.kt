@@ -236,7 +236,7 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
             }
         }
         if (introDone && palette != null && !EngineManager.debugClean) {
-            if (EngineManager.flashNote) FlashNote(palette) else AccessNote(palette)
+            AccessNote(palette)
         }
         if (!introDone && error == null) {
             StartScreen(
@@ -534,34 +534,7 @@ private fun AccessNote(palette: Palette) {
     }
 }
 
-/** Once, on the first home screen: some modes flash, and which. The names are modes/__init__.py's FLASHES. */
-@Composable
-private fun FlashNote(palette: Palette) {
-    val fg = Color(palette.fg)
-    val close = { EngineManager.flashNoteSeen() }
-    Dialog(onDismissRequest = close) {
-        Column(
-            Modifier.widthIn(max = 380.dp)
-                .background(Color(palette.bg), RoundedCornerShape(20.dp))
-                .border(1.dp, fg.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Text("some modes flash", color = fg, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            for (line in listOf(
-                "With fast music some modes flash more than three times a second. If flashing light can " +
-                    "start a seizure for you, leave these alone:",
-                FLASHING_MODES,
-                "Others can flash too: this was measured, not certified. Shuffle picks from all of them. " +
-                    "This note stays in settings, about.",
-            )) Text(line, color = palette.soft(0.72f), fontSize = 13.sp, lineHeight = 18.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Chip("ok", palette, kind = ChipKind.Accent, onClick = close)
-            }
-        }
-    }
-}
-
+/** The modes that flash fast, for the about page. The names are modes/__init__.py's FLASHES. */
 private const val FLASHING_MODES = "Arcs, Bars, Bricks, Chladni Extreme, Chladni Flow, Columns, Dither Storm, " +
     "Dither Storm Extreme, Flame, Ladder, Mirror, Pulse, Radial, Scatter, VU."
 

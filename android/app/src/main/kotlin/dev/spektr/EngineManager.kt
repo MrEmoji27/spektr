@@ -47,7 +47,6 @@ object EngineManager {
     private const val KEY_THEME = "theme"
     private const val KEY_OLED = "oled"
     private const val KEY_SCREENSAVER = "screensaver"
-    private const val KEY_FLASH_NOTE = "flash_note_seen"
 
     /** The GPU test: seconds a mode settles (its detail steered) before it is measured, then measured. */
     private const val GPU_TEST_SETTLE_MS = 2000L
@@ -424,7 +423,6 @@ object EngineManager {
                 mode = store.getString(KEY_MODE, null)?.takeIf { it in e.modes } ?: DEFAULT_MODE
                 oled = store.getBoolean(KEY_OLED, false)
                 screensaver = store.getBoolean(KEY_SCREENSAVER, true)
-                flashNote = !store.getBoolean(KEY_FLASH_NOTE, false)
                 oledShift = store.getBoolean(KEY_OLED_SHIFT, true)
                 treeColours = e.setTreeColours(store.getBoolean(KEY_TREE_COLOURS, true))
                 treePalette = runCatching { e.treePalette() }.getOrNull()
@@ -525,15 +523,6 @@ object EngineManager {
     /** The permission is there again (given in Android's settings): the note about it has nothing left to say. */
     fun audioPermissionBack() {
         if (captureNote == CaptureNote.NoMicrophone) captureNote = null
-    }
-
-    /** The note about flashing modes is due: on the first home screen, until "ok". */
-    var flashNote by mutableStateOf(false)
-        private set
-
-    fun flashNoteSeen() {
-        flashNote = false
-        prefs?.edit()?.putBoolean(KEY_FLASH_NOTE, true)?.apply()
     }
 
     fun setGrid(w: Int, h: Int) {

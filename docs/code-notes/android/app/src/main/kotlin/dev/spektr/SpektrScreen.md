@@ -466,8 +466,9 @@ at home and while capturing alike. No player, no buttons, and the deck is as bef
 Taps on a panel must not reach the scrim behind it. That was an empty `clickable`, which made the panel one
 button with all its text as the name. `detectTapGestures { }` eats the tap and says nothing.
 
-## `CaptureTrouble` and `FlashNote`
+## `CaptureTrouble`, and the words about flashing
 
 `CaptureTrouble` is one line over the deck, a live region, from `EngineManager.captureNote`; pressing start clears it.
-A refused microphone used to set `error`, which replaces the whole screen and cannot be left. `FlashNote` is
-shown once, before the note about lyrics; the same words stay on the about page.
+A refused microphone used to set `error`, which replaces the whole screen and cannot be left.
+`FLASHING_MODES` is on the about page only. A dialog on the first home screen lay over the start animation and
+the hero text, and came back until it was answered.
