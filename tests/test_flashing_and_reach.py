@@ -83,16 +83,17 @@ def test_opening_a_panel_folds_a_plain_banner_over_it_and_keeps_a_warning(tmp_pa
         app = _app(tmp_path)
         async with app.run_test(size=(60, 16)) as pilot:
             await pilot.pause(0.2)
-            app.notify("listening to the speakers", title="listening", timeout=30)
+            app.notify("a plain notice", title="plain", timeout=30)
             app.notify("the sound device went away", title="device", severity="warning", timeout=30)
             await pilot.pause(1.0)
             await pilot.press("h")
             await pilot.pause(0.3)
-            seen.update({b.severity: b.leaving for b in app._banners.query(banner.Banner)})
+            # By name: the app hears the real machine and may raise a notice of its own meanwhile.
+            seen.update({b.heading: b.leaving for b in app._banners.query(banner.Banner)})
 
     asyncio.run(run())
-    assert seen.get("information", True) is True, "folding, or already gone"
-    assert seen["warning"] is False
+    assert seen.get("plain", True) is True, f"neither folding nor gone: {seen}"
+    assert seen["device"] is False, seen
 
 
 # ── Android: quiet text and what a screen reader hears ───────────────────────
