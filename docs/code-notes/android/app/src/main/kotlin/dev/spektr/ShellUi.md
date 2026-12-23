@@ -145,9 +145,9 @@ for a name whose face is unknown.
 
 ## `StepRepeat`
 
-The bar is centred and as wide as its chips. The font chip is there on some lyric modes only, so stepping from
+The deck is centred and as wide as its chips. The font chip is there on some lyric modes only, so stepping from
 TTY to Lyric Gonio moves "next mode" 45 dp, and a second tap in the same place opened the theme sheet. Pinning
-the bar's left end cured it and left the bar off centre, which looks like a mistake. So the bar moves, and the tap
+the deck's left end cured it and left the deck off centre, which looks like a mistake. So the deck moves, and the tap
 is read for what it means: a press within 24 dp of the last step, less than 0.9 s after it, is that step again.
 `repeatSteps` sees it before the chips do and keeps it from them.
 

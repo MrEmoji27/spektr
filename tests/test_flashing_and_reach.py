@@ -136,11 +136,11 @@ def test_a_refused_microphone_or_a_failed_start_leaves_the_app_up():
 
 
 def test_a_quick_second_tap_on_next_mode_is_another_step():
-    """The centred bar moves when a chip comes or goes; the tap that follows must not open a list."""
+    """The centred deck moves when a chip comes or goes; the tap that follows must not open a list."""
     shell = (KOTLIN / "ShellUi.kt").read_text(encoding="utf-8")
     assert "modifier.repeatSteps()" in shell
     assert "StepRepeat.step(onPrev)" in shell and "StepRepeat.step(onNext)" in shell
-    assert "PointerEventPass.Initial" in shell, "the bar must see the press before its chips do"
+    assert "PointerEventPass.Initial" in shell, "the deck must see the press before its chips do"
 
 
 def test_a_message_on_the_stage_is_not_dimmed_with_the_picture():

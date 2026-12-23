@@ -21,7 +21,7 @@ the theme's text colour: fine on black, under 2 to 1 on a light theme. It now ta
 needs for 4.5 to 1. Switches and choices tell a screen reader what they are and which one is on, and an
 open panel is no longer one big button to it.
 
-**Android: tap, tap, tap is next, next, next (2026-12-23).** The bar is centred, so a chip that came or
+**Android: tap, tap, tap is next, next, next (2026-12-23).** The deck is centred, so a chip that came or
 went with the mode (font, the player's keys) moved every button 45 dp, and the next tap opened a list.
 A quick tap where "next mode" just was now means next mode.
 

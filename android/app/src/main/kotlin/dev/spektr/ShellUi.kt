@@ -308,7 +308,7 @@ fun MediaStepper(palette: Palette) {
     }
 }
 
-/** The last step of the mode, and where the finger was. The bar is centred, so a chip that comes or goes with the
+/** The last step of the mode, and where the finger was. The deck is centred, so a chip that comes or goes with the
  *  mode (font, the player's keys) moves every button under a finger that taps on. */
 private object StepRepeat {
     var pressed = Offset.Unspecified
@@ -330,7 +330,7 @@ private object StepRepeat {
     private const val REPEAT_NS = 900_000_000L
 }
 
-/** A tap where "next mode" just was means next mode, whatever chip the bar has moved there since. */
+/** A tap where "next mode" just was means next mode, whatever chip the deck has moved there since. */
 private fun Modifier.repeatSteps(): Modifier = composed {
     val origin = remember { arrayOf(Offset.Zero) }
     onGloballyPositioned { origin[0] = it.positionInRoot() }.pointerInput(Unit) {
