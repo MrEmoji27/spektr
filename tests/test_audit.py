@@ -44,9 +44,7 @@ SELF_ANIMATING = {
     # flows while the music is playing
     # (and JP Stack, whose bulbs keep falling in while a bar builds toward a
     # steady level)
-    # (and Tetris Wide: with no tempo its four boards play on their own
-    # timer, staggered, so one of them drops a piece inside the test)
-    "JP Panel", "JP Tracker", "JP Stack", "Locket Beat", "Tetris Wide",
+    "JP Panel", "JP Tracker", "JP Stack", "Locket Beat",
     # (and Lanterns: the water trembles, the stars twinkle and the lanterns climb on their own)
     "Lanterns",
     # (and Skyline: the traffic rolls, the stars twinkle, the tower lights blink slowly with no beat)

@@ -64,7 +64,7 @@ def _slammed(name, group="wild", w=160, h=48):
 def test_storms_and_games_slam_their_own_way_and_crosscurrent_hardest():
     before_codes, before_cidx = _picture(160, 48)
     lit_before = int((before_codes != 0x2800).sum())
-    storm, game = _slammed("Riptide"), _slammed("Tetris")
+    storm, game = _slammed("Riptide"), _slammed("Falling Bricks")
     flagship = _slammed("Crosscurrent", "scenes")
     grown = {n: int((o[0] != 0x2800).sum()) for n, o in
              (("storm", storm), ("game", game), ("flagship", flagship))}

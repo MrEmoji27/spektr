@@ -394,7 +394,7 @@ def jp_drift(ctx: Ctx):
 
 
 @mode("JP Stack", group="jp", after="JP Drift",
-      blurb="the meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris")
+      blurb="the meter standing on the floor, its bars built by bulbs that drop in from the top and stack up")
 def jp_stack(ctx: Ctx):
     """The meter, grown a bulb at a time by pieces that fall from the top and stack."""
     rows, w = ctx.h, ctx.w

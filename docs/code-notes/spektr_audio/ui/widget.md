@@ -876,7 +876,7 @@ banner. `_paint` placed the direct writer at `_direct_region()` (the rows the he
 footer leave free, starting at screen row 1 with the header up) but handed it the whole frame,
 whose row 0 belongs under the header. So with no banner up every row sat one row too low and
 the last frame row went past the footer. A banner switches painting to Textual, which puts
-row `i` on row `i`, and the picture jumped up a row: the Tetris floor lifted off the footer.
+row `i` on row `i`, and the picture jumped up a row: the Falling Bricks floor lifted off the footer.
 Now the frame is cut to the free rows (`rows = slice(top, top + region.height)`), the same
 for `cidx`, `bidx` and `clear`, so both painters agree. Test:
 `test_direct_writer.py::test_the_direct_writer_puts_every_row_where_textual_would`.

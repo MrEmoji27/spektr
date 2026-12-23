@@ -4,7 +4,7 @@ The postcard banner's picture: the screen shrunk into the card, in braille.
 
 **Why not draw the mode small?** That was the old way (`widget.mini_frame`): the mode drawn a
 second time at 48 x 7 cells. Eleven modes could not draw that small (Keys, Band, Boombox, ASCII Orb,
-Tetris, Tetris Wide, Spider Lily, four JP modes) and fell back to the name card. Many more came out
+Falling Bricks, Falling Bricks Wide, Spider Lily, four JP modes) and fell back to the name card. Many more came out
 as a flat line or a few specks: a mode's idea needs room. And it cost a second mode draw a frame.
 
 **Why not half blocks?** The first cut (2026-12-03) summed each cell's light into two half-block

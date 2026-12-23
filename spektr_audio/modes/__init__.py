@@ -403,7 +403,7 @@ FLASHES = frozenset({
     "Radial", "Radial (o)", "Scatter", "VU",
 })
 
-DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band", "Boombox", "ASCII Orb"})
+DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Falling Bricks", "Falling Bricks Wide", "Band", "Boombox", "ASCII Orb"})
 
 #: The modes that draw the words of the song, and so need the lookup.
 LYRIC_MODES = frozenset({"Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain"})

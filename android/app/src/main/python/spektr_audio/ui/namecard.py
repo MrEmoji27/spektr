@@ -41,7 +41,7 @@ PREFER = {
 PICK = {
     "Maelstrom": "whirl", "Maelstrom (o)": "dissolve", "Kaleidoscope": "whirl",
     "Matrix": "rain", "Rain": "rain", "Snow": "snow", "Ember": "fire", "Flame": "fire",
-    "Fireworks": "sparkle", "Tetris": "drop", "Tetris Wide": "pads", "JP LED Wall": "pads",
+    "Fireworks": "sparkle", "Falling Bricks": "drop", "Falling Bricks Wide": "pads", "JP LED Wall": "pads",
     "ECG": "beat", "ECG (o)": "scope", "Boot": "type", "Bootleg": "glitch", "TTY": "scan", "Retro": "scan", "Shatter": "glitch",
     "Bars": "meter", "Supernova": "ripple", "Warp": "stars", "Tunnel": "ripple",
     "Sonar": "ripple", "Dither": "dissolve", "Lyrics": "type", "Lyric Line": "marquee", "Lyric Gonio": "whirl",
@@ -73,7 +73,7 @@ PICK = {
 # effects alone. No two members of one share an effect.
 FAMILIES = (
     ("Ladder", "Mirror"), ("Scope", "Scope (o)"), ("ECG", "ECG (o)"), ("Gonio", "Gonio Beat"),
-    ("Radial", "Radial (o)"), ("Sonar", "Sonar (o)"), ("Tunnel", "Tunnel In"), ("Tetris", "Tetris Wide"),
+    ("Radial", "Radial (o)"), ("Sonar", "Sonar (o)"), ("Tunnel", "Tunnel In"), ("Falling Bricks", "Falling Bricks Wide"),
     ("Lyrics", "Lyric Line", "Bootleg", "TTY", "Lyric Gonio", "Lyric Gonio Hollow", "Lyric Rain"),
     ("Plasma", "Plasma (o)"),
     ("Chladni", "Chladni (o)", "Chladni Flow", "Chladni Flow (o)", "Chladni Extreme", "Chladni Extreme (o)"),

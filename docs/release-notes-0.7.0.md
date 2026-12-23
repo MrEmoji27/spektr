@@ -31,7 +31,7 @@ The biggest spektr yet. In short:
   as many. Windows Terminal and Ghostty can glow. In the lyric modes Windows Terminal's glow pulls
   in tight, so a line never glows into the one under it.
 - **New things to watch.** Twenty-five new modes: ten scenes for music with no words (Lanterns,
-  Skyline, Night Train, Christmas Tree and more), the seven lyric modes, two Tetris boards, JP Stack,
+  Skyline, Night Train, Christmas Tree and more), the seven lyric modes, two brick walls that build themselves, JP Stack,
   JP LED Wall, Band, Boombox, ASCII Orb and Gonio Beat. And a rebuilt Boot.
 - **Every hit, on every mode.** Kick, snare and hats each land their own way, and the wild and
   scene modes play the beat.
@@ -62,7 +62,7 @@ did not work. Now it tracks the beat the way beat trackers do, and counts the
 bars on the same clock. On 40 songs it had never heard, it now misses the
 beat on 7 of them. Before, it missed it on 38.
 
-Everything else in this release stands on that: pads, Tetris and lyrics that land
+Everything else in this release stands on that: pads, bricks and lyrics that land
 on the beat, and an app that looks like one thing from the first frame to the last.
 
 - **It listens for where hits start**, then lines them up against each other,
@@ -176,9 +176,9 @@ JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and
 
 | Visual | What you see |
 |---|---|
-| **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top like Tetris pieces and stack up |
-| **Tetris** | a Tetris board that plays itself: each piece falls into view and lands on a beat, kicks and snares choose the shape, and four lines at once sweep away in sparks |
-| **Tetris Wide** | four Tetris games merged into one well forty columns wide: four pieces in the air at once, landing on different parts of the beat, lines clearing all the way across |
+| **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top and stack up |
+| **Falling Bricks** | a wall that builds itself: a crane lowers a brick on a rope and lays it on the beat, kicks bring the big ones, and full rows sweep away in sparks |
+| **Falling Bricks Wide** | four cranes on one wide wall: four bricks in the air at once, landing on different parts of the beat, rows clearing all the way across |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 | **Lyric Line** | only the line being sung, as big as fits, in one of 27 fonts, rising into place and lit as it is sung |
 | **Bootleg** | a netrunner's terminal: the line cut out of a live log, the word being said on fire, the spectrum on the side, its own jack-in boot |
@@ -189,7 +189,7 @@ JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and
 | **JP LED Wall** | a DJ pad grid like a Launchpad: square pads lit together on the beat, in rings, frames, crosses, X's and wipes over a level meter, changing with the part of the song |
 | **Band** | a little band on stage playing what the onset detector hears: a full kit where the kick drum swells on every kick, the snare sparks on every snare, the hi-hat snaps shut on every hat and the crash flares on the bar; a keyboard lit by the notes being played, a bass amp whose cone pumps, and three lanes along the bottom marking every kick, snare and hat as it lands |
 
-JP Stack, Tetris, Tetris Wide, JP LED Wall, Band, Boombox and ASCII Orb are for the desktop app only. The lyric modes run on Android too.
+JP Stack, Falling Bricks, Falling Bricks Wide, JP LED Wall, Band, Boombox and ASCII Orb are for the desktop app only. The lyric modes run on Android too.
 
 **Swell is gone.** A saved Swell opens Breakers, the other night sea. **Locket Beat's rings** fly
 past the edge of the screen now instead of fading out short of it.
@@ -222,7 +222,7 @@ Warp jumps to hyperspace at the drop. Keys strikes its low, middle and top keys 
 and hats, and Auroras ripples on the snare. Every one of them is calmer in a quiet part and wilder
 at the drop.
 
-**Changing mode.** The wild family (Riptide, Shatter, Tetris and the rest) has its own
+**Changing mode.** The wild family (Riptide, Shatter, Falling Bricks and the rest) has its own
 morph now: two jagged fronts clash in from the sides. The lyric modes draw themselves in
 instead of diving like the scenes. And a third morph to pick in settings, swarm: half the old
 picture's dots fly across and land in the new mode while it draws in around them.
@@ -451,7 +451,7 @@ Pressing a key ten times (say `m` through the modes) gives one note that changes
 The lyric modes draw their words small instead, and before a picture is drawn the postcard shows
 the mode's name: big capitals in pixel blocks, always readable, moving the mode's own way round
 the letters, never through them. Variations of one mode share a font and move apart. Maelstrom
-whirls, Snow snows round it, Tetris drops the letters in one by one, ECG draws a heartbeat beside
+whirls, Snow snows round it, Falling Bricks drops the letters in one by one, ECG draws a heartbeat beside
 it, Lyric Line runs marquee bulbs round its name, JP LED Wall lights pads around it.
 
 ![name banner: Skyline written big with stars around it](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/banner-status-name.webp)
@@ -680,7 +680,7 @@ and install.sh were run in WSL (Ubuntu 24.04) as a new user would. The one-line 
 Windows PowerShell 5.1 and in WSL under dash and bash: new, update, a broken download, a release that is not there, spektr
 still running, PATH.
 Not yet checked: the one-line install on a Mac, on Alpine and on Windows for ARM; Linux and macOS terminals, the Android app on a real phone, and these new
-things with real music in a real terminal on anything but the author's machine: Tetris
+things with real music in a real terminal on anything but the author's machine: Falling Bricks
 Wide's merged well, the rebuilt Boot and its control room, JP LED Wall, the reworked wild and
 scene modes, the Lyric Line fonts and your own fonts, the startup screen, the banners' name
 cards and styles, the twelve light themes, every hit and Gonio Beat on real music, the

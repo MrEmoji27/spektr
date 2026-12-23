@@ -184,8 +184,8 @@ column and then the right.
 | **Twin Storms** | two whirlpools, flung wide and whipped round on every beat, trading streams across the middle; past 124 bpm they join into one infinity loop | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
 | **Arc Storm** | lightning: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt every bar | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
 | **Shatter** | glass: the kick blows it apart, the snare cracks it, a build fills it with cracks, the drop breaks it | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
-| **Tetris** | a Tetris board that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Drift** | the meter's top bulb holds where the bar peaked, then falls after it |
-| **Tetris Wide** | four Tetris games merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top like Tetris |
+| **Falling Bricks** | a wall that builds itself: a crane lays a brick on every beat, and kicks bring the big ones | **JP Drift** | the meter's top bulb holds where the bar peaked, then falls after it |
+| **Falling Bricks Wide** | four cranes build one wide wall, four bricks in the air, landing on different parts of the beat | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top and stack up |
 | **Warp** | starfield, accelerating with the music | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
 | **Matrix** | digital rain, falling faster when it's loud | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
 | **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
@@ -197,7 +197,7 @@ column and then the right.
 The nine **JP** modes are inspired by Japanese audio hardware. The first four
 are the LED level meters on in-dash head units and equalisers: the same meter,
 the unlit bulbs faint dots behind it, and each adds one idea from another
-mode: **Keys**' note roll, **Rain**'s falling drops, **Radial**'s circle, and for **JP Stack** the falling blocks of Tetris, which drop
+mode: **Keys**' note roll, **Rain**'s falling drops, **Radial**'s circle, and for **JP Stack** the falling bulbs, which drop
 in from the top to build each bar. They
 light in three colour zones, low, middle and top, the way car stereo meters are
 printed.
@@ -236,10 +236,10 @@ lightning across the whole screen, glass that breaks where a hit lands. They pla
 a kick, a snare and a hat each do their own thing, the bar sets the big moments, and they build
 with the song and break wide open at the drop.
 
-The wild group (those four and the two Tetris modes) and Crosscurrent slam on every beat, for
+The wild group (those four and the two brick modes) and Crosscurrent slam on every beat, for
 rave, EDM, acid and metal: the picture punches out from the middle and its lit cells flare up the
 theme's ramp, harder on the downbeat, hardest on a drop, spent inside a third of a beat so the
-next lands clean. The four are struck with a jolt to the side; the Tetris boards do not zoom, so
+next lands clean. The four are struck with a jolt to the side; the brick walls do not zoom, so
 they stay readable, and flare and bump a row. Crosscurrent hits hardest: every beat also throws
 its tunnel forward, kicks its spin and runs a sweep round its spokes. The beat comes from the
 beat clock. It is motion and a few steps of colour, never a whole-screen flash.
@@ -770,7 +770,7 @@ written for the terminal works on the phone the day it is written.
 
 | | desktop | Android |
 |---|---|---|
-| modes | 93 | 86: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
+| modes | 93 | 86: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Falling Bricks, Falling Bricks Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
 | themes | 80 | 80, plus your own from the editor |
 | frame rate | 60, or your display's | 60 by default; 30, 90 or 120 in settings |
 | rendering | terminal cells | cells, **smooth** (the field drawn as a picture), or **drawn by the GPU** at the screen's own detail: 44 modes, see below |

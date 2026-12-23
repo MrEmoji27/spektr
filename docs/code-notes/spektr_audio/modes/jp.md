@@ -439,7 +439,7 @@ nothing whatever its index says (see tests/test_blank_runs.py).
 
 Added 2026-09-29: the meter stands on the floor as usual
 and follows the spectrum, but a bar *grows* by bulbs that fall in from the top
-of the frame like Tetris pieces and land on the stack.
+of the frame and land on the stack.
 
 Per band there is a stack height (whole bulbs) and a target: the bulbs the
 band's level would light (`crest_bulb + 1`, clipped to the column). A band whose

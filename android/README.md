@@ -51,8 +51,8 @@ editor (a strip of the colours being made, a joined control to pick which colour
 for it with the picture following, a switch for your own background and text, and a note when
 yours looks like a theme that exists). On Christmas Tree the picker also offers `christmas (this
 mode)`, the tree's own colours, on unless another theme is picked on it. The twelve `(o)` mode variants are not offered:
-they use Unicode 16 octants, which no Android font currently provides. Tetris,
-Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop.
+they use Unicode 16 octants, which no Android font currently provides. Falling Bricks,
+Falling Bricks Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop.
 
 Lyrics can come in the song's own script (settings, lyrics script: native): Japanese, Arabic,
 Thai, Malayalam and the rest, drawn by Android's own text engine over the grid, right to left

@@ -333,7 +333,7 @@ SLAM_STYLES = {
     "games": {"zoom": 0.0, "lift": 0.55, "shake": 0.0, "bump": 1},
 }
 SLAM_MODES = {"Crosscurrent": {"zoom": 0.14, "lift": 0.45, "shake": 0.006, "bump": 0}}
-SLAM_GAMES = frozenset({"Tetris", "Tetris Wide"})
+SLAM_GAMES = frozenset({"Falling Bricks", "Falling Bricks Wide"})
 SLAM_DROP = {"zoom": 0.16, "lift": 0.45}     # added on a drop
 SLAM_DECAY = 0.12          # of a beat; at most 45 ms (was 0.22 / 70 ms: zoomed 240 ms of a 385 ms beat)
 SLAM_DECAY_MAX_S = 0.045

@@ -229,7 +229,7 @@ def test_a_name_card_spells_the_name_and_moves():
     rows = _card_frame("Bars", 2.0, h=3, w=60)
     flat = "".join(r.plain for r in rows).replace(" ", "")
     assert flat                                                       # drawn, in a font
-    for name in ("Maelstrom", "Tetris", "Snow", "ECG", "Boot"):
+    for name in ("Maelstrom", "Falling Bricks", "Snow", "ECG", "Boot"):
         frames = {"|".join(r.plain for r in _card_frame(name, t)) for t in (0.2, 0.9, 1.7, 2.6)}
         assert len(frames) > 1, name
 
@@ -774,7 +774,7 @@ def test_a_mode_that_draws_nothing_small_gets_its_name_instead(tmp_path):
         app = _bare_app(tmp_path)
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause(0.2)
-            app.viz.set_mode("Tetris Wide")
+            app.viz.set_mode("Falling Bricks Wide")
             await pilot.pause(0.1)
             seen["mini"] = app.viz.mini_frame(50, 5)
             app.notify("[b]source[/b]  x", title="listening", timeout=30)

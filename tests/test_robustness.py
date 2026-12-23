@@ -207,7 +207,7 @@ def test_the_key_estimator_survives_any_chroma(seed):
 
 SIZES = [(1, 1), (2, 2), (5, 3), (7, 4), (8, 5), (19, 6), (20, 6), (23, 9), (24, 12), (31, 13),
          (60, 16), (97, 31), (120, 30), (200, 50), (400, 100)]
-MODES = ["Tetris", "Tetris Wide", "JP Stack", "JP LED Wall", "JP Sequencer", "Lyrics", "Locket Beat", "JP Bars", "JP Drift"]
+MODES = ["Falling Bricks", "Falling Bricks Wide", "JP Stack", "JP LED Wall", "JP Sequencer", "Lyrics", "Locket Beat", "JP Bars", "JP Drift"]
 
 
 def _fn(name):
@@ -271,7 +271,7 @@ def test_the_new_modes_survive_a_resize_in_the_middle(name):
         assert out[0].shape == (h, w)
 
 
-def test_tetris_never_leaves_a_stack_that_reaches_the_top_for_long():
+def test_falling_bricks_never_leaves_a_stack_that_reaches_the_top_for_long():
     rng = random.Random(3)
     state: dict = {}
     top_rows = 0
@@ -280,8 +280,8 @@ def test_tetris_never_leaves_a_stack_that_reaches_the_top_for_long():
         c.lyric = None
         c.silent, c.energy, c.dt, c.tempo_bpm, c.onsets = False, 0.5, 1 / 60, 120.0, 0
         c.beat_phase = (i / 30.0) % 1.0
-        M.get("Tetris").fn(c)
-        s = next(v for k, v in state.items() if k[0] == "tetris")
+        M.get("Falling Bricks").fn(c)
+        s = next(v for k, v in state.items() if k[0] == "falling_bricks")
         if s["board"][:3].any():
             top_rows += 1
     assert top_rows < 60 * 30, "the AI spent over 30 s of 4 minutes with a stack near the top"

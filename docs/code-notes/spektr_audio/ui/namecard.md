@@ -11,7 +11,7 @@ same (effect, variant) pair, and font assignment uses semantic grouping. Built o
 list (`_plan`, cached on the list).
 
 - `PICK` names the effect for every mode: Maelstrom whirls, Snow snows,
-  Tetris drops its letters in, ECG gets a heartbeat line, JP LED Wall lights pads, Boot types.
+  Falling Bricks drops its letters in, ECG gets a heartbeat line, JP LED Wall lights pads, Boot types.
 - A mode not in `PICK` (a new one) takes an effect from its group's `PREFER` list, the least used one first, so
   the 21 effects spread out (3 to 6 modes each) instead of piling onto one.
 - The variant counts how many modes took that effect before. It turns the direction

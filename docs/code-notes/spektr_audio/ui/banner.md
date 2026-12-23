@@ -204,9 +204,9 @@ Barebones still wins: plainer than `minimal`, with no motion either.
 
 ## Letters, not postcards (2026-10-03, after a screenshot)
 
-The "song titles" warning over Tetris Wide was messy. Three things were wrong in it.
+The "song titles" warning over Falling Bricks Wide was messy. Three things were wrong in it.
 
-- **An empty picture.** Tetris Wide cannot draw at 50 x 5 and returns a blank frame, not an
+- **An empty picture.** Falling Bricks Wide cannot draw at 50 x 5 and returns a blank frame, not an
   error, so `mini_frame` handed back four rows of spaces and the card had a hole. `mini_frame`
   now returns None for a frame that is only blanks (`_BLANKS`: space and the empty braille
   cell), and the card shows the name card instead. A mode that is blank in silence (Bars with

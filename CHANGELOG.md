@@ -1819,25 +1819,24 @@ up to four frames in ten. The **JP LED Wall** grew out of the same work; it was 
 once, redesigned as a DJ pad grid, and is in this release (see below).
 
 **JP Stack.** A new JP meter that stands on the floor, but whose bars are
-built by bulbs dropping in from the top like Tetris pieces and stacking up.
+built by bulbs dropping in from the top and stacking up.
 The bar still follows the music; the fall is how it grows. Desktop only for
 now.
 
-**Tetris.** A new wild mode: a Tetris board that plays itself. A piece falls into
-view over a whole beat and lands exactly on the next one, sliding smoothly instead
-of hopping a cell at a time. Kicks, snares and hats choose the shape. The player
-keeps the right-hand column open and drops an I piece in for four lines at once,
-which sweeps away in a shower of sparks, and it leaves about a third as many holes
-as the first version did. Cells are bevelled, the walls are bass and treble meters,
-and when the board fills it greys, wipes away and waits before starting again.
-Desktop only for now.
+**Falling Bricks.** A new wild mode: a wall that builds itself. A crane lowers a brick on a
+rope over a whole beat and lays it exactly on the next one, sliding smoothly instead of
+hopping a cell at a time. Kicks bring the big bricks, snares the plain ones, hats the small
+ones. The bricks come in five sizes, solid, with mortar between them, and no two are quite
+the same shade. The builder keeps the right-hand column open and stands a brick up in it to
+finish several rows at once, which sweep away in a shower of sparks. The wall is wider than
+it is high, the sides are bass and treble meters, and when it gets too high it greys, wipes
+away and starts again. Desktop only for now.
 
-**Tetris Wide.** Four Tetris games merged into one well, forty columns wide, the cells the
-size of Tetris's own. Four pieces are in the air at once, each player with its own piece
-sequence and its own part of the beat (on it, half a beat after it, a quarter either side), so
-the landings ripple across the screen; a line clears only when it is full all the way across.
-The walls are bass on the left, treble on the right. A narrower window gets three lanes, or
-two, or one. Desktop only for now.
+**Falling Bricks Wide.** Four cranes on one wide wall, forty columns across. Four bricks are in
+the air at once, each crane with its own bricks and its own part of the beat (on it, half a beat
+after it, a quarter either side), so the landings ripple across the screen; a row clears only when
+it is full all the way across. The sides are bass on the left, treble on the right. A narrower
+window gets three cranes, or two, or one. Desktop only for now.
 
 **Band.** A new scene: a little band on stage playing what the onset detector hears. Every kick
 swells the kick drum and throws a ring, every snare lights the snare and throws stick sparks, every
@@ -2088,7 +2087,7 @@ follows your terminal app's theme.
 small), **name** (the mode's name, animated, never the live mode) or **minimal** (no picture,
 just the framed words and the countdown). When a mode cannot draw small, a postcard shows its
 name instead, in a block font, and every one of the 89 modes moves its own way: Maelstrom
-whirls, Snow snows, Tetris drops its letters in, ECG gets a heartbeat line. Warnings and
+whirls, Snow snows, Falling Bricks drops its letters in, ECG gets a heartbeat line. Warnings and
 errors are plain framed letters with no picture, so they read cleanly.
 
 **Mode name cards redesigned with 353 unique fonts.** The banner fonts were separated from
@@ -2912,8 +2911,8 @@ The port runs spektr's engine unmodified, so it carries everything since the
 rewritten beat tracker, the wild family's own morph, and the package rename to
 `spektr_audio`. Synced again on 2026-10-09, so it also has the Chladni plates that
 hold their figure, Boot's faster meters and the banner fonts. Modes that only make sense
-on a desktop terminal are hidden from the picker: **JP Stack**, **JP LED Wall**, **Tetris**,
-**Tetris Wide**, **Band** and **Boombox**. The lyric family is in, read from Android's own
+on a desktop terminal are hidden from the picker: **JP Stack**, **JP LED Wall**, **Falling Bricks**,
+**Falling Bricks Wide**, **Band** and **Boombox**. The lyric family is in, read from Android's own
 media session once notification access is on.
 
 The version moves because the APK's contents did, and this is the fix for a slip:

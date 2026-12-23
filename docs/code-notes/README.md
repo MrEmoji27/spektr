@@ -57,7 +57,7 @@ where the note sat when it was moved.
 | [`spektr_audio/modes/scope.py`](spektr_audio/modes/scope.md) | 177 |
 | [`spektr_audio/modes/gonio_beat.py`](spektr_audio/modes/gonio_beat.md) | new |
 | [`spektr_audio/modes/spectrum.py`](spektr_audio/modes/spectrum.md) | 26 |
-| [`spektr_audio/modes/tetris.py`](spektr_audio/modes/tetris.md) | 40 |
+| [`spektr_audio/modes/falling_bricks.py`](spektr_audio/modes/falling_bricks.md) | 40 |
 | [`spektr_audio/modes/wild.py`](spektr_audio/modes/wild.md) | 98 |
 | [`spektr_audio/motion.py`](spektr_audio/motion.md) | 81 |
 | [`spektr_audio/platform/display.py`](spektr_audio/platform/display.md) | 43 |
@@ -111,7 +111,7 @@ where the note sat when it was moved.
 | [`spektr_audio/presets.py`](spektr_audio/presets.md) | new |
 | [`spektr_audio/ui/welcome.py`](spektr_audio/ui/welcome.md) | new |
 | [`spektr_audio/ui/banner.py`](spektr_audio/ui/banner.md) | new |
-| [`spektr_audio/modes/tetris_wide.py`](spektr_audio/modes/tetris_wide.md) | new |
+| [`spektr_audio/modes/falling_bricks_wide.py`](spektr_audio/modes/falling_bricks_wide.md) | new |
 | [`spektr_audio/lyrictext.py`](spektr_audio/lyrictext.md) | new |
 | [`spektr_audio/indic.py`](spektr_audio/indic.md) | new |
 | [`spektr_audio/romanise.py`](spektr_audio/romanise.md) | new |
