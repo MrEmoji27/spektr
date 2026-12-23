@@ -969,7 +969,7 @@ Assisted work, on the terms above:
 - **Opus 5**, most of it, up to 0.5.5.
 - **Opus 5.5**, most of 0.6.0 and 0.7.0: the music analysis, the new modes and the reworks.
 - **Opus 5.6**, the last stretch of 0.7.0: lyric timing, a faster Vinyl, the audit and its fixes, the release checks.
-- **Sonnet 5.5**, a few days of 0.7.0: lyrics as real text on the desktop, the new glide and beat reaction, Maelstrom and the animated themes on the tablet's GPU.
+- **Sonnet 5.5**, some parts of 0.7.0: lyrics as real text on the desktop, the new glide and beat reaction, Maelstrom and the animated themes on the tablet's GPU.
 - **Fable 5.2**, the sixel integration and debugging, in a very limited run.
 - **GPT-5.6 Luna**, individual modes.
 - **DeepSeek v4 Flash**, debugging and second opinions.
