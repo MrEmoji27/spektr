@@ -679,6 +679,9 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
 
 ### Fixes
 
+- **Panels fit a narrow terminal.** Under 48 columns settings lost its left side, where the names are.
+- **Help is not covered.** Opening a panel folds a plain notice lying over it. Warnings stay.
+- **A trusted plugin cannot stop spektr from starting**, not even one that calls `sys.exit()`.
 - **No flicker under the sung line.** In Windows Terminal the words under a line being swept,
   and under the dots in a break, flickered: each frame's picture of that line wiped the top few
   pixels of the row below. It sends whole strips now.
@@ -834,12 +837,19 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
 - **Fine lines on a big screen.** Crosscurrent and the newest scenes are worked out on three
   times the tablet's dots, and Constellations draws its lines a third as thick: thin lines,
   not fat beads.
-- **The deck.** One floating bar at the bottom, where a thumb reaches: the mode with its family,
+- **The deck.** One floating bar at the bottom, where a thumb reaches: the mode with its group,
   the theme with a swatch, shuffle, smooth, settings, and start or stop in the theme's accent.
   While capturing it hides itself four seconds after the last touch. When a player is
   playing, the deck also has its **previous, play/pause and next** buttons beside the mode, so
   changing songs takes one tap, not a trip to the music app.
-- **The pickers are a panel on the right**, grouped by family, themes as swatches, and picking
+- **Next stays next.** The deck's buttons move when a chip comes or goes with the mode. A quick second tap
+  in the same spot is another "next", where it used to open a list.
+- **Text you can read.** Quiet text takes what each theme needs, light themes too, and switches and choices
+  tell a screen reader what is on.
+- **Capture tells you what is wrong.** Refusing the microphone permission used to replace the whole app with an
+  error. Now one line says what Android wants and opens the page for it. (spektr takes what the device plays,
+  never the room.) A capture that cannot start or breaks off says so too.
+- **The pickers are a panel on the right**, in groups, themes as swatches, and picking
   keeps the panel open so you judge the choice live. Shuffle is here (modes, themes or both).
 - **Settings, one page at a time:** a menu down the left (lyrics, picture, motion, device, about)
   and that page's settings on the right. **About** shows the release, the app's own version, the

@@ -313,6 +313,9 @@ heartbeat  [error]
     ValueError: cidx has shape (30, 119), expected (30, 120)
 ```
 
+A plugin that fails while it loads is reported the same way, and spektr starts without it. That goes for
+`sys.exit()` at the top level and for an `SPEKTR_API` that is not a number.
+
 Plugin output is shape-checked and range-clipped before it reaches the renderer,
 so a mistake here names your plugin instead of crashing somewhere unrelated.
 

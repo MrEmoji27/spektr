@@ -752,7 +752,9 @@ play/pause and next beside the mode, so you can change songs without leaving spe
 
 The permission prompt asks to record the screen. That is Android's design, not ours: audio
 capture is part of the screen-recording API and there is no audio-only permission to ask
-for. Nothing is recorded and nothing leaves the device.
+for. It also asks for the microphone, because Android files every kind of sound capture under that one
+permission. spektr takes what the device plays, never the room. Nothing is saved and nothing leaves
+the device. Refuse it and the app stays up, with one line that says what is missing.
 
 Start brings the picture up from the dimmed preview in half a second. Stop winds it down: the
 modes settle as they do in a quiet passage and the picture dims over two seconds back to the
@@ -768,7 +770,7 @@ written for the terminal works on the phone the day it is written.
 
 | | desktop | Android |
 |---|---|---|
-| modes | 92 | 85: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
+| modes | 93 | 86: the `(o)` variants need Unicode 16 octants, which no Android font has yet; Tetris, Tetris Wide, Band, Boombox, ASCII Orb, JP Stack and JP LED Wall stay on the desktop |
 | themes | 80 | 80, plus your own from the editor |
 | frame rate | 60, or your display's | 60 by default; 30, 90 or 120 in settings |
 | rendering | terminal cells | cells, **smooth** (the field drawn as a picture), or **drawn by the GPU** at the screen's own detail: 44 modes, see below |

@@ -27,7 +27,8 @@ A quick tap where "next mode" just was now means next mode.
 
 **Android: capture says why it is not running (2026-12-23).** Refusing the microphone replaced the whole
 app with "engine failed to start" until it was closed. Now the home screen stays, with a line that opens
-the app's permissions. A capture that cannot start, or breaks off, says so too; a broken one used to spin
+the app's permissions, and it goes once the permission is given. Android calls it the microphone because
+it files every kind of sound capture there; spektr takes what the device plays. A capture that cannot start, or breaks off, says so too; a broken one used to spin
 a core behind a still picture.
 
 **Fixed in the terminal (2026-12-23).** Panels fit a terminal under 48 columns: their left side, the

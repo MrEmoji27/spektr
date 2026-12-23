@@ -63,6 +63,14 @@ put it back to 0 for the next song. For a Bluetooth headset's delay, set it late
 **Flashing light.** Some modes flash more than three times a second with fast music. The app says so
 once, on the first home screen, and names them; the note stays in settings, about.
 
+**Easy to read, and to hear.** Quiet text takes as much of the theme's colour as it needs for 4.5 to 1
+on that theme, light ones too. Every switch, choice and tile tells a screen reader what it is and
+whether it is on. This was checked by reading what the app reports to Android, not yet with TalkBack
+running.
+
+**The deck stays centred.** Its width goes with the mode, so its buttons move when a chip comes or
+goes. A quick second tap where "next" just was is another "next".
+
 **Native letters.** Many songs in every Indian language are only in Latin letters online, so even
 in native they came back in Latin. With **native letters** set to convert (off by default, right
 under lyrics script, and only with native), romanised words are written in their own script
@@ -326,6 +334,11 @@ The app captures only what the same device is playing. An app that opts out of
 playback capture produces silence rather than audio that spektr can inspect.
 The capture is consumed by the analyser; spektr does not save or upload the
 audio, and nothing leaves the device.
+
+Android shows `RECORD_AUDIO` as the **microphone**: it files every kind of sound capture under that one
+name. spektr never opens the microphone. Refuse the permission and the app stays up: a line over the
+deck says so and opens Android's page for it. Allow it there, come back, and the line is gone. Refuse
+twice and Android stops asking, so that page is the only way back.
 
 Nothing else listens. Until you press capture, spektr does not touch the sound path.
 

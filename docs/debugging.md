@@ -49,6 +49,7 @@ Start here if you do not want to read the whole thing.
 | "settings file could not be read", your settings are back to defaults | the file has a typo in it | [Settings file](#settings-file) |
 | Dense music (acid, drum and bass) and the picture does not react, or reacts too much | the hits | [Hits](#hits) |
 | A banner shows the mode's name, not its picture, or a warning has no box | the banner style, or a lyric mode | [Banners](#banners) |
+| Android: a line over the deck says capture needs a permission, did not start or broke off | a permission, or Android ended the capture | [Android app](#android-app) |
 | Android: a control or "what's new" is not where it was, or stop goes to black | the app's own settings | [Android app](#android-app) |
 
 ## Terminal
@@ -235,7 +236,8 @@ shell's startup file, then open a new terminal. `locale -a` lists what you have.
 least 60 by 16.
 
 **Fix.** Make the window bigger, or make the font smaller. Full screen is the
-right answer. This is a visualiser.
+right answer. This is a visualiser. The panels (settings, help, the lists) shrink to fit down to 40
+columns.
 
 ## Output is a terminal
 
@@ -691,6 +693,8 @@ see the frame time and the rate it runs at now.
 
 The banner is the card that says which mode came up, and the notes and warnings. **banner style**
 in settings (`c`) picks its look: **postcard**, **name** or **minimal**.
+Opening a panel folds a plain card lying over it. A warning stays, and a card that comes later still lies
+on top until it closes.
 
 **postcard** shows the screen shrunk into the card, live, whatever the mode draws with: text,
 blocks or sixel pixels all come out as braille dots, so it always fits the card. A thin line stays
@@ -1369,6 +1373,14 @@ The one device it has been tested on: a Lenovo Tab P11 Pro Gen 2 (TB132FU), 11.2
 OLED at 120 Hz, Kompanio 1300T, Mali-G77 MC9, Android 14, in landscape. Every number below comes
 from it. On anything else, say so in a report: the doctor's device rows give the model and GPU.
 
+**"Android wants the microphone permission for capture: allow it".** The permission was refused. Android
+files every kind of sound capture under "microphone". spektr takes what the device plays and never
+opens the microphone. Tap the line, then Permissions, Microphone, allow, and come back: the line is
+gone. Refuse twice and Android stops asking, so pressing start only brings the line back.
+
+**"capture did not start" or "capture broke off".** Android gave no recording, or ended one that ran.
+Press start again. If it comes back, `adb logcat -s spektr` has the reason.
+
 **The name on the home screen arrives a different way each launch.** On purpose: neon flicker,
 light streak or equaliser, picked at random, each with its own quiet loop after. Nothing to fix.
 A name in another script than Latin gets a plain beam in place of the traced streak (the strokes
@@ -1408,7 +1420,7 @@ cut of the song. Since 2026-11-09 words timed more than 10 s past the song's end
 spektr asks the other catalogues, and failing them shows the words untimed. If it still happens
 the upload's last line falls inside the song; note the title, artist and length.
 
-**A scene looks coarser on one device than another.** 43 modes are drawn by the GPU (the
+**A scene looks coarser on one device than another.** 44 modes are drawn by the GPU (the
 lo-fi scenes, the cosmos skies, the fields but Dither, the tunnels, Warp, Auroras, Retro, Radial,
 Arcs, Riptide, Twin Storms, Needle, the JP machines, Crosscurrent), and each picks its own detail: it starts at
 about 2.2 million dots for the screen, then the app times what the scene really costs the GPU and
@@ -1457,16 +1469,9 @@ the timing above; "sharp" one pixel a dot; "balanced" 1.6; "light" 2.5.
 **The words are too small.** Settings, lyrics, lyric size: up to 2x, in Lyrics and Lyric Line (real text). In Lyric Line it raises the
 ceiling the line fits under: a very long line is held by the width and grows less.
 
-**The home name's glow does not react to the music.** It listens through Android's Visualizer,
-which needs the record-audio permission (granted the first time you capture). Check it is attached
-while home shows:
-
-```text
-adb shell dumpsys media.audio_flinger | grep -A4 "name: Visualizer"
-```
-
-One client means spektr has it. `adb logcat | grep "hero pulse"` shows why it could not attach.
-Some phones refuse the output mix; the glow then only breathes.
+**The home name's glow does not react to the music.** On purpose: it breathes on its own. Following the
+music meant hooking into every sound the tablet played, and that broke playback. Until you press start,
+spektr does not listen.
 
 **The home name stays "spektr" during a song in another language.** It changes once the language
 is known: from the title at once when the title is in its own script, else after the words are
