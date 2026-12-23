@@ -922,8 +922,8 @@ Two terminal visualisers got there first, so their ideas are credited here.
 
 ## Use of AI in this project
 
-Parts of spektr were built with AI. **Opus 5**, **Opus 5.5**, **Opus 5.6**, **Fable 5.2**,
-**GPT-5.6 Luna** and **DeepSeek v4 Flash** helped build, debug and fix it. That is said here rather than left to be worked out from the
+Parts of spektr were built with AI. **Opus 5**, **Opus 5.5**, **Opus 5.6**, **Sonnet 5.5**,
+**Fable 5.2**, **GPT-5.6 Luna** and **DeepSeek v4 Flash** helped build, debug and fix it. That is said here rather than left to be worked out from the
 commit history.
 
 They worked under direction and within limits. No model decided where the project was
@@ -967,8 +967,9 @@ credits; the full list is in
 Assisted work, on the terms above:
 
 - **Opus 5**, most of it, up to 0.5.5.
-- **Opus 5.5**, most of 0.6.0: the music analysis, the new modes and the reworks.
+- **Opus 5.5**, most of 0.6.0 and 0.7.0: the music analysis, the new modes and the reworks.
 - **Opus 5.6**, the last stretch of 0.7.0: lyric timing, a faster Vinyl, the audit and its fixes, the release checks.
+- **Sonnet 5.5**, a few days of 0.7.0: lyrics as real text on the desktop, the new glide and beat reaction, Maelstrom and the animated themes on the tablet's GPU.
 - **Fable 5.2**, the sixel integration and debugging, in a very limited run.
 - **GPT-5.6 Luna**, individual modes.
 - **DeepSeek v4 Flash**, debugging and second opinions.
