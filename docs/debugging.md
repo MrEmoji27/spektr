@@ -802,12 +802,12 @@ On Windows the setting stays until you close that window.
 
 ### The installer looks wrong
 
-**What you see.** The name in plain blocks, or as boxes, or no blue and nothing moving.
+**What you see.** The logo coarse, or made of boxes, or no blue and nothing moving.
 
-**What it is.** Blocks: the old Windows console and the Linux text console have no braille in
-their fonts, so the installer draws block letters there. Boxes: your terminal's font has no
-braille and the installer could not tell. No blue: `NO_COLOR` is set, or the output goes to a
-file. The movement is a drum loop, not your music; spektr does the listening once it runs.
+**What it is.** Coarse: the old Windows console and the Linux text console have no quarter blocks
+and no braille in their fonts, so the installer draws the logo in half blocks there. Boxes: your
+terminal's font has none of those and the installer could not tell. No blue: `NO_COLOR` is set, or
+the output goes to a file. The movement is a drum loop, not your music; spektr does the listening once it runs.
 
 **Fix.** None needed. The install is the same. For plain text, set `NO_COLOR` to 1 first.
 

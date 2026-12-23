@@ -47,12 +47,14 @@ when you are up to date and offer to start spektr at the end.
 Two faults went with it. The Windows one wrote PATH through .NET, which turns `%USERPROFILE%\bin` in
 your own entries into a fixed folder and the whole value into plain text; it edits the registry
 value as stored now. And `spektr-uninstall` removed its whole folder, other people's files in a
-shared `SPEKTR_DIR` included; it removes its own files. The name is drawn in braille, white on
-`#0000f2`, and plays while it works: the letters drop in, each hops to its own band over a spectrum, a
-finished step is a hit, the download's speed is the loudness, and a failure stops the music. It is a
-drum loop from the clock, not your sound: listening would take compiled code in a pasted script. The
-floor keeps playing at the end until you press Enter to start spektr, or `n` to stop. A console with
-no braille in its font gets block letters; `NO_COLOR`, or output sent to a file, gets plain text.
+shared `SPEKTR_DIR` included; it removes its own files. The logo is drawn in solid pixels, white
+on `#0000f2`, and plays while it works: its five pieces drop in, slab first, and hop over a spectrum,
+the slab to the kick, the middle to the snare, the top to the hat. A finished step is a hit, the
+download's speed is the loudness, and a failure stops the music. It is a drum loop from the clock, not
+your sound: listening would take compiled code in a pasted script. The floor keeps playing at the end
+until you press Enter to start spektr, or `n` to stop. A console with no quarter blocks in its font
+gets the logo in half blocks; `NO_COLOR` draws it without colour or motion, and output sent to a file
+gets one line of text.
 Every setting they take is listed in `docs/debugging.md`, and so is pip failing to build numpy on
 Python 3.13t, the free-threaded build. Tests in `test_installers.py`; both release
 builds install themselves with their script before they upload.
@@ -1522,7 +1524,7 @@ The logo's sweep took 0.45 s on the wall clock, so it was over before the second
 screen, then the name jumped in whole. Now the first frame is the whole name in the quiet colour,
 on screen through that stall, and the sweep starts when the devices are open. It eases in and out
 over 0.7 s with a short afterglow behind its head; the meter under the name grows with it and the
-tagline comes up. Then one glint runs across the name, the installer's, and the screen cuts to
+tagline comes up. Then one glint runs across the name, and the screen cuts to
 the picture, which has been drawing under it for the last frames. Each beat lifts the letters a
 little all the way through. About 1.8 s in all, 2.5 s at most, any key skips it. Measured in a
 real Windows Terminal: 60 frames a second through the whole animation, about 1.5 ms a frame. It

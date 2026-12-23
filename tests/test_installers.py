@@ -1,6 +1,7 @@
 """The two one-line installers: they parse, they carry the site's colours, and an
 update that does not work leaves the spektr you had alone."""
 
+import itertools
 import os
 import re
 import shutil
@@ -9,6 +10,7 @@ import sys
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -39,11 +41,38 @@ def test_path_is_never_written_expanded():
     assert text.count("DoNotExpandEnvironmentNames") == 2      # the installer and its uninstaller
 
 
-def test_both_draw_the_same_name():
-    dots = re.compile(r"^[ (']*'?([# ]{84})'?,?$", re.M)
-    one, two = (dots.findall(f.read_text("utf-8")) for f in (PS1, SH))
-    assert len(two) in (19, 20)      # sh opens its string on the first row
-    assert one[-len(two):] == two
+def _logo(path):
+    return re.findall(r"^(?:    '|ART=')?([ 1-5]{36})'?,?$", path.read_text("utf-8"), re.M)
+
+
+def test_both_draw_the_same_logo():
+    one, two = _logo(PS1), _logo(SH)
+    assert len(one) == 18 and one == two
+    assert set("".join(one)) == set(" 12345")
+
+
+def test_the_logo_is_the_real_one():
+    Image = pytest.importorskip("PIL.Image")
+    real = Image.open(ROOT / "assets/spektr.png").convert("L").crop((161, 160, 862, 862)).resize((36, 18), Image.BOX)
+    drawn = "".join(_logo(SH))
+    # the ground is the darker of the two greys; every pixel must be on the side the picture says
+    wrong = sum((value > 160) != (dot != " ") for value, dot in zip(np.asarray(real).ravel(), drawn, strict=True))
+    assert wrong <= 20, wrong
+
+
+def test_the_pieces_of_the_logo_never_touch_while_they_hop():
+    pieces = {k: [(x, y) for y, row in enumerate(_logo(SH)) for x, c in enumerate(row) if c == str(k)] for k in range(1, 6)}
+    for slab, right, left, top_right, top_left in itertools.product(range(3), repeat=5):
+        if not slab <= min(right, left) <= max(right, left) <= min(top_right, top_left):
+            continue
+        if max(right, left) > slab + 1 or max(top_right, top_left) > max(right, left) + 1:
+            continue
+        drawn = {}
+        for k, hop in enumerate((slab, right, left, top_right, top_left), 1):
+            for x, y in pieces[k]:
+                assert drawn.setdefault((x, y - hop), k) == k
+        for (x, y), k in drawn.items():
+            assert drawn.get((x + 1, y), k) == k and drawn.get((x, y + 1), k) == k, (slab, right, left, top_right, top_left)
 
 
 def test_ps1_never_spells_one_name_two_ways():

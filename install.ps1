@@ -57,7 +57,6 @@ $Color = $Live -and -not $env:NO_COLOR -and $Host.UI.SupportsVirtualTerminal
 $Esc = [char]27
 
 $Blocks = -join (0x2581..0x2588 | ForEach-Object { [char]$_ })
-$Full = [string][char]0x2588
 $Dot = [string][char]0x00B7
 $Tick = [string][char]0x2713
 $Cross = [string][char]0x2717
@@ -146,39 +145,32 @@ function Await($task, [double]$limit) {
 
 # -- the banner ----------------------------------------------------------------
 
-# The name, a dot a character: 84 by 20, seven cells of braille a letter.
+# The logo, a pixel a character, two by two in a cell: 36 by 18. The digit is the piece it belongs
+# to, in the order they land: the slab, the middle two, the top two, each time the right one first.
+# (The cuts lean, so a left one coming down past a right one never crosses it.)
 $Art = @(
-    '    #####      ########     ###########   ####    #####  ############  #########    ',
-    '   ########    ##########   ###########   ####   ###### #############  ###########  ',
-    '  #########    ##########   ###########   ####   #####  #############  ###########  ',
-    '  ##########   ###########  ###########   ####  ######  #############  ############ ',
-    ' ####   ####   ####  #####  #####         ####  #####   #############  ####   ##### ',
-    ' ####   ####   ####   ####  ####          #### #####        #####      ####    #### ',
-    ' #####         ####   ####  ####          #### #####         ####      ####    #### ',
-    ' ########      ####   ####  ##########    #########          ####      ####   ##### ',
-    '  #########    ####  #####  ###########   #########          ####      ###########  ',
-    '  ##########   ###########  ###########   ##########         ####      ###########  ',
-    '    ########   ##########   ###########   ##########         ####      ##########   ',
-    '      #######  #########    #####         ##########         ####      #########    ',
-    '        #####  #######      ####          ##### #####        ####      #### #####   ',
-    ' ####    ####  ####         ####          #####  ####        ####      ####  #####  ',
-    ' ####    ####  ####         ####          ####   #####       ####      ####  #####  ',
-    ' ####   #####  ####         ###########   ####   #####       ####      ####   ####  ',
-    ' ###########   ####         ############  ####    #####      ####      ####   ##### ',
-    '  ##########   ####         ############  ####    #####      ####      ####   ##### ',
-    '  #########    ####         ############  ####    #####      ####      ####    #####',
-    '    ######     ####         ###########   ####     #####     ####      ####    #####'
-)
-$Blocky = @(
-    ' ####  #####  ###### #    # ###### #####  ',
-    '#      #    # #      #   #    #    #    # ',
-    ' ####  #####  #####  ####     #    #####  ',
-    '     # #      #      #   #    #    #  #   ',
-    ' ####  #      ###### #    #   #    #   #  '
+    '      55555555555555555   4444444444',
+    '   55555555555555555555  44444444444',
+    '  55555555555555555555  444444444444',
+    ' 55555555555555555555  4444444444444',
+    '55555555555555555555   4444444444444',
+    '                                    ',
+    '333333333333333333     22222        ',
+    '333333333333333333   22222222222    ',
+    ' 33333333333333333  22222222222222  ',
+    '  333333333333333  2222222222222222 ',
+    '    333333333333  222222222222222222',
+    '        3333333   222222222222222222',
+    '                                    ',
+    '111111111111111111111111111111111111',
+    '11111111111111111111111111111111111 ',
+    '1111111111111111111111111111111111  ',
+    '111111111111111111111111111111111   ',
+    '111111111111111111111111111111      '
 )
 $Wide = 52
-$Motto = 'a music visualiser for your terminal'
-$HeadRows = 11                                 # the name 6, a blank, the motto, the floor 3
+$Beside = @{ 4 = 'spektr'; 6 = 'a music visualiser'; 7 = 'for your terminal' }
+$HeadRows = 14                                 # room to hop 1, the logo 9, a blank, the floor 3
 $FloorRows = 3
 
 function Row([string]$inside) { "  $Blue$White$inside$Reset`n" }
@@ -190,22 +182,26 @@ for ($i = 0; $i -lt 256; $i++) {
     foreach ($bit in 0x80, 0x20, 0x10, 0x08, 0x40, 0x04, 0x02, 0x01) { if ($i -shr $k -band 1) { $mask += $bit }; $k++ }
     $Glyph[$i] = if ($mask) { [char](0x2800 + $mask) } else { ' ' }
 }
-$Column = New-Object 'long[]' 84
-for ($y = 0; $y -lt 20; $y++) {
-    $line = $Art[$y]; $bit = [long]1 -shl (19 - $y)
-    for ($x = 0; $x -lt 84; $x++) { if ($line[$x] -eq '#') { $Column[$x] += $bit } }
-}
 
-# Letter $i standing $hop dots above its line: six rows of text, kept once made.
+# The sixteen ways to fill a cell of two by two. Fonts with no braille have no quarter blocks
+# either: there a half shows only when both of its quarters are on.
+$Cell = if ($Dots) { 0x20, 0x2597, 0x2596, 0x2584, 0x259D, 0x2590, 0x259E, 0x259F, 0x2598, 0x259A, 0x258C, 0x2599, 0x2580, 0x259C, 0x259B, 0x2588 }
+        else { 0x20, 0x20, 0x20, 0x2584, 0x20, 0x20, 0x20, 0x2584, 0x20, 0x20, 0x20, 0x2584, 0x2580, 0x2580, 0x2580, 0x2588 }
+$Pixels = @(for ($y = 0; $y -lt 18; $y++) {
+    for ($x = 0; $x -lt 36; $x++) { if ($Art[$y][$x] -ne ' ') { , @(([int]$Art[$y][$x] - 49), $x, $y) } }
+})
+
+# The logo with every piece $hop pixels above its place: ten rows of text, kept once made.
 $Shapes = @{}
-function Letter([int]$i, [int]$hop) {
-    $key = 100 * $i + $hop
+function Logo([int[]]$hop) {
+    $key = $hop -join ' '
     if (-not $Shapes.ContainsKey($key)) {
-        $Shapes[$key] = @(for ($r = 5; $r -ge 0; $r--) {
-            -join $(for ($c = 14 * $i; $c -lt 14 * $i + 14; $c += 2) {
-                $Glyph[16 * (($Column[$c] -shl $hop) -shr (4 * $r) -band 15) + (($Column[$c + 1] -shl $hop) -shr (4 * $r) -band 15)]
-            })
-        })
+        $fill = New-Object 'int[]' 180
+        foreach ($pixel in $Pixels) {
+            $y = $pixel[2] + 2 - $hop[$pixel[0]]
+            if ($y -ge 0) { $fill[18 * ($y -shr 1) + ($pixel[1] -shr 1)] += (8, 4, 2, 1)[2 * ($y -band 1) + ($pixel[1] -band 1)] }
+        }
+        $Shapes[$key] = @(for ($r = 0; $r -lt 10; $r++) { -join $(for ($i = 18 * $r; $i -lt 18 * $r + 18; $i++) { [char]$Cell[$fill[$i]] }) })
     }
     return , $Shapes[$key]
 }
@@ -214,25 +210,26 @@ function Letter([int]$i, [int]$hop) {
 # pasted script that brings some. It is a drum loop at 120, worked out from the clock alone:
 # kick low, snare in the middle, hat on top, a lead wandering between. What is real is what
 # moves it: a finished step is a hit, the speed of the download is how loud it plays, and a
-# failure stops it. 34 bars, then the six letters, each hearing its own part of the range.
-$Spots = @(0..33 | ForEach-Object { ($_ + 0.5) / 34 }) + @(0..5 | ForEach-Object { ($_ + 0.5) / 6 })
+# failure stops it. 34 bars, then the five pieces of the logo, each hearing its own part of the range.
+$Spots = @(0..33 | ForEach-Object { ($_ + 0.5) / 34 }) + 0.08, 0.54, 0.40, 0.95, 0.82
 $Low = @($Spots | ForEach-Object { [Math]::Exp(-[Math]::Pow(($_ - 0.06) / 0.20, 2)) })
 $Mid = @($Spots | ForEach-Object { 0.75 * [Math]::Exp(-[Math]::Pow(($_ - 0.45) / 0.16, 2)) })
 $Top = @($Spots | ForEach-Object { 0.55 * [Math]::Exp(-[Math]::Pow(($_ - 0.95) / 0.18, 2)) })
-$Land = 0.40, 0.52, 0.64, 0.76, 0.88, 1.00     # when each letter comes down
+$Land = 0.40, 0.55, 0.70, 0.85, 1.00           # when each piece comes down
+$Lift = 0.55, 0.50, 0.50, 0.40, 0.40           # and how loud its part must be to lift it
 function Levels([double]$t) {
     $kick = 1.2 * [Math]::Exp(-4.5 * ($t % 0.5)); $snare = 1.2 * [Math]::Exp(-5 * (($t + 0.5) % 1)); $hat = 1.3 * [Math]::Exp(-9 * ($t % 0.25))
     $note = [Math]::Sin([Math]::Floor($t * 4) * 12.9898) * 43758.5453
     $at = 0.2 + 0.6 * ($note - [Math]::Floor($note)); $lead = 0.85 * [Math]::Exp(-3 * ($t % 0.25))
     $hit = if ($t -ge $State.Hit) { 0.55 * [Math]::Exp(-5 * ($t - $State.Hit)) } else { 0.0 }
     $loud = $State.Loud * [Math]::Min(1.0, $t / 1.2)
-    $out = New-Object 'double[]' 40
-    for ($i = 0; $i -lt 40; $i++) {
+    $out = New-Object 'double[]' 39
+    for ($i = 0; $i -lt 39; $i++) {
         $u = $Spots[$i]; $d = ($u - $at) / 0.08
         $v = $loud * (0.12 + 0.06 * [Math]::Sin($t * 2.3 + $u * 9) + 0.05 * [Math]::Sin($t * 3.7 - $u * 17) +
             $kick * $Low[$i] + $snare * $Mid[$i] + $hat * $Top[$i] + $lead * [Math]::Exp(-$d * $d)) + $hit
-        if ($t -lt 2) {                        # the thump of a letter landing
-            for ($k = 0; $k -lt 6; $k++) {
+        if ($t -lt 2) {                        # the thump of a piece landing
+            for ($k = 0; $k -lt 5; $k++) {
                 if ($t -ge $Land[$k]) { $d = ($u - $Spots[34 + $k]) / 0.07; $v += 0.9 * [Math]::Exp(-7 * ($t - $Land[$k]) - $d * $d) }
             }
         }
@@ -266,25 +263,25 @@ function Floor($level) {
     return $rows
 }
 
-# The sheet with the name on it at second $t. At rest the letters stand on their line.
+# The sheet with the logo on it at second $t. At rest the pieces stand in their places. A piece
+# never hops less than the one it stands on, so the cuts between them never close.
 function Head([double]$t, [bool]$rest = $false) {
     $level = Levels $t
-    $rows = ''
-    if ($Dots) {
-        $six = for ($i = 0; $i -lt 6; $i++) {
-            $hop = if ($rest) { 0 }
-                   elseif ($t -lt $Land[$i]) { [int][Math]::Min(24, 26 * [Math]::Pow(($Land[$i] - $t) / 0.3, 2)) }
-                   else { [int](4 * $level[34 + $i]) }
-            , (Letter $i $hop)
+    $hop = 0, 0, 0, 0, 0
+    if (-not $rest) {
+        for ($i = 0; $i -lt 5; $i++) {
+            $under = if ($i -eq 0) { 0 } elseif ($i -lt 3) { $hop[0] } else { [Math]::Max($hop[1], $hop[2]) }
+            $hop[$i] = if ($t -lt $Land[$i]) { [int][Math]::Max($under, [Math]::Min(24, 26 * [Math]::Pow(($Land[$i] - $t) / 0.3, 2))) }
+                       else { [Math]::Min([Math]::Max(2, $under), $under + [int]($level[34 + $i] -gt $Lift[$i])) }
         }
-        for ($r = 0; $r -lt 6; $r++) {
-            $rows += Row ('     ' + $six[0][$r] + $six[1][$r] + $six[2][$r] + $six[3][$r] + $six[4][$r] + $six[5][$r] + '     ')
-        }
-    } else {
-        $rows += Row (' ' * $Wide)
-        foreach ($line in $Blocky) { $rows += Row ('     ' + $line.Replace('#', $Full) + '     ') }
     }
-    $rows + (Row (' ' * $Wide)) + (Row ("     $Soft" + $Motto.PadRight($Wide - 5))) + (Floor $level)
+    $logo = Logo $hop
+    $rows = ''
+    for ($r = 0; $r -lt 10; $r++) {
+        $tint = if ($r -eq 4) { $Strong } else { $Soft }
+        $rows += Row ('    ' + $logo[$r] + '    ' + $tint + "$($Beside[$r])".PadRight($Wide - 26))
+    }
+    $rows + (Row (' ' * $Wide)) + (Floor $level)
 }
 
 # Draw the playing sheet again where it stands, $State.Below rows up, and come back to the
@@ -409,7 +406,7 @@ if ($Color) {
 } elseif ($Live) {
     Say ((Head 8.03 $true) + "`n")
 } else {
-    Say "  spektr, $Motto`n`n"
+    Say "  spektr, a music visualiser for your terminal`n`n"
 }
 
 # -- 1. the system -----------------------------------------------------------------

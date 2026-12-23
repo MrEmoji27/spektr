@@ -154,27 +154,32 @@ spin() {
 row() { printf '  %s%s%s%s\n' "$BLUE" "$WHITE" "$1" "$RESET"; }
 blank() { row "$(printf '%*s' "$WIDE" '')"; }
 
-# The name, a dot a character: 84 by 20, seven cells of braille a letter.
-ART='    #####      ########     ###########   ####    #####  ############  #########    
-   ########    ##########   ###########   ####   ###### #############  ###########  
-  #########    ##########   ###########   ####   #####  #############  ###########  
-  ##########   ###########  ###########   ####  ######  #############  ############ 
- ####   ####   ####  #####  #####         ####  #####   #############  ####   ##### 
- ####   ####   ####   ####  ####          #### #####        #####      ####    #### 
- #####         ####   ####  ####          #### #####         ####      ####    #### 
- ########      ####   ####  ##########    #########          ####      ####   ##### 
-  #########    ####  #####  ###########   #########          ####      ###########  
-  ##########   ###########  ###########   ##########         ####      ###########  
-    ########   ##########   ###########   ##########         ####      ##########   
-      #######  #########    #####         ##########         ####      #########    
-        #####  #######      ####          ##### #####        ####      #### #####   
- ####    ####  ####         ####          #####  ####        ####      ####  #####  
- ####    ####  ####         ####          ####   #####       ####      ####  #####  
- ####   #####  ####         ###########   ####   #####       ####      ####   ####  
- ###########   ####         ############  ####    #####      ####      ####   ##### 
-  ##########   ####         ############  ####    #####      ####      ####   ##### 
-  #########    ####         ############  ####    #####      ####      ####    #####
-    ######     ####         ###########   ####     #####     ####      ####    #####'
+# The logo, a pixel a character, two by two in a cell: 36 by 18. The digit is the piece it belongs
+# to, in the order they land: the slab, the middle two, the top two, each time the right one first.
+# (The cuts lean, so a left one coming down past a right one never crosses it.)
+ART='      55555555555555555   4444444444
+   55555555555555555555  44444444444
+  55555555555555555555  444444444444
+ 55555555555555555555  4444444444444
+55555555555555555555   4444444444444
+                                    
+333333333333333333     22222        
+333333333333333333   22222222222    
+ 33333333333333333  22222222222222  
+  333333333333333  2222222222222222 
+    333333333333  222222222222222222
+        3333333   222222222222222222
+                                    
+111111111111111111111111111111111111
+11111111111111111111111111111111111 
+1111111111111111111111111111111111  
+111111111111111111111111111111111   
+111111111111111111111111111111      '
+
+# The sixteen ways to fill a cell of two by two. A font with no braille has no quarter blocks
+# either: there a half shows only when both of its quarters are on.
+QUARTERS='. ▗ ▖ ▄ ▝ ▐ ▞ ▟ ▘ ▚ ▌ ▙ ▀ ▜ ▛ █'
+[ "$BRAILLE" = 1 ] || QUARTERS='. . . ▄ . . . ▄ . . . ▄ ▀ ▀ ▀ █'
 
 # Every braille character in order, made here because no two awks agree on printing one by number.
 CELLS=""
@@ -184,24 +189,25 @@ cells() {
     done; done; done)
 }
 
-# frame head|floor <up> [rest]: the sheet with the name on it, or only the floor of one, drawn <up>
-# rows up, and back to the start of this line.
+# frame head|logo|floor <up> [rest]: the sheet with the logo on it, the same without a floor, or only
+# the floor of one, drawn <up> rows up, and back to the start of this line.
 #
 # The tune: nothing here listens. It is a drum loop at 120, worked out from the frame number alone:
 # kick low, snare in the middle, hat on top, a lead wandering between. What is real is what moves
 # it: a finished step is a hit, the speed of the download is how loud it plays, and a failure stops
-# it. Every letter hears its own part of the range and hops to it.
+# it. Every piece of the logo hears its own part of the range and hops to it, never less than the piece
+# it stands on, so the cuts between them never close.
 frame() {
     printf '%s\n' "$ART" | awk -v what="$1" -v up="$2" -v rest="${3:-}" -v f="$FRAME" -v hf="$HIT" -v loud="$LOUD" \
-        -v cells="$CELLS" -v blue="$BLUE" -v soft="$SOFT" -v silver="$SILVER" -v white="$WHITE" -v end="$RESET" -v e="$E" '
+        -v cells="$CELLS" -v quarters="$QUARTERS" -v bold="$BOLD" -v blue="$BLUE" -v soft="$SOFT" -v silver="$SILVER" -v white="$WHITE" -v end="$RESET" -v e="$E" '
         function g(x, at, w) { x = (x - at) / w; return exp(-x * x) }
         function mod(a, b) { return a - b * int(a / b) }
         function level(u,   v, k) {
             v = loud / 100 * fade * (0.12 + 0.06 * sin(t * 2.3 + u * 9) + 0.05 * sin(t * 3.7 - u * 17) \
                 + kick * g(u, 0.06, 0.20) + 0.75 * snare * g(u, 0.45, 0.16) + 0.55 * hat * g(u, 0.95, 0.18) \
                 + lead * g(u, at, 0.08)) + hit
-            if (t < 2) for (k = 0; k < 6; k++) if (t >= land[k])
-                v += 0.9 * exp(-7 * (t - land[k])) * g(u, (k + 0.5) / 6, 0.07)
+            if (t < 2) for (k = 1; k < 6; k++) if (t >= land[k])
+                v += 0.9 * exp(-7 * (t - land[k])) * g(u, part[k], 0.07)
             if (bars) v *= 0.78 + 0.30 * sin((u * 34 - 0.5) * 2.4 + t * 5)      # no two bars alike
             return v < 0 ? 0 : (v > 1 ? 1 : v)
         }
@@ -212,34 +218,43 @@ frame() {
             return n ? c[n + 1] : " "
         }
         function dot(x, y) {
-            if (bars) return (x - 1) % 3 < 2 && x > 0 && x < 103 && y < high[int((x - 1) / 3)]
-            y -= hop[int(x / 14)]
-            return y >= 0 && y < 20 && substr(art[20 - y], x + 1, 1) == "#"
+            return (x - 1) % 3 < 2 && x > 0 && x < 103 && y < high[int((x - 1) / 3)]
         }
         { art[NR] = $0 }
         END {
-            split(cells, c, " ")
+            split(cells, c, " "); split(quarters, q, " ")
+            split("0.08 0.54 0.40 0.95 0.82", part, " "); split("0.55 0.50 0.50 0.40 0.40", lift, " ")
             t = rest ? 8.03 : f * 0.06; fade = t < 1.2 ? t / 1.2 : 1
-            for (i = 0; i < 6; i++) land[i] = 0.4 + 0.12 * i
+            for (i = 1; i < 6; i++) land[i] = 0.25 + 0.15 * i
             kick = 1.2 * exp(-4.5 * mod(t, 0.5)); snare = 1.2 * exp(-5 * mod(t + 0.5, 1)); hat = 1.3 * exp(-9 * mod(t, 0.25))
             n = sin(int(t * 4) * 12.9898) * 43758.5453; n -= int(n); if (n < 0) n++
             at = 0.2 + 0.6 * n; lead = 0.85 * exp(-3 * mod(t, 0.25))
             hit = (!rest && f >= hf) ? 0.55 * exp(-5 * (f - hf) * 0.06) : 0
             out = up ? e "[?2026h\r" e "[" up "A" : ""
-            if (what == "head") {
-                for (i = 0; i < 6; i++) {
-                    if (rest) hop[i] = 0
-                    else if (t < land[i]) { n = (land[i] - t) / 0.3; n = 26 * n * n; hop[i] = n > 24 ? 24 : int(n) }
-                    else hop[i] = int(4 * level((i + 0.5) / 6) + 0.5)
+            if (what != "floor") {
+                for (i = 1; i < 6; i++) {
+                    under = i == 1 ? 0 : (i < 4 ? hop[1] : (hop[2] > hop[3] ? hop[2] : hop[3]))
+                    if (rest) n = 0
+                    else if (t < land[i]) { n = (land[i] - t) / 0.3; n = 26 * n * n; n = n > 24 ? 24 : int(n + 0.5) }
+                    else { n = under + (level(part[i]) > lift[i]); if (n > 2) n = 2 }
+                    hop[i] = n > under ? n : under
                 }
-                for (r = 5; r >= 0; r--) {
-                    out = out "  " blue white "     "
-                    for (x = 0; x < 84; x += 2) out = out cell(x, 4 * r)
-                    out = out "     " end "\n"
+                for (y = 0; y < 18; y++) for (x = 0; x < 36; x++) {
+                    i = substr(art[y + 1], x + 1, 1) + 0
+                    if (i) on[x, y + 2 - hop[i]] = 1
+                }
+                side[4] = "spektr"; side[6] = "a music visualiser"; side[7] = "for your terminal"
+                for (r = 0; r < 10; r++) {
+                    out = out "  " blue white "    "
+                    for (x = 0; x < 36; x += 2) {
+                        n = 8 * on[x, 2 * r] + 4 * on[x + 1, 2 * r] + 2 * on[x, 2 * r + 1] + on[x + 1, 2 * r + 1]
+                        out = out (n && q[n + 1] != "." ? q[n + 1] : " ")
+                    }
+                    out = out sprintf("    %s%-26s%s\n", (r == 4 ? bold : soft), side[r], end)
                 }
                 out = out sprintf("  %s%52s%s\n", blue, "", end)
-                out = out sprintf("  %s%s     %-47s%s\n", blue, soft, "a music visualiser for your terminal", end)
             }
+            if (what == "logo") { printf "%s", out; exit }
             bars = 1
             for (i = 0; i < 34; i++) high[i] = int(1.5 + 11 * level((i + 0.5) / 34))
             tint[0] = soft; tint[1] = silver; tint[2] = white
@@ -248,7 +263,7 @@ frame() {
                 for (x = 0; x < 104; x += 2) out = out cell(x, 4 * r)
                 out = out end "\n"
             }
-            n = up - (what == "head" ? 11 : 3)
+            n = up - (what == "head" ? 14 : 3)
             if (n > 0) out = out e "[" n "B"
             if (up) out = out "\r" e "[?2026l"
             printf "%s", out
@@ -259,7 +274,7 @@ frame() {
 play() {
     FRAME=$((FRAME + 1))
     [ -n "$SHEET" ] || return 0
-    tall=3; [ "$SHEET" = head ] && tall=11
+    tall=3; [ "$SHEET" = head ] && tall=14
     [ $((BELOW + tall)) -lt "$ROWS" ] || return 0
     frame "$SHEET" $((BELOW + tall)) "${1:-}"
 }
@@ -271,17 +286,7 @@ banner() {
         return
     fi
     if [ "$BRAILLE" = 0 ]; then
-        blank
-        for art in \
-            ' ████  █████  ██████ █    █ ██████ █████  ' \
-            '█      █    █ █      █   █    █    █    █ ' \
-            ' ████  █████  █████  ████     █    █████  ' \
-            '     █ █      █      █   █    █    █  █   ' \
-            ' ████  █      ██████ █    █   █    █   █  '
-        do row "     $art     "; done
-        blank
-        row "$(printf '     %s%-47s' "$SOFT" 'a music visualiser for your terminal')"
-        blank
+        frame logo 0 rest
         printf '\n'
         return
     fi
@@ -291,7 +296,7 @@ banner() {
         printf '\n'
         return
     fi
-    printf '%s[?25l\n\n\n\n\n\n\n\n\n\n\n\n' "$E"
+    printf '%s[?25l\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n' "$E"
     SHEET=head; BELOW=1
     while [ $FRAME -lt 26 ]; do play; nap; done
 }

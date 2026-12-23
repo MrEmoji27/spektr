@@ -28,7 +28,7 @@ Times count from `build_from`, the clock when the audio devices are open.
    Behind it the letters show the music. The meter row grows with it (blank ahead, so the row
    keeps its place in the centre). The tagline comes up out of the background.
 3. Glint, from `GLINT_AT` (0.72 s) for `GLINT_S` (0.35 s). One slanted band mixed 85% toward the
-   text colour runs across the name, as in the installer's logo (install.ps1 `LogoFrame`).
+   text colour runs across the name, left to right.
 4. Beat. All through, a new `onset_seq` on the visualiser's `_frame_data` sets `pulse` to 1; it
    dies over `PULSE_S` (0.12 s) and lifts the graph and the colours by a quarter of it.
 5. Cut, at `MIN_S` (1.15 s) after the build started if sound flows. The visualiser starts
