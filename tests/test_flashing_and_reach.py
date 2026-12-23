@@ -148,3 +148,8 @@ def test_a_message_on_the_stage_is_not_dimmed_with_the_picture():
     stage = (KOTLIN / "LyricStage.kt").read_text(encoding="utf-8")
     assert "CaptureController.messageBrightness(now)" in stage
     assert "it.quiet = palette.quietAccent" in (KOTLIN / "SpektrScreen.kt").read_text(encoding="utf-8")
+
+
+def test_the_microphone_note_goes_when_the_permission_is_back():
+    resume = (KOTLIN / "MainActivity.kt").read_text(encoding="utf-8").split("override fun onResume")[1].split("override fun")[0]
+    assert "RECORD_AUDIO" in resume and "EngineManager.audioPermissionBack()" in resume

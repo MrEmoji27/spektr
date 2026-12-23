@@ -60,6 +60,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         NowPlaying.refresh(applicationContext)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+            == PackageManager.PERMISSION_GRANTED
+        ) EngineManager.audioPermissionBack()
         debugPick(intent)
         EngineManager.setUiVisible(true)
     }

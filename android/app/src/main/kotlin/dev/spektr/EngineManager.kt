@@ -22,7 +22,7 @@ import kotlin.math.min
 
 /** What the home screen says when capture did not start or broke off: short, one line over the deck. */
 enum class CaptureNote(val says: String) {
-    NoMicrophone("spektr may not use the microphone: open its permissions"),
+    NoMicrophone("Android wants the microphone permission for capture: allow it"),
     DidNotStart("capture did not start: press start again"),
     BrokeOff("capture broke off: press start again"),
 }
@@ -520,6 +520,11 @@ object EngineManager {
     /** RECORD_AUDIO refused: say so over the deck. The app stays up, and start can be pressed again. */
     fun reportNoAudioPermission() {
         captureNote = CaptureNote.NoMicrophone
+    }
+
+    /** The permission is there again (given in Android's settings): the note about it has nothing left to say. */
+    fun audioPermissionBack() {
+        if (captureNote == CaptureNote.NoMicrophone) captureNote = null
     }
 
     /** The note about flashing modes is due: on the first home screen, until "ok". */

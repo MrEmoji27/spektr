@@ -69,3 +69,10 @@ The application context: the wind-down outlives the activity if the user leaves 
 (`EngineManager.debugClean`), for recording a clip with scrcpy. Used for the Higanbana clip.
 
 Debug extra `herointro` (2026-12-09): `flicker`, `streak` or `bars` pins the home name's launch intro (ShellUi `heroIntroKind`); anything else is ignored and the pick stays random.
+
+## The microphone note goes when the permission is back
+
+The note opens Android's settings. Whoever allows the microphone there and comes back must not find the note still
+up, so `onResume` checks the permission and clears that one note. The other two notes stay until start is pressed.
+Capture records what the device plays, not the room; Android files both under the one microphone permission, and
+the note says whose rule it is.
