@@ -647,16 +647,20 @@ class Spektr(App):
             return None
         import inspect
 
+        from textual.app import ScreenStackError
         from textual.css.query import NoMatches
 
         def gone() -> bool:
-            return not self.query(AudioVisualizer)
+            try:
+                return not self.query(AudioVisualizer)
+            except ScreenStackError:
+                return True
 
         if inspect.iscoroutinefunction(callback):
             async def run_async(*a, **k):
                 try:
                     return await callback(*a, **k)
-                except NoMatches:
+                except (NoMatches, ScreenStackError):
                     if gone():
                         return None
                     raise
@@ -665,7 +669,7 @@ class Spektr(App):
         def run(*a, **k):
             try:
                 return callback(*a, **k)
-            except NoMatches:
+            except (NoMatches, ScreenStackError):
                 if gone():
                     return None
                 raise

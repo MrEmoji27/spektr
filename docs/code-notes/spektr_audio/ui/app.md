@@ -780,7 +780,9 @@ A timer's callback that does nothing once the picture is gone.
 
 Timers can fire while the app shuts down, after the visualiser has been unmounted: the
 status banner's 3.5 s timer did, and ``self.viz`` raised NoMatches, which Textual treats
-as a crash. A callback that finds no visualiser has nothing left to do.
+as a crash. A callback that finds no visualiser has nothing left to do. The same for `ScreenStackError`,
+which mounting a panel raises once the last screen is gone: quitting just before the first-start question
+opened ended in a traceback.
 
 ### Spektr._answer_preset
 

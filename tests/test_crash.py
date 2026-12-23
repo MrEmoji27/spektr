@@ -152,6 +152,30 @@ def test_a_timer_that_fires_after_the_picture_is_gone_is_not_a_crash(where, tmp_
     assert crash.latest() is None and not list((tmp_path / "crashes").glob("spektr-crash-*.txt"))
 
 
+def test_a_panel_asked_for_after_the_last_screen_is_gone_is_not_a_crash(where, tmp_path):
+    """Quitting in the moment before the first-start question opened: Textual had no screen left to
+    put it on, and called that a crash. With the app still up, the same error is a real one."""
+    from textual.app import ScreenStackError
+
+    from spektr_audio.app import Spektr
+    from spektr_audio.ui.welcome import WelcomePanel
+
+    app = Spektr(config_dir=tmp_path)
+
+    def broken():
+        raise ScreenStackError("no screen")
+
+    async def run() -> None:
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause(0.2)
+            with pytest.raises(ScreenStackError):
+                app._guard(broken)()
+        assert app._guard(lambda: app._open_overlay(WelcomePanel(app.settings.theme), lambda *a: None))() is None
+
+    asyncio.run(run())
+    assert crash.latest() is None and not list((tmp_path / "crashes").glob("spektr-crash-*.txt"))
+
+
 @pytest.mark.parametrize("native", [False, True])
 def test_windows_never_hooks_native_exceptions(where, monkeypatch, native):
     """faulthandler on Windows dumps on every SEH exception, handled COM ones too, and once
