@@ -986,6 +986,9 @@ small terminal the "listening" banner lay over the help just opened. `_open_over
 that overlap the panel, once, after its first layout; warnings and errors stay. Tests:
 `tests/test_flashing_and_reach.py`.
 
+One refresh after the mount a busy machine may not have laid the panel out: its box has no area and overlaps
+nothing. So an empty box means look again in 50 ms, up to 40 times.
+
 ## `_flash_rows` and `_about_mode`
 
 The help page and the mode list read `modes.FLASHES`; no list of names is written twice in the app.

@@ -991,13 +991,17 @@ class Spektr(App):
         self.mount(widget)
         self.call_after_refresh(self._clear_banners_off, widget)
 
-    def _clear_banners_off(self, panel) -> None:
-        """Fold away the plain notices lying over a panel that has just opened. A warning stays."""
+    def _clear_banners_off(self, panel, looks: int = 40) -> None:
+        """Fold away the plain notices lying over a panel that has just opened. A warning stays.
+        A busy machine may not have laid the panel out yet: then it looks again a moment later."""
         rack = getattr(self, "_banners", None)
         if rack is None or self._overlay is not panel:
             return
         inner = panel.query("#panel")
         box = inner.first().region if inner else panel.region
+        if not box.area and looks:
+            self.set_timer(0.05, lambda: self._clear_banners_off(panel, looks - 1))
+            return
         for note in rack.query(banner.Banner):
             if note.severity == "information" and note.region.overlaps(box):
                 note.dismiss()

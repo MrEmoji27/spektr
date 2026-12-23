@@ -74,10 +74,16 @@ def test_a_narrow_terminal_keeps_the_left_of_a_panel(tmp_path, key):
     assert seen["box"].x >= 0 and seen["box"].right <= 40, seen["box"]
 
 
-def test_opening_a_panel_folds_a_plain_banner_over_it_and_keeps_a_warning(tmp_path):
+@pytest.mark.parametrize("early", [False, True], ids=["laid out", "before the panel has a size"])
+def test_opening_a_panel_folds_a_plain_banner_over_it_and_keeps_a_warning(tmp_path, monkeypatch, early):
+    from spektr_audio.app import Spektr
     from spektr_audio.ui import banner
 
     seen = {}
+    if early:      # a slow machine: the first look comes before the panel is laid out
+        later = Spektr.call_after_refresh
+        monkeypatch.setattr(Spektr, "call_after_refresh", lambda app, call, *args, **kw: call(*args, **kw)
+                            if getattr(call, "__name__", "") == "_clear_banners_off" else later(app, call, *args, **kw))
 
     async def run() -> None:
         app = _app(tmp_path)
@@ -87,9 +93,13 @@ def test_opening_a_panel_folds_a_plain_banner_over_it_and_keeps_a_warning(tmp_pa
             app.notify("the sound device went away", title="device", severity="warning", timeout=30)
             await pilot.pause(1.0)
             await pilot.press("h")
-            await pilot.pause(0.3)
-            # By name: the app hears the real machine and may raise a notice of its own meanwhile.
-            seen.update({b.heading: b.leaving for b in app._banners.query(banner.Banner)})
+            for _ in range(50):
+                await pilot.pause(0.1)
+                # By name: the app hears the real machine and may raise a notice of its own meanwhile.
+                seen.clear()
+                seen.update({b.heading: b.leaving for b in app._banners.query(banner.Banner)})
+                if seen.get("plain", True):
+                    break
 
     asyncio.run(run())
     assert seen.get("plain", True) is True, f"neither folding nor gone: {seen}"
