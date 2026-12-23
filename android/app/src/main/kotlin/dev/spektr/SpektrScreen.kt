@@ -2,6 +2,13 @@
 
 package dev.spektr
 
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.horizontalScroll
@@ -214,7 +221,7 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
             if (EngineManager.lyricText == "real" && EngineManager.mode in EngineManager.STAGE_MODES) {
                 AndroidView(
                     factory = { LyricStage(it) },
-                    update = { it.ramp = palette.ramp; it.invalidate() },
+                    update = { it.ramp = palette.ramp; it.quiet = palette.quietAccent; it.invalidate() },
                     modifier = Modifier.fillMaxSize().then(shifted),
                 )
             }
@@ -228,7 +235,9 @@ fun SpektrScreen(onStartCapture: () -> Unit, onStopCapture: () -> Unit) {
                 if (live) CaptureView(engine, palette, onStopCapture) else IdleView(engine, palette, onStartCapture)
             }
         }
-        if (introDone && palette != null && !EngineManager.debugClean) AccessNote(palette)
+        if (introDone && palette != null && !EngineManager.debugClean) {
+            if (EngineManager.flashNote) FlashNote(palette) else AccessNote(palette)
+        }
         if (!introDone && error == null) {
             StartScreen(
                 ramp = EngineManager.introRamp,
@@ -266,6 +275,8 @@ private val COMPACT_BAR = 820.dp
 /** The capture controls hide themselves this long after the last touch. */
 private const val HIDE_MS = 4000
 
+private const val WATERMARK = 0.45f
+
 /** How far OLED protection moves everything, each way. */
 private const val OLED_SHIFT_DP = 3
 
@@ -290,7 +301,7 @@ private fun ModeControls(engine: PyEngine, palette: Palette, compact: Boolean, o
         description = "theme: ${EngineManager.shownTheme}") { onSheet(Sheet.Theme) }
     val on = EngineManager.shuffle
     Chip(if (compact) "" else "shuffle", palette, icon = ShellIcons.Shuffle, emphasis = on,
-        description = if (on) "shuffle on" else "shuffle off") { EngineManager.useShuffle(!on) }
+        description = "shuffle", on = on) { EngineManager.useShuffle(!on) }
     if (EngineManager.hasFontChoice) {
         Chip(if (compact) "" else "font", palette, icon = ShellIcons.Font, description = "font") { onSheet(Sheet.Font) }
     }
@@ -303,7 +314,7 @@ private fun MadeBy(palette: Palette) {
     var taps by remember { mutableStateOf(0) }
     Text(
         "made by zemo",
-        color = Color(palette.fg).copy(alpha = 0.55f),
+        color = palette.soft(0.55f),
         fontSize = 13.sp,
         modifier = Modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -377,6 +388,7 @@ private fun IdleView(engine: PyEngine, palette: Palette, onStart: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            CaptureTrouble(palette)
             Box(Modifier.graphicsLayer { alpha = shown }) { LyricAccessHint(palette) }
             AnimatedVisibility(
                 visible = sheet == Sheet.None && !resting,
@@ -420,6 +432,7 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             ) { chrome = !chrome; poke++ }
+                .semantics { contentDescription = "show or hide the controls" }
         )
         AnimatedVisibility(
             visible = chrome,
@@ -428,7 +441,8 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
             modifier = Modifier.align(Alignment.TopStart),
         ) {
             val (name, family) = heroName()
-            Text(name, color = fg.copy(alpha = 0.45f), fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            // The name over the picture: a watermark, faint on purpose.
+            Text(name, color = fg.copy(alpha = WATERMARK), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 fontFamily = family, letterSpacing = 0.7.sp,
                 modifier = Modifier.padding(start = 16.dp, top = 10.dp)
                     .clickable(
@@ -464,7 +478,7 @@ private fun CaptureView(engine: PyEngine, palette: Palette, onStop: () -> Unit) 
                         ModeControls(engine, palette, compact) { sheet = it }
                         if (EngineManager.mode !in EngineManager.scenes && !EngineManager.onStage) {
                             Chip(if (compact) "" else "smooth", palette, icon = ShellIcons.Smooth,
-                                emphasis = EngineManager.smooth, description = "smooth") {
+                                emphasis = EngineManager.smooth, description = "smooth", on = EngineManager.smooth) {
                                 EngineManager.useSmooth(!EngineManager.smooth)
                             }
                         }
@@ -502,19 +516,67 @@ private fun AccessNote(palette: Palette) {
             Text(
                 "spektr can now see the song that is playing: its title, artist and position. " +
                     "It reads nothing else from your notifications.",
-                color = fg.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
+                color = palette.soft(0.72f), fontSize = 13.sp, lineHeight = 18.sp,
             )
             Text(
                 "To find the words it sends the title, artist and length to lyric sites: " +
                     "lrclib.net, NetEase, QQ Music, Kugou, Kuwo and JioSaavn. No account, no id.",
-                color = fg.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
+                color = palette.soft(0.72f), fontSize = 13.sp, lineHeight = 18.sp,
             )
             Text(
                 "Turn it off any time: settings, lyrics, song titles.",
-                color = fg.copy(alpha = 0.72f), fontSize = 13.sp, lineHeight = 18.sp,
+                color = palette.soft(0.72f), fontSize = 13.sp, lineHeight = 18.sp,
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 Chip("ok", palette, kind = ChipKind.Accent, onClick = close)
+            }
+        }
+    }
+}
+
+/** Once, on the first home screen: some modes flash, and which. The names are modes/__init__.py's FLASHES. */
+@Composable
+private fun FlashNote(palette: Palette) {
+    val fg = Color(palette.fg)
+    val close = { EngineManager.flashNoteSeen() }
+    Dialog(onDismissRequest = close) {
+        Column(
+            Modifier.widthIn(max = 380.dp)
+                .background(Color(palette.bg), RoundedCornerShape(20.dp))
+                .border(1.dp, fg.copy(alpha = 0.18f), RoundedCornerShape(20.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("some modes flash", color = fg, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            for (line in listOf(
+                "With fast music some modes flash more than three times a second. If flashing light can " +
+                    "start a seizure for you, leave these alone:",
+                FLASHING_MODES,
+                "Others can flash too: this was measured, not certified. Shuffle picks from all of them. " +
+                    "This note stays in settings, about.",
+            )) Text(line, color = palette.soft(0.72f), fontSize = 13.sp, lineHeight = 18.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Chip("ok", palette, kind = ChipKind.Accent, onClick = close)
+            }
+        }
+    }
+}
+
+private const val FLASHING_MODES = "Arcs, Bars, Bricks, Chladni Extreme, Chladni Flow, Columns, Dither Storm, " +
+    "Dither Storm Extreme, Flame, Ladder, Mirror, Pulse, Radial, Scatter, VU."
+
+/** Capture did not start, or broke off: why, over the deck, read out once. A tap acts on it and clears it. */
+@Composable
+private fun CaptureTrouble(palette: Palette) {
+    val note = EngineManager.captureNote ?: return
+    val context = LocalContext.current
+    Box(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        Chip(note.says, palette, icon = ShellIcons.Info, kind = ChipKind.Accent) {
+            EngineManager.captureNote = null
+            if (note == CaptureNote.NoMicrophone) runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null)))
             }
         }
     }
@@ -544,7 +606,6 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
     val fg = Color(palette.fg)
     val bg = Color(palette.bg)
     val quiet = remember { MutableInteractionSource() }
-    val swallow = remember { MutableInteractionSource() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > 700.dp
         val panelWidth = when {
@@ -563,6 +624,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
             Modifier.fillMaxSize()
                 .background(Color.Black.copy(alpha = if (wide) 0.2f else 0.55f))
                 .clickable(interactionSource = quiet, indication = null) { onSheet(Sheet.None) }
+                .semantics { contentDescription = "close" }
         )
         AnimatedVisibility(
             visibleState = shown,
@@ -579,7 +641,8 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                 .background(if (card) accent.copy(alpha = 0.05f).compositeOver(bg) else bg, shape)
                 .border(if (card) 1.5.dp else 1.dp, if (card) accent else fg.copy(alpha = 0.18f), shape)
                 // Taps on the panel itself must not fall through to the scrim and close it.
-                .clickable(interactionSource = swallow, indication = null) {}
+                // Not a clickable: that made the whole panel one button to a screen reader.
+                .pointerInput(Unit) { detectTapGestures { } }
                 .padding(top = if (ownHeader) 0.dp else 14.dp),
         ) {
             if (!ownHeader) Row(
@@ -599,7 +662,7 @@ private fun Pickers(engine: PyEngine, palette: Palette, sheet: Sheet, onSheet: (
                 if (card) Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = accent, fontWeight = FontWeight.Bold)) { append("font") }
-                        withStyle(SpanStyle(color = fg.copy(alpha = 0.7f))) { append("  " + EngineManager.mode) }
+                        withStyle(SpanStyle(color = palette.soft(0.7f))) { append("  " + EngineManager.mode) }
                     },
                     fontSize = 20.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f).padding(start = 44.dp),
@@ -658,7 +721,7 @@ private fun SettingsPages(palette: Palette, onSheet: (Sheet) -> Unit) {
                         modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 16.dp))
                     for (p in SETTING_PAGES) MenuItem(p, p.key == page, palette) { page = p.key }
                     Spacer(Modifier.weight(1f))
-                    Text("spektr ${app.release}", color = fg.copy(alpha = 0.45f), fontSize = 12.sp,
+                    Text("spektr ${app.release}", color = palette.soft(0.45f), fontSize = 12.sp,
                         modifier = Modifier.padding(start = 12.dp))
                 }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(fg.copy(alpha = 0.08f)))
@@ -692,15 +755,15 @@ private fun MenuItem(p: SettingPage, on: Boolean, palette: Palette, onClick: () 
     Row(
         Modifier.fillMaxWidth().height(44.dp).clip(shape)
             .background(if (on) fg.copy(alpha = 0.10f) else Color.Transparent, shape)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = p.name + if (on) ", open" else "" }
+            .selectable(selected = on, role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = p.name }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(p.icon, contentDescription = null, tint = if (on) palette.accent() else fg.copy(alpha = 0.7f),
             modifier = Modifier.size(18.dp))
-        Text(p.name, color = if (on) fg else fg.copy(alpha = 0.72f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(p.name, color = if (on) fg else palette.soft(0.72f), fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -717,7 +780,7 @@ private fun SettingsPage(page: String, palette: Palette, onSheet: (Sheet) -> Uni
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(p.name.replaceFirstChar { it.uppercase() }, color = fg, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(p.blurb, color = fg.copy(alpha = 0.6f), fontSize = 13.sp)
+                    Text(p.blurb, color = palette.soft(0.6f), fontSize = 13.sp)
                 }
                 Chip("", palette, icon = ShellIcons.Close, description = "close") { onSheet(Sheet.None) }
             }
@@ -770,7 +833,7 @@ private fun AboutPage(palette: Palette, onSheet: (Sheet) -> Unit) {
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("spektr", color = accent, fontSize = 26.sp, fontFamily = heroLatin(context))
-                Text("made by zemo", color = fg.copy(alpha = 0.62f), fontSize = 13.5.sp)
+                Text("made by zemo", color = palette.soft(0.62f), fontSize = 13.5.sp)
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(v.release, color = fg, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -785,7 +848,7 @@ private fun AboutPage(palette: Palette, onSheet: (Sheet) -> Unit) {
             for ((i, f) in facts.withIndex()) {
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(fg.copy(alpha = 0.07f)))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(f.first, color = fg.copy(alpha = 0.72f), fontSize = 14.5.sp, modifier = Modifier.weight(1f))
+                    Text(f.first, color = palette.soft(0.72f), fontSize = 14.5.sp, modifier = Modifier.weight(1f))
                     Text(f.second, color = fg, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
                 }
             }
@@ -800,7 +863,13 @@ private fun AboutPage(palette: Palette, onSheet: (Sheet) -> Unit) {
         Text(
             "spektr listens only while capture runs. No audio is saved and nothing leaves the device, " +
                 "except song names sent to look up lyrics.",
-            color = fg.copy(alpha = 0.5f), fontSize = 12.5.sp, lineHeight = 18.sp,
+            color = palette.soft(0.5f), fontSize = 12.5.sp, lineHeight = 18.sp,
+            modifier = Modifier.padding(horizontal = 6.dp),
+        )
+        Text(
+            "Some modes flash more than three times a second with fast music. If flashing light can start a " +
+                "seizure for you, leave these alone: " + FLASHING_MODES,
+            color = palette.soft(0.5f), fontSize = 12.5.sp, lineHeight = 18.sp,
             modifier = Modifier.padding(horizontal = 6.dp),
         )
     }
@@ -820,7 +889,7 @@ private fun LicenceList(palette: Palette) {
             val head = line.startsWith("=====")
             Text(
                 if (head) line.trim('=', ' ') else line,
-                color = if (head) fg else fg.copy(alpha = 0.7f),
+                color = if (head) fg else palette.soft(0.7f),
                 fontSize = if (head) 15.sp else 12.sp,
                 fontWeight = if (head) FontWeight.Bold else FontWeight.Normal,
                 fontFamily = if (head) FontFamily.Default else FontFamily.Monospace,
@@ -963,14 +1032,14 @@ private fun FontRow(sample: String, face: FontFamily?, sub: String, on: Boolean,
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(14.dp))
             .background(if (on) acc.copy(alpha = 0.16f) else Color.Transparent)
-            .clickable(onClick = onClick)
+            .selectable(selected = on, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(sample, color = fg, fontSize = size.sp, fontFamily = face, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
-            Text(sub, color = fg.copy(alpha = 0.45f), fontSize = 12.sp, maxLines = 1,
+            Text(sub, color = palette.soft(0.45f), fontSize = 12.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
         if (on) Text("\u2713", color = acc, fontSize = 20.sp, fontWeight = FontWeight.Bold,
@@ -995,9 +1064,9 @@ private fun RowAction(label: String, color: Color, description: String, bold: Bo
 private fun ListHead(title: String, palette: Palette, note: String? = null) {
     val fg = Color(palette.fg)
     Column(Modifier.fillMaxWidth().padding(start = 26.dp, end = 20.dp, top = 12.dp, bottom = 2.dp)) {
-        Text(title.uppercase(), color = fg.copy(alpha = 0.4f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
+        Text(title.uppercase(), color = palette.soft(0.4f), fontSize = 11.5.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp)
-        if (note != null) Text(note, color = fg.copy(alpha = 0.4f), fontSize = 11.5.sp, lineHeight = 15.sp,
+        if (note != null) Text(note, color = palette.soft(0.4f), fontSize = 11.5.sp, lineHeight = 15.sp,
             modifier = Modifier.padding(top = 2.dp))
     }
 }
@@ -1159,7 +1228,7 @@ private fun StageFontList(palette: Palette) {
                     size = 18,
                     right = {
                         when {
-                            why == "" -> Text("getting\u2026", color = fg.copy(alpha = 0.6f), fontSize = 13.sp,
+                            why == "" -> Text("getting\u2026", color = palette.soft(0.6f), fontSize = 13.sp,
                                 modifier = Modifier.padding(start = 8.dp))
                             why != null -> RowAction(why, fg.copy(alpha = 0.6f), "try again: ${f.name}") { get(f.name) }
                             else -> RowAction("get \u2193", acc, "get ${f.name}", bold = true) { get(f.name) }
@@ -1168,13 +1237,13 @@ private fun StageFontList(palette: Palette) {
                 ) { get(f.name) }
             }
             if (shownStyles.isEmpty() && shownMine.isEmpty() && shownFaces.isEmpty() && shownScripts.isEmpty() && shownFree.isEmpty())
-                item { Text("nothing called \u201c$q\u201d", color = fg.copy(alpha = 0.5f), fontSize = 14.sp,
+                item { Text("nothing called \u201c$q\u201d", color = palette.soft(0.5f), fontSize = 14.sp,
                     modifier = Modifier.padding(horizontal = 26.dp, vertical = 16.dp)) }
             item { Spacer(Modifier.height(12.dp)) }
         }
         Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(acc.copy(alpha = 0.35f)))
         Text("Tap one; the lyrics take it at once. Other scripts fall back to a font that has them.",
-            color = fg.copy(alpha = 0.55f), fontSize = 12.5.sp, lineHeight = 17.sp,
+            color = palette.soft(0.55f), fontSize = 12.5.sp, lineHeight = 17.sp,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 14.dp))
     }
 }
@@ -1192,9 +1261,9 @@ private fun FontKindNote(kind: EngineManager.FontKind, palette: Palette) {
             "Latin lines in big grid letters, drawn by the engine; a line in another script in real type, drawn by the app."
     }
     Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        Text(head.uppercase(), color = fg.copy(alpha = 0.85f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        Text(head.uppercase(), color = palette.soft(0.85f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp)
-        Text("   $body", color = fg.copy(alpha = 0.55f), fontSize = 12.5.sp, lineHeight = 17.sp)
+        Text("   $body", color = palette.soft(0.55f), fontSize = 12.5.sp, lineHeight = 17.sp)
     }
 }
 
@@ -1271,7 +1340,7 @@ private fun GridFontTile(
             .clip(shape)
             .background(if (selected) fg else fg.copy(alpha = 0.06f), shape)
             .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.18f), shape)
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -1290,9 +1359,9 @@ private fun GridFontTile(
             val rows = preview?.split('\n').orEmpty()
             val cols = rows.maxOfOrNull { it.length } ?: 0
             if (preview == null) {
-                Text("...", color = fg.copy(alpha = 0.3f), fontSize = 12.sp)
+                Text("...", color = palette.soft(0.3f), fontSize = 12.sp)
             } else if (rows.isEmpty() || cols == 0) {
-                Text("cannot draw this word", color = fg.copy(alpha = 0.4f), fontSize = 11.sp)
+                Text("cannot draw this word", color = palette.soft(0.4f), fontSize = 11.sp)
             } else {
                 val byW = maxWidth.value / (cols * 0.602f)
                 val byH = maxHeight.value / (rows.size * 1.0f)
@@ -1319,9 +1388,9 @@ private fun SectionTitle(title: String, count: Int, palette: Palette) {
         Modifier.fillMaxWidth().padding(start = 6.dp, top = 18.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title.uppercase(), color = fg.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+        Text(title.uppercase(), color = palette.soft(0.7f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
             letterSpacing = 1.2.sp)
-        Text("  $count", color = fg.copy(alpha = 0.4f), fontSize = 12.sp)
+        Text("  $count", color = palette.soft(0.4f), fontSize = 12.sp)
     }
 }
 
@@ -1345,7 +1414,7 @@ private fun Tile(
             .clip(shape)
             .background(if (selected) fg else fg.copy(alpha = 0.06f), shape)
             .border(1.dp, fg.copy(alpha = if (selected) 1f else 0.18f), shape)
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .then(if (fixed) Modifier.height(52.dp) else Modifier)
             .padding(horizontal = 14.dp, vertical = if (fixed) 0.dp else 14.dp),
         verticalArrangement = if (fixed) Arrangement.Center else Arrangement.spacedBy(8.dp),
@@ -1429,6 +1498,7 @@ private fun ChangelogList(palette: Palette) {
                     Modifier
                         .fillMaxWidth()
                         .clickable { open[v] = !open[v] }
+                        .semantics { stateDescription = if (open[v]) "open" else "folded" }
                         .padding(top = 18.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1446,7 +1516,7 @@ private fun ChangelogList(palette: Palette) {
                     if (!open[v] && sections > 0) {
                         Text(
                             "$sections sections",
-                            color = fg.copy(alpha = 0.5f),
+                            color = palette.soft(0.5f),
                             fontSize = 12.sp,
                         )
                     }
@@ -1457,7 +1527,7 @@ private fun ChangelogList(palette: Palette) {
                     val raw = release.body[i]
                     val m = HEADLINE.matchEntire(raw.trim())
                     if (m == null) {
-                        ChangelogLine(raw, fg)
+                        ChangelogLine(raw, palette)
                     } else {
                         val key = "$v:$i"
                         val shown = key in unfolded
@@ -1466,6 +1536,7 @@ private fun ChangelogList(palette: Palette) {
                                 Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { if (shown) unfolded.remove(key) else unfolded.add(key) }
+                                    .semantics { stateDescription = if (shown) "open" else "folded" }
                                     .padding(vertical = 8.dp, horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1476,7 +1547,7 @@ private fun ChangelogList(palette: Palette) {
                                     fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             }
                             if (shown && m.groupValues[2].isNotBlank()) {
-                                Text(markdownLine(m.groupValues[2].trim()), color = fg.copy(alpha = 0.85f), fontSize = 14.sp,
+                                Text(markdownLine(m.groupValues[2].trim()), color = palette.soft(0.85f), fontSize = 14.sp,
                                     lineHeight = 20.sp, modifier = Modifier.padding(start = 28.dp, bottom = 6.dp))
                             }
                         }
@@ -1491,7 +1562,8 @@ private fun ChangelogList(palette: Palette) {
 }
 
 @Composable
-private fun ChangelogLine(raw: String, fg: Color) {
+private fun ChangelogLine(raw: String, palette: Palette) {
+    val fg = Color(palette.fg)
     when {
         raw.isBlank() -> Spacer(Modifier.height(10.dp))
 
@@ -1517,14 +1589,14 @@ private fun ChangelogLine(raw: String, fg: Color) {
             } else {
                 Text(
                     raw.trim('|', ' ').replace("|", "   ·   "),
-                    color = fg.copy(alpha = 0.85f),
+                    color = palette.soft(0.85f),
                     fontSize = 13.sp,
                 )
             }
 
         else -> Text(
             markdownLine(raw),
-            color = fg.copy(alpha = 0.85f),
+            color = palette.soft(0.85f),
             fontSize = 14.sp,
             lineHeight = 20.sp,
         )
@@ -1684,9 +1756,9 @@ private fun SettingsList(palette: Palette, onSheet: (Sheet) -> Unit = {}, page: 
             palette,
         ) {
             ChoiceRow(palette) {
-                Chip("earlier", palette) { EngineManager.useLyricDelay(delay - EngineManager.LYRIC_DELAY_STEP_MS) }
+                Chip("earlier", palette, step = true) { EngineManager.useLyricDelay(delay - EngineManager.LYRIC_DELAY_STEP_MS) }
                 Chip("0", palette, emphasis = delay == 0) { EngineManager.useLyricDelay(0) }
-                Chip("later", palette) { EngineManager.useLyricDelay(delay + EngineManager.LYRIC_DELAY_STEP_MS) }
+                Chip("later", palette, step = true) { EngineManager.useLyricDelay(delay + EngineManager.LYRIC_DELAY_STEP_MS) }
             }
         }
 
@@ -1958,7 +2030,7 @@ private fun DoctorSection(palette: Palette) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             val at = EngineManager.gpuTestAt
             Chip(if (at.isEmpty()) "run" else "stop", palette, emphasis = at.isNotEmpty()) { EngineManager.runGpuTest() }
-            if (at.isNotEmpty()) Text(at, color = fg.copy(alpha = 0.7f), fontSize = 13.sp)
+            if (at.isNotEmpty()) Text(at, color = palette.soft(0.7f), fontSize = 13.sp)
             else if (EngineManager.gpuTestRows != null) {
                 Chip("copy", palette) {
                     clipboard.setText(AnnotatedString(EngineManager.gpuTestRows.orEmpty()
@@ -1981,7 +2053,7 @@ private fun DoctorRows(rows: List<EngineManager.DoctorRow>, palette: Palette) {
         for (r in rows) {
             if (r.area != area) {
                 area = r.area
-                Text(area, color = fg.copy(alpha = 0.65f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                Text(area, color = palette.soft(0.65f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp))
             }
             val mark = when (r.status) { "ok" -> "ok"; "warn" -> "!!"; "bad" -> "xx"; else -> "--" }
@@ -1993,7 +2065,7 @@ private fun DoctorRows(rows: List<EngineManager.DoctorRow>, palette: Palette) {
             Text("[$mark] ${r.name}: ${r.value}", color = tint, fontSize = 13.sp, fontFamily = FontFamily.Monospace,
                 fontWeight = if (r.status == "warn" || r.status == "bad") FontWeight.Bold else FontWeight.Normal)
             if (r.advice.isNotEmpty()) {
-                Text(r.advice, color = fg.copy(alpha = 0.6f), fontSize = 12.sp, modifier = Modifier.padding(start = 34.dp))
+                Text(r.advice, color = palette.soft(0.6f), fontSize = 12.sp, modifier = Modifier.padding(start = 34.dp))
             }
         }
     }
@@ -2020,7 +2092,7 @@ private fun SettingRow(
                     append(if (open) "  less" else "  more")
                 }
             },
-            color = fg.copy(alpha = 0.62f), fontSize = 13.sp, lineHeight = 18.sp,
+            color = palette.soft(0.62f), fontSize = 13.sp, lineHeight = 18.sp,
             modifier = if (folded) Modifier.clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
             ) { open = !open } else Modifier,

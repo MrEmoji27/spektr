@@ -11,6 +11,30 @@ port version that is.
 
 ## spektr 0.7.0
 
+**A warning about flashing light (2026-12-23).** Nineteen modes flash a large part of the picture more
+than three times a second on fast music, the limit WCAG 2.3.1 sets for photosensitive people. Nothing said
+so. Now the README, the welcome panel, the first page of help, the mode list and a one-time note on
+Android do, and Android keeps it in settings, about. Measured on real songs, not certified.
+
+**Android: easier to read, and to use without seeing it (2026-12-23).** Small text was a fixed share of
+the theme's text colour: fine on black, under 2 to 1 on a light theme. It now takes as much as the theme
+needs for 4.5 to 1. Switches and choices tell a screen reader what they are and which one is on, and an
+open panel is no longer one big button to it.
+
+**Android: tap, tap, tap is next, next, next (2026-12-23).** The bar is centred, so a chip that came or
+went with the mode (font, the player's keys) moved every button 45 dp, and the next tap opened a list.
+A quick tap where "next mode" just was now means next mode.
+
+**Android: capture says why it is not running (2026-12-23).** Refusing the microphone replaced the whole
+app with "engine failed to start" until it was closed. Now the home screen stays, with a line that opens
+the app's permissions. A capture that cannot start, or breaks off, says so too; a broken one used to spin
+a core behind a still picture.
+
+**Fixed in the terminal (2026-12-23).** Panels fit a terminal under 48 columns: their left side, the
+setting names, was cut off. Opening a panel folds a plain banner lying over it; warnings stay. A trusted
+plugin that calls `sys.exit()` or gives an API version that is no number is reported, where it stopped
+spektr from starting. A free font's download is measured while it unpacks.
+
 **The one-line install, rebuilt (2026-12-21).** `install.ps1` shipped the single exe, which unpacks
 itself on every start: 2.4 to 2.7 s before anything happens, measured on `--version`. The folder
 build takes 0.15 s. It is now a release file of its own, `spektr-windows.zip`, no bigger to

@@ -84,7 +84,7 @@ _KEY_HELP = {
 
 #: The help panel's pages: (name, the section headings on it). Left and right turn them.
 HELP_PAGES = (
-    ("start here", ("start here", "worth trying", "when it goes wrong")),
+    ("start here", ("start here", "worth trying", "flashing light", "when it goes wrong")),
     ("keys", ("keys", "in a picker: v, t, shift F", "in the font card: shift F", "in the loadout: l",
               "in the settings panel: c")),
     ("what things are", ("what these mean",)),
@@ -94,12 +94,25 @@ HELP_PAGES = (
 
 
 def _about_mode(m) -> str:
-    """A mode's blurb as the pickers' box says it: a sentence, capitalised."""
+    """A mode's blurb as the pickers' box says it: a sentence, capitalised. A mode that flashes
+    fast says so."""
     text = (m.blurb or "").strip()
-    if not text:
-        return ""
-    text = text[0].upper() + text[1:]
-    return text if text[-1] in ".!?" else text + "."
+    if text:
+        text = text[0].upper() + text[1:]
+        text = text if text[-1] in ".!?" else text + "."
+    return f"{text} Flashes fast.".strip() if m.name in mode_registry.FLASHES else text
+
+
+def _flash_rows(width: int = 40) -> list[str]:
+    """The fast-flashing modes for the help page, a few to a row. The ``(o)`` twins go unsaid."""
+    rows = [""]
+    for name in sorted(n for n in mode_registry.FLASHES if not n.endswith(" (o)")):
+        joined = f"{rows[-1]}, {name}" if rows[-1] else name
+        if len(joined) > width:
+            rows.append(name)
+        else:
+            rows[-1] = joined
+    return rows
 
 
 def _file_size(path) -> int:
@@ -363,10 +376,12 @@ class Spektr(App):
         width: auto;
         height: 100%;
         background: transparent;
+        max-width: 100%;
     }
     Picker > #panel, SettingsPanel > #panel, NamePrompt > #panel, HelpPanel > #panel,
     WelcomePanel > #panel {
         height: 100%;
+        max-width: 100vw;
         background: $surface;
         border-left: tall $accent;
         padding: 0 1;
@@ -974,6 +989,18 @@ class Spektr(App):
         widget._on_done = finished
         self._overlay = widget
         self.mount(widget)
+        self.call_after_refresh(self._clear_banners_off, widget)
+
+    def _clear_banners_off(self, panel) -> None:
+        """Fold away the plain notices lying over a panel that has just opened. A warning stays."""
+        rack = getattr(self, "_banners", None)
+        if rack is None or self._overlay is not panel:
+            return
+        inner = panel.query("#panel")
+        box = inner.first().region if inner else panel.region
+        for note in rack.query(banner.Banner):
+            if note.severity == "information" and note.region.overlaps(box):
+                note.dismiss()
 
     def _close_overlay(self) -> None:
         w = self._overlay
@@ -1967,6 +1994,12 @@ class Spektr(App):
                 ("hits", "Gonio Beat: every hit, band by band"),
                 ("eco", "leave it on auto: kind to a battery"),
                 ("tips", "a tip scrolls by now and then; c, tips"),
+            ]),
+            ("flashing light", [
+                ("who", "if light can start a seizure for you"),
+                ("skip", "these: they flash over 3 times a second"),
+                *((" ", row) for row in _flash_rows()),
+                ("others", "can flash too. measured, not certified"),
             ]),
             ("when it goes wrong", [
                 ("flat", "nothing moves? d tries the next source"),

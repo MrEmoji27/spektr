@@ -1,5 +1,6 @@
 package dev.spektr
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -57,6 +58,7 @@ class CaptureService : Service() {
         val data = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
         if (resultCode != Activity.RESULT_OK || data == null) {
             Log.e(TAG, "no consent token, refusing to capture")
+            EngineManager.captureNote = CaptureNote.DidNotStart
             stopSelf()
             return START_NOT_STICKY
         }
@@ -102,6 +104,8 @@ class CaptureService : Service() {
         }
     }
 
+    // The activity asks for RECORD_AUDIO first; taken away since, the build throws and lands in the catch.
+    @SuppressLint("MissingPermission")
     private fun startCapture(resultCode: Int, data: Intent) {
         try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -140,6 +144,7 @@ class CaptureService : Service() {
             Log.i(TAG, "capture running at ${SAMPLE_RATE} Hz float stereo")
         } catch (t: Throwable) {
             Log.e(TAG, "capture failed to start", t)
+            EngineManager.captureNote = CaptureNote.DidNotStart
             stopSelf()
         }
     }
@@ -149,10 +154,17 @@ class CaptureService : Service() {
         val bytes = ByteBuffer.allocate(BUCKET_FLOATS * 4).order(ByteOrder.LITTLE_ENDIAN)
         while (running.get()) {
             val n = rec.read(bucket, 0, bucket.size, AudioRecord.READ_BLOCKING)
-            if (n <= 0) {
-                Log.w(TAG, "read returned $n")
-                continue
+            if (n < 0) {
+                // The record is dead (the audio server restarted, the format went): it answers at once
+                // and for good, so going round again only burns a core behind a still picture.
+                if (running.get()) Handler(Looper.getMainLooper()).post {
+                    Log.e(TAG, "read returned $n, stopping")
+                    EngineManager.captureNote = CaptureNote.BrokeOff
+                    stopSelf()
+                }
+                return
             }
+            if (n == 0) continue
             bytes.clear()
             bytes.asFloatBuffer().put(bucket, 0, n)
             bytes.limit(n * 4)

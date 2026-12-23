@@ -1,5 +1,6 @@
 package dev.spektr
 
+import android.graphics.text.LineBreaker
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -119,6 +120,9 @@ class LyricStage(context: Context) : View(context) {
     /** The theme's ramp, which the engine's colour indices point into. */
     var ramp: IntArray = IntArray(0)
 
+    /** The colour of a message (no song, no lyrics, capture off): the theme's accent, bright enough to read. */
+    var quiet: Int = 0xFFFFFFFF.toInt()
+
     private val listPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create(Typeface.DEFAULT, 500, false)
     }
@@ -231,7 +235,7 @@ class LyricStage(context: Context) : View(context) {
         StaticLayout.Builder.obtain(text, 0, text.length, paint, max(1, width))
             .setAlignment(align)
             .setIncludePad(false)
-            .setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED)
+            .setBreakStrategy(LineBreaker.BREAK_STRATEGY_BALANCED)
             .build()
 
     override fun onDraw(canvas: Canvas) {
@@ -241,7 +245,9 @@ class LyricStage(context: Context) : View(context) {
         val dt = if (lastNs == 0L) 0f else ((now - lastNs) / 1e9f).coerceIn(0f, 0.1f)
         lastNs = now
         val bright = CaptureController.brightness(now)
-        if (alpha != bright) alpha = bright
+        // A message is there to be read: the home screen dims the picture, not the words that say what to do.
+        val shown = if (sheet.message.isNotEmpty() && sheet.kind != "tty") CaptureController.messageBrightness(now) else bright
+        if (alpha != shown) alpha = shown
         val fading = bright != CaptureController.brightness(now + 16_000_000L)
         val cellH = height / EngineManager.autoRows.coerceAtLeast(1).toFloat()
         val cellW = cellH / 2f
@@ -363,7 +369,7 @@ class LyricStage(context: Context) : View(context) {
 
     private fun drawMessage(canvas: Canvas, sheet: StageSheet, cellH: Float) {
         smallPaint.textSize = cellH * 1.1f
-        smallPaint.color = colour(sheet, min(1f, 0.8f * sheet.gain))
+        smallPaint.color = quiet
         val l = layout(sheet.message, smallPaint, (width * 0.8f).toInt(), Layout.Alignment.ALIGN_CENTER)
         canvas.save()
         canvas.translate(width * 0.1f, (height - l.height) / 2f)

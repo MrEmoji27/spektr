@@ -1,5 +1,15 @@
 package dev.spektr
 
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.composed
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.drawText
 import kotlin.math.pow
 import androidx.compose.runtime.mutableStateOf
@@ -132,6 +142,9 @@ object ShellIcons {
 /** The theme's accent: the top of its ramp. */
 fun Palette.accent(): Color = Color(ramp.lastOrNull() ?: fg)
 
+/** Quieter text: [want] of the foreground, or as much more as this theme needs to stay readable. */
+fun Palette.soft(want: Float): Color = Color(fg).copy(alpha = maxOf(want, softFloor))
+
 /** An on/off switch: a pill with a knob that slides across, filled when on. */
 @Composable
 fun Toggle(on: Boolean, palette: Palette, description: String, onChange: (Boolean) -> Unit) {
@@ -143,8 +156,8 @@ fun Toggle(on: Boolean, palette: Palette, description: String, onChange: (Boolea
     Box(
         Modifier.size(width = 52.dp, height = 31.dp).clip(RoundedCornerShape(16.dp)).background(track)
             .border(1.dp, fg.copy(alpha = if (on) 1f else 0.22f), RoundedCornerShape(16.dp))
-            .clickable { onChange(!on) }
-            .semantics { contentDescription = "$description: " + if (on) "on" else "off" },
+            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = description },
     ) {
         Box(Modifier.offset(x = x, y = 3.dp).size(25.dp).clip(RoundedCornerShape(13.dp)).background(knob))
     }
@@ -164,7 +177,7 @@ fun ChoiceRow(palette: Palette, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier.clip(shape).background(fg.copy(alpha = 0.05f), shape)
-            .border(1.dp, fg.copy(alpha = 0.16f), shape).padding(3.dp),
+            .border(1.dp, fg.copy(alpha = 0.16f), shape).padding(3.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -172,7 +185,8 @@ fun ChoiceRow(palette: Palette, content: @Composable () -> Unit) {
     }
 }
 
-/** One control. */
+/** One control. A screen reader hears what it is: in a [ChoiceRow] one of several, picked or not (unless
+ *  [step]: a button that only moves a value); with [on] a switch; else a button. */
 @Composable
 fun Chip(
     label: String,
@@ -183,6 +197,8 @@ fun Chip(
     kind: ChipKind = if (emphasis) ChipKind.Filled else ChipKind.Plain,
     description: String? = null,
     modifier: Modifier = Modifier,
+    on: Boolean? = null,
+    step: Boolean = false,
     onClick: () -> Unit,
 ) {
     val fg = Color(palette.fg)
@@ -191,7 +207,7 @@ fun Chip(
     val inBar = LocalInBar.current
     val shape = RoundedCornerShape(if (grouped) 11.dp else if (inBar) 14.dp else 12.dp)
     val (fill, edge, ink) = when {
-        grouped && kind == ChipKind.Plain -> Triple(Color.Transparent, Color.Transparent, fg.copy(alpha = 0.8f))
+        grouped && kind == ChipKind.Plain -> Triple(Color.Transparent, Color.Transparent, palette.soft(0.8f))
         inBar && kind == ChipKind.Plain -> Triple(Color.Transparent, Color.Transparent, fg)
         kind == ChipKind.Plain -> Triple(fg.copy(alpha = 0.06f), fg.copy(alpha = 0.22f), fg)
         kind == ChipKind.Filled -> Triple(fg, fg, bg)
@@ -203,7 +219,11 @@ fun Chip(
             .clip(shape)
             .background(fill, shape)
             .border(1.dp, edge, shape)
-            .clickable(onClick = onClick)
+            .then(when {
+                on != null -> Modifier.toggleable(value = on, role = Role.Switch, onValueChange = { onClick() })
+                grouped && !step -> Modifier.selectable(selected = emphasis, role = Role.RadioButton, onClick = onClick)
+                else -> Modifier.clickable(role = Role.Button, onClick = onClick)
+            })
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
             .padding(horizontal = if (label.isEmpty()) 11.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -240,7 +260,7 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
             .then(if (inBar) Modifier else Modifier.border(1.dp, fg.copy(alpha = 0.22f), shape)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clickable(onClick = onPrev).semantics { contentDescription = "previous mode" },
+        Box(Modifier.size(44.dp).clickable { StepRepeat.step(onPrev) }.semantics { contentDescription = "previous mode" },
             contentAlignment = Alignment.Center) {
             Icon(ShellIcons.Prev, null, tint = fg, modifier = Modifier.size(18.dp))
         }
@@ -252,10 +272,10 @@ fun ModeStepper(palette: Palette, mode: String, family: String, compact: Boolean
             Text(mode, color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
             if (family.isNotEmpty() && !family.equals(mode, ignoreCase = true)) {
-                Text(family, color = fg.copy(alpha = 0.6f), fontSize = 11.sp, maxLines = 1)
+                Text(family, color = palette.soft(0.6f), fontSize = 11.sp, maxLines = 1)
             }
         }
-        Box(Modifier.size(44.dp).clickable(onClick = onNext).semantics { contentDescription = "next mode" },
+        Box(Modifier.size(44.dp).clickable { StepRepeat.step(onNext) }.semantics { contentDescription = "next mode" },
             contentAlignment = Alignment.Center) {
             Icon(ShellIcons.Next, null, tint = fg, modifier = Modifier.size(18.dp))
         }
@@ -288,6 +308,54 @@ fun MediaStepper(palette: Palette) {
     }
 }
 
+/** The last step of the mode, and where the finger was. The bar is centred, so a chip that comes or goes with the
+ *  mode (font, the player's keys) moves every button under a finger that taps on. */
+private object StepRepeat {
+    var pressed = Offset.Unspecified
+    private var where = Offset.Unspecified
+    private var at = 0L
+    private var act: (() -> Unit)? = null
+
+    fun step(act: () -> Unit) {
+        where = pressed
+        at = System.nanoTime()
+        this.act = act
+        act()
+    }
+
+    /** The step to make again, if this press is the last one's next: same spot, right after it. */
+    fun again(press: Offset, reach: Float): (() -> Unit)? =
+        act?.takeIf { where != Offset.Unspecified && System.nanoTime() - at < REPEAT_NS && (press - where).getDistance() < reach }
+
+    private const val REPEAT_NS = 900_000_000L
+}
+
+/** A tap where "next mode" just was means next mode, whatever chip the bar has moved there since. */
+private fun Modifier.repeatSteps(): Modifier = composed {
+    val origin = remember { arrayOf(Offset.Zero) }
+    onGloballyPositioned { origin[0] = it.positionInRoot() }.pointerInput(Unit) {
+        awaitPointerEventScope {
+            var taken = false
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.type == PointerEventType.Press && !taken) {
+                    val press = origin[0] + e.changes.first().position
+                    val act = StepRepeat.again(press, 24.dp.toPx())
+                    StepRepeat.pressed = press
+                    if (act != null) {
+                        taken = true
+                        StepRepeat.step(act)
+                    }
+                }
+                if (taken) {
+                    e.changes.forEach { it.consume() }
+                    if (e.changes.none { it.pressed }) taken = false
+                }
+            }
+        }
+    }
+}
+
 /** The floating glass bar the controls sit in, at the bottom of the screen. */
 @Composable
 fun ControlBar(palette: Palette, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
@@ -295,7 +363,7 @@ fun ControlBar(palette: Palette, modifier: Modifier = Modifier, content: @Compos
     val boxed = EngineManager.deck == "boxed"
     val shape = RoundedCornerShape(if (boxed) 20.dp else 26.dp)
     Row(
-        modifier
+        modifier.repeatSteps()
             .shadow(18.dp, shape, clip = false)
             .clip(shape)
             .background(Color(palette.bg).copy(alpha = if (boxed) 0.78f else 0.82f), shape)
@@ -386,7 +454,10 @@ fun HeroWordmark(palette: Palette, size: Float = 56f) {
     val tap = Modifier.clickable(
         interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
         indication = null,
-    ) { if (EngineManager.songLanguage in HERO_NAMES) EngineManager.heroLocal = !EngineManager.heroLocal }
+        enabled = EngineManager.songLanguage in HERO_NAMES,
+        onClickLabel = "show the name in the song's language, or back",
+    ) { EngineManager.heroLocal = !EngineManager.heroLocal }
+        .semantics { contentDescription = "spektr" }
 
     val target = heroName()
     var shown by remember { mutableStateOf(target) }
@@ -1190,7 +1261,7 @@ fun SearchField(query: String, palette: Palette, hint: String, edge: Color? = nu
     ) {
         Icon(ShellIcons.Search, null, tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text(hint, color = fg.copy(alpha = 0.4f), fontSize = 15.sp)
+            if (query.isEmpty()) Text(hint, color = palette.soft(0.4f), fontSize = 15.sp)
             BasicTextField(
                 query, onChange, singleLine = true,
                 textStyle = TextStyle(color = fg, fontSize = 15.sp),

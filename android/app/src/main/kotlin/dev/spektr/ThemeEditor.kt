@@ -1,5 +1,7 @@
 package dev.spektr
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
@@ -85,7 +87,7 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
         }
         Text(
             "Starts from the theme on screen. Pick a colour, drag its sliders; the picture follows.",
-            color = fg.copy(alpha = 0.65f), fontSize = 13.sp,
+            color = palette.soft(0.65f), fontSize = 13.sp,
         )
         Box(
             Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(10.dp))
@@ -105,19 +107,19 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
         }
         val s = slot.coerceIn(0, labels.size - 1)
         val cur = hsl[s]
-        GradientSlider("hue", cur[0], hueBrush(), fg) { v -> hsl[s] = floatArrayOf(v, cur[1], cur[2]); version++ }
+        GradientSlider("hue", cur[0], hueBrush(), palette) { v -> hsl[s] = floatArrayOf(v, cur[1], cur[2]); version++ }
         GradientSlider("saturation", cur[1], Brush.horizontalGradient(listOf(
             Color(hslToArgb(floatArrayOf(cur[0], 0f, cur[2]))), Color(hslToArgb(floatArrayOf(cur[0], 1f, cur[2]))),
-        )), fg) { v -> hsl[s] = floatArrayOf(cur[0], v, cur[2]); version++ }
+        )), palette) { v -> hsl[s] = floatArrayOf(cur[0], v, cur[2]); version++ }
         GradientSlider("lightness", cur[2], Brush.horizontalGradient(listOf(
             Color.Black, Color(hslToArgb(floatArrayOf(cur[0], cur[1], 0.5f))), Color.White,
-        )), fg) { v -> hsl[s] = floatArrayOf(cur[0], cur[1], v); version++ }
+        )), palette) { v -> hsl[s] = floatArrayOf(cur[0], cur[1], v); version++ }
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("own background and text", color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(if (unlocked) "picked here, as two more colours above" else "they follow the colours",
-                    color = fg.copy(alpha = 0.6f), fontSize = 13.sp)
+                    color = palette.soft(0.6f), fontSize = 13.sp)
             }
             Toggle(unlocked, palette, "own background and text") {
                 unlocked = it
@@ -130,10 +132,10 @@ fun ThemeEditor(palette: Palette, onClose: () -> Unit) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(fg.copy(alpha = 0.06f))
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Text("looks like $like: change a colour to make it its own", color = fg.copy(alpha = 0.8f), fontSize = 13.sp)
+                Text("looks like $like: change a colour to make it its own", color = palette.soft(0.8f), fontSize = 13.sp)
             }
         }
-        Text("name", color = fg.copy(alpha = 0.7f), fontSize = 13.sp)
+        Text("name", color = palette.soft(0.7f), fontSize = 13.sp)
         BasicTextField(
             value = name,
             onValueChange = { name = it.take(32) },
@@ -177,9 +179,9 @@ private fun EditorChip(label: String, emphasis: Boolean, palette: Palette, onCli
 
 /** A slider over a strip of the colours it reaches, so the choice is seen, not read. */
 @Composable
-private fun GradientSlider(label: String, value: Float, brush: Brush, fg: Color, onChange: (Float) -> Unit) {
+private fun GradientSlider(label: String, value: Float, brush: Brush, palette: Palette, onChange: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label, color = fg.copy(alpha = 0.8f), fontSize = 13.sp)
+        Text(label, color = palette.soft(0.8f), fontSize = 13.sp)
         Box(contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxWidth().height(14.dp).padding(horizontal = 10.dp)) {
                 drawRoundRect(brush, cornerRadius = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
@@ -187,8 +189,9 @@ private fun GradientSlider(label: String, value: Float, brush: Brush, fg: Color,
             Slider(
                 value = value,
                 onValueChange = onChange,
+                modifier = Modifier.semantics { contentDescription = label },
                 colors = SliderDefaults.colors(
-                    thumbColor = fg,
+                    thumbColor = Color(palette.fg),
                     activeTrackColor = Color.Transparent,
                     inactiveTrackColor = Color.Transparent,
                 ),

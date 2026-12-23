@@ -52,3 +52,8 @@ can be shot from a desk without a capture. The home screen otherwise dims it to 
 The home screen's rest as a screensaver: `REST_LEVEL` 0.7 over `REST_RISE_MS` (2.5 s), back to
 `IDLE_DIM` over `REST_WAKE_MS` (0.35 s). Only when `state == Idle`, so it never fights the
 brightness a capture's start or stop sets.
+
+## `messageBrightness`
+
+The home screen draws the picture at 0.35. A message on the stage is an instruction, not a picture, so it is drawn at
+full. While the home screen rests it falls with the picture, to 0.7, to spare an OLED.

@@ -975,3 +975,17 @@ stay: the card writes the setting, and a saved pick carries over.
 `_help_sections` has "in the font card: shift F" on the keys page (HELP_PAGES): tab, click,
 delete, ctrl o, ctrl x twice. `_help_fonts` counts `googlefonts.families()` live (was a fixed
 2,041) and names the rounded (Baloo, six Indian scripts) and pixel (DotGothic16, Japanese) faces.
+
+## `max-width: 100vw` on the panels, and `_clear_banners_off`
+
+A panel is 42 to 58 cells wide and docks right, so on a narrower terminal its left side hung off the
+screen: the setting names. Both the panel and the box
+round it are held: the box is `width: auto` and takes the panel's written width, not its held one.
+The banner layer is above the panels on purpose (a warning must be seen), so on a
+small terminal the "listening" banner lay over the help just opened. `_open_overlay` folds the plain ones
+that overlap the panel, once, after its first layout; warnings and errors stay. Tests:
+`tests/test_flashing_and_reach.py`.
+
+## `_flash_rows` and `_about_mode`
+
+The help page and the mode list read `modes.FLASHES`; no list of names is written twice in the app.

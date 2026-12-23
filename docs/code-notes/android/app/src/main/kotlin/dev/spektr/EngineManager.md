@@ -455,3 +455,9 @@ the doctor; `gpuTestAt` is the progress; calling it again cancels, and the mode 
 while `treeColours` holds. `selectTheme` on the tree turns the tree's colours on (christmas) or off
 (any other, which also becomes the theme). Shuffle calls `switchTheme` and leaves them alone.
 Saved as `tree_colours`; `treePalette` comes from the bridge once at start.
+
+## `captureNote` and `error`
+
+`error` is for an engine that cannot run: it replaces the whole screen. A capture that did not start is no such
+thing, so it has its own field, `captureNote`: no microphone, did not start, broke off. The home screen and every
+mode keep working under it.

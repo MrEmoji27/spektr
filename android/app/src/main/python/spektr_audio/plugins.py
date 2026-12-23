@@ -199,7 +199,7 @@ def _load_one(p: Plugin) -> None:
         spec.loader.exec_module(module)
     except registry.ModeNameTaken as exc:
         p.error = str(exc)
-    except Exception:
+    except (Exception, SystemExit):     # a script's sys.exit() at the bottom must not close spektr
         p.error = traceback.format_exc(limit=6).strip()
     finally:
         registry._LOADING = None
@@ -209,7 +209,11 @@ def _load_one(p: Plugin) -> None:
     if declared is not None:
         from .api import API_VERSION
 
-        if int(declared) != API_VERSION:
+        try:
+            fits = int(declared) == API_VERSION
+        except (TypeError, ValueError):
+            fits = False
+        if not fits:
             p.error = (
                 f"needs spektr API v{declared}, this build provides v{API_VERSION}"
             )

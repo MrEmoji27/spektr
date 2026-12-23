@@ -15,6 +15,7 @@ and never for a file the user put there themselves.
 from __future__ import annotations
 
 import gzip
+import io
 import re
 import urllib.error
 import urllib.parse
@@ -82,7 +83,8 @@ def _get(url: str, limit: int) -> bytes:
     with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:   # noqa: S310 (https only, below)
         data = r.read(limit + 1)
         if r.headers.get("Content-Encoding") == "gzip":
-            data = gzip.decompress(data)
+            with gzip.GzipFile(fileobj=io.BytesIO(data)) as packed:
+                data = packed.read(limit + 1)     # a small answer can unpack to anything
     if len(data) > limit:
         raise FetchError("the file is too big")
     return data

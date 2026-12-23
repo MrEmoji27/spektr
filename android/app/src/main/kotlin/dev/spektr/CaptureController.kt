@@ -144,6 +144,13 @@ object CaptureController {
         fade = Fade(1f, 1f, 0L, 0L)
     }
 
+    /** The same for a message on the stage: full, but as dim as the picture while the home screen rests. */
+    fun messageBrightness(now: Long): Float {
+        if (state != State.Idle) return 1f
+        val rest = ((brightness(now) - IDLE_DIM) / (REST_LEVEL - IDLE_DIM)).coerceIn(0f, 1f)
+        return 1f - (1f - REST_LEVEL) * rest
+    }
+
     /** The picture's brightness now: 1 is full, [IDLE_DIM] is the home screen. Any thread. */
     fun brightness(now: Long = System.nanoTime()): Float {
         val f = fade

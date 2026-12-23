@@ -17,3 +17,8 @@ only, never for a file the user put there.
 
 Tests never reach Google: conftest makes `_get` raise; tests/test_google_fonts.py fakes it with
 shipped font files.
+
+## `_get` and gzip
+
+The limit was checked after `gzip.decompress`, so a small answer could fill the memory first. It now reads
+`limit + 1` bytes out of the packed stream and stops there.

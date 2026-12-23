@@ -130,3 +130,10 @@ Codepoints in the UTF-16 surrogate range are not decodable, and
 neither is anything past U+10FFFF. Substitute rather than clamp:
 clamping a surrogate to 0xD7FF would silently draw an unrelated
 Hangul glyph, where U+FFFD visibly says "this cell is wrong".
+
+## What a plugin may not do to the start
+
+`_load_one` runs before the first frame, so whatever gets out of it stops spektr from starting. `SystemExit`
+is no `Exception`, and a script ending in `sys.exit(main())` raises it on import. `SPEKTR_API` is read as a
+number, and a word or a list there raised outside the `try`. Both are the plugin's error now, reported as any
+other. `KeyboardInterrupt` still gets out: that is the person, not the plugin.

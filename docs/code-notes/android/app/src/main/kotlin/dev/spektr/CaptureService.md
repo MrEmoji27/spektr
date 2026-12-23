@@ -26,3 +26,8 @@ Not an unconditional stop: if the app is still on screen it goes on
 previewing the mode, and only a backgrounded app with no capture
 has nothing left to draw for.
 
+## A read that fails
+
+`AudioRecord.read` answers a dead record with a negative number, at once, for ever. The loop went round on it:
+a core at full load and a still picture. A negative answer ends the thread and the service, and the home
+screen says "capture broke off". While stopping, the same answer is expected and nothing is said.

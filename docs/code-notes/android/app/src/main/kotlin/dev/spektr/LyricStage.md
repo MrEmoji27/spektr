@@ -197,3 +197,10 @@ under it). The pop glow scales the sung word 3 % (was 6 %), inside the word's bo
 
 No `sheet.gain`: the beat swell made a waiting dot blink, 118 to 141 of 255 in one frame on a screen
 recording. A waiting dot is `DOT_WAIT`, a filled one full. Why: the lyrics.md note, `dot_light`.
+
+## `quiet`
+
+A message (no song, no lyrics, capture off) took a colour from the ramp at 0.8, and the home screen's dimming on
+top. On ruby that is 2.6 to 1. It is the theme's accent now (`Palette.quietAccent`), let down only as far as 4.5 to 1
+allows, and the home screen's dimming passes it by (`CaptureController.messageBrightness`); at rest, as a
+screensaver, it dims as before. The theme's text colour was no answer: next to the red name it read as grey.

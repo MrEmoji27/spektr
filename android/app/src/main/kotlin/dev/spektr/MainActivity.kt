@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
 
     /** RECORD_AUDIO first, then notifications, then the projection consent. */
     private fun onStartCaptureClicked() {
+        EngineManager.captureNote = null
         // Start while a stop is still leaving: the service never ended, so call the stop off.
         if (CaptureController.state == CaptureController.State.Stopping) {
             graceHandler.removeCallbacks(finishStopWhole)

@@ -1,5 +1,6 @@
 package dev.spektr
 
+import androidx.core.graphics.ColorUtils
 import android.content.Context
 import android.graphics.Color
 import android.util.Log
@@ -13,6 +14,25 @@ data class Palette(val ramp: IntArray, val bg: Int, val fg: Int) {
         this === other || (other is Palette && ramp.contentEquals(other.ramp) && bg == other.bg && fg == other.fg)
 
     override fun hashCode(): Int = 31 * (31 * ramp.contentHashCode() + bg) + fg
+
+    /** The least share of [fg] small text needs to read on a card (the background, a shade lifted): 4.5 to 1.
+     *  About half on black, most of it on a light theme. */
+    val softFloor: Float by lazy {
+        val ink = fg or OPAQUE
+        val paper = ColorUtils.blendARGB(bg or OPAQUE, ink, 0.06f)
+        (30..100).firstOrNull { ColorUtils.calculateContrast(ColorUtils.blendARGB(paper, ink, it / 100f), paper) >= 4.5 }
+            ?.let { it / 100f } ?: 1f
+    }
+
+    /** The accent, as quiet as it can be and still read on the background (4.5 to 1): a message on the stage. */
+    val quietAccent: Int by lazy {
+        val hot = (ramp.lastOrNull() ?: fg) or OPAQUE
+        val paper = bg or OPAQUE
+        (60..100).map { ColorUtils.blendARGB(paper, hot, it / 100f) }
+            .firstOrNull { ColorUtils.calculateContrast(it, paper) >= 4.5 } ?: hot
+    }
+
+    private companion object { const val OPAQUE = 0xFF000000.toInt() }
 }
 
 /** A theme as the picker draws it: its name, its chrome, and a few ramp colours. */

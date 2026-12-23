@@ -82,3 +82,10 @@ NullPointerException before the first frame. `callAttr` is
 unambiguous — always a method call — so the whole class of
 mistake is gone rather than fixed once.
 
+## `Palette.softFloor`
+
+Quiet text was `fg.copy(alpha = 0.45f)` and the like. One share cannot fit eighty themes: on black it is 4.4
+to 1, on a light theme 1.8. `softFloor` is the least share that gives 4.5 to 1 on a card (the background with
+6% of the text colour over it), worked out once per palette; `Palette.soft(want)` in ShellUi.kt takes the larger of
+the two. Where even the whole foreground is under 4.5 (tokyo-night-day on a card) it is the whole foreground. A
+Python copy checks every theme: `test_quiet_text_reads_in_every_theme`.

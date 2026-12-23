@@ -40,7 +40,9 @@ class WelcomePanel(Widget):
             "Lyrics lookup asks lrclib.net for the words of what is playing.\n\n"
             "No keeps spektr's own defaults. Either way you start on "
             f"{self._theme}, a dark theme picked at random for you. This is asked once; every "
-            "setting can be changed later with c."
+            "setting can be changed later with c.\n\n"
+            "Some modes flash fast. If flashing light can start a seizure for you, read the first "
+            "page of help (h) before you play music."
         )
         with Vertical(id="panel"):
             yield Label("welcome to spektr", id="title")

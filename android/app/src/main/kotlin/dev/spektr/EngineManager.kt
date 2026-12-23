@@ -20,6 +20,13 @@ import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 
+/** What the home screen says when capture did not start or broke off: short, one line over the deck. */
+enum class CaptureNote(val says: String) {
+    NoMicrophone("spektr may not use the microphone: open its permissions"),
+    DidNotStart("capture did not start: press start again"),
+    BrokeOff("capture broke off: press start again"),
+}
+
 /** App-scoped owner of the Python engine and the frame pipeline. */
 object EngineManager {
 
@@ -40,6 +47,7 @@ object EngineManager {
     private const val KEY_THEME = "theme"
     private const val KEY_OLED = "oled"
     private const val KEY_SCREENSAVER = "screensaver"
+    private const val KEY_FLASH_NOTE = "flash_note_seen"
 
     /** The GPU test: seconds a mode settles (its detail steered) before it is measured, then measured. */
     private const val GPU_TEST_SETTLE_MS = 2000L
@@ -416,6 +424,7 @@ object EngineManager {
                 mode = store.getString(KEY_MODE, null)?.takeIf { it in e.modes } ?: DEFAULT_MODE
                 oled = store.getBoolean(KEY_OLED, false)
                 screensaver = store.getBoolean(KEY_SCREENSAVER, true)
+                flashNote = !store.getBoolean(KEY_FLASH_NOTE, false)
                 oledShift = store.getBoolean(KEY_OLED_SHIFT, true)
                 treeColours = e.setTreeColours(store.getBoolean(KEY_TREE_COLOURS, true))
                 treePalette = runCatching { e.treePalette() }.getOrNull()
@@ -505,11 +514,21 @@ object EngineManager {
         }
     }
 
-    /** RECORD_AUDIO refused: say so on screen rather than drawing silence. */
+    /** Why capture is not running, when it should be; null when there is nothing to say. */
+    var captureNote: CaptureNote? by mutableStateOf(null)
+
+    /** RECORD_AUDIO refused: say so over the deck. The app stays up, and start can be pressed again. */
     fun reportNoAudioPermission() {
-        error = "Microphone permission refused.\n" +
-            "AudioPlaybackCapture needs RECORD_AUDIO as well as the screen-capture " +
-            "consent — without it there is nothing to draw."
+        captureNote = CaptureNote.NoMicrophone
+    }
+
+    /** The note about flashing modes is due: on the first home screen, until "ok". */
+    var flashNote by mutableStateOf(false)
+        private set
+
+    fun flashNoteSeen() {
+        flashNote = false
+        prefs?.edit()?.putBoolean(KEY_FLASH_NOTE, true)?.apply()
     }
 
     fun setGrid(w: Int, h: Int) {

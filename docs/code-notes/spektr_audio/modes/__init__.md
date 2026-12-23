@@ -417,3 +417,14 @@ For the every-mode rework on the hits (audio/hits.py), done family by family:
 Without a reading they give nothing, and they forget what they saw, so switching react back to
 "hits" starts clean instead of replaying every hit missed meanwhile
 (tests/test_react_switch.py flips the setting mid-song on every mode).
+
+## `FLASHES`
+
+The modes that flash a large part of the picture more than three times a second. How it was measured: every
+mode drawn at 120x30 on real songs and on a bare kick drum, 30 pictures a second; the light of a block is its
+dots' share times their colour. A flash is a swing of 10% of full white, up and back, with the dark side
+under 0.8 (WCAG 2.3.1). A mode is in when a quarter of the picture, taken as one patch, flashes more than
+three times in a second, or when half of its small blocks (12x5 cells) do. The second rule is the careful
+one: blocks may flash at different times. Bars that bounce count, since a tall bar is a lit patch that goes
+dark. The numbers are an estimate, so the texts say so. The `(o)` twins are in the set and left out of
+the lists people read.

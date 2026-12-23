@@ -395,6 +395,14 @@ def listed() -> list[Mode]:
     return [m for m in MODES if not m.hidden]
 
 
+#: Modes that flash a large part of the picture more than three times a second on a fast song: the
+#: limit WCAG 2.3.1 sets for people whose seizures light can start. Measured, not a medical test.
+FLASHES = frozenset({
+    "Arcs", "Bars", "Bricks", "Chladni Extreme", "Chladni Extreme (o)", "Chladni Flow", "Chladni Flow (o)",
+    "Columns", "Dither Storm", "Dither Storm Extreme", "Flame", "JP LED Wall", "Ladder", "Mirror", "Pulse",
+    "Radial", "Radial (o)", "Scatter", "VU",
+})
+
 DESKTOP_ONLY = frozenset({"JP Stack", "JP LED Wall", "Tetris", "Tetris Wide", "Band", "Boombox", "ASCII Orb"})
 
 #: The modes that draw the words of the song, and so need the lookup.

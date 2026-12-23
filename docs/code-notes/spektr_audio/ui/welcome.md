@@ -11,3 +11,8 @@ retimes, eco re-plans, the chrome re-arms. `n` or escape: the defaults stay. Bot
 settings file, with the random theme, so a second start is not a first start.
 
 Settings handed in from code (tests, tools, benches) never carry `_first_run`: no panel over them.
+
+## The line about flashing light
+
+It is on the first panel a new person sees, before any music plays, and points at the help page, which names the modes.
+The names are not repeated here: the panel has to fit a small terminal.

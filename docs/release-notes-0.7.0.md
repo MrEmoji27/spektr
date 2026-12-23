@@ -41,6 +41,8 @@ The biggest spektr yet. In short:
   white S cut in five, on blue, or on black in dark mode, on the program, the APK and the site.
 - **Settings and help, reworked.** Settings is one row a line, each explained underneath, and `c`
   closes it as it opens it. Help (`h`) is a guide in pages, and short tips drift through the footer.
+- **It warns about flashing light.** Nineteen modes can flash more than three times a second on fast
+  music. The README, the help and the Android app name them.
 - **Eco watches your machine** and eases the frame rate on battery or under load.
 - **Android** draws at 60 to 120, draws 44 modes on the GPU at the screen's own detail, runs the
   lyric modes, and got a focused round of its own. Tested on an 11.2-inch 2560x1536 tablet, in

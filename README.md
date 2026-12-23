@@ -126,6 +126,14 @@ If pip says `from versions: none`, your Python is older than 3.10. If it dies wi
 
 ## Modes
 
+> [!WARNING]
+> **Flashing light.** Some modes flash a large part of the picture more than three times a second when
+> the music is fast. If flashing light can start a seizure for you, leave these alone: Arcs, Bars, Bricks, Chladni Extreme, Chladni Flow, Columns, Dither Storm, Dither Storm Extreme,
+> Flame, JP LED Wall, Ladder, Mirror, Pulse, Radial, Scatter and VU.
+> The others can flash too: we measured this on a few songs, nobody certified it. Shuffle picks from all
+> of them, so make a loadout (`l`) of the ones you trust first. The setting **react to: beat** does not
+> make a mode calmer.
+
 <img src="https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/modes.avif"
      alt="twelve modes in turn, each in its own theme" width="900">
 

@@ -319,6 +319,14 @@ the same service. Restart the PC, or sign out and back in. Restarting Windows Ex
 clear it (tried 2026-12-09). If it keeps happening, run Windows Update. Until it answers, spektr keeps asking quietly, one ask at a time, so it
 costs nothing.
 
+## Flashing light
+
+Some modes flash a large part of the picture more than three times a second on fast music. That is the
+limit WCAG 2.3.1 sets for people whose seizures light can start. The list is in the
+[README](../README.md#modes), on the first page of help (`h`), and in the mode list: `v`, the box under it
+says "Flashes fast". It was measured from the numbers a mode draws with, on real songs, not certified.
+**react to: beat** does not calm them. Make a loadout (`l`) without them and shuffle stays inside it.
+
 ## Lyrics
 
 **The words run a line or more ahead for the whole song.** Check the lyrics are timed (untimed

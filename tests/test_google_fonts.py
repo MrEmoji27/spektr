@@ -7,8 +7,12 @@ import asyncio
 import shutil
 from pathlib import Path
 
+import pytest
+
 from spektr_audio import config, googlefonts, ownfonts
 from spektr_audio.ui.pickers import FontPicker
+
+REAL_GET = googlefonts._get     # conftest puts an offline one in its place
 
 SHIPPED = Path(ownfonts.__file__).parent / "fonts"
 # Stand-ins: the family Google would send under each name.
@@ -141,3 +145,17 @@ def test_tty_lists_monospaced_fonts_only(tmp_path, monkeypatch):
     asyncio.run(run())
     mono = {f.name for f in googlefonts.families() if f.mono}
     assert got["items"] and set(got["items"]) <= mono and "VT323" in got["items"]
+
+
+def test_a_small_answer_that_unpacks_huge_is_refused(monkeypatch):
+    """The size is checked while unpacking: 20 KB of gzip can hold 20 MB."""
+    import gzip
+    import io
+
+    class Answer(io.BytesIO):
+        headers = {"Content-Encoding": "gzip"}
+
+    monkeypatch.setattr(googlefonts.urllib.request, "urlopen",
+                        lambda *a, **k: Answer(gzip.compress(b"0" * 20_000_000)))
+    with pytest.raises(googlefonts.FetchError):
+        REAL_GET("https://fonts.googleapis.com/x", 200_000)

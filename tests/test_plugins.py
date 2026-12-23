@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -278,6 +279,17 @@ def test_a_plugin_written_for_0_6_0_still_loads(tmp_path):
         assert registry.get("TestOldName") is not None
     finally:
         registry.unregister_plugin("old_name")
+
+
+@pytest.mark.parametrize("body", ["import sys\nsys.exit(3)\n", "SPEKTR_API = 'soon'\n", "SPEKTR_API = [1]\n"])
+def test_a_trusted_plugin_cannot_stop_spektr_from_starting(tmp_path, body):
+    """sys.exit() in a plugin, or an API version that is no number, got out of the loader: every start failed."""
+    folder = tmp_path / "plugins"
+    folder.mkdir()
+    write(folder, "rude", body)
+    plugins.trust("rude", tmp_path)
+    loaded = {p.name: p for p in plugins.load_all(config_dir=tmp_path)}
+    assert loaded["rude"].error and not loaded["rude"].loaded
 
 
 if __name__ == "__main__":

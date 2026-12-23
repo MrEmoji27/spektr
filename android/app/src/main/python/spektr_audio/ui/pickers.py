@@ -856,4 +856,4 @@ def _sentence(key: str, text: str) -> str:
     text = text[0].upper() + text[1:]
     if text[-1] not in ".!?:)":
         text += "."
-    return f"{key}: {text}" if key else text
+    return f"{key}: {text}" if key.strip() else text

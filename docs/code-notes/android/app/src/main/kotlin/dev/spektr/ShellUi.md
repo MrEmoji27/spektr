@@ -142,3 +142,17 @@ letter starting 0.3 s apart in share, longer ones longer). The existing `traceIn
 and `traceIdle` draw them unchanged: ribbons round the outline inside the glyph, the ink behind,
 the glyph sealing at the end. The plain beam (`streakMask`, `streakLight`, `streakIdle`) is left
 for a name whose face is unknown.
+
+## `StepRepeat`
+
+The bar is centred and as wide as its chips. The font chip is there on some lyric modes only, so stepping from
+TTY to Lyric Gonio moves "next mode" 45 dp, and a second tap in the same place opened the theme sheet. Pinning
+the bar's left end cured it and left the bar off centre, which looks like a mistake. So the bar moves, and the tap
+is read for what it means: a press within 24 dp of the last step, less than 0.9 s after it, is that step again.
+`repeatSteps` sees it before the chips do and keeps it from them.
+
+## What a screen reader hears
+
+`Chip` in a `ChoiceRow` is a radio button, picked or not; with `on` it is a switch; `step` marks the chips that
+only move a value (earlier, later). `Toggle` is a switch. The tiles, the font rows and the settings pages carry
+their state the same way. Colour and weight alone said it before.

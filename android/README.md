@@ -60,6 +60,9 @@ where the language is. Settings also hold lyrics align (left, centre, right) and
 (50 ms a press). 0 ms is right for most songs. A few were timed a little early or late: move it, then
 put it back to 0 for the next song. For a Bluetooth headset's delay, set it later and leave it.
 
+**Flashing light.** Some modes flash more than three times a second with fast music. The app says so
+once, on the first home screen, and names them; the note stays in settings, about.
+
 **Native letters.** Many songs in every Indian language are only in Latin letters online, so even
 in native they came back in Latin. With **native letters** set to convert (off by default, right
 under lyrics script, and only with native), romanised words are written in their own script
