@@ -32,7 +32,8 @@ it files every kind of sound capture there; spektr takes what the device plays. 
 a core behind a still picture.
 
 **Fixed in the terminal (2026-12-23).** Panels fit a terminal under 48 columns: their left side, the
-setting names, was cut off. Opening a panel folds a plain banner lying over it; warnings stay. A trusted
+setting names, was cut off. Opening a panel folds a plain banner lying over it, on a slow machine too;
+warnings stay. Quitting just before the first-start question opened ended in a traceback; it just quits now. A trusted
 plugin that calls `sys.exit()` or gives an API version that is no number is reported, where it stopped
 spektr from starting. A free font's download is measured while it unpacks.
 
