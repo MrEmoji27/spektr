@@ -184,8 +184,8 @@ column and then the right.
 | **Twin Storms** | two whirlpools, flung wide and whipped round on every beat, trading streams across the middle; past 124 bpm they join into one infinity loop | **Star Trails** | a long exposure: the sky turns and leaves its arcs behind |
 | **Arc Storm** | lightning: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt every bar | **Supernova** | a mostly dark sky, waiting for the one hit worth a catastrophe |
 | **Shatter** | glass: the kick blows it apart, the snare cracks it, a build fills it with cracks, the drop breaks it | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
-| **Falling Bricks** | a wall that builds itself: a crane lays a brick on every beat, and kicks bring the big ones | **JP Drift** | the meter's top bulb holds where the bar peaked, then falls after it |
-| **Falling Bricks Wide** | four cranes build one wide wall, four bricks in the air, landing on different parts of the beat | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top and stack up |
+| **Falling Bricks** | a board of falling blocks that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Drift** | the meter's top bulb holds where the bar peaked, then falls after it |
+| **Falling Bricks Wide** | four boards merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top and stack up |
 | **Warp** | starfield, accelerating with the music | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
 | **Matrix** | digital rain, falling faster when it's loud | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
 | **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
@@ -239,7 +239,7 @@ with the song and break wide open at the drop.
 The wild group (those four and the two brick modes) and Crosscurrent slam on every beat, for
 rave, EDM, acid and metal: the picture punches out from the middle and its lit cells flare up the
 theme's ramp, harder on the downbeat, hardest on a drop, spent inside a third of a beat so the
-next lands clean. The four are struck with a jolt to the side; the brick walls do not zoom, so
+next lands clean. The four are struck with a jolt to the side; the falling-block boards do not zoom, so
 they stay readable, and flare and bump a row. Crosscurrent hits hardest: every beat also throws
 its tunnel forward, kicks its spin and runs a sweep round its spokes. The beat comes from the
 beat clock. It is motion and a few steps of colour, never a whole-screen flash.

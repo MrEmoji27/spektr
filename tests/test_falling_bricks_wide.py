@@ -1,4 +1,4 @@
-"""Falling Bricks Wide: four cranes building one wide wall."""
+"""Falling Bricks Wide: four boards merged into one well, four times as wide."""
 from __future__ import annotations
 
 import time
@@ -33,25 +33,26 @@ def test_it_is_a_wild_desktop_mode():
     assert "Falling Bricks Wide" in M.DESKTOP_ONLY
 
 
-def test_one_wall_and_fewer_cranes_when_narrow():
-    for w, h, n in ((188, 50, 4), (120, 30, 4), (82, 24, 4), (81, 24, 3), (62, 24, 3), (61, 24, 2), (42, 24, 2)):
+def test_one_well_four_boards_wide_and_fewer_lanes_when_narrow():
+    for w, h, n in ((188, 50, 4), (120, 30, 4), (82, 24, 4), (81, 24, 3), (62, 24, 3),
+                    (61, 24, 2), (42, 24, 2), (41, 24, 1), (22, 24, 1)):
         geo = F._well_geometry(w, h)
-        assert geo is not None and geo["n"] == n and geo["cols"] == n * F._LANE, (w, h, geo)
+        assert geo is not None and geo["n"] == n and geo["cols"] == n * F._COLS, (w, h, geo)
         assert geo["left"] >= 1 and geo["left"] + geo["cols"] * geo["cw"] < w
-        assert geo["cols"] * geo["cw"] > 2 * geo["rows"] * geo["ch"], "the wall is wider than it is high"
-    assert F._well_geometry(41, 24) is None and F._well_geometry(120, 8) is None
+    assert F._well_geometry(21, 24) is None and F._well_geometry(120, 10) is None
 
 
-def test_too_narrow_for_two_cranes_is_one_wall_with_one():
-    codes, _ = M.get("Falling Bricks Wide").fn(ctx({}, w=41, h=24))
-    assert (codes == F._FLOOR).any()
+def test_the_cells_are_the_classic_size_never_stretched():
+    for w, h in ((188, 50), (400, 100), (100, 24), (150, 40)):
+        geo, classic = F._well_geometry(w, h), F._geometry(w, h)
+        assert geo["cw"] == 2 * geo["ch"]
+        assert geo["ch"] <= classic["ch"] and geo["rows"] == min(F._ROWS_MAX, (h - 1) // geo["ch"])
+    assert (F._well_geometry(188, 50)["ch"], F._geometry(188, 50)["ch"]) == (2, 2)
 
 
-def test_the_wall_fills_a_wide_window():
-    for w, h in ((188, 50), (160, 45), (120, 30)):
-        geo = F._well_geometry(w, h)
-        assert geo["cols"] * geo["cw"] >= 0.6 * w and geo["rows"] * geo["ch"] >= 0.6 * h, (w, h, geo)
-        assert 2 * geo["ch"] >= geo["cw"] / 1.5, "a cell is never stretched far from square"
+def test_the_classic_geometry_is_untouched():
+    geo = F._geometry(188, 50)
+    assert (geo["ch"], geo["cw"], geo["rows"]) == (2, 4, 20)
 
 
 def test_a_tiny_terminal_draws_nothing():
@@ -66,8 +67,7 @@ def test_it_is_one_board_with_no_walls_inside():
         geo = F._well_geometry(188, 50)
         inside = codes[geo["top"]:geo["top"] + geo["rows"] * geo["ch"],
                        geo["left"]:geo["left"] + geo["cols"] * geo["cw"]]
-        seen["walls"] = int((inside == F._WALL_ON).sum())
-        assert int((inside == F._ROPE).any(axis=0).sum()) <= 4, "a rope a crane, and no other line"
+        seen["walls"] = int(np.isin(inside, (F._WALL_ON, F._WALL_OFF)).sum())
         seen["shape"] = well["board"].shape
 
     _run(3.0, on_frame=watch)
@@ -94,7 +94,7 @@ def test_every_player_plays_in_its_own_lane():
                 spawns[i] += 1
                 where[i].append(p["col"])
                 lo, hi = pl["lane"]
-                assert lo <= p["col"] < hi, (i, p["col"], pl["lane"])
+                assert lo <= p["col"] and p["col"] + 4 <= hi + 3, (i, p["col"], pl["lane"])
             last[i] = p
 
     _run(10.0, on_frame=watch)
@@ -123,27 +123,22 @@ def test_the_players_land_on_different_parts_of_the_beat():
         assert np.median(err) < 0.06, (i, np.median(err))
 
 
-def test_rows_clear_across_the_whole_width_and_bricks_never_overlap(monkeypatch):
-    seen = {"clears": 0, "clear": None}
-    lock = F._lock
-
-    def checked(st, pl, geo, period):
-        p = pl["piece"]
-        cells = F._ROTS[p["kind"]][p["turn"]]
-        assert not st["board"][cells[:, 0] + p["row"], cells[:, 1] + p["col"]].any(), "laid on another brick"
-        return lock(st, pl, geo, period)
-
-    monkeypatch.setattr(F, "_lock", checked)
+def test_lines_clear_across_the_whole_width_and_pieces_never_overlap():
+    seen = {"clears": 0, "bad": 0}
+    prev = {"n": 0, "clear": None, "over": None}
 
     def watch(t, well, codes):
-        clear = well["clear"]
-        if clear is not None and clear is not seen["clear"]:
+        n = int((well["board"] > 0).sum())
+        clear, over = well["clear"], well["over"]
+        if clear is not None and clear is not prev["clear"]:
             seen["clears"] += 1
             assert clear["old"][clear["full"]].all()
-        seen["clear"] = clear
+        elif over is None and prev["over"] is None and (n - prev["n"]) % 4:
+            seen["bad"] += 1
+        prev.update(n=n, clear=clear, over=over)
 
     _run(60.0, w=100, h=24, on_frame=watch)
-    assert seen["clears"] >= 5, seen
+    assert seen["clears"] >= 5 and seen["bad"] == 0, seen
 
 
 def test_the_merged_well_keeps_going():
@@ -163,7 +158,7 @@ def test_a_full_well_drains_for_everyone_then_plays_again():
 
     def watch(t, well, codes):
         if abs(t - 3.0) < DT / 2:
-            well["board"][:F._limits(20)[2] + 1, 1:] = 1
+            well["board"][:F._TOP_FREE + 1, 1:] = 1
         if well["over"] is not None:
             states["pieces"] = [p["piece"] for p in well["players"]]
         states.setdefault("over", []).append(well["over"] is not None)
@@ -240,10 +235,3 @@ def test_without_a_tempo_the_players_still_play_offset_from_each_other():
     well = st[("falling_bricks_wide", 188, 50)]
     assert (well["board"] > 0).any()
     assert len({round(p["clock"], 2) for p in well["players"]}) == 4
-
-
-def test_with_no_tempo_the_cranes_work_on_their_own_timers():
-    for name in ("Falling Bricks", "Falling Bricks Wide"):
-        st: dict = {}
-        frames = {M.get(name).fn(ctx(st, t=i / 60, dt=1 / 60, level=0.5, w=188, h=50))[0].tobytes() for i in range(120)}
-        assert len(frames) > 20, name

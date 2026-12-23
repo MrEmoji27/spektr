@@ -31,7 +31,7 @@ The biggest spektr yet. In short:
   as many. Windows Terminal and Ghostty can glow. In the lyric modes Windows Terminal's glow pulls
   in tight, so a line never glows into the one under it.
 - **New things to watch.** Twenty-five new modes: ten scenes for music with no words (Lanterns,
-  Skyline, Night Train, Christmas Tree and more), the seven lyric modes, two brick walls that build themselves, JP Stack,
+  Skyline, Night Train, Christmas Tree and more), the seven lyric modes, two falling-block boards that play themselves, JP Stack,
   JP LED Wall, Band, Boombox, ASCII Orb and Gonio Beat. And a rebuilt Boot.
 - **Every hit, on every mode.** Kick, snare and hats each land their own way, and the wild and
   scene modes play the beat.
@@ -177,8 +177,8 @@ JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and
 | Visual | What you see |
 |---|---|
 | **JP Stack** | a meter standing on the floor, its bars built by bulbs that drop in from the top and stack up |
-| **Falling Bricks** | a wall that builds itself: a crane lowers a brick on a rope and lays it on the beat, kicks bring the big ones, and full rows sweep away in sparks |
-| **Falling Bricks Wide** | four cranes on one wide wall: four bricks in the air at once, landing on different parts of the beat, rows clearing all the way across |
+| **Falling Bricks** | a board of falling blocks that plays itself: each piece falls into view and lands on a beat, kicks and snares choose the shape, and four lines at once sweep away in sparks |
+| **Falling Bricks Wide** | four boards merged into one well forty columns wide: four pieces in the air at once, landing on different parts of the beat, lines clearing all the way across |
 | **Lyrics** | the song's words, scrolling like the streaming apps, the line being sung bright and swept as it is sung |
 | **Lyric Line** | only the line being sung, as big as fits, in one of 27 fonts, rising into place and lit as it is sung |
 | **Bootleg** | a netrunner's terminal: the line cut out of a live log, the word being said on fire, the spectrum on the side, its own jack-in boot |

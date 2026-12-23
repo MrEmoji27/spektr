@@ -1,80 +1,103 @@
 # `spektr_audio/modes/falling_bricks.py`
 
 Written for this project, not moved out of code (see [the index](../../README.md)).
+Reworked 2026-10-02 (stage 1; stage 2, a wide board that uses the
+whole screen, is a separate mode, not built yet).
 
 ## The mode
 
-**Falling Bricks** (wild group, desktop only) is a wall that builds itself to the music. A crane
-lowers a brick on a rope and lays it on the beat. One brick a beat.
+**Falling Bricks** (wild family, desktop only for now) is a board that plays itself to the
+music. One piece locks in on every beat.
 
-The wall is 16 columns by up to 12 rows, and always wider than it is high. A cell is `ch` text rows
-by `2*ch` columns, so it looks square, and grows with the terminal (`_geometry`). A narrow window
-gets fewer columns, down to 10. One extra row under the wall is the floor. Under 8 rows or 10 columns
-it draws nothing.
+Board: 10 columns, up to 20 rows, one cell a text row by two text columns so a
+cell looks square. The cell grows with the terminal (`ch` text rows by `2*ch`
+columns, capped by height and width). One extra row under the board is the floor.
+Below 12 rows or 24 columns it draws nothing (`_geometry`).
 
-## The bricks
-
-Five sizes (`_SIZES`): a quarter (1 x 1), a half (1 x 2), a plain brick (1 x 3), a long one (1 x 5)
-and a slab (2 x 3). Every one is a solid rectangle. It can be laid flat or stood on its end.
-
-A hit that the drums can name picks from its own family (`_BY_DRUM`): a kick brings a long one or a
-slab, a snare a plain one, a hat a quarter or a half. Otherwise a shuffled bag of all five. The
-random generator is seeded (`_SEED`), so goldens stay stable.
-
-## How a brick moves
+## How a piece moves
 
 Everything is timed in seconds, and the fall is timed off the beat clock.
 
-1. On a beat the hanging brick is laid, and a new one appears above the wall.
-2. The builder (`_plan`) has already chosen where it goes. The brick comes down for the whole beat:
-   its height is `u ** _FALL_POW` of the way, `u` being the beat phase (or the 0.6 s timer when
-   there is no tempo), so it lands exactly on the next beat. It never rises: `p["u"]` only grows.
-3. It turns and slides sideways while it is still high (`_FREE_BAND` of the wall's height, `u_end`
-   per brick), so it does not cut through the wall.
-4. It is drawn at half-row steps, so it slides instead of hopping a whole cell (`_piece_layer`).
+1. On a beat the last piece locks, and a new one spawns above the board.
+2. The AI (`_plan`) has already chosen where it goes. The piece falls for the whole
+   beat: its height is `u ** _FALL_POW` of the way down, `u` being the beat phase
+   (or the 0.6 s timer when there is no tempo), so it lands exactly on the next beat
+   and falls faster as it goes. It never rises: `p["u"]` only grows.
+3. It turns and slides sideways while it is still in the free band at the top
+   (`_FREE_BAND`, `u_end` per piece), so it can never cut through the stack. Turns
+   and the slide are centred, so a turning piece spins about its middle.
+4. It is drawn at **half-row steps**: a half-row bitmap, folded two rows to a text
+   row into `▀`, `▄` or `█`, so it slides instead of hopping a whole cell.
 
-Silence freezes the work.
+With no tempo the same cycle runs from a 0.6 s timer. Silence freezes the game.
 
-## The builder
+## Which piece
 
-A greedy search over every turn and column, one brick deep, scored by `_score`: holes (the heaviest
-cost), bumps, height over a target, a cost for filling the last column, and what a clear is worth
-(`_CLEAR`). One or two rows at once cost points, three or more earn them, so it waits: the last
-column stays open and a brick stood on its end finishes several rows. Over the panic height the
-column is given up. `_limits` turns the wall's height into the target, the panic height and the
-rows that must be free.
+A hit that the drums can name picks its own family (`_BY_DRUM`): kick from I and
+O, snare from T, S and Z, hat from L and J. Otherwise a seven-bag. The random
+generator is seeded (`_SEED`), so goldens stay stable.
 
-Measured with `_CLEAR` and `_W_WELL` as they are, 90 s at 120 bpm: 33 rows in 11 goes, eight of them
-three rows and two of them four, no holes, no falls. With a reward for single rows it was 32 rows in
-31 goes and a wall a row lower.
+## The player
 
-`_score` works out only the columns the brick touches, in plain ints, and gives exactly the number
-`_score_slow` gives (that one is still used when a row would clear).
+A greedy placement search over every turn and column, one piece deep, scored by
+`_score`: holes (the heaviest cost), bumpiness of columns 0 to 8, height above
+`_TARGET`, a cost for filling the last column, and a reward for clearing lines
+(`_CLEAR`: 1 line is small, 4 lines is big).
+
+The last column is kept open as a **well**. Rows cannot complete without it, so
+the stack builds up solid, and an I piece dropped upright clears four lines at
+once. Above `_DANGER` rows the well is given up so the stack cannot top out. The
+weights were found by simulation (`_W_*`, `_TARGET`, `_DANGER`) on six seeds of
+1200 seven-bag pieces:
+
+| | before (Lee's four numbers) | now |
+|---|---|---|
+| holes, mean on the board | 2.4 | 0.7 |
+| four-line clears | 0 to 2 | about 33 |
+| mean stack height | 3.4 rows | 4.5 rows |
+| game overs | 0 | about 3 per 1200 pieces |
+| search time per piece | 4.7 ms | 1.0 ms |
+
+The landing row comes from the column heights (`_tops`, `_landing`), not from
+trying every row. A game over is when something lives in the top `_TOP_FREE` rows
+at a spawn.
 
 ## Look
 
-- **Whose brick is it.** `st["ids"]` holds a number a brick, laid beside `board` (the sizes). An
-  edge is where the number changes (`_wall`), so a brick has no seams inside it and two bricks of
-  the same size side by side still read as two.
-- **Mortar** is half a cell: the last text row of a brick is `▀`, its last column `▌`, the corner
-  `▘`. At one text row a cell there is no room under a brick, only beside it.
-- **Light**: a lit top and left edge, and a small change of shade a brick (`_GRAIN`).
-- **The rope** runs from the top of the wall to the hanging brick, behind anything laid.
-- **The sides** are the bass meter (left) and the treble meter (right); a floor with corners closes
-  the bottom.
-- **Laying** a brick lights it and gives the wall a one-row nudge down that fades.
-- **A clear** sweeps left to right (`_view`): a bright front, cells behind it gone, sparks off each
-  row. Then the rows above come down (`_collapse`, `shift` saying how far each fell). The sweep is
-  0.45 of a beat and the fall 0.30, so it is done before the next brick lands.
-- **Sparks** are a pool of 96 (`sy`, `sx`, `svy`, `svx`, `sl`). `sy < 0` is a free slot.
-- **Too high**: the wall greys, wipes away from the top down, waits (`_OVER_S`, `_HOLD_S`), and
-  the work starts again.
+- **Cells** have a lit top and left and a shaded bottom and right (`_bevel`), by
+  colour only, so they read as blocks on any size and theme. The falling piece uses
+  the same edges.
+- **Ghost**: where the piece will land, `░` in a dim version of its own colour.
+- **Frame**: the bass meter (left) and treble meter (right) are the walls, and a
+  floor with corners closes the bottom.
+- **A lock** lights its cells and gives the board a one-row nudge down that fades.
+- **A line clear** sweeps left to right (`_view`): a bright front, cells behind it
+  gone. Sparks fly off each row. Then the rows above fall into place
+  (`_collapse`, with `shift` saying how far each fell). The sweep is 0.45 of a beat
+  and the fall 0.30, so it is done before the next piece lands. More lines mean a
+  bigger flash and more sparks.
+- **Sparks** are a pool of 96 (`sy`, `sx`, `svy`, `svx`, `sl`). `sy < 0` is a free
+  slot, and a spark that leaves the top of the screen is dead too.
+- **Game over** greys the stack, wipes it away from the top down, and then waits
+  (`_OVER_S`, `_HOLD_S`) with no piece, before play starts again.
 
-Cost at 188x50: 1.0 ms a frame on average, 2.4 ms at the 99th percentile.
+Cost at 188x50: 0.5 ms a frame on average, about 2 ms at the 99th percentile.
+Planning is 1 ms, once a beat.
 
 ## Shared with Falling Bricks Wide
 
-[Falling Bricks Wide](falling_bricks_wide.md) is one wall with four cranes, so this file holds what
-both use, written for any width (`geo["cols"]`, `board.shape[1]`). A crane (clock, generator, bag,
-brick) is kept apart from the wall (bricks, flashes, sweep, sparks): `_timing` moves a crane's clock,
-`_decay` the wall's, `_act` lays and lifts. With one crane the same dict is passed as both.
+[Falling Bricks Wide](falling_bricks_wide.md) is one well four boards wide with four players, so this file
+holds the pieces both use, written for any board width (`geo["cols"]`, `board.shape[1]`).
+A player (clock, generator, bag, piece) is kept apart from the board (stack, flashes, sweep,
+sparks): `_timing` moves a player's clock, `_decay` the board's, `_act` locks and spawns. The
+classic mode passes the same dict as both, so it draws exactly what it drew before: the
+goldens did not move. `_score` is now incremental and gives the same numbers as the old one
+(`_score_slow`); see `falling_bricks_wide.md`, "Cost".
+
+## Not done
+
+Playing it by hand was ruled out for now (2026-09-29): a
+music-driven show only. It is in `modes.DESKTOP_ONLY`.
+
+The board is still one 10-wide board. On a wide terminal most of the screen is
+empty. Stage 2 is the answer, as its own mode.

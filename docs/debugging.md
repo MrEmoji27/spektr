@@ -1229,7 +1229,7 @@ Retro, Tunnel, Tunnel In or Warp bounce on every beat: fixed 2026-11-29, update 
 were filed with the wild modes for a few days; they are scenes and are not slammed.
 
 The wild group (Riptide, Twin Storms, Arc Storm, Shatter, Falling Bricks, Falling Bricks Wide) and Crosscurrent
-slam on every beat: a punch out from the middle, a jolt for the storms, a bump for the brick
+slam on every beat: a punch out from the middle, a jolt for the storms, a bump for the block
 boards, a flare of colour. Slams land a beat apart
 on a song and on every other beat of some very fast ones: the beat clock runs at half their
 tempo (it does on 2 of 115 tapped songs), and the slam follows the clock. No slams at all: no

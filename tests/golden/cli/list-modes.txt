@@ -40,8 +40,8 @@
   Twin Storms             two whirlpools spinning opposite ways, flung wide and whipped round on every beat, trading streams across the middle; a fast song joins them into one infinity loop
   Arc Storm               lightning across the screen: the kick strikes the low arcs, the snare the middle, the hats the top, a bolt on every bar
   Shatter                 a pane of glass in shards: the kick blows it apart, the snare cracks it, the hats glint, and the drop breaks it
-  Falling Bricks          a wall that builds itself: a crane lays a brick on every beat, kicks bring the big ones
-  Falling Bricks Wide     four cranes build one wide wall: four bricks in the air, landing on different parts of the beat
+  Falling Bricks          a board of falling blocks that plays itself: a piece lands on every beat, kicks and snares choosing the shape
+  Falling Bricks Wide     four boards merged into one wide well: four pieces in the air, landing on different parts of the beat
   Warp                    starfield, accelerating with the music
   Matrix                  digital rain, falling faster when it's loud
   Boot                    a PC booting to the music: BIOS, boot loader, service log, then a live process monitor
