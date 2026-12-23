@@ -45,7 +45,7 @@ two periods of 431 and 307 seconds so the path does not repeat soon. Nothing sit
 the same pixels for hours, and it is too slow to see. The GL renderers draw to the
 screen offset (`OledShift`); Compose moves the controls and the lyric overlays by
 the same amount, so the words stay on the grid's cells. Settings, oled protection:
-off holds everything still. The mode picker offers 87 of the engine's 106 modes, and the theme
+off holds everything still. The mode picker offers 87 of the engine's 106 modes (86 visuals, and None), and the theme
 picker contains all 80 themes, and your own, filtered by all, dark, light or yours: "new" opens an
 editor (a strip of the colours being made, a joined control to pick which colour, three sliders
 for it with the picture following, a switch for your own background and text, and a note when
@@ -78,11 +78,10 @@ instead, for Hindi, Bengali, Punjabi, Tamil, Telugu, Malayalam, Kannada, Marathi
 Urdu, Sindhi and Sinhala: a word list first, then the common spellings, then letter rules. The
 song's language is guessed from the words, English words in the line stay in Latin, a song
 already in its own script is left alone, and the timings do not move. A stored **hindi letters**
-value is carried into the new setting. The desktop stays in Latin: a terminal cannot draw these
-scripts.
+value is carried into the new setting. The desktop has the same setting.
 
 The controls sit in one floating **deck** at the bottom of the screen, where a thumb reaches:
-the mode with arrows either side (its family under it when the family is not just its own name),
+the mode with arrows either side (its group under it when the group is not just its own name),
 the theme with a swatch, shuffle, font (for the lyric modes that take one), smooth while
 capturing, settings, and stop or start in the theme's accent. Settings, **deck**, picks the look:
 "flat" (the default) is one surface with the controls bare on it and settings as an icon; "boxed"
@@ -102,8 +101,8 @@ Gothic One for Japanese, спектр, स्पेक्ट्र...): a soft e
 behind it. A tap on the name, or on the small one at the top left while capturing, swaps it back
 and forth.
 
-Modes and themes open in a panel on the right. Modes is just the families and their tiles, every
-tile one height, opened at the family of the mode in use. Picking one keeps the panel open, so you
+Modes and themes open in a panel on the right. Modes is just the groups and their tiles, every
+tile one height, opened at the group of the mode in use. Picking one keeps the panel open, so you
 judge it live behind the panel. It closes on the close button, the back gesture or a tap on the
 picture, never on a scroll. The font panel's real-text faces have tabs that jump to each script.
 
@@ -160,7 +159,7 @@ any other screen holds; the real-text lyrics ignore it); **bars**, **motion** an
 
 **Smooth** draws the field a mode computes as a picture instead of typesetting
 its glyphs. It is right for modes that are maths, like Chladni, Plasma and the
-Dither family, where more resolution only means a finer picture. It is wrong for
+Dither group, where more resolution only means a finer picture. It is wrong for
 modes that lay out digits or meters for the grid, like VFD. So it is kept per
 mode: the field modes start smooth, the rest as cells, and the smooth control on
 the deck while capturing flips the mode on screen.
@@ -275,7 +274,7 @@ Under device: the **doctor**, which measures how spektr runs here.
 
 Download `spektr-android-*-arm64-v8a.apk` from the
 [spektr releases page](https://github.com/MrEmoji27/spektr/releases) and
-sideload it. The release APK is about 52 MB, targets 64-bit ARM only, and needs
+sideload it. The release APK is about 80 MB, targets 64-bit ARM only, and needs
 Android 10 or newer (`minSdk 29`). The first install may require allowing the
 browser or file manager to install an APK.
 
@@ -292,7 +291,8 @@ rate (2 s to let the detail settle, 1.5 s measured), then a row each: holds the 
 detail (up to 1.5 screen pixels a dot), holds it coarser, or drops frames, with the GPU's own
 time and worst time. A drop with the GPU well inside its share is blamed on the engine, not the
 chip. A summary names the graphics chip and the scene detail that suits it. Your mode comes
-back after. On the tablet at 60 fps: all 37 hold it, most at full detail.
+back after. On the tablet at 60 fps all 37 that existed when it was last run held it, most at full
+detail.
 
 Tested on one GPU only, the Mali-G77 MC9 in the Lenovo Tab P11 Pro Gen 2 (11.2", 2560x1536): 60 fps at 1 to 1.7
 screen pixels a dot. A weaker GPU steers to coarser dots, up to 3 screen pixels a dot; slower
@@ -342,7 +342,8 @@ twice and Android stops asking, so that page is the only way back.
 
 Nothing else listens. Until you press capture, spektr does not touch the sound path.
 
-The lyric modes are the one thing that goes online, and only if you allow notification access.
+Two things go online, and only when you ask. One is a free font: tap **get** on it and Google Play
+services fetches it by name. The other is the lyric modes, and only if you allow notification access.
 With it spektr reads the playing song's title, artist and position from the player, and no other
 notification. To find the words it sends the title, artist and length to lyric sites: lrclib.net,
 NetEase, QQ Music, Kugou, Kuwo and JioSaavn. No account, no id. The first time access is on, a
@@ -369,9 +370,8 @@ than maintained as a second hand-edited number.
 
 ## Where it is going
 
-Most of the picture modes now draw on the GPU (above). Left: Maelstrom, whose fluid sim would
-have to run on the GPU itself (planned), and the glyph modes (spectrum, stereo, JP, lyrics, Boot,
-Tetris, Keys, Band, Boombox, ASCII Orb, Matrix), whose look is the cells. Further out: displace a
+Most of the picture modes now draw on the GPU (above), Maelstrom's fluid too. Left are the modes whose
+look is the cells: the spectrum and stereo ones, Boot, Keys, Matrix, the Dither group. Further out: displace a
 mesh by a field so the existing modes read in 3D, without a second, Android-only mode system.
 
 ## Directory layout
@@ -404,12 +404,12 @@ service ends. Settings, "stop", picks how (`EngineManager.stopStyle`, `MainActiv
 - **glide** (default, 2026-11-08): stop and home in one motion. The engine turns the music the
   analyser hears down to silence over `GLIDE_STOP_MS` (2.2 s), evenly in decibels (`Engine.wind_down`,
   `WIND_DB` 60), so the mode settles the way it does when a song fades out; the light eases from full
-  to `IDLE_DIM` on a smootherstep over the same time; the home screen (name, bar) crosses in over
+  to `IDLE_DIM` on a smootherstep over the same time; the home screen (name, deck) crosses in over
   0.9 s at the start. When the service ends the picture is already the home picture: nothing jumps.
   Start tapped during the glide calls the stop off (`CaptureController.resume`); capture starting
   puts the music back at full volume (`wind_clear`).
 - **morph**: the engine dissolves the picture out (`Engine.stop_morph`,
-  `_transit`: `dissolve.blend` from the live frame to an empty one, the mode family's morph
+  `_transit`: `dissolve.blend` from the live frame to an empty one, the mode group's morph
   entrance) at full light over `MORPH_STOP_MS` (1.2 s). Home then snaps the light to `IDLE_DIM`
   on the empty screen and the engine morphs the mode back in (`home_entrance`). A mode that is not a
   grid frame (a GPU scene, the GPU dots, the real-text lyrics) fades instead (`canMorphOut`).

@@ -81,7 +81,7 @@ not an error — it just appends, so a plugin keeps loading if a later spektr
 renames the built-in it pointed at.
 
 You never see a colour value. The user picked a theme; you say how *hot* each
-cell is and spektr resolves it. That's why every plugin works with all thirty
+cell is and spektr resolves it. That's why every plugin works with all eighty
 themes for free.
 
 Declare the API version you were written against, and spektr will refuse to run
