@@ -43,8 +43,8 @@ def test_the_exit_handler_is_registered_once():
         try:
             C.load_soundcard()
             C.load_soundcard()
-        except ImportError:
-            return                                     # no soundcard here: nothing to hook
+        except (ImportError, OSError):                 # no soundcard, or no PulseAudio library
+            return                                     # nothing to hook
         finally:
             C._HOOKED = hooked or C._HOOKED
     finally:
