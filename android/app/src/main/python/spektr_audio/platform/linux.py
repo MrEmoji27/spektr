@@ -81,7 +81,10 @@ async def _linux() -> Track | None:
 
         fallback: Track | None = None
         for name in players:
-            track, playing = await _mpris_player(bus, name)
+            try:
+                track, playing = await _mpris_player(bus, name)
+            except Exception:  # noqa: BLE001 — a player that answers badly must not hide the others
+                continue
             if track is None:
                 continue
             if playing:

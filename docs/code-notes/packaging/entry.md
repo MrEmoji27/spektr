@@ -21,3 +21,19 @@ A frozen exe inherits whatever code page the console happens to be in.
 spektr draws with braille and box-drawing characters, so force UTF-8 on
 the streams before anything prints — otherwise --list-themes and the
 plugin CLI raise UnicodeEncodeError on a default Windows console.
+
+## `fit_linux`
+
+The Linux binary carries its own OpenSSL and its own C libraries from the AlmaLinux 8 it is built on.
+Two things follow the binary to machines they do not fit.
+
+- OpenSSL has the path of the certificates compiled in: `/etc/pki/tls`. Debian, Ubuntu and Arch have no
+  such folder. Every https call then ends in `CERTIFICATE_VERIFY_FAILED`, which the lyric lookup and the font
+  list treat as "no network". So `SSL_CERT_FILE` is pointed at the first list that exists. If the user set
+  it, or `SSL_CERT_DIR`, it is left alone.
+- PyInstaller's loader puts the unpacked folder on `LD_LIBRARY_PATH`. The children inherit it: `xdg-open`,
+  `xrandr`, `ps`. A C++ program then loads a libstdc++ from 2018 and stops with `GLIBCXX_3.4.30 not found`. The
+  loader keeps the old value in `LD_LIBRARY_PATH_ORIG`; it is put back. The dynamic linker read the variable
+  when this process started, so the change reaches the children only.
+
+A build on the machine it runs on shows neither fault. Test the binary the release workflow made.

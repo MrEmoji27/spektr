@@ -450,6 +450,18 @@ def test_current_times_out_rather_than_hangs() -> None:
     assert not bad, "\n".join(bad)
 
 
+def test_linux_a_player_that_answers_badly_does_not_hide_the_others() -> None:
+    saved = _install(_fake_dbus_next([
+        ("org.mpris.MediaPlayer2.broken", 123, None, "Playing"),        # a title that is no text
+        ("org.mpris.MediaPlayer2.real", "Real Track", "Real Artist", "Playing"),
+    ]))
+    try:
+        track = asyncio.run(nowplaying._linux())
+    finally:
+        _restore(saved)
+    assert track is not None and track.title == "Real Track"
+
+
 def _reader_file_gone(monkeypatch) -> None:
     def gone(name):
         raise ModuleNotFoundError(f"No module named 'spektr_audio.platform.{name}'")

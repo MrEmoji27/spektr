@@ -11,6 +11,13 @@ port version that is.
 
 ## Unreleased
 
+**The Linux binary: lyrics and Google Fonts work outside Fedora (2026-12-24).** The binary is built on
+AlmaLinux, and its OpenSSL looked for certificates only where AlmaLinux keeps them. On Debian, Ubuntu and
+Arch every https call failed and nothing said why. Now it uses the system's own list, wherever that is. The
+binary's older libraries also leaked into the programs it starts, so "open the fonts folder" could do
+nothing, because the file manager died on an old libstdc++. They start clean now. Installs from pip never
+had either. And one music player that answers badly no longer hides the title of the others.
+
 **Hotfix: the 0.7.0 downloads die seconds after they start; the source is fixed (2026-12-24).** The 0.7.0 spektr.exe,
 setup.exe, Windows zip and Linux binary, so both one-line installs too, stopped with `No module named
 'spektr_audio.platform.windows'` (or `.linux`) the first time they asked the system what is playing. Those
