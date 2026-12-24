@@ -30,6 +30,11 @@ Body of the GitHub release for v0.7.0. Publishing:
 >
 > Took `spektr.exe`, the setup or the zip by hand? Download it again. pip, macOS and Android were never
 > affected. Your settings stay.
+>
+> **Linux file again, 24 December 2026 at 12:31 UTC.** Only the Linux download changed, and it still says 0.7.0. New in it:
+> real pixels in kitty and Ghostty (`spektr --pixels kitty`), lyrics for videos playing in a browser, and a
+> plain message when the lyrics site cannot be reached. Use the `SPEKTR_FORCE=1` line above to get it. Windows,
+> Mac and pip installs get the same in the next version.
 
 ## What's new in spektr 0.7
 

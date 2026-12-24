@@ -55,6 +55,11 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 >
 > Took `spektr.exe`, the setup or the zip by hand? Download it again. pip, macOS and Android were never
 > affected. Your settings stay.
+>
+> **Linux file again, 24 December 2026 at 12:31 UTC.** Only the Linux download changed, and it still says 0.7.0. New in it:
+> real pixels in kitty and Ghostty (`spektr --pixels kitty`), lyrics for videos playing in a browser, and a
+> plain message when the lyrics site cannot be reached. Use the `SPEKTR_FORCE=1` line above to get it. Windows,
+> Mac and pip installs get the same in the next version.
 
 > [!TIP]
 > **Windows, one line, no Python needed.** Paste this into PowerShell:
