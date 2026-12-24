@@ -1026,6 +1026,10 @@ False inside screen or zellij, where sixel does not reach the real terminal
 even when DA1 still says sixel. tmux answers DA1 for itself, so there the
 terminal's own answer is trusted.
 
+The terminal's half of the question is `termcaps.takes_pixels`, which the settings row asks too: with
+sixel picked in a terminal that does not draw it (kitty, Alacritty, GNOME Terminal) the row says so, where
+it used to say "sixel" over a text picture.
+
 ### AudioVisualizer._terminal_busy
 
 Whether writes are still queued for the terminal (Textual's writer thread) past ``limit``:

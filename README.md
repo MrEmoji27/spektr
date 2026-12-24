@@ -869,7 +869,7 @@ see **[docs/code-notes](https://github.com/MrEmoji27/spektr/blob/main/docs/code-
 ### Real pixels (sixel)
 
 Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm,
-Konsole), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
+Konsole; not kitty, Alacritty or GNOME Terminal), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
 at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
 and it can draw that fast. Ten scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,

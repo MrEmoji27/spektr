@@ -65,6 +65,14 @@ def double_lines(env=None) -> bool:
     return bool(env.get("WT_SESSION")) and multiplexer(env) is None and not ssh
 
 
+def takes_pixels(caps) -> bool:
+    """The terminal said it draws sixel and how big a cell is, and a picture can get to it."""
+    from . import termenv
+
+    return (bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
+            and termenv.detect().sixel_through)
+
+
 def parse(reply: str) -> TermCaps:
     """The two answers, from whatever came back (in any order, with anything around them)."""
     cell = _CELL.search(reply)

@@ -113,3 +113,27 @@ def test_pixels_in_tmux_follow_what_tmux_says(tmp_path, monkeypatch):
 def test_pixels_with_no_multiplexer_follow_caps(tmp_path, monkeypatch):
     assert _wanted(tmp_path, {}, True, monkeypatch) is True
     assert _wanted(tmp_path, {}, False, monkeypatch) is False
+
+
+def test_the_pixels_row_says_when_the_terminal_cannot(tmp_path, monkeypatch):
+    def row(sixel):
+        _clear_mux(monkeypatch)
+        app = _sixel_app(tmp_path)
+        app.termcaps = TermCaps(cell_px=(10, 20), sixel=sixel)
+        seen = {}
+
+        async def run() -> None:
+            async with app.run_test(size=(60, 20)) as pilot:
+                await pilot.pause(0.2)
+                rows, _ = app._settings_rows(app.viz, app.settings)
+                seen["row"] = next(r for r in rows if r.key == "pixels")
+
+        asyncio.run(run())
+        return seen["row"]
+
+    kitty, foot = row(False), row(True)
+    texts = [" ".join(str(v) for v in vars(r).values() if isinstance(v, str)) for r in (kitty, foot)]
+    assert "does not draw sixel" in texts[0] and "does not draw sixel" not in texts[1]
+    shows = [next(v for k, v in vars(r).items() if callable(v) and getattr(v, "__name__", "") == "<lambda>") for r in (kitty, foot)]
+    assert shows[0]("sixel") == "sixel (not in this terminal)" and shows[1]("sixel") == "sixel"
+    assert shows[0]("text") == shows[1]("text") == "text"

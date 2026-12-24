@@ -1290,6 +1290,10 @@ Settings (`c`), **pixels**: sixel. Nothing changes? The terminal has to draw six
 spektr starts: Windows Terminal 1.22 or later, WezTerm, foot, xterm started with `-ti vt340`.
 `SPEKTR_NO_PROBE` set, or output not a terminal, means spektr never asks and stays text.
 
+**kitty, Alacritty and GNOME Terminal do not draw sixel.** kitty has a picture protocol of its own, which spektr
+does not speak. The dot modes stay braille there, and nothing is broken. For pixels on Linux use foot,
+WezTerm or Konsole. The settings row says "not in this terminal" when that is the reason.
+
 Only the dot modes go as pixels. Bars, Readout, meters and anything else with text or blocks in
 it stays text; that is the design, not a fault. So does a lyric line printed as the terminal's own
 text (lyrics script native, a script spektr cannot draw in dots).

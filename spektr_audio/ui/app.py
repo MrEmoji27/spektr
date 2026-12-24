@@ -2337,6 +2337,9 @@ class Spektr(App):
 
     def _settings_rows(self, viz, s) -> "tuple[list[Setting], dict]":
         """Build the panel's rows and the values they open on."""
+        from .. import termcaps
+
+        pixels_here = termcaps.takes_pixels(getattr(self, "termcaps", None))
 
         def show_bands(v):
             return (
@@ -2425,10 +2428,11 @@ class Spektr(App):
                 "pixels",
                 "pixels",
                 config.PIXELS_CHOICES,
-                lambda v: v,
+                lambda v: v if v != "sixel" or pixels_here else "sixel (not in this terminal)",
                 viz.set_pixels,
-                "How the dot modes reach the screen. Text: braille characters, drawn by your font. "
-                "Sixel: real pixels, one crisp square per dot, at 30 to 60 frames a second; only where"
+                ("" if pixels_here else "This terminal does not draw sixel, so the picture stays text. ")
+                + "How the dot modes reach the screen. Text: braille characters, drawn by your font. "
+                "Sixel: real pixels, one crisp square per dot, at 30 to 60 frames a second; only where "
                 "the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm). Modes "
                 "with text or blocks in them stay text.",
             ),

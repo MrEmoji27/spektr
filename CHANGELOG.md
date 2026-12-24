@@ -11,6 +11,9 @@ port version that is.
 
 ## Unreleased
 
+**Pixels says when the terminal cannot (2026-12-24).** Picking sixel in kitty, Alacritty or GNOME Terminal
+did nothing and said nothing. The settings row now reads "sixel (not in this terminal)" and its text says why.
+
 **The Linux binary: lyrics and Google Fonts work outside Fedora (2026-12-24).** The binary is built on
 AlmaLinux, and its OpenSSL looked for certificates only where AlmaLinux keeps them. On Debian, Ubuntu and
 Arch every https call failed and nothing said why. Now it uses the system's own list, wherever that is. The

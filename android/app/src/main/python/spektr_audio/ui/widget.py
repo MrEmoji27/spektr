@@ -2075,13 +2075,8 @@ class AudioVisualizer(Widget):
         app._driver.flush()
 
     def _sixel_wanted(self) -> bool:
-        """Pixels asked for, and the terminal said it draws sixel and how big a cell is."""
-        if self.settings.pixels != "sixel":
-            return False
-        if not termenv.detect().sixel_through:
-            return False
-        caps = getattr(self.app, "termcaps", None)
-        return bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
+        """Pixels asked for, and the terminal can take them."""
+        return self.settings.pixels == "sixel" and termcaps.takes_pixels(getattr(self.app, "termcaps", None))
 
     def _terminal_busy(self, limit: int = SIXEL_BACKLOG) -> bool:
         """Whether writes are still queued for the terminal (Textual's writer thread) past ``limit``: with sixel frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second (2026-11-07)."""
