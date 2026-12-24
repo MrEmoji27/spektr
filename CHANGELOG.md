@@ -11,7 +11,19 @@ port version that is.
 
 ## Unreleased
 
-**Pixels says when the terminal cannot (2026-12-24).** Picking sixel in kitty, Alacritty or GNOME Terminal
+**Real pixels in kitty and Ghostty (2026-12-24).** They have no sixel; they have their own picture protocol.
+**pixels**: kitty (`--pixels kitty`) draws the same dots that way. Pictures go through shared memory on one
+machine, 132 bytes of commands each, and as packed text over ssh. Panels and notices cover the picture.
+
+**Lyrics for videos in a browser (2026-12-24).** A player shows `Queen - Bohemian Rhapsody (Official Video)` by
+`QueenVEVO`, and the lookup found nothing, because no song has that artist. Now the song and the artist are
+read out of the video's name, also when a lyric channel uploaded it.
+
+**No answer is not "no lyrics" (2026-12-24).** With no network, a blocked site or a busy one, the screen said
+"No lyrics found for this song" and never asked again. Now it says it could not reach the site and asks
+again every 20 seconds, and `spektr --doctor` has a **lyrics lookup** row with the reason.
+
+**Pixels says when the terminal cannot (2026-12-24).** Picking sixel in Alacritty or GNOME Terminal
 did nothing and said nothing. The settings row now reads "sixel (not in this terminal)" and its text says why.
 
 **The Linux binary: lyrics and Google Fonts work outside Fedora (2026-12-24).** The binary is built on

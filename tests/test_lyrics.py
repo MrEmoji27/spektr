@@ -1908,3 +1908,62 @@ def test_the_coming_line_has_nearly_arrived_when_its_first_word_lights():
     held: dict = {}
     run(view(1, 7.0, False), 90, held)
     assert row_with(run(view(1, 7.8, False), 60, held), "line 2") != rest, "untimed words have no next time"
+
+
+@pytest.mark.parametrize("title,artist,want", [
+    ("Queen - Bohemian Rhapsody (Official Video)", "QueenVEVO", ("Bohemian Rhapsody", "Queen")),
+    ("Arctic Monkeys - Do I Wanna Know? (Official Video)", "ArcticMonkeysVEVO", ("Do I Wanna Know?", "Arctic Monkeys")),
+    ("Blinding Lights", "The Weeknd - Topic", ("Blinding Lights", "The Weeknd")),
+    ("(3) Blinding Lights - YouTube — Mozilla Firefox", "", ("Blinding Lights", "")),
+    ("Queen - Bohemian Rhapsody (Lyrics)", "7clouds", ("Queen - Bohemian Rhapsody (Lyrics)", "7clouds")),
+    ("残酷な天使のテーゼ - The Cruel Angel's Thesis", "高橋洋子", ("残酷な天使のテーゼ - The Cruel Angel's Thesis", "高橋洋子")),
+    ("Bohemian Rhapsody - Remastered 2011", "Queen", ("Bohemian Rhapsody - Remastered 2011", "Queen")),
+    ("Official", "Official", ("Official", "Official")),
+])
+def test_a_videos_name_and_channel_are_a_song_and_an_artist(title, artist, want):
+    assert lyrics.from_video(title, artist) == want
+
+
+def test_a_lyric_channels_upload_is_found_by_the_artist_in_its_title(route, _isolated_config_dir):
+    route([("api/search", [_rec("Tere Vaaste", "Varun Jain", length=250.0)])])
+    got = lyrics.fetch("Varun Jain - Tere Vaaste (Lyrics)", "SomeLyricChannel", duration=251.0)
+    assert got is not None and got.synced
+
+
+def test_a_film_round_the_song_gives_words_without_times(route, _isolated_config_dir):
+    route([("api/search", [_rec("Tere Vaaste", "Varun Jain", length=190.0)])])
+    got = lyrics.fetch("Varun Jain - Tere Vaaste (Official Video)", "VarunJainVEVO", duration=400.0)
+    assert got is not None and not got.synced
+
+
+@pytest.mark.parametrize("error,why", [
+    (OSError("[Errno -3] Temporary failure in name resolution"), "the site's name was not found"),
+    (OSError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"), "the certificate check failed"),
+    (TimeoutError("timed out"), "no answer in time"),
+    (lyrics.HTTPError("https://lrclib.net", 503, "busy", {"Retry-After": "0"}, None), "it is too busy"),
+])
+def test_no_answer_from_the_site_is_not_no_lyrics(app_for, monkeypatch, error, why):
+    import asyncio
+
+    def dead(*_a, **_k):
+        raise error
+
+    monkeypatch.setattr(lyrics, "urlopen", dead)
+    lyrics._SESSION_CACHE.clear()
+    app = app_for(lyrics_lookup=True)
+    app._follow_song(_Song())
+    started = lyrics.time.monotonic()
+    asyncio.run(app._fetch_lyrics(_Song()))
+    assert app.lyrics_view().state == "offline" and lyrics.unreachable(started) == why
+
+    asked = []
+    monkeypatch.setattr(app, "_look_up_lyrics", asked.append)
+    app._follow_song(_Song())
+    assert not asked, "not again at once"
+    app._lyrics_again = 0.0
+    app._follow_song(_Song())
+    app._follow_song(_Song())
+    assert len(asked) == 1, "again after a while, once"
+    monkeypatch.setattr(lyrics, "fetch", lambda *a, **k: lyrics.Lyrics([(0.0, "one")], True))
+    asyncio.run(app._fetch_lyrics(_Song()))
+    assert app.lyrics_view().state == "ready"

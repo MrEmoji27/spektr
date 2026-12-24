@@ -1027,8 +1027,15 @@ even when DA1 still says sixel. tmux answers DA1 for itself, so there the
 terminal's own answer is trusted.
 
 The terminal's half of the question is `termcaps.takes_pixels`, which the settings row asks too: with
-sixel picked in a terminal that does not draw it (kitty, Alacritty, GNOME Terminal) the row says so, where
+sixel picked in a terminal that does not draw it (Alacritty, GNOME Terminal) the row says so, where
 it used to say "sixel" over a text picture.
+
+### AudioVisualizer._paint_kitty
+
+The same frame by kitty's protocol (`render/kitty.py`). `_paint_sixel` hands over to it, so pacing, detail
+and morphs are shared. The picture lies under the cells: they are blanked with the terminal's own background
+once, and again only where Textual painted (`Pictures.dirty`). `_drop_kitty` takes it away before text, on
+leaving, and when Textual draws the picture itself. Real-text lyrics stay off with it.
 
 ### AudioVisualizer._terminal_busy
 

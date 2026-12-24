@@ -242,8 +242,34 @@ def _length(data: dict) -> float:
     return value if value == value and value > 0.0 else 0.0
 
 
+#: When lrclib.net last answered (even "no such song"), and when and why it last could not: no
+#: connection, or too busy. The other sites are only asked after it.
+_ANSWERED_AT = float("-inf")
+_FAILED: tuple[float, str] = (float("-inf"), "")
+
+
+def unreachable(since: float) -> str:
+    """Why lrclib's last request since ``since`` (``time.monotonic``) got no answer, or "" when it did."""
+    return _FAILED[1] if _FAILED[0] >= since > _ANSWERED_AT else ""
+
+
+def _why(exc: Exception) -> str:
+    """A failed connection in a few words."""
+    text = str(getattr(exc, "reason", None) or exc)
+    low = text.lower()
+    if "certificate" in low:
+        return "the certificate check failed"
+    if "getaddrinfo" in low or "name or service" in low or "name resolution" in low or "nodename" in low:
+        return "the site's name was not found"
+    if "timed out" in low:
+        return "no answer in time"
+    return text[:80] or type(exc).__name__
+
+
 def _get(url: str, timeout: float, referer: str | None = None) -> tuple[str | None, bool]:
     """GET ``url`` as text."""
+    global _ANSWERED_AT, _FAILED
+    main = url.startswith((LRCLIB_API, LRCLIB_SEARCH))
     headers = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     if referer:
         headers["Referer"] = referer
@@ -252,15 +278,23 @@ def _get(url: str, timeout: float, referer: str | None = None) -> tuple[str | No
         try:
             with urlopen(request, timeout=timeout) as response:
                 body = response.read(MAX_BODY + 1)
+            if main:
+                _ANSWERED_AT = time.monotonic()
             if len(body) > MAX_BODY:
                 return None, False
             return body.decode("utf-8", "replace"), True
         except HTTPError as exc:
             wait = _busy_wait(exc)
             if wait is None or attempt == BUSY_TRIES:
+                if main and exc.code in BUSY_CODES:
+                    _FAILED = (time.monotonic(), "it is too busy")
+                elif main:
+                    _ANSWERED_AT = time.monotonic()
                 return None, exc.code == 404
             time.sleep(wait)
-        except Exception:  # noqa: BLE001 — the network, whatever it is doing
+        except Exception as exc:  # noqa: BLE001 — the network, whatever it is doing
+            if main:
+                _FAILED = (time.monotonic(), _why(exc))
             return None, False
     return None, False
 
@@ -313,6 +347,15 @@ _DECOR = re.compile(r"\s*-?\s*[《【].*$")
 _AMP = re.compile(r"\\+u0026")
 _ARTISTS = re.compile(r"\s*(?:,|&|;|/|\bfeat\.?|\bft\.?|\bx\b|\band\b|\bwith\b)\s*", re.I)
 
+#: What a browser tab puts round a video's name: "(3) " before, " - YouTube — Mozilla Firefox" after.
+_TAB_COUNT = re.compile(r"^\(\d+\)\s+")
+_TAB_SITE = re.compile(
+    r"\s+[-–—]\s+(?:YouTube(?: Music)?|Mozilla Firefox|Google Chrome|Chromium|Brave|Vivaldi|Microsoft\W*Edge)\s*$", re.I)
+#: What a channel puts after the artist's name: "QueenVEVO", "Queen - Topic", "Queen Official".
+_CHANNEL = re.compile(r"\s*(?:VEVO|\s-\sTopic|\bOfficial(?:\s+Channel)?)\s*$", re.I)
+_VIDEO = re.compile(r"[\(\[][^\)\]]*\bvideo\b[^\)\]]*[\)\]]", re.I)
+_GUEST = re.compile(r"\s+(?:ft|feat)\b\.?.*$", re.I)
+
 SAME_TITLE = 0.82
 
 SAME_LENGTH_S = 3.0
@@ -334,6 +377,31 @@ def clean_title(title: str) -> str:
     """The title without the decoration players add: ``(From "Film")``, ``- Remastered 2011``, and the Chinese catalogues' ``-《Unnatural》日剧主题曲``."""
     title = (title or "").strip()
     return _TRAILER.sub("", _BRACKETS.sub("", _DECOR.sub("", title))).strip() or title
+
+
+def from_video(title: str, artist: str) -> tuple[str, str]:
+    """A video's name and channel as a song's: ``Queen - Bohemian Rhapsody (Official Video)`` by
+    ``QueenVEVO`` is ``Bohemian Rhapsody`` by ``Queen``. Anything else comes back as it was."""
+    title, artist = (title or "").strip(), (artist or "").strip()
+    bare = _TAB_COUNT.sub("", title)
+    while _TAB_SITE.search(bare):
+        bare = _TAB_SITE.sub("", bare)
+    title = bare.strip() or title
+    artist = _CHANNEL.sub("", artist).strip() or artist
+    named = _named(title)
+    if named and artist and difflib.SequenceMatcher(
+            None, _key(named[0]).replace(" ", ""), _key(artist).replace(" ", "")).ratio() >= 0.8:
+        return named[1], named[0]
+    return title, artist
+
+
+def _named(title: str) -> tuple[str, str] | None:
+    """``(artist, song)`` from a name like "Queen - Bohemian Rhapsody (Lyrics)", or None."""
+    parts = [p.strip() for p in _TWO_TITLES.split(clean_title(title), maxsplit=1)]
+    if len(parts) != 2:
+        return None
+    song = _GUEST.sub("", parts[1]).strip()
+    return (parts[0], song) if len(parts[0]) >= 2 and len(song) >= 2 else None
 
 
 def first_artist(artist: str) -> str:
@@ -1043,6 +1111,9 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     artist = (artist or "").strip()
     if not title:
         return None
+    video = _whole and _VIDEO.search(title) is not None
+    if _whole:
+        title, artist = from_video(title, artist)
     key = _session_key(artist, title) + ("|native" if native else "")
     if duration:
         key += f"|{float(duration):.0f}"                   # asked without a length is another question
@@ -1057,6 +1128,7 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
     def left() -> float:
         return min(timeout, FETCH_BUDGET_S - (time.monotonic() - started))
 
+    results: list = []
     found, worth_keeping = _request(title, artist, timeout, float(duration or 0.0))
     if found is not None and duration and found.duration and abs(found.duration - float(duration)) > SAME_LENGTH_S:
         found = None
@@ -1081,6 +1153,20 @@ def fetch(title: str, artist: str = "", timeout: float = 5.0, duration: float = 
         # The exact answer is in hand. Ask what the other uploads say, but not for long.
         results, _answered = _search(title, artist, min(VOTE_ASK_S, left()))
         found = _by_all(found, results, title, artist, float(duration))
+    named = _named(title) if found is None and _whole else None
+    if named and left() >= 1.0:
+        # A lyric channel's or a fan's upload: the artist is in the title, not in the artist field.
+        res, _answered = _search(named[1], named[0], max(1.0, left()))
+        results = [*results, *res]
+        found = _choose(res, named[1], named[0], None, float(duration or 0.0), native)
+        if found is not None:
+            title, artist = named[1], named[0]
+            found = _by_all(found, res, title, artist, float(duration or 0.0))
+    if found is None and video and duration and artist:
+        # A film round the song: its length says nothing, and nor do the song's times.
+        who, what = named or (artist, title)
+        found = _choose(results, title, artist, None, 0.0, native) or _choose(results, what, who, None, 0.0, native)
+        found = _untimed(found) if found is not None else None
     if found is None and _whole:
         others = [p.strip() for p in _ARTISTS.split(artist or "") if p.strip()][1:3]
         for who in others:

@@ -594,3 +594,19 @@ so every lyric mode follows with no change.
 Tested by hiding one upload at a time and timing its words from the rest, 12 songs, 77 words: median
 error 0.92 -> 0.23 s, more than half a second off 73% -> 23%. Line starts are 0.23 s off by the same
 test: that is how well people tap, and the floor for this method.
+
+### from_video
+
+A browser's player gives a video's name and its channel. The tab's own words come off ("(3) ", " - YouTube",
+the browser's name), and so do VEVO, Topic and Official after the artist. When the left half of
+"Artist - Song" is the channel's name with the spaces ignored, the halves are the artist and the song.
+When it is not (a lyric channel), `fetch` tries the halves that way only after the plain question found
+nothing: "日本語 - English" titles look the same.
+
+A video marked as one may be longer than the song by any amount. Its words are taken, without their times.
+For anything else a song of another length is still another song.
+
+### unreachable
+
+Why lrclib's last request got no answer (no connection, or 429/503 to the end), or "". The app shows the state
+`offline` for it and asks again after `LYRICS_AGAIN_S`; `none` is only said when the site did answer.

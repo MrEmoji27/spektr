@@ -219,6 +219,24 @@ def letter_fonts() -> Check:
     return Check("files", "letter fonts", f"{len(mine)}: {names}", OK)
 
 
+def lyrics_lookup(settings=None) -> Check:
+    """Whether the lyrics site can be reached from here. Asked only when the lookup is on."""
+    import time
+
+    from . import lyrics
+
+    if not getattr(settings, "lyrics_lookup", False):
+        return Check("files", "lyrics lookup", "off", INFO,
+                     "The lyric modes show no words until it is on: press c, open lyrics, turn lyrics lookup on.")
+    started = time.monotonic()
+    body, _ok = lyrics._get(f"{lyrics.LRCLIB_SEARCH}?q=queen", 5.0)
+    if body is not None:
+        return Check("files", "lyrics lookup", "on, lrclib.net answers", OK)
+    why = lyrics.unreachable(started) or "it answered with an error"
+    return Check("files", "lyrics lookup", f"on, but lrclib.net cannot be used: {why}", WARN,
+                 "No words until it can. Look at the network, a VPN, a firewall or a DNS blocker, and the clock.")
+
+
 def real_text() -> Check:
     """Whether the lyric modes can write real text (Windows GDI) or draw their words on the grid."""
     try:

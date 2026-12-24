@@ -28,7 +28,8 @@ SOURCE_DEFAULT = "system"
 
 #: How the dot modes reach the screen. "text": braille characters, drawn by the font. "sixel":
 #: real pixels, one crisp square per dot (render/sixel.py), where the terminal can draw sixel.
-PIXELS_CHOICES = ("text", "sixel")
+#: "kitty": the same pixels by kitty's graphics protocol (render/kitty.py): kitty, Ghostty.
+PIXELS_CHOICES = ("text", "sixel", "kitty")
 PIXELS_DEFAULT = "text"
 
 MORPH_CHOICES = ("clean", "classic", "swarm")

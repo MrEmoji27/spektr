@@ -206,6 +206,7 @@ def _coalesce_sync_frames(app: App | None = None) -> None:
 
 # After a resize, this long with no other one before the cell size is asked again (on_resize).
 CELL_ASK_S = 0.3
+LYRICS_AGAIN_S = 20.0      # no lyrics site could be reached: ask again after this long
 
 #: The app a cell-size answer belongs to: ``XTermParser`` holds no app, and both
 #: Textual drivers (Windows ``win32.EventMonitor`` and Linux
@@ -600,6 +601,7 @@ class Spektr(App):
         self._lyric_tasks: set[asyncio.Task] = set()
         self._lyrics_clock = lyrics.LyricsClock()
         self._lyrics_state = "off"
+        self._lyrics_again = 0.0           # when to ask again after no site could be reached
         self._lyrics_key: tuple[str, str] | None = None
         self._lyrics_asked = 0.0            # the song's length as the last lookup was given it
         self._lyrics: lyrics.Lyrics | None = None
@@ -1856,8 +1858,13 @@ class Spektr(App):
             self._lyrics = None
             return
         key = (track.artist, track.title)
-        if key == self._lyrics_key and self._lyrics_state in ("searching", "ready", "none"):
+        if key == self._lyrics_key and self._lyrics_state in ("searching", "ready", "none", "offline"):
             self._sync_clock(track)
+            if self._lyrics_state == "offline":
+                if time.monotonic() >= self._lyrics_again:
+                    self._lyrics_again = float("inf")         # until this try has ended
+                    self._look_up_lyrics(track)
+                return
             if lyrics.new_length(self._lyrics_asked, track.duration):
                 self._look_up_lyrics(track)     # the words in hand stay up until the answer
             return
@@ -1880,6 +1887,7 @@ class Spektr(App):
         task.add_done_callback(self._lyric_tasks.discard)
 
     async def _fetch_lyrics(self, track) -> None:
+        started = time.monotonic()
         try:
             native = self.settings.lyrics_script == "native"
             asked = (native, self.settings.native_letters)
@@ -1899,6 +1907,8 @@ class Spektr(App):
             return
         self._lyrics = got
         self._lyrics_state = "ready" if got is not None else "none"
+        if got is None and lyrics.unreachable(started):
+            self._lyrics_state, self._lyrics_again = "offline", time.monotonic() + LYRICS_AGAIN_S
 
     def _lyric_rows(self, found, span: float):
         """The song's words, their times, and both as pairs, built once per song (and length), not once a frame."""
@@ -1924,7 +1934,7 @@ class Spektr(App):
         if not self._lyrics_wanted():
             return lyrics.LyricsView("off", track)
         state = self._lyrics_state
-        if state not in ("searching", "ready", "none"):
+        if state not in ("searching", "ready", "none", "offline"):
             state = "waiting"
         found = self._lyrics
         if state != "ready" or found is None:
@@ -2339,7 +2349,8 @@ class Spektr(App):
         """Build the panel's rows and the values they open on."""
         from .. import termcaps
 
-        pixels_here = termcaps.takes_pixels(getattr(self, "termcaps", None))
+        caps = getattr(self, "termcaps", None)
+        pixels_here = [how for how in ("sixel", "kitty") if termcaps.takes_pixels(caps, how)]
 
         def show_bands(v):
             return (
@@ -2428,12 +2439,13 @@ class Spektr(App):
                 "pixels",
                 "pixels",
                 config.PIXELS_CHOICES,
-                lambda v: v if v != "sixel" or pixels_here else "sixel (not in this terminal)",
+                lambda v: v if v == "text" or v in pixels_here else f"{v} (not in this terminal)",
                 viz.set_pixels,
-                ("" if pixels_here else "This terminal does not draw sixel, so the picture stays text. ")
+                ("" if pixels_here else "This terminal does not draw sixel or kitty pictures, so the picture stays text. ")
                 + "How the dot modes reach the screen. Text: braille characters, drawn by your font. "
                 "Sixel: real pixels, one crisp square per dot, at 30 to 60 frames a second; only where "
-                "the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm). Modes "
+                "the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm). Kitty: the "
+                "same pixels the way kitty and Ghostty take them. Modes "
                 "with text or blocks in them stay text.",
             ),
             Setting(

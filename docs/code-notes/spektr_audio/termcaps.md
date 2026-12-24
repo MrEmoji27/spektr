@@ -30,3 +30,10 @@ it, so the two never disagree about which multiplexer spektr is inside.
 
 Windows Terminal (`WT_SESSION`), no multiplexer; `SPEKTR_DOUBLE_LINES=0/1` overrides. Checked by
 eye: Hindi, Bengali, Arabic (joined), Japanese and Thai at double size. Tamil stays tight.
+
+## kitty's pictures
+
+`_asks_kitty`: only kitty, Ghostty and WezTerm are asked, off Windows and outside a multiplexer, because a
+terminal that does not know the question could print it. Two questions ride in front of the usual ones: a
+pixel as text, a pixel in shared memory. The second one's answer says whether the terminal is on this
+machine, which no variable says reliably. `TermCaps.kitty` is `"memory"`, `"text"` or None.

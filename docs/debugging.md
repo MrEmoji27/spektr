@@ -486,6 +486,11 @@ back are timed, so the mode can show the line being sung and sweep through it.
 | Waiting for the song title | the system has not told us what is playing. See [Now playing](#now-playing) |
 | Looking for the lyrics... | we asked lrclib.net (and Kugou, Kuwo, NetEase, QQ Music and JioSaavn, if needed) and they have not answered yet |
 | No lyrics found for this song | none of lrclib.net, Kugou, Kuwo, NetEase, QQ Music and JioSaavn has that title and artist |
+| Could not reach the lyrics site | lrclib.net did not answer: no network, a DNS blocker, a firewall, a wrong clock, or it is busy. It asks again every 20 seconds. `spektr --doctor` says which, under **lyrics lookup** |
+
+**A video in the browser.** The player gives the video's name and the channel, not the song and the artist.
+spektr reads `Queen - Bohemian Rhapsody (Official Video)` by `QueenVEVO` as the song by Queen. A film with
+a story round the song is longer than the song: its words come without times.
 
 **Fix.** Almost always one of three things. The setting is off, so nothing is
 sent at all. The system does not say what is playing, so there is no title to
@@ -1290,9 +1295,12 @@ Settings (`c`), **pixels**: sixel. Nothing changes? The terminal has to draw six
 spektr starts: Windows Terminal 1.22 or later, WezTerm, foot, xterm started with `-ti vt340`.
 `SPEKTR_NO_PROBE` set, or output not a terminal, means spektr never asks and stays text.
 
-**kitty, Alacritty and GNOME Terminal do not draw sixel.** kitty has a picture protocol of its own, which spektr
-does not speak. The dot modes stay braille there, and nothing is broken. For pixels on Linux use foot,
-WezTerm or Konsole. The settings row says "not in this terminal" when that is the reason.
+**kitty and Ghostty do not draw sixel.** They have a picture protocol of their own: pick **pixels**: kitty.
+Not inside tmux, screen or zellij. Alacritty and GNOME Terminal draw no pictures at all: the dot modes stay
+braille there, and nothing is broken. The settings row says "not in this terminal" when that is the reason.
+
+kitty pictures slow or in steps over ssh? There they go as text, 50 to 500 KB each. On one machine they go
+through shared memory (`/dev/shm/spektr-*`, deleted by the terminal as it reads them).
 
 Only the dot modes go as pixels. Bars, Readout, meters and anything else with text or blocks in
 it stays text; that is the design, not a fault. So does a lyric line printed as the terminal's own

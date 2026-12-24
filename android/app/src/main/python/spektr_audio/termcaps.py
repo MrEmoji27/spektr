@@ -25,12 +25,15 @@ from dataclasses import dataclass
 PROBE_S = 0.25
 _CELL = re.compile(r"\x1b\[6;(\d+);(\d+)t")
 _DA1 = re.compile(r"\x1b\[\?([\d;]*)c")
+_KITTY = re.compile(r"\x1b_Gi=31[^;]*;OK")
+_KITTY_MEMORY = re.compile(r"\x1b_Gi=32[^;]*;OK")
 
 
 @dataclass(frozen=True)
 class TermCaps:
     cell_px: tuple[int, int] | None = None     # (width, height) of one cell, in pixels
     sixel: bool = False
+    kitty: str | None = None                   # kitty's pictures: "memory" (shared), "text", or None
 
     @property
     def cell_aspect(self) -> float:
@@ -65,12 +68,25 @@ def double_lines(env=None) -> bool:
     return bool(env.get("WT_SESSION")) and multiplexer(env) is None and not ssh
 
 
-def takes_pixels(caps) -> bool:
-    """The terminal said it draws sixel and how big a cell is, and a picture can get to it."""
+def takes_pixels(caps, how: str = "sixel") -> bool:
+    """The terminal said it draws pictures this way (``sixel``, ``kitty``) and how big a cell is,
+    and a picture can get to it."""
     from . import termenv
 
-    return (bool(getattr(caps, "sixel", False)) and getattr(caps, "cell_px", None) is not None
-            and termenv.detect().sixel_through)
+    if not getattr(caps, how, None) or getattr(caps, "cell_px", None) is None:
+        return False
+    here = termenv.detect()
+    return here.sixel_through if how == "sixel" else here.multiplexer is None
+
+
+def _asks_kitty(env=None) -> bool:
+    """Whether to ask about kitty's pictures: only terminals known to have them, off Windows. One
+    that does not know the question could print it."""
+    env = os.environ if env is None else env
+    if os.name == "nt" or multiplexer(env):
+        return False
+    term, program = env.get("TERM", "").lower(), env.get("TERM_PROGRAM", "").lower()
+    return bool(env.get("KITTY_WINDOW_ID")) or "kitty" in term or "ghostty" in term or program in ("ghostty", "wezterm")
 
 
 def parse(reply: str) -> TermCaps:
@@ -83,7 +99,8 @@ def parse(reply: str) -> TermCaps:
         if 2 <= w <= 200 and 2 <= h <= 400:
             px = (w, h)
     sixel = bool(da1) and "4" in da1.group(1).split(";")[1:]
-    return TermCaps(px, sixel)
+    kitty = "memory" if _KITTY_MEMORY.search(reply) else "text" if _KITTY.search(reply) else None
+    return TermCaps(px, sixel, kitty)
 
 
 def probe(timeout: float = PROBE_S) -> TermCaps:
@@ -143,9 +160,22 @@ def _ask_posix(timeout: float) -> str:
 
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
+    pixel, question = None, _QUESTION
+    if _asks_kitty():
+        # Shared memory only works when the terminal is on this machine: put one pixel there and see.
+        from pathlib import Path
+
+        from .render import kitty
+
+        pixel = kitty.SHM / f"spektr-{os.getpid()}-0"
+        try:
+            pixel.write_bytes(b"\0\0\0")
+        except OSError:
+            pixel = None
+        question = kitty.question(f"/{pixel.name}" if isinstance(pixel, Path) else None) + _QUESTION
     try:
         tty.setcbreak(fd)
-        sys.stdout.write(_QUESTION)
+        sys.stdout.write(question)
         sys.stdout.flush()
         reply, end = "", time.monotonic() + timeout
         while time.monotonic() < end and not _done(reply):
@@ -156,3 +186,5 @@ def _ask_posix(timeout: float) -> str:
         return reply
     finally:
         termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        if pixel is not None:
+            pixel.unlink(missing_ok=True)

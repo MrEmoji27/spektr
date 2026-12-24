@@ -692,7 +692,7 @@ spektr --fps unlimited  run at the detected display rate (experimental; some mod
 spektr --motion glide   snappy or glide: reactive or smooth bars
 spektr --morph swarm    clean, classic or swarm: how one mode changes into the next
 spektr --react beat     hits or beat: react to every hit in the sound, or once a beat
-spektr --pixels sixel   text or sixel: dot modes as characters, or as real pixels
+spektr --pixels sixel   text, sixel or kitty: dot modes as characters, or as real pixels
 spektr --bands 24       how many bars, 8 to 64, or 0 to fit the terminal
 spektr --eco auto       (the default) watches battery and load, eases the frame rate by itself
 spektr --eco on         always 30 fps and fewer bars, shuffle skips the heavy modes
@@ -869,7 +869,7 @@ see **[docs/code-notes](https://github.com/MrEmoji27/spektr/blob/main/docs/code-
 ### Real pixels (sixel)
 
 Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm,
-Konsole; not kitty, Alacritty or GNOME Terminal), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
+Konsole; not Alacritty or GNOME Terminal), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
 at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
 and it can draw that fast. Ten scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
@@ -880,6 +880,10 @@ its cell size and whether it draws sixel when it starts. Modes with text or bloc
 text, and so do the cells under a banner or an open panel; the rest of the picture stays pixels. A mode too slow to hold 30 pictures a second on your machine
 steps down a detail. If other programs had the machine, it climbs back once they let go; if the mode is just heavy, the next visit tries full detail again. A lyric line in a
 script drawn as the terminal's own text shows as text, not pixels. `spektr --pixels sixel`.
+
+kitty and Ghostty have no sixel. They have their own way, and spektr speaks it: **pixels**: kitty, or
+`spektr --pixels kitty`. Same dots, same picture. On your own machine the pixels go through shared memory;
+over ssh they go as text, which is more to send.
 
 ### Every hit (react to)
 

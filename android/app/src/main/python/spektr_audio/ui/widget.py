@@ -40,7 +40,7 @@ from ..palette import AUTO, RAMP_STEPS, Palette, all_themes, theme_from_textual
 from ..platform import power as power_probe
 from ..plugins import BadModeOutput, Quarantine, validate
 from ..react import Plain, Reaction, beat_only
-from ..render import SPACE, direct, make_strips, sixel, textraster
+from ..render import SPACE, direct, kitty, make_strips, sixel, textraster
 from ..render import stage as text_stage
 from ..render.palette import (
     RAINBOW_SECONDS_PER_CYCLE,
@@ -302,6 +302,7 @@ class AudioVisualizer(Widget):
         self._slow_run: _LoadRun | None = None   # other programs' load over the running slow paints
         self._lyric_seen: tuple = ()           # the lyric mode, song and state last drawn (_lyrics_view)
         self._sixel_up = False
+        self._kitty: kitty.Pictures | None = None    # the pictures of pixels "kitty", once one is drawn
         self._stage_sheet: dict | None = None   # the mode's words for real text (Ctx.stage)
         self._stage = text_stage.Stage()
         self._stage_sent: tuple | None = None   # (where, pixels) of the words on screen
@@ -339,6 +340,7 @@ class AudioVisualizer(Widget):
             self.capture.start()
 
     def on_unmount(self) -> None:
+        self._drop_kitty()
         self._warmer.stop()
         self.analyser.stop()
         self.capture.stop()
@@ -1537,7 +1539,7 @@ class AudioVisualizer(Widget):
                 or self._dissolve_from is not None or not textraster.available()):
             return False
         try:
-            return self._painting_directly() and self._sixel_wanted()
+            return self._painting_directly() and self._sixel_wanted() and not self._kitty_wanted()
         except Exception:  # noqa: BLE001 — a bare widget with no app
             return False
 
@@ -1996,6 +1998,7 @@ class AudioVisualizer(Widget):
                 undo = self._screen.single_all()     # Textual paints next: no row may stay double
                 if undo and getattr(self.app, "_driver", None) is not None:
                     self.app._driver.write(undo)
+                self._drop_kitty()
             self._direct = direct
             self._invalidate()
             self.refresh()
@@ -2010,7 +2013,8 @@ class AudioVisualizer(Widget):
         pixels = self._sixel_wanted()
         self._pic_tick = time.monotonic()
         if pixels and self._sixel_up and (self._pic_early(self._pic_tick)
-                                          or self._terminal_busy(SIXEL_BACKLOG)):
+                                          or self._terminal_busy(SIXEL_BACKLOG)
+                                          or (self._kitty is not None and self._kitty.behind(self._pic_tick))):
             self._dt_owed = getattr(self, "_dt", 0.0)
             return
         if self._terminal_busy(TEXT_BACKLOG):
@@ -2058,6 +2062,7 @@ class AudioVisualizer(Widget):
         if self._sixel_up:
             self._screen.forget()
             self._sixel_up = False
+            self._drop_kitty()
         moved = self._screen.over_begin(self._native_now(), skip)
         frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self._paint_palette(), clear, skip)
         if frame or moved:
@@ -2075,8 +2080,64 @@ class AudioVisualizer(Widget):
         app._driver.flush()
 
     def _sixel_wanted(self) -> bool:
-        """Pixels asked for, and the terminal can take them."""
-        return self.settings.pixels == "sixel" and termcaps.takes_pixels(getattr(self.app, "termcaps", None))
+        """Pixels asked for, sixel or kitty, and the terminal can take them that way."""
+        how = self.settings.pixels
+        return how != "text" and termcaps.takes_pixels(getattr(self.app, "termcaps", None), how)
+
+    def _kitty_wanted(self) -> bool:
+        return self.settings.pixels == "kitty" and self._sixel_wanted()
+
+    def _drop_kitty(self) -> None:
+        """Take kitty's picture off the screen: it lies under the cells, so text would show it."""
+        if self._kitty is None:
+            return
+        gone = self._kitty.drop()
+        driver = getattr(self.app, "_driver", None)
+        if gone and driver is not None:
+            driver.write(gone)
+            driver.flush()
+
+    def _paint_kitty(self, region, codes, cidx, scale: int = 1, skip=None, rows=None) -> bool:
+        """The frame by kitty's graphics protocol (render/kitty.py), or False to use text. The picture
+        lies under the cells, so they are blanked once and stay blank; with ``rows`` (Textual has just
+        painted there) only the blanks go out, inside Textual's own write."""
+        if not sixel.is_dots(codes) or region.width <= 0 or region.height <= 0:
+            return False
+        caps = self.app.termcaps
+        if self._kitty is None:
+            self._kitty = kitty.Pictures(caps.kitty == "memory")
+        pics, riding = self._kitty, rows is not None
+        h, w = region.height, region.width
+        where = (region.x, region.y, w, h, None if skip is None else skip.tobytes())
+        whole = pics.dirty or pics.where != where
+        parts = []
+        if whole or riding:
+            parts.append("\x1b[0m")
+            free = np.ones((h, w), dtype=bool) if skip is None else ~skip
+            for r in range(*((0, h) if whole else rows)):
+                edges = np.flatnonzero(np.diff(np.concatenate(([0], free[r].astype(np.int8), [0]))))
+                for c0, c1 in zip(edges[0::2].tolist(), edges[1::2].tolist()):
+                    parts.append(direct.MOVE.format(region.y + r + 1, region.x + c0 + 1) + f"\x1b[{c1 - c0}X")
+        if not riding or pics.where != where:
+            pal = self._paint_palette()
+            table = kitty.colours(pal.hexes, getattr(getattr(pal, "theme", None), "bg", None) or "#000000")
+            img = kitty.raster(codes, cidx, caps.cell_px, table, scale, skip)
+            parts.append(direct.MOVE.format(region.y + 1, region.x + 1) + pics.show(img, w, h, time.monotonic()))
+        pics.where, pics.dirty = where, False
+        self._screen.forget()
+        app = self.app
+        payload = "".join(parts)
+        if riding:
+            app._driver.write(payload)
+            return True
+        if getattr(app, "_sync_available", False):
+            payload = "\x1b[?2026h" + payload + "\x1b[?2026l"
+        app._driver.write(payload)
+        app._driver.flush()
+        self._sixel_up = True
+        self._pic_sent(getattr(self, "_pic_tick", time.monotonic()))
+        self._painted_nothing = False
+        return True
 
     def _terminal_busy(self, limit: int = SIXEL_BACKLOG) -> bool:
         """Whether writes are still queued for the terminal (Textual's writer thread) past ``limit``: with sixel frames of 20-60 KB, Windows Terminal fell 13 writes behind at 24 a second (2026-11-07)."""
@@ -2161,6 +2222,8 @@ class AudioVisualizer(Widget):
 
     def _paint_sixel(self, region, codes, cidx, scale: int = 1, skip=None, rows=None) -> bool:
         """The frame as sixel (render/sixel.py), if it is made of dots; False to use text. With ``rows`` (first, past the last) only those rows are sent, bare, to ride inside Textual's own write (``ride_along``)."""
+        if self._kitty_wanted():
+            return self._paint_kitty(region, codes, cidx, scale, skip, rows)
         if not sixel.is_dots(codes):
             return False
         now = time.monotonic()
@@ -2269,6 +2332,7 @@ class AudioVisualizer(Widget):
         if name not in PIXELS_CHOICES:
             return self.settings.pixels
         self.settings.pixels = name
+        self._drop_kitty()
         self._sixel_text.clear()
         self._sixel_single.clear()
         self._sixel_coarse.clear()
@@ -2296,6 +2360,8 @@ class AudioVisualizer(Widget):
         """Textual has painted: forget the cells it painted, or all of ours when it painted the lot."""
         if self._sixel_up:
             self._sixel_t = -1.0
+        if self._kitty is not None:
+            self._kitty.dirty = True
         spans = getattr(update, "spans", None)
         if spans is not None and getattr(update, "chops", None) is not None:
             self._screen.forget_spans(spans)

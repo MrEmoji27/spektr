@@ -526,7 +526,7 @@ _ROWS = (
     ("TARGET", lambda c, v: str(getattr(v, "track", None) or "UNKNOWN SIGNAL")),
     ("ICE LAYERS", lambda c, v: {
         "ready": f"{len(getattr(v, 'lines', ()) or ())} lines", "searching": "SCANNING...",
-        "waiting": "NO TARGET", "none": "NONE FOUND"}.get(str(getattr(v, "state", "off")), "LOCKED")),
+        "waiting": "NO TARGET", "none": "NONE FOUND", "offline": "NO CARRIER"}.get(str(getattr(v, "state", "off")), "LOCKED")),
     ("SYNC", lambda c, v: ("LOCKED" if getattr(v, "synced", False) else "DRIFTING")
         if str(getattr(v, "state", "off")) == "ready" else "--"),
     ("CLOCK", lambda c, v: f"{c.tempo_bpm:5.1f} BPM" if c.tempo_bpm > 0 else "LISTENING..."),

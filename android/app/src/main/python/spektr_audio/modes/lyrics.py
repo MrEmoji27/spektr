@@ -43,6 +43,7 @@ _MESSAGES = {
     # Android, capture off: the player's song is known, but spektr is not listening to it.
     "idle": "Start capture and the words follow the song.",
     "none": "No lyrics found for this song.",
+    "offline": "Could not reach the lyrics site. Trying again soon. spektr --doctor says why.",
 }
 
 
