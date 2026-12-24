@@ -12,6 +12,27 @@ Body of the GitHub release for v0.7.0. Publishing:
     gh release edit v0.7.0 --draft=false
 -->
 
+> [!CAUTION]
+> **Hotfix for 0.7.0: the downloads for Windows and Linux are broken.** They start, then stop within seconds:
+> `No module named 'spektr_audio.platform.windows'`, or `.linux`. That is `spektr.exe`, the setup, the zip,
+> the Linux binary, and the one-line installs that fetch them. They were packed without one file. Our
+> fault, not your machine. The Python package has the file and works. Use that:
+>
+> **Linux**, one line, also over the broken one:
+>
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_USE_UV=1 sh
+> ```
+>
+> **Windows**, with Python 3.10 or newer. If you ran the installer, run `spektr-uninstall` first:
+>
+> ```powershell
+> py -m pip install --user spektr-audio
+> py -m spektr_audio
+> ```
+>
+> macOS and Android are not affected. Your settings stay.
+
 ## What's new in spektr 0.7
 
 ![spektr starting in Windows Terminal: the startup screen, the listening banner, then Lanterns](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/hero.avif)

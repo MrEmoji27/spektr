@@ -14,6 +14,8 @@ import sys
 import types
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -446,6 +448,33 @@ def test_current_dispatches_by_platform() -> None:
 def test_current_times_out_rather_than_hangs() -> None:
     bad = check_current_times_out_rather_than_hangs()
     assert not bad, "\n".join(bad)
+
+
+def _reader_file_gone(monkeypatch) -> None:
+    def gone(name):
+        raise ModuleNotFoundError(f"No module named 'spektr_audio.platform.{name}'")
+
+    monkeypatch.setattr(nowplaying, "_backend", lambda: "_windows")
+    monkeypatch.delitem(vars(nowplaying), "_windows", raising=False)
+    monkeypatch.setattr(nowplaying, "_os", gone)
+
+
+def test_a_missing_reader_file_is_no_title_not_a_crash(monkeypatch) -> None:
+    _reader_file_gone(monkeypatch)
+    assert asyncio.run(nowplaying.current()) is None
+
+
+def test_check_modes_fails_when_the_reader_file_is_missing(monkeypatch, capsys) -> None:
+    from spektr_audio import cli
+
+    monkeypatch.setattr(sys, "argv", ["spektr", "--check-modes"])
+    cli.main()
+    assert "modes loaded" in capsys.readouterr().out
+    _reader_file_gone(monkeypatch)
+    with pytest.raises(SystemExit) as stop:
+        cli.main()
+    assert stop.value.code == 1
+    assert "failed to load" in capsys.readouterr().err
 
 
 if __name__ == "__main__":

@@ -40,6 +40,16 @@ session declined to report anything, or the call simply took too long —
 collapses to the same ``None`` here, so the one caller in app.py never
 needs to know which.
 
+The reader is looked up inside a `try` of its own. The lookup is what imports the per-OS file, and
+it runs before there is a task, so an import error there would go straight up to the app's timer and
+end the app. A missing file means no title.
+
+## `load_reader`
+
+Imports this system's file and lets the error out. The opposite of `current` on purpose: `current` keeps
+the picture alive, `--check-modes` has to say the program is incomplete. It imports only; it does not
+ask the system anything.
+
 ## `__getattr__`
 
 ``_windows`` and ``_linux`` still resolve, from their own modules.

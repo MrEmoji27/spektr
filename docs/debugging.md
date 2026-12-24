@@ -43,6 +43,7 @@ Start here if you do not want to read the whole thing.
 | The modes marked `(o)` show boxes, the rest are fine | the font has no octant characters | [Font](#font) |
 | The picture is squashed or modes say they have no room | the window is too small | [Size](#size) |
 | Nothing moves, or it moves without music | spektr is not hearing your audio | [Listens to](#listens-to) |
+| 0.7.0 starts, then dies in seconds: `No module named 'spektr_audio.platform...'` | the download is missing a file | [Now playing](#now-playing) |
 | No song titles, shuffle by song does nothing | no now-playing service | [Now playing](#now-playing) |
 | Lyrics never show anything, or say one thing when another is wrong | the lookup setting, the song title, or no match | [Lyrics](#lyrics) |
 | spektr will not install, or will not start at all | the PC, the network, or the Python | [Installing](#installing) |
@@ -306,6 +307,17 @@ changes.
 **Fix.** Nothing is broken; spektr just cannot read titles on this system, or
 your player does not publish them. Everything else works. On Linux, use a player
 that supports MPRIS (most do).
+
+**0.7.0 dies seconds after it starts.** The last line says `No module named
+'spektr_audio.platform.windows'` or `.linux`. The 0.7.0 programs for Windows and Linux were packed without
+the file that asks for the title, and the first ask ends them. Not your machine. Running the same install
+line again does not help: it sees 0.7.0 and stops. The Python package has the file. Use it:
+
+- Linux: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_USE_UV=1 sh`. It replaces the broken one.
+- Windows: `spektr-uninstall` if you used the installer, then `py -m pip install --user spektr-audio`, and
+  start it with `py -m spektr_audio`.
+
+Your settings stay. macOS and Android never had this.
 
 **Android: no previous / play / next in the deck.** They show only while a player reports a
 song, the same thing that puts the title at the top. No title, no buttons: switch on notification

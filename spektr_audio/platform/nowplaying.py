@@ -73,6 +73,14 @@ def _os(name: str):
     from importlib import import_module
     return getattr(import_module(f".{name}", __package__), f"_{'nowplaying' if name == 'macos' else name}")
 
+
+def load_reader() -> None:
+    """Import this system's reader file, and raise if it cannot be: ``--check-modes`` asks."""
+    name = "macos" if sys.platform == "darwin" else (_backend() or "")[1:]
+    if name:
+        _os(name)
+
+
 def available() -> bool:
     """Whether this platform has the optional now-playing backend installed."""
     try:
@@ -130,7 +138,11 @@ async def current() -> Track | None:
     name = _backend()
     if name is None or stuck():
         return None
-    task = asyncio.ensure_future(_reader(name)())
+    try:
+        ask = _reader(name)
+    except Exception:  # the reader's own file is missing or broken: no title, not a crash
+        return None
+    task = asyncio.ensure_future(ask())
     try:
         done, _ = await asyncio.wait({task}, timeout=POLL_TIMEOUT_S)
     except BaseException:

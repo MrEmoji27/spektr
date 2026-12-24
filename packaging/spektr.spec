@@ -80,6 +80,10 @@ for package in (
 # shipped once, because --version and --list-modes read the catalogue and
 # never load a mode at all.
 hiddenimports += collect_submodules("spektr_audio.modes")
+# The same for the per-OS files (windows, linux, macos): platform/nowplaying.py
+# and platform/display.py load them by a computed name. Without this the exe
+# starts, asks what is playing, and dies.
+hiddenimports += collect_submodules("spektr_audio.platform")
 datas += collect_data_files("spektr_audio.data")
 # The .ttf faces are for real text, which only Windows draws.
 datas += collect_data_files("spektr_audio.fonts", excludes=[] if sys.platform == "win32" else ["*.ttf"])

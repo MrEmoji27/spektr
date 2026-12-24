@@ -127,6 +127,11 @@ says the frozen build still has all of them. Both flags together used to
 print the mode count, so the order is kept: the listing waits until the
 check has had its say, and costs 390 ms only then.
 
+It also loads this system's own file (`platform/windows.py`, `linux.py` or `macos.py`) through
+`nowplaying.load_reader`. That file is loaded by a computed name too, so a packed program can miss it,
+and then it dies on the first ask for a song title, seconds after every other check has passed.
+Both installers run this flag before they put a new copy in place.
+
 *Line 391, above `from .capture import install_shutdown_filter`:*
 
 Before anything touches the audio libraries: their destructors can raise

@@ -509,6 +509,13 @@ def main() -> None:
         if broken:
             print(f"modes that failed to load: {broken}", file=sys.stderr)
             raise SystemExit(1)
+        from .platform.nowplaying import load_reader
+
+        try:
+            load_reader()
+        except Exception as exc:
+            print(f"this system's own file failed to load: {exc}", file=sys.stderr)
+            raise SystemExit(1) from None
         print(f"{len(mode_registry.MODES)} modes loaded")
         return
 

@@ -11,6 +11,16 @@ port version that is.
 
 ## Unreleased
 
+**Hotfix: the 0.7.0 downloads die seconds after they start; the source is fixed (2026-12-24).** The 0.7.0 spektr.exe,
+setup.exe, Windows zip and Linux binary, so both one-line installs too, stopped with `No module named
+'spektr_audio.platform.windows'` (or `.linux`) the first time they asked the system what is playing. Those
+files are loaded by a computed name, the packer cannot see that, and nobody told it. 0.6.0 had the same
+hole and hid it: no song titles, no error. Now the files are packed, so titles work and "unlimited"
+frames follow the real display instead of 60. The files on the 0.7.0 release page are still the broken
+ones: the README and the site say what to install instead. A reader that cannot load means no title, never a crash.
+`--check-modes` loads it too, so the build and both installers refuse a program without it. Installs from
+pip were never affected.
+
 **A site, and spektr runs on it (2026-12-24).** <https://mremoji27.github.io/spektr/>. One page. The
 preview on it is not a video: it is this engine, the same Python, on WebAssembly in your browser, with
 seven modes and all eighty themes. Give it the demo beat, a shared tab, a microphone or a file. The
