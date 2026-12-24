@@ -101,7 +101,7 @@ CATALOG: tuple[tuple[str, str, str, bool, str], ...] = (
     ('JP Bars', 'jp', 'a segmented LED meter whose bars peel off and rise, with peak lamps that hold and drop', False, 'jp'),
     ('JP Drift', 'jp', "the meter's top bulb holds where the bar peaked, then falls after it", False, 'jp'),
     ('JP Stack', 'jp', 'the meter standing on the floor, its bars built by bulbs that drop in from the top and stack up', False, 'jp'),
-    ('JP Pulse', 'jp', 'the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat', False, 'jp'),
+    ('JP Pulse', 'jp', 'the meter bent into a ring, a spoke of bulbs per band, flashing and chased on every hit', False, 'jp'),
     ('JP Sequencer', 'jp', 'a grid of light-up pads: every drum plays its own light show across it', False, 'jp_music'),
     ('JP LED Wall', 'jp', 'a DJ pad grid: every pad lit in step with the beat, in whole-grid shapes that change with the song', False, 'led_wall'),
     ('JP Chords', 'jp', "a synth's chord display: the chord it hears in big letters, lit on a keyboard", False, 'jp_music'),

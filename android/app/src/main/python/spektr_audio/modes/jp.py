@@ -624,7 +624,7 @@ def _jp_pulse_masks(ctx: Ctx, m: dict):
 
 
 @mode("JP Pulse", group="jp",
-      blurb="the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat")
+      blurb="the meter bent into a ring, a spoke of bulbs per band, flashing and chased on every hit")
 def jp_pulse(ctx: Ctx):
     """The same ladder, once round the circle: one spoke of bulbs per band."""
     dr, dc = ctx.dot_rows, ctx.dot_cols

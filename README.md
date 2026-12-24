@@ -209,7 +209,7 @@ column and then the right.
 | **Shatter** | glass: the kick blows it apart, the snare cracks it, a build fills it with cracks, the drop breaks it | **JP Bars** | a segmented LED meter whose crest peels off and rises, with peak lamps that hold and drop |
 | **Falling Bricks** | a board of falling blocks that plays itself: a piece locks in on every beat, and kicks and snares choose the shape | **JP Drift** | the meter's top bulb holds where the bar peaked, then falls after it |
 | **Falling Bricks Wide** | four boards merged into one wide well, four pieces in the air, landing on different parts of the beat | **JP Stack** | the meter on the floor, its bars built by bulbs that drop in from the top and stack up |
-| **Warp** | starfield, accelerating with the music | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat |
+| **Warp** | starfield, accelerating with the music | **JP Pulse** | the meter bent into a ring, a spoke of bulbs per band, flashing and chased on every hit |
 | **Matrix** | digital rain, falling faster when it's loud | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
 | **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
 | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard |

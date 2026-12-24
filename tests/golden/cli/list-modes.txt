@@ -97,7 +97,7 @@
   JP Bars                 a segmented LED meter whose bars peel off and rise, with peak lamps that hold and drop
   JP Drift                the meter's top bulb holds where the bar peaked, then falls after it
   JP Stack                the meter standing on the floor, its bars built by bulbs that drop in from the top and stack up
-  JP Pulse                the meter bent into a ring, a spoke of bulbs per band, flashing and chased on the beat
+  JP Pulse                the meter bent into a ring, a spoke of bulbs per band, flashing and chased on every hit
   JP Sequencer            a grid of light-up pads: every drum plays its own light show across it
   JP LED Wall             a DJ pad grid: every pad lit in step with the beat, in whole-grid shapes that change with the song
   JP Chords               a synth's chord display: the chord it hears in big letters, lit on a keyboard

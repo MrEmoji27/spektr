@@ -7,18 +7,18 @@ habits and no patience can download one file and see their music.
 # portable exe  ->  dist\spektr.exe
 powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1
 
-# installer     ->  dist\installer\spektr-0.5.0-setup.exe  (needs Inno Setup 6.3+)
+# installer     ->  dist\installer\spektr-<version>-setup.exe  (needs Inno Setup 6.3+)
 powershell -ExecutionPolicy Bypass -File packaging\build_exe.ps1 -Installer
 ```
 
 The script builds in its own `.venv-build`, so your working environment is
-never touched, and it smoke-tests the result with `spektr.exe --version`
-before it claims success.
+never touched, and it runs `spektr.exe --version` on the result. That proves
+the exe starts. It does not prove it works: see "Leave it running" below.
 
 | File | What it is |
 |---|---|
 | `spektr.spec` | PyInstaller build definition. Onefile by default; `SPEKTR_ONEDIR=1` switches to a folder build |
-| `entry.py` | The frozen entry point — forces UTF-8 on the console streams, then calls `spektr_audio.app.main` |
+| `entry.py` | The frozen entry point: forces UTF-8 on the console streams, on Linux finds the system's certificates and gives child programs their own libraries back, then calls `spektr_audio.app.main` |
 | `pack_zip.py` | Packs the folder build as `dist/spektr-windows.zip`, which the one-line install downloads |
 | `build_exe.ps1` | One command: venv, dependencies, build, smoke test, optionally the installer |
 | `installer.iss` | Inno Setup script — per-user install, Start Menu shortcuts, optional PATH entry, uninstaller |
@@ -30,7 +30,11 @@ CI does the same thing on a clean `windows-latest` runner —
 builds all three artifacts on every `v*` tag and attaches them to the release, so
 you never need a Windows machine to cut one. A matching
 [`build-linux.yml`](../.github/workflows/build-linux.yml) produces `dist/spektr`,
-the native ELF for Linux users, on `ubuntu-latest`.
+the native ELF for Linux users, inside a manylinux container (AlmaLinux 8, glibc 2.28), so it runs on
+old systems too.
+
+Both workflows also run by hand from the Actions tab. That builds the same files and attaches them to nothing:
+download them, test them, then decide.
 
 
 ## Things that are true and worth knowing before you ship it
@@ -42,7 +46,7 @@ visualiser in it, which is correct. Tell first-time users that: *"a black
 window opens — that's the app, not an error."*
 
 **Size and cold start.** numpy and textual are most of the download, so expect
-roughly 60–100 MB. The onefile build unpacks itself into a temp directory on
+36 to 50 MB. The onefile build unpacks itself into a temp directory on
 each launch, which adds a few seconds before the first frame. The onedir build
 (and therefore the installer) has nothing to unpack and starts immediately —
 that is the whole reason the installer ships the folder version. The one-line
@@ -61,11 +65,24 @@ effort:
 3. Buy an OV or EV code-signing certificate and sign both. This is the only
    thing that actually removes the warning, and it costs real money annually.
 
+**Leave it running.** Start every file you built, play music, and wait 40 seconds. The first 0.7.0
+downloads passed `--version`, `--list-modes` and `--check-modes`, and died about eight seconds after they
+started, the first time they asked the system what is playing. A check that prints and exits never gets that far.
+
+**Test the Linux binary the workflow made, on a system that is not Fedora.** It brings its own OpenSSL and C
+libraries from AlmaLinux. A binary built on the machine you test on hides every fault that comes from that.
+[`entry.md`](../docs/code-notes/packaging/entry.md) has the two that shipped.
+
 **Test on a machine with no Python.** A build that works on the dev box proves
 nothing — the failure mode being packaged away is a missing interpreter and
 missing DLLs. A fresh VM, or a friend's laptop, is the real test.
 
 ## Why the spec looks the way it does
+
+PyInstaller reads `import` statements. It cannot see `import_module(f".{name}")`, which is how the modes and the
+per-OS files in `platform/` are loaded. So the spec collects those two packages whole. Load another package that
+way and it needs its own line; `tests/test_frozen_modules.py` fails until it has one. `--check-modes` loads every
+mode and this system's file, and the workflows and both installers run it.
 
 `soundcard` reads `mediafoundation.py.h` from beside its own `__file__` at
 import time, so that file has to be inside the bundle. It ships a PyInstaller
