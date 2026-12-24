@@ -50,3 +50,6 @@ key.properties
 *.ogg
 *.m4a
 *.opus
+
+# the site preview's built engine: site/build_engine.py makes it, the pages workflow ships it
+site/py/

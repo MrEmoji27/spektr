@@ -1,0 +1,1578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spektr</title>
+<meta name="description" content="spektr, a terminal spectrum analyser for whatever your speakers are doing. 93 render modes, 80 themes, 60 fps.">
+<meta property="og:title" content="spektr">
+<meta property="og:description" content="A terminal spectrum analyser for whatever your speakers are doing.">
+<meta property="og:image" content="https://mremoji27.github.io/spektr/assets/spektr.png">
+<meta name="theme-color" content="#0000f2">
+<link rel="icon" id="favicon" type="image/svg+xml" href="assets/spektr.svg">
+<link rel="alternate icon" type="image/png" href="assets/spektr.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), saved = null;
+  try { saved = localStorage.getItem("spektr-theme"); } catch (e) {}
+  var d = document.documentElement;
+  d.dataset.theme = q.get("theme") || saved || (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.getElementById("favicon").href = "assets/spektr-" + d.dataset.theme + ".svg";
+})();
+</script>
+<style>
+:root {
+  --blue: #0000f2;
+  --blue-2: #0000c2;
+  --ink: #19192f;
+  --muted: #616191;
+  --white: #f2f2f2;
+  --paper: #fdfdfd;
+  --bg: var(--blue);
+  --bar: var(--blue-2);
+  --panel: var(--ink);
+  --sheet: var(--paper);
+  --sheet-ink: var(--ink);
+  --sheet-accent: var(--blue);
+  --sheet-muted: var(--muted);
+  --box: var(--paper);
+  --box-ink: var(--blue);
+  --edge: var(--blue-2);
+  --dim: color-mix(in srgb, var(--white) 66%, var(--bg));
+  --faint: color-mix(in srgb, var(--white) 34%, var(--bg));
+  --rule: color-mix(in srgb, var(--white) 24%, var(--bg));
+  --vis: 242, 242, 242;
+  color-scheme: light;
+  --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --gutter: clamp(16px, 4vw, 56px);
+  --expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+:root[data-theme="dark"] {
+  --bg: #000000;
+  --bar: color-mix(in srgb, var(--white) 5%, #000000);
+  --panel: color-mix(in srgb, var(--white) 4%, #000000);
+  --sheet: color-mix(in srgb, var(--white) 7%, #000000);
+  --sheet-ink: var(--white);
+  --sheet-accent: var(--white);
+  --sheet-muted: color-mix(in srgb, var(--white) 62%, #000000);
+  --box: color-mix(in srgb, var(--white) 8%, #000000);
+  --box-ink: var(--white);
+  --edge: var(--blue);
+  --rule: color-mix(in srgb, var(--white) 22%, #000000);
+  --vis: 242, 242, 242;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--white);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  overflow-x: clip;
+}
+::selection { background: var(--white); color: var(--blue); }
+a { color: inherit; text-underline-offset: 4px; }
+img { display: block; max-width: 100%; height: auto; }
+pre { margin: 0; font-family: var(--mono); }
+:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; }
+.pad { padding-left: var(--gutter); padding-right: var(--gutter); }
+
+kbd {
+  display: inline-grid; place-items: center;
+  min-width: 1.9em; height: 1.9em; padding: 0 0.45em;
+  font: 600 0.8em/1 var(--mono);
+  color: var(--blue);
+  background: var(--white);
+  border-radius: 3px;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--panel) 70%, transparent);
+  transition: transform 90ms var(--quart), box-shadow 90ms var(--quart);
+}
+kbd.down { transform: translateY(2px); box-shadow: 0 0 0 transparent; }
+
+.cur {
+  display: inline-block;
+  width: 0.6em; height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: currentColor;
+  animation: blink 1.06s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+.status {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  height: 44px;
+  background: var(--bar);
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.status .where { display: flex; align-items: center; gap: 12px; white-space: nowrap; overflow: hidden; min-width: 0; }
+.status .where img { width: 20px; height: 20px; border-radius: 3px; }
+.status .where b { font-weight: 600; }
+.status .where .live { color: var(--dim); }
+.status .where .live i { font-style: normal; color: var(--white); }
+.status .msg { color: var(--white); opacity: 0; transform: translateY(4px); transition: opacity 0.25s, transform 0.4s var(--expo); }
+.status .msg.on { opacity: 1; transform: none; }
+.rec { width: 7px; height: 7px; border-radius: 50%; background: var(--white); flex: none; animation: blink 1.2s steps(1) infinite; }
+.status nav { display: flex; gap: 18px; flex: none; }
+.status nav a, .status nav button { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; white-space: nowrap; }
+.status nav button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.status nav a:hover span, .status nav button:hover span { text-decoration: underline; }
+.status nav kbd { font-size: 11px; }
+
+.hero {
+  position: relative;
+  min-height: calc(100svh - 44px);
+  display: flex; flex-direction: column; justify-content: center;
+  padding-top: 56px; padding-bottom: 88px;
+  overflow: hidden;
+}
+#vis { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hero > *:not(canvas) { position: relative; }
+.boot {
+  font-size: 12.5px; line-height: 1.7;
+  color: var(--dim);
+  margin-bottom: clamp(18px, 3vh, 34px);
+  min-height: 7.6em;
+  white-space: pre;
+}
+.boot b { color: var(--white); font-weight: 500; }
+.hero h1 {
+  margin: 0 0 0 -0.05em;
+  font-family: var(--sans);
+  font-weight: 850;
+  font-variation-settings: "wdth" 125;
+  font-size: clamp(84px, 16vw, 250px);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+.hero h1 span { display: inline-block; text-align: center; }
+.hero .tag {
+  max-width: 34ch;
+  margin: 34px 0 0;
+  font-family: var(--sans);
+  font-variation-settings: "wdth" 100;
+  font-weight: 450;
+  font-size: clamp(20px, 2vw, 27px);
+  line-height: 1.3;
+}
+.hero .tag em { font-style: normal; border-bottom: 2px solid var(--white); }
+.get { margin-top: 36px; max-width: 640px; }
+.os { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-bottom: 10px; font-size: 13px; }
+.os button { font: inherit; color: var(--dim); background: none; border: 0; padding: 0; cursor: pointer; }
+.os button::before { content: "( ) "; white-space: pre; }
+.os button[aria-pressed="true"]::before { content: "(•) "; }
+.os button:hover, .os button[aria-pressed="true"] { color: var(--white); }
+.line {
+  display: flex; align-items: stretch;
+  background: var(--box); color: var(--box-ink);
+  border-radius: 4px;
+  box-shadow: 0 6px 0 var(--edge);
+}
+.line code {
+  flex: 1; min-width: 0;
+  padding: 14px 16px;
+  font: 500 13.5px/1.5 var(--mono);
+  white-space: nowrap; overflow-x: auto; scrollbar-width: none;
+}
+.line code::-webkit-scrollbar { display: none; }
+.line code::before { content: "$ "; color: var(--sheet-muted); }
+.line button {
+  flex: none;
+  font: 600 12px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--paper); background: var(--blue);
+  border: 0; border-radius: 0 3px 3px 0;
+  margin: 4px; padding: 0 16px; cursor: pointer;
+  transition: background 0.15s;
+}
+.line button:hover { background: var(--blue-2); }
+.alt { margin: 18px 0 0; font-size: 13px; color: var(--dim); }
+.alt a { color: var(--white); }
+.vis-ctl {
+  position: absolute; right: var(--gutter); bottom: 22px;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 16px;
+  font-size: 12px; color: var(--dim);
+}
+.vis-ctl button {
+  font: inherit; color: var(--white);
+  background: color-mix(in srgb, var(--bar) 80%, transparent);
+  border: 1px solid var(--rule); border-radius: 3px;
+  padding: 4px 10px; cursor: pointer;
+  display: inline-flex; gap: 8px; align-items: center;
+}
+.vis-ctl button:hover { background: var(--bar); }
+.vis-ctl span { display: inline-flex; gap: 6px; align-items: center; }
+:root[data-theme="dark"] .vis-ctl .hint, :root[data-theme="dark"] .alt { text-shadow: 0 0 6px #000, 0 0 3px #000, 0 0 2px #000; }
+
+.intro > * { opacity: 0; transform: translateY(14px); transition: opacity 0.7s var(--expo), transform 0.9s var(--expo); transition-delay: calc(var(--i, 0) * 90ms); }
+.ready .intro > * { opacity: 1; transform: none; }
+
+.ticker {
+  overflow: hidden;
+  background: var(--bar);
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ticker .track { display: inline-flex; padding: 11px 0; animation: tick 90s linear infinite; }
+.ticker:hover .track { animation-play-state: paused; }
+.ticker span { padding-right: 0.9em; }
+.ticker span::after { content: "░"; padding-left: 0.9em; color: var(--faint); }
+@keyframes tick { to { transform: translateX(-50%); } }
+
+.prompt { font-size: 13px; color: var(--dim); margin: 0 0 18px; white-space: pre-wrap; min-height: 1.65em; }
+.prompt b { color: var(--white); font-weight: 500; }
+
+[data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 0.8s var(--expo), transform 1s var(--expo); transition-delay: calc(var(--i, 0) * 80ms); }
+[data-reveal].in { opacity: 1; transform: none; }
+.no-js [data-reveal], .no-js .intro > * { opacity: 1; transform: none; }
+
+.readout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 6vw, 96px);
+  padding-top: clamp(72px, 10vw, 140px);
+  padding-bottom: clamp(72px, 10vw, 140px);
+  align-items: start;
+}
+.meters { font-size: clamp(13px, 1.25vw, 16px); line-height: 2.1; white-space: pre; overflow: hidden; }
+.meters .k { display: inline-block; width: 9ch; color: var(--dim); }
+.meters .f { color: var(--white); }
+.meters .e { color: var(--faint); }
+.meters .v { display: inline-block; min-width: 7ch; text-align: right; font-weight: 600; }
+h2 {
+  margin: 0 0 22px;
+  font-family: var(--sans);
+  font-variation-settings: "wdth" 112;
+  font-weight: 800;
+  font-size: clamp(36px, 4.6vw, 64px);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+.readout p { margin: 0 0 16px; max-width: 48ch; }
+
+.section-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 40px; margin-bottom: clamp(28px, 4vw, 48px); }
+.section-head h2 { margin: 0; max-width: 16ch; }
+.section-head p { margin: 0; max-width: 46ch; color: var(--dim); }
+
+.win { margin: 0; background: var(--panel); color: var(--white); }
+.win .bar {
+  display: flex; align-items: center;
+  height: 30px;
+  font-size: 12.5px; line-height: 1;
+  color: var(--dim);
+  background: var(--bg);
+  white-space: pre; overflow: hidden;
+}
+.win .bar .t { color: var(--white); }
+.win .bar .fill { flex: 1; overflow: hidden; }
+.win .bar .fill::before { content: "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────"; }
+.win .body { border: 1px solid var(--rule); border-top: 0; }
+.win img { width: 100%; }
+.win figcaption { padding: 10px 12px 12px; font-size: 13px; color: color-mix(in srgb, var(--white) 75%, var(--panel)); }
+.win figcaption::before { content: "> "; color: var(--sheet-muted); }
+.shows { padding-bottom: clamp(72px, 10vw, 140px); }
+.big { margin-bottom: clamp(16px, 2vw, 24px); }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); }
+
+.keys { background: var(--sheet); color: var(--sheet-ink); padding-top: clamp(72px, 10vw, 140px); padding-bottom: clamp(72px, 10vw, 140px); }
+.keys ::selection { background: var(--blue); color: var(--paper); }
+.keys h2 { color: var(--sheet-accent); }
+.keys .prompt { color: var(--sheet-muted); }
+.keys .prompt b { color: var(--sheet-accent); }
+.keys .section-head p { color: var(--sheet-muted); }
+.keys .section-head kbd { background: var(--blue); color: var(--paper); box-shadow: 0 2px 0 var(--blue-2); }
+.keygrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--blue); }
+.keygrid div { padding: 22px 18px 22px 0; border-bottom: 1px solid color-mix(in srgb, var(--sheet-muted) 30%, transparent); }
+.keygrid kbd { background: var(--blue); color: var(--paper); box-shadow: 0 3px 0 var(--blue-2); font-size: 15px; margin-bottom: 14px; }
+.keygrid kbd.down { box-shadow: 0 0 0 var(--blue-2); transform: translateY(3px); }
+.keygrid p { margin: 0; font-size: 14px; line-height: 1.5; }
+.keygrid .live::after { content: " ← works here"; color: var(--sheet-accent); font-weight: 600; font-size: 12px; }
+
+.how { padding-top: clamp(72px, 10vw, 140px); padding-bottom: clamp(56px, 8vw, 110px); }
+.how .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 56px); }
+.how h3 { margin: 0 0 10px; font-family: var(--sans); font-variation-settings: "wdth" 112; font-weight: 750; font-size: 22px; letter-spacing: -0.01em; }
+.how p { margin: 0 0 12px; color: color-mix(in srgb, var(--white) 86%, var(--bg)); }
+.how pre {
+  font-size: 12.5px; line-height: 1.45;
+  color: var(--dim);
+  margin-bottom: 22px; padding: 16px 0;
+  border-top: 1px dashed var(--rule); border-bottom: 1px dashed var(--rule);
+  overflow-x: auto;
+}
+.how pre b { color: var(--white); font-weight: 500; }
+.how pre { min-height: calc(9 * 1.45em + 34px); }
+
+.android { padding-top: clamp(56px, 8vw, 110px); padding-bottom: clamp(72px, 10vw, 140px); }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); align-items: start; }
+
+footer { background: var(--bar); border-top: 1px solid var(--rule); }
+.banner {
+  padding-top: clamp(40px, 6vw, 72px);
+  font-size: clamp(9px, 2.3vw, 26px);
+  line-height: 1.12;
+  color: var(--white);
+  overflow: hidden;
+}
+.banner span { display: block; }
+.foot { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; align-items: center; padding-top: 22px; padding-bottom: 22px; font-size: 12.5px; color: var(--dim); }
+.foot a { color: var(--white); }
+.foot .keysline { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.foot .keysline span { display: inline-flex; align-items: center; gap: 7px; }
+.foot kbd { font-size: 10.5px; }
+
+
+.try { padding-top: clamp(72px, 10vw, 140px); padding-bottom: clamp(40px, 6vw, 80px); }
+.term .bar { background: var(--bg); }
+.term-body { position: relative; height: clamp(340px, 64vh, 660px); border: 1px solid var(--rule); border-top: 0; background: var(--panel); overflow: hidden; }
+.term:fullscreen { background: var(--panel); display: flex; flex-direction: column; }
+.term:fullscreen .term-body { flex: 1; height: auto; }
+#screen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pick { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(16px, 4vw, 56px); align-items: center; padding: clamp(16px, 4vw, 48px); background: var(--panel); color: var(--white); overflow-y: auto; }
+.pick[hidden] { display: none; }
+.pick-head { font-size: 13px; color: color-mix(in srgb, var(--white) 60%, var(--panel)); margin-bottom: 14px; white-space: pre-wrap; }
+.pick ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pick button { width: 100%; text-align: left; font: inherit; font-size: 14px; color: var(--white); background: transparent; border: 1px solid transparent; border-radius: 3px; padding: 10px 12px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: center; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.pick button span { grid-column: 2; font-size: 12.5px; color: color-mix(in srgb, var(--white) 55%, var(--panel)); }
+.pick button:hover:not(:disabled), .pick button:focus-visible { background: color-mix(in srgb, var(--blue) 30%, var(--panel)); border-color: var(--rule); }
+.pick button:disabled { opacity: 0.45; cursor: not-allowed; }
+.pick kbd { grid-row: span 2; }
+.pick-log { font-size: 12.5px; line-height: 1.7; color: color-mix(in srgb, var(--white) 70%, var(--panel)); white-space: pre-wrap; min-height: 9em; border-left: 1px dashed var(--rule); padding-left: clamp(16px, 3vw, 32px); }
+:root[data-theme="dark"] .pick button:hover:not(:disabled), :root[data-theme="dark"] .pick button:focus-visible { background: var(--box); }
+.pick-err { margin: 12px 0 0; font-size: 13px; color: var(--paper); }
+.pick-err:not(:empty)::before { content: "! "; font-weight: 600; }
+.term-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.term-keys button { font: 13px/1 var(--mono); color: var(--white); background: var(--bar); border: 1px solid var(--rule); border-radius: 3px; padding: 6px 10px; display: inline-flex; gap: 8px; align-items: center; cursor: pointer; }
+.term-keys button:hover { background: color-mix(in srgb, var(--bar) 70%, var(--panel)); }
+.try-note { margin: 14px 0 0; font-size: 12.5px; color: var(--dim); max-width: 80ch; }
+.swatches { margin-top: clamp(28px, 4vw, 44px); }
+.sw-head { margin: 0 0 12px; font-size: 13px; color: var(--dim); }
+.sw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.sw { display: flex; flex-direction: column; gap: 7px; padding: 8px 9px 9px; text-align: left; font: 500 11.5px/1.2 var(--mono); border: 1px solid color-mix(in srgb, var(--white) 14%, transparent); border-radius: 4px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: transform 0.2s var(--expo), border-color 0.15s; }
+.sw i { display: block; height: 14px; border-radius: 2px; }
+.sw:hover { transform: translateY(-2px); border-color: var(--rule); }
+.sw[aria-pressed="true"] { outline: 2px solid var(--white); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .status nav a span, .status nav button span { display: none; }
+  .status .where .live { display: none; }
+  .readout, .pair { grid-template-columns: minmax(0, 1fr); }
+  .trio { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .trio figure:last-child { grid-column: 1 / -1; }
+  .keygrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .how .cols { grid-template-columns: minmax(0, 1fr); }
+  .vis-ctl .hint { display: none; }
+  .pick { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; }
+  .term-body:has(.pick:not([hidden])) { height: auto; }
+  .term:not(:fullscreen) .pick { position: static; }
+  .pick-log { border-left: 0; padding-left: 0; min-height: 0; }
+}
+@media (max-width: 560px) {
+  .status nav { gap: 10px; }
+  .trio { grid-template-columns: minmax(0, 1fr); }
+  .trio figure:last-child { grid-column: auto; }
+  .line code { font-size: 12px; padding: 12px; }
+  .boot { font-size: 11px; }
+  .hero { padding-bottom: 64px; }
+  .vis-ctl { position: relative; right: auto; bottom: auto; justify-content: flex-start; margin-top: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .cur, .rec { animation: none; }
+  .ticker .track { animation: none; }
+  .ticker { overflow-x: auto; }
+  .intro > *, [data-reveal] { opacity: 1; transform: none; transition: none; }
+}
+</style>
+</head>
+<body class="no-js">
+<div class="status pad">
+  <div class="where">
+    <img id="logo" src="assets/spektr.svg" alt="" width="20" height="20">
+    <b>spektr</b><i class="rec" aria-hidden="true"></i>
+    <span class="live">mode <i id="st-mode">idle</i> · sens <i id="st-sens">100%</i> · <i id="st-fps">60</i> fps</span>
+    <span class="msg" id="msg" aria-live="polite"></span>
+  </div>
+  <nav aria-label="Sections">
+    <a href="#modes"><kbd data-key="v">v</kbd><span>modes</span></a>
+    <a href="#keys"><kbd data-key="h">h</kbd><span>keys</span></a>
+    <a href="#android"><kbd data-key="a">a</kbd><span>android</span></a>
+    <a href="#try"><kbd data-key="p">p</kbd><span>try it</span></a>
+    <a href="#top"><kbd data-key="i">i</kbd><span>install</span></a>
+    <button type="button" id="night" aria-pressed="false"><kbd data-key="n">n</kbd><span>dark</span></button>
+  </nav>
+</div>
+
+<main>
+  <section class="hero pad" id="top">
+    <canvas id="vis" aria-hidden="true"></canvas>
+    <div class="intro">
+      <pre class="boot" id="boot" style="--i:0">$ <b>spektr</b>
+[ <b>ok</b> ] loopback   default speakers
+[ <b>ok</b> ] bands      64, cava two-window split
+[ <b>ok</b> ] hits       5 bands, 21 ms window
+[ <b>ok</b> ] library    93 modes, 80 themes
+listening</pre>
+      <h1 id="word" style="--i:1">spektr</h1>
+      <p class="tag" style="--i:2">Draws <em>whatever your speakers are playing</em>, live, in your terminal. No file. No sign-in.<span class="cur" aria-hidden="true"></span></p>
+      <div class="get" data-get style="--i:3">
+        <div class="os" role="group" aria-label="Platform">
+          <button type="button" aria-pressed="true" data-cmd="irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex">windows</button>
+          <button type="button" aria-pressed="false" data-cmd="curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh">linux</button>
+          <button type="button" aria-pressed="false" data-cmd="curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh">macos</button>
+          <button type="button" aria-pressed="false" data-cmd="pipx install spektr-audio">pipx</button>
+        </div>
+        <div class="line">
+          <code>irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex</code>
+          <button type="button" data-copy>Copy</button>
+        </div>
+        <p class="alt">Or grab a build from the <a href="https://github.com/MrEmoji27/spektr/releases/latest">latest release</a>. Source on <a href="https://github.com/MrEmoji27/spektr">GitHub</a>. Or <a href="#try">try it right here</a>.</p>
+      </div>
+    </div>
+    <div class="vis-ctl">
+      <span class="hint" id="hero-hint">pretend bars until you <a href="#try">start the real thing</a></span>
+      <button type="button" id="next-mode"><span>bars: <b id="vis-name">ladder</b></span></button>
+    </div>
+  </section>
+
+  <section class="try pad" id="try">
+    <p class="prompt" data-type>~/spektr $ <b>spektr --in-browser</b></p>
+    <div class="section-head" data-reveal>
+      <h2>Try it here. The real engine.</h2>
+      <p>This is spektr's own Python, the code the app runs, on WebAssembly and fed by your browser's audio. Same bands, same modes, same themes.</p>
+    </div>
+    <div class="win term" id="term" data-reveal>
+      <div class="bar">┌─┤ <span class="t" id="term-title">spektr · idle</span> ├<span class="fill"></span>┐</div>
+      <div class="term-body" id="term-body">
+        <canvas id="screen" aria-label="spektr running in the browser"></canvas>
+        <div class="pick" id="pick">
+          <div>
+            <pre class="pick-head">spektr needs something to listen to.</pre>
+            <ol>
+              <li><button type="button" data-src="demo"><kbd data-key="1">1</kbd>demo beat<span>made in your browser, plays out loud, no permission</span></button></li>
+              <li><button type="button" data-src="tab"><kbd data-key="2">2</kbd>a tab or your screen<span>tick “Share audio”. Share the whole screen for all system sound</span></button></li>
+              <li><button type="button" data-src="mic"><kbd data-key="3">3</kbd>microphone<span>hold it near the speakers</span></button></li>
+              <li><button type="button" data-src="file"><kbd data-key="4">4</kbd>an audio file<span>it stays on your machine</span></button></li>
+            </ol>
+            <p class="pick-err" id="pick-err" role="alert"></p>
+          </div>
+          <pre class="pick-log" id="pick-log" aria-live="polite">The first start downloads Python
+(about 10 MB) and the engine (1 MB).
+After that your browser keeps them.
+
+Nothing you play leaves this page.</pre>
+        </div>
+      </div>
+    </div>
+    <div class="term-keys" data-reveal>
+      <button type="button" data-act="mode"><kbd data-key="m">m</kbd>mode</button>
+      <button type="button" data-act="theme"><kbd data-key="t">t</kbd>theme</button>
+      <button type="button" data-act="sdown"><kbd data-key="[">[</kbd></button>
+      <button type="button" data-act="sup"><kbd data-key="]">]</kbd>sens</button>
+      <button type="button" data-act="shuffle"><kbd data-key="s">s</kbd>shuffle</button>
+      <button type="button" data-act="full"><kbd data-key="f">f</kbd>full screen</button>
+      <button type="button" data-act="stop"><kbd data-key="x">x</kbd>stop</button>
+    </div>
+    <div class="swatches" data-reveal>
+      <p class="sw-head">All 80 themes. <kbd data-key="t">t</kbd> walks through them in the preview, or pick one here.</p>
+      <div class="sw-grid" id="sw-grid"></div>
+    </div>
+    <p class="try-note">Seven of spektr's modes here. The rest are in the app. Bars and Chladni Extreme can flash fast on fast music.</p>
+    <p class="try-note">Desktop spektr hears your speakers directly. A browser only hears what you share with it.</p>
+    <input type="file" id="file" accept="audio/*" hidden>
+  </section>
+
+  <div class="ticker" aria-label="Some of the render modes">
+    <div class="track" id="track"></div>
+  </div>
+
+  <section class="readout pad">
+    <div>
+      <p class="prompt" data-type>~/spektr $ <b>spektr --stats</b></p>
+      <pre class="meters" id="meters" data-reveal></pre>
+    </div>
+    <div data-reveal style="--i:1">
+      <h2>Your speakers in. Pictures out.</h2>
+      <p>Spotify, a browser tab, a game. spektr listens to the system output and draws it. You never point it at a file.</p>
+      <p>Analysis runs on its own clock, not off the frame timer. Motion is timed in seconds, so it looks the same at 15 fps and at 240.</p>
+    </div>
+  </section>
+
+  <section class="shows pad" id="modes">
+    <p class="prompt" data-type>~/spektr $ <b>spektr --mode cycle</b></p>
+    <div class="section-head" data-reveal>
+      <h2>Ninety-three ways to look at a song.</h2>
+      <p>Press <kbd>v</kbd> in the app for the mode picker, <kbd>t</kbd> for themes. Both preview live while you arrow through them.</p>
+    </div>
+    <figure class="win big" data-reveal>
+      <div class="bar">┌─┤ <span class="t">spektr · cycling modes</span> ├<span class="fill"></span>┐</div>
+      <div class="body"><img src="assets/hero.gif" alt="spektr cycling through render modes in a terminal" width="800" height="450"></div>
+    </figure>
+    <div class="trio">
+      <figure class="win" data-reveal style="--i:0">
+        <div class="bar">┌─┤ <span class="t">valentine · locket · maelstrom</span> ├<span class="fill"></span>┐</div>
+        <div class="body"><img src="assets/modes.gif" alt="Valentine, Locket and Maelstrom drawing to music" width="640" height="360" loading="lazy">
+        <figcaption>Three of ninety-three, on the citrine ramp.</figcaption></div>
+      </figure>
+      <figure class="win" data-reveal style="--i:1">
+        <div class="bar">┌─┤ <span class="t">theme picker</span> ├<span class="fill"></span>┐</div>
+        <div class="body"><img src="assets/themes.gif" alt="Arrowing down the theme picker, the picture recolouring live" width="640" height="360" loading="lazy">
+        <figcaption>The picture recolours as you arrow.</figcaption></div>
+      </figure>
+      <figure class="win" data-reveal style="--i:2">
+        <div class="bar">┌─┤ <span class="t">chladni</span> ├<span class="fill"></span>┐</div>
+        <div class="body"><img src="assets/chladni.gif" alt="Chladni plate patterns moving with the music" width="640" height="360" loading="lazy">
+        <figcaption>Sand on a plate, shaken by the song.</figcaption></div>
+      </figure>
+    </div>
+  </section>
+
+  <section class="keys pad" id="keys">
+    <p class="prompt" data-type>~/spektr $ <b>spektr --help keys</b></p>
+    <div class="section-head" data-reveal>
+      <h2>One key does one thing.</h2>
+      <p>Press <kbd>h</kbd> in the app for all of them. The marked ones work on this page too, in the live preview.</p>
+    </div>
+    <div class="keygrid" data-reveal>
+      <div><kbd data-key="v">v</kbd><p>Visualiser picker, live preview.</p></div>
+      <div><kbd data-key="t">t</kbd><p class="live">Theme picker, live preview.</p></div>
+      <div><kbd data-key="m">m</kbd><p class="live">Next mode.</p></div>
+      <div><kbd data-key="s">s</kbd><p class="live">Shuffle on or off.</p></div>
+      <div><kbd data-key="c">c</kbd><p>Settings: frame rate, bands, gate, source.</p></div>
+      <div><kbd data-key="f">f</kbd><p class="live">Full screen. Header and footer gone.</p></div>
+      <div><kbd data-key="[">[</kbd> <kbd data-key="]">]</kbd><p class="live">Sensitivity down, up.</p></div>
+      <div><kbd data-key="d">d</kbd><p>Next audio source.</p></div>
+    </div>
+  </section>
+
+  <section class="how pad">
+    <p class="prompt" data-type>~/spektr $ <b>cat docs/architecture.md</b></p>
+    <div class="cols">
+      <div data-reveal style="--i:0">
+<pre>air   ·  ·  <b>▪</b>  ·  <b>▪</b>  ·  <b>▪</b>  ·
+high  <b>▪</b>  ·  <b>▪</b>  ·  <b>▪</b>  ·  <b>▪</b>  ·
+mid   ·  <b>▪</b>  ·  ·  ·  <b>▪</b>  ·  ·
+bass  <b>▪</b>  ·  ·  <b>▪</b>  ·  ·  <b>▪</b>  ·
+low   <b>█</b>  ·  ·  ·  <b>█</b>  ·  ·  ·
+      └─ 21 ms ─┘</pre>
+        <h3>Every hit</h3>
+        <p>Five bands, low to air. The kick, each note of a bassline, every hat. Each band is judged against its own recent past.</p>
+        <p>On synthetic acid it hears 90 to 99% of the hits. The old detector heard 12 to 36%.</p>
+      </div>
+      <div data-reveal style="--i:1">
+<pre>braille     sixel
+<b>●●</b>          <b>●●●●</b>
+<b>●●</b>          <b>●●●●</b>
+<b>●●</b>          <b>●●●●</b>
+<b>●●</b>          <b>●●●●</b>
+2 × 4       <b>●●●●</b>
+            <b>●●●●</b>
+            <b>●●●●</b>
+            <b>●●●●</b>  4 × 8</pre>
+        <h3>Real pixels</h3>
+        <p>Where the terminal speaks sixel, the dot modes become real pixels. Four times the dots in the same cell.</p>
+        <p>Windows Terminal 1.22+, WezTerm, foot, xterm, mlterm, Konsole.</p>
+      </div>
+      <div data-reveal style="--i:2">
+<pre>mode.draw(bands)
+  ├─ <b>codepoints</b>   u32[w × h]
+  └─ <b>palette</b>      u8 [w × h]
+
+  "strings"      never
+  Rich render    never</pre>
+        <h3>No strings</h3>
+        <p>Modes hand back arrays, not text. The bands use cava's two-window split. Every file and function is written down.</p>
+        <p><a href="https://github.com/MrEmoji27/spektr/blob/main/docs/architecture.md">How it works</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="android pad" id="android">
+    <p class="prompt" data-type>~/spektr $ <b>adb install spektr.apk</b></p>
+    <div class="section-head" data-reveal>
+      <h2>Also on a tablet.</h2>
+      <p>Same engine, same themes, 86 of the modes. A spare screen on the desk that draws your music. The APK ships with each GitHub release.</p>
+    </div>
+    <div class="pair">
+      <figure class="win" data-reveal style="--i:0">
+        <div class="bar">┌─┤ <span class="t">android · home</span> ├<span class="fill"></span>┐</div>
+        <div class="body"><img src="assets/android-home-07.jpg" alt="The Android home screen with the mode, theme and shuffle bar" width="1280" height="768" loading="lazy"></div>
+      </figure>
+      <figure class="win" data-reveal style="--i:1">
+        <div class="bar">┌─┤ <span class="t">maelstrom · ice</span> ├<span class="fill"></span>┐</div>
+        <div class="body"><img src="assets/android-maelstrom-ice.jpg" alt="Maelstrom in ice blue on a tablet" width="1280" height="768" loading="lazy"></div>
+      </figure>
+      <figure class="win" data-reveal style="--i:0">
+        <div class="bar">┌─┤ <span class="t">lanterns · citrine</span> ├<span class="fill"></span>┐</div>
+        <div class="body"><img src="assets/android-lanterns-citrine.jpg" alt="Gold lanterns over a river on a tablet" width="1280" height="768" loading="lazy"></div>
+      </figure>
+      <figure class="win" data-reveal style="--i:1">
+        <div class="bar">┌─┤ <span class="t">higanbana</span> ├<span class="fill"></span>┐</div>
+        <div class="body"><img src="assets/android-higanbana.jpg" alt="A red spider lily drawn on a tablet" width="1280" height="768" loading="lazy"></div>
+      </figure>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <pre class="banner pad" id="banner" aria-label="spektr"><span>                _    _        </span><span> ___ _ __   ___| | _| |_ _ __ </span><span>/ __| '_ \ / _ \ |/ / __| '__|</span><span>\__ \ |_) |  __/   &lt;| |_| |   </span><span>|___/ .__/ \___|_|\_\\__|_|   </span><span>    |_|                       </span></pre>
+  <div class="foot pad">
+    <div class="keysline">
+      <span><kbd>q</kbd> quit</span>
+      <span><a href="https://github.com/MrEmoji27/spektr">github</a></span>
+      <span><a href="https://github.com/MrEmoji27/spektr#readme">manual</a></span>
+      <span><a href="https://github.com/MrEmoji27/spektr/releases/latest">releases</a></span>
+    </div>
+    <div>made by zemo · MIT · logo by Roshan (RRDOJ)</div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/";
+  var SOURCES = { demo: "demo beat", tab: "shared audio", mic: "microphone", file: "file" };
+  var BOOT_PY = [
+    "import sys, types, zipfile, io, time",
+    "if not hasattr(time, 'thread_time'): time.thread_time = time.perf_counter",
+    "for n in ('soundcard', 'sounddevice'): sys.modules[n] = None",
+    "for n in ('textual', 'textual.strip'): sys.modules[n] = types.ModuleType(n)",
+    "class Strip:",
+    "    def __init__(self, *a, **k): pass",
+    "sys.modules['textual.strip'].Strip = Strip",
+    "sys.modules['textual'].strip = sys.modules['textual.strip']",
+    "zipfile.ZipFile(io.BytesIO(bytes(ZIP.to_py()))).extractall('/home/pyodide/eng')",
+    "sys.path.insert(0, '/home/pyodide/eng')",
+    "import spektr_audio.audio.analysis as _A",
+    "def _start(self):",
+    "    self._running = False",
+    "    self._thread = None",
+    "_A.Analyser.start = _start",
+    "import spektr_android as SA",
+    "SA.Engine._boost = classmethod(lambda cls, tid: None)",
+    "SA.Engine._repin = lambda self, now: setattr(self, '_pinned_at', now)",
+    "E = SA.Engine(samplerate=int(SR), bars=32)",
+    "SHOW = ['Bars', 'Gonio Beat', 'Chladni Extreme', 'Auroras', 'Lanterns', 'Retro', 'Matrix']",
+    "MODES = [n for n in SHOW if n in E.mode_names()]",
+    "def push(a):",
+    "    E.push(a.to_bytes(), 2)",
+    "    E._analyser._analyse_hops()",
+    "def frame(name, w, h):",
+    "    return E.render(name, w, h)",
+    "def bands():",
+    "    return E._spring.x.astype('float32').tobytes()",
+    "def colours(name):",
+    "    return E.use_theme(name) or E.colours()",
+    "def sens(v):",
+    "    return E.set_sensitivity(v)"
+  ].join("\n");
+
+  function store(k, v) {
+    try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+  }
+  function ui(fn, a, b) { var u = window.spektrUI; if (u && u[fn]) u[fn](a, b); }
+
+  var S = {
+    ac: null, py: null, api: null, loading: null, live: false, kind: "", label: "",
+    modes: [], themes: [], mode: 0, theme: 0, sens: 1, shuffle: false, shuffleAt: 0, shuffles: 0,
+    queue: [], queued: 0, stops: [], visible: false, bands: new Float32Array(32),
+    colours: ["#140c02", "#fff0cc"], ms: 0, pushed: 0, peak: 0
+  };
+
+  var term = document.getElementById("term"), body = document.getElementById("term-body");
+  var cv = document.getElementById("screen"), g = cv.getContext("2d");
+  var pick = document.getElementById("pick"), err = document.getElementById("pick-err");
+  var log = document.getElementById("pick-log"), title = document.getElementById("term-title");
+  var dpr = 1, cw = 9, ch = 18, COLS = 0, ROWS = 0, ox = 0, oy = 0, fontPx = 15;
+
+  function say(line) { log.textContent += line + "\n"; }
+
+  function loadScript(src) {
+    return new Promise(function (ok, bad) {
+      var s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = function () { bad(new Error("could not load " + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function boot(sr) {
+    if (S.loading) return S.loading;
+    var t0 = performance.now();
+    function ms() { return ((performance.now() - t0) / 1000).toFixed(1) + " s"; }
+    log.textContent = "";
+    say("$ spektr --in-browser");
+    say("[ .. ] python (pyodide 0.27.2), about 10 MB the first time");
+    S.loading = loadScript(PYODIDE + "pyodide.js")
+      .then(function () { return window.loadPyodide({ indexURL: PYODIDE }); })
+      .then(function (py) {
+        S.py = py;
+        say("[ ok ] python            " + ms());
+        say("[ .. ] numpy, rich");
+        return py.loadPackage(["numpy", "micropip"]).then(function () {
+          return py.runPythonAsync("import micropip\nawait micropip.install('rich')");
+        });
+      })
+      .then(function () {
+        say("[ ok ] numpy, rich       " + ms());
+        say("[ .. ] spektr engine");
+        return fetch("py/spektr.zip").then(function (r) {
+          if (!r.ok) throw new Error("engine zip missing (" + r.status + ")");
+          return r.arrayBuffer();
+        });
+      })
+      .then(function (buf) {
+        var py = S.py;
+        py.globals.set("ZIP", new Uint8Array(buf));
+        py.globals.set("SR", sr);
+        py.runPython(BOOT_PY);
+        S.api = {
+          push: py.globals.get("push"), frame: py.globals.get("frame"),
+          bands: py.globals.get("bands"), colours: py.globals.get("colours"), sens: py.globals.get("sens")
+        };
+        S.modes = py.globals.get("MODES").toJs();
+        S.themes = py.runPython("E.theme_names()").toJs();
+        var m = S.modes.indexOf(store("spektr-preview-mode"));
+        S.mode = m >= 0 ? m : 0;
+        var t = S.themes.indexOf(store("spektr-preview-theme") || "citrine");
+        S.theme = t >= 0 ? t : 0;
+        if (S.ac) S.api.sens(S.sens);
+        say("[ ok ] spektr engine     " + ms() + " · " + S.modes.length + " modes, " + S.themes.length + " themes");
+        applyTheme();
+      })
+      .catch(function (e) { S.loading = null; throw e; });
+    return S.loading;
+  }
+
+  function bytesOf(proxy) {
+    var buf = proxy.getBuffer("u8");
+    var out = buf.data.slice();
+    buf.release(); proxy.destroy();
+    return out;
+  }
+
+  function applyTheme() {
+    var name = S.themes[S.theme];
+    store("spektr-preview-theme", name);
+    marks(name);
+    if (!S.api) return;
+    var p = S.api.colours(name);
+    S.colours = p.toJs(); p.destroy();
+    body.style.background = S.colours[0];
+  }
+
+  var grid = document.getElementById("sw-grid");
+  function marks(name) {
+    grid.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.theme === name ? "true" : "false"); });
+  }
+  fetch("py/themes.json").then(function (r) { return r.json(); }).then(function (list) {
+    if (!S.themes.length) S.themes = list.map(function (t) { return t.name; });
+    var want = store("spektr-preview-theme") || "citrine";
+    S.theme = Math.max(0, S.themes.indexOf(want));
+    grid.innerHTML = list.map(function (t) {
+      return '<button type="button" class="sw" data-theme="' + t.name + '" style="background:' + t.bg + ';color:' + t.fg +
+        '"><i style="background:linear-gradient(90deg,' + t.ramp.join(",") + ')"></i>' + t.name + "</button>";
+    }).join("");
+    grid.querySelectorAll("button").forEach(function (b) {
+      b.addEventListener("click", function () { setTheme(S.themes.indexOf(b.dataset.theme)); });
+    });
+    marks(S.themes[S.theme]);
+  }, function () {});
+
+  function layout() {
+    var r = body.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    fontPx = r.width < 560 ? 10 : r.width < 900 ? 12 : 14;
+    g.font = "500 " + fontPx + "px 'IBM Plex Mono', monospace";
+    cw = g.measureText("M").width || fontPx * 0.6;
+    ch = Math.round(cw * 2);
+    COLS = Math.max(20, Math.floor(r.width / cw));
+    ROWS = Math.max(8, Math.floor(r.height / ch));
+    ox = (r.width - COLS * cw) / 2; oy = (r.height - ROWS * ch) / 2;
+  }
+
+  var BOX = {
+    0x2500: [0, 0, 1, 1, 1], 0x2501: [0, 0, 1, 1, 2], 0x2502: [1, 1, 0, 0, 1], 0x2503: [1, 1, 0, 0, 2],
+    0x250C: [0, 1, 0, 1, 1], 0x2510: [0, 1, 1, 0, 1], 0x2514: [1, 0, 0, 1, 1], 0x2518: [1, 0, 1, 0, 1],
+    0x251C: [1, 1, 0, 1, 1], 0x2524: [1, 1, 1, 0, 1], 0x252C: [0, 1, 1, 1, 1], 0x2534: [1, 0, 1, 1, 1],
+    0x253C: [1, 1, 1, 1, 1], 0x250F: [0, 1, 0, 1, 2], 0x2513: [0, 1, 1, 0, 2], 0x2517: [1, 0, 0, 1, 2],
+    0x251B: [1, 0, 1, 0, 2], 0x2574: [0, 0, 1, 0, 1], 0x2576: [0, 0, 0, 1, 1], 0x2575: [1, 0, 0, 0, 1], 0x2577: [0, 1, 0, 0, 1]
+  };
+  var QUAD = { 0x2596: 4, 0x2597: 8, 0x2598: 1, 0x2599: 13, 0x259A: 9, 0x259B: 7, 0x259C: 11, 0x259D: 2, 0x259E: 6, 0x259F: 14 };
+
+  function glyph(code, x, y, w, h) {
+    var x0 = Math.round(x), x1 = Math.round(x + w), y0 = Math.round(y), y1 = Math.round(y + h), W = x1 - x0, H = y1 - y0, k;
+    if (code >= 0x2581 && code <= 0x2588) { k = Math.round((H * (code - 0x2580)) / 8); g.fillRect(x0, y1 - k, W, k); return true; }
+    if (code === 0x2580) { g.fillRect(x0, y0, W, Math.round(H / 2)); return true; }
+    if (code >= 0x2589 && code <= 0x258F) { k = Math.round((W * (0x2590 - code)) / 8); g.fillRect(x0, y0, k, H); return true; }
+    if (code === 0x2590) { g.fillRect(x0 + Math.round(W / 2), y0, W - Math.round(W / 2), H); return true; }
+    if (code === 0x2594) { g.fillRect(x0, y0, W, Math.max(1, Math.round(H / 8))); return true; }
+    if (code === 0x2595) { k = Math.max(1, Math.round(W / 8)); g.fillRect(x1 - k, y0, k, H); return true; }
+    if (code >= 0x2591 && code <= 0x2593) {
+      g.globalAlpha = (code - 0x2590) * 0.25; g.fillRect(x0, y0, W, H); g.globalAlpha = 1; return true;
+    }
+    if (QUAD[code]) {
+      var q = QUAD[code], hw = Math.round(W / 2), hh = Math.round(H / 2);
+      if (q & 1) g.fillRect(x0, y0, hw, hh);
+      if (q & 2) g.fillRect(x0 + hw, y0, W - hw, hh);
+      if (q & 4) g.fillRect(x0, y0 + hh, hw, H - hh);
+      if (q & 8) g.fillRect(x0 + hw, y0 + hh, W - hw, H - hh);
+      return true;
+    }
+    if (code >= 0x2800 && code <= 0x28FF) {
+      var bits = code - 0x2800, d = Math.max(1.5, w * 0.3);
+      for (k = 0; k < 8; k++) {
+        if (!(bits & (1 << k))) continue;
+        var right = (k >= 3 && k <= 5) || k === 7 ? 1 : 0, row = k === 6 || k === 7 ? 3 : right ? k - 3 : k;
+        g.fillRect(x + w * (right ? 0.7 : 0.3) - d / 2, y + (h * (row * 2 + 1)) / 8 - d / 2, d, d);
+      }
+      return true;
+    }
+    var b = BOX[code];
+    if (b) {
+      var t = b[4] === 2 ? Math.max(2, Math.round(W / 4)) : Math.max(1, Math.round(W / 8)), cx = x0 + Math.round((W - t) / 2), cy = y0 + Math.round((H - t) / 2);
+      if (b[0]) g.fillRect(cx, y0, t, cy - y0 + t);
+      if (b[1]) g.fillRect(cx, cy, t, y1 - cy);
+      if (b[2]) g.fillRect(x0, cy, cx - x0 + t, t);
+      if (b[3]) g.fillRect(cx, cy, x1 - cx, t);
+      return true;
+    }
+    return false;
+  }
+
+  function draw(buf) {
+    var dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    var planes = dv.getUint16(6, true), w = dv.getUint16(8, true), h = dv.getUint16(10, true), cells = w * h;
+    var codes = new Int32Array(buf.buffer, buf.byteOffset + 12, cells);
+    var cidx = new Uint8Array(buf.buffer, buf.byteOffset + 12 + cells * 4, cells);
+    var bidx = planes === 3 ? new Uint8Array(buf.buffer, buf.byteOffset + 12 + cells * 5, cells) : null;
+    var C = S.colours, ramp = C.length - 2, top = oy + ch, i, r, c;
+    g.fillStyle = C[0];
+    g.fillRect(0, 0, cv.width / dpr, cv.height / dpr);
+    if (bidx) {
+      for (r = 0; r < h; r++) {
+        c = 0;
+        while (c < w) {
+          var bi = bidx[r * w + c], e = c + 1;
+          while (e < w && bidx[r * w + e] === bi) e++;
+          if (bi < ramp) { var bx0 = Math.round(ox + c * cw), by0 = Math.round(top + r * ch); g.fillStyle = C[2 + bi]; g.fillRect(bx0, by0, Math.round(ox + e * cw) - bx0, Math.round(top + (r + 1) * ch) - by0); }
+          c = e;
+        }
+      }
+    }
+    g.textBaseline = "middle"; g.textAlign = "center";
+    var last = -1;
+    for (i = 0; i < cells; i++) {
+      var code = codes[i];
+      if (code === 0 || code === 0x20) continue;
+      var fi = cidx[i];
+      if (fi !== last) { g.fillStyle = C[2 + Math.min(ramp - 1, fi)]; last = fi; }
+      r = (i / w) | 0; c = i - r * w;
+      var x = ox + c * cw, y = top + r * ch;
+      if (!glyph(code, x, y, cw, ch)) g.fillText(String.fromCodePoint(code), x + cw / 2, y + ch / 2 + 1);
+    }
+    chrome();
+  }
+
+  function text(s, col, row, color, right) {
+    g.fillStyle = color; g.textAlign = right ? "right" : "left";
+    g.fillText(s, ox + col * cw, oy + row * ch + ch / 2 + 1);
+  }
+  function chrome() {
+    var C = S.colours, fg = C[1], dim = C[2 + 24] || fg;
+    g.font = "500 " + fontPx + "px 'IBM Plex Mono', monospace";
+    text(" spektr", 0, 0, fg);
+    text("· listening · " + S.label, 8, 0, dim);
+    text(S.modes[S.mode] + " · " + S.themes[S.theme] + (S.shuffle ? " · shuffle" : "") + " ", COLS, 0, fg, true);
+    var left = " sens " + Math.round(S.sens * 100) + "% · " + S.ms.toFixed(1) + " ms a frame in python · " + Math.round(S.ac.sampleRate / 1000) + " kHz";
+    var keys = "m mode  t theme  [ ] sens  s shuffle  f full  x stop ";
+    text(left, 0, ROWS - 1, dim);
+    if (left.length + keys.length + 2 < COLS) text(keys, COLS, ROWS - 1, dim, true);
+  }
+
+  function flush() {
+    if (!S.queued) return;
+    var all = new Float32Array(S.queued), o = 0;
+    for (var i = 0; i < S.queue.length; i++) { all.set(S.queue[i], o); o += S.queue[i].length; }
+    S.queue = []; S.queued = 0;
+    var pk = 0;
+    for (i = 0; i < all.length; i += 7) { var av = all[i] < 0 ? -all[i] : all[i]; if (av > pk) pk = av; }
+    S.pushed += all.length / 2; S.peak = pk;
+    S.api.push(all);
+  }
+
+  function loop(now) {
+    if (!S.live) return;
+    flush();
+    if (S.shuffle && now > S.shuffleAt) {
+      S.shuffleAt = now + 6000; S.shuffles++;
+      setMode(S.mode + 1, true);
+      if (S.shuffles % 2 === 0) setTheme(S.theme + 1, true);
+    }
+    var bp = S.api.bands(), bb = bytesOf(bp);
+    S.bands = new Float32Array(bb.buffer, 0, bb.byteLength / 4);
+    if (S.visible || document.fullscreenElement === term) {
+      var t0 = performance.now();
+      var fp = S.api.frame(S.modes[S.mode], COLS, ROWS - 2);
+      var buf = bytesOf(fp);
+      S.ms = S.ms * 0.9 + (performance.now() - t0) * 0.1;
+      draw(buf);
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function setMode(i, quiet) {
+    if (!S.modes.length) { if (!quiet) ui("say", "start a source first"); return; }
+    S.mode = (i + S.modes.length) % S.modes.length;
+    store("spektr-preview-mode", S.modes[S.mode]);
+    ui("state", S.modes[S.mode], Math.round(S.sens * 100));
+    if (!quiet) ui("say", "mode → " + S.modes[S.mode].toLowerCase());
+  }
+  function setTheme(i, quiet) {
+    if (!S.themes.length) return;
+    S.theme = (i + S.themes.length) % S.themes.length;
+    applyTheme();
+    if (!quiet) ui("say", "theme → " + S.themes[S.theme]);
+  }
+
+  var TAP = "class Tap extends AudioWorkletProcessor{process(i){var a=i[0];if(a&&a.length){var l=a[0],r=a[1]||a[0],o=new Float32Array(l.length*2);for(var k=0;k<l.length;k++){o[2*k]=l[k];o[2*k+1]=r[k];}this.port.postMessage(o,[o.buffer]);}return true;}}registerProcessor('spektr-tap',Tap);";
+
+  function ensureAudio() {
+    if (!S.ac) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      S.ac = new AC();
+      S.ready = S.ac.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP], { type: "application/javascript" }))).then(function () {
+        S.tap = new AudioWorkletNode(S.ac, "spektr-tap", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 2, channelCountMode: "explicit" });
+        var mute = S.ac.createGain(); mute.gain.value = 0;
+        S.tap.connect(mute); mute.connect(S.ac.destination);
+        S.tap.port.onmessage = function (e) {
+          if (!S.live) return;
+          S.queue.push(e.data); S.queued += e.data.length;
+          if (S.queued > S.ac.sampleRate * 2) { S.queue = []; S.queued = 0; }
+        };
+      });
+    }
+    if (S.ac.state === "suspended") S.ac.resume();
+    return S.ready;
+  }
+
+  function demoBeat(ac, out) {
+    var spb = 60 / 124, step = spb / 4, next = ac.currentTime + 0.08, i = 0;
+    var noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), nd = noise.getChannelData(0);
+    for (var k = 0; k < nd.length; k++) nd[k] = Math.random() * 2 - 1;
+    var bass = [45, 0, 45, 57, 0, 45, 55, 0, 45, 0, 57, 45, 0, 52, 55, 57];
+    var roots = [57, 55, 53, 52];
+    var chords = [[57, 60, 64], [55, 59, 62], [53, 57, 60], [52, 56, 59]];
+    function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    function env(node, t, peak, a, d) {
+      node.gain.setValueAtTime(0.0001, t);
+      node.gain.exponentialRampToValueAtTime(peak, t + a);
+      node.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    }
+    function noiseHit(t, type, f, q, peak, d) {
+      var s = ac.createBufferSource(); s.buffer = noise;
+      var fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+      var gn = ac.createGain(); env(gn, t, peak, 0.002, d);
+      s.connect(fl); fl.connect(gn); gn.connect(out); s.start(t); s.stop(t + d + 0.05);
+    }
+    function play(n, t) {
+      var s16 = n % 16, bar = Math.floor(n / 16) % 4;
+      if (s16 % 4 === 0) {
+        var o = ac.createOscillator(), gk = ac.createGain();
+        o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+        env(gk, t, 1.0, 0.003, 0.32); o.connect(gk); gk.connect(out); o.start(t); o.stop(t + 0.4);
+      }
+      if (s16 === 4 || s16 === 12) noiseHit(t, "bandpass", 1900, 0.7, 0.55, 0.16);
+      if (s16 % 2 === 1) noiseHit(t, "highpass", 8000, 0.5, 0.12, 0.04);
+      if (s16 % 4 === 2) noiseHit(t, "highpass", 7000, 0.5, 0.2, 0.18);
+      var m = bass[s16];
+      if (m) {
+        var ob = ac.createOscillator(), fb = ac.createBiquadFilter(), gb = ac.createGain();
+        ob.type = "sawtooth"; ob.frequency.value = hz(m - 57 + roots[bar] - 12);
+        fb.type = "lowpass"; fb.frequency.setValueAtTime(1400, t); fb.frequency.exponentialRampToValueAtTime(180, t + 0.18); fb.Q.value = 6;
+        env(gb, t, 0.28, 0.004, 0.2); ob.connect(fb); fb.connect(gb); gb.connect(out); ob.start(t); ob.stop(t + 0.25);
+      }
+      if (s16 === 0) {
+        chords[bar].forEach(function (note) {
+          [-6, 6].forEach(function (det) {
+            var op = ac.createOscillator(), fp = ac.createBiquadFilter(), gp = ac.createGain();
+            op.type = "sawtooth"; op.frequency.value = hz(note); op.detune.value = det;
+            fp.type = "lowpass"; fp.frequency.value = 1500;
+            gp.gain.setValueAtTime(0.0001, t); gp.gain.linearRampToValueAtTime(0.03, t + 0.25); gp.gain.linearRampToValueAtTime(0.0001, t + spb * 4);
+            op.connect(fp); fp.connect(gp); gp.connect(out); op.start(t); op.stop(t + spb * 4 + 0.05);
+          });
+        });
+      }
+    }
+    var timer = setInterval(function () {
+      while (next < ac.currentTime + 0.15) { play(i, next); next += step; i++; }
+    }, 25);
+    return function () { clearInterval(timer); };
+  }
+
+  function fail(msg) { err.textContent = msg; pick.hidden = false; }
+
+  function begin(kind, label) {
+    S.live = true; S.kind = kind; S.label = label; S.queue = []; S.queued = 0;
+    pick.hidden = true; err.textContent = "";
+    title.textContent = "spektr · listening · " + label;
+    layout();
+    ui("state", S.modes[S.mode], Math.round(S.sens * 100));
+    ui("say", "listening · " + label);
+    ui("live", true);
+    requestAnimationFrame(loop);
+  }
+
+  function prepare() {
+    return ensureAudio().then(function () { return boot(S.ac.sampleRate); });
+  }
+
+  function openSource(kind) {
+    var md = navigator.mediaDevices;
+    var clean = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    if (kind === "tab") return md && md.getDisplayMedia ? md.getDisplayMedia({ video: true, audio: clean, systemAudio: "include" }) : Promise.reject(new Error("This browser cannot share audio. Chrome or Edge on a computer can."));
+    return md && md.getUserMedia ? md.getUserMedia({ audio: clean }) : Promise.reject(new Error("No microphone access in this browser."));
+  }
+
+  function start(kind) {
+    stop(true);
+    err.textContent = "";
+    if (kind === "file") { document.getElementById("file").click(); return; }
+    var asked = kind === "demo" ? null : openSource(kind);
+    try { ensureAudio(); } catch (e) { fail("This browser has no Web Audio."); return; }
+    Promise.all([prepare(), asked]).then(function (got) {
+      var ac = S.ac;
+      if (kind === "demo") {
+        var master = ac.createGain(); master.gain.value = 0.55;
+        var comp = ac.createDynamicsCompressor();
+        master.connect(comp); comp.connect(S.tap); comp.connect(ac.destination);
+        var halt = demoBeat(ac, master);
+        S.stops.push(function () { halt(); setTimeout(function () { comp.disconnect(); }, 300); });
+        begin(kind, SOURCES.demo);
+        return;
+      }
+      var stream = got[1], tracks = stream.getAudioTracks();
+      if (!tracks.length) {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        fail("No audio came with the share. Try again and tick “Share audio”.");
+        return;
+      }
+      var src = ac.createMediaStreamSource(stream);
+      src.connect(S.tap);
+      tracks[0].addEventListener("ended", function () { stop(); });
+      S.stops.push(function () { src.disconnect(); stream.getTracks().forEach(function (t) { t.stop(); }); });
+      begin(kind, SOURCES[kind]);
+    }).catch(function (e) {
+      if (asked) asked.then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); }, function () {});
+      fail(e && e.name === "NotAllowedError" ? "Permission refused. Nothing was captured." : (e && e.message) || "That did not start.");
+    });
+  }
+
+  document.getElementById("file").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (!f) return;
+    try { ensureAudio(); } catch (e) { fail("This browser has no Web Audio."); return; }
+    var url = URL.createObjectURL(f), audio = new Audio(url);
+    audio.loop = true;
+    prepare().then(function () {
+      var src = S.ac.createMediaElementSource(audio);
+      src.connect(S.tap); src.connect(S.ac.destination);
+      return audio.play().then(function () {
+        S.stops.push(function () { audio.pause(); src.disconnect(); URL.revokeObjectURL(url); });
+        begin("file", f.name.length > 40 ? f.name.slice(0, 37) + "…" : f.name);
+      });
+    }).catch(function (e) { URL.revokeObjectURL(url); fail((e && e.message) || "That file would not play here."); });
+  });
+
+  function stop(quiet) {
+    S.stops.forEach(function (fn) { try { fn(); } catch (e) {} });
+    S.stops = [];
+    var was = S.live;
+    S.live = false;
+    S.bands = new Float32Array(32);
+    title.textContent = "spektr · idle";
+    pick.hidden = false;
+    if (document.fullscreenElement === term && document.exitFullscreen) document.exitFullscreen();
+    if (was && !quiet) ui("say", "stopped");
+    ui("live", false);
+  }
+
+  pick.querySelectorAll("[data-src]").forEach(function (b) {
+    b.addEventListener("click", function () { start(b.dataset.src); });
+  });
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) {
+    var tb = pick.querySelector('[data-src="tab"]');
+    tb.disabled = true;
+    tb.querySelector("span").textContent = "needs Chrome, Edge or Firefox on a computer";
+  }
+
+  function full() {
+    if (!S.live) { ui("say", "start a source first"); return; }
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (term.requestFullscreen) term.requestFullscreen();
+  }
+  document.addEventListener("fullscreenchange", function () { if (S.live) setTimeout(layout, 50); });
+  window.addEventListener("resize", function () { if (S.live) layout(); });
+  if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { S.visible = es[0].isIntersecting; }).observe(term);
+  else S.visible = true;
+
+  function sens(dir) {
+    S.sens = Math.min(3, Math.max(0.2, Math.round((S.sens + dir * 0.1) * 10) / 10));
+    if (S.api) S.api.sens(S.sens);
+    ui("state", S.modes[S.mode] || "", Math.round(S.sens * 100));
+    ui("say", "sens " + Math.round(S.sens * 100) + "%");
+  }
+  function shuffle() {
+    S.shuffle = !S.shuffle; S.shuffleAt = performance.now() + 6000;
+    ui("say", "shuffle " + (S.shuffle ? "on" : "off"));
+  }
+
+  document.querySelectorAll("[data-act]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var a = b.dataset.act;
+      if (a === "mode") setMode(S.mode + 1);
+      else if (a === "theme") setTheme(S.theme + 1);
+      else if (a === "sdown") sens(-1);
+      else if (a === "sup") sens(1);
+      else if (a === "shuffle") shuffle();
+      else if (a === "full") full();
+      else if (a === "stop") stop();
+    });
+  });
+
+  window.spektrPreview = {
+    mode: function (d) { setMode(S.mode + d); },
+    theme: function (d) { setTheme(S.theme + d); },
+    sens: sens, shuffle: shuffle, full: full,
+    stop: function () { stop(); },
+    start: start,
+    isLive: function () { return S.live; },
+    live: function () { return S.live ? { n: S.bands.length, d: S.bands } : null; },
+    stats: function () { return { sr: S.ac && S.ac.sampleRate, pushed: S.pushed, peak: S.peak, ms: S.ms }; }
+  };
+})();
+</script>
+
+<script>
+(function () {
+  var body = document.body;
+  body.classList.remove("no-js");
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  var msgEl = document.getElementById("msg"), msgT = 0;
+  function say(text) {
+    msgEl.textContent = "› " + text;
+    msgEl.classList.add("on");
+    clearTimeout(msgT);
+    msgT = setTimeout(function () { msgEl.classList.remove("on"); }, 1600);
+  }
+
+  var names = ["Bars","Bricks","Columns","Ladder","Mirror","Readout","Spectro","Stereo","Plasma","Wave","Chladni","Scope","Chladni Flow","ECG","Chladni Extreme","Strings","VFD","Helix","Needle","Gonio","VU","Gonio Beat","Kaleidoscope","Scatter","Dither","Flame","Dither Storm","Pulse","Arcs","Valentine","Bubbles","Locket","Radial","Sonar","Maelstrom","Orbit","Vinyl","Fireworks","Rain","Dune","Snow","Murmuration","Ember","Retro","Lanterns","Auroras","Skyline","Keys","Lighthouse","Boombox","Breakers","Tunnel","Shooting Star","Crosscurrent","Constellations","Riptide","Star Trails","Twin Storms","Supernova","Arc Storm","Shatter","Falling Bricks","Warp","Matrix","Boot"];
+  var track = document.getElementById("track");
+  var half = names.map(function (n) { return "<span>" + n.toLowerCase() + "</span>"; }).join("");
+  track.innerHTML = half + half;
+
+  document.querySelectorAll("[data-get]").forEach(function (box) {
+    var code = box.querySelector("code");
+    var opts = box.querySelectorAll("[data-cmd]");
+    opts.forEach(function (b) {
+      b.addEventListener("click", function () {
+        opts.forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+        code.textContent = b.dataset.cmd;
+      });
+    });
+    var copy = box.querySelector("[data-copy]");
+    copy.addEventListener("click", function () {
+      if (!navigator.clipboard) return;
+      navigator.clipboard.writeText(code.textContent).then(function () {
+        copy.textContent = "Copied";
+        say("copied to clipboard");
+        setTimeout(function () { copy.textContent = "Copy"; }, 1400);
+      }, function () {});
+    });
+  });
+
+  function typeInto(el, html, speed, done) {
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    var parts = [];
+    tmp.childNodes.forEach(function (n) {
+      parts.push({ bold: n.nodeType === 1, text: n.textContent });
+    });
+    el.innerHTML = "";
+    var cur = document.createElement("span");
+    cur.className = "cur";
+    var pi = 0, ci = 0, node = null;
+    function step() {
+      if (pi >= parts.length) { if (cur.parentNode) cur.parentNode.removeChild(cur); if (done) done(); return; }
+      var p = parts[pi];
+      if (!node) {
+        node = p.bold ? document.createElement("b") : document.createTextNode("");
+        el.appendChild(node);
+        el.appendChild(cur);
+      }
+      ci++;
+      if (p.bold) node.textContent = p.text.slice(0, ci); else node.nodeValue = p.text.slice(0, ci);
+      if (ci >= p.text.length) { pi++; ci = 0; node = null; }
+      setTimeout(step, p.text.charAt(ci - 1) === "\n" ? speed * 6 : speed);
+    }
+    step();
+  }
+
+  var word = document.getElementById("word");
+  var final = word.textContent;
+  word.innerHTML = final.split("").map(function (c) { return "<span>" + c + "</span>"; }).join("");
+  var letters = word.querySelectorAll("span");
+  function decode() {
+    if (still) return;
+    letters.forEach(function (s) { s.style.width = s.getBoundingClientRect().width + "px"; });
+    var pool = "spektr#%&@$0123456789";
+    var start = performance.now();
+    function f(now) {
+      var t = now - start, live = false;
+      letters.forEach(function (s, i) {
+        var end = 260 + i * 85;
+        if (t < end) { live = true; s.textContent = pool.charAt(Math.floor(Math.random() * pool.length)); }
+        else s.textContent = final.charAt(i);
+      });
+      if (live) requestAnimationFrame(f);
+      else letters.forEach(function (s) { s.style.width = ""; });
+    }
+    requestAnimationFrame(f);
+  }
+
+  var boot = document.getElementById("boot");
+  var bootHTML = boot.innerHTML;
+  function intro() {
+    body.classList.add("ready");
+    if (still) return;
+    typeInto(boot, bootHTML, 6);
+    setTimeout(decode, 120);
+  }
+  var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  var started = false;
+  function go() { if (!started) { started = true; intro(); } }
+  fontsReady.then(go);
+  setTimeout(go, 1200);
+
+  var meters = [
+    { k: "modes", v: 93, max: 100, label: "93" },
+    { k: "themes", v: 80, max: 112, label: "80" },
+    { k: "fps", v: 60, max: 60, label: "60+" },
+    { k: "hits", v: 96, max: 100, label: "90-99%" },
+    { k: "window", v: 21, max: 100, label: "21 ms" },
+    { k: "accounts", v: 0, max: 1, label: "0" }
+  ];
+  var meterEl = document.getElementById("meters");
+  var CELLS = 24;
+  function drawMeters(p) {
+    meterEl.innerHTML = meters.map(function (m) {
+      var n = Math.round(CELLS * (m.v / m.max) * p);
+      return '<span class="k">' + m.k + '</span>[<span class="f">' + "|".repeat(n) + '</span><span class="e">' + "·".repeat(CELLS - n) + '</span>] <span class="v">' + m.label + "</span>";
+    }).join("\n");
+  }
+  drawMeters(still ? 1 : 0);
+  function fillMeters() {
+    if (still) return drawMeters(1);
+    var s = performance.now();
+    (function f(now) {
+      var t = Math.min(1, (now - s) / 1100);
+      drawMeters(1 - Math.pow(1 - t, 4));
+      if (t < 1) requestAnimationFrame(f);
+    })(s);
+  }
+
+  var prompts = [];
+  document.querySelectorAll("[data-type]").forEach(function (el) {
+    prompts.push({ el: el, html: el.innerHTML });
+    if (!still) el.innerHTML = '<span class="cur"></span>';
+  });
+
+  if ("IntersectionObserver" in window && !still) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var el = e.target;
+        io.unobserve(el);
+        if (el.hasAttribute("data-reveal")) el.classList.add("in");
+        if (el === meterEl) setTimeout(fillMeters, 250);
+        if (el.hasAttribute("data-type")) {
+          var p = prompts.filter(function (x) { return x.el === el; })[0];
+          typeInto(el, p.html, 22, function () { el.insertAdjacentHTML("beforeend", '<span class="cur"></span>'); });
+        }
+      });
+    }, { threshold: 0.15, rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll("[data-reveal], [data-type]").forEach(function (el) { io.observe(el); });
+  } else {
+    document.querySelectorAll("[data-reveal]").forEach(function (el) { el.classList.add("in"); });
+    drawMeters(1);
+  }
+
+  var banner = document.getElementById("banner");
+  if (!still) {
+    var rows = banner.querySelectorAll("span");
+    rows.forEach(function (r) { r.dataset.t = r.textContent; });
+    var bio = new IntersectionObserver(function (es) {
+      if (!es[0].isIntersecting) return;
+      bio.disconnect();
+      var glyphs = "░▒▓█/\\|_";
+      var s = performance.now();
+      (function f(now) {
+        var t = now - s, live = false;
+        rows.forEach(function (r, ri) {
+          var src = r.dataset.t, out = "";
+          for (var i = 0; i < src.length; i++) {
+            var at = ri * 40 + i * 14;
+            if (src[i] === " " || t > at + 220) out += src[i];
+            else if (t > at) { out += glyphs.charAt(Math.floor(Math.random() * glyphs.length)); live = true; }
+            else { out += " "; live = true; }
+          }
+          r.textContent = out;
+        });
+        if (live) requestAnimationFrame(f);
+      })(s);
+    }, { threshold: 0.3 });
+    rows.forEach(function (r) { r.textContent = " ".repeat(r.dataset.t.length); });
+    bio.observe(banner);
+  }
+
+  var cv = document.getElementById("vis");
+  var ctx = cv.getContext("2d");
+  var modes = ["ladder", "blocks", "braille", "ascii"];
+  var mode = Math.max(0, modes.indexOf(store.get("spektr-site-mode")));
+  var gain = 1, shuffle = false, shuffleAt = 0;
+  var w = 0, h = 0, dpr = 1, n = 0, lv = [], pk = [];
+  var stMode = document.getElementById("st-mode"), visName = document.getElementById("vis-name");
+  var stSens = document.getElementById("st-sens"), stFps = document.getElementById("st-fps");
+  var atlas = null, ramp = " .:-=+*#%@", aw = 12, ah = 20;
+
+  var visRGB = "242, 242, 242", visGain = 1, visFade = 0.72;
+  function readVis() {
+    var d = document.documentElement;
+    visRGB = getComputedStyle(d).getPropertyValue("--vis").trim() || visRGB;
+    visGain = d.dataset.theme === "dark" ? 1.8 : 3.4;
+    visFade = d.dataset.theme === "dark" ? 0.72 : 0.4;
+  }
+  readVis();
+  function makeAtlas() {
+    atlas = document.createElement("canvas");
+    atlas.width = ramp.length * aw * dpr; atlas.height = ah * dpr;
+    var a = atlas.getContext("2d");
+    a.scale(dpr, dpr);
+    a.fillStyle = "rgb(" + visRGB + ")";
+    a.font = "500 17px 'IBM Plex Mono', monospace";
+    a.textBaseline = "middle"; a.textAlign = "center";
+    for (var i = 0; i < ramp.length; i++) a.fillText(ramp[i], i * aw + aw / 2, ah / 2 + 1);
+  }
+  function cols() {
+    var m = modes[mode];
+    if (m === "ladder") return Math.max(16, Math.floor(w / 26));
+    if (m === "blocks") return Math.max(20, Math.floor(w / 18));
+    if (m === "braille") return Math.max(40, Math.floor(w / 6));
+    return Math.max(24, Math.floor(w / aw));
+  }
+  function reset() {
+    n = cols(); lv = []; pk = [];
+    for (var i = 0; i < n; i++) { lv.push(0); pk.push(0); }
+  }
+  function size() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    makeAtlas();
+    if (cols() !== n) reset();
+  }
+  function setMode(i, quiet) {
+    mode = (i + modes.length) % modes.length;
+    visName.textContent = modes[mode];
+    store.set("spektr-site-mode", modes[mode]);
+    reset();
+    if (!quiet) say("bars → " + modes[mode]);
+  }
+  setMode(mode, true);
+  size();
+  window.addEventListener("resize", size);
+  document.getElementById("next-mode").addEventListener("click", function () { setMode(mode + 1); });
+
+  function hash(i) { var s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+  var beat = 60 / 122;
+  function want(x, t) {
+    var L = window.spektrPreview && window.spektrPreview.live();
+    if (L) {
+      var fb = x * (L.n - 1), ib = Math.floor(fb), jb = Math.min(L.n - 1, ib + 1);
+      return Math.min(1, Math.max(0.03, L.d[ib] + (L.d[jb] - L.d[ib]) * (fb - ib)));
+    }
+    var band = Math.floor(x * 48), sd = hash(band) * 100;
+    var ph = (t % beat) / beat;
+    var kick = Math.exp(-ph * 6) * Math.max(0, 1 - x * 2.2);
+    var snare = Math.floor(t / beat) % 2 ? Math.exp(-ph * 9) * Math.exp(-Math.pow((x - 0.45) * 4, 2)) : 0;
+    var hat = Math.exp(-(((t + beat / 2) % beat) / beat) * 12) * Math.max(0, x - 0.6) * 1.8;
+    var body = 0.28 + 0.14 * Math.sin(t * 1.1 + sd) + 0.1 * Math.sin(t * 2.7 + x * 8) + 0.05 * Math.sin(t * 5 + x * 40);
+    var v = (body * (1 - x * 0.4) + kick * 0.7 + snare * 0.5 + hat * 0.55) * gain;
+    return Math.min(1, Math.max(0.03, v));
+  }
+
+  var on = true, last = performance.now(), frames = 0, fpsAt = last;
+  if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { on = es[0].isIntersecting; }).observe(cv);
+
+  function white(a) { return "rgba(" + visRGB + "," + Math.min(1, a * visGain).toFixed(3) + ")"; }
+  function draw(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    frames++;
+    if (now - fpsAt > 1000) { stFps.textContent = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; }
+    if (shuffle && now > shuffleAt) { setMode(mode + 1); shuffleAt = now + 4000; }
+    if (on || still) {
+      var t = now / 1000, m = modes[mode];
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, w, h);
+      for (var i = 0; i < n; i++) {
+        var v = want(i / (n - 1), t);
+        lv[i] += (v - lv[i]) * (v > lv[i] ? 0.5 : Math.min(1, dt * 6));
+        pk[i] = Math.max(lv[i], pk[i] - dt * 0.35);
+      }
+      var top = h * 0.88, bw = w / n, i2, r;
+      if (m === "ladder") {
+        var seg = 9, step = 13, rows = Math.floor(top / step), gap = Math.max(3, bw * 0.22);
+        for (i2 = 0; i2 < n; i2++) {
+          var lit = Math.round(lv[i2] * rows), x = i2 * bw + gap / 2;
+          for (r = 0; r < lit; r++) { ctx.fillStyle = white(0.07 + 0.14 * (r / rows)); ctx.fillRect(x, h - (r + 1) * step, bw - gap, seg); }
+          ctx.fillStyle = white(0.3);
+          ctx.fillRect(x, h - (Math.round(pk[i2] * rows) + 1) * step, bw - gap, 3);
+        }
+      } else if (m === "blocks") {
+        var ch = 18, rowsB = Math.floor(top / ch);
+        for (i2 = 0; i2 < n; i2++) {
+          var hb = lv[i2] * rowsB, full = Math.floor(hb), frac = Math.round((hb - full) * 8) / 8, xb = i2 * bw + 1;
+          for (r = 0; r < full; r++) { ctx.fillStyle = white(0.06 + 0.15 * (r / rowsB)); ctx.fillRect(xb, h - (r + 1) * ch, bw - 2, ch - 1); }
+          if (frac > 0) { ctx.fillStyle = white(0.06 + 0.15 * (full / rowsB)); ctx.fillRect(xb, h - full * ch - frac * ch, bw - 2, frac * ch - 1); }
+          ctx.fillStyle = white(0.32);
+          ctx.fillRect(xb, h - pk[i2] * rowsB * ch - 3, bw - 2, 2);
+        }
+      } else if (m === "braille") {
+        var dot = 6, rowsD = Math.floor(top / dot), groups = 5;
+        for (var g = 0; g < groups; g++) {
+          ctx.beginPath();
+          var lo = Math.floor(rowsD * g / groups), hi = Math.floor(rowsD * (g + 1) / groups);
+          for (i2 = 0; i2 < n; i2++) {
+            var litD = Math.round(lv[i2] * rowsD), xd = i2 * bw + bw / 2 - 1.3;
+            for (r = lo; r < Math.min(hi, litD); r++) {
+              if (((i2 >> 1) + (r >> 2)) % 9 === 0 && r < litD - 2) continue;
+              ctx.rect(xd, h - (r + 1) * dot, 2.6, 2.6);
+            }
+          }
+          ctx.fillStyle = white(0.16 + 0.08 * g);
+          ctx.fill();
+        }
+        ctx.fillStyle = white(0.42);
+        for (i2 = 0; i2 < n; i2++) ctx.fillRect(i2 * bw + bw / 2 - 1.3, h - (Math.round(pk[i2] * rowsD) + 2) * dot, 2.6, 2.6);
+      } else {
+        var rowsA = Math.floor(top / ah), last2 = ramp.length - 1;
+        for (i2 = 0; i2 < n; i2++) {
+          var ha = lv[i2] * rowsA, xa = i2 * aw;
+          var fullA = Math.floor(ha);
+          for (r = 0; r <= fullA; r++) {
+            var depth = fullA - r, idx;
+            if (r === fullA) idx = Math.max(1, Math.round((ha - fullA) * 4));
+            else idx = Math.min(last2, 4 + Math.floor(depth / 2));
+            ctx.globalAlpha = Math.min(1, (0.16 + 0.22 * (r / rowsA)) * Math.min(visGain, 2.2));
+            ctx.drawImage(atlas, idx * aw * dpr, 0, aw * dpr, ah * dpr, xa, h - (r + 1) * ah, aw, ah);
+          }
+          ctx.globalAlpha = Math.min(1, 0.4 * Math.min(visGain, 2.2));
+          ctx.drawImage(atlas, 3 * aw * dpr, 0, aw * dpr, ah * dpr, xa, h - (Math.round(pk[i2] * rowsA) + 2) * ah, aw, ah);
+        }
+        ctx.globalAlpha = 1;
+      }
+      ctx.globalCompositeOperation = "destination-out";
+      var fade = ctx.createLinearGradient(0, 0, w * 0.62, 0);
+      fade.addColorStop(0, "rgba(0,0,0," + visFade + ")");
+      fade.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, w, h);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    if (!still) requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+
+  var jumps = { v: "modes", h: "keys", a: "android", i: "top", p: "try" };
+  var night = document.getElementById("night");
+  function showTheme() {
+    var d = document.documentElement, dark = d.dataset.theme === "dark";
+    night.setAttribute("aria-pressed", dark);
+    night.querySelector("span").textContent = dark ? "light" : "dark";
+    document.querySelector('meta[name="theme-color"]').content = dark ? "#000000" : "#0000f2";
+    document.getElementById("favicon").href = document.getElementById("logo").src = "assets/spektr-" + (dark ? "dark" : "light") + ".svg";
+    readVis();
+    makeAtlas();
+    if (still) requestAnimationFrame(draw);
+  }
+  night.addEventListener("click", function () {
+    var d = document.documentElement;
+    d.dataset.theme = d.dataset.theme === "dark" ? "light" : "dark";
+    store.set("spektr-theme", d.dataset.theme);
+    showTheme();
+    say("page → " + d.dataset.theme);
+  });
+  showTheme();
+  var P = window.spektrPreview;
+  window.spektrUI = {
+    say: say,
+    state: function (m, sv) { stMode.textContent = m.toLowerCase(); stSens.textContent = sv + "%"; },
+    live: function (on) { document.getElementById("hero-hint").innerHTML = on ? "these bars follow the <a href=\"#try\">live preview</a>" : "pretend bars until you <a href=\"#try\">start the real thing</a>"; }
+  };
+  function press(key, down) {
+    document.querySelectorAll('kbd[data-key="' + (key === '"' ? '\\"' : key) + '"]').forEach(function (k) { k.classList.toggle("down", down); });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var tg = e.target;
+    if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
+    var k = e.key;
+    if (k.length !== 1) return;
+    press(k, true);
+    if (e.repeat) return;
+    if (jumps[k]) { document.getElementById(jumps[k]).scrollIntoView({ behavior: still ? "auto" : "smooth" }); say("jump → " + jumps[k]); }
+    else if (k === "n") night.click();
+    else if (k === "m") P.mode(1);
+    else if (k === "M") P.mode(-1);
+    else if (k === "t") P.theme(1);
+    else if (k === "T") P.theme(-1);
+    else if (k === "s") P.shuffle();
+    else if (k === "[" || k === "]") P.sens(k === "]" ? 1 : -1);
+    else if (k === "f") P.full();
+    else if (k === "x") P.stop();
+    else if (k >= "1" && k <= "4" && !P.isLive()) P.start(["demo", "tab", "mic", "file"][+k - 1]);
+    else if (k === "q") say("nothing to quit. it's a web page");
+  });
+  document.addEventListener("keyup", function (e) { if (e.key.length === 1) press(e.key, false); });
+  window.addEventListener("blur", function () { document.querySelectorAll("kbd.down").forEach(function (k) { k.classList.remove("down"); }); });
+})();
+</script>
+<script src="fx/dotreveal.js"></script>
+<script src="fx/rift.js"></script>
+<script src="fx/mosh.js"></script>
+<script src="fx/dither.js"></script>
+<script src="fx/asciilogo.js"></script>
+<script src="fx/crt.js"></script>
+</body>
+</html>
