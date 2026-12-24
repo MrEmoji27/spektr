@@ -217,24 +217,39 @@ column and then the right.
 | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
 | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |  |  |
 
-The nine **JP** modes are inspired by Japanese audio hardware. The first four
-are the LED level meters on in-dash head units and equalisers: the same meter,
-the unlit bulbs faint dots behind it, and each adds one idea from another
-mode: **Keys**' note roll, **Rain**'s falling drops, **Radial**'s circle, and for **JP Stack** the falling bulbs, which drop
-in from the top to build each bar. They
-light in three colour zones, low, middle and top, the way car stereo meters are
-printed.
+The nine **JP** modes are inspired by Japanese audio hardware. They print no labels, scales or
+clocks. A meter does not need words. The one thing spelled out is the chord in **JP Chords**, because
+that is the picture.
 
-The other five are music machines the song plays. **JP Sequencer** is a pad grid
-where each drum draws its own light show: a kick rings out from the centre, a
-snare throws a cross, a hat blinks a few pads. **JP LED Wall** is a DJ controller's
-pad grid, like a Launchpad: eight rows of square pads that light together, in step,
-in whole-grid shapes (rings out, frames in, a cross, an X, wipes, a checker), over a
-level meter, and the shapes change with the part of the song. **JP Chords** names the chord it
-hears on a synth's display. **JP Panel** lights a drum machine's pads where each
-drum lands, and **JP Tracker** scrolls the notes and drums past like a tracker.
-They read the drums, the bar and the harmony the analyser now hears, and when
-they are not sure, of the bar or the chord, they say so rather than guess.
+Four are the LED level meter of a car stereo or an equaliser: bars of bulbs in three colour zones, low,
+middle and top, with the unlit bulbs as faint dots behind them. What differs is what a bar does when it
+moves:
+
+- **JP Bars**: when a bar falls, its top bulbs break off in one block and rise. A peak lamp holds where
+  the bar was, then drops.
+- **JP Drift**: when a bar falls, its top bulb stays up for a moment, then drops after it and lands on it.
+- **JP Stack**: bars are built, not drawn. Bulbs fall in from the top and pile up, so a bar arrives about half
+  a second after the sound. That is on purpose.
+- **JP Pulse**: the meter bent into a ring, one spoke a band. Every hit flashes the rim and sends a wave of
+  light round the ring, and the ring turns faster when the music is loud.
+
+Five are music machines, and the song plays them:
+
+- **JP Sequencer**: eight by eight pads. A kick sends a ring out from the centre, a snare throws a cross,
+  then an X, a hat blinks a few pads, and a new bar opens a square from the middle.
+- **JP LED Wall**: a DJ controller's pad grid, like a Launchpad. The pads light together, in step, in
+  whole-grid shapes (rings, frames, a cross, an X, wipes, a checker) over a level meter. The shapes
+  change with the part of the song.
+- **JP Chords**: the chord it hears in big letters, its notes lit on a keyboard. The root is the brightest.
+- **JP Panel**: a drum machine's sixteen steps, one bar long. A light runs across them, and each drum
+  lights the pad it lands on.
+- **JP Tracker**: the song scrolling by, now at the right edge. Twelve lanes of notes on top, hat, snare and kick
+  under them, a line at every bar.
+
+They do not guess. No clear chord, and JP Chords shows a dim N.C., no chord. Not sure where the bar
+starts, and JP Tracker draws no bar line.
+
+JP LED Wall flashes: see the warning above. JP Stack and JP LED Wall are not on Android.
 
 > [!NOTE]
 > The JP modes are still young. They may be changed, improved or reworked.
