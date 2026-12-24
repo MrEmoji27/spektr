@@ -114,7 +114,7 @@ def test_no_key_material_is_tracked():
 #: like mean whoever runs spektr, and are fine.
 CHATTER = re.compile(
     r"\b[Tt]he user(?: \([^)]*\))?: |(?<!\w)\((?:the )?user[,:)]"
-    r"|\bUser: |, the user[:,] "
+    r"|\bUser: |, the user[:,] |\b[Tt]he user on (?:the|a) (?:first|second|new|old) "
     r"|\b[Tt]he user (?:asked for (?:an?|it|the|all) |wanted|sent|found|saw|said|agreed|preferred)"
     r"|\buser's (?:pick,|idea|word|call|brief|screenshot|playlist)|\b[Mm]y (?:guess|bug)")
 
@@ -127,7 +127,8 @@ def test_public_text_says_what_the_code_does_not_who_asked():
     """Notes, comments and the changelog give the reason, never the conversation behind it."""
     found = []
     for name in _tracked():
-        if (not name.endswith((".md", ".py", ".kt", ".ps1", ".sh"))
+        if (not name.endswith((".md", ".py", ".kt", ".ps1", ".sh",
+                                  ".js", ".html", ".yml"))
                 or name.startswith("android/app/src/main/python/spektr_audio/")
                 or name == "tests/test_internal_docs.py"):
             continue

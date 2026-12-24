@@ -2,8 +2,7 @@
    either lit or not (Atkinson dither), blue on paper (light page) or white on black (dark page).
    The unlit dots stay faintly drawn, so the whole picture reads as a dot panel, not only its
    bright parts. Hover or focus shows the real picture; on a phone, a tap.
-   2026-12-07, the user on the first cut (2 px square pixels): "kinda not enough ... half assedly
-   applied". Hence bigger dots, round, and the grid everywhere.
+   The dots are big, round and everywhere: 2 px squares were too fine to read as a panel.
    Hooks: #android figure img; the page's data-theme (redraws when it changes). */
 (function () {
   var imgs = Array.prototype.slice.call(document.querySelectorAll("#android figure img"));

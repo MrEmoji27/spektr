@@ -1477,6 +1477,26 @@ spektr does not listen.
 is known: from the title at once when the title is in its own script, else after the words are
 found. A Latin title with words only in romaji stays "spektr".
 
+## The browser preview
+
+The [site](https://mremoji27.github.io/spektr/) runs spektr's engine inside the page. A browser is a
+locked box. It hears only what you hand it. That explains nearly everything here.
+
+| It says | What it is |
+|---|---|
+| No audio came with the share | The browser shared a picture and no sound. Try again and tick **Share audio**. For all the sound of the machine, share the whole screen, not a window. |
+| This browser cannot share audio | Use Chrome or Edge on a computer. Or take the demo beat, or a file: those work without sharing. |
+| Permission refused | You, or a setting, said no. Allow it in the browser's settings for the site. Nothing was captured. |
+| could not load https://cdn.jsdelivr.net/... | Python comes from jsDelivr, one library from PyPI. A blocker or a work network stopped it. |
+| engine zip missing (404) | Only on your own copy of the site: run `python site/build_engine.py` first. |
+
+**It is slow.** The page has one thread for everything, and the C helpers are not in it. The line at the
+bottom says how many milliseconds Python takes for a frame. Make the window smaller. The app on your
+machine is much faster.
+
+**Only seven modes.** On purpose. The rest are in the app. Bars and Chladni Extreme can flash fast on
+fast music: see [Flashing light](#flashing-light).
+
 ## Crash reports
 
 When spektr crashes it writes a report and says where: a plain text file in spektr's settings

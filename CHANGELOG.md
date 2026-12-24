@@ -9,6 +9,14 @@ line because it moves at its own pace, and ships inside a spektr release: the
 APK carries the release's version number, and the heading below says which
 port version that is.
 
+## Unreleased
+
+**A site, and spektr runs on it (2026-12-24).** <https://mremoji27.github.io/spektr/>. One page. The
+preview on it is not a video: it is this engine, the same Python, on WebAssembly in your browser, with
+seven modes and all eighty themes. Give it the demo beat, a shared tab, a microphone or a file. The
+sound stays on the page. Its engine is packed from `main` each time that changes, so the two cannot
+drift apart. The app itself did not change.
+
 ## spektr 0.7.0
 
 **A warning about flashing light (2026-12-23).** Nineteen modes flash a large part of the picture more

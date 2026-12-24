@@ -27,6 +27,10 @@ speakers are playing.
 
 **Ninety-three render modes. Eighty themes. 60 fps, or your display's.**
 
+**Try it in your browser: [mremoji27.github.io/spektr](https://mremoji27.github.io/spektr/).** Nothing
+to install. It is the real engine, the same Python, with seven of the modes and every theme. Play the
+demo beat, share a tab, or pick a file. What you play stays on the page.
+
 There is an Android build too: the same engine on a tablet, as an ambient display for your
 desk. It has been tested on one device, an 11.2-inch 2560x1536 tablet, and it is made for a big
 screen turned sideways. See [spektr on Android](#spektr-on-android).
@@ -896,6 +900,16 @@ python tests/test_audit.py   # mutation, animation, reactivity, leaks
 `tests/test_golden_modes.py` checks that every built-in mode draws exactly what it drew
 when `tests/golden/modes.json` was recorded. A change meant to alter a picture regenerates
 that file with `python tests/golden.py --update` and says so in its commit message.
+
+The site is `site/`: one page and the engine, zipped. A push to `main` that touches `site/` or
+`spektr_audio/` puts it online. To see it on your own machine:
+
+```bash
+python site/build_engine.py            # packs the engine into site/py
+python -m http.server 8000 -d site     # then open http://localhost:8000
+```
+
+How it works: **[docs/code-notes/site](https://github.com/MrEmoji27/spektr/blob/main/docs/code-notes/site/index.md)**.
 
 Building the Windows exe and installer:
 **[packaging/README.md](https://github.com/MrEmoji27/spektr/blob/main/packaging/README.md)**.
