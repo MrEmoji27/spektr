@@ -430,16 +430,16 @@ listening</pre>
       <p class="tag" style="--i:2">Draws <em>whatever your speakers are playing</em>, live, in your terminal. No file. No sign-in.<span class="cur" aria-hidden="true"></span></p>
       <div class="get" data-get style="--i:3">
         <div class="os" role="group" aria-label="Platform">
-          <button type="button" aria-pressed="true" data-cmd="py -m pip install --user spektr-audio; py -m spektr_audio">windows</button>
-          <button type="button" aria-pressed="false" data-cmd="curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_USE_UV=1 sh">linux</button>
+          <button type="button" aria-pressed="true" data-cmd="irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex">windows</button>
+          <button type="button" aria-pressed="false" data-cmd="curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh">linux</button>
           <button type="button" aria-pressed="false" data-cmd="curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | sh">macos</button>
           <button type="button" aria-pressed="false" data-cmd="pipx install spektr-audio">pipx</button>
         </div>
         <div class="line">
-          <code>py -m pip install --user spektr-audio; py -m spektr_audio</code>
+          <code>irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex</code>
           <button type="button" data-copy>Copy</button>
         </div>
-        <p class="alt">Hotfix: the 0.7.0 downloads for Windows and Linux are broken, <a href="https://github.com/MrEmoji27/spektr#install">these lines work</a>. Source on <a href="https://github.com/MrEmoji27/spektr">GitHub</a>. Or <a href="#try">try it right here</a>.</p>
+        <p class="alt">Or grab a build from the <a href="https://github.com/MrEmoji27/spektr/releases/latest">latest release</a>. Does your 0.7.0 stop after a few seconds? <a href="https://github.com/MrEmoji27/spektr#install">Hotfix</a>. Source on <a href="https://github.com/MrEmoji27/spektr">GitHub</a>. Or <a href="#try">try it right here</a>.</p>
       </div>
     </div>
     <div class="vis-ctl">

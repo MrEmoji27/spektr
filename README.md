@@ -37,26 +37,24 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 
 ## Install
 
-> [!CAUTION]
-> **Hotfix for 0.7.0: the downloads for Windows and Linux are broken.** They start, then stop within seconds:
-> `No module named 'spektr_audio.platform.windows'`, or `.linux`. That is `spektr.exe`, the setup, the zip,
-> the Linux binary, and the one-line installs that fetch them. They were packed without one file. Our
-> fault, not your machine. The Python package has the file and works. Use that:
+> [!IMPORTANT]
+> **Hotfix, 24 December 2026.** The first 0.7.0 downloads for Windows and Linux stopped seconds after they
+> started: `No module named 'spektr_audio.platform.windows'`, or `.linux`. They were packed without one
+> file. Our fault, not your machine. The files were replaced on 24 December 2026 at 10:28 UTC. New downloads are fine.
 >
-> **Linux**, one line, also over the broken one:
->
-> ```bash
-> curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_USE_UV=1 sh
-> ```
->
-> **Windows**, with Python 3.10 or newer. If you ran the installer, run `spektr-uninstall` first:
+> **Got yours before that?** It still says 0.7.0, so the install line thinks it is up to date. Tell it to
+> install again:
 >
 > ```powershell
-> py -m pip install --user spektr-audio
-> py -m spektr_audio
+> $env:SPEKTR_FORCE = 1; irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex
 > ```
 >
-> macOS and Android are not affected. Your settings stay.
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_FORCE=1 sh
+> ```
+>
+> Took `spektr.exe`, the setup or the zip by hand? Download it again. pip, macOS and Android were never
+> affected. Your settings stay.
 
 > [!TIP]
 > **Windows, one line, no Python needed.** Paste this into PowerShell:

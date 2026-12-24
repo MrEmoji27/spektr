@@ -309,15 +309,16 @@ your player does not publish them. Everything else works. On Linux, use a player
 that supports MPRIS (most do).
 
 **0.7.0 dies seconds after it starts.** The last line says `No module named
-'spektr_audio.platform.windows'` or `.linux`. The 0.7.0 programs for Windows and Linux were packed without
-the file that asks for the title, and the first ask ends them. Not your machine. Running the same install
-line again does not help: it sees 0.7.0 and stops. The Python package has the file. Use it:
+'spektr_audio.platform.windows'` or `.linux`. The first 0.7.0 programs for Windows and Linux were packed
+without the file that asks for the title, and the first ask ended them. Not your machine. The files were
+replaced on 24 December 2026 at 10:28 UTC, under the same version number, so the install line sees 0.7.0 and
+stops. Make it install again:
 
-- Linux: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_USE_UV=1 sh`. It replaces the broken one.
-- Windows: `spektr-uninstall` if you used the installer, then `py -m pip install --user spektr-audio`, and
-  start it with `py -m spektr_audio`.
+- Windows: `$env:SPEKTR_FORCE = 1; irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex`
+- Linux: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_FORCE=1 sh`
+- `spektr.exe`, the setup or the zip, taken by hand: download it again.
 
-Your settings stay. macOS and Android never had this.
+Your settings stay. pip, macOS and Android never had this.
 
 **Android: no previous / play / next in the deck.** They show only while a player reports a
 song, the same thing that puts the title at the top. No title, no buttons: switch on notification

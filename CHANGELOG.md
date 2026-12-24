@@ -18,15 +18,16 @@ binary's older libraries also leaked into the programs it starts, so "open the f
 nothing, because the file manager died on an old libstdc++. They start clean now. Installs from pip never
 had either. And one music player that answers badly no longer hides the title of the others.
 
-**Hotfix: the 0.7.0 downloads die seconds after they start; the source is fixed (2026-12-24).** The 0.7.0 spektr.exe,
+**Hotfix: the first 0.7.0 downloads died seconds after they started (2026-12-24).** The 0.7.0 spektr.exe,
 setup.exe, Windows zip and Linux binary, so both one-line installs too, stopped with `No module named
 'spektr_audio.platform.windows'` (or `.linux`) the first time they asked the system what is playing. Those
 files are loaded by a computed name, the packer cannot see that, and nobody told it. 0.6.0 had the same
 hole and hid it: no song titles, no error. Now the files are packed, so titles work and "unlimited"
-frames follow the real display instead of 60. The files on the 0.7.0 release page are still the broken
-ones: the README and the site say what to install instead. A reader that cannot load means no title, never a crash.
-`--check-modes` loads it too, so the build and both installers refuse a program without it. Installs from
-pip were never affected.
+frames follow the real display instead of 60. A reader that cannot load means no title, never a crash.
+`--check-modes` loads it too, so the build and both installers refuse a program without it. The files on the
+0.7.0 release page were replaced on 24 December 2026 at 10:28 UTC, with this fix and the Linux one above. The
+version did not change: if you have the old one, the README says how to install over it. Installs from pip were
+never affected.
 
 **A site, and spektr runs on it (2026-12-24).** <https://mremoji27.github.io/spektr/>. One page. The
 preview on it is not a video: it is this engine, the same Python, on WebAssembly in your browser, with
