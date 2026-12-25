@@ -420,6 +420,12 @@ also lists its grid letter fonts (`letters: ...`): picking one sets the style to
 does not offer pixel; TTY offers its own three. On any other mode `Shift+F` only says which modes take a
 font: the rest draw their own letters. The same settings sit in `c` as before.
 
+**I pick a font and nothing changes.** Read the top of the list: it says why. Fonts are real text in a
+sixel picture. That takes Windows, **pixels** on sixel (`c`, settings; it starts on text), a terminal
+that draws sixel (Windows Terminal 1.22 and later) and **background** on theme colour, not see-through.
+The pick is kept, and shows when all four hold.
+Without them only **terminal** changes the words, and on Lyric Line the **letters** too.
+
 **Panel text comes out double size, at the left edge.** Fixed 2026-12-01. A big lyric line in
 the terminal style makes its two rows double size, and the size belongs to the whole row: a
 panel opened over it, or a switch to smooth real text, left the rows double, so the panel's text

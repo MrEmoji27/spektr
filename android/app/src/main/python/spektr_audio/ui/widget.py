@@ -1543,6 +1543,29 @@ class AudioVisualizer(Widget):
         except Exception:  # noqa: BLE001 — a bare widget with no app
             return False
 
+    def fonts_blocked(self) -> str:
+        """Why no font style but terminal can show here, in a few words; "" when they can. Real
+        text goes out as a sixel picture (``_stage_possible``), so with pixels on text, or in a
+        terminal that does not draw sixel, a picked font changed nothing and nothing said so: a
+        fresh install starts on text (2026-12-25)."""
+        if not textraster.available():
+            return "fonts are drawn on Windows only"
+        how = self.settings.pixels
+        if how == "text":
+            return "pixels is on text: fonts need pixels on sixel"
+        if how == "kitty":
+            return "pixels is on kitty: fonts need pixels on sixel"
+        try:
+            caps = getattr(self.app, "termcaps", None)
+        except Exception:  # noqa: BLE001 — a bare widget with no app
+            caps = None
+        if not termcaps.takes_pixels(caps, "sixel"):
+            return "this terminal does not draw sixel: Windows Terminal 1.22 and later does"
+        if self.palette.transparent:
+            # Textual paints a see-through picture (``_painting_directly``), and it only has cells.
+            return "background is see-through: fonts need it on theme colour"
+        return ""
+
     def _style_of(self, name: str) -> str:
         """The font style ``name`` draws (fontstyles): TTY has its own, the rest share one."""
         chosen = self.settings.tty_style if name == "TTY" else self.settings.lyric_style

@@ -11,6 +11,13 @@ port version that is.
 
 ## Unreleased
 
+**Fonts say when they cannot show (2026-12-25).** A font other than terminal is drawn as a sixel picture, so it
+shows only on Windows, with **pixels** on sixel, in a terminal that draws sixel. A fresh install starts with pixels
+on text, and a font picked with Shift+F or in the settings changed nothing and said nothing. The font list and
+the free fonts now open with why, the style rows read "(not shown: needs sixel)", or "Windows only" off Windows,
+and keeping a font says it is kept for later. On Lyric Line the list says its grid letters still work. A
+see-through background hides fonts and pixels too; the list and the background row say that now.
+
 **Real pixels in kitty and Ghostty (2026-12-24).** They have no sixel; they have their own picture protocol.
 **pixels**: kitty (`--pixels kitty`) draws the same dots that way. Pictures go through shared memory on one
 machine, 132 bytes of commands each, and as packed text over ssh. Panels and notices cover the picture.

@@ -17,6 +17,7 @@ from .. import __version__, config, fonts, fontstyles, googlefonts, lyrics, nowp
 from .. import loadouts as loadouts_module
 from .. import modes as mode_registry
 from .. import palette as palette_mod
+from ..render import textraster
 from . import banner
 from . import tips as tips_mod
 from .barcue import BarCue
@@ -1162,7 +1163,14 @@ class Spektr(App):
         labels[_MORE] = f"{len(googlefonts.families()):,} · Google Fonts"
         about[_MORE] = (f"{len(googlefonts.families())} free fonts. Stop on one to see it on the lyrics; "
                         "Enter keeps it. Google sees the font's name and your address, nothing else.")
-        note = self._font_note(mode)
+        blocked = viz.fonts_blocked()
+        if blocked:
+            about[_MORE] = (f"{len(googlefonts.families())} free fonts. Enter keeps one for when fonts can show. "
+                            "Google sees the font's name and your address, nothing else.")
+        # The list still opens (a pick is kept for when pixels can show it), but says why
+        # nothing on screen changes: it said nothing, and a pick looked broken (2026-12-25).
+        works = "Only terminal and the letters under it change" if grid else "Only terminal changes"
+        note = " ".join(filter(None, (self._blocked_note(f"{works} the words now."), self._font_note(mode))))
         was = (s.lyric_style, s.tty_style, s.lyric_line_font)
         if tty:
             current = s.tty_style
@@ -1239,6 +1247,9 @@ class Spektr(App):
             put(choice)
             self._save_settings()
             shown = display.get(choice, choice)
+            if blocked and not choice.startswith("grid:") and choice != "terminal":
+                self.notify(f"font — {shown} kept, not shown yet: {blocked}", timeout=6)
+                return
             self.notify(f"font — {shown}", timeout=2)
 
         self._open_overlay(
@@ -1261,8 +1272,9 @@ class Spektr(App):
         kept = {f.family.lower() for f in ownfonts.scan() if googlefonts.is_downloaded(f)}
         names = [f.name for f in fams]
         labels = {f.name: ("downloaded" if f.name.lower() in kept else f.category) for f in fams}
-        about = {f.name: (f"{f.category} · {', '.join(f.scripts[:6])} · {f.licence}. Stop on it to see "
-                          "it on the lyrics; Enter keeps it.") for f in fams}
+        blocked = self._blocked_note("Enter keeps a font for when they can.")
+        does = "Enter keeps it." if blocked else "Stop on it to see it on the lyrics; Enter keeps it."
+        about = {f.name: f"{f.category} · {', '.join(f.scripts[:6])} · {f.licence}. {does}" for f in fams}
         was = (s.lyric_style, s.tty_style)
         state = {"want": None, "timer": None, "shown": None}
 
@@ -1326,7 +1338,9 @@ class Spektr(App):
                 s.lyric_style = font.style
             self._save_settings()
             viz.redraw()
-            self.notify(f"font — {font.family} kept (Shift+F lists it; Delete there removes it)", timeout=3)
+            why = viz.fonts_blocked()
+            self.notify(f"font — {font.family} kept{', not shown yet: ' + why if why else ''} "
+                        "(Shift+F lists it; Delete there removes it)", timeout=6 if why else 3)
 
         def failed_done(name: str, why: str) -> None:
             googlefonts.clear_previews()
@@ -1348,11 +1362,34 @@ class Spektr(App):
         current = next((n for n in names if n.lower() in kept and ownfonts.PREFIX + n in (was[1] if tty else was[0], )), None)
         picker = FontPicker(f"free fonts  {mode}", names, current=current, on_preview=preview,
                             labels=labels, about=about, on_remove=remove,
-                            note=("Google Fonts. Google is asked for a font by name and sees this "
+                            note=((f"{blocked} " if blocked else "")
+                                  + "Google Fonts. Google is asked for a font by name and sees this "
                                   "machine's address, as when a web page loads a font."
                                   + (" TTY: monospaced only." if tty else "")),
                             hint="↑↓ look · ⏎ keep · del remove · esc cancel")
         self._open_overlay(picker, done)
+
+    def _blocked_note(self, then: str) -> str:
+        """The warning over a font list where no font can show: why, and ``then``, what still works."""
+        blocked = self.viz.fonts_blocked()
+        if not blocked:
+            return ""
+        return (f"⚠ Fonts do not show here: {blocked}. {then}"
+                + (" Pixels is in Settings." if blocked.startswith("pixels is on") else "")
+                + (" Background is in Settings." if blocked.startswith("background") else ""))
+
+    def _not_shown(self) -> str:
+        """What a style row adds when no font can show, in two words; "" when they can."""
+        try:
+            why = self.viz.fonts_blocked()
+        except Exception:  # noqa: BLE001 — no widget yet, or on the way out
+            return ""
+        if not why:
+            return ""
+        if not textraster.available():
+            return " (not shown: Windows only)"
+        # Asked last by ``fonts_blocked``, so with a see-through back the sixel part is in order.
+        return f" (not shown: {'see-through' if why.startswith('background') else 'needs sixel'})"
 
     @staticmethod
     def _font_note(mode: str) -> str:
@@ -2242,7 +2279,8 @@ class Spektr(App):
             mode = self.viz.mode_name
         except Exception:  # noqa: BLE001 — no widget yet, or on the way out
             mode = ""
-        return fontstyles.label(style, mode if mode != "TTY" else "")
+        name = fontstyles.label(style, mode if mode != "TTY" else "")
+        return name if style == "terminal" or "(not in" in name else name + self._not_shown()
 
     def _set_lyric_style(self, choice: str) -> None:
         """The font style of Lyrics and Lyric Line: a style, or one of the user's own fonts."""
@@ -2351,6 +2389,7 @@ class Spektr(App):
 
         caps = getattr(self, "termcaps", None)
         pixels_here = [how for how in ("sixel", "kitty") if termcaps.takes_pixels(caps, how)]
+        fonts_off = viz.fonts_blocked()
 
         def show_bands(v):
             return (
@@ -2508,7 +2547,8 @@ class Spektr(App):
                 viz.set_transparent_background,
                 "Theme colour fills the back with the theme's own background. "
                 "See-through shows your terminal behind the picture, transparency "
-                "and all; light themes want a light terminal.",
+                "and all; light themes want a light terminal. Pixels and fonts "
+                "need the theme colour: see-through draws in text.",
             ),
             Setting(
                 "chrome_mode",
@@ -2625,7 +2665,8 @@ class Spektr(App):
                 fontstyles.STYLES + tuple(f.style for f in ownfonts.scan(fresh=True)),
                 self._style_label,
                 self._set_lyric_style,
-                "The font of Lyrics and Lyric Line. spektr picks the face for the song's language. "
+                (f"Fonts do not show here: {fonts_off}. " if fonts_off else "")
+                + "The font of Lyrics and Lyric Line. spektr picks the face for the song's language. "
                 "Handwritten and pixel are for Lyric Line only; Lyrics shows clean for them. "
                 "Terminal is the terminal's own letters. The others need pixels on sixel, on Windows. "
                 "Your own .ttf or .otf files in the config folder's fonts folder are listed after them.",
@@ -2634,9 +2675,10 @@ class Spektr(App):
                 "tty_style",
                 "tty style",
                 fontstyles.offered("TTY"),
-                lambda v: fontstyles.label(v),
+                lambda v: fontstyles.label(v) + (self._not_shown() if v != "terminal" else ""),
                 self._set_tty_style,
-                "TTY's own font: pixel, clean, or the terminal's letters. Not every font fits: "
+                (f"Fonts do not show here: {fonts_off}. " if fonts_off else "")
+                + "TTY's own font: pixel, clean, or the terminal's letters. Not every font fits: "
                 "it is a terminal, so bold, rounded, serif and handwritten are left out, and of "
                 "your own fonts only the monospaced ones (every letter one width) are listed.",
             ),
