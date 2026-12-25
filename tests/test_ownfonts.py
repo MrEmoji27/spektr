@@ -119,8 +119,10 @@ def test_the_font_list_warns_what_a_mode_leaves_out(tmp_path):
             app.viz.set_mode("Lyric Line")
             app.action_pick_font()
             await pilot.pause(0.2)
-            seen["line"] = len(app._overlay.query("#note"))
+            notes = app._overlay.query("#note")
+            seen["line"] = str(notes.first().render()) if notes else ""
 
     asyncio.run(run())
     assert "Not every font fits TTY" in seen["tty"]
-    assert seen["line"] == 0, "no note where every font fits"
+    # Off Windows the list says fonts do not show there (test_fonts_blocked.py), but no font is left out.
+    assert "Not every font fits" not in seen["line"], "no left-out note where every font fits"

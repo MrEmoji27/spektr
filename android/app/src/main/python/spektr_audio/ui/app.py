@@ -1163,6 +1163,13 @@ class Spektr(App):
         about[_MORE] = (f"{len(googlefonts.families())} free fonts. Stop on one to see it on the lyrics; "
                         "Enter keeps it. Google sees the font's name and your address, nothing else.")
         note = self._font_note(mode)
+        blocked = viz.fonts_blocked()
+        if blocked:
+            # The list still opens (a pick is kept for when pixels can show it), but says why
+            # nothing on screen changes: it said nothing, and a pick looked broken (2026-12-25).
+            note = (f"⚠ Fonts do not show here: {blocked}. Only terminal changes the words now."
+                    + (" Pixels is in Settings." if "pixels is on" in blocked else "")
+                    + (f" {note}" if note else ""))
         was = (s.lyric_style, s.tty_style, s.lyric_line_font)
         if tty:
             current = s.tty_style
@@ -1239,6 +1246,9 @@ class Spektr(App):
             put(choice)
             self._save_settings()
             shown = display.get(choice, choice)
+            if blocked and not choice.startswith("grid:") and choice != "terminal":
+                self.notify(f"font — {shown} kept, not shown yet: {blocked}", timeout=6)
+                return
             self.notify(f"font — {shown}", timeout=2)
 
         self._open_overlay(
@@ -2242,7 +2252,14 @@ class Spektr(App):
             mode = self.viz.mode_name
         except Exception:  # noqa: BLE001 — no widget yet, or on the way out
             mode = ""
-        return fontstyles.label(style, mode if mode != "TTY" else "")
+        name = fontstyles.label(style, mode if mode != "TTY" else "")
+        try:
+            blocked = self.viz.fonts_blocked()
+        except Exception:  # noqa: BLE001 — no widget yet, or on the way out
+            blocked = ""
+        if blocked and style != "terminal" and "(not in" not in name:
+            return f"{name} (not shown: needs sixel)"
+        return name
 
     def _set_lyric_style(self, choice: str) -> None:
         """The font style of Lyrics and Lyric Line: a style, or one of the user's own fonts."""
@@ -2351,6 +2368,7 @@ class Spektr(App):
 
         caps = getattr(self, "termcaps", None)
         pixels_here = [how for how in ("sixel", "kitty") if termcaps.takes_pixels(caps, how)]
+        fonts_off = viz.fonts_blocked()
 
         def show_bands(v):
             return (
@@ -2625,7 +2643,8 @@ class Spektr(App):
                 fontstyles.STYLES + tuple(f.style for f in ownfonts.scan(fresh=True)),
                 self._style_label,
                 self._set_lyric_style,
-                "The font of Lyrics and Lyric Line. spektr picks the face for the song's language. "
+                (f"Fonts do not show here: {fonts_off}. " if fonts_off else "")
+                + "The font of Lyrics and Lyric Line. spektr picks the face for the song's language. "
                 "Handwritten and pixel are for Lyric Line only; Lyrics shows clean for them. "
                 "Terminal is the terminal's own letters. The others need pixels on sixel, on Windows. "
                 "Your own .ttf or .otf files in the config folder's fonts folder are listed after them.",
@@ -2634,9 +2653,10 @@ class Spektr(App):
                 "tty_style",
                 "tty style",
                 fontstyles.offered("TTY"),
-                lambda v: fontstyles.label(v),
+                lambda v: fontstyles.label(v) + (" (not shown: needs sixel)" if fonts_off and v != "terminal" else ""),
                 self._set_tty_style,
-                "TTY's own font: pixel, clean, or the terminal's letters. Not every font fits: "
+                (f"Fonts do not show here: {fonts_off}. " if fonts_off else "")
+                + "TTY's own font: pixel, clean, or the terminal's letters. Not every font fits: "
                 "it is a terminal, so bold, rounded, serif and handwritten are left out, and of "
                 "your own fonts only the monospaced ones (every letter one width) are listed.",
             ),
