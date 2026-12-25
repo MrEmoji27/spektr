@@ -33,8 +33,13 @@ Body of the GitHub release for v0.7.0. Publishing:
 >
 > **Linux file again, 24 December 2026 at 12:31 UTC.** Only the Linux download changed, and it still says 0.7.0. New in it:
 > real pixels in kitty and Ghostty (`spektr --pixels kitty`), lyrics for videos playing in a browser, and a
-> plain message when the lyrics site cannot be reached. Use the `SPEKTR_FORCE=1` line above to get it. Windows,
-> Mac and pip installs get the same in the next version.
+> plain message when the lyrics site cannot be reached. Use the `SPEKTR_FORCE=1` line above to get it. Mac
+> and pip installs get the same in the next version.
+>
+> **Windows and Linux files again, 25 December 2026 at 17:25 UTC.** All four, and they still say 0.7.0. New in them:
+> a font that cannot show says why, in the font list and in the settings. The Windows files also get what the
+> Linux file got the day before: lyrics for videos playing in a browser, and the plain message about the lyrics
+> site. Use the `SPEKTR_FORCE=1` line above to get them.
 
 ## What's new in spektr 0.7
 
