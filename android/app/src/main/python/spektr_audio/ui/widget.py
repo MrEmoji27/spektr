@@ -1561,6 +1561,9 @@ class AudioVisualizer(Widget):
             caps = None
         if not termcaps.takes_pixels(caps, "sixel"):
             return "this terminal does not draw sixel: Windows Terminal 1.22 and later does"
+        if self.palette.transparent:
+            # Textual paints a see-through picture (``_painting_directly``), and it only has cells.
+            return "background is see-through: fonts need it on theme colour"
         return ""
 
     def _style_of(self, name: str) -> str:

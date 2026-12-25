@@ -438,7 +438,8 @@ rounded, serif, handwritten, pixel or terminal. spektr takes the face that fits 
 language: rounded is Baloo for Hindi, Bengali, Gujarati, Punjabi, Malayalam and Odia, and
 pixel draws Japanese in DotGothic16, dots for kana and kanji. Lyrics and Lyric Line take every style. TTY has its own **tty style**: pixel, clean or
 terminal. The Android app has the same styles on top of its font sheet, the same faces. **Lyric size** goes from normal to huge. Terminal is
-the terminal's own letters, and what other terminals and systems always use.
+the terminal's own letters, and what other terminals and systems always use. A new install starts with
+pixels on text, so fonts do not show until you set it to sixel; the font list says so at its top.
 
 **Your own fonts.** Put a .ttf or .otf file in the `fonts` folder inside spektr's config folder
 (on Windows `%APPDATA%\spektr\fonts`), then press **Shift+F** on a lyric mode: it is listed under the

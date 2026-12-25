@@ -1419,7 +1419,10 @@ Real text goes out only through the stage, as sixel (`_stage_possible`: `textras
 `_sixel_wanted()`, not kitty). With `pixels` on its default, text, a picked style was stored and
 drawn nowhere, and nothing said so: on a fresh install every font looked broken. `fonts_blocked()`
 names the lasting reason in a few words, "" when fonts can show: not Windows, pixels on text, on
-kitty, or a terminal that did not answer sixel (`termcaps.takes_pixels(caps, "sixel")`). The
+kitty, a terminal that did not answer sixel (`termcaps.takes_pixels(caps, "sixel")`), or a see-through
+background (`_painting_directly` leaves that picture to Textual, which has cells only). The
 moment-to-moment reasons (a morph, a notice up, another mode on screen) are left out. The app puts
-it over the Shift+F list, after the style rows ("not shown: needs sixel") and in the notice when a
-font is kept. `tests/test_fonts_blocked.py`.
+it over the Shift+F list and the free fonts (`_blocked_note`), after the style rows (`_not_shown`:
+"needs sixel", "see-through", or "Windows only" where there is no GDI) and in the notice when a font is kept. Lyric
+Line's grid letters are cells, not real text: they work everywhere, and its note says so.
+`tests/test_fonts_blocked.py`.

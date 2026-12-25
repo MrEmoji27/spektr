@@ -43,6 +43,21 @@ def _plugged_in(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_terminal_around(monkeypatch):
+    """Tests see no terminal, whichever one they are started from. Inside Windows Terminal its own
+    paths switched on (double-size rows, the last row in pixels) and 118 tests failed there and
+    nowhere else. A test about a terminal sets its variables itself."""
+    from spektr_audio import termenv
+    for name in ("WT_SESSION", "WT_PROFILE_ID", "TERM_PROGRAM", "LC_TERMINAL", "KITTY_WINDOW_ID",
+                 "ALACRITTY_WINDOW_ID", "WEZTERM_PANE", "GHOSTTY_RESOURCES_DIR", "KONSOLE_VERSION",
+                 "ConEmuANSI", "VTE_VERSION", "TERMINAL_EMULATOR", "TMUX", "STY", "ZELLIJ",
+                 "SSH_CONNECTION", "SSH_TTY", "SSH_CLIENT"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(termenv, "_process", lambda: (None, ()))
+    monkeypatch.setattr(termenv, "_memo", {})
+
+
+@pytest.fixture(autouse=True)
 def _isolated_config_dir(tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("spektr-config")
     monkeypatch.setattr(config, "config_dir", lambda: folder)
