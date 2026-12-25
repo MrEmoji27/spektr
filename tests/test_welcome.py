@@ -73,6 +73,7 @@ def _first_start(tmp_path, keys):
             for key in keys:
                 await pilot.press(key)
             await pilot.pause(0.2)
+            seen["exiting"] = app._exit
             seen["closed"] = not app.query(WelcomePanel)
             seen["settings"] = {k: getattr(app.settings, k) for k in presets.SETTINGS}
 
@@ -100,6 +101,29 @@ def test_no_keeps_the_defaults_and_the_random_theme(tmp_path, key):
     got = {k: v for k, v in seen["settings"].items() if k != "splash"}    # the test turned it off
     assert got == {k: getattr(defaults, k) for k in presets.SETTINGS if k != "splash"}
     assert seen["file"]["theme"] == seen["theme"] != "classic"
+
+
+def test_q_quits_from_the_question(tmp_path):
+    seen = _first_start(tmp_path, ["q"])
+    assert seen["offered"] and seen["exiting"]
+    assert seen["file"]["theme"] == seen["theme"], "the theme it opened on is still kept"
+
+
+@pytest.mark.parametrize("first", ["notice", "exit"])
+def test_a_notice_while_closing_is_dropped(tmp_path, first):
+    """It was mounted on an app already closing: MountError, instead of a clean end."""
+    from spektr_audio.app import Spektr
+
+    async def run() -> None:
+        app = Spektr(settings=config.Settings(fps=15, splash=False), config_dir=tmp_path)
+        async with app.run_test(size=(100, 34)) as pilot:
+            await pilot.pause(0.3)
+            steps = [lambda: app.notify("late"), app.exit]
+            for step in steps if first == "notice" else reversed(steps):
+                step()
+            await pilot.pause(0.2)
+
+    asyncio.run(run())
 
 
 def test_it_is_asked_once(tmp_path):

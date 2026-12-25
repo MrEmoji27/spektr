@@ -36,8 +36,8 @@ _MESSAGES = {
         "and artist to lrclib.net, and to Kugou and Kuwo when lrclib has no timed words)."
     ),
     "waiting": (
-        "Waiting for the song title. Lyrics need now-playing, which works on "
-        "Windows and Linux."
+        "Waiting for the song title. The player has to say what it is playing; "
+        "on a Mac spektr cannot ask it yet."
     ),
     "searching": "Looking for the lyrics...",
     # Android, capture off: the player's song is known, but spektr is not listening to it.

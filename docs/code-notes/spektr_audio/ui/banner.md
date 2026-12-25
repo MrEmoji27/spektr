@@ -16,7 +16,7 @@ So spektr draws them itself.
 `Spektr.notify` (`ui/app.py`) overrides Textual's. Every notice in the app, the
 one-line flashes (`mode — Bars`, `sensitivity ×1.20`) and the structured ones from
 `show()`, goes through it. It posts a `Notice` message, which is safe from any
-thread, as Textual's own `notify` is. `on_notice` hands it to the `BannerRack`,
+thread, as Textual's own `notify` is. `on_notice` drops it when the app is closing (nothing can be mounted then), else hands it to the `BannerRack`,
 mounted on the screen in `on_mount`; a notice that comes before the rack exists
 waits in `_early_notices`. Tests that replace `app.notify` with a stub still work:
 nothing else calls the rack.

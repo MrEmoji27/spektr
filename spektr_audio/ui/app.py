@@ -691,6 +691,8 @@ class Spektr(App):
 
     def on_notice(self, notice: banner.Notice) -> None:
         rack = getattr(self, "_banners", None)
+        if self._exit:
+            return      # closing: a banner can no longer be mounted, and trying ended spektr with an error
         if rack is None:
             self._early_notices.append(notice)
         else:

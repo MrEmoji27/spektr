@@ -8,7 +8,7 @@ panel, and opens `WelcomePanel` through `_open_overlay` like every other panel.
 One question: try the maker's setup (presets.py)? `y` or enter: `_apply_preset` runs every value
 that differs through the same setter the settings panel uses for that row, so the frame rate
 retimes, eco re-plans, the chrome re-arms. `n` or escape: the defaults stay. Both save the
-settings file, with the random theme, so a second start is not a first start.
+settings file, with the random theme, so a second start is not a first start. `q` answers no and quits.
 
 Settings handed in from code (tests, tools, benches) never carry `_first_run`: no panel over them.
 

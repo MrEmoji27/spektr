@@ -11,6 +11,12 @@ port version that is.
 
 ## Unreleased
 
+**Five small bugs (2026-12-26).** A notice that came up while spektr was closing ended it with an error. A song called Brave or a title ending in Vivaldi lost that word before its lyrics
+were looked up: it was taken for the browser's name on a tab. Now those names only count after "YouTube". A
+wrong **lyric style** or **tty style** in the settings file put every other setting back to its default; now only
+that one. **q** quits from the welcome question. The line shown while waiting for a song title no longer says
+Windows and Linux on Android.
+
 **Fonts say when they cannot show (2026-12-25).** A font other than terminal is drawn as a sixel picture, so it
 shows only on Windows, with **pixels** on sixel, in a terminal that draws sixel. A fresh install starts with pixels
 on text, and a font picked with Shift+F or in the settings changed nothing and said nothing. The font list and

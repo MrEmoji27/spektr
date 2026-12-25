@@ -24,6 +24,7 @@ class WelcomePanel(Widget):
     BINDINGS = [
         Binding("y,enter", "answer(True)", "Try it", show=False),
         Binding("n,escape", "answer(False)", "No thanks", show=False),
+        Binding("q", "leave", "Quit", show=False),
     ]
     can_focus = True
 
@@ -47,7 +48,7 @@ class WelcomePanel(Widget):
         with Vertical(id="panel"):
             yield Label("welcome to spektr", id="title")
             yield Static(text, id="about")
-            yield Label(keys.hint("y / enter try it · n / esc no thanks"), id="hint")
+            yield Label(keys.hint("y / enter try it · n / esc no thanks · q quit"), id="hint")
 
     def on_mount(self) -> None:
         self.focus()
@@ -57,3 +58,8 @@ class WelcomePanel(Widget):
         if cb is not None:
             self._on_done = None
             cb(bool(yes))
+
+    def action_leave(self) -> None:
+        """q quits, as everywhere else: it did nothing here, on the first screen ever seen."""
+        self.action_answer(False)
+        self.app.exit()

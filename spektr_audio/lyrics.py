@@ -348,9 +348,10 @@ _AMP = re.compile(r"\\+u0026")
 _ARTISTS = re.compile(r"\s*(?:,|&|;|/|\bfeat\.?|\bft\.?|\bx\b|\band\b|\bwith\b)\s*", re.I)
 
 #: What a browser tab puts round a video's name: "(3) " before, " - YouTube — Mozilla Firefox" after.
-_TAB_COUNT = re.compile(r"^\(\d+\)\s+")
-_TAB_SITE = re.compile(
-    r"\s+[-–—]\s+(?:YouTube(?: Music)?|Mozilla Firefox|Google Chrome|Chromium|Brave|Vivaldi|Microsoft\W*Edge)\s*$", re.I)
+#: Brave, Vivaldi and Chromium only count after the site's name: "Sara Bareilles - Brave" is a song.
+_TAB_COUNT = re.compile(r"^\(\d+\+?\)\s+")
+_TAB_BROWSER = re.compile(r"\s+[-–—]\s+(?:Mozilla Firefox|Google Chrome|Microsoft\W*Edge)\s*$", re.I)
+_TAB_SITE = re.compile(r"\s+[-–—]\s+YouTube(?: Music)?(?:\s+[-–—]\s+(?:Chromium|Brave|Vivaldi))?\s*$", re.I)
 #: What a channel puts after the artist's name: "QueenVEVO", "Queen - Topic", "Queen Official".
 _CHANNEL = re.compile(r"\s*(?:VEVO|\s-\sTopic|\bOfficial(?:\s+Channel)?)\s*$", re.I)
 _VIDEO = re.compile(r"[\(\[][^\)\]]*\bvideo\b[^\)\]]*[\)\]]", re.I)
@@ -383,9 +384,9 @@ def from_video(title: str, artist: str) -> tuple[str, str]:
     """A video's name and channel as a song's: ``Queen - Bohemian Rhapsody (Official Video)`` by
     ``QueenVEVO`` is ``Bohemian Rhapsody`` by ``Queen``. Anything else comes back as it was."""
     title, artist = (title or "").strip(), (artist or "").strip()
-    bare = _TAB_COUNT.sub("", title)
-    while _TAB_SITE.search(bare):
-        bare = _TAB_SITE.sub("", bare)
+    bare = _TAB_SITE.sub("", _TAB_BROWSER.sub("", title))
+    if bare != title:                       # a tab's name: only there is a "(3) " in front a count
+        bare = _TAB_COUNT.sub("", bare)
     title = bare.strip() or title
     artist = _CHANNEL.sub("", artist).strip() or artist
     named = _named(title)

@@ -67,6 +67,19 @@ def test_a_broken_file_is_kept_aside_before_anything_is_written(tmp_path):
     assert kept.read_bytes() == broken                          # never overwritten either
 
 
+def test_one_bad_value_costs_only_that_setting(tmp_path):
+    """A wrong lyric_style made the whole file unreadable: every other setting went back to default."""
+    from dataclasses import fields
+
+    for field in fields(config.Settings):
+        if field.name == "theme":
+            continue
+        for bad in (None, "nonsense", -1, 1e999, [], {"a": 1}):
+            _file(tmp_path).write_text(json.dumps({"theme": "ruby", field.name: bad}), encoding="utf-8")
+            got = config.load(tmp_path)
+            assert got.theme == "ruby" and not getattr(got, "_problem", None), (field.name, bad)
+
+
 def test_a_write_is_all_or_nothing(tmp_path, monkeypatch):
     _file(tmp_path).write_text(json.dumps({"mode": "Tunnel"}), encoding="utf-8")
     settings = config.load(tmp_path)

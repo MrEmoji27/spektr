@@ -247,6 +247,9 @@ Built in code as Settings(chrome=False), which every caller
 writing that means literally. The boolean wins where the two
 disagree and the default is all the mode has to say.
 
+Every field takes any type without raising. One that raised (`lyric_style: null`) made `load` call the whole
+file unreadable, and every other setting went back to its default.
+
 ## `_clamp_number`
 
 *Line 274, on `if number != number:`:*

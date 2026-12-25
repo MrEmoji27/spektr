@@ -200,15 +200,16 @@ class Settings:
             self.word_pop = WORD_POP_DEFAULT       # "jump" too: the desktop has no hop
         # A ``file:`` style is kept when its file is gone: it draws Clean until the file is back.
         own = fontstyles.ownfonts.PREFIX
-        if self.lyric_style not in fontstyles.STYLES and not self.lyric_style.startswith(own):
+        if self.lyric_style not in fontstyles.STYLES and not str(self.lyric_style).startswith(own):
             self.lyric_style = fontstyles.LYRIC_DEFAULT
-        if self.tty_style.startswith(own):
+        if str(self.tty_style).startswith(own):
             pass
         elif self.tty_style not in fontstyles.STYLES or fontstyles.refusal(self.tty_style, "TTY"):
             self.tty_style = fontstyles.TTY_DEFAULT
         if self.lyric_size not in LYRIC_SIZES:
             self.lyric_size = LYRIC_SIZE_DEFAULT
         self.lyric_reading = self.lyric_reading is True
+        self.startup_check = self.startup_check is not False
         delay = _clamp_number(self.lyrics_delay_ms, -LYRICS_DELAY_MAX_MS, LYRICS_DELAY_MAX_MS, 0)
         self.lyrics_delay_ms = int(round(delay / LYRICS_DELAY_STEP_MS)) * LYRICS_DELAY_STEP_MS
         if self.lyric_line_backdrop not in NOW_LINE_BACKDROPS:
@@ -332,7 +333,7 @@ def load(config_dir: Path | None = None) -> Settings:
             values = {k: v for k, v in raw.items() if k in known}
             if "chrome_mode" not in values and "chrome" in values:
                 values["chrome_mode"] = CHROME_DEFAULT if values["chrome"] else "hidden"
-            if raw.get("eco_version", 0) < ECO_VERSION and values.get("eco") == "off":
+            if _clamp_number(raw.get("eco_version", 0), 0, ECO_VERSION, 0) < ECO_VERSION and values.get("eco") == "off":
                 values["eco"] = ECO_DEFAULT
             settings = Settings(**values).clamp()
             settings._extra = {k: v for k, v in raw.items() if k not in known}
