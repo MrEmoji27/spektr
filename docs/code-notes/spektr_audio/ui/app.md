@@ -665,7 +665,7 @@ modes read them (see `modes/lyric_line.md`).
 `notify` overrides Textual's: every notice becomes one of spektr's own banners
 (`ui/banner.py`, see [`banner`](banner.md)), not a Textual toast. It posts a
 `banner.Notice`, which is thread-safe; `on_notice` gives it to the `BannerRack`
-that `on_mount` puts on the screen, or keeps it in `_early_notices` until then.
+that `on_mount` puts on the screen, or keeps it in `_held_notices` until then.
 `banners_up` tells the visualiser's direct writer to wait while one is showing.
 Tests that stub `app.notify` bypass all of it.
 

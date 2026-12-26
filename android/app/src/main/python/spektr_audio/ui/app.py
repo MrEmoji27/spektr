@@ -576,7 +576,8 @@ class Spektr(App):
         _swallow_late_replies(self)
         _coalesce_sync_frames(self)
         self._banners: banner.BannerRack | None = None
-        self._early_notices: list[banner.Notice] = []
+        self._held_notices: list[banner.Notice] = []
+        self._welcoming = False     # the first start's question is coming or up: notices wait for its answer
         self._startup_notes = startup_notes or []
         self._last_crash = last_crash
         self._device = device
@@ -693,10 +694,17 @@ class Spektr(App):
         rack = getattr(self, "_banners", None)
         if self._exit:
             return      # closing: a banner can no longer be mounted, and trying ended spektr with an error
-        if rack is None:
-            self._early_notices.append(notice)
+        if rack is None or self._welcoming:
+            self._held_notices.append(notice)
         else:
             rack.raise_notice(notice)
+
+    def _show_held_notices(self) -> None:
+        """What came up before there was a rack, or behind the welcome question: the newest of each kind."""
+        held = {banner.key_of(n.title, n.message): n for n in self._held_notices}
+        self._held_notices.clear()
+        for notice in held.values():
+            self._banners.raise_notice(notice)
 
     @property
     def banners_up(self) -> bool:
@@ -733,9 +741,9 @@ class Spektr(App):
                         group="fonts", exclusive=True)
         self._banners = banner.BannerRack(id="banners")
         self.screen.mount(self._banners)
-        for notice in self._early_notices:
-            self._banners.raise_notice(notice)
-        self._early_notices.clear()
+        self._welcoming = bool(getattr(self.settings, "_first_run", False))
+        if not self._welcoming:
+            self._show_held_notices()
         self._ask_for_synchronized_output()
         if not self.settings.chrome:
             self._set_chrome(False)
@@ -756,7 +764,7 @@ class Spektr(App):
         self.set_interval(2.0, self._maybe_tip)
         if getattr(self.settings, "_problem", None):
             self.set_timer(2.5, self._show_config_problem)
-        if getattr(self.settings, "_first_run", False):
+        if self._welcoming:
             self.set_timer(1.6, self._offer_preset)
 
     def _offer_preset(self) -> None:
@@ -772,8 +780,15 @@ class Spektr(App):
         if yes:
             self._apply_preset()
         self._save_settings()
+        self._end_welcome()
         said = "the maker's setup is on" if yes else "spektr's defaults it is"
         self.notify(f"{said} · theme {self.settings.theme} · c changes anything", timeout=4)
+
+    def _end_welcome(self) -> None:
+        """The question is off the screen: the notices that waited behind it come up."""
+        self._welcoming = False
+        if not self._exit:
+            self._show_held_notices()
 
     def _apply_preset(self) -> None:
         from .. import presets
@@ -1021,6 +1036,8 @@ class Spektr(App):
             self._overlay = None
             w._on_done = None
             w.remove()
+            if isinstance(w, WelcomePanel):
+                self._end_welcome()
 
     def check_action(self, action, parameters) -> bool:
         return self._overlay is None

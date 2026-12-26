@@ -10,6 +10,10 @@ that differs through the same setter the settings panel uses for that row, so th
 retimes, eco re-plans, the chrome re-arms. `n` or escape: the defaults stay. Both save the
 settings file, with the random theme, so a second start is not a first start. `q` answers no and quits.
 
+Nothing covers the question. `_welcoming` is on from `on_mount` of a first start until the panel is gone, and while it is
+on every notice waits in `_held_notices`. `_end_welcome` then shows the newest of each kind, and the answer's own note after
+them. `q` closes the app before it answers, so none of them flash up on the way out.
+
 Settings handed in from code (tests, tools, benches) never carry `_first_run`: no panel over them.
 
 ## The line about flashing light

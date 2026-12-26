@@ -18,7 +18,7 @@ one-line flashes (`mode — Bars`, `sensitivity ×1.20`) and the structured ones
 `show()`, goes through it. It posts a `Notice` message, which is safe from any
 thread, as Textual's own `notify` is. `on_notice` drops it when the app is closing (nothing can be mounted then), else hands it to the `BannerRack`,
 mounted on the screen in `on_mount`; a notice that comes before the rack exists
-waits in `_early_notices`. Tests that replace `app.notify` with a stub still work:
+waits in `_held_notices`, and so does every one until the welcome question of a first start is answered. Tests that replace `app.notify` with a stub still work:
 nothing else calls the rack.
 
 ## The card (`Banner`)

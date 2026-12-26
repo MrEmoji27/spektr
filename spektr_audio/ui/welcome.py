@@ -61,5 +61,5 @@ class WelcomePanel(Widget):
 
     def action_leave(self) -> None:
         """q quits, as everywhere else: it did nothing here, on the first screen ever seen."""
+        self.app.exit()         # first: an app that is closing shows no more banners
         self.action_answer(False)
-        self.app.exit()

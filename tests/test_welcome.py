@@ -109,6 +109,44 @@ def test_q_quits_from_the_question(tmp_path):
     assert seen["file"]["theme"] == seen["theme"], "the theme it opened on is still kept"
 
 
+@pytest.mark.parametrize("how", ["y", "n", "closed"])
+def test_nothing_covers_the_question_and_what_waited_comes_after(tmp_path, how):
+    """The start-up "listening" note opened on top of the welcome, and later ones stacked over it."""
+    from spektr_audio.app import Spektr
+    from spektr_audio.ui import banner
+    from spektr_audio.ui.welcome import WelcomePanel
+
+    async def run() -> None:
+        app = Spektr(config_dir=tmp_path)
+        app.settings.splash = False
+        async with app.run_test(size=(100, 34)) as pilot:
+            asked = 0
+            for i in range(60):
+                await pilot.pause(0.1)
+                assert not app.query(banner.Banner), "a banner before the answer"
+                asked += bool(app.query(WelcomePanel))
+                if asked == 3:
+                    banner.show(app, "song titles", [("system", "old words")], severity="warning")
+                    banner.show(app, "song titles", [("system", "new words")], severity="warning")
+                if asked == 10:
+                    break
+            assert asked == 10
+            if how == "closed":
+                app._close_overlay()
+            else:
+                await pilot.press(how)
+            await pilot.pause(0.4)
+            up = {b.kind: b for b in app.query(banner.Banner)}
+            assert not app.query(WelcomePanel)
+            assert "song" in up and set(up) & {"listening", "audio"}, "what waited is shown"
+            assert len(up) == (2 if how == "closed" else 3), "each kind once, and the answer"
+            app.notify("later")
+            await pilot.pause(0.2)
+            assert "later" in {b.kind for b in app.query(banner.Banner)}, "and it is over: notices show at once"
+
+    asyncio.run(run())
+
+
 @pytest.mark.parametrize("first", ["notice", "exit"])
 def test_a_notice_while_closing_is_dropped(tmp_path, first):
     """It was mounted on an app already closing: MountError, instead of a clean end."""
