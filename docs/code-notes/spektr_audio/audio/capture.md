@@ -575,3 +575,14 @@ Two more holes, found on the next Linux run (still hung): the handler was regist
 pump that will not leave `record` after the join still deadlocks soundcard's drain: then
 `_close_open_streams` takes `soundcard.pulseaudio._pulse._shutdown` off the exit list
 (`atexit.unregister`). It only drains and disconnects; the OS closes the socket at exit.
+
+## Who holds the stream (2026-12-26)
+
+Opening a device takes a moment, and `set_source`, `next_source` and the default-output follower each start a new
+session (`_session`) on a thread of its own while the last one may still be opening. `_stream` therefore has one door:
+`_keep(stream, session)` puts a stream there under `_own` if its session is still the current one, and closes whatever
+loses. `_close` takes the stream out under the same lock before it stops it. `_shut` closes a stream even when stopping
+it raises.
+
+A stream dropped without a close is not a leak but a crash: PortAudio's own thread keeps calling the cffi callback after
+Python has freed it. Windows says access violation, and no `except` sees it.

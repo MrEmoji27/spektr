@@ -134,6 +134,13 @@ def paint_table() -> list[str]:
         rgb = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * np.power(lin, 1 / 2.4) - 0.055)
         out += ["#%02x%02x%02x" % tuple(int(v) for v in np.clip(np.rint(q * 255.0), 0, 255)) for q in rgb]
     return out
+
+
+def in_theme(cidx: np.ndarray, palette) -> np.ndarray:
+    """A picture's ``paint_table`` entries as the theme's: the same light, as drawn without ``own``."""
+    return palette.indices(LO + (1.0 - LO) * (np.asarray(cidx) % PAINT_LEVELS) / (PAINT_LEVELS - 1.0))
+
+
 #: A cell's light comes from the tree's light (these kinds), a bulb, the star or the sky.
 _BODY = (GROUND_K, TRUNK, TREE_K, BEAD, WIRE, BAUBLE, GIFT)
 

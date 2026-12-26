@@ -471,6 +471,8 @@ class Spektr(App):
         border-top: solid $accent 30%;
         color: $text-muted;
     }
+    /* A window a few columns wide left the list none, and Textual's list ends the app there. */
+    OptionList { min-width: 12; }
     Picker OptionList, SettingsPanel OptionList, HelpPanel OptionList {
         background: $surface;
         border: none;

@@ -402,6 +402,17 @@ class RingBuffer:
             return out
 
 
+def _shut(stream) -> None:
+    """Stop and close a stream; closed even when stopping it fails."""
+    if stream is None:
+        return
+    for step in (stream.stop, stream.close):
+        try:
+            step()
+        except Exception:  # noqa: BLE001 — a device that is gone
+            pass
+
+
 class Capture:
     """Opens the best available loopback source and feeds a RingBuffer."""
 
@@ -425,6 +436,7 @@ class Capture:
         self.notes: list[str] = []
         self._thread: threading.Thread | None = None
         self._session = 0
+        self._own = threading.Lock()        # who holds ``_stream``: see ``_keep``
         _CAPTURES.add(self)
 
     #: Set by stop(): a start that was put off (the app starts capture after its first frame)
@@ -439,8 +451,9 @@ class Capture:
             self._cands = None
             self.notes.append(f"enumeration on the calling thread failed: {exc}")
 
-        self._running = True
-        self._session += 1
+        with self._own:
+            self._running = True
+            self._session += 1
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
@@ -477,14 +490,28 @@ class Capture:
         time.sleep(0.05)
         self.start()
 
-    def _close(self) -> None:
-        if self._stream is not None:
-            try:
-                self._stream.stop()
-                self._stream.close()
-            except Exception:
-                pass
-            self._stream = None
+    def _close(self, session: int | None = None) -> None:
+        """Close what is open; with ``session``, only while that one is still the current one."""
+        with self._own:
+            if session is not None and session != self._session:
+                return
+            stream, self._stream = self._stream, None
+        _shut(stream)
+
+    def _keep(self, stream, session: int) -> bool:
+        """Make ``stream`` the open one, or close it when the source was changed while it opened.
+
+        Put over the new session's stream, as it was, that one lost its last reference while
+        PortAudio still called into it, and the whole process died (an access violation, not an
+        exception): the source changed a few times in a row could do it (2026-12-26)."""
+        with self._own:
+            if self._running and session == self._session:
+                old, self._stream = self._stream, stream
+                kept = True
+            else:
+                old, kept = stream, False
+        _shut(old)
+        return kept
 
     def _say(self, text: str) -> None:
         self.status = text
@@ -677,6 +704,7 @@ class Capture:
         last = None
         for rate in rates:
             for c in chans:
+                stream = None
                 try:
                     stream = sd.InputStream(
                         device=dev,
@@ -692,6 +720,7 @@ class Capture:
                     return stream
                 except Exception as exc:
                     last = exc
+                    _shut(stream)       # opened, but it would not start
         raise last
 
     def _run(self) -> None:
@@ -704,7 +733,7 @@ class Capture:
                 if not self._wait_retry(session):
                     break
                 self._cands = None
-                self._close()
+                self._close(session)
         finally:
             if mine:
                 _com_uninit()
@@ -737,12 +766,12 @@ class Capture:
             if not self._running or session != self._session:
                 return
             try:
-                self._stream = self._open_source(src)
+                stream = self._open_source(src)
             except Exception as exc:
                 last_err = f"{src.label} -> {explain_hresult(exc)}"
                 self._skipped.append(last_err)
                 continue
-            if not self._running or session != self._session:
+            if not self._keep(stream, session):
                 return
             return self._settle(src, session)
 
@@ -753,12 +782,12 @@ class Capture:
             if not self._running or session != self._session:
                 return
             try:
-                self._stream = self._open_source(src)
-                if not self._running or session != self._session:
-                    return
+                stream = self._open_source(src)
             except Exception as exc:
                 last_err = f"{src.label} -> {exc}"
                 continue
+            if not self._keep(stream, session):
+                return
             return self._settle(src, session)
 
         self._say(f"no audio source, looking again. last error: {last_err}")

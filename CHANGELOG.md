@@ -11,6 +11,18 @@ port version that is.
 
 ## Unreleased
 
+**Leaving Christmas Tree no longer ends spektr (2026-12-26).** Open the tree, let it stand for a second, press **m**:
+spektr was gone. The tree has 170 colours of its own, a theme has 64, and the change to the next mode painted the
+tree's numbers with the theme's list. Now the tree goes into the change in the theme's colours. The same mix-up had two
+smaller ways in: a flash of wrong colours as the tree came up, and a repaint right after leaving an animated theme.
+
+**Changing the sound source quickly no longer kills spektr (2026-12-26).** Two sources could be opening at once, and the
+late one took the other's place without closing it. The sound driver then called into memory that was gone, and the
+whole program died without a word. Now every source that is opened is closed once, by whoever opened it.
+
+**Tiny windows (2026-12-26).** With a list or the settings open, a window six columns wide or less ended spektr. So did
+pixels in a window too short to leave the picture a row. Twin Storms was switched off in a tall, narrow window.
+
 **Nothing covers the welcome question (2026-12-26).** On a first start the "listening" note came up just as the
 question did, and warnings stacked on top of it. Now every notice waits until the question is answered, then shows.
 

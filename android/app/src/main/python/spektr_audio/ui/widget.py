@@ -293,6 +293,7 @@ class AudioVisualizer(Widget):
         self._cpu_mark = time.process_time()
         self._last_frame: tuple | None = None
         self._last_frame_mode: str | None = None
+        self._last_paint = ""                    # what it was drawn to be painted with (``_own_paint``)
         self._frozen_old: tuple | None = None
         self._sixel_text: set[str] = set()
         self._sixel_single: set[str] = set()
@@ -600,9 +601,14 @@ class AudioVisualizer(Widget):
         self._dissolve_started = time.monotonic()
         self._dissolve_quick = quick
         self._dissolve_push = 0.0
-        self._frozen_old = (
-            self._last_frame if self._last_frame_mode == source else None
-        )
+        old = self._last_frame if self._last_frame_mode == source else None
+        if old is not None and self._last_paint:
+            # The tree's 170 colours; a morph is painted with the theme's 64. Handed on as it was,
+            # leaving Christmas Tree ended spektr with an IndexError (2026-12-26).
+            from ..modes.christmas import in_theme
+
+            old = (old[0], in_theme(old[1], self.palette))
+        self._frozen_old = old
         # The old mode's last picture is this morph's first old frame: the switch's first frame
         # draws the new mode only (2026-11-17).
         self._old_last = (source, self._frozen_old) if self._frozen_old is not None else None
@@ -1208,8 +1214,18 @@ class AudioVisualizer(Widget):
         laying its light (``_rainbow_style``) the paint table ``_animate_ramp`` points into, or
         the tree's own colours (``XMAS_THEME``). ``name``: a mode drawn off the screen's own
         picture (a banner's), painted as that mode would be."""
+        p = self._palette_for(self.mode_name if name is None else name)
+        if name is not None:
+            return p
+        if p is not getattr(self, "_painted_with", p):
+            # The same indices mean other colours now: everything is drawn again.
+            self._screen.forget()
+        self._painted_with = p
+        return p
+
+    def _palette_for(self, name: str) -> Palette:
         p = self.palette
-        if self._own_paint(self.mode_name if name is None else name) == XMAS_THEME:
+        if self._own_paint(name) == XMAS_THEME:
             if self._xmas_pal is None or self._xmas_pal.transparent != p.transparent:
                 self._xmas_pal = xmas_palette(p.transparent)
             p = self._xmas_pal
@@ -1219,12 +1235,6 @@ class AudioVisualizer(Widget):
                 self._table_pal = Palette(p.theme, p.transparent, table=True)
                 self._table_key = key
             p = self._table_pal
-        if name is not None:
-            return p
-        if p is not getattr(self, "_painted_with", p):
-            # The same indices mean other colours now: everything is drawn again.
-            self._screen.forget()
-        self._painted_with = p
         return p
 
     def _lyrics_view(self, name: str, frame, dt: float):
@@ -1798,6 +1808,9 @@ class AudioVisualizer(Widget):
                 self._frozen_old = None
                 self._old_last = None
                 self._refresh_mode_window()
+                if self._own_paint(self.mode_name):
+                    # Drawn above for the morph, in the theme's colours: again in its own.
+                    out = self._render_own(self.mode_name, frame, w, h, 0)
             else:
                 if onsets:
                     self._dissolve_push = min(
@@ -1826,6 +1839,7 @@ class AudioVisualizer(Widget):
             out = (mended, *out[1:])
         self._last_frame = out
         self._last_frame_mode = self.mode_name
+        self._last_paint = self._own_paint(self.mode_name)
 
         if len(out) == 3:
             codes, cidx, bidx = out
@@ -1895,7 +1909,8 @@ class AudioVisualizer(Widget):
         name = self.mode_name
         out = getattr(self, "_last_frame", None)
         if (w < 4 or h < 1 or out is None or name in mode_registry.LYRIC_MODES or self.settings.barebones
-                or getattr(self, "_last_frame_mode", None) != name):
+                or getattr(self, "_last_frame_mode", None) != name
+                or self._last_paint != self._own_paint(name)):
             return None
         codes, cidx = out[0], out[1]
         bidx = out[2] if len(out) == 3 else None
@@ -1911,7 +1926,7 @@ class AudioVisualizer(Widget):
         self._post_seen = postcard_view.remember(postcard_view.light(codes, bidx), self._post_seen)
         self._post_box = postcard_view.frame(*codes.shape, w, h, self._post_seen, self._post_box)
         bright, colour = postcard_view.thumbnail(codes, cidx, bidx, w, h, self._post_box)
-        rows = postcard_view.to_text(bright, colour, self._paint_palette().hexes, paper)
+        rows = postcard_view.to_text(bright, colour, self._palette_for(name).hexes, paper)
         self._post_cache = (key, rows, now)
         return rows
 
@@ -2063,7 +2078,7 @@ class AudioVisualizer(Widget):
         if pixels and self._stage_takes(scale):
             grid = (codes, cidx, bidx, clear) if self._stage_grid() else None
             self._paint_stage(region, skip, grid=grid)
-            self._shown = (region, codes, cidx, bidx, clear, 1, True)
+            self._shown = (region, codes, cidx, bidx, clear, 1, True, self._palette_for(self.mode_name))
             self._note_build(started)
             return
         self._stage_sent = None
@@ -2072,7 +2087,7 @@ class AudioVisualizer(Widget):
         native = pixels and bool(getattr(self, "_native_items", (1, []))[1])             and self.mode_name in mode_registry.LYRIC_MODES
         if bidx is None and pixels and not native:
             if self._paint_sixel(region, codes, cidx, scale, skip):
-                self._shown = (region, codes, cidx, None, None, scale, True)
+                self._shown = (region, codes, cidx, None, None, scale, True, self._palette_for(self.mode_name))
                 self._note_build(started)
                 self._judge_double((time.perf_counter() - started) * 1000.0, scale)
                 return
@@ -2090,7 +2105,7 @@ class AudioVisualizer(Widget):
         frame = self._screen.take_undo() + self._screen.frame(codes, cidx, bidx, self._paint_palette(), clear, skip)
         if frame or moved:
             frame += self._screen.text_over(self.palette, skip)
-        self._shown = (region, codes, cidx, bidx, clear, 1, False)
+        self._shown = (region, codes, cidx, bidx, clear, 1, False, self._palette_for(self.mode_name))
         self._note_build(started)
         self._painted_nothing = not frame
         if not frame:
@@ -2201,7 +2216,7 @@ class AudioVisualizer(Widget):
         if not (0 <= r < region.height and 0 <= c < region.width) or codes is None:
             return None
         s = max(1, int(codes.shape[0]) // max(1, region.height))
-        pal = self._paint_palette()
+        pal = shown[7]
         hexes = pal.hexes
         back = np.array(hex_to_rgb(getattr(pal.theme, "bg", None) or "#000000"), dtype=np.float64)
         total = np.zeros(3)
@@ -2245,6 +2260,8 @@ class AudioVisualizer(Widget):
 
     def _paint_sixel(self, region, codes, cidx, scale: int = 1, skip=None, rows=None) -> bool:
         """The frame as sixel (render/sixel.py), if it is made of dots; False to use text. With ``rows`` (first, past the last) only those rows are sent, bare, to ride inside Textual's own write (``ride_along``)."""
+        if region.height < 1 or region.width < 1:
+            return False        # a window so short that the deck takes every row
         if self._kitty_wanted():
             return self._paint_kitty(region, codes, cidx, scale, skip, rows)
         if not sixel.is_dots(codes):
@@ -2398,9 +2415,11 @@ class AudioVisualizer(Widget):
         shown = getattr(self, "_shown", None)
         if shown is None or not self._painting_directly() or self._under_splash():
             return
-        region, codes, cidx, bidx, clear, scale, pixels = shown
+        region, codes, cidx, bidx, clear, scale, pixels, painted = shown
         if self._direct_region() != region or pixels != self._sixel_up:
             return
+        if self._palette_for(self.mode_name) is not painted:
+            return      # another theme or mode since: its numbers mean other colours, or none. The next tick draws it all
         h = region.height
         spans = getattr(update, "spans", None)
         if spans is not None and getattr(update, "chops", None) is not None:

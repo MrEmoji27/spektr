@@ -1426,3 +1426,17 @@ it over the Shift+F list and the free fonts (`_blocked_note`), after the style r
 "needs sixel", "see-through", or "Windows only" where there is no GDI) and in the notice when a font is kept. Lyric
 Line's grid letters are cells, not real text: they work everywhere, and its note says so.
 `tests/test_fonts_blocked.py`.
+
+## Which table a picture's numbers point into (2026-12-26)
+
+`cidx` is an index, and there are three tables: a theme's ramp (64), an animated theme's paint table, the tree's
+`paint_table` (170). A picture kept from an earlier frame must be painted with the table it was drawn for:
+
+- `_last_paint` says what `_last_frame` was drawn for. `_start_morph` hands the tree over through
+  `christmas.in_theme` (group and level to the theme's own index for that light), because a morph is painted with the theme.
+- `_shown` carries its palette as its last entry. `ride_along` compares it with `_palette_for(mode)` and leaves the
+  picture to the next tick when they differ. It does not ask `_painted_with`: a banner's postcard sets that too.
+- `_palette_for` only answers. `_paint_palette` also remembers, and forgets the cells when the table changed.
+- When a morph into the tree ends, the frame was drawn for the morph: `_picture` draws the tree again in its own colours.
+
+`tests/test_stale_colours.py`.

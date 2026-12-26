@@ -867,7 +867,7 @@ def test_the_widget_reads_the_pictures_colour_in_a_cell():
     top = len(viz.palette.hexes) - 1
     codes = np.array([[0x28FF, 0x2800], [0x28FF, 0x2800]], dtype=np.int64)     # one cell full, one empty
     cidx = np.full((2, 2), top, dtype=np.int64)
-    viz._shown = (Region(10, 5, 2, 2), codes, cidx, None, None, 1, True)
+    viz._shown = (Region(10, 5, 2, 2), codes, cidx, None, None, 1, True, viz.palette)
     lit, empty = viz.glass_colour(10, 5), viz.glass_colour(11, 5)
     assert lit == viz.palette.hexes[top].lower() or lit.lower() == viz.palette.hexes[top].lower()
     assert empty.lower() == (viz.palette.theme.bg or "#000000").lower()

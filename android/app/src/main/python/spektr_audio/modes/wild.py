@@ -297,7 +297,7 @@ def _storm_advance(ctx: Ctx, p: dict):
 
     def seed():
         rng = np.random.default_rng(5)
-        reach = min(0.95, _TS_EYE * aspect * 0.95)
+        reach = max(0.12, min(0.95, _TS_EYE * aspect * 0.95))    # a very tall, narrow window: one thin ring
         rest = rng.uniform(0.12, reach, _TS_N).astype(np.float32)
         return {
             "rng": rng, "rest": rest, "rad": rest.copy(),
