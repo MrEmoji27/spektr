@@ -96,10 +96,12 @@ def test_an_exception_that_ends_the_app_leaves_a_report(where, tmp_path):
 
 
 def test_the_next_start_says_spektr_crashed(where, tmp_path):
+    from spektr_audio import config
     from spektr_audio.app import Spektr
     from spektr_audio.ui import banner
 
     path = crash.write("crash", "boom")
+    config.save(config.load(tmp_path), tmp_path)    # not a first start: there it waits for the welcome question
     seen = {}
 
     async def run() -> None:

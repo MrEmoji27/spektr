@@ -481,7 +481,10 @@ def test_a_replaced_notice_flashes_and_types_again_and_a_leaving_one_folds(tmp_p
             seen["flash"] = card.flash_until > card.born and card.born > born
             seen["open"] = card.region.height
             card.dismiss()
-            await pilot.pause(0.15)
+            for _ in range(40):         # a busy machine may not have folded it a step yet
+                await pilot.pause(0.05)
+                if card.region.height < seen["open"]:
+                    break
             seen["folding"] = card.region.height
             seen["x"] = (card.region.x, float(card.styles.opacity))
 
