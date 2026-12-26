@@ -70,6 +70,11 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > covers the welcome question any more, and `q` quits from it. A notice while spektr closes no longer ends it with an
 > error. Lyrics are found for a song called Brave. One wrong font style in the settings file no longer resets the
 > rest. The same `SPEKTR_FORCE=1` line gets them.
+>
+> **And once more, 26 December 2026 at 06:19 UTC. Get this one.** Leaving Christmas Tree closed spektr with an error:
+> open the tree, wait a second, press `m`. Fixed. Changing the sound source quickly could close it too, and so could a
+> tiny window with a list open. Fixed. All four files, still 0.7.0, same `SPEKTR_FORCE=1` line. pip installs have
+> the Christmas Tree error until the next version.
 
 > [!TIP]
 > **Windows, one line, no Python needed.** Paste this into PowerShell:
