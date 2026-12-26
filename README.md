@@ -65,6 +65,11 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > a font that cannot show says why, in the font list and in the settings. The Windows files also get what the
 > Linux file got the day before: lyrics for videos playing in a browser, and the plain message about the lyrics
 > site. Use the `SPEKTR_FORCE=1` line above to get them.
+>
+> **Windows and Linux files again, 26 December 2026 at 04:56 UTC.** All four, still 0.7.0. Fixed in them: nothing
+> covers the welcome question any more, and `q` quits from it. A notice while spektr closes no longer ends it with an
+> error. Lyrics are found for a song called Brave. One wrong font style in the settings file no longer resets the
+> rest. The same `SPEKTR_FORCE=1` line gets them.
 
 > [!TIP]
 > **Windows, one line, no Python needed.** Paste this into PowerShell:
