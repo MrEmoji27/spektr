@@ -1,6 +1,7 @@
 """Linux: the display refresh rate, and MPRIS players over D-Bus."""
 from __future__ import annotations
 
+import asyncio
 import re
 import subprocess
 import time
@@ -60,8 +61,14 @@ def _parse_wlr(text: str) -> float:
     return best
 
 
+#: How long one player may take to answer: one that hangs must not hide the others.
+PLAYER_TIMEOUT_S = 1.0
+
+_PLAYER = "org.mpris.MediaPlayer2."
+
+
 async def _linux() -> Track | None:
-    """MPRIS over the session D-Bus."""
+    """MPRIS over the session D-Bus: the player that plays, else the first one that has a title."""
     try:
         from dbus_next import BusType
         from dbus_next.aio import MessageBus
@@ -70,56 +77,54 @@ async def _linux() -> Track | None:
 
     bus = await MessageBus(bus_type=BusType.SESSION).connect()
     try:
-        dbus_intro = await bus.introspect("org.freedesktop.DBus", "/org/freedesktop/DBus")
-        dbus_obj = bus.get_proxy_object(
-            "org.freedesktop.DBus", "/org/freedesktop/DBus", dbus_intro
-        )
-        names = await dbus_obj.get_interface("org.freedesktop.DBus").call_list_names()
-        players = [n for n in names if n.startswith("org.mpris.MediaPlayer2.")]
-        if not players:
-            return None
-
-        fallback: Track | None = None
-        for name in players:
-            try:
-                track, playing = await _mpris_player(bus, name)
-            except Exception:  # noqa: BLE001 — a player that answers badly must not hide the others
-                continue
-            if track is None:
-                continue
-            if playing:
-                return track
-            if fallback is None:
-                fallback = track
-        return fallback
+        names = await _call(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                            "org.freedesktop.DBus", "ListNames")
+        # A player that answers badly, or never, must not hide the others.
+        answers = await asyncio.gather(
+            *(asyncio.wait_for(_mpris_player(bus, n), PLAYER_TIMEOUT_S) for n in names if n.startswith(_PLAYER)),
+            return_exceptions=True)
+        found = [a for a in answers if not isinstance(a, BaseException) and a[0] is not None]
+        return next((track for track, playing in found if playing), found[0][0] if found else None)
     finally:
         bus.disconnect()
 
 
+async def _call(bus, dest: str, path: str, interface: str, member: str, *args: str):
+    """Call a method that takes strings, and return its one answer.
+
+    A bare message, not a proxy object: a proxy is built from the player's description of itself, and
+    Chromium's leaves out ``org.freedesktop.DBus.Properties``, though it answers it.
+    """
+    from dbus_next import Message, MessageType
+
+    reply = await bus.call(Message(destination=dest, path=path, interface=interface, member=member,
+                                   signature="s" * len(args), body=list(args)))
+    if reply.message_type != MessageType.METHOD_RETURN:
+        raise RuntimeError(f"{dest} {member}: {reply.error_name}")
+    return reply.body[0]
+
+
 async def _mpris_player(bus, name: str) -> tuple[Track | None, bool]:
     """One MPRIS player's current track and whether it's actually playing."""
-    intro = await bus.introspect(name, "/org/mpris/MediaPlayer2")
-    obj = bus.get_proxy_object(name, "/org/mpris/MediaPlayer2", intro)
-    props = obj.get_interface("org.freedesktop.DBus.Properties")
+    async def get(what: str):
+        value = await _call(bus, name, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties",
+                            "Get", _PLAYER + "Player", what)
+        return value.value
 
-    status = await props.call_get("org.mpris.MediaPlayer2.Player", "PlaybackStatus")
-    playing = status.value == "Playing"
-
-    meta = await props.call_get("org.mpris.MediaPlayer2.Player", "Metadata")
-    fields = meta.value
-    title_v = fields.get("xesam:title")
-    artist_v = fields.get("xesam:artist")
-    title = (title_v.value or "").strip() if title_v else ""
+    playing = await get("PlaybackStatus") == "Playing"
+    fields = {key: value.value for key, value in (await get("Metadata")).items()}
+    title = fields.get("xesam:title")
+    title = title.strip() if isinstance(title, str) else ""
     if not title:
         return None, playing
-    artist = ", ".join(artist_v.value) if artist_v and artist_v.value else ""
+    artist = fields.get("xesam:artist") or ""
+    if not isinstance(artist, str):             # a list by the book, one string from some players
+        artist = ", ".join(str(a) for a in artist)
     timing: dict = {"playing": playing, "at": time.monotonic()}
     try:
-        length_v = fields.get("mpris:length")
-        if length_v and length_v.value:
-            timing["duration"] = float(length_v.value) / 1e6
-        pos = await props.call_get("org.mpris.MediaPlayer2.Player", "Position")
-        timing["position"] = float(pos.value) / 1e6
+        if fields.get("mpris:length"):
+            timing["duration"] = float(fields["mpris:length"]) / 1e6
+        timing["position"] = float(await get("Position")) / 1e6
     except Exception:  # noqa: BLE001 — many players do not expose a position
         timing.pop("position", None)
     return Track(title=title, artist=artist, **timing), playing

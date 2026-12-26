@@ -164,41 +164,28 @@ def check_windows_blank_title_is_nothing() -> list[str]:
 
 # ── Linux: MPRIS over D-Bus ───────────────────────────────────────────────────
 
-def _fake_dbus_next(players: list[tuple[str, str | None, str | None, str]]):
-    """``players``: (bus name, title, artist, PlaybackStatus) tuples."""
+def _fake_dbus_next(players: list[tuple[str, object, object, str]]):
+    """``players``: (bus name, title, artist, PlaybackStatus) tuples; status "hung" never answers.
 
-    class FakeDBusListing:
-        async def call_list_names(self):
-            return ["org.freedesktop.DBus"] + [p[0] for p in players]
+    It answers messages and nothing else. No player describes itself here: Chromium's description leaves
+    out the very interface its song is read from, so a reader that needs one fails on it.
+    """
+    songs = {p[0]: p[1:] for p in players}
 
-    class FakePlayerProps:
-        def __init__(self, title, artist, status):
-            self._title, self._artist, self._status = title, artist, status
-
-        async def call_get(self, iface, prop):
-            if prop == "PlaybackStatus":
-                return _Variant(self._status)
-            if prop == "Metadata":
-                meta = {}
-                if self._title:
-                    meta["xesam:title"] = _Variant(self._title)
-                if self._artist:
-                    meta["xesam:artist"] = _Variant([self._artist])
-                return _Variant(meta)
-            raise KeyError(prop)
-
-    class FakeProxyObject:
-        def __init__(self, name):
-            self._name = name
-
-        def get_interface(self, iface):
-            if iface == "org.freedesktop.DBus":
-                return FakeDBusListing()
-            if iface == "org.freedesktop.DBus.Properties":
-                for name, title, artist, status in players:
-                    if name == self._name:
-                        return FakePlayerProps(title, artist, status)
-            raise RuntimeError(f"unexpected interface {iface!r} for {self._name!r}")
+    async def answer(msg):
+        if msg.member == "ListNames":
+            return ["org.freedesktop.DBus", *songs]
+        assert (msg.interface, msg.member) == ("org.freedesktop.DBus.Properties", "Get")
+        assert msg.signature == "ss" and msg.body[0] == "org.mpris.MediaPlayer2.Player"
+        title, artist, status = songs[msg.destination]
+        if status == "hung":
+            await asyncio.sleep(60)
+        if msg.body[1] == "PlaybackStatus":
+            return _Variant(status)
+        if msg.body[1] == "Metadata":
+            meta = {"xesam:title": title, "xesam:artist": [artist] if type(artist) is str else artist}
+            return _Variant({k: _Variant(v) for k, v in meta.items() if v})
+        return None                             # Position: this player has none
 
     class FakeBus:
         def __init__(self, bus_type=None):
@@ -207,17 +194,18 @@ def _fake_dbus_next(players: list[tuple[str, str | None, str | None, str]]):
         async def connect(self):
             return self
 
-        async def introspect(self, name, path):
-            return object()  # opaque — only fed back into get_proxy_object
-
-        def get_proxy_object(self, name, path, intro):
-            return FakeProxyObject(name)
+        async def call(self, msg):
+            body = await answer(msg)
+            kind = "error" if body is None else "return"
+            return types.SimpleNamespace(message_type=kind, body=[body], error_name="NotSupported")
 
         def disconnect(self):
             pass
 
     dbus_next_mod = types.ModuleType("dbus_next")
     dbus_next_mod.BusType = types.SimpleNamespace(SESSION="session")
+    dbus_next_mod.Message = types.SimpleNamespace
+    dbus_next_mod.MessageType = types.SimpleNamespace(METHOD_RETURN="return")
     aio_mod = types.ModuleType("dbus_next.aio")
     aio_mod.MessageBus = FakeBus
 
@@ -460,6 +448,31 @@ def test_linux_a_player_that_answers_badly_does_not_hide_the_others() -> None:
     finally:
         _restore(saved)
     assert track is not None and track.title == "Real Track"
+
+
+def _linux_track(*players):
+    saved = _install(_fake_dbus_next(list(players)))
+    try:
+        return asyncio.run(nowplaying._linux())
+    finally:
+        _restore(saved)
+
+
+def test_linux_a_player_that_never_answers_does_not_hide_the_others(monkeypatch) -> None:
+    from spektr_audio.platform import linux
+
+    monkeypatch.setattr(linux, "PLAYER_TIMEOUT_S", 0.1)
+    track = _linux_track(("org.mpris.MediaPlayer2.frozen", "Old", "Old", "hung"),
+                         ("org.mpris.MediaPlayer2.real", "Real Track", "Real Artist", "Playing"))
+    assert track is not None and track.title == "Real Track"
+
+
+def test_linux_an_artist_given_as_plain_text_is_not_spelled_out() -> None:
+    class Text(str):                    # not wrapped into a list by the fake
+        pass
+
+    track = _linux_track(("org.mpris.MediaPlayer2.odd", "Song", Text("Ana"), "Playing"))
+    assert track is not None and track.artist == "Ana", "not A, n, a"
 
 
 def _reader_file_gone(monkeypatch) -> None:

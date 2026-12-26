@@ -494,6 +494,10 @@ back are timed, so the mode can show the line being sung and sweep through it.
 | No lyrics found for this song | none of lrclib.net, Kugou, Kuwo, NetEase, QQ Music and JioSaavn has that title and artist |
 | Could not reach the lyrics site | lrclib.net did not answer: no network, a DNS blocker, a firewall, a wrong clock, or it is busy. It asks again every 20 seconds. `spektr --doctor` says which, under **lyrics lookup** |
 
+**Linux, and the music plays in Chromium.** spektr said "Waiting for the song title" and stayed there. It is fixed
+in the code (26 December 2026); the 0.7.0 on PyPI still has it. To see what your player tells the system, run
+`playerctl -a metadata`: a title there and none in spektr is a bug worth reporting. Nothing there means the player says nothing.
+
 **A video in the browser.** The player gives the video's name and the channel, not the song and the artist.
 spektr reads `Queen - Bohemian Rhapsody (Official Video)` by `QueenVEVO` as the song by Queen. A film with
 a story round the song is longer than the song: its words come without times.

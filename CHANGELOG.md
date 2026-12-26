@@ -11,6 +11,12 @@ port version that is.
 
 ## Unreleased
 
+**Linux: song titles and lyrics from Chromium browsers (2026-12-26).** Music playing in Chromium had no title in spektr,
+so no lyrics either: "Waiting for the song title", for good. spektr first read how a player describes itself, and
+Chromium's description leaves out the part the song is read from. spektr now asks for the song and skips the
+description. Every browser built on Chromium that answers the same way is covered. A player that hangs no longer hides
+the others, and an artist given as plain text is no longer spelled out letter by letter.
+
 **Leaving Christmas Tree no longer ends spektr (2026-12-26).** Open the tree, let it stand for a second, press **m**:
 spektr was gone. The tree has 170 colours of its own, a theme has 64, and the change to the next mode painted the
 tree's numbers with the theme's list. Now the tree goes into the change in the theme's colours. The same mix-up had two
