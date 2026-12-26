@@ -576,7 +576,7 @@ pump that will not leave `record` after the join still deadlocks soundcard's dra
 `_close_open_streams` takes `soundcard.pulseaudio._pulse._shutdown` off the exit list
 (`atexit.unregister`). It only drains and disconnects; the OS closes the socket at exit.
 
-## Who holds the stream (2026-12-26)
+## Who holds the stream
 
 Opening a device takes a moment, and `set_source`, `next_source` and the default-output follower each start a new
 session (`_session`) on a thread of its own while the last one may still be opening. `_stream` therefore has one door:

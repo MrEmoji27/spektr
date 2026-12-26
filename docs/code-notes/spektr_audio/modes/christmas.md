@@ -148,3 +148,9 @@ light up with no music (terminal only: the app shows a preview before capture).
 - `paint_table` starts darker (0.07 linear) so the unlit tree reads unlit.
 - The string of lights starts at phase -pi/2 - 0.06: the left edge, just coming round to the front.
   Begun at 0.6 it started mid-front at the narrow top: a stub of two bulbs, then behind the tree.
+
+## `in_theme`
+
+The tree's own numbers (`tint * PAINT_LEVELS + level`, 170 of them) mean nothing in a theme's table of 64. A change to
+another mode is painted with the theme, so the tree goes into it through `in_theme`: the tint is dropped, the level
+becomes the theme's colour for the same light, as the tree is drawn without `ctx.paint`.

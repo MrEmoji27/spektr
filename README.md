@@ -73,8 +73,14 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 >
 > **And once more, 26 December 2026 at 06:19 UTC. Get this one.** Leaving Christmas Tree closed spektr with an error:
 > open the tree, wait a second, press `m`. Fixed. Changing the sound source quickly could close it too, and so could a
-> tiny window with a list open. Fixed. All four files, still 0.7.0, same `SPEKTR_FORCE=1` line. pip installs have
-> the Christmas Tree error until the next version.
+> tiny window with a list open. Fixed. All four files, still 0.7.0, same `SPEKTR_FORCE=1` line.
+>
+> **Installed with pip?** PyPI has the first 0.7.0, with the Christmas Tree error, until the next version. This puts the
+> code as it is today over it:
+>
+> ```bash
+> pip install --force-reinstall --no-deps https://github.com/MrEmoji27/spektr/archive/refs/heads/main.zip
+> ```
 
 > [!TIP]
 > **Windows, one line, no Python needed.** Paste this into PowerShell:
@@ -651,6 +657,11 @@ loadout are all remembered between runs.
 > recording is picked. Answers are kept in memory while spektr runs and are gone when it quits; nothing
 > about your songs is written to disk. If nothing appears, the reasons and
 > what to do about them are in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
+
+**No lyrics on Linux?** The screen says which of two things it is. "Waiting for the song title": your player does not
+tell the system what it plays, or it is Chromium and your spektr is from before that was fixed. "No lyrics found" for
+every song: the title is there and the lookup comes back empty. Two commands find out why, in
+[docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
 
 **Lyrics in the song's own script, in the terminal.** Press `c`, **lyrics script: Native
 script**. This is for scripts a cell cannot hold: Hindi, Tamil, Bengali, Arabic, Persian, Thai and

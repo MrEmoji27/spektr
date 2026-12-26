@@ -395,3 +395,7 @@ an arc snaps to a new shape; unstruck, it eases toward its next shape (`aims`, `
 0.15 s) instead of holding then jumping. On acid (docs probe family_probe): movement 4.5x, still
 frames 47 % to 23 %, light range 0.16 to 0.40.
 
+## Twin Storms in a tall, narrow window
+
+A particle starts between radius 0.12 and `reach`, and `reach` shrinks with the window's aspect. In a 6 by 50 window it
+would fall under 0.12, and a random number from an empty range is an error. So it never goes below 0.12: one thin ring.

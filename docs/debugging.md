@@ -306,7 +306,7 @@ changes.
 
 **Fix.** Nothing is broken; spektr just cannot read titles on this system, or
 your player does not publish them. Everything else works. On Linux, use a player
-that supports MPRIS (most do).
+that supports MPRIS (most do). Chromium does, and older programs could not read it: see [Lyrics](#lyrics).
 
 **0.7.0 dies seconds after it starts.** The last line says `No module named
 'spektr_audio.platform.windows'` or `.linux`. The first 0.7.0 programs for Windows and Linux were packed
@@ -318,7 +318,8 @@ stops. Make it install again:
 - Linux: `curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_FORCE=1 sh`
 - `spektr.exe`, the setup or the zip, taken by hand: download it again.
 
-Your settings stay. pip, macOS and Android never had this.
+Your settings stay. pip, macOS and Android never had this. A pip install gets today's code, fixes included, with
+`pip install --force-reinstall --no-deps https://github.com/MrEmoji27/spektr/archive/refs/heads/main.zip`.
 
 **Android: no previous / play / next in the deck.** They show only while a player reports a
 song, the same thing that puts the title at the top. No title, no buttons: switch on notification
@@ -494,17 +495,21 @@ back are timed, so the mode can show the line being sung and sweep through it.
 | No lyrics found for this song | none of lrclib.net, Kugou, Kuwo, NetEase, QQ Music and JioSaavn has that title and artist |
 | Could not reach the lyrics site | lrclib.net did not answer, or refused, or a filter answered in its place: no network, a DNS blocker, a firewall, a login page, a wrong clock, or it is busy. It asks again every 20 seconds. `spektr --doctor` says which, under **lyrics lookup** |
 
-**"No lyrics found" for every song.** Up to the files of 26 December 2026 this can also mean that the site refused to
-answer; the first 0.7.0, which pip still has, says it for any failed connection. Find out which:
+**"No lyrics found" for every song.** One song without words is normal. Every song is not: something is in the way.
+The programs up to 26 December 2026, 06:19 UTC, also say it when the site refuses to answer or a filter answers in its
+place. The first ones, and the 0.7.0 on PyPI, say it for any failed connection. Newer code says "Could not reach the
+lyrics site" for all of these. Find out which it is:
 
 - `curl -sS -o /dev/null -w '%{http_code}\n' 'https://lrclib.net/api/search?q=queen'` must print `200`. Anything else is
   the network: a VPN, a DNS blocker, a filter.
 - `lyrics-misses.txt` in spektr's settings folder lists the songs the site knew nothing about: the time, the title, the
   artist and the length in seconds, as your player gave them. A strange title or length there is the reason.
-  No such file: the site never answered.
+  Every song fails and there is no such file: the site never answered.
+- An old program says 0.7.0 too, and the install line skips it. Install with `SPEKTR_FORCE=1`, see [Now playing](#now-playing).
 
-**Linux, and the music plays in Chromium.** spektr said "Waiting for the song title" and stayed there. It is fixed
-in the code (26 December 2026); the 0.7.0 on PyPI still has it. To see what your player tells the system, run
+**Linux, and the music plays in Chromium.** spektr says "Waiting for the song title" and stays there. The Linux programs
+up to 26 December 2026, 06:19 UTC, and the 0.7.0 on PyPI do this. The code since then reads the song.
+Firefox, mpv (with mpv-mpris) and VLC work in all of them. To see what your player tells the system, run
 `playerctl -a metadata`: a title there and none in spektr is a bug worth reporting. Nothing there means the player says nothing.
 
 **A video in the browser.** The player gives the video's name and the channel, not the song and the artist.

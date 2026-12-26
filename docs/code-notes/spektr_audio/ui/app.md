@@ -994,3 +994,8 @@ nothing. So an empty box means look again in 50 ms, up to 40 times.
 ## `_flash_rows` and `_about_mode`
 
 The help page and the mode list read `modes.FLASHES`; no list of names is written twice in the app.
+
+## `OptionList { min-width: 12 }`
+
+Panels take a share of the window. A few columns wide, the share left a list no column at all, and Textual's
+`OptionList` raises while it lays that out. With a least width the list is cut at the edge instead.

@@ -1427,7 +1427,7 @@ it over the Shift+F list and the free fonts (`_blocked_note`), after the style r
 Line's grid letters are cells, not real text: they work everywhere, and its note says so.
 `tests/test_fonts_blocked.py`.
 
-## Which table a picture's numbers point into (2026-12-26)
+## Which table a picture's numbers point into
 
 `cidx` is an index, and there are three tables: a theme's ramp (64), an animated theme's paint table, the tree's
 `paint_table` (170). A picture kept from an earlier frame must be painted with the table it was drawn for:
@@ -1440,3 +1440,8 @@ Line's grid letters are cells, not real text: they work everywhere, and its note
 - When a morph into the tree ends, the frame was drawn for the morph: `_picture` draws the tree again in its own colours.
 
 `tests/test_stale_colours.py`.
+
+## `_paint_sixel` and an empty region
+
+A window short enough leaves the picture no row. There is nothing to paint and no last row to read, so it returns False
+before it looks at one.

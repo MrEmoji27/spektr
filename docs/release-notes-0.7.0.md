@@ -48,8 +48,14 @@ Body of the GitHub release for v0.7.0. Publishing:
 >
 > **And once more, 26 December 2026 at 06:19 UTC. Get this one.** Leaving Christmas Tree closed spektr with an error:
 > open the tree, wait a second, press `m`. Fixed. Changing the sound source quickly could close it too, and so could a
-> tiny window with a list open. Fixed. All four files, still 0.7.0, same `SPEKTR_FORCE=1` line. pip installs have
-> the Christmas Tree error until the next version.
+> tiny window with a list open. Fixed. All four files, still 0.7.0, same `SPEKTR_FORCE=1` line.
+>
+> **Installed with pip?** PyPI has the first 0.7.0, with the Christmas Tree error, until the next version. This puts the
+> code as it is today over it:
+>
+> ```bash
+> pip install --force-reinstall --no-deps https://github.com/MrEmoji27/spektr/archive/refs/heads/main.zip
+> ```
 
 ## What's new in spektr 0.7
 

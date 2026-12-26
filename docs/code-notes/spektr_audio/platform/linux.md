@@ -25,10 +25,10 @@ MPRIS over the session D-Bus. Several players can be registered at
 once (a browser tab, a music app); the first one actually *playing* wins
 — a paused player from yesterday shouldn't outrank what's live now.
 
-Every player is asked at once and has `PLAYER_TIMEOUT_S`. Asked one after the other, a player that hangs used up the
-whole ask and hid the rest.
+Every player is asked at once and has `PLAYER_TIMEOUT_S`. One after the other, a player that hangs would use up the
+whole ask and hide the rest.
 
-## `_call`: no proxy objects (2026-12-26)
+## `_call`: no proxy objects
 
 dbus-next's proxy object is built from the XML a player returns for `Introspect`, and refuses an interface that is not
 in it. Chromium answers `org.freedesktop.DBus.Properties.Get` but does not list the interface: `InterfaceNotFoundError`,
@@ -40,4 +40,4 @@ no title. So nothing here introspects. `ListNames` and `Get` are fixed by the D-
 
 `mpris:length` is microseconds. A player that sends milliseconds makes every song 0.2 s long, nanoseconds make it 55 hours,
 a live stream sends the largest number there is. `lyrics.fetch` drops every answer of another length, and `Track.now` stops at the length,
-so one wrong number took the words and the position. Outside `LENGTH_S` the length is unknown, which both handle.
+so one wrong number takes the words and the position. Outside `LENGTH_S` the length is unknown, which both handle.
