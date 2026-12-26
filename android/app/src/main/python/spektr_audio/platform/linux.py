@@ -64,6 +64,10 @@ def _parse_wlr(text: str) -> float:
 #: How long one player may take to answer: one that hangs must not hide the others.
 PLAYER_TIMEOUT_S = 1.0
 
+#: A song's length outside this is no length: a player that counts in the wrong unit, or a live stream.
+#: Believed, it matched no lyrics at all, and it held the song's position at its end.
+LENGTH_S = (5.0, 24 * 3600.0)
+
 _PLAYER = "org.mpris.MediaPlayer2."
 
 
@@ -122,8 +126,9 @@ async def _mpris_player(bus, name: str) -> tuple[Track | None, bool]:
         artist = ", ".join(str(a) for a in artist)
     timing: dict = {"playing": playing, "at": time.monotonic()}
     try:
-        if fields.get("mpris:length"):
-            timing["duration"] = float(fields["mpris:length"]) / 1e6
+        length = float(fields.get("mpris:length") or 0.0) / 1e6
+        if LENGTH_S[0] <= length <= LENGTH_S[1]:
+            timing["duration"] = length
         timing["position"] = float(await get("Position")) / 1e6
     except Exception:  # noqa: BLE001 — many players do not expose a position
         timing.pop("position", None)

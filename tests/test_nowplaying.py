@@ -177,13 +177,14 @@ def _fake_dbus_next(players: list[tuple[str, object, object, str]]):
             return ["org.freedesktop.DBus", *songs]
         assert (msg.interface, msg.member) == ("org.freedesktop.DBus.Properties", "Get")
         assert msg.signature == "ss" and msg.body[0] == "org.mpris.MediaPlayer2.Player"
-        title, artist, status = songs[msg.destination]
+        title, artist, status, *length = songs[msg.destination]
         if status == "hung":
             await asyncio.sleep(60)
         if msg.body[1] == "PlaybackStatus":
             return _Variant(status)
         if msg.body[1] == "Metadata":
-            meta = {"xesam:title": title, "xesam:artist": [artist] if type(artist) is str else artist}
+            meta = {"xesam:title": title, "xesam:artist": [artist] if type(artist) is str else artist,
+                    "mpris:length": length and length[0]}
             return _Variant({k: _Variant(v) for k, v in meta.items() if v})
         return None                             # Position: this player has none
 
@@ -465,6 +466,13 @@ def test_linux_a_player_that_never_answers_does_not_hide_the_others(monkeypatch)
     track = _linux_track(("org.mpris.MediaPlayer2.frozen", "Old", "Old", "hung"),
                          ("org.mpris.MediaPlayer2.real", "Real Track", "Real Artist", "Playing"))
     assert track is not None and track.title == "Real Track"
+
+
+def test_linux_a_length_no_song_has_is_no_length() -> None:
+    """In milliseconds, in nanoseconds, or a live stream's: with it no lyrics matched, for any song."""
+    for length, seconds in ((200_000_000, 200.0), (200_000, None), (200_000_000_000, None), (2**63 - 1, None), (0, None)):
+        track = _linux_track(("org.mpris.MediaPlayer2.odd", "Song", "Ana", "Playing", length))
+        assert track is not None and track.duration == seconds, length
 
 
 def test_linux_an_artist_given_as_plain_text_is_not_spelled_out() -> None:

@@ -612,3 +612,9 @@ For anything else a song of another length is still another song.
 
 Why lrclib's last request got no answer (no connection, or 429/503 to the end), or "". The app shows the state
 `offline` for it and asks again after `LYRICS_AGAIN_S`; `none` is only said when the site did answer.
+
+## What counts as an answer (2026-12-26)
+
+`_ANSWERED_AT` moves only when lrclib.net read the question: JSON, or 404 or 400. A 403, a 451, a 5xx, and a 200 that is
+not JSON (a filter, a login page) set `_FAILED` instead, so the screen says "could not reach" and asks again, and
+`--doctor` has the reason. All of these used to count as answers, and looked like a song without words.

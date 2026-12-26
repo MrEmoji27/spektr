@@ -17,6 +17,11 @@ Chromium's description leaves out the part the song is read from. spektr now ask
 description. Every browser built on Chromium that answers the same way is covered. A player that hangs no longer hides
 the others, and an artist given as plain text is no longer spelled out letter by letter.
 
+**"No lyrics found" only when that is true (2026-12-26).** When the lyrics site refused to answer, or a filter or a login
+page answered in its place, spektr said "No lyrics found for this song", for every song. Now it says it could not reach
+the site, and `spektr --doctor` says why. On Linux a player that reports an impossible song length had the same
+effect: no lyrics had that length. Under 5 seconds or over a day is now read as "length unknown".
+
 **Leaving Christmas Tree no longer ends spektr (2026-12-26).** Open the tree, let it stand for a second, press **m**:
 spektr was gone. The tree has 170 colours of its own, a theme has 64, and the change to the next mode painted the
 tree's numbers with the theme's list. Now the tree goes into the change in the theme's colours. The same mix-up had two

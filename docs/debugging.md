@@ -492,7 +492,16 @@ back are timed, so the mode can show the line being sung and sweep through it.
 | Waiting for the song title | the system has not told us what is playing. See [Now playing](#now-playing) |
 | Looking for the lyrics... | we asked lrclib.net (and Kugou, Kuwo, NetEase, QQ Music and JioSaavn, if needed) and they have not answered yet |
 | No lyrics found for this song | none of lrclib.net, Kugou, Kuwo, NetEase, QQ Music and JioSaavn has that title and artist |
-| Could not reach the lyrics site | lrclib.net did not answer: no network, a DNS blocker, a firewall, a wrong clock, or it is busy. It asks again every 20 seconds. `spektr --doctor` says which, under **lyrics lookup** |
+| Could not reach the lyrics site | lrclib.net did not answer, or refused, or a filter answered in its place: no network, a DNS blocker, a firewall, a login page, a wrong clock, or it is busy. It asks again every 20 seconds. `spektr --doctor` says which, under **lyrics lookup** |
+
+**"No lyrics found" for every song.** Up to the files of 26 December 2026 this can also mean that the site refused to
+answer; the first 0.7.0, which pip still has, says it for any failed connection. Find out which:
+
+- `curl -sS -o /dev/null -w '%{http_code}\n' 'https://lrclib.net/api/search?q=queen'` must print `200`. Anything else is
+  the network: a VPN, a DNS blocker, a filter.
+- `lyrics-misses.txt` in spektr's settings folder lists the songs the site knew nothing about: the time, the title, the
+  artist and the length in seconds, as your player gave them. A strange title or length there is the reason.
+  No such file: the site never answered.
 
 **Linux, and the music plays in Chromium.** spektr said "Waiting for the song title" and stayed there. It is fixed
 in the code (26 December 2026); the 0.7.0 on PyPI still has it. To see what your player tells the system, run

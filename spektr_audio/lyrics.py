@@ -278,18 +278,23 @@ def _get(url: str, timeout: float, referer: str | None = None) -> tuple[str | No
         try:
             with urlopen(request, timeout=timeout) as response:
                 body = response.read(MAX_BODY + 1)
-            if main:
-                _ANSWERED_AT = time.monotonic()
             if len(body) > MAX_BODY:
                 return None, False
-            return body.decode("utf-8", "replace"), True
+            text = body.decode("utf-8", "replace")
+            if main and text.lstrip()[:1] not in ("{", "["):
+                _FAILED = (time.monotonic(), "a web page came back, not lyrics (a login page, or a filter)")
+                return None, False
+            if main:
+                _ANSWERED_AT = time.monotonic()
+            return text, True
         except HTTPError as exc:
             wait = _busy_wait(exc)
             if wait is None or attempt == BUSY_TRIES:
-                if main and exc.code in BUSY_CODES:
-                    _FAILED = (time.monotonic(), "it is too busy")
-                elif main:
+                if main and exc.code in (400, 404):         # it read the question: no such song
                     _ANSWERED_AT = time.monotonic()
+                elif main:
+                    _FAILED = (time.monotonic(), "it is too busy" if exc.code in BUSY_CODES
+                               else f"it refuses to answer (error {exc.code})")
                 return None, exc.code == 404
             time.sleep(wait)
         except Exception as exc:  # noqa: BLE001 — the network, whatever it is doing

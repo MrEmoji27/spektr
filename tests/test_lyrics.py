@@ -1942,11 +1942,21 @@ def test_a_film_round_the_song_gives_words_without_times(route, _isolated_config
     assert got is not None and not got.synced
 
 
+def test_a_filters_page_is_not_an_answer_from_the_site(wire):
+    """A login page or a filter answers 200 with HTML: every song would have had "no lyrics"."""
+    started = lyrics.time.monotonic()
+    wire(b"<!doctype html><title>Blocked</title>")
+    assert lyrics.fetch("Song 2", "Blur") is None
+    assert lyrics.unreachable(started).startswith("a web page came back")
+
+
 @pytest.mark.parametrize("error,why", [
     (OSError("[Errno -3] Temporary failure in name resolution"), "the site's name was not found"),
     (OSError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"), "the certificate check failed"),
     (TimeoutError("timed out"), "no answer in time"),
     (lyrics.HTTPError("https://lrclib.net", 503, "busy", {"Retry-After": "0"}, None), "it is too busy"),
+    (lyrics.HTTPError("https://lrclib.net", 403, "Forbidden", {}, None), "it refuses to answer (error 403)"),
+    (lyrics.HTTPError("https://lrclib.net", 500, "Server Error", {}, None), "it refuses to answer (error 500)"),
 ])
 def test_no_answer_from_the_site_is_not_no_lyrics(app_for, monkeypatch, error, why):
     import asyncio

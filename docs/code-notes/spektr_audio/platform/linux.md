@@ -35,3 +35,9 @@ in it. Chromium answers `org.freedesktop.DBus.Properties.Get` but does not list 
 no title. So nothing here introspects. `ListNames` and `Get` are fixed by the D-Bus and MPRIS specifications, and a bare
 `Message` is all they need. Read on Arch with Chromium 159, Firefox 162, mpv with mpv-mpris, and VLC 3.
 `tests/test_nowplaying.py` has a bus that only answers messages.
+
+## `LENGTH_S`
+
+`mpris:length` is microseconds. A player that sends milliseconds makes every song 0.2 s long, nanoseconds make it 55 hours,
+a live stream sends the largest number there is. `lyrics.fetch` drops every answer of another length, and `Track.now` stops at the length,
+so one wrong number took the words and the position. Outside `LENGTH_S` the length is unknown, which both handle.
