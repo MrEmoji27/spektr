@@ -292,9 +292,10 @@ A sustained note or noise can keep the gate open indefinitely. In that case a
 score computed at the last hit used to last just as long. The analyser now calls
 `advance(now, pos)` every hop. Only a hit accepted on the grid renews the score.
 Keep two bars for sparse patterns, then fade linearly over one bar. At three
-bars, clear the votes too, so one hit cannot bring the old bar back.
+bars, clear the reading but keep the kick, snare and harmony votes. One hit
+on the grid can then bring the bar back after a long breakdown.
 
 An anchor set from a beat position is measured in beats. If the beat
 tracker loses its position, withhold the reading until another on-grid hit.
-Keep the votes through a short gap. A confirmed grid change clears both the
-votes and the reading, even if the first hit misses the new grid.
+A confirmed grid change clears both the votes and the reading, even if the
+first hit misses the new grid.

@@ -73,9 +73,7 @@ class BarTracker:
         if self._last_on_grid is None:
             return
         bars = (now - self._last_on_grid) / (BEATS * self._period)
-        if bars >= 3.0:
-            self.reset()
-        elif self._uses_position and pos is None:
+        if bars >= 3.0 or (self._uses_position and pos is None):
             self._down = None
             self.beat = None
             self.confidence = 0.0

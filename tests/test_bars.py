@@ -429,8 +429,10 @@ def test_a_missed_beat_is_fine_but_off_grid_fills_cannot_renew_the_bar():
     assert bt.confidence == pytest.approx(full / 2)
     bt.advance(last + 12 * PERIOD)
     assert bt.confidence == 0 and bt.beat is None
+    bt.feed(last + 12.5 * PERIOD, PERIOD, SNARE)
+    assert bt.confidence == 0 and bt.beat is None
     bt.feed(last + 13 * PERIOD, PERIOD, KICK)
-    assert bt.confidence == 0  # a lone hit cannot revive stale votes
+    assert bt.confidence > 0.5 and bt.beat == 0  # one on-grid hit can reuse the votes
 
 
 def test_an_off_grid_tempo_change_does_not_publish_the_old_beat():

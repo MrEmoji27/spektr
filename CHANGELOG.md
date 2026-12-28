@@ -11,7 +11,7 @@ port version that is.
 
 ## Unreleased
 
-**Bar timing.** A held note or a wash of noise could keep an old downbeat alive indefinitely.
+**Bar timing (2026-12-29, #5).** A held note or a wash of noise could keep an old downbeat alive indefinitely.
 After two bars without a hit on the grid, confidence now fades over one bar. If the beat
 tracker loses its position, the bar reading clears immediately so the phase cannot jump.
 
