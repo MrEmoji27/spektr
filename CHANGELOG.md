@@ -11,6 +11,10 @@ port version that is.
 
 ## Unreleased
 
+**Bar timing.** A held note or a wash of noise could keep an old downbeat alive indefinitely.
+After two bars without a hit on the grid, confidence now fades over one bar. If the beat
+tracker loses its position, the bar reading clears immediately so the phase cannot jump.
+
 **Lyrics for songs playing on YouTube Music (2026-12-28, #3).** YouTube Music names its tab "Song | YouTube Music", with
 a bar. spektr only knew the dash, "Song - YouTube Music". So where a player hands over the tab's name as the song's, the
 bar and the site's name went into the question, and no song is called that: "No lyrics found", every time. Now the bar

@@ -39,8 +39,9 @@ class BarTracker:
     """Files onsets against the beat grid and reports where the bar starts."""
 
     __slots__ = (
-        "_anchor", "_down", "_harmony", "_kick", "_period", "_prev_residue",
-        "_regrid", "_regrid_for", "_seen", "_snare", "beat", "confidence",
+        "_anchor", "_down", "_harmony", "_kick", "_last_on_grid", "_period", "_prev_residue",
+        "_regrid", "_regrid_for", "_score_confidence", "_seen", "_snare", "_uses_position",
+        "beat", "confidence",
     )
 
     def __init__(self) -> None:
@@ -54,8 +55,11 @@ class BarTracker:
         self._regrid: float | None = None
         self._regrid_for = 0
         self._anchor: float | None = None
+        self._uses_position = False
         self._period = 0.0
         self._seen = 0
+        self._last_on_grid: float | None = None
+        self._score_confidence = 0.0
         self._down: int | None = None
         self.beat: int | None = None
         self.confidence = 0.0
@@ -64,10 +68,24 @@ class BarTracker:
         """Forget everything."""
         self._reset()
 
+    def advance(self, now: float, pos: float | None = None) -> None:
+        """Age the evidence even if the gate stays open and no onsets arrive."""
+        if self._last_on_grid is None:
+            return
+        bars = (now - self._last_on_grid) / (BEATS * self._period)
+        if bars >= 3.0:
+            self.reset()
+        elif self._uses_position and pos is None:
+            self._down = None
+            self.beat = None
+            self.confidence = 0.0
+        elif bars > 2.0 and self._down is not None:
+            self.confidence = self._score_confidence * (3.0 - bars)
+
     def feed(self, t: float, period: float, drums: dict,
              harmony: float = 0.0, pos: float | None = None) -> None:
         """File one onset, then re-read the metre."""
-        if period <= 0.0:
+        if period <= 0.0 or (self._uses_position and pos is None):
             self._down = None
             self.beat = None
             self.confidence = 0.0
@@ -90,21 +108,17 @@ class BarTracker:
             self._regrid, self._regrid_for = None, 0
 
         if moved:
-            self._kick[:] = 0.0
-            self._snare[:] = 0.0
-            self._harmony[:] = 0.0
-            self._prev_residue = None
-            self._down = None
-            self._seen = 0
+            self._reset()
+            self._uses_position = pos is not None
             self._anchor = t if pos is None else float(round(pos))
             self._period = period
-            self._regrid, self._regrid_for = None, 0
 
         steps = (t - self._anchor) / period if pos is None else pos - self._anchor
         residue = int(round(steps)) % BEATS
         if abs(steps - round(steps)) > 0.25:
             return
 
+        self._last_on_grid = t
         self._kick[residue] += float(drums.get("kick", 0.0))
         self._snare[residue] += float(drums.get("snare", 0.0))
         if self._prev_residue is not None:
@@ -118,6 +132,7 @@ class BarTracker:
             self._harmony *= DECAY
 
         self._score(residue)
+        self._score_confidence = self.confidence
 
     @staticmethod
     def _rotations(kick, snare, harmony) -> np.ndarray:
@@ -159,6 +174,8 @@ class BarTracker:
     def phase(self, now: float, pos: float | None = None) -> float:
         """0..1 across the bar, 0.0 on the downbeat."""
         if self._down is None or self._anchor is None or self._period <= 0.0:
+            return 0.0
+        if self._uses_position and pos is None:
             return 0.0
         steps = (now - self._anchor) / self._period if pos is None else pos - self._anchor
         return float(((steps - self._down) % BEATS) / BEATS)
