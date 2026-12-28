@@ -356,7 +356,7 @@ _ARTISTS = re.compile(r"\s*(?:,|&|;|/|\bfeat\.?|\bft\.?|\bx\b|\band\b|\bwith\b)\
 #: Brave, Vivaldi and Chromium only count after the site's name: "Sara Bareilles - Brave" is a song.
 _TAB_COUNT = re.compile(r"^\(\d+\+?\)\s+")
 _TAB_BROWSER = re.compile(r"\s+[-–—]\s+(?:Mozilla Firefox|Google Chrome|Microsoft\W*Edge)\s*$", re.I)
-_TAB_SITE = re.compile(r"\s+[-–—]\s+YouTube(?: Music)?(?:\s+[-–—]\s+(?:Chromium|Brave|Vivaldi))?\s*$", re.I)
+_TAB_SITE = re.compile(r"\s+(?:[-–—]|\|)\s+YouTube(?: Music)?(?:\s+[-–—]\s+(?:Chromium|Brave|Vivaldi))?\s*$", re.I)
 #: What a channel puts after the artist's name: "QueenVEVO", "Queen - Topic", "Queen Official".
 _CHANNEL = re.compile(r"\s*(?:VEVO|\s-\sTopic|\bOfficial(?:\s+Channel)?)\s*$", re.I)
 _VIDEO = re.compile(r"[\(\[][^\)\]]*\bvideo\b[^\)\]]*[\)\]]", re.I)
