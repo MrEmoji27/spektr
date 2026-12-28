@@ -11,6 +11,11 @@ port version that is.
 
 ## Unreleased
 
+**Lyrics for songs playing on YouTube Music (2026-12-28, #3).** YouTube Music names its tab "Song | YouTube Music", with
+a bar. spektr only knew the dash, "Song - YouTube Music". So where a player hands over the tab's name as the song's, the
+bar and the site's name went into the question, and no song is called that: "No lyrics found", every time. Now the bar
+counts too, but only right before YouTube: "A Song | Part II" keeps its name.
+
 **Linux: song titles and lyrics from Chromium browsers (2026-12-26).** Music playing in Chromium had no title in spektr,
 so no lyrics either: "Waiting for the song title", for good. spektr first read how a player describes itself, and
 Chromium's description leaves out the part the song is read from. spektr now asks for the song and skips the

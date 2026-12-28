@@ -598,9 +598,9 @@ test: that is how well people tap, and the floor for this method.
 ### from_video
 
 A browser's player gives a video's name and its channel. The tab's own words come off ("(3) ", " - YouTube",
-the browser's name), and so do VEVO, Topic and Official after the artist. Brave, Vivaldi and Chromium are only
+" | YouTube Music", the browser's name), and so do VEVO, Topic and Official after the artist. Brave, Vivaldi and Chromium are only
 a browser right after "YouTube": "Sara Bareilles - Brave" is a song, and "(500) Days" with no tab words after it
-keeps its number. When the left half of
+keeps its number. A bar counts only right before "YouTube": "A Song | Part II" is a whole title. When the left half of
 "Artist - Song" is the channel's name with the spaces ignored, the halves are the artist and the song.
 When it is not (a lyric channel), `fetch` tries the halves that way only after the plain question found
 nothing: "日本語 - English" titles look the same.

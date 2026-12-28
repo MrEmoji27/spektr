@@ -507,6 +507,10 @@ lyrics site" for all of these. Find out which it is:
   Every song fails and there is no such file: the site never answered.
 - An old program says 0.7.0 too, and the install line skips it. Install with `SPEKTR_FORCE=1`, see [Now playing](#now-playing).
 
+**The music plays on YouTube Music, and no song has lyrics.** Look in `lyrics-misses.txt`: titles ending in
+`| YouTube Music` are this. The player hands over the tab's name, and spektr up to 26 December 2026, 06:19 UTC, and the
+0.7.0 on PyPI, look for a song called that. The code since 28 December 2026 takes the site's name off.
+
 **Linux, and the music plays in Chromium.** spektr says "Waiting for the song title" and stays there. The Linux programs
 up to 26 December 2026, 06:19 UTC, and the 0.7.0 on PyPI do this. The code since then reads the song.
 Firefox, mpv (with mpv-mpris) and VLC work in all of them. To see what your player tells the system, run
