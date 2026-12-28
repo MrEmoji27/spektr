@@ -497,7 +497,7 @@ back are timed, so the mode can show the line being sung and sweep through it.
 
 **"No lyrics found" for every song.** One song without words is normal. Every song is not: something is in the way.
 The programs up to 26 December 2026, 06:19 UTC, also say it when the site refuses to answer or a filter answers in its
-place. The first ones, and the 0.7.0 on PyPI, say it for any failed connection. Newer code says "Could not reach the
+place. The first ones, and the 0.7.0 on PyPI, say it for any failed connection. The files since 28 December 2026 at 15:50 UTC say "Could not reach the
 lyrics site" for all of these. Find out which it is:
 
 - `curl -sS -o /dev/null -w '%{http_code}\n' 'https://lrclib.net/api/search?q=queen'` must print `200`. Anything else is
@@ -509,10 +509,10 @@ lyrics site" for all of these. Find out which it is:
 
 **The music plays on YouTube Music, and no song has lyrics.** Look in `lyrics-misses.txt`: titles ending in
 `| YouTube Music` are this. The player hands over the tab's name, and spektr up to 26 December 2026, 06:19 UTC, and the
-0.7.0 on PyPI, look for a song called that. The code since 28 December 2026 takes the site's name off.
+0.7.0 on PyPI, look for a song called that. The files since 28 December 2026 at 15:50 UTC take the site's name off.
 
 **Linux, and the music plays in Chromium.** spektr says "Waiting for the song title" and stays there. The Linux programs
-up to 26 December 2026, 06:19 UTC, and the 0.7.0 on PyPI do this. The code since then reads the song.
+up to 26 December 2026, 06:19 UTC, and the 0.7.0 on PyPI do this. The files since 28 December 2026 at 15:50 UTC read the song.
 Firefox, mpv (with mpv-mpris) and VLC work in all of them. To see what your player tells the system, run
 `playerctl -a metadata`: a title there and none in spektr is a bug worth reporting. Nothing there means the player says nothing.
 

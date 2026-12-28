@@ -56,6 +56,9 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > Took `spektr.exe`, the setup or the zip by hand? Download it again. pip, macOS and Android were never
 > affected. Your settings stay.
 >
+> <details>
+> <summary><b>The four swaps in between</b>, 24 to 26 December 2026</summary>
+>
 > **Linux file again, 24 December 2026 at 12:31 UTC.** Only the Linux download changed, and it still says 0.7.0. New in it:
 > real pixels in kitty and Ghostty (`spektr --pixels kitty`), lyrics for videos playing in a browser, and a
 > plain message when the lyrics site cannot be reached. Use the `SPEKTR_FORCE=1` line above to get it. Mac
@@ -71,11 +74,18 @@ screen turned sideways. See [spektr on Android](#spektr-on-android).
 > error. Lyrics are found for a song called Brave. One wrong font style in the settings file no longer resets the
 > rest. The same `SPEKTR_FORCE=1` line gets them.
 >
-> **And once more, 26 December 2026 at 06:19 UTC. Get this one.** Leaving Christmas Tree closed spektr with an error:
+> **And once more, 26 December 2026 at 06:19 UTC.** Leaving Christmas Tree closed spektr with an error:
 > open the tree, wait a second, press `m`. Fixed. Changing the sound source quickly could close it too, and so could a
 > tiny window with a list open. Fixed. All four files, still 0.7.0, same `SPEKTR_FORCE=1` line.
 >
-> **Installed with pip?** PyPI has the first 0.7.0, with the Christmas Tree error, until the next version. This puts the
+> </details>
+>
+> **Newest files: 28 December 2026 at 15:50 UTC. Get these.** On YouTube Music spektr could say "No lyrics found"
+> for every song: it looked for the browser tab's name, "Song | YouTube Music". Fixed. On Linux, songs playing in Chromium
+> have their title and lyrics. When the lyrics site refuses, spektr says that, not "no lyrics". All four files, still
+> 0.7.0, same `SPEKTR_FORCE=1` line.
+>
+> **Installed with pip?** PyPI has the first 0.7.0, with the Christmas Tree error and without these lyrics fixes, until the next version. This puts the
 > code as it is today over it:
 >
 > ```bash
