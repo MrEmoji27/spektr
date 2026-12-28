@@ -1917,9 +1917,12 @@ def test_the_coming_line_has_nearly_arrived_when_its_first_word_lights():
     ("(3) Blinding Lights - YouTube — Mozilla Firefox", "", ("Blinding Lights", "")),
     ("(99+) Blinding Lights - YouTube - Brave", "", ("Blinding Lights", "")),
     ("Blinding Lights - YouTube Music - Google Chrome", "", ("Blinding Lights", "")),
+    ("Cowboys and Angels | YouTube Music", "", ("Cowboys and Angels", "")),
+    ("Cowboys and Angels | YouTube Music — Mozilla Firefox", "", ("Cowboys and Angels", "")),
     ("Sara Bareilles - Brave", "SaraBareillesVEVO", ("Brave", "Sara Bareilles")),
     ("Sara Bareilles - Brave - YouTube — Mozilla Firefox", "", ("Sara Bareilles - Brave", "")),
     ("Winter - Vivaldi", "HALIDONMUSIC", ("Winter - Vivaldi", "HALIDONMUSIC")),
+    ("A Song | Part II", "An Artist", ("A Song | Part II", "An Artist")),
     ("(500) Days", "A Band", ("(500) Days", "A Band")),
     ("Queen - Bohemian Rhapsody (Lyrics)", "7clouds", ("Queen - Bohemian Rhapsody (Lyrics)", "7clouds")),
     ("残酷な天使のテーゼ - The Cruel Angel's Thesis", "高橋洋子", ("残酷な天使のテーゼ - The Cruel Angel's Thesis", "高橋洋子")),
@@ -1928,6 +1931,15 @@ def test_the_coming_line_has_nearly_arrived_when_its_first_word_lights():
 ])
 def test_a_videos_name_and_channel_are_a_song_and_an_artist(title, artist, want):
     assert lyrics.from_video(title, artist) == want
+
+
+def test_youtube_music_tab_title_finds_the_song_with_no_artist(route, _isolated_config_dir):
+    calls = route([("api/search", [_rec("Cowboys And Angels", "George Michael", length=435.0,
+                                      lines=("first line", "second line"))])])
+    got = lyrics.fetch("Cowboys and Angels | YouTube Music", "", duration=435.0)
+    assert got is not None and got.synced and got.duration == 435.0
+    assert "track_name=Cowboys+and+Angels" in calls[0] and "YouTube" not in calls[0]
+    assert "q=Cowboys+and+Angels" in calls[1] and "YouTube" not in calls[1]
 
 
 def test_a_lyric_channels_upload_is_found_by_the_artist_in_its_title(route, _isolated_config_dir):
