@@ -31,6 +31,9 @@ Body of the GitHub release for v0.7.0. Publishing:
 > Took `spektr.exe`, the setup or the zip by hand? Download it again. pip, macOS and Android were never
 > affected. Your settings stay.
 >
+> <details>
+> <summary><b>The three swaps in between</b>, 24 to 26 December 2026</summary>
+>
 > **Linux file again, 24 December 2026 at 12:31 UTC.** Only the Linux download changed, and it still says 0.7.0. New in it:
 > real pixels in kitty and Ghostty (`spektr --pixels kitty`), lyrics for videos playing in a browser, and a
 > plain message when the lyrics site cannot be reached. Use the `SPEKTR_FORCE=1` line above to get it. Mac
@@ -45,6 +48,8 @@ Body of the GitHub release for v0.7.0. Publishing:
 > covers the welcome question any more, and `q` quits from it. A notice while spektr closes no longer ends it with an
 > error. Lyrics are found for a song called Brave. One wrong font style in the settings file no longer resets the
 > rest. The same `SPEKTR_FORCE=1` line gets them.
+>
+> </details>
 >
 > **And once more, 26 December 2026 at 06:19 UTC. Get this one.** Leaving Christmas Tree closed spektr with an error:
 > open the tree, wait a second, press `m`. Fixed. Changing the sound source quickly could close it too, and so could a
@@ -92,14 +97,24 @@ The biggest spektr yet. In short:
   lyric modes, and got a focused round of its own. Tested on an 11.2-inch 2560x1536 tablet, in
   landscape, where it looks its best.
 
-**Why 0.7.0 and not 0.6.5.** This was planned as 0.6.5, a half step after 0.6.0. It stopped
+## The long version
+
+Click a line to open it.
+
+<details>
+<summary><b>Why 0.7.0 and not 0.6.5</b></summary>
+
+This was planned as 0.6.5, a half step after 0.6.0. It stopped
 being one. The beat tracker was rebuilt. There are twenty-five new modes and a rebuilt Boot.
 Lyrics came in, in many languages and fonts. Banners, a startup screen, twelve light themes and
 eco mode all landed. Almost every mode was touched. A ".5" tells you "a few things changed".
 This is a different spektr from 0.6.0, so it gets the next minor number. The commands
 you type to install and run it are the same. 0.6.5 was never released, so there is no 0.6.5 to skip to or from.
 
-### It holds the beat
+</details>
+
+<details>
+<summary><b>It holds the beat</b></summary>
 
 spektr could not hold the beat. It worked the beat out from the gaps between
 the sounds it heard, and on real songs it had never met before, that mostly
@@ -128,7 +143,10 @@ The bench that measures this is new, in `tools/realmusic/`, and the note on it
 is in
 [docs/code-notes/spektr_audio/audio/tempo.md](https://github.com/MrEmoji27/spektr/blob/main/docs/code-notes/spektr_audio/audio/tempo.md).
 
-### Every hit, on every mode
+</details>
+
+<details>
+<summary><b>Every hit, on every mode</b></summary>
 
 On dense, fast music (acid above all) the beat is a fraction of what is going on, and spektr
 heard little more than the beat: on a 160 BPM acid track the modes' effects fired 1.3 times a
@@ -147,7 +165,10 @@ in 3 ms (cliamp 10, cava 42), the beat stands out of the off-beat 6.4 times (cli
 and it catches 84% of the bass kicks (cliamp 73, cava 62). cliamp catches a few more beats over the
 whole picture (98% to 93%) because it moves on everything.
 
-### The pads move now
+</details>
+
+<details>
+<summary><b>The pads move now</b></summary>
 
 **Lanterns** is for music with no words: classical, instrumentals, lofi beats. A lake at
 night under mountains and a moon. Every new melody note sends a paper lantern up from the shore,
@@ -217,7 +238,10 @@ not in spin. With the glow on it is a real long exposure.
 <sub>Lanterns, Skyline, Lighthouse, Breakers, Static Shooting Star, Star Trails, Supernova, JP Bars,
 JP Pulse, JP LED Wall, JP Stack, JP Sequencer. Each in its own theme, pixels and glow on.</sub>
 
-### More new modes
+</details>
+
+<details>
+<summary><b>More new modes</b></summary>
 
 | Visual | What you see |
 |---|---|
@@ -239,7 +263,10 @@ JP Stack, Falling Bricks, Falling Bricks Wide, JP LED Wall, Band, Boombox and AS
 **Swell is gone.** A saved Swell opens Breakers, the other night sea. **Locket Beat's rings** fly
 past the edge of the screen now instead of fading out short of it.
 
-### The modes play the beat
+</details>
+
+<details>
+<summary><b>The modes play the beat</b></summary>
 
 **Boot** is rebuilt, and it knows who runs the machine: `zemo` is the admin. It boots a PC to the music: a BIOS screen counting memory as fast as
 the song is loud, listing the live tempo, key and drums as its devices; a boot menu that
@@ -274,7 +301,10 @@ picture's dots fly across and land in the new mode while it draws in around them
 
 **Locket Beat** sends its rings out about a quarter slower.
 
-### Live lyrics
+</details>
+
+<details>
+<summary><b>Live lyrics</b></summary>
 
 In an instrumental part the last line leaves and three dots fill until the words come back.
 
@@ -286,7 +316,7 @@ Android: every script shaped, a smooth sweep, the word being sung glowing in pla
 **glow**; the tablet also has **jump**, which hops the word up). Six styles under
 **lyric style** (clean, bold, rounded, serif, handwritten, pixel) and **terminal** for the
 terminal's own letters. TTY types in a pixel face. **Lyric size** to taste. Which font, and
-where more come from: [Fonts](#fonts-yours-to-keep), below.
+where more come from: **Fonts, yours to keep**, below.
 
 The **Lyrics** mode reads your player's real position once a second, so the words
 follow a seek, a pause or a new song by themselves. The line being sung is bright
@@ -381,7 +411,10 @@ which the other two missed. Still only the title and the artist (and the length,
 the right recording), all over HTTPS, never more than 17 requests a song (a busy server is
 asked again), and the whole lookup gives up after 12 seconds.
 
-### Fonts, yours to keep
+</details>
+
+<details>
+<summary><b>Fonts, yours to keep</b></summary>
 
 ![Lyrics playing "Amazing Grace" with the font card open: Shift+F in Windows Terminal on the left, the tablet's font sheet on the right](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/fonts.webp)
 
@@ -433,7 +466,10 @@ in pixel letters by default. One search over the styles, the faces, the script f
 2,041 Google Fonts families, each named in its own face. Tabs jump through it; the search sits
 behind a button. One tap downloads and uses a font, one tap removes it.
 
-### One look, start to finish
+</details>
+
+<details>
+<summary><b>One look, start to finish</b></summary>
 
 **The whole app wears your theme.** The header, the footer, the settings panel and every
 picker take their colours from the theme you picked, not a fixed dark grey and orange. The
@@ -472,7 +508,10 @@ now, and where the files live. And now and then a short tip drifts through the e
 footer, in the footer's own colours: a setting or a key you have not tried yet, minutes apart. It
 never covers the picture. Settings, **tips**, turns it off.
 
-### Banners that are postcards
+</details>
+
+<details>
+<summary><b>Banners that are postcards</b></summary>
 
 The pop-up notes are spektr's own now: small animated postcards of what you are watching.
 Each is framed in your theme's accent. The picture fills the frame and the words ride its top
@@ -524,7 +563,10 @@ darkened only enough to read).
 
 <sub>The **minimal** style.</sub>
 
-### Real pixels, and a glow
+</details>
+
+<details>
+<summary><b>Real pixels, and a glow</b></summary>
 
 **Pixels.** Settings (`c`), **pixels**: sixel, or `spektr --pixels sixel`. Where the terminal
 draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, xterm, mlterm, Konsole), the dot
@@ -547,7 +589,10 @@ spektr pays nothing.
 
 <sub>Skyline, `blade-runner`. Top: text, without and with glow. Bottom: pixels, without and with glow.</sub>
 
-### Eco is automatic now
+</details>
+
+<details>
+<summary><b>Eco is automatic now</b></summary>
 
 spektr looks at the machine it is running on and eases its own frame rate to fit.
 On battery it draws at up to 30 frames a second, on a low battery or with battery
@@ -567,7 +612,10 @@ morphing, banners are still cards with no picture and no motion, the lyric modes
 new line in place instead of easing it in, and there is no startup screen. Eco never
 turns it on; it is yours to choose.
 
-### Using it
+</details>
+
+<details>
+<summary><b>Using it</b></summary>
 
 New key: **Ctrl+S** shuffles right now. One press, one step: the next mode, and the theme
 too if your shuffle scope says so. It works whether shuffle is on or off, and it does not
@@ -598,7 +646,10 @@ settings I run every day: unlimited frame rate, header and footer that hide them
 banners that just say the name, lyrics looked up online. Motion and react stay snappy and hits.
 Yes or no, it never asks again, and `c` changes any of it.
 
-### When something looks wrong
+</details>
+
+<details>
+<summary><b>When something looks wrong</b></summary>
 
 `spektr --doctor` says what this machine is, what works on it, and what to do
 about what does not. Every problem it prints points back to its own section
@@ -624,7 +675,10 @@ starting where nobody can see it or quit it.
 and the next start reminds you. `spektr --crash-report` prints the newest, to send with the bug.
 Nothing is sent anywhere on its own.
 
-### Installing stops failing
+</details>
+
+<details>
+<summary><b>Installing stops failing</b></summary>
 
 - **The one-line install, rebuilt.** On Windows it now installs the folder build, so spektr starts
   in 0.15 s instead of 2.5 s, for the same download. It checks the file against the release's
@@ -655,7 +709,10 @@ Nothing is sent anywhere on its own.
   PATH, and pip dying on numpy under Python 3.13t, the free-threaded build. Each one with the
   words you see and what to do.
 
-### Faster and lighter
+</details>
+
+<details>
+<summary><b>Faster and lighter</b></summary>
 
 A banner on screen used to triple spektr's CPU, because the whole screen was redrawn the
 slow way while it was up. Now only the banner is; the picture around it is drawn as fast as
@@ -685,7 +742,10 @@ stopped making a new 4 MB array for each step of its frame (9.6 ms down to 5.3).
 opening, which redrew on every picture and always stepped down, redraws in the flower's box only
 and never two pictures running.
 
-### On a Mac
+</details>
+
+<details>
+<summary><b>On a Mac</b></summary>
 
 There is a new guide, [docs/macos.md](https://github.com/MrEmoji27/spektr/blob/main/docs/macos.md):
 what a Mac needs, how to route your music to spektr with BlackHole, and which terminal
@@ -694,7 +754,10 @@ report is very welcome.
 
 The README now shows the install with `pipx`, `uv` and `pip`, and in a fresh environment.
 
-### The package is `spektr_audio` now
+</details>
+
+<details>
+<summary><b>The package is <code>spektr_audio</code> now</b></summary>
 
 PyPI has an unrelated `spektr` package, and installing both into one
 environment overwrote files. spektr's own package is now `spektr_audio`.
@@ -708,7 +771,10 @@ load.
 `pipx install spektr-audio` gives spektr an environment of its own, so it can
 never meet that other package.
 
-### The code's comments moved
+</details>
+
+<details>
+<summary><b>The code's comments moved</b></summary>
 
 The long comments inside the code moved to
 [docs/code-notes](https://github.com/MrEmoji27/spektr/blob/main/docs/code-notes/README.md),
@@ -717,7 +783,10 @@ where long comments served as in-depth, compact descriptions of what each
 part does and why. The code now keeps one line per function, and the words
 moved with it.
 
-### What has not been checked
+</details>
+
+<details>
+<summary><b>What has not been checked</b></summary>
 
 Tested by hand in Windows Terminal and by the test suite (about 4,660 tests) on Windows. The
 Windows setup was installed and uninstalled silently into a fresh folder, and the Linux binary
@@ -733,7 +802,10 @@ Android stop wind-down, Christmas Tree with real music, the GPU-drawn modes on a
 but the author's tablet's, and
 pixels and glow anywhere but Windows Terminal. If something looks wrong, the debugging guide says what to send.
 
-### Fixes
+</details>
+
+<details>
+<summary><b>Fixes</b></summary>
 
 - **Panels fit a narrow terminal.** Under 48 columns settings lost its left side, where the names are.
 - **Help is not covered.** Opening a panel folds a plain notice lying over it. Warnings stay.
@@ -873,7 +945,10 @@ pixels and glow anywhere but Windows Terminal. If something looks wrong, the deb
   took its ink by the frame, so with eco at 30 fps it drew dimmer. It is the same at
   any rate now, and at 60 exactly what it was.
 
-### On Android
+</details>
+
+<details>
+<summary><b>On Android</b></summary>
 
 ![spektr starting on a tablet: the intro, then the home screen](https://raw.githubusercontent.com/MrEmoji27/spektr/main/assets/android-hero.avif)
 
@@ -948,7 +1023,7 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
 - **Songs in their own script**, with fonts made for Japanese, Hindi, Telugu, Malayalam and
   Tamil. **Native letters** (off by default) writes Indian songs that are only online in Latin
   letters back in their own script, for twelve languages. The styles and fonts to pick from are
-  under [Fonts](#fonts-yours-to-keep).
+  under **Fonts, yours to keep**.
 
 **Picture and themes**
 
@@ -984,7 +1059,9 @@ Phones and other GPUs should work, fitted to their screen, but nobody has looked
   quicker.
 - **A doctor and crash reports** in settings, so a problem can be described, not guessed at.
 
-### Which file
+</details>
+
+## Which file
 
 | You have | Do this |
 |---|---|
