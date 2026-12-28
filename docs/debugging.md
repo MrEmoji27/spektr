@@ -632,9 +632,9 @@ then to Kuwo (search.kuwo.cn and www.kuwo.cn), NetEase (music.163.com) and QQ Mu
 with the song's length if your player reports it. If none of them has any words, the last ask is
 JioSaavn (www.jiosaavn.com), for plain words. All of it over HTTPS. NetEase and QQ Music refuse
 connections from India; there they fail at once and cost nothing. A whole lookup gives up after 12 seconds.
-The setting is off until you turn it on. The answers are kept in memory while
+The setting is off until you turn it on, or take the maker's settings at the first start. The answers are kept in memory while
 spektr runs, so a song is not sent twice in one session, and they are gone when it
-quits. Nothing about your songs is written to disk. To ask again for a song that
+quits. Only a miss is written down, in `lyrics-misses.txt`, and it stays on your machine. To ask again for a song that
 had no lyrics, restart spektr.
 
 ## Settings file

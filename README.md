@@ -249,7 +249,7 @@ column and then the right.
 | **Matrix** | digital rain, falling faster when it's loud | **JP Sequencer** | a grid of light-up pads: every drum plays its own light show across it |
 | **Boot** | a PC booting to the music: BIOS, boot menu, service log, then a live htop | **JP LED Wall** | a DJ pad grid: square pads lit together on the beat, in rings, frames, crosses and wipes |
 | **Lyrics** | the song's words scrolling as they are sung, like the streaming apps, looked up by title and artist | **JP Chords** | a synth's chord display: the chord it hears in big letters, lit on a keyboard |
-| **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 26 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
+| **Lyric Line** | only the line being sung, as big as fits, in a font you pick (spektr's pixel blocks or one of 21 FIGlet and TheDraw fonts), lit as it is sung; the backdrop, black or faint spectrum bars, is a setting | **JP Panel** | a drum machine's front panel: sixteen pads, a running light, and the drums lighting the pads they land on |
 | **Bootleg** | a netrunner's terminal: the line cut out of a live log in big letters, the word being said on fire, the spectrum in a side panel, its own jack-in boot | **JP Tracker** | the song scrolling past like a tracker: the notes on top, the drums in their lanes, the beats marked |
 | **TTY** | the song played in a bare terminal: the cursor types the line being sung, big, as it is sung; then it moves up, and the three before it dim |  |  |
 
@@ -279,16 +279,13 @@ Five are music machines, and the song plays them:
 - **JP Chords**: the chord it hears in big letters, its notes lit on a keyboard. The root is the brightest.
 - **JP Panel**: a drum machine's sixteen steps, one bar long. A light runs across them, and each drum
   lights the pad it lands on.
-- **JP Tracker**: the song scrolling by, now at the right edge. Twelve lanes of notes on top, hat, snare and kick
+- **JP Tracker**: the song scrolling by, the newest at the right edge. Twelve lanes of notes on top, hat, snare and kick
   under them, a line at every bar.
 
 They do not guess. No clear chord, and JP Chords shows a dim N.C., no chord. Not sure where the bar
 starts, and JP Tracker draws no bar line.
 
 JP LED Wall flashes: see the warning above. JP Stack and JP LED Wall are not on Android.
-
-> [!NOTE]
-> The JP modes are still young. They may be changed, improved or reworked.
 
 **Shooting Star** opens a *cosmos* group, and it is built on a different
 bargain from everything above it: the picture is mostly empty and mostly
@@ -298,7 +295,7 @@ to diverge from, and each one leaves a trail that lingers and thins out behind i
 now and then, lo-fi a single gentle one, a hard hit a cluster: a lead and a spray of small ones.
 They take their time: slow heads, long trails, seconds between them.
 About one in eight is the rare one: a brighter trail, and it burns out in the sky with a twinkle.
-It has company now: **Constellations** grows figures by drawing one line per
+Three more share the group: **Constellations** grows figures by drawing one line per
 beat, **Star Trails** turns slowly round a fixed pole while its arcs build up, each
 ring brightening with its own part of the spectrum, and **Supernova** spends its whole budget on rare, hard hits:
 a shell that expands for five seconds and a core that glows on after it.
@@ -330,13 +327,13 @@ shape, so an edge comes out as `/`, `_` or `|` and not as mush. A kick punches t
 the box and sends arcs of sound out of its sides. The tape turns while there is sound, faster
 when it is loud. Four dials follow volume, bass, treble and balance; the tuner's needle sits on
 the loudest note; the level display shows the spectrum; the play key is down. Stop the music
-and it is a still picture: nothing on it moves. Desktop only for now.
+and it is a still picture: nothing on it moves. Desktop only.
 
 ASCII Orb is the moving one. A ringed globe turns in space, drawn in plain characters: the face
 shaded from `@` down to `.`, the rim and the ring cut in `/`, `_` and `(`. A kick swells the
 globe, flares its rim and throws a shock ring out across the stars. The spectrum bulges the rim,
 low notes at the bottom, high at the top. The bass widens the ring. With no music it keeps
-turning slowly. Desktop only for now.
+turning slowly. Desktop only.
 
 Lanterns is for music with no words: classical, instrumentals, lofi beats. A lake at night,
 mountains against a glowing horizon, a moon, the water giving it all back. Each new melody note
@@ -509,7 +506,8 @@ you want to try the settings its maker runs every day. Eighty themes are built i
 `nostromo`, `plasma`, `viridis`, `ice`, `vaporwave`, `infrared`, `deep-sea`, `magma`,
 `matte-black`, `vantablack`, `rainbow`, `phosphor-amber`, `sakura`, `toxic`, `copper`,
 `polar`, `bubblegum`, `hot-pink`, `ruby`, `emerald`, `sapphire`, `amethyst`, `citrine`,
-`tangerine`, `indigo`, the light ones `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`, plus `auto`, which builds a ramp from whatever Textual theme your
+`tangerine`, `indigo`, `cerulean`, `ultramarine`, `ultraviolet`, `fuchsia`, `magenta`, `coral`, `forest`,
+`olive`, `mocha`, `peach`, `lemon`, `lavender`, `pearl`, the light ones `solarized-light`, `rose-pine-dawn`, `github-light`, `one-light`, `everforest-light`, `ayu-light`, `kanagawa-lotus`, `dayfox`, `modus-operandi`, `papercolor-light`, `light-owl`, `alabaster`, plus `auto`, which builds a ramp from whatever Textual theme your
 terminal is wearing.
 
 `christmas` belongs to one mode. It shows at the top of the `t` picker only while Christmas Tree
@@ -646,17 +644,17 @@ tip drifts through the empty end of the footer; settings (`c`), **tips**, turns 
 | `T` | Next theme | | `p` | Frame time and FPS |
 | `F` (Shift+F) | Font of a lyric mode (Lyrics, Lyric Line, TTY), live preview | | | |
 | `f` | Hide header and footer, full-screen visual | | `h` / `?` | Help, every key, what each thing means, and where your own fonts go |
-| `q` | Quit | `Ctrl`+`S` | Shuffle now: the next mode (and theme) right away, whether or not shuffle is on |
+| `q` | Quit | | `Ctrl`+`S` | Shuffle now: the next mode (and theme) right away, whether or not shuffle is on |
 
 Mode, theme, frame rate, band count, sensitivity, gate, shuffle with its scope, and the
 loadout are all remembered between runs.
 
 > [!NOTE]
-> **Lyrics sends two strings.** The Lyrics mode looks the song up on
-> [lrclib.net](https://lrclib.net) so it has something to draw. It sends the song
-> title and the artist name, nothing else, and only while that mode is on the
+> **Lyrics sends two strings.** The seven lyric modes look the song up on
+> [lrclib.net](https://lrclib.net) so they have something to draw. What goes out is the song
+> title and the artist name, and only while such a mode is on the
 > screen with the **lyrics lookup** setting in `c` (the **lyrics** page) turned on. That setting is off
-> until you turn it on. If the first answer is missing, one more request goes to the
+> until you turn it on, or say yes to the maker's settings at the first start: they have it on. If the first answer is missing, one more request goes to the
 > same server with the title cleaned of its extras. If lrclib.net has no timed words
 > for the song, the same two strings go to [Kugou](https://www.kugou.com), then
 > [Kuwo](https://www.kuwo.cn), [NetEase Cloud Music](https://music.163.com) and
@@ -664,13 +662,16 @@ loadout are all remembered between runs.
 > Indian, Korean, Japanese and Chinese songs. If none of them has any words at all,
 > they go last to [JioSaavn](https://www.jiosaavn.com), for plain Indian lyrics. Still only
 > those two strings, plus the song's length when your player reports it, so the right
-> recording is picked. Answers are kept in memory while spektr runs and are gone when it quits; nothing
-> about your songs is written to disk. If nothing appears, the reasons and
+> recording is picked. Answers are kept in memory while spektr runs and are gone when it quits. One thing
+> is written down: a song that ended with no words goes into `lyrics-misses.txt` in spektr's settings
+> folder, with the time, title, artist and length, so the miss can be looked into. That file never leaves
+> your machine, and you can delete it. If nothing appears, the reasons and
 > what to do about them are in [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
 
 **No lyrics on Linux?** The screen says which of two things it is. "Waiting for the song title": your player does not
-tell the system what it plays, or it is Chromium and your spektr is from before that was fixed. "No lyrics found" for
-every song: the title is there and the lookup comes back empty. Two commands find out why, in
+tell the system what it plays, or it is Chromium and your spektr is older than 28 December 2026. "No lyrics found" for
+every song: the title is there and the lookup comes back empty. On YouTube Music that was a bug, fixed the same day.
+Anything else: two commands find out why, in
 [docs/debugging.md](https://github.com/MrEmoji27/spektr/blob/main/docs/debugging.md#lyrics).
 
 **Lyrics in the song's own script, in the terminal.** Press `c`, **lyrics script: Native
@@ -871,9 +872,9 @@ its look is the dot pattern itself, and JP Panel looks best as the terminal draw
   <sub>Drawn by the GPU on the tablet, live: Skyline (blade-runner), Kaleidoscope (plasma), Chladni Flow (deep-sea), Locket Beat (infrared).</sub>
 </p>
 
-**Smooth** is the one thing a phone can do that a terminal cannot. A cell is not a pixel:
-in the terminal, Chladni computes a continuous field and then picks one block to stand for
-each cell. Android has a canvas and no such limit, so it draws the field it actually
+**Smooth** is for the modes that stay in cells. A cell is not a pixel:
+in cells, Chladni computes a continuous field and then picks one block to stand for
+each cell. Android has a canvas, so it can draw the field it actually
 computed. Curves instead of staircases.
 
 **Getting it.** Download `spektr-android-*-arm64-v8a.apk` from the
@@ -914,8 +915,8 @@ Where the terminal draws sixel (Windows Terminal 1.22 and later, WezTerm, foot, 
 Konsole; not Alacritty or GNOME Terminal), settings (c), **pixels**: sixel paints the dot modes as real pixels. A cell is about
 10 x 20 pixels and braille only uses 2 x 4 dots of it, so with pixels on spektr draws those modes
 at double detail: 4 x 8 dots to a cell, at 30 frames a second, up to 60 once a mode is held
-and it can draw that fast. Ten scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
-Accelerando, Night Train, Spider Lily, Higanbana, Christmas Tree) go to
+and it can draw that fast. Nine scenes (Lanterns, Skyline, Lighthouse, Breakers, Vinyl,
+Accelerando, Spider Lily, Higanbana, Christmas Tree) go to
 fine detail, 8 x 16 dots to a cell, the detail the tablet's GPU draws them at, where a cell is
 8 x 16 pixels or more. spektr asks the terminal for
 its cell size and whether it draws sixel when it starts. Modes with text or blocks in them stay
@@ -969,6 +970,9 @@ glows a moment longer, and leaves an echo of its own shape that swells away. A c
 sends one big echo.
 
 ## Development
+
+Want to fix something? **[CONTRIBUTING.md](https://github.com/MrEmoji27/spektr/blob/main/CONTRIBUTING.md)** has the setup, the checks and the traps.
+Found a security hole? **[SECURITY.md](https://github.com/MrEmoji27/spektr/blob/main/SECURITY.md)** first, not a public issue.
 
 ```bash
 python -m pytest tests/ -q   # the whole suite

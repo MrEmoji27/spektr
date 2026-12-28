@@ -137,7 +137,7 @@ Hindi, Telugu, Tamil and other Asian songs needed more sources.
 ## The cache
 
 Memory only, for the session (`_SESSION_CACHE`, keyed on artist and title, lower case).
-Nothing about a song is written to disk, on purpose. A song with no lyrics is
+The words are never written to disk, on purpose (a miss is noted: `MISS_LOG`). A song with no lyrics is
 remembered as `None` until spektr quits. A network failure, at any of the services, is not
 remembered: a timeout is a bad day, not a song with no lyrics. That is why each request
 returns a second value, whether the answer is worth keeping; only a 404 or a real answer is.
