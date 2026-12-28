@@ -35,6 +35,9 @@ There is an Android build too: the same engine on a tablet, as an ambient displa
 desk. It has been tested on one device, an 11.2-inch 2560x1536 tablet, and it is made for a big
 screen turned sideways. See [spektr on Android](#spektr-on-android).
 
+**Like it? I make other things too: [see my portfolio](https://portfolio.mremoji47.workers.dev/).** A light web browser, a private
+diary, and more.
+
 ## Install
 
 > [!IMPORTANT]
@@ -1052,7 +1055,7 @@ Without them they move risk quietly into your codebase, which is the worst place
 
 ### Credits
 
-**zemo**, author and maintainer.
+**[zemo](https://portfolio.mremoji47.workers.dev/)**, author and maintainer.
 **Roshan (RRDOJ)**, the logo: an S cut into five pieces, white on blue, or on black in dark mode.
 
 The Lyric Line fonts are FIGlet and TheDraw fonts as served by
