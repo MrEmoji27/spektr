@@ -40,13 +40,12 @@ diary, and more.
 
 ## Install
 
-> [!IMPORTANT]
-> **Hotfix, 24 December 2026.** The first 0.7.0 downloads for Windows and Linux stopped seconds after they
-> started: `No module named 'spektr_audio.platform.windows'`, or `.linux`. They were packed without one
-> file. Our fault, not your machine. The files were replaced on 24 December 2026 at 10:28 UTC. New downloads are fine.
+> [!NOTE]
+> **0.7.0 downloads are good.** The first Windows and Linux files stopped seconds after they started. They
+> were replaced, and more bugs were fixed on the way.
 >
-> **Got yours before that?** It still says 0.7.0, so the install line thinks it is up to date. Tell it to
-> install again:
+> **Got yours before 28 December 2026, 15:50 UTC?** Install it once more. The version is still 0.7.0, so the
+> install line has to be told:
 >
 > ```powershell
 > $env:SPEKTR_FORCE = 1; irm https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.ps1 | iex
@@ -56,44 +55,29 @@ diary, and more.
 > curl -fsSL https://raw.githubusercontent.com/MrEmoji27/spektr/main/install.sh | SPEKTR_FORCE=1 sh
 > ```
 >
-> Took `spektr.exe`, the setup or the zip by hand? Download it again. pip, macOS and Android were never
-> affected. Your settings stay.
+> Took `spektr.exe`, the setup, the zip or the Linux file by hand? Download it again. Your settings stay.
 >
-> <details>
-> <summary><b>The four swaps in between</b>, 24 to 26 December 2026</summary>
->
-> **Linux file again, 24 December 2026 at 12:31 UTC.** Only the Linux download changed, and it still says 0.7.0. New in it:
-> real pixels in kitty and Ghostty (`spektr --pixels kitty`), lyrics for videos playing in a browser, and a
-> plain message when the lyrics site cannot be reached. Use the `SPEKTR_FORCE=1` line above to get it. Mac
-> and pip installs get the same in the next version.
->
-> **Windows and Linux files again, 25 December 2026 at 17:25 UTC.** All four, and they still say 0.7.0. New in them:
-> a font that cannot show says why, in the font list and in the settings. The Windows files also get what the
-> Linux file got the day before: lyrics for videos playing in a browser, and the plain message about the lyrics
-> site. Use the `SPEKTR_FORCE=1` line above to get them.
->
-> **Windows and Linux files again, 26 December 2026 at 04:56 UTC.** All four, still 0.7.0. Fixed in them: nothing
-> covers the welcome question any more, and `q` quits from it. A notice while spektr closes no longer ends it with an
-> error. Lyrics are found for a song called Brave. One wrong font style in the settings file no longer resets the
-> rest. The same `SPEKTR_FORCE=1` line gets them.
->
-> **And once more, 26 December 2026 at 06:19 UTC.** Leaving Christmas Tree closed spektr with an error:
-> open the tree, wait a second, press `m`. Fixed. Changing the sound source quickly could close it too, and so could a
-> tiny window with a list open. Fixed. All four files, still 0.7.0, same `SPEKTR_FORCE=1` line.
->
-> </details>
->
-> **Newest files: 28 December 2026 at 15:50 UTC. Get these.** On YouTube Music spektr could say "No lyrics found"
-> for every song: it looked for the browser tab's name, "Song | YouTube Music". Fixed. On Linux, songs playing in Chromium
-> have their title and lyrics. When the lyrics site refuses, spektr says that, not "no lyrics". All four files, still
-> 0.7.0, same `SPEKTR_FORCE=1` line.
->
-> **Installed with pip?** PyPI has the first 0.7.0, with the Christmas Tree error and without these lyrics fixes, until the next version. This puts the
-> code as it is today over it:
+> **Installed with pip?** PyPI keeps the first 0.7.0 until the next version. It starts fine, but it lacks these
+> fixes. This puts today's code over it:
 >
 > ```bash
 > pip install --force-reinstall --no-deps https://github.com/MrEmoji27/spektr/archive/refs/heads/main.zip
 > ```
+>
+> <details>
+> <summary><b>What the new files fix</b></summary>
+>
+> - **The crash after the start:** `No module named 'spektr_audio.platform.windows'`, or `.linux`.
+> - **Other ways it could close:** leaving Christmas Tree, changing the sound source quickly, a tiny window with
+>   a list open, a notice while spektr closes.
+> - **Lyrics:** found for songs on YouTube Music, for videos playing in a browser, and for a song called Brave.
+>   When the lyrics site refuses or cannot be reached, spektr says that, not "no lyrics".
+> - **Linux:** songs playing in Chromium have their title and lyrics. Real pixels in kitty and Ghostty
+>   (`spektr --pixels kitty`).
+> - **Fonts:** one that cannot show says why. One wrong font style in the settings file no longer resets the rest.
+> - **First start:** nothing covers the welcome question, and `q` quits from it.
+>
+> </details>
 
 > [!TIP]
 > **Windows, one line, no Python needed.** Paste this into PowerShell:
