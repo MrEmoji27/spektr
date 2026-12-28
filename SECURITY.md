@@ -7,10 +7,11 @@ update.
 
 ## Found a hole?
 
-Do not put the details in a public issue. Open one that says only "security, please contact me" and nothing about how it
-works. I open a private advisory on GitHub, add you to it, and we talk there.
+Not a public issue. **[Report it privately here](https://github.com/MrEmoji27/spektr/security/advisories/new)**: only you
+and I can read it. You need a GitHub account. The same form is under the repository's **Security** tab, **Report a
+vulnerability**.
 
-Then tell me: which version (`spektr --version`), which system, what an attacker does, and what they get. A file or a
+Tell me: which version (`spektr --version`), which system, what an attacker does, and what they get. A file or a
 few lines that show it are worth more than a long report.
 
 This is one person's free project. There is no bounty and no promised hour. A real hole goes before everything else, and

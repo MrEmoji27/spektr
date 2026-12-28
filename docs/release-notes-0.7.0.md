@@ -346,9 +346,8 @@ desktop that is Windows and Linux.
 
 **Lyric Line** uses the same lookup and the same setting. It draws only the line being
 sung, as big as the screen lets it be, in the font you pick with Shift+F under
-**letters**: spektr's own pixel letters (the default, sized to fit), 26 fonts from
-patorjk.com's ASCII art generator (Slant Relief, Colossal, Def Leppard, ANSI Shadow,
-Graffiti, the TheDraw colour fonts Acidtronics and Adome, and more), or plain text. Big
+**letters**: spektr's own pixel letters (the default, sized to fit), 21 more (Slant Relief, Colossal, Def Leppard, ANSI Shadow, Sub-Zero, Acidtronics and
+others from patorjk.com's ASCII art generator, and four cut from Geist), or plain text. Big
 fonts need a big window; a line that does not fit drops to the pixel letters. A second
 setting, **lyric line backdrop**, chooses what is behind the words: plain black (the
 default), or faint bars that move with the music.

@@ -5,7 +5,7 @@ fonts of [Lyric Line](../modes/lyric_line.md).
 
 ## What it is
 
-Two small font readers and the 26 font files they read. No dependency: the FIGlet
+Two small font readers and the font files they read: 21 to pick for Lyric Line, the rest for banners. No dependency: the FIGlet
 reader is about a hundred lines, the TheDraw reader about fifty. pyfiglet exists, but it
 reads only FIGlet, it is one more thing to install on every platform and in the APK, and
 the whole job fits on two screens. The files sit beside the code and ship in the wheel
