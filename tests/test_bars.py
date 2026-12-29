@@ -395,3 +395,69 @@ def test_a_symmetric_track_with_chords_finds_its_downbeat_in_real_audio():
         assert min(phase, 1.0 - phase) < BAR_SLACK, (
             f"bar {bar} downbeat at phase {phase:.3f}"
         )
+
+
+@pytest.mark.parametrize("noise", [False, True], ids=["held-A", "steady-noise"])
+def test_a_sustained_sound_does_not_keep_the_last_bar_alive(noise):
+    signal, rate, bar_s = synth_backbeat()
+    n = 7 * rate
+    tail = (np.random.default_rng(1305).normal(0, 0.07, n) if noise else
+            0.24 * np.sin(2 * np.pi * 440 * np.arange(n) / rate))
+    held = np.repeat(tail[:, None], 2, axis=1).astype(signal.dtype)
+    series = frames_over(np.concatenate([signal, held]), rate)
+    end = E2E_BARS * bar_s
+    assert at(series, end - 0.1).bar_confidence > 0.5
+    for t, frame in series:
+        if t >= end + 3.0:
+            assert not frame.silent
+            assert frame.bar_confidence == frame.bar_phase == 0.0
+            assert frame.beat_in_bar is None
+            if not noise:
+                assert frame.chroma.argmax() == 9  # A still rings
+
+
+def test_a_missed_beat_is_fine_but_off_grid_fills_cannot_renew_the_bar():
+    bt = play(BACKBEAT)
+    last = (6 * BEATS - 1) * PERIOD
+    full = bt.confidence
+    bt.advance(last + 8 * PERIOD)
+    assert full > 0 and bt.confidence == full
+    bt.feed(last + 8.5 * PERIOD, PERIOD, SNARE)
+    bt.advance(last + 9 * PERIOD)
+    assert bt.confidence == pytest.approx(full * 0.75)
+    bt.advance(last + 10 * PERIOD)
+    assert bt.confidence == pytest.approx(full / 2)
+    bt.advance(last + 12 * PERIOD)
+    assert bt.confidence == 0 and bt.beat is None
+    bt.feed(last + 12.5 * PERIOD, PERIOD, SNARE)
+    assert bt.confidence == 0 and bt.beat is None
+    bt.feed(last + 13 * PERIOD, PERIOD, KICK)
+    assert bt.confidence > 0.5 and bt.beat == 0  # one on-grid hit can reuse the votes
+
+
+def test_an_off_grid_tempo_change_does_not_publish_the_old_beat():
+    from spektr_audio.audio.bars import REGRID_AFTER
+
+    bt = play(BACKBEAT)
+    for i in range(REGRID_AFTER):
+        bt.feed(12 + i * 0.4, 0.4, KICK, pos=24.4 + i)
+    assert bt.beat is None and bt.confidence == 0.0
+    for i in range(12):
+        bt.feed(14 + i * 0.4, 0.4, BACKBEAT[i % BEATS], pos=29 + i)
+    assert bt.beat == 3 and bt.confidence > 0.5
+
+
+def test_a_missing_position_cannot_turn_a_beat_anchor_into_seconds():
+    bt = BarTracker()
+    for i in range(24):
+        bt.feed(100 + i * PERIOD, PERIOD, BACKBEAT[i % BEATS], pos=32 + i)
+    assert bt.confidence > 0
+    assert bt.phase(111.5, pos=55) == pytest.approx(0.75)
+    assert bt.phase(111.5, pos=None) == 0.0
+    bt.advance(111.5, pos=None)
+    assert bt.confidence == 0.0 and bt.beat is None
+    bt.feed(112.0, PERIOD, KICK, pos=None)
+    bt.advance(112.0, pos=56)
+    assert bt.confidence == 0.0
+    bt.feed(112.0, PERIOD, KICK, pos=56)
+    assert bt.confidence > 0 and bt.beat == 0

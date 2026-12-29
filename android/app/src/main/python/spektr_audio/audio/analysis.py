@@ -890,6 +890,7 @@ class Analyser:
                 self._key.reset()
                 self._accent.reset()
                 self._drop.reset()
+            self._advance_bar(now)
             self._transient = None
             self._tr_n = 0
             self._publish(Frame(
@@ -944,6 +945,7 @@ class Analyser:
         self._onset.learned = self._learned_step(hits, sr)
         self._onset.feed(raw_l + raw_r, now)
         self._fast_shape(hits, plan, sr, now)
+        self._advance_bar(now)
         self._classify_drums()
         self._judge_accent(mono, sr, now)
 
@@ -1101,6 +1103,13 @@ class Analyser:
         r = self._hits.reading
         return dataclasses.replace(r, env=r.env.copy(), band_seq=r.band_seq.copy())
 
+    def _advance_bar(self, now: float) -> None:
+        tracker = self._onset._tracker
+        if (id(tracker), tracker.epoch) != self._bar_epoch:
+            self._bar_track.reset()
+            self._bar_epoch = (id(tracker), tracker.epoch)
+        self._bar_track.advance(now, tracker.position)
+
     def _classify_drums(self) -> None:
         """Name the hit the detector just found, if it found one."""
         if self._onset.seq == self._drums_seq:
@@ -1116,10 +1125,6 @@ class Analyser:
         self._drums_t, self._drums_strength = at, strength
         self._drums = _drums.classify(rise, hz)
         period = 60.0 / self._onset.tempo_bpm if self._onset.tempo_bpm > 0 else 0.0
-        tracker = self._onset._tracker
-        if (id(tracker), tracker.epoch) != self._bar_epoch:
-            self._bar_track.reset()
-            self._bar_epoch = (id(tracker), tracker.epoch)
         self._bar_track.feed(
             self._onset.last_t, period, self._drums, self._harmony_move(),
             pos=self._onset._tracker.position_at(self._onset.last_t),

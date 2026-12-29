@@ -1619,3 +1619,9 @@ came in on full bars; now about 1.4x. The overshoot cut is unchanged.
 `OnsetDetector.learned`: see code-notes audio/learned.md. The hit detector moved ahead of the onset
 detector in `_analyse_once`; without weights every frame is as before (analyser_equivalence
 IDENTICAL).
+
+## Bar confidence between onsets
+
+Age the bar on every hop, including when the gate is closed. On active hops,
+check the updated beat position and epoch before filing any new hit. That way
+a stale grid cannot contribute votes to the new one. See [bars](bars.md).
